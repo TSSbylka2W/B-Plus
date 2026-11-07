@@ -885,24 +885,45 @@ BIR (SSA)  ──── MIR (Machine IR)  ──── x64 Machine Code
 
 ## 8. Сборка из исходников
 
-Требуется [Zig](https://ziglang.org/) (master, >= 0.14).
+Требуется:
+
+- [Zig](https://ziglang.org/) **0.14.1** (проверенная версия);
+- LLVM с `lld-link.exe` в `PATH` **или** переменная окружения `BPC_LLD`
+  с полным путём к нему (подойдёт LLVM или `lld-link` из состава Visual Studio).
 
 ```bash
 cd zig
-zig build
+zig build          # собирает рантайм src/runtime/minrt.obj и компилятор bpc.exe
 ```
 
-Или напрямую:
+Рантайм `src/runtime/minrt.obj` — генерируемый артефакт: он собирается из
+`src/runtime/minrt.c`, поэтому чистый клон репозитория собирается без ручных шагов.
+Пересобрать рантайм отдельно:
 
 ```bash
 cd zig
-zig build-exe src/main.zig -femit-bin=bpc.exe
+zig build runtime
+# или без zig build:
+powershell -ExecutionPolicy Bypass -File ../tools/build_runtime.ps1
+```
+
+Тесты:
+
+```bash
+cd zig
+zig build test
+```
+
+Проверка окружения (рантайм, линкер, все слои компилятора):
+
+```bash
+zig\zig-out\bin\bpc.exe doctor
 ```
 
 После сборки:
 
 ```bash
-bpc.exe run example.b+
+zig\zig-out\bin\bpc.exe run example.b+
 ```
 
 ---
@@ -1934,3 +1955,24 @@ SOFTWARE.
 - **GitFlic**: [gitflic.ru/project/bylka2w/b-plus](https://gitflic.ru/project/bylka2w/b-plus)
 - **GitLab**: [gitlab.com/bylka2W/b-plus](https://gitlab.com/bylka2W/b-plus)
 - **Author**: bylka2W
+
+---
+
+## 12. Repository sync
+
+The same tree is mirrored to both GitLab projects:
+
+- A: [gitlab.com/vibecodersru/B-Plus](https://gitlab.com/vibecodersru/B-Plus) (id `88630394`)
+- B: [gitlab.com/bylka2W/b-plus](https://gitlab.com/bylka2W/b-plus) (id `84733338`)
+
+Cloning either project gives the full source tree. A read-only GitLab token is read from `.gitlab/token` (or the `GITLAB_TOKEN` environment variable) and is never committed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File push.ps1
+powershell -ExecutionPolicy Bypass -File push.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File tools\sync.ps1 -Task status
+powershell -ExecutionPolicy Bypass -File tools\clone.ps1 -Project A -Destination C:\work\b-plus
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
+```
+
+`push.ps1` sends the working tree to both projects through the GitLab Commits API (binary files in base64), compares tree SHA-256 and prints `SYNC OK` only when the two projects match exactly. If git is available, `tools\git-setup.ps1` configures a single remote with two push URLs, so any `git push origin <branch>` reaches both projects.
