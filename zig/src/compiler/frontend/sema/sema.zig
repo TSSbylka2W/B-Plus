@@ -819,6 +819,11 @@ fn isBuiltin(ident: []const u8) bool {
     const builtins = [_][]const u8{
         "print", "free", "malloc", "ptr_load", "ptr_store",
         "reinterpret_cast", "addr", "sizeof", "alignof",
+        // Runtime entry points provided by the embedded runtime object
+        // (zig/src/runtime/minrt.c). They are always linkable.
+        "print_i64", "print_f64", "print_str", "read_i64",
+        "bplus_exit", "bplus_malloc", "bplus_free",
+        "bpc_read_line", "bpc_str_equal",
         "GetStdHandle", "WriteConsoleA", "ReadConsoleA",
         "ExitProcess", "GetLastError", "VirtualAlloc",
         "LoadLibraryA", "GetProcAddress",

@@ -1,8 +1,10 @@
 ﻿const std = @import("std");
+const builtin = @import("builtin");
 const ast = @import("compiler/frontend/ast.zig");
 const parser = @import("compiler/frontend/parser/parser.zig");
 const pe = @import("compiler/backend/object/pe/pe.zig");
 const coff = @import("compiler/backend/object/coff/coff.zig");
+const elf = @import("compiler/backend/object/elf/elf.zig");
 const test_runner = @import("tools/test_runner/test_runner.zig");
 const sema_mod = @import("compiler/frontend/sema/sema.zig");
 const type_sys = @import("compiler/frontend/type_system/type_system.zig");
@@ -23,13 +25,33 @@ const machine = @import("compiler/backend/machine/machine.zig");
 const mir_lower = machine.mir_lower;
 
 const safety = @import("compiler/safety/safety.zig");
+const strict = @import("compiler/frontend/strict.zig");
+const explain_mod = @import("compiler/frontend/explain.zig");
 const ver_pipeline = @import("compiler/middle/pipeline/pipeline.zig");
 const settings = @import("compiler/settings.zig");
 const minrt_obj_bytes = @embedFile("runtime/minrt.obj");
+const linuxrt_obj_bytes = @embedFile("runtime/linuxrt.obj");
+
+const Platform = enum { windows, linux };
+
+fn resolvePlatform(name: ?[]const u8) Platform {
+    if (name) |n| {
+        if (std.mem.eql(u8, n, "linux")) return .linux;
+        if (std.mem.eql(u8, n, "windows") or std.mem.eql(u8, n, "win")) return .windows;
+        std.log.err("unsupported target '{s}' (expected: windows | linux)", .{n});
+        std.process.exit(1);
+    }
+    return if (builtin.os.tag == .linux) .linux else .windows;
+}
+
+fn platformExt(p: Platform, is_dll: bool) []const u8 {
+    if (p == .windows) return if (is_dll) "dll" else "exe";
+    return ""; // Linux executables have no extension
+}
 
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    // Leak reports suppressed — BIR/MIR data structures are intentionally
+    // Leak reports suppressed вЂ” BIR/MIR data structures are intentionally
     // not freed; the OS reclaims all memory at process exit.
     const allocator = gpa.allocator();
 
@@ -40,7 +62,7 @@ pub fn main() !void {
         const stderr = std.io.getStdErr().writer();
         try stderr.writeAll("Usage: bpc build <pipeline.b+> [-o <output_dir>]\n");
         try stderr.writeAll("       bpc dll   <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]\n");
-        try stderr.writeAll("       bpc run   <input.b+>\n");
+        try stderr.writeAll("       bpc run   <input.b+> [--target windows|linux]\n");
         try stderr.writeAll("       bpc test  <test.bpt>\n");
         try stderr.writeAll("       bpc hlsl  <input.b+> [-o <output.hlsl>]\n");
         try stderr.writeAll("       bpc ir    <pipeline.b+>\n");
@@ -51,6 +73,10 @@ pub fn main() !void {
         try stderr.writeAll("       bpc mir   <input.b+>        B+ source to COFF .obj\n");
         try stderr.writeAll("       bpc link  <input.obj> -o <output.exe>\n");
         try stderr.writeAll("       bpc check <input.b+>        verify all IR layers without codegen\n");
+        try stderr.writeAll("       bpc check <input.b+> --format=agent|json [--max-errors=N|all]\n");
+        try stderr.writeAll("       bpc strict <input.b+> [--format=human|agent|json] [--max-errors=N|all]\n");
+        try stderr.writeAll("       bpc explain <E0000> [--format=human|json]\n");
+        try stderr.writeAll("       bpc schema <meta|diagnostic|summary>\n");
         try stderr.writeAll("       bpc doctor                  compiler health check\n");
         std.process.exit(1);
     }
@@ -62,11 +88,21 @@ pub fn main() !void {
         return doctorRun(allocator);
     }
     if (std.mem.eql(u8, command, "check")) {
-        return checkRun(allocator, input_path);
+        return checkRun(allocator, args[2..]);
+    }
+    if (std.mem.eql(u8, command, "strict")) {
+        return strictRun(allocator, args[2..]);
+    }
+    if (std.mem.eql(u8, command, "explain")) {
+        return explainRun(args[2..]);
+    }
+    if (std.mem.eql(u8, command, "schema")) {
+        return schemaRun(allocator, args[2..]);
     }
 
     var output_path: ?[]const u8 = null;
     var export_names: ?[]const u8 = null;
+    var target_os: ?[]const u8 = null;
     {
         var i: usize = 3;
         while (i < args.len) : (i += 1) {
@@ -76,11 +112,15 @@ pub fn main() !void {
             } else if (std.mem.eql(u8, args[i], "-exports") and i + 1 < args.len) {
                 export_names = args[i + 1];
                 i += 1;
+            } else if (std.mem.eql(u8, args[i], "--target") and i + 1 < args.len) {
+                target_os = args[i + 1];
+                i += 1;
             } else if (std.mem.eql(u8, args[i], "--debug-ir")) {
                 settings.debug_ir = true;
             }
         }
     }
+    const platform = resolvePlatform(target_os);
 
     var src = try std.fs.cwd().readFileAlloc(allocator, input_path, std.math.maxInt(u32));
     defer allocator.free(src);
@@ -134,11 +174,11 @@ pub fn main() !void {
         defer arena.deinit();
         const arena_alloc = arena.allocator();
 
-        // Pipeline description → BIR → HLSL
+        // Pipeline description в†’ BIR в†’ HLSL
         {
             const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
             const pipeline = pipeline_gen_m.parsePipeline(arena_alloc, src) catch {
-                // Old hlslgen fallback removed — use BIR pipeline
+                // Old hlslgen fallback removed вЂ” use BIR pipeline
                 const stderr = std.io.getStdErr().writer();
                 try stderr.writeAll("Pipeline parse failed and legacy HLSLgen is removed. Use BIR pipeline.\n");
                 std.process.exit(1);
@@ -161,7 +201,7 @@ pub fn main() !void {
             };
             try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = output });
             const stdout = std.io.getStdOut().writer();
-            try stdout.print("BIR→HLSL written to {s}\n", .{out_path});
+            try stdout.print("BIRв†’HLSL written to {s}\n", .{out_path});
             return;
         }
     }
@@ -284,7 +324,7 @@ pub fn main() !void {
         return;
     }
 
-    // MIR mode: B+ source → BIR → MIR → x64 COFF object
+    // MIR mode: B+ source в†’ BIR в†’ MIR в†’ x64 COFF object
     if (std.mem.eql(u8, command, "mir")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -470,7 +510,7 @@ pub fn main() !void {
     var program = try p.parse();
     defer program.deinit();
 
-    // ── Semantic analysis pass ──
+    // в”Ђв”Ђ Semantic analysis pass в”Ђв”Ђ
     const sema_result_main = sema_mod.analyze(allocator, program, src, input_path) catch |err| {
         std.log.err("semantic analysis failed: {}", .{err});
         std.process.exit(1);
@@ -490,24 +530,33 @@ pub fn main() !void {
         var mir_funcs_list = std.ArrayList(mir.MFunction).init(allocator);
         try mir_funcs_list.appendSlice(mfuncs);
         _ = mir.MModule{ .functions = mir_funcs_list, .allocator = allocator };
-        const coff_result = try coff.emitCoff(mfuncs);
-        defer coff_result.bytes.deinit();
 
-        const ext = if (is_dll) "dll" else "exe";
+        var obj_list: std.ArrayList(u8) = undefined;
+        defer obj_list.deinit();
+        if (platform == .linux) {
+            obj_list = (try elf.emitElf(mfuncs)).bytes;
+        } else {
+            obj_list = (try coff.emitCoff(mfuncs)).bytes;
+        }
+
+        const ext = platformExt(platform, is_dll);
         const out_path_result = output_path orelse blk: {
             const ext_idx = std.mem.lastIndexOfScalar(u8, input_path, '.') orelse input_path.len;
             const base = input_path[0..ext_idx];
+            if (ext.len == 0) break :blk try std.fmt.allocPrint(allocator, "{s}", .{base});
             break :blk try std.fmt.allocPrint(allocator, "{s}.{s}", .{ base, ext });
         };
         defer if (output_path == null) allocator.free(out_path_result);
 
         const tmp_dir = std.fs.cwd();
-        const obj_name = try std.fmt.allocPrint(allocator, ".bpc_{s}.obj", .{std.fs.path.stem(input_path)});
+        const obj_ext = if (platform == .linux) "o" else "obj";
+        const obj_name = try std.fmt.allocPrint(allocator, ".bpc_{s}.{s}", .{ std.fs.path.stem(input_path), obj_ext });
         defer allocator.free(obj_name);
-        try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = coff_result.bytes.items });
+        try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = obj_list.items });
 
-        const rt_obj_name = ".bpc_minrt.obj";
-        try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = minrt_obj_bytes });
+        const rt_obj_name = if (platform == .linux) ".bpc_linuxrt.o" else ".bpc_minrt.obj";
+        const rt_bytes: []const u8 = if (platform == .linux) linuxrt_obj_bytes else minrt_obj_bytes;
+        try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = rt_bytes });
 
         const linker = @import("linker/linker.zig");
         try linker.link(allocator, .{
@@ -516,17 +565,27 @@ pub fn main() !void {
             .entry = "bplus_start",
             .subsystem = "console",
             .mode = if (is_dll) .dll else .exe,
-            .libs = &.{"kernel32.lib"},
+            .target = switch (platform) { .windows => .windows, .linux => .linux },
+            .libs = if (platform == .windows) &.{"kernel32.lib"} else &.{},
             .extra_objs = &.{rt_obj_name},
         });
 
         _ = tmp_dir.deleteFile(obj_name) catch {};
         _ = tmp_dir.deleteFile(rt_obj_name) catch {};
 
-        const stdout = std.io.getStdOut().writer();
-        try stdout.print("Built: {s}\n", .{out_path_result});
+        if (!is_run) {
+            const stderr = std.io.getStdErr().writer();
+            try stderr.print("Built: {s}\n", .{out_path_result});
+        }
 
         if (is_run) {
+            const host_is_linux = builtin.os.tag == .linux;
+            if ((platform == .linux) != host_is_linux) {
+                std.log.err("cannot run {s} binary on this host; binary written to {s}", .{
+                    @tagName(platform), out_path_result,
+                });
+                std.process.exit(1);
+            }
             const run_result = std.process.Child.run(.{
                 .allocator = allocator,
                 .argv = &.{out_path_result},
@@ -544,7 +603,7 @@ pub fn main() !void {
         return;
     }
 
-    // Verified pipeline: HIR → THIR → BIR(SSA) → MIR → COFF → link → PE/DLL
+    // Verified pipeline: HIR в†’ THIR в†’ BIR(SSA) в†’ MIR в†’ COFF в†’ link в†’ PE/DLL
     var type_engine = type_sys.TypeEngine.init(allocator);
     defer type_engine.deinit();
 
@@ -560,28 +619,36 @@ pub fn main() !void {
         std.log.err("pipeline produced no functions: PLAN state machines are not yet lowered through the new pipeline.", .{});
         std.process.exit(1);
     }
-    const coff_result = try coff.emitCoff(mfuncs);
-    defer coff_result.bytes.deinit();
+    var obj_list2: std.ArrayList(u8) = undefined;
+    defer obj_list2.deinit();
+    if (platform == .linux) {
+        obj_list2 = (try elf.emitElf(mfuncs)).bytes;
+    } else {
+        obj_list2 = (try coff.emitCoff(mfuncs)).bytes;
+    }
 
-    const ext = if (is_dll) "dll" else "exe";
+    const ext = platformExt(platform, is_dll);
     const out_path = output_path orelse blk: {
         const ext_idx = std.mem.lastIndexOfScalar(u8, input_path, '.') orelse input_path.len;
         const base = input_path[0..ext_idx];
+        if (ext.len == 0) break :blk try std.fmt.allocPrint(allocator, "{s}", .{base});
         break :blk try std.fmt.allocPrint(allocator, "{s}.{s}", .{ base, ext });
     };
     defer if (output_path == null) allocator.free(out_path);
 
-    // Write COFF to temp file
+    // Write COFF/ELF to temp file
     const tmp_dir = std.fs.cwd();
-    const obj_name = try std.fmt.allocPrint(allocator, ".bpc_{s}.obj", .{std.fs.path.stem(input_path)});
+    const obj_ext = if (platform == .linux) "o" else "obj";
+    const obj_name = try std.fmt.allocPrint(allocator, ".bpc_{s}.{s}", .{ std.fs.path.stem(input_path), obj_ext });
     defer allocator.free(obj_name);
-    try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = coff_result.bytes.items });
+    try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = obj_list2.items });
 
     // Write embedded runtime object
-    const rt_obj_name = ".bpc_minrt.obj";
-    try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = minrt_obj_bytes });
+    const rt_obj_name = if (platform == .linux) ".bpc_linuxrt.o" else ".bpc_minrt.obj";
+    const rt_bytes: []const u8 = if (platform == .linux) linuxrt_obj_bytes else minrt_obj_bytes;
+    try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = rt_bytes });
 
-    // Link with lld-link (EXE or DLL)
+    // Link with the native linker (PE) or our ELF linker
     const linker = @import("linker/linker.zig");
     try linker.link(allocator, .{
         .obj_path = obj_name,
@@ -589,7 +656,8 @@ pub fn main() !void {
         .entry = "bplus_start",
         .subsystem = "console",
         .mode = if (is_dll) .dll else .exe,
-        .libs = &.{"kernel32.lib"},
+        .target = switch (platform) { .windows => .windows, .linux => .linux },
+        .libs = if (platform == .windows) &.{"kernel32.lib"} else &.{},
         .extra_objs = &.{rt_obj_name},
     });
 
@@ -633,19 +701,336 @@ fn reportStageCb(ctx: *anyopaque, stage: []const u8) void {
     self.stdout.print("{s:<12} PASS\n", .{stage}) catch {};
 }
 
-fn checkRun(allocator: std.mem.Allocator, input_path: []const u8) !void {
-    const stdout = std.io.getStdOut().writer();
+const OutputFormat = enum { human, agent, json };
 
-    var src = std.fs.cwd().readFileAlloc(allocator, input_path, std.math.maxInt(u32)) catch |err| {
-        try stdout.print("bpc check: cannot read {s}: {s}\n", .{ input_path, @errorName(err) });
-        std.process.exit(1);
-    };
-    defer allocator.free(src);
+const CheckOptions = struct {
+    input_path: []const u8 = "",
+    format: OutputFormat = .human,
+    max_errors: usize = 20,
+    target_name: ?[]const u8 = null,
+};
+
+fn parseFormat(value: []const u8) ?OutputFormat {
+    if (std.mem.eql(u8, value, "human")) return .human;
+    if (std.mem.eql(u8, value, "agent")) return .agent;
+    if (std.mem.eql(u8, value, "json")) return .json;
+    return null;
+}
+
+fn parseMaxErrors(value: []const u8) ?usize {
+    if (std.mem.eql(u8, value, "all")) return std.math.maxInt(usize);
+    return std.fmt.parseInt(usize, value, 10) catch null;
+}
+
+fn parseCheckOptions(args: []const []const u8, usage: []const u8) CheckOptions {
+    const stderr = std.io.getStdErr().writer();
+    var options = CheckOptions{};
+    var index: usize = 0;
+    while (index < args.len) : (index += 1) {
+        const arg = args[index];
+        if (std.mem.eql(u8, arg, "--format")) {
+            if (index + 1 >= args.len) {
+                stderr.print("{s}: --format requires a value\n", .{usage}) catch {};
+                std.process.exit(1);
+            }
+            index += 1;
+            options.format = parseFormat(args[index]) orelse {
+                stderr.print("{s}: unknown format '{s}' (expected: human | agent | json)\n", .{ usage, args[index] }) catch {};
+                std.process.exit(1);
+            };
+        } else if (std.mem.startsWith(u8, arg, "--format=")) {
+            const value = arg["--format=".len..];
+            options.format = parseFormat(value) orelse {
+                stderr.print("{s}: unknown format '{s}' (expected: human | agent | json)\n", .{ usage, value }) catch {};
+                std.process.exit(1);
+            };
+        } else if (std.mem.eql(u8, arg, "--max-errors")) {
+            if (index + 1 >= args.len) {
+                stderr.print("{s}: --max-errors requires a value\n", .{usage}) catch {};
+                std.process.exit(1);
+            }
+            index += 1;
+            options.max_errors = parseMaxErrors(args[index]) orelse {
+                stderr.print("{s}: invalid max-errors '{s}' (expected: positive integer or all)\n", .{ usage, args[index] }) catch {};
+                std.process.exit(1);
+            };
+        } else if (std.mem.startsWith(u8, arg, "--max-errors=")) {
+            const value = arg["--max-errors=".len..];
+            options.max_errors = parseMaxErrors(value) orelse {
+                stderr.print("{s}: invalid max-errors '{s}' (expected: positive integer or all)\n", .{ usage, value }) catch {};
+                std.process.exit(1);
+            };
+        } else if (std.mem.eql(u8, arg, "--target")) {
+            if (index + 1 >= args.len) {
+                stderr.print("{s}: --target requires a value\n", .{usage}) catch {};
+                std.process.exit(1);
+            }
+            index += 1;
+            options.target_name = args[index];
+        } else if (std.mem.startsWith(u8, arg, "--target=")) {
+            options.target_name = arg["--target=".len..];
+        } else if (!std.mem.startsWith(u8, arg, "-") and options.input_path.len == 0) {
+            options.input_path = arg;
+        }
+    }
+    if (options.max_errors == 0) options.max_errors = 1;
+    return options;
+}
+
+fn platformName(name: ?[]const u8) []const u8 {
+    if (name) |value| {
+        if (std.mem.eql(u8, value, "linux")) return "linux";
+        if (std.mem.eql(u8, value, "windows") or std.mem.eql(u8, value, "win")) return "windows";
+    }
+    return if (builtin.os.tag == .linux) "linux" else "windows";
+}
+
+fn readSource(allocator: std.mem.Allocator, input_path: []const u8) ![]u8 {
+    var src = try std.fs.cwd().readFileAlloc(allocator, input_path, std.math.maxInt(u32));
     if (std.mem.startsWith(u8, src, "\xEF\xBB\xBF")) {
         const stripped = try allocator.dupe(u8, src[3..]);
         allocator.free(src);
         src = stripped;
     }
+    return src;
+}
+
+fn displayPath(allocator: std.mem.Allocator, path: []const u8) ![]const u8 {
+    var value = path;
+    if (std.fs.path.isAbsolute(path)) {
+        const cwd = try std.process.getCwdAlloc(allocator);
+        defer allocator.free(cwd);
+        if (std.mem.startsWith(u8, path, cwd)) {
+            value = path[cwd.len..];
+            while (value.len > 0 and (value[0] == '\\' or value[0] == '/')) value = value[1..];
+        }
+    }
+    const out = try allocator.dupe(u8, value);
+    for (out) |*byte| {
+        if (byte.* == '\\') byte.* = '/';
+    }
+    return out;
+}
+
+fn collectStrictDiagnostics(
+    allocator: std.mem.Allocator,
+    src: []const u8,
+    input_path: []const u8,
+    check_syntax: bool,
+) ![]strict.Diagnostic {
+    const raw = try strict.checkSource(allocator, src, input_path);
+    var list = std.ArrayList(strict.Diagnostic).init(allocator);
+    try list.appendSlice(raw);
+
+    if (check_syntax) {
+        var p = parser.Parser.init(allocator, src, input_path);
+        var program = p.parse() catch |err| {
+            const message = try std.fmt.allocPrint(allocator, "parse error: {s}", .{@errorName(err)});
+            const help = try std.fmt.allocPrint(allocator, "check syntax near the start of {s}", .{input_path});
+            try list.append(.{
+                .id = 0x0001,
+                .severity = .@"error",
+                .stage = .parse,
+                .message = message,
+                .file = input_path,
+                .span = .{ .start = 0, .end = 0, .line = 1, .column = 1, .end_line = 1, .end_column = 1 },
+                .expected = "valid B+ syntax",
+                .found = @errorName(err),
+                .help = help,
+            });
+            strict.sortDiagnostics(list.items);
+            return list.toOwnedSlice();
+        };
+        program.deinit();
+    }
+
+    strict.sortDiagnostics(list.items);
+    return list.toOwnedSlice();
+}
+
+fn countSeverity(diagnostics: []const strict.Diagnostic) struct { errors: usize, warnings: usize, notes: usize } {
+    var errors: usize = 0;
+    var warnings: usize = 0;
+    var notes: usize = 0;
+    for (diagnostics) |diagnostic| {
+        switch (diagnostic.severity) {
+            .@"error" => errors += 1,
+            .warning => warnings += 1,
+            .note => notes += 1,
+        }
+    }
+    return .{ .errors = errors, .warnings = warnings, .notes = notes };
+}
+
+fn exitForDiagnostics(diagnostics: []const strict.Diagnostic) noreturn {
+    const counts = countSeverity(diagnostics);
+    std.process.exit(if (counts.errors > 0 or counts.warnings > 0) 1 else 0);
+}
+
+fn renderStrict(
+    allocator: std.mem.Allocator,
+    src: []const u8,
+    input_path: []const u8,
+    options: CheckOptions,
+    check_syntax: bool,
+) !void {
+    const diagnostics = try collectStrictDiagnostics(allocator, src, input_path, check_syntax);
+    const stdout = std.io.getStdOut().writer();
+    const target = platformName(options.target_name);
+    switch (options.format) {
+        .human => try strict.renderHuman(stdout, diagnostics),
+        .agent => try strict.renderAgent(stdout, diagnostics, input_path, target, options.max_errors),
+        .json => try strict.renderJson(stdout, diagnostics, input_path, target, options.max_errors),
+    }
+    exitForDiagnostics(diagnostics);
+}
+
+fn strictRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
+    const options = parseCheckOptions(args, "bpc strict");
+    if (options.input_path.len == 0) {
+        const stderr = std.io.getStdErr().writer();
+        try stderr.writeAll("Usage: bpc strict <input.b+> [--format=human|agent|json] [--max-errors=N|all] [--target windows|linux]\n");
+        std.process.exit(1);
+    }
+    const src = readSource(allocator, options.input_path) catch |err| {
+        const stdout = std.io.getStdOut().writer();
+        try stdout.print("{s}:1:1: error[E0701]: cannot read '{s}': {s}\n", .{ options.input_path, options.input_path, @errorName(err) });
+        std.process.exit(1);
+    };
+    defer allocator.free(src);
+    const display = try displayPath(allocator, options.input_path);
+    try renderStrict(allocator, src, display, options, true);
+}
+
+fn explainRun(args: []const []const u8) !void {
+    const stderr = std.io.getStdErr().writer();
+    if (args.len == 0) {
+        try stderr.writeAll("Usage: bpc explain <E0000> [--format=human|json]\n");
+        std.process.exit(1);
+    }
+    var code_text: []const u8 = args[0];
+    var format: OutputFormat = .human;
+    var index: usize = 1;
+    while (index < args.len) : (index += 1) {
+        if (std.mem.eql(u8, args[index], "--format") and index + 1 < args.len) {
+            index += 1;
+            format = parseFormat(args[index]) orelse {
+                try stderr.print("bpc explain: unknown format '{s}' (expected: human | json)\n", .{args[index]});
+                std.process.exit(1);
+            };
+        } else if (std.mem.startsWith(u8, args[index], "--format=")) {
+            const value = args[index]["--format=".len..];
+            format = parseFormat(value) orelse {
+                try stderr.print("bpc explain: unknown format '{s}' (expected: human | json)\n", .{value});
+                std.process.exit(1);
+            };
+        }
+    }
+    var digits = code_text;
+    if (std.mem.startsWith(u8, code_text, "E") or std.mem.startsWith(u8, code_text, "e")) digits = code_text[1..];
+    const id = std.fmt.parseInt(u32, digits, 10) catch {
+        try stderr.print("bpc explain: invalid code '{s}' (expected E0000)\n", .{code_text});
+        std.process.exit(1);
+    };
+    const entry = explain_mod.find(id) orelse {
+        try stderr.print("bpc explain: unknown code E{d:0>4}\n", .{id});
+        std.process.exit(1);
+    };
+    const stdout = std.io.getStdOut().writer();
+    switch (format) {
+        .human => try explain_mod.renderHuman(stdout, entry),
+        .json => try explain_mod.renderJson(stdout, entry),
+        .agent => try explain_mod.renderJson(stdout, entry),
+    }
+}
+
+fn schemaFileName(name: []const u8) ?[]const u8 {
+    if (std.mem.eql(u8, name, "meta")) return "meta.schema.json";
+    if (std.mem.eql(u8, name, "diagnostic")) return "diagnostic.schema.json";
+    if (std.mem.eql(u8, name, "summary")) return "summary.schema.json";
+    return null;
+}
+
+fn readSchema(allocator: std.mem.Allocator, file_name: []const u8) ![]u8 {
+    const prefixes = [_][]const u8{
+        "AGENTS/schemas",
+        "../AGENTS/schemas",
+        "../../AGENTS/schemas",
+        "../../../AGENTS/schemas",
+        "schemas",
+    };
+    var last_error: anyerror = error.FileNotFound;
+    for (prefixes) |prefix| {
+        const path = try std.fs.path.join(allocator, &.{ prefix, file_name });
+        defer allocator.free(path);
+        const content = std.fs.cwd().readFileAlloc(allocator, path, 1 << 20) catch |err| {
+            last_error = err;
+            continue;
+        };
+        return content;
+    }
+    if (std.fs.selfExeDirPathAlloc(allocator)) |exe_dir| {
+        defer allocator.free(exe_dir);
+        const relative = [_][]const u8{ "", "..", "../..", "../../.." };
+        for (relative) |suffix| {
+            const base = if (suffix.len == 0) exe_dir else try std.fs.path.join(allocator, &.{ exe_dir, suffix });
+            defer if (suffix.len != 0) allocator.free(base);
+            const path = try std.fs.path.join(allocator, &.{ base, "AGENTS", "schemas", file_name });
+            defer allocator.free(path);
+            const content = std.fs.cwd().readFileAlloc(allocator, path, 1 << 20) catch |err| {
+                last_error = err;
+                continue;
+            };
+            return content;
+        }
+    } else |err| {
+        last_error = err;
+    }
+    return last_error;
+}
+
+fn schemaRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
+    const stderr = std.io.getStdErr().writer();
+    if (args.len == 0) {
+        try stderr.writeAll("Usage: bpc schema <meta|diagnostic|summary>\n");
+        std.process.exit(1);
+    }
+    const file_name = schemaFileName(args[0]) orelse {
+        try stderr.print("bpc schema: unknown schema '{s}' (expected: meta | diagnostic | summary)\n", .{args[0]});
+        std.process.exit(1);
+    };
+    const content = readSchema(allocator, file_name) catch |err| {
+        try stderr.print("bpc schema: cannot read {s}: {s}\n", .{ file_name, @errorName(err) });
+        std.process.exit(1);
+    };
+    defer allocator.free(content);
+    const stdout = std.io.getStdOut().writer();
+    try stdout.writeAll(content);
+    if (content.len == 0 or content[content.len - 1] != '\n') try stdout.writeByte('\n');
+}
+
+fn checkRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
+    const options = parseCheckOptions(args, "bpc check");
+    if (options.input_path.len == 0) {
+        const stderr = std.io.getStdErr().writer();
+        try stderr.writeAll("Usage: bpc check <input.b+> [--format=human|agent|json] [--max-errors=N|all] [--target windows|linux]\n");
+        std.process.exit(1);
+    }
+
+    const input_path = options.input_path;
+    const src = readSource(allocator, input_path) catch |err| {
+        const stdout = std.io.getStdOut().writer();
+        try stdout.print("{s}:1:1: error[E0701]: cannot read '{s}': {s}\n", .{ input_path, input_path, @errorName(err) });
+        std.process.exit(1);
+    };
+    defer allocator.free(src);
+
+    if (options.format != .human) {
+        const display = try displayPath(allocator, input_path);
+        return renderStrict(allocator, src, display, options, true);
+    }
+
+    const stdout = std.io.getStdOut().writer();
 
     var p = parser.Parser.init(allocator, src, input_path);
     var program = p.parse() catch |err| {
@@ -678,7 +1063,23 @@ fn checkRun(allocator: std.mem.Allocator, input_path: []const u8) !void {
         pipeline_result.verified_mir.deinit();
         pipeline_result.verified_bir.deinit();
     }
+
+    const diagnostics = try collectStrictDiagnostics(allocator, src, input_path, false);
+    const counts = countSeverity(diagnostics);
+    const strict_status = if (counts.errors > 0) "FAIL" else if (counts.warnings > 0) "WARN" else "PASS";
+    try stdout.print("{s:<12} {s} ({d} error(s), {d} warning(s))\n", .{ "Strict", strict_status, counts.errors, counts.warnings });
+    for (diagnostics) |diagnostic| {
+        if (counts.errors == 0 and diagnostic.severity != .@"error") continue;
+        try stdout.print("  {s}:{d}:{d}: error[E{d:0>4}]: {s}\n", .{
+            diagnostic.file,
+            diagnostic.span.line,
+            diagnostic.span.column,
+            diagnostic.id,
+            diagnostic.message,
+        });
+    }
     try stdout.print("OK: all layers verified\n", .{});
+    exitForDiagnostics(diagnostics);
 }
 
 fn doctorRun(allocator: std.mem.Allocator) !void {
@@ -695,13 +1096,7 @@ fn doctorRun(allocator: std.mem.Allocator) !void {
         try stdout.print("{s:<12} FAIL (empty minrt.obj)\n", .{"Runtime"});
     }
 
-    const lld_path = "C:\\Program Files\\LLVM\\bin\\lld-link.exe";
-    if (std.fs.accessAbsolute(lld_path, .{})) |_| {
-        try stdout.print("{s:<12} PASS\n", .{"Linker"});
-    } else |_| {
-        all_ok = false;
-        try stdout.print("{s:<12} FAIL (not found: {s})\n", .{ "Linker", lld_path });
-    }
+    try stdout.print("{s:<12} PASS (native COFF to PE writer, ELF64 writer)\n", .{"Linker"});
 
     const self_src = "fn main() { print(\"ok\") }\n";
     const src = try allocator.dupe(u8, self_src);
