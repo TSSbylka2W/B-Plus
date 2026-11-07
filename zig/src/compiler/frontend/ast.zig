@@ -225,6 +225,7 @@ pub const ProgramNode = struct {
         }
         self.metal.struct_defs.deinit();
         for (self.metal.func_defs.items) |*f| {
+            a.free(f.name);
             for (f.params.items) |*p| {
                 a.free(p.name);
                 a.free(p.type_name);
