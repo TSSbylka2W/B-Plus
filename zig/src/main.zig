@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const builtin = @import("builtin");
 const ast = @import("compiler/frontend/ast.zig");
 const parser = @import("compiler/frontend/parser/parser.zig");
@@ -75,8 +75,10 @@ pub fn main() !void {
         try stderr.writeAll("       bpc check <input.b+>        verify all IR layers without codegen\n");
         try stderr.writeAll("       bpc check <input.b+> --format=agent|json [--max-errors=N|all]\n");
         try stderr.writeAll("       bpc strict <input.b+> [--format=human|agent|json] [--max-errors=N|all]\n");
+        try stderr.writeAll("       bpc strict <input.b+> [--baseline=<file>] [--save-baseline=<file>]\n");
+        try stderr.writeAll("       bpc fix    <input.b+> [--dry-run] [--include-suggested] [--format=human|agent]\n");
         try stderr.writeAll("       bpc explain <E0000> [--format=human|json]\n");
-        try stderr.writeAll("       bpc schema <meta|diagnostic|summary>\n");
+        try stderr.writeAll("       bpc schema <meta|diagnostic|summary|fix|baseline>\n");
         try stderr.writeAll("       bpc doctor                  compiler health check\n");
         std.process.exit(1);
     }
@@ -92,6 +94,9 @@ pub fn main() !void {
     }
     if (std.mem.eql(u8, command, "strict")) {
         return strictRun(allocator, args[2..]);
+    }
+    if (std.mem.eql(u8, command, "fix")) {
+        return fixRun(allocator, args[2..]);
     }
     if (std.mem.eql(u8, command, "explain")) {
         return explainRun(args[2..]);
@@ -520,16 +525,33 @@ pub fn main() !void {
     const is_dll = std.mem.eql(u8, command, "dll");
     const is_run = std.mem.eql(u8, command, "run");
 
-    // For .b+ files: use bir_bplus_frontend path (B+ native syntax: x = 10 without var)
+    // For .b+ files: prefer the verified pipeline, fall back to the legacy
+    // line-based lowering only if the verified pipeline cannot produce code.
     const is_bplus_file = std.mem.endsWith(u8, input_path, ".b+");
     if (is_bplus_file and (is_run or is_dll)) {
-        var bir_module = try bir_bplus_frontend.lowerProgram(allocator, &program);
+        var type_engine = type_sys.TypeEngine.init(allocator);
+        defer type_engine.deinit();
 
-        const mfuncs = try bir_cpu.lowerModuleToMir(allocator, &bir_module);
+        var verified_result: ?ver_pipeline.FullVerifiedResult =
+            ver_pipeline.runFullVerifiedPipeline(allocator, &program, &sema_result_main, &type_engine) catch null;
+        defer if (verified_result) |*result| {
+            result.verified_machine.deinit();
+            result.verified_mir.deinit();
+            result.verified_bir.deinit();
+        };
 
-        var mir_funcs_list = std.ArrayList(mir.MFunction).init(allocator);
-        try mir_funcs_list.appendSlice(mfuncs);
-        _ = mir.MModule{ .functions = mir_funcs_list, .allocator = allocator };
+        var legacy_bir: ?bir.Module = null;
+        defer if (legacy_bir) |*module| module.deinit();
+
+        const mfuncs: []mir.MFunction = blk: {
+            if (verified_result) |*result| {
+                const functions = result.verified_mir.getModule().functions.items;
+                if (functions.len > 0) break :blk functions;
+            }
+            const module = try bir_bplus_frontend.lowerProgram(allocator, &program);
+            legacy_bir = module;
+            break :blk try bir_cpu.lowerModuleToMir(allocator, &legacy_bir.?);
+        };
 
         var obj_list: std.ArrayList(u8) = undefined;
         defer obj_list.deinit();
@@ -708,6 +730,10 @@ const CheckOptions = struct {
     format: OutputFormat = .human,
     max_errors: usize = 20,
     target_name: ?[]const u8 = null,
+    baseline_path: ?[]const u8 = null,
+    save_baseline_path: ?[]const u8 = null,
+    dry_run: bool = false,
+    include_suggested: bool = false,
 };
 
 fn parseFormat(value: []const u8) ?OutputFormat {
@@ -769,6 +795,28 @@ fn parseCheckOptions(args: []const []const u8, usage: []const u8) CheckOptions {
             options.target_name = args[index];
         } else if (std.mem.startsWith(u8, arg, "--target=")) {
             options.target_name = arg["--target=".len..];
+        } else if (std.mem.eql(u8, arg, "--baseline")) {
+            if (index + 1 >= args.len) {
+                stderr.print("{s}: --baseline requires a value\n", .{usage}) catch {};
+                std.process.exit(1);
+            }
+            index += 1;
+            options.baseline_path = args[index];
+        } else if (std.mem.startsWith(u8, arg, "--baseline=")) {
+            options.baseline_path = arg["--baseline=".len..];
+        } else if (std.mem.eql(u8, arg, "--save-baseline")) {
+            if (index + 1 >= args.len) {
+                stderr.print("{s}: --save-baseline requires a value\n", .{usage}) catch {};
+                std.process.exit(1);
+            }
+            index += 1;
+            options.save_baseline_path = args[index];
+        } else if (std.mem.startsWith(u8, arg, "--save-baseline=")) {
+            options.save_baseline_path = arg["--save-baseline=".len..];
+        } else if (std.mem.eql(u8, arg, "--dry-run")) {
+            options.dry_run = true;
+        } else if (std.mem.eql(u8, arg, "--include-suggested")) {
+            options.include_suggested = true;
         } else if (!std.mem.startsWith(u8, arg, "-") and options.input_path.len == 0) {
             options.input_path = arg;
         }
@@ -867,6 +915,55 @@ fn exitForDiagnostics(diagnostics: []const strict.Diagnostic) noreturn {
     std.process.exit(if (counts.errors > 0 or counts.warnings > 0) 1 else 0);
 }
 
+const Baseline = struct {
+    schema: []const u8 = "bpc.baseline/1",
+    fingerprints: []const []const u8 = &.{},
+};
+
+fn loadBaseline(allocator: std.mem.Allocator, path: []const u8) std.StringHashMap(void) {
+    var map = std.StringHashMap(void).init(allocator);
+    const text = std.fs.cwd().readFileAlloc(allocator, path, 32 * 1024 * 1024) catch return map;
+    defer allocator.free(text);
+    var parsed = std.json.parseFromSlice(Baseline, allocator, text, .{ .ignore_unknown_fields = true }) catch return map;
+    defer parsed.deinit();
+    for (parsed.value.fingerprints) |fingerprint| {
+        if (fingerprint.len != 16) continue;
+        const key = allocator.dupe(u8, fingerprint) catch continue;
+        map.put(key, {}) catch {};
+    }
+    return map;
+}
+
+fn saveBaseline(allocator: std.mem.Allocator, path: []const u8, diagnostics: []const strict.Diagnostic) !void {
+    _ = allocator;
+    var file = try std.fs.cwd().createFile(path, .{ .truncate = true });
+    defer file.close();
+    const writer = file.writer();
+    try writer.writeAll("{\"schema\":\"bpc.baseline/1\",\"fingerprints\":[");
+    for (diagnostics, 0..) |diagnostic, index| {
+        if (index > 0) try writer.writeByte(',');
+        const fingerprint = strict.fingerprintOf(diagnostic);
+        try writer.writeByte('"');
+        try writer.writeAll(&fingerprint);
+        try writer.writeByte('"');
+    }
+    try writer.writeAll("]}\n");
+}
+
+fn filterBaseline(
+    allocator: std.mem.Allocator,
+    diagnostics: []const strict.Diagnostic,
+    baseline: *std.StringHashMap(void),
+) ![]strict.Diagnostic {
+    var kept = std.ArrayList(strict.Diagnostic).init(allocator);
+    for (diagnostics) |diagnostic| {
+        const fingerprint = strict.fingerprintOf(diagnostic);
+        if (baseline.contains(&fingerprint)) continue;
+        try kept.append(diagnostic);
+    }
+    return kept.toOwnedSlice();
+}
+
 fn renderStrict(
     allocator: std.mem.Allocator,
     src: []const u8,
@@ -874,13 +971,31 @@ fn renderStrict(
     options: CheckOptions,
     check_syntax: bool,
 ) !void {
-    const diagnostics = try collectStrictDiagnostics(allocator, src, input_path, check_syntax);
+    var diagnostics = try collectStrictDiagnostics(allocator, src, input_path, check_syntax);
     const stdout = std.io.getStdOut().writer();
+    const stderr = std.io.getStdErr().writer();
+    var suppressed: usize = 0;
+
+    if (options.save_baseline_path) |path| {
+        saveBaseline(allocator, path, diagnostics) catch |err| {
+            try stderr.print("bpc: cannot write baseline '{s}': {s}\n", .{ path, @errorName(err) });
+        };
+    }
+    if (options.baseline_path) |path| {
+        var baseline = loadBaseline(allocator, path);
+        const before = diagnostics.len;
+        diagnostics = try filterBaseline(allocator, diagnostics, &baseline);
+        suppressed = before - diagnostics.len;
+    }
+
     const target = platformName(options.target_name);
     switch (options.format) {
-        .human => try strict.renderHuman(stdout, diagnostics),
-        .agent => try strict.renderAgent(stdout, diagnostics, input_path, target, options.max_errors),
-        .json => try strict.renderJson(stdout, diagnostics, input_path, target, options.max_errors),
+        .human => {
+            if (suppressed > 0) try stdout.print("{d} known diagnostic(s) suppressed by baseline\n", .{suppressed});
+            try strict.renderHuman(stdout, diagnostics);
+        },
+        .agent => try strict.renderAgent(stdout, diagnostics, input_path, target, options.max_errors, suppressed),
+        .json => try strict.renderJson(stdout, diagnostics, input_path, target, options.max_errors, suppressed),
     }
     exitForDiagnostics(diagnostics);
 }
@@ -900,6 +1015,62 @@ fn strictRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
     defer allocator.free(src);
     const display = try displayPath(allocator, options.input_path);
     try renderStrict(allocator, src, display, options, true);
+}
+
+fn fixRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
+    const options = parseCheckOptions(args, "bpc fix");
+    const stdout = std.io.getStdOut().writer();
+    const stderr = std.io.getStdErr().writer();
+    if (options.input_path.len == 0) {
+        try stderr.writeAll("Usage: bpc fix <input.b+> [--dry-run] [--include-suggested] [--format=human|agent] [--target windows|linux]\n");
+        std.process.exit(1);
+    }
+    const src = readSource(allocator, options.input_path) catch |err| {
+        try stderr.print("bpc fix: cannot read '{s}': {s}\n", .{ options.input_path, @errorName(err) });
+        std.process.exit(1);
+    };
+    defer allocator.free(src);
+    const display = try displayPath(allocator, options.input_path);
+
+    const initial = try strict.checkSource(allocator, src, display);
+    strict.sortDiagnostics(initial);
+    const result = try strict.applySafeFixes(allocator, src, initial, options.include_suggested);
+    defer allocator.free(result.source);
+
+    if (options.format == .human) {
+        try stdout.print("applied {d} fix(es), skipped {d}\n", .{ result.applied, result.skipped });
+    } else {
+        try stdout.writeAll("{\"schema\":\"bpc.fix/1\",\"applied\":");
+        try stdout.print("{d},\"skipped\":{d},\"dry_run\":{s},\"file\":", .{
+            result.applied,
+            result.skipped,
+            if (options.dry_run) "true" else "false",
+        });
+        try strict.writeJsonString(stdout, display);
+        try stdout.writeAll("}\n");
+    }
+
+    if (!options.dry_run and result.applied > 0) {
+        var file = std.fs.cwd().createFile(options.input_path, .{ .truncate = true }) catch |err| {
+            try stderr.print("bpc fix: cannot write '{s}': {s}\n", .{ options.input_path, @errorName(err) });
+            std.process.exit(1);
+        };
+        defer file.close();
+        try file.writeAll(result.source);
+    }
+    if (options.dry_run and options.format == .human) {
+        try stdout.writeAll("dry run: file not modified\n");
+    }
+
+    const effective = if (options.dry_run) src else result.source;
+    const remaining = try strict.checkSource(allocator, effective, display);
+    strict.sortDiagnostics(remaining);
+    const target = platformName(options.target_name);
+    switch (options.format) {
+        .human => try strict.renderHuman(stdout, remaining),
+        else => try strict.renderAgent(stdout, remaining, display, target, options.max_errors, 0),
+    }
+    exitForDiagnostics(remaining);
 }
 
 fn explainRun(args: []const []const u8) !void {
@@ -948,6 +1119,8 @@ fn schemaFileName(name: []const u8) ?[]const u8 {
     if (std.mem.eql(u8, name, "meta")) return "meta.schema.json";
     if (std.mem.eql(u8, name, "diagnostic")) return "diagnostic.schema.json";
     if (std.mem.eql(u8, name, "summary")) return "summary.schema.json";
+    if (std.mem.eql(u8, name, "fix")) return "fix.schema.json";
+    if (std.mem.eql(u8, name, "baseline")) return "baseline.schema.json";
     return null;
 }
 
@@ -992,11 +1165,11 @@ fn readSchema(allocator: std.mem.Allocator, file_name: []const u8) ![]u8 {
 fn schemaRun(allocator: std.mem.Allocator, args: []const []const u8) !void {
     const stderr = std.io.getStdErr().writer();
     if (args.len == 0) {
-        try stderr.writeAll("Usage: bpc schema <meta|diagnostic|summary>\n");
+        try stderr.writeAll("Usage: bpc schema <meta|diagnostic|summary|fix|baseline>\n");
         std.process.exit(1);
     }
     const file_name = schemaFileName(args[0]) orelse {
-        try stderr.print("bpc schema: unknown schema '{s}' (expected: meta | diagnostic | summary)\n", .{args[0]});
+        try stderr.print("bpc schema: unknown schema '{s}' (expected: meta | diagnostic | summary | fix | baseline)\n", .{args[0]});
         std.process.exit(1);
     };
     const content = readSchema(allocator, file_name) catch |err| {

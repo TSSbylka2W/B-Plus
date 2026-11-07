@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 check
 ALL CHECKS PASSED
 ```
 
-включая `3 passed, 0 failed` для Windows E2E и `3 passed, 0 failed` для
+включая `4 passed, 0 failed` для Windows E2E и `4 passed, 0 failed` для
 Linux-образов.
 
 ## Что НЕЛЬЗЯ делать

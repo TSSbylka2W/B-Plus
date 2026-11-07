@@ -439,18 +439,25 @@ pub fn checkSource(allocator: std.mem.Allocator, source: []const u8, file: []con
     var index: usize = 0;
     while (index < lines.len) : (index += 1) {
         const header = parseFunctionHeader(lines[index].text) orelse continue;
-        const body_start = index + 1;
+        const header_delta = braceDelta(lines[index].text);
+        const same_line_body = header_delta == 0 and std.mem.indexOfScalar(u8, lines[index].text, '{') != null;
+        var body_start = index + 1;
+        if (same_line_body) body_start = index;
         var depth: i32 = 0;
         var scan = index;
         var opened = false;
         var body_end = lines.len;
-        while (scan < lines.len) : (scan += 1) {
-            const delta = braceDelta(lines[scan].text);
-            depth += delta;
-            if (delta > 0) opened = true;
-            if (opened and depth <= 0) {
-                body_end = scan;
-                break;
+        if (same_line_body) {
+            body_end = index + 1;
+        } else {
+            while (scan < lines.len) : (scan += 1) {
+                const delta = braceDelta(lines[scan].text);
+                depth += delta;
+                if (delta > 0) opened = true;
+                if (opened and depth <= 0) {
+                    body_end = scan;
+                    break;
+                }
             }
         }
         const function = Function{
@@ -460,8 +467,10 @@ pub fn checkSource(allocator: std.mem.Allocator, source: []const u8, file: []con
             .body_end = body_end,
         };
         try checker.checkFunction(function, lines);
-        if (body_end > index) index = body_end;
+        if (!same_line_body and body_end > index) index = body_end;
     }
+
+    try analyzeTokens(&checker);
 
     return checker.diagnostics.toOwnedSlice();
 }
@@ -481,11 +490,36 @@ fn parseFunctionHeader(line: []const u8) ?Header {
     if (name_len == 0) return null;
     const name = rest[0..name_len];
 
+    var index = name_len;
+    if (index < rest.len and rest[index] == '(') {
+        var depth: i32 = 0;
+        while (index < rest.len) : (index += 1) {
+            if (rest[index] == '(') {
+                depth += 1;
+            } else if (rest[index] == ')') {
+                depth -= 1;
+                if (depth == 0) {
+                    index += 1;
+                    break;
+                }
+            }
+        }
+    }
+    const tail = std.mem.trimLeft(u8, rest[index..], " \t");
     var return_type: ?[]const u8 = null;
-    if (std.mem.indexOf(u8, rest, "->")) |arrow| {
-        var tail = std.mem.trim(u8, rest[arrow + 2 ..], " \t");
-        if (std.mem.indexOfScalar(u8, tail, '{')) |brace| tail = std.mem.trim(u8, tail[0..brace], " \t");
-        if (tail.len > 0) return_type = tail;
+    var type_text: ?[]const u8 = null;
+    if (std.mem.startsWith(u8, tail, "->")) {
+        type_text = std.mem.trimLeft(u8, tail[2..], " \t");
+    } else if (tail.len > 0 and tail[0] == ':') {
+        type_text = std.mem.trimLeft(u8, tail[1..], " \t");
+    }
+    if (type_text) |candidate| {
+        var end = std.mem.indexOfAny(u8, candidate, " {\t\r") orelse candidate.len;
+        if (end == 0) {
+            end = candidate.len;
+        }
+        const value = std.mem.trim(u8, candidate[0..end], " \t");
+        if (value.len > 0) return_type = value;
     }
     return .{ .name = name, .return_type = return_type };
 }
@@ -729,6 +763,877 @@ fn position(source: []const u8, offset: usize) Position {
     return .{ .line = line, .column = column };
 }
 
+const TokKind = enum { ident, number, string, symbol };
+
+const Tok = struct {
+    kind: TokKind,
+    start: usize,
+    end: usize,
+    line: u32 = 0,
+};
+
+fn tokText(source: []const u8, tok: Tok) []const u8 {
+    return source[tok.start..tok.end];
+}
+
+fn isSymbolText(source: []const u8, tok: Tok, text: []const u8) bool {
+    return tok.kind == .symbol and std.mem.eql(u8, tokText(source, tok), text);
+}
+
+fn isIdentStartByte(byte: u8) bool {
+    return (byte >= 'a' and byte <= 'z') or (byte >= 'A' and byte <= 'Z') or byte == '_';
+}
+
+fn isIdentByte(byte: u8) bool {
+    return isIdentStartByte(byte) or (byte >= '0' and byte <= '9');
+}
+
+fn tokenize(allocator: std.mem.Allocator, source: []const u8) ![]Tok {
+    var tokens = std.ArrayList(Tok).init(allocator);
+    errdefer tokens.deinit();
+    var index: usize = 0;
+    while (index < source.len) {
+        const byte = source[index];
+        if (byte == ' ' or byte == '\t' or byte == '\r' or byte == '\n') {
+            index += 1;
+            continue;
+        }
+        if (byte == '/' and index + 1 < source.len and source[index + 1] == '/') {
+            while (index < source.len and source[index] != '\n') index += 1;
+            continue;
+        }
+        if (byte == '/' and index + 1 < source.len and source[index + 1] == '*') {
+            index += 2;
+            while (index + 1 < source.len and !(source[index] == '*' and source[index + 1] == '/')) index += 1;
+            index = @min(index + 2, source.len);
+            continue;
+        }
+        if (byte == '"') {
+            const start = index;
+            index += 1;
+            while (index < source.len) {
+                if (source[index] == '\\' and index + 1 < source.len) {
+                    index += 2;
+                    continue;
+                }
+                if (source[index] == '"') {
+                    index += 1;
+                    break;
+                }
+                index += 1;
+            }
+            try tokens.append(.{ .kind = .string, .start = start, .end = index });
+            continue;
+        }
+        if (isIdentStartByte(byte)) {
+            const start = index;
+            index += 1;
+            while (index < source.len and isIdentByte(source[index])) index += 1;
+            try tokens.append(.{ .kind = .ident, .start = start, .end = index });
+            continue;
+        }
+        if (byte >= '0' and byte <= '9') {
+            const start = index;
+            index += 1;
+            while (index < source.len and (isIdentByte(source[index]) or source[index] == '.')) index += 1;
+            try tokens.append(.{ .kind = .number, .start = start, .end = index });
+            continue;
+        }
+        var length: usize = 1;
+        if (index + 1 < source.len) {
+            const pair = source[index .. index + 2];
+            const pairs = [_][]const u8{
+                "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "::",
+                "+=", "-=", "*=", "/=", "%=", "..",
+            };
+            for (pairs) |candidate| {
+                if (std.mem.eql(u8, pair, candidate)) {
+                    length = 2;
+                    break;
+                }
+            }
+        }
+        try tokens.append(.{ .kind = .symbol, .start = index, .end = index + length });
+        index += length;
+    }
+
+    var line: u32 = 1;
+    var cursor: usize = 0;
+    for (tokens.items) |*token| {
+        while (cursor < token.start) : (cursor += 1) {
+            if (source[cursor] == '\n') line += 1;
+        }
+        token.line = line;
+    }
+    return tokens.toOwnedSlice();
+}
+
+fn isKeywordText(name: []const u8) bool {
+    const keywords = [_][]const u8{
+        "fn", "let", "var", "mut", "if", "else", "while", "for", "in", "return",
+        "break", "continue", "struct", "enum", "type", "impl", "extern", "pub",
+        "unsafe", "const", "import", "match", "as", "true", "false", "nil",
+        "and", "or", "not", "is", "on", "state", "entry", "always",
+        "transition", "export", "self", "defer", "loop", "switch",
+    };
+    for (keywords) |keyword| {
+        if (std.mem.eql(u8, name, keyword)) return true;
+    }
+    return false;
+}
+
+fn isBuiltinText(name: []const u8) bool {
+    const builtins = [_][]const u8{
+        "print", "free", "malloc", "ptr_load", "ptr_store",
+        "reinterpret_cast", "addr", "sizeof", "alignof",
+        "print_i64", "print_f64", "print_str", "read_i64",
+        "bplus_exit", "bplus_malloc", "bplus_free",
+        "bpc_read_line", "bpc_str_equal",
+        "GetStdHandle", "WriteConsoleA", "ReadConsoleA",
+        "ExitProcess", "GetLastError", "VirtualAlloc",
+        "LoadLibraryA", "GetProcAddress",
+    };
+    for (builtins) |builtin| {
+        if (std.mem.eql(u8, name, builtin)) return true;
+    }
+    return false;
+}
+
+fn isTypeNameText(name: []const u8) bool {
+    const types = [_][]const u8{
+        "i8", "i16", "i32", "i64", "i128", "u8", "u16", "u32", "u64",
+        "u128", "isize", "usize", "f32", "f64", "bool", "string", "String",
+        "str", "void", "char", "byte",
+    };
+    for (types) |type_name| {
+        if (std.mem.eql(u8, name, type_name)) return true;
+    }
+    return false;
+}
+
+const FuncSig = struct {
+    name: []const u8,
+    params: usize,
+    name_offset: usize,
+    params_start: usize,
+    params_end: usize,
+    body_start: usize,
+    body_end: usize,
+    has_body: bool,
+};
+
+const Local = struct {
+    name: []const u8,
+    name_offset: usize,
+    type_name: ?[]const u8 = null,
+    decl_index: usize,
+    mutable: bool,
+    assigned: bool,
+    initialized: bool,
+    used: bool,
+    mut_offset: usize,
+    explicit: bool,
+};
+
+fn analyzeTokens(self: *Checker) !void {
+    const tokens = try tokenize(self.allocator, self.source);
+    defer self.allocator.free(tokens);
+
+    var funcs = std.StringHashMap(FuncSig).init(self.allocator);
+    defer funcs.deinit();
+    var types = std.StringHashMap(void).init(self.allocator);
+    defer types.deinit();
+    var globals = std.StringHashMap(void).init(self.allocator);
+    defer globals.deinit();
+
+    try collectTopLevel(self,tokens, &funcs, &types, &globals);
+
+    var iterator = funcs.iterator();
+    while (iterator.next()) |entry| {
+        const signature = entry.value_ptr.*;
+        if (!signature.has_body) continue;
+        try analyzeFunctionBody(self,tokens, signature, &funcs, &types, &globals);
+    }
+}
+
+fn collectTopLevel(
+    self: *Checker,
+    tokens: []const Tok,
+    funcs: *std.StringHashMap(FuncSig),
+    types: *std.StringHashMap(void),
+    globals: *std.StringHashMap(void),
+) !void {
+    var index: usize = 0;
+    var depth: i32 = 0;
+    while (index < tokens.len) : (index += 1) {
+        const token = tokens[index];
+        if (token.kind == .symbol) {
+            if (isSymbolText(self.source, token, "{")) depth += 1;
+            if (isSymbolText(self.source, token, "}")) depth -= 1;
+            continue;
+        }
+        if (token.kind != .ident) continue;
+        const text = tokText(self.source, token);
+
+        if (std.mem.eql(u8, text, "var") or std.mem.eql(u8, text, "let")) {
+            var cursor = index + 1;
+            if (cursor < tokens.len and tokens[cursor].kind == .ident and
+                std.mem.eql(u8, tokText(self.source, tokens[cursor]), "mut"))
+            {
+                cursor += 1;
+            }
+            if (cursor < tokens.len and tokens[cursor].kind == .ident) {
+                globals.put(tokText(self.source, tokens[cursor]), {}) catch {};
+            }
+            continue;
+        }
+        if (depth != 0) continue;
+
+        if (std.mem.eql(u8, text, "extern")) {
+            if (index + 1 < tokens.len and tokens[index + 1].kind == .ident and
+                std.mem.eql(u8, tokText(self.source, tokens[index + 1]), "fn"))
+            {
+                index = try parseFnSignature(self,tokens, index + 1, funcs) - 1;
+            }
+            continue;
+        }
+        if (std.mem.eql(u8, text, "fn")) {
+            index = try parseFnSignature(self,tokens, index, funcs) - 1;
+            continue;
+        }
+        if (std.mem.eql(u8, text, "struct") or std.mem.eql(u8, text, "enum") or
+            std.mem.eql(u8, text, "type") or std.mem.eql(u8, text, "impl"))
+        {
+            if (index + 1 < tokens.len and tokens[index + 1].kind == .ident) {
+                types.put(tokText(self.source, tokens[index + 1]), {}) catch {};
+            }
+            var scan = index + 2;
+            while (scan < tokens.len and !isSymbolText(self.source, tokens[scan], "{")) : (scan += 1) {}
+            if (scan < tokens.len) {
+                var nesting: i32 = 0;
+                while (scan < tokens.len) : (scan += 1) {
+                    if (isSymbolText(self.source, tokens[scan], "{")) nesting += 1;
+                    if (isSymbolText(self.source, tokens[scan], "}")) {
+                        nesting -= 1;
+                        if (nesting == 0) {
+                            scan += 1;
+                            break;
+                        }
+                    }
+                }
+                index = scan - 1;
+            }
+            continue;
+        }
+        if (std.mem.eql(u8, text, "const")) {
+            if (index + 1 < tokens.len and tokens[index + 1].kind == .ident) {
+                globals.put(tokText(self.source, tokens[index + 1]), {}) catch {};
+            }
+        }
+    }
+}
+
+fn parseFnSignature(
+    self: *Checker,
+    tokens: []const Tok,
+    fn_index: usize,
+    funcs: *std.StringHashMap(FuncSig),
+) !usize {
+    var index = fn_index + 1;
+    if (index >= tokens.len or tokens[index].kind != .ident) return fn_index + 1;
+    const name_token = tokens[index];
+    const name = tokText(self.source, name_token);
+    index += 1;
+    if (index >= tokens.len or !isSymbolText(self.source, tokens[index], "(")) return index;
+
+    const params_start = index;
+    var param_count: usize = 0;
+    var nesting: i32 = 0;
+    var has_content = false;
+    var scan = index;
+    var params_end = index;
+    while (scan < tokens.len) : (scan += 1) {
+        if (isSymbolText(self.source, tokens[scan], "(")) {
+            nesting += 1;
+            continue;
+        }
+        if (isSymbolText(self.source, tokens[scan], ")")) {
+            nesting -= 1;
+            if (nesting == 0) {
+                if (has_content) param_count += 1;
+                params_end = scan;
+                break;
+            }
+            continue;
+        }
+        if (nesting == 1 and isSymbolText(self.source, tokens[scan], ",")) {
+            param_count += 1;
+            has_content = false;
+            continue;
+        }
+        if (nesting == 1) has_content = true;
+    }
+
+    const after = params_end + 1;
+    var brace = after;
+    while (brace < tokens.len) : (brace += 1) {
+        if (isSymbolText(self.source, tokens[brace], "{")) break;
+        if (isSymbolText(self.source, tokens[brace], ";")) break;
+    }
+    const has_body = brace < tokens.len and isSymbolText(self.source, tokens[brace], "{");
+
+    var body_start: usize = 0;
+    var body_end: usize = 0;
+    var next_index = brace;
+    if (has_body) {
+        body_start = brace + 1;
+        var nesting_body: i32 = 0;
+        var walk = brace;
+        while (walk < tokens.len) : (walk += 1) {
+            if (isSymbolText(self.source, tokens[walk], "{")) nesting_body += 1;
+            if (isSymbolText(self.source, tokens[walk], "}")) {
+                nesting_body -= 1;
+                if (nesting_body == 0) {
+                    body_end = walk;
+                    next_index = walk + 1;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (funcs.getPtr(name)) |previous| {
+        const message = try std.fmt.allocPrint(self.allocator, "function '{s}' is already declared", .{name});
+        const related_items = try self.allocator.alloc(Related, 1);
+        related_items[0] = .{
+            .file = self.file,
+            .span = self.spanAt(previous.name_offset, previous.name_offset + name.len),
+            .message = "previous declaration is here",
+        };
+        self.push(.{
+            .id = 107,
+            .severity = .@"error",
+            .stage = .sema,
+            .message = message,
+            .file = self.file,
+            .span = self.spanAt(name_token.start, name_token.end),
+            .help = "remove the duplicate or rename one of the functions",
+            .related = related_items,
+        });
+    } else {
+        funcs.put(name, .{
+            .name = name,
+            .params = param_count,
+            .name_offset = name_token.start,
+            .params_start = params_start,
+            .params_end = params_end,
+            .body_start = body_start,
+            .body_end = body_end,
+            .has_body = has_body,
+        }) catch {};
+    }
+
+    return next_index;
+}
+
+fn analyzeFunctionBody(
+    self: *Checker,
+    tokens: []const Tok,
+    signature: FuncSig,
+    funcs: *std.StringHashMap(FuncSig),
+    types: *std.StringHashMap(void),
+    globals: *std.StringHashMap(void),
+) !void {
+    var locals = std.StringHashMap(Local).init(self.allocator);
+    defer locals.deinit();
+
+    var param_index = signature.params_start + 1;
+    while (param_index < signature.params_end) {
+        var end = param_index;
+        var nesting: i32 = 0;
+        while (end < signature.params_end) : (end += 1) {
+            if (isSymbolText(self.source, tokens[end], "(") or isSymbolText(self.source, tokens[end], "[")) nesting += 1;
+            if (isSymbolText(self.source, tokens[end], ")") or isSymbolText(self.source, tokens[end], "]")) nesting -= 1;
+            if (nesting == 0 and isSymbolText(self.source, tokens[end], ",")) break;
+        }
+        var cursor = param_index;
+        if (cursor < end and tokens[cursor].kind == .ident and
+            std.mem.eql(u8, tokText(self.source, tokens[cursor]), "mut"))
+        {
+            cursor += 1;
+        }
+        if (cursor < end and tokens[cursor].kind == .ident) {
+            const name_token = tokens[cursor];
+            const name = tokText(self.source, name_token);
+            var type_name: ?[]const u8 = null;
+            if (cursor + 2 < end and isSymbolText(self.source, tokens[cursor + 1], ":") and
+                tokens[cursor + 2].kind == .ident)
+            {
+                type_name = tokText(self.source, tokens[cursor + 2]);
+            }
+            locals.put(name, .{
+                .name = name,
+                .name_offset = name_token.start,
+                .type_name = type_name,
+                .decl_index = cursor,
+                .mutable = true,
+                .assigned = true,
+                .initialized = true,
+                .used = false,
+                .mut_offset = 0,
+                .explicit = false,
+            }) catch {};
+        }
+        param_index = end + 1;
+    }
+
+    var loop_stack = std.ArrayList(bool).init(self.allocator);
+    defer loop_stack.deinit();
+    var loop_depth: usize = 0;
+    var pending_loop = false;
+
+    var index = signature.body_start;
+    while (index < signature.body_end) : (index += 1) {
+        const token = tokens[index];
+        if (token.kind == .symbol) {
+            if (isSymbolText(self.source, token, "{")) {
+                const is_loop = pending_loop;
+                pending_loop = false;
+                try loop_stack.append(is_loop);
+                if (is_loop) loop_depth += 1;
+                continue;
+            }
+            if (isSymbolText(self.source, token, "}")) {
+                if (loop_stack.pop()) |is_loop| {
+                    if (is_loop and loop_depth > 0) loop_depth -= 1;
+                }
+                continue;
+            }
+            continue;
+        }
+        if (token.kind != .ident) continue;
+        const text = tokText(self.source, token);
+
+        if (std.mem.eql(u8, text, "while")) {
+            pending_loop = true;
+            continue;
+        }
+        if (std.mem.eql(u8, text, "for")) {
+            pending_loop = true;
+            var cursor = index + 1;
+            if (cursor < signature.body_end and tokens[cursor].kind == .ident and
+                std.mem.eql(u8, tokText(self.source, tokens[cursor]), "mut"))
+            {
+                cursor += 1;
+            }
+            if (cursor < signature.body_end and tokens[cursor].kind == .ident) {
+                const name_token = tokens[cursor];
+                const name = tokText(self.source, name_token);
+                if (!locals.contains(name)) {
+                    locals.put(name, .{
+                        .name = name,
+                        .name_offset = name_token.start,
+                        .decl_index = cursor,
+                        .mutable = true,
+                        .assigned = true,
+                        .initialized = true,
+                        .used = false,
+                        .mut_offset = 0,
+                        .explicit = false,
+                    }) catch {};
+                }
+                index = cursor;
+            }
+            continue;
+        }
+        if (std.mem.eql(u8, text, "let") or std.mem.eql(u8, text, "var")) {
+            const is_var = std.mem.eql(u8, text, "var");
+            var cursor = index + 1;
+            var mutable = is_var;
+            var mut_offset: usize = 0;
+            if (!is_var and cursor < signature.body_end and tokens[cursor].kind == .ident and
+                std.mem.eql(u8, tokText(self.source, tokens[cursor]), "mut"))
+            {
+                mutable = true;
+                mut_offset = tokens[cursor].start;
+                cursor += 1;
+            }
+            if (cursor < signature.body_end and tokens[cursor].kind == .ident) {
+                const name_token = tokens[cursor];
+                const name = tokText(self.source, name_token);
+                var type_name: ?[]const u8 = null;
+                var has_initializer = false;
+                var scan = cursor + 1;
+                while (scan < signature.body_end) : (scan += 1) {
+                    const scan_token = tokens[scan];
+                    if (isSymbolText(self.source, scan_token, ";")) break;
+                    if (scan_token.line > name_token.line) break;
+                    if (isSymbolText(self.source, scan_token, "=")) {
+                        has_initializer = true;
+                        break;
+                    }
+                }
+                if (cursor + 1 < signature.body_end and isSymbolText(self.source, tokens[cursor + 1], ":") and
+                    cursor + 2 < signature.body_end and tokens[cursor + 2].kind == .ident)
+                {
+                    type_name = tokText(self.source, tokens[cursor + 2]);
+                }
+                if (!locals.contains(name)) {
+                    locals.put(name, .{
+                        .name = name,
+                        .name_offset = name_token.start,
+                        .type_name = type_name,
+                        .decl_index = cursor,
+                        .mutable = mutable,
+                        .assigned = false,
+                        .initialized = has_initializer,
+                        .used = false,
+                        .mut_offset = mut_offset,
+                        .explicit = !is_var,
+                    }) catch {};
+                }
+                index = cursor;
+            }
+            continue;
+        }
+        if (std.mem.eql(u8, text, "return") or std.mem.eql(u8, text, "break") or
+            std.mem.eql(u8, text, "continue"))
+        {
+            if (!std.mem.eql(u8, text, "return") and loop_depth == 0) {
+                const message = try std.fmt.allocPrint(self.allocator, "'{s}' outside of a loop", .{text});
+                self.push(.{
+                    .id = 403,
+                    .severity = .@"error",
+                    .stage = .sema,
+                    .message = message,
+                    .file = self.file,
+                    .span = self.spanAt(token.start, token.end),
+                    .help = "move it inside a while or for loop",
+                });
+            }
+            try reportUnreachable(self,tokens, index, signature.body_end, text);
+            continue;
+        }
+
+        const previous = if (index > signature.body_start) tokText(self.source, tokens[index - 1]) else "";
+        const next = if (index + 1 < signature.body_end) tokText(self.source, tokens[index + 1]) else "";
+        if (std.mem.eql(u8, previous, ".") or std.mem.eql(u8, previous, "::")) continue;
+        if (std.mem.eql(u8, next, ":")) continue;
+        if (std.mem.eql(u8, next, "=>")) continue;
+
+        if (locals.getPtr(text)) |local| {
+            if (local.decl_index == index) continue;
+            if (local.decl_index > index) {
+                const message = try std.fmt.allocPrint(self.allocator, "'{s}' is used before its declaration", .{text});
+                self.push(.{
+                    .id = 106,
+                    .severity = .@"error",
+                    .stage = .sema,
+                    .message = message,
+                    .file = self.file,
+                    .span = self.spanAt(token.start, token.end),
+                    .help = "move the declaration above the first use",
+                });
+                continue;
+            }
+            local.used = true;
+            const simple_assign = std.mem.eql(u8, next, "=");
+            const compound_assign = std.mem.eql(u8, next, "+=") or std.mem.eql(u8, next, "-=") or
+                std.mem.eql(u8, next, "*=") or std.mem.eql(u8, next, "/=") or
+                std.mem.eql(u8, next, "%=");
+            if (simple_assign or compound_assign) local.assigned = true;
+            if (std.mem.eql(u8, previous, "mut") and index >= signature.body_start + 2 and
+                isSymbolText(self.source, tokens[index - 2], "&"))
+            {
+                local.assigned = true;
+                local.initialized = true;
+            }
+            if (simple_assign) {
+                local.initialized = true;
+            } else if (!local.initialized) {
+                const message = try std.fmt.allocPrint(
+                    self.allocator,
+                    "variable '{s}' is used before being initialized",
+                    .{text},
+                );
+                self.push(.{
+                    .id = 211,
+                    .severity = .@"error",
+                    .stage = .sema,
+                    .message = message,
+                    .file = self.file,
+                    .span = self.spanAt(token.start, token.end),
+                    .help = "initialize the variable before reading it",
+                });
+            } else if (compound_assign) {
+                local.initialized = true;
+            }
+            continue;
+        }
+
+        if (isKeywordText(text)) continue;
+        if (isTypeNameText(text) or types.contains(text)) continue;
+        if (text.len > 0 and text[0] >= 'A' and text[0] <= 'Z') continue;
+        if (globals.contains(text)) continue;
+        if (funcs.get(text)) |callee| {
+            if (std.mem.eql(u8, next, "(")) try checkArity(self,tokens, index, callee, signature.body_end);
+            continue;
+        }
+        if (isBuiltinText(text)) continue;
+
+        if (std.mem.eql(u8, next, "(")) {
+            const message = try std.fmt.allocPrint(self.allocator, "unknown function '{s}'", .{text});
+            self.push(.{
+                .id = 103,
+                .severity = .@"error",
+                .stage = .sema,
+                .message = message,
+                .file = self.file,
+                .span = self.spanAt(token.start, token.end),
+                .help = "declare the function, import it, or fix the spelling",
+            });
+        } else {
+            const message = try std.fmt.allocPrint(self.allocator, "cannot find '{s}' in this scope", .{text});
+            self.push(.{
+                .id = 101,
+                .severity = .@"error",
+                .stage = .sema,
+                .message = message,
+                .file = self.file,
+                .span = self.spanAt(token.start, token.end),
+                .help = "declare the name or fix the spelling",
+            });
+        }
+    }
+
+    var iterator = locals.iterator();
+    while (iterator.next()) |entry| {
+        const local = entry.value_ptr.*;
+        if (!local.explicit or !local.mutable or local.assigned or !local.used) continue;
+        const message = try std.fmt.allocPrint(
+            self.allocator,
+            "binding '{s}' is declared mutable but never reassigned",
+            .{local.name},
+        );
+        const edits = try self.allocator.alloc(Edit, 1);
+        edits[0] = .{ .start = local.mut_offset, .end = local.name_offset, .text = "" };
+        const fixes = try self.allocator.alloc(Fix, 1);
+        fixes[0] = .{ .title = "remove 'mut'", .safety = .safe, .edits = edits };
+        self.push(.{
+            .id = 312,
+            .severity = .@"error",
+            .stage = .sema,
+            .message = message,
+            .file = self.file,
+            .span = self.spanAt(local.mut_offset, local.name_offset),
+            .help = "remove 'mut' or reassign the binding somewhere",
+            .fixes = fixes,
+        });
+    }
+}
+
+fn checkArity(
+    self: *Checker,
+    tokens: []const Tok,
+    name_index: usize,
+    callee: FuncSig,
+    limit: usize,
+) !void {
+    var index = name_index + 1;
+    if (index >= limit or !isSymbolText(self.source, tokens[index], "(")) return;
+    var nesting: i32 = 0;
+    var count: usize = 0;
+    var has_content = false;
+    while (index < limit) : (index += 1) {
+        if (isSymbolText(self.source, tokens[index], "(")) {
+            nesting += 1;
+            continue;
+        }
+        if (isSymbolText(self.source, tokens[index], ")")) {
+            nesting -= 1;
+            if (nesting == 0) {
+                if (has_content) count += 1;
+                break;
+            }
+            continue;
+        }
+        if (nesting == 1 and isSymbolText(self.source, tokens[index], ",")) {
+            count += 1;
+            has_content = false;
+            continue;
+        }
+        if (nesting == 1) has_content = true;
+    }
+    if (count == callee.params) return;
+
+    const message = try std.fmt.allocPrint(
+        self.allocator,
+        "function '{s}' expects {d} argument(s), found {d}",
+        .{ callee.name, callee.params, count },
+    );
+    const expected = try std.fmt.allocPrint(self.allocator, "{d}", .{callee.params});
+    const found = try std.fmt.allocPrint(self.allocator, "{d}", .{count});
+    const name_token = tokens[name_index];
+    self.push(.{
+        .id = 209,
+        .severity = .@"error",
+        .stage = .type,
+        .message = message,
+        .file = self.file,
+        .span = self.spanAt(name_token.start, name_token.end),
+        .expected = expected,
+        .found = found,
+        .help = "pass exactly the declared number of arguments",
+    });
+}
+
+fn reportUnreachable(self: *Checker, tokens: []const Tok, keyword_index: usize, limit: usize, keyword: []const u8) !void {
+    var index = keyword_index + 1;
+    var nesting: i32 = 0;
+    var previous = keyword_index;
+    while (index < limit) : (index += 1) {
+        const token = tokens[index];
+        if (isSymbolText(self.source, token, "(") or
+            isSymbolText(self.source, token, "[") or
+            isSymbolText(self.source, token, "{"))
+        {
+            nesting += 1;
+            previous = index;
+            continue;
+        }
+        if (isSymbolText(self.source, token, ")") or
+            isSymbolText(self.source, token, "]") or
+            isSymbolText(self.source, token, "}"))
+        {
+            if (nesting == 0) return;
+            nesting -= 1;
+            previous = index;
+            continue;
+        }
+        if (nesting == 0 and isSymbolText(self.source, token, ";")) {
+            previous = index;
+            break;
+        }
+        if (nesting == 0 and token.line > tokens[previous].line and
+            !continuesExpression(self.source, tokens[previous]))
+        {
+            break;
+        }
+        previous = index;
+    }
+    if (index >= limit) return;
+    if (isSymbolText(self.source, tokens[index], ";")) index += 1;
+    if (index >= limit) return;
+    if (isSymbolText(self.source, tokens[index], "}")) return;
+    const message = try std.fmt.allocPrint(self.allocator, "unreachable code after '{s}'", .{keyword});
+    self.push(.{
+        .id = 108,
+        .severity = .@"error",
+        .stage = .sema,
+        .message = message,
+        .file = self.file,
+        .span = self.spanAt(tokens[index].start, tokens[index].end),
+        .help = "remove the unreachable statement or change the control flow",
+    });
+}
+
+fn continuesExpression(source: []const u8, token: Tok) bool {
+    const text = tokText(source, token);
+    const markers = [_][]const u8{
+        "+", "-", "*", "/", "%", ",", "=", "==", "!=", "<", ">", "<=", ">=",
+        "&&", "||", "and", "or", "not", ".", "(", "[", "{", "->", "=>", "::", "!",
+    };
+    for (markers) |marker| {
+        if (std.mem.eql(u8, text, marker)) return true;
+    }
+    return false;
+}
+
+pub fn fingerprintOf(diagnostic: Diagnostic) [16]u8 {
+    var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+    var id_buffer: [24]u8 = undefined;
+    const id_text = std.fmt.bufPrint(&id_buffer, "{d}", .{diagnostic.id}) catch "";
+    hasher.update(id_text);
+    hasher.update("|");
+    hasher.update(diagnostic.file);
+    hasher.update("|");
+    hasher.update(diagnostic.message);
+    var digest: [32]u8 = undefined;
+    hasher.final(&digest);
+    var output: [16]u8 = undefined;
+    const hex = "0123456789abcdef";
+    for (0..8) |i| {
+        output[i * 2] = hex[digest[i] >> 4];
+        output[i * 2 + 1] = hex[digest[i] & 0x0f];
+    }
+    return output;
+}
+
+pub const AppliedFixes = struct {
+    source: []u8,
+    applied: usize,
+    skipped: usize,
+};
+
+pub fn applySafeFixes(
+    allocator: std.mem.Allocator,
+    source: []const u8,
+    diagnostics: []const Diagnostic,
+    include_suggested: bool,
+) !AppliedFixes {
+    var accepted = std.ArrayList(Edit).init(allocator);
+    defer accepted.deinit();
+    var applied: usize = 0;
+    var skipped: usize = 0;
+
+    for (diagnostics) |diagnostic| {
+        for (diagnostic.fixes) |fix| {
+            if (fix.safety == .suggested and !include_suggested) {
+                skipped += 1;
+                continue;
+            }
+            var usable = true;
+            for (fix.edits) |edit| {
+                if (edit.start > edit.end or edit.end > source.len) {
+                    usable = false;
+                    break;
+                }
+                for (accepted.items) |taken| {
+                    const overlaps = edit.start < taken.end and taken.start < edit.end;
+                    if (overlaps) {
+                        usable = false;
+                        break;
+                    }
+                }
+                if (!usable) break;
+            }
+            if (!usable) {
+                skipped += 1;
+                continue;
+            }
+            try accepted.appendSlice(fix.edits);
+            applied += 1;
+        }
+    }
+
+    std.sort.insertion(Edit, accepted.items, {}, lessThanEdit);
+    var output = std.ArrayList(u8).init(allocator);
+    errdefer output.deinit();
+    var cursor: usize = 0;
+    for (accepted.items) |edit| {
+        if (edit.start > cursor) try output.appendSlice(source[cursor..edit.start]);
+        try output.appendSlice(edit.text);
+        cursor = edit.end;
+    }
+    if (cursor < source.len) try output.appendSlice(source[cursor..]);
+    return .{ .source = try output.toOwnedSlice(), .applied = applied, .skipped = skipped };
+}
+
+fn lessThanEdit(_: void, left: Edit, right: Edit) bool {
+    if (left.start != right.start) return left.start < right.start;
+    return left.end < right.end;
+}
+
 pub fn renderHuman(writer: anytype, diagnostics: []const Diagnostic) !void {
     for (diagnostics) |diagnostic| {
         try writer.print("{s}:{d}:{d}: {s}[E{d:0>4}]: {s}\n", .{
@@ -750,12 +1655,13 @@ pub fn renderAgent(
     file: []const u8,
     target: []const u8,
     max_errors: usize,
+    suppressed: usize,
 ) !void {
     try writer.writeAll("{\"schema\":\"bpc.meta/1\",\"version\":\"0.1.0\",\"target\":");
     try writeJsonString(writer, target);
     try writer.writeAll(",\"file\":");
     try writeJsonString(writer, file);
-    try writer.print(",\"max_errors\":{d}}}\n", .{max_errors});
+    try writer.print(",\"max_errors\":{d},\"suppressed\":{d}}}\n", .{ max_errors, suppressed });
 
     const limit = @min(diagnostics.len, max_errors);
     for (diagnostics[0..limit]) |diagnostic| {
@@ -785,12 +1691,13 @@ pub fn renderJson(
     file: []const u8,
     target: []const u8,
     max_errors: usize,
+    suppressed: usize,
 ) !void {
     try writer.writeAll("{\"schema\":\"bpc.report/1\",\"meta\":{\"schema\":\"bpc.meta/1\",\"version\":\"0.1.0\",\"target\":");
     try writeJsonString(writer, target);
     try writer.writeAll(",\"file\":");
     try writeJsonString(writer, file);
-    try writer.print(",\"max_errors\":{d}}},\"diagnostics\":[", .{max_errors});
+    try writer.print(",\"max_errors\":{d},\"suppressed\":{d}}},\"diagnostics\":[", .{ max_errors, suppressed });
 
     const limit = @min(diagnostics.len, max_errors);
     for (diagnostics[0..limit], 0..) |diagnostic, index| {
@@ -830,6 +1737,10 @@ fn renderDiagnostic(writer: anytype, diagnostic: Diagnostic) !void {
         ",\"span\":{{\"start\":{d},\"end\":{d},\"line\":{d},\"column\":{d},\"end_line\":{d},\"end_column\":{d}}}",
         .{ diagnostic.span.start, diagnostic.span.end, diagnostic.span.line, diagnostic.span.column, diagnostic.span.end_line, diagnostic.span.end_column },
     );
+    const fingerprint = fingerprintOf(diagnostic);
+    try writer.writeAll(",\"fingerprint\":\"");
+    try writer.writeAll(&fingerprint);
+    try writer.writeByte('"');
     if (diagnostic.expected) |value| {
         try writer.writeAll(",\"expected\":");
         try writeJsonString(writer, value);
@@ -888,20 +1799,29 @@ fn renderDiagnostic(writer: anytype, diagnostic: Diagnostic) !void {
 
 fn docsFor(id: u32) []const u8 {
     return switch (id) {
+        101 => "AGENTS/ERROR_CODES.md#E0101",
         102 => "AGENTS/ERROR_CODES.md#E0102",
+        103 => "AGENTS/ERROR_CODES.md#E0103",
         105 => "AGENTS/ERROR_CODES.md#E0105",
+        106 => "AGENTS/ERROR_CODES.md#E0106",
+        107 => "AGENTS/ERROR_CODES.md#E0107",
+        108 => "AGENTS/ERROR_CODES.md#E0108",
         203 => "AGENTS/ERROR_CODES.md#E0203",
         205 => "AGENTS/ERROR_CODES.md#E0205",
         207 => "AGENTS/ERROR_CODES.md#E0207",
         208 => "AGENTS/ERROR_CODES.md#E0208",
+        209 => "AGENTS/ERROR_CODES.md#E0209",
+        211 => "AGENTS/ERROR_CODES.md#E0211",
         306 => "AGENTS/ERROR_CODES.md#E0306",
         309 => "AGENTS/ERROR_CODES.md#E0309",
         311 => "AGENTS/ERROR_CODES.md#E0311",
+        312 => "AGENTS/ERROR_CODES.md#E0312",
+        403 => "AGENTS/ERROR_CODES.md#E0403",
         else => "AGENTS/ERROR_CODES.md",
     };
 }
 
-fn writeJsonString(writer: anytype, value: []const u8) !void {
+pub fn writeJsonString(writer: anytype, value: []const u8) !void {
     try writer.writeByte('"');
     for (value) |byte| {
         switch (byte) {
