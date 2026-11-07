@@ -85,6 +85,61 @@ error[E0001]: expected ')', found '{'
 - **Сообщение:** `cannot resolve import '{path}'`
 - **Исправление:** проверить путь относительно корня проекта
 
+### E0105 — unused variable
+
+- **Стадия:** `sema`
+- **Сообщение:** `unused variable '{name}'`
+- **Серьёзность:** `error` (в строгом режиме)
+- **Исправление:** использовать переменную или удалить объявление
+- **Пример:**
+
+```b+
+fn main() {
+    let unused = 1
+}
+```
+
+### E0106 — use before declaration
+
+- **Стадия:** `sema`
+- **Сообщение:** `'{name}' is used before its declaration`
+- **Исправление:** перенести объявление выше первого использования
+- **Пример:**
+
+```b+
+fn main() {
+    print(x)
+    let x = 1
+}
+```
+
+### E0107 — duplicate function
+
+- **Стадия:** `sema`
+- **Сообщение:** `function '{name}' is already declared`
+- **Related:** спан первого объявления
+- **Исправление:** удалить дубликат или переименовать одну из функций
+- **Пример:**
+
+```b+
+fn f() { return 0 }
+fn f() { return 1 }
+```
+
+### E0108 — unreachable code
+
+- **Стадия:** `sema`
+- **Сообщение:** `unreachable code after '{keyword}'`
+- **Исправление:** удалить недостижимый оператор или изменить поток управления
+- **Пример:**
+
+```b+
+fn f() -> i64 {
+    return 0
+    print(1)
+}
+```
+
 ## Типы
 
 ### E0201 — type mismatch
@@ -136,6 +191,44 @@ let x: i64 = "text"
 - **Сообщение:** `cannot convert '{from}' to '{to}' implicitly`
 - **Исправление:** явное `as`/конструктор
 
+### E0208 — literal out of range
+
+- **Стадия:** `type`
+- **Сообщение:** `literal '{value}' does not fit in '{type}'`
+- **Исправление:** выбрать более широкий тип или меньший литерал
+- **Пример:**
+
+```b+
+let x: i8 = 300
+```
+
+### E0209 — wrong argument count
+
+- **Стадия:** `type`
+- **Сообщение:** `function '{name}' expects {expected} argument(s), found {found}`
+- **Поля:** `expected`, `found`
+- **Исправление:** передать ровно столько аргументов, сколько объявлено
+- **Пример:**
+
+```b+
+fn f(a: i64) { }
+f(1, 2)
+```
+
+### E0211 — use of uninitialized variable
+
+- **Стадия:** `sema`
+- **Сообщение:** `variable '{name}' is used before being initialized`
+- **Исправление:** присвоить значение до первого чтения
+- **Пример:**
+
+```b+
+fn main() {
+    var x: i64
+    print(x)
+}
+```
+
 ## Владение
 
 ### E0301 — use after move
@@ -170,6 +263,48 @@ let x: i64 = "text"
 - **Сообщение:** `reference to '{name}' outlives its owner`
 - **Исправление:** сократить время жизни или передать владение
 
+### E0306 — assign to immutable
+
+- **Стадия:** `borrow`
+- **Сообщение:** `cannot assign to immutable '{name}'`
+- **Исправление:** объявить `let mut` или убрать присваивание
+- **Фикс:** `safe` — вставить `mut ` перед именем в объявлении
+- **Пример:**
+
+```b+
+fn main() {
+    let x = 1
+    x = 2
+}
+```
+
+### E0309 — division by zero
+
+- **Стадия:** `type`
+- **Сообщение:** `division or modulo by zero`
+- **Исправление:** защитить делитель или использовать ненулевое значение
+
+### E0311 — self-assignment
+
+- **Стадия:** `borrow`
+- **Сообщение:** `self-assignment to '{name}' has no effect`
+- **Исправление:** убрать присваивание или изменить правую часть
+
+### E0312 — unused mut
+
+- **Стадия:** `sema`
+- **Сообщение:** `binding '{name}' is declared mutable but never reassigned`
+- **Исправление:** убрать `mut` или переприсвоить переменную
+- **Фикс:** `safe` — удалить `mut `
+- **Пример:**
+
+```b+
+fn main() {
+    let mut x = 1
+    print(x)
+}
+```
+
 ## Понижение
 
 ### E0401 — lowering failed
@@ -183,6 +318,19 @@ let x: i64 = "text"
 - **Стадия:** `lower`
 - **Сообщение:** `'{construct}' is not supported yet`
 - **Исправление:** обходной путь в `help`
+
+### E0403 — break or continue outside loop
+
+- **Стадия:** `sema`
+- **Сообщение:** `'{keyword}' outside of a loop`
+- **Исправление:** перенести внутрь `while` или `for`
+- **Пример:**
+
+```b+
+fn main() {
+    break
+}
+```
 
 ## Кодоген
 
@@ -280,14 +428,23 @@ let x: i64 = "text"
 
 | Код | Стадия | Сообщение | Исправление |
 |-----|--------|-----------|-------------|
+| `E0101` | `sema` | `cannot find '{name}' in this scope` | объявить имя или исправить написание |
+| `E0103` | `sema` | `unknown function '{name}'` | объявить, импортировать или исправить имя |
 | `E0105` | `sema` | `unused variable '{name}'` | использовать или удалить |
+| `E0106` | `sema` | `'{name}' is used before its declaration` | перенести объявление выше |
+| `E0107` | `sema` | `function '{name}' is already declared` | удалить дубликат |
+| `E0108` | `sema` | `unreachable code after '{keyword}'` | удалить или изменить поток |
 | `E0203` | `type` | `function '{name}' must return '{type}' on all paths` | добавить `return` |
 | `E0205` | `type` | `condition must be bool, found '{type}'` | сравнить явно |
 | `E0207` | `type` | `cannot convert '{from}' to '{to}' implicitly` | явное преобразование |
 | `E0208` | `type` | `literal '{value}' does not fit in '{type}'` | другой литерал или тип |
+| `E0209` | `type` | `function '{name}' expects {expected} argument(s), found {found}` | передать верное число аргументов |
+| `E0211` | `sema` | `variable '{name}' is used before being initialized` | инициализировать до чтения |
 | `E0306` | `borrow` | `cannot assign to immutable '{name}'` | `let mut`, фикс `safe` |
 | `E0309` | `type` | `division or modulo by zero` | защитить делитель |
 | `E0311` | `borrow` | `self-assignment to '{name}' has no effect` | убрать или изменить |
+| `E0312` | `sema` | `binding '{name}' is declared mutable but never reassigned` | убрать `mut`, фикс `safe` |
+| `E0403` | `sema` | `'{keyword}' outside of a loop` | перенести внутрь цикла |
 
 В строгом режиме `E0105` имеет серьёзность `error`, а не `warning`:
 неиспользуемая переменная считается ошибкой, потому что код пишут агенты,

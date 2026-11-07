@@ -13,6 +13,7 @@
     "message",
     "file",
     "span",
+    "fingerprint",
     "docs"
   ],
   "properties": {
@@ -42,6 +43,11 @@
     },
     "span": {
       "$ref": "#/$defs/span"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "Stable identity of the diagnostic; survives line shifts and is used by --baseline."
     },
     "expected": {
       "type": "string"

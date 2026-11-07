@@ -154,7 +154,7 @@ function Build-Actions {
 
 function Push-Actions {
     param([int]$ProjectId, [string]$ProjectPath, [string]$Ref, [array]$Actions, [string]$CommitMessage)
-    $chunkSize = 20
+    $chunkSize = 10
     $total = [math]::Ceiling($Actions.Count / $chunkSize)
     for ($index = 0; $index -lt $total; $index++) {
         $start = $index * $chunkSize
