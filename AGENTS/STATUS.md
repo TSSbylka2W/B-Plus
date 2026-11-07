@@ -174,13 +174,23 @@ ALL CHECKS PASSED
 
 - `zig/src/compiler/frontend/strict.zig` — строгий чекер и рендеры
   `human`, `agent`, `json`.
-- Коды: `E0102`, `E0105`, `E0203`, `E0205`, `E0207`, `E0208`, `E0306`,
-  `E0309`, `E0311`.
-- Машинные фиксы: `E0306` предлагает безопасную вставку `mut `.
-- `bpc strict`, `bpc explain`, `bpc schema` подключены к CLI.
+- Коды: `E0101`, `E0102`, `E0103`, `E0105`, `E0106`, `E0107`, `E0108`,
+  `E0203`, `E0205`, `E0207`, `E0208`, `E0209`, `E0211`, `E0306`, `E0309`,
+  `E0311`, `E0312`, `E0403`.
+- Анализ: токенизатор с номерами строк, области видимости, параметры,
+  `let`/`var`, циклы, вызовы, поток управления.
+- Машинные фиксы: `E0306` вставляет `mut `, `E0312` удаляет `mut `;
+  `fixes[].safety` = `safe`.
+- `bpc fix` применяет safe-фиксы, перепроверяет файл, печатает остаток;
+  `--dry-run`, `--include-suggested`, `--format=agent`.
+- Baseline: `--save-baseline` и `--baseline`; fingerprint — 16 hex от
+  `id|file|message`, устойчив к сдвигу строк.
+- `bpc strict`, `bpc fix`, `bpc explain`, `bpc schema` подключены к CLI.
 - Unit-тесты: `zig/src/compiler/frontend/strict_test.zig`, входят в `zig build test`.
 - `bpc check --format=agent|json` выдаёт структурированный поток.
 - Абсолютные пути в диагностике заменяются путями относительно рабочего каталога.
+- Проверено на `zig/tests/{programs,regressions,semantic,runtime,safety}`:
+  ложных срабатываний нет; `zig build test` и `build.ps1 check` зелёные.
 
 ## Два GitLab-проекта
 

@@ -10,7 +10,8 @@
     "version",
     "target",
     "file",
-    "max_errors"
+    "max_errors",
+    "suppressed"
   ],
   "properties": {
     "schema": {
@@ -31,6 +32,11 @@
     "max_errors": {
       "type": "integer",
       "minimum": 1
+    },
+    "suppressed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Diagnostics hidden by --baseline."
     }
   }
 }

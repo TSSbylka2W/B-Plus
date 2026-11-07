@@ -10,6 +10,8 @@
 | `meta.schema.json` | `bpc.meta/1` | первая строка потока |
 | `diagnostic.schema.json` | `bpc.diagnostic/1` | по одной строке на диагностику |
 | `summary.schema.json` | `bpc.summary/1` | последняя строка потока |
+| `fix.schema.json` | `bpc.fix/1` | отчёт `bpc fix` перед остатком диагностик |
+| `baseline.schema.json` | `bpc.baseline/1` | файл `--save-baseline` |
 | `examples/` | — | эталонные примеры для тестов |
 
 ## Формат потока
@@ -47,6 +49,12 @@ summary
 8. Порядок диагностик детерминирован.
 9. В машинном режиме нет ANSI-последовательностей.
 10. `summary.exit_code` совпадает с кодом возврата процесса.
+11. `fingerprint` — 16 hex-символов от `id|file|message`; не зависит от
+    номера строки и используется в baseline.
+12. `meta.suppressed` — число диагностик, скрытых `--baseline`.
+13. `bpc fix --format=human` печатает `bpc.fix/1`-эквивалент текстом,
+    `--format=agent` — JSON-строку `bpc.fix/1`.
+14. `baseline.fingerprints` уникальны и отсортированы в порядке появления.
 
 ## Проверка схем
 
