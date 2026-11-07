@@ -1,0 +1,5 @@
+# E2E cases: name|source|expected-output-file
+# Paths are relative to the repository root.
+hello|examples/hello.b+|tests/e2e/expected/hello.txt
+fib|examples/fib.b+|tests/e2e/expected/fib.txt
+fizzbuzz|examples/fizzbuzz.b+|tests/e2e/expected/fizzbuzz.txt
