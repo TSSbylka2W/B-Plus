@@ -27,13 +27,6 @@ test "debug: parser tree" {
     var parser = Parser.init(&stream, allocator);
     defer parser.deinit();
     const green_root = try parser.parse(&green);
-    std.debug.print("root kind: {s}\n", .{@tagName(green_root.kind)});
-    std.debug.print("root children len: {d}\n", .{green_root.children.len});
-    for (green_root.children, 0..) |child, i| {
-        switch (child) {
-            .node => |n| std.debug.print("  [{d}] node kind={s} span=[{d}..{d}]\n", .{ i, @tagName(n.kind), n.span_start, n.span_end }),
-            .token => |t| std.debug.print("  [{d}] token kind={s} text=\"{s}\"\n", .{ i, @tagName(t.kind), t.text }),
-            .trivia => |t| std.debug.print("  [{d}] trivia kind={s}\n", .{ i, @tagName(t.kind) }),
-        }
-    }
+    try testing.expect(green_root.children.len > 0);
+    try testing.expect(green_root.kind == .source_file);
 }

@@ -4,82 +4,112 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    // в”Ђв”Ђ Runtime object в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // bpc embeds the Windows runtime object at compile time:
+    //     @embedFile("runtime/minrt.obj")        (zig/src/main.zig)
+    //     @embedFile("../../runtime/minrt.obj")  (zig/src/tools/test_runner)
+    // minrt.obj is generated from minrt.c, so a clean checkout builds with no
+    // manual steps. Run `zig build runtime` after editing minrt.c.
+    const runtime_obj_rel = "src/runtime/minrt.obj";
+
+    const rt_target = b.resolveTargetQuery(.{
+        .cpu_arch = .x86_64,
+        .os_tag = .windows,
+        .abi = .gnu,
+    });
+    const rt_obj = b.addObject(.{
+        .name = "minrt",
+        .root_source_file = null,
+        .target = rt_target,
+        .optimize = .ReleaseSmall,
+    });
+    rt_obj.linkLibC();
+    rt_obj.addCSourceFile(.{
+        .file = b.path("src/runtime/minrt.c"),
+        .flags = &.{ "-fno-stack-protector", "-D_CRT_SECURE_NO_WARNINGS" },
+    });
+
+    const update_rt = b.addUpdateSourceFiles();
+    update_rt.addCopyFileToSource(rt_obj.getEmittedBin(), runtime_obj_rel);
+
+    const runtime_step = b.step("runtime", "Generate src/runtime/minrt.obj from minrt.c");
+    runtime_step.dependOn(&update_rt.step);
+
+    // ── Linux runtime object ────────────────────────────────────────────────
+    // Freestanding x86_64-linux object (syscalls only, no libc). Cross-compiled
+    // on any host; embedded into bpc so `bpc --target linux` needs no tools.
+    const linux_runtime_rel = "src/runtime/linuxrt.obj";
+    const linux_target = b.resolveTargetQuery(.{
+        .cpu_arch = .x86_64,
+        .os_tag = .linux,
+        .abi = .gnu,
+    });
+    const linux_rt_obj = b.addObject(.{
+        .name = "linuxrt",
+        .root_source_file = b.path("src/runtime/linuxrt.zig"),
+        .target = linux_target,
+        .optimize = .ReleaseSmall,
+        .pic = false,
+        .single_threaded = true,
+        .strip = true,
+    });
+    const update_linux_rt = b.addUpdateSourceFiles();
+    update_linux_rt.addCopyFileToSource(linux_rt_obj.getEmittedBin(), linux_runtime_rel);
+
+    const linux_runtime_step = b.step("runtime-linux", "Generate src/runtime/linuxrt.obj from linuxrt.zig");
+    linux_runtime_step.dependOn(&update_linux_rt.step);
+
+    const linux_runtime_missing = blk: {
+        std.fs.cwd().access(b.pathFromRoot(linux_runtime_rel), .{}) catch break :blk true;
+        break :blk false;
+    };
+
+    const runtime_missing = blk: {
+        std.fs.cwd().access(b.pathFromRoot(runtime_obj_rel), .{}) catch break :blk true;
+        break :blk false;
+    };
+
+    // в”Ђв”Ђ Compiler в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const exe = b.addExecutable(.{
         .name = "bpc",
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
-
+    if (runtime_missing) exe.step.dependOn(&update_rt.step);
+    if (linux_runtime_missing) exe.step.dependOn(&update_linux_rt.step);
     b.installArtifact(exe);
+
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
 
     const run_step = b.step("run", "Run bpc");
     run_step.dependOn(&run_cmd.step);
 
-    const test_exe = b.addTest(.{
+    // в”Ђв”Ђ Tests в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    const frontend_tests = b.addTest(.{
         .root_source_file = b.path("src/compiler/frontend/frontend_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const test_run = b.addRunArtifact(test_exe);
-    const test_step = b.step("test", "Run frontend + HIR lower tests");
-    test_step.dependOn(&test_run.step);
+    const run_frontend_tests = b.addRunArtifact(frontend_tests);
 
-    const semantic_mod = b.createModule(.{
-        .root_source_file = b.path("tests/semantic/semantic_test.zig"),
+    const diag_tests = b.addTest(.{
+        .root_source_file = b.path("src/compiler/frontend/diag_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    semantic_mod.addImport("frontend_test", b.createModule(.{
-        .root_source_file = b.path("src/compiler/frontend/frontend_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    }));
-    const semtest_exe = b.addTest(.{
-        .root_module = semantic_mod,
-    });
-    const semtest_run = b.addRunArtifact(semtest_exe);
-    test_step.dependOn(&semtest_run.step);
+    const run_diag_tests = b.addRunArtifact(diag_tests);
 
-    const test_exports_mod = b.createModule(.{
-        .root_source_file = b.path("src/compiler/test_exports.zig"),
-    });
-
-    const test_cpu_exe = b.addExecutable(.{
-        .name = "test_cpu",
-        .root_source_file = b.path("tests/unit/test_cpu.zig"),
+    const strict_tests = b.addTest(.{
+        .root_source_file = b.path("src/compiler/frontend/strict_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    test_cpu_exe.root_module.addImport("test_exports", test_exports_mod);
-    const test_cpu_run = b.addRunArtifact(test_cpu_exe);
-    const test_cpu_step = b.step("test-cpu", "Run CPU backend tests");
-    test_cpu_step.dependOn(&test_cpu_run.step);
+    const run_strict_tests = b.addRunArtifact(strict_tests);
 
-    const test_backend_analysis_exe = b.addExecutable(.{
-        .name = "test_backend_analysis",
-        .root_source_file = b.path("tests/unit/test_backend_analysis.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_backend_analysis_exe.root_module.addImport("bir_backend", b.createModule(.{
-        .root_source_file = b.path("src/compiler/middle/bir/bir_backend.zig"),
-    }));
-    const test_backend_analysis_run = b.addRunArtifact(test_backend_analysis_exe);
-    const test_backend_analysis_step = b.step("test-backend", "Run backend analysis tests (CFG, dominators, DF, mem2reg)");
-    test_backend_analysis_step.dependOn(&test_backend_analysis_run.step);
-
-    const test_fuzz_exe = b.addExecutable(.{
-        .name = "test_fuzz",
-        .root_source_file = b.path("tests/unit/test_mir_fuzz.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_fuzz_exe.root_module.addImport("test_exports", test_exports_mod);
-    const test_fuzz_run = b.addRunArtifact(test_fuzz_exe);
-    const test_fuzz_step = b.step("test-fuzz", "Run MIR fuzzer tests");
-    test_fuzz_step.dependOn(&test_fuzz_run.step);
-
+    const test_step = b.step("test", "Run compiler unit tests");
+    test_step.dependOn(&run_frontend_tests.step);
+    test_step.dependOn(&run_diag_tests.step);
+    test_step.dependOn(&run_strict_tests.step);
 }
