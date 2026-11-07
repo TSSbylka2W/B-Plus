@@ -12,16 +12,27 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Push to GitLab
+      - name: Push to GitLab A (vibecodersru/B-Plus)
         continue-on-error: true
         env:
           GITLAB_USER: ${{ secrets.GITLAB_USER }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
         run: |
-          git remote add gitlab https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/bylka2W/b-plus.git 2>/dev/null || \
-            git remote set-url gitlab https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/bylka2W/b-plus.git
-          git push gitlab main --force
-          git push gitlab --tags
+          git remote add gitlab-a https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/vibecodersru/B-Plus.git 2>/dev/null || \
+            git remote set-url gitlab-a https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/vibecodersru/B-Plus.git
+          git push gitlab-a main --force
+          git push gitlab-a --tags
+
+      - name: Push to GitLab B (bylka2W/b-plus)
+        continue-on-error: true
+        env:
+          GITLAB_USER: ${{ secrets.GITLAB_USER }}
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          git remote add gitlab-b https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/bylka2W/b-plus.git 2>/dev/null || \
+            git remote set-url gitlab-b https://${GITLAB_USER}:${GITLAB_TOKEN}@gitlab.com/bylka2W/b-plus.git
+          git push gitlab-b main --force
+          git push gitlab-b --tags
 
       - name: Push to GitVerse
         continue-on-error: true
