@@ -53,13 +53,15 @@ Compiler stability: OK
 [ OK ] hello
 [ OK ] fib
 [ OK ] fizzbuzz
+[ OK ] lock
 
-3 passed, 0 failed
+4 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
+[ OK ] lock (linux image verified)
 
-3 passed, 0 failed
+4 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
