@@ -37,6 +37,42 @@ function Invoke-Zig([string[]]$ZigArgs, [string]$WorkDir) {
 $zigProject = Join-Path $root "zig"
 $bpc = Join-Path $zigProject "zig-out\bin\bpc.exe"
 
+function Invoke-StrictCheck {
+    $strictDirs = @(
+        "examples",
+        "zig\tests\regressions",
+        "zig\tests\runtime",
+        "zig\tests\fuzz\expressions"
+    )
+    $checked = 0
+    $failed = 0
+    foreach ($relative in $strictDirs) {
+        $directory = Join-Path $root $relative
+        if (-not (Test-Path -LiteralPath $directory)) { continue }
+        Get-ChildItem -LiteralPath $directory -Recurse -File -Filter *.b+ | ForEach-Object {
+            $checked++
+            $output = & $bpc strict $_.FullName --format=human 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $failed++
+                Write-Host "[FAIL] strict $($_.FullName)"
+                $output | Select-Object -First 4 | ForEach-Object { Write-Host "       $_" }
+            }
+        }
+    }
+    Write-Host "Strict       $($checked - $failed)/$checked clean"
+    if ($failed -gt 0) { throw "strict check failed" }
+
+    $examples = Join-Path $root "examples"
+    Get-ChildItem -LiteralPath $examples -Recurse -File -Filter *.b+ | ForEach-Object {
+        & $bpc check $_.FullName | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[FAIL] check $($_.FullName)"
+            throw "verified pipeline failed for $($_.FullName)"
+        }
+    }
+    Write-Host "Verified     all examples pass HIR/THIR/BIR/MIR/x64"
+}
+
 switch ($Task) {
     "build" {
         Invoke-Zig @("build") $zigProject
@@ -45,6 +81,9 @@ switch ($Task) {
     "test" {
         Invoke-Zig @("build") $zigProject
         Invoke-Zig @("build", "test") $zigProject
+    }
+    "strict" {
+        Invoke-StrictCheck
     }
     "doctor" {
         & $bpc doctor
@@ -61,6 +100,7 @@ switch ($Task) {
         Invoke-Zig @("build", "test") $zigProject
         & $bpc doctor
         if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+        Invoke-StrictCheck
         & powershell -ExecutionPolicy Bypass -File (Join-Path $root "tests\e2e\run.ps1")
         if ($LASTEXITCODE -ne 0) { throw "E2E failed" }
         & powershell -ExecutionPolicy Bypass -File (Join-Path $root "tests\e2e\run.ps1") -Target linux
@@ -72,6 +112,6 @@ switch ($Task) {
         & $bpc run (Join-Path $root $args[0])
     }
     default {
-        throw "Unknown task '$Task'. Use: build | test | doctor | e2e | check | run <file>"
+        throw "Unknown task '$Task'. Use: build | test | strict | doctor | e2e | check | run <file>"
     }
 }
