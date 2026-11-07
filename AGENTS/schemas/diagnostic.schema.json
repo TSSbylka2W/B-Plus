@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/diagnostic.schema.json",
+  "title": "B+ diagnostic",
+  "description": "One structured diagnostic emitted by the B+ compiler for AI agents and tools.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "severity",
+    "stage",
+    "message",
+    "file",
+    "span",
+    "docs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bpc.diagnostic/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^E[0-9]{4}$"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["error", "warning", "note"]
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["lex", "parse", "sema", "type", "borrow", "lower", "codegen", "link", "io", "internal"]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1
+    },
+    "span": {
+      "$ref": "#/$defs/span"
+    },
+    "expected": {
+      "type": "string"
+    },
+    "found": {
+      "type": "string"
+    },
+    "help": {
+      "type": "string"
+    },
+    "trace_id": {
+      "type": "string"
+    },
+    "docs": {
+      "type": "string"
+    },
+    "fixes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fix"
+      }
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/related"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "severity": { "const": "error" } },
+        "required": ["severity"]
+      },
+      "then": {
+        "required": ["help"]
+      }
+    },
+    {
+      "if": {
+        "properties": { "stage": { "const": "internal" } },
+        "required": ["stage"]
+      },
+      "then": {
+        "required": ["trace_id"],
+        "properties": {
+          "fixes": { "maxItems": 0 }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "line", "column", "end_line", "end_column"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "end_column": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "safety", "edits"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "safety": { "type": "string", "enum": ["safe", "suggested"] },
+        "edits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["start", "end", "text"],
+            "properties": {
+              "start": { "type": "integer", "minimum": 0 },
+              "end": { "type": "integer", "minimum": 0 },
+              "text": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "related": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "span", "message"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "span": { "$ref": "#/$defs/span" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

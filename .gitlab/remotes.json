@@ -1,0 +1,19 @@
+{
+  "primary": "A",
+  "projects": [
+    {
+      "key": "A",
+      "id": 88630394,
+      "path": "vibecodersru/B-Plus",
+      "url": "https://gitlab.com/vibecodersru/B-Plus.git",
+      "default_branch": "main"
+    },
+    {
+      "key": "B",
+      "id": 84733338,
+      "path": "bylka2W/b-plus",
+      "url": "https://gitlab.com/bylka2W/b-plus.git",
+      "default_branch": "main"
+    }
+  ]
+}

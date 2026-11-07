@@ -1,4 +1,5 @@
-#сборка
+.toolchain/
+.gitlab/token
 zig-out/
 .zig-cache/
 **/.zig-cache/
@@ -12,28 +13,16 @@ zig-cache/
 *.exp
 *.ilk
 *.bin
-
-#тесты — не пушиться
-zig/tests/
-*.b+
-*.bpt
-*.py
-*.txt
-!zig/src/**/*.zig
-
-#IDE
 .vscode/
 .vs/
 .idea/
 *.swp
 *.swo
-
-#OS
 Thumbs.db
 .DS_Store
-
-#профилирование
 zig/prof/
-
-#временные тесты
 test_tmp/
+*.log
+.bpc_*
+.out.txt
+.hello.obj
