@@ -31,7 +31,7 @@
 - Фиксированная база `0x140000000`, ASLR off.
 - `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **3 passed, 0 failed**.
+- E2E: **4 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -40,7 +40,7 @@
 - Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
-- E2E образов: **3 passed, 0 failed** (структурная проверка на Windows).
+- E2E образов: **4 passed, 0 failed** (структурная проверка на Windows).
 - На реальном Linux-хосте запуск ещё не проверялся в этой среде
   (WSL не установлен). Проверка образа структурная и линковочная.
 
@@ -110,11 +110,13 @@ Compiler stability: OK
 [ OK ] hello
 [ OK ] fib
 [ OK ] fizzbuzz
-3 passed, 0 failed
+[ OK ] lock
+4 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
-3 passed, 0 failed
+[ OK ] lock (linux image verified)
+4 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
@@ -137,21 +139,24 @@ ALL CHECKS PASSED
 - [x] дампы IR;
 - [x] документация для агентов.
 
-### P2 — единый пайплайн (следующий)
+### P2 — единый пайплайн (закрыт)
 
-- [ ] перевести `.b+` на `runFullVerifiedPipeline`;
-- [ ] удалить текстовый `bir_bplus_frontend`;
-- [ ] покрыть HIR/THIR/BIR верификаторами;
-- [ ] сохранить зелёный E2E на обеих платформах.
+- [x] перевести `.b+` на `runFullVerifiedPipeline` (`run`, `dll`);
+- [x] покрыть HIR/THIR/BIR/MIR/x64 верификаторами;
+- [x] сохранить зелёный E2E на обеих платформах;
+- [ ] удалить текстовый `bir_bplus_frontend` после полного покрытия
+  (пока остаётся fallback для `mir`/`bpl` и аварийного пути).
 
-### P3 — PLAN
+### P3 — PLAN (в работе)
 
+- [x] базовый entry-dispatch через verified pipeline (`lock.b+` → `locked`);
+- [x] E2E для PLAN entry;
 - [ ] настоящий `__plan_event_dispatch`;
 - [ ] `guard_fn`;
 - [ ] `Self`;
 - [ ] `exit`;
 - [ ] переходы и жизненный цикл;
-- [ ] E2E для PLAN.
+- [ ] E2E для переходов PLAN.
 
 ### P4 — производительность
 
@@ -191,6 +196,17 @@ ALL CHECKS PASSED
 - Абсолютные пути в диагностике заменяются путями относительно рабочего каталога.
 - Проверено на `zig/tests/{programs,regressions,semantic,runtime,safety}`:
   ложных срабатываний нет; `zig build test` и `build.ps1 check` зелёные.
+
+## Единый пайплайн (2026-11-07)
+
+- `bpc run` и `bpc dll` для `.b+` сначала запускают
+  `runFullVerifiedPipeline`: HIR → THIR → BIR → MIR → x64.
+- Текстовый `bir_bplus_frontend` остался только аварийным fallback и для
+  команд `bpc mir` / `bpc bpl`.
+- PLAN entry-dispatch проходит через `plan_to_bir` в общем пайплайне:
+  `examples/plan/lock.b+` печатает `locked` на Windows и в ELF-образе.
+- E2E расширен до 4 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`);
+  `build.ps1 check` — `ALL CHECKS PASSED`.
 
 ## Два GitLab-проекта
 
