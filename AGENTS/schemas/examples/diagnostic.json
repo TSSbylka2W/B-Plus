@@ -1,0 +1,47 @@
+{
+  "schema": "bpc.diagnostic/1",
+  "id": "E0142",
+  "severity": "error",
+  "stage": "borrow",
+  "message": "cannot move out of borrowed value",
+  "file": "examples/lock.b+",
+  "span": {
+    "start": 214,
+    "end": 219,
+    "line": 12,
+    "column": 9,
+    "end_line": 12,
+    "end_column": 14
+  },
+  "expected": "owned Buffer",
+  "found": "&Buffer",
+  "help": "clone the value or pass it by reference",
+  "fixes": [
+    {
+      "title": "borrow instead of move",
+      "safety": "safe",
+      "edits": [
+        {
+          "start": 214,
+          "end": 219,
+          "text": "&state"
+        }
+      ]
+    }
+  ],
+  "related": [
+    {
+      "file": "examples/lock.b+",
+      "span": {
+        "start": 198,
+        "end": 203,
+        "line": 11,
+        "column": 15,
+        "end_line": 11,
+        "end_column": 20
+      },
+      "message": "value is borrowed here"
+    }
+  ],
+  "docs": "AGENTS/ERROR_CODES.md#E0142"
+}
