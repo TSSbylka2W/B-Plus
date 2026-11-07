@@ -68,11 +68,23 @@ fn mapType(module: *bir.Module, type_name: []const u8) !TypeId {
 pub fn lowerProgram(allocator: Allocator, program: *const ast.ProgramNode) !bir.Module {
     var module = bir.Module.init(allocator);
     errdefer module.deinit();
+    try ensureTypes(&module);
+
+    // Pre-pass: register every function's return type so that forward and
+    // recursive calls resolve to the right result type. Without this, calls
+    // default to `void` and their results never get a MIR vreg.
+    var returns = std.StringHashMap(TypeId).init(allocator);
+    defer returns.deinit();
     for (program.metal.func_defs.items) |func| {
-        try lowerFunction(allocator, &module, func);
+        const ret_type = if (func.return_type) |rt| try mapType(&module, rt) else inferReturnType(&module, func);
+        try returns.put(func.name, ret_type);
+    }
+
+    for (program.metal.func_defs.items) |func| {
+        try lowerFunction(allocator, &module, func, &returns);
     }
     if (program.plan.states.items.len > 0) {
-        try lowerStateMachine(allocator, &module, program.plan.states.items);
+        try lowerStateMachine(allocator, &module, program.plan.states.items, &returns);
     }
     return module;
 }
@@ -126,6 +138,7 @@ fn lowerFunction(
     allocator: Allocator,
     module: *bir.Module,
     func: ast.EntryDecl,
+    returns: *const std.StringHashMap(TypeId),
 ) !void {
     try ensureTypes(module);
     // B+ design: return type is optional. Infer from return expressions if not declared.
@@ -152,11 +165,10 @@ fn lowerFunction(
         .blk = entry_id,
         .vars = std.StringHashMap(VarInfo).init(allocator),
         .ret_type = ret_type,
-        .func_return_types = std.StringHashMap(TypeId).init(allocator),
+        .func_return_types = returns.*,
         .loop_stack = std.ArrayList(LoopCtx).init(allocator),
     };
     defer b.vars.deinit();
-    defer b.func_return_types.deinit();
     defer b.loop_stack.deinit();
 
     for (func.params.items, 0..) |param, i| {
@@ -184,14 +196,15 @@ fn lowerStateMachine(
     allocator: Allocator,
     module: *bir.Module,
     states: []const ast.StateDefNode,
+    returns: *const std.StringHashMap(TypeId),
 ) !void {
     try ensureTypes(module);
 
     var sm = try module.addStateMachine("plan", @intCast(states.len));
 
     for (states, 0..) |state, si| {
-        const entry_fn = try lowerStateEntry(allocator, module, state);
-        const exit_fn = try lowerStateExit(allocator, module, state);
+        const entry_fn = try lowerStateEntry(allocator, module, state, returns);
+        const exit_fn = try lowerStateExit(allocator, module, state, returns);
         try sm.states.append(.{
             .name = try allocator.dupe(u8, state.name),
             .entry_fn = entry_fn,
@@ -238,11 +251,10 @@ fn lowerStateMachine(
                     .blk = aeid,
                     .vars = std.StringHashMap(VarInfo).init(allocator),
                     .ret_type = t_void,
-                    .func_return_types = std.StringHashMap(TypeId).init(allocator),
+                    .func_return_types = returns.*,
                     .loop_stack = std.ArrayList(LoopCtx).init(allocator),
                 };
                 defer ab.vars.deinit();
-                defer ab.func_return_types.deinit();
                 defer ab.loop_stack.deinit();
                 try lowerBodyStr(&ab, action_body, ';');
                 if (!ab.terminated()) try ab.retVoid();
@@ -265,6 +277,7 @@ fn lowerStateEntry(
     allocator: Allocator,
     module: *bir.Module,
     state: ast.StateDefNode,
+    returns: *const std.StringHashMap(TypeId),
 ) !bir.FunctionId {
     try ensureTypes(module);
     const nm = try std.fmt.allocPrint(allocator, "state_{s}_entry", .{state.name});
@@ -278,11 +291,10 @@ fn lowerStateEntry(
         .blk = eid,
         .vars = std.StringHashMap(VarInfo).init(allocator),
         .ret_type = t_void,
-        .func_return_types = std.StringHashMap(TypeId).init(allocator),
+        .func_return_types = returns.*,
         .loop_stack = std.ArrayList(LoopCtx).init(allocator),
     };
     defer b.vars.deinit();
-    defer b.func_return_types.deinit();
     defer b.loop_stack.deinit();
 
     for (state.variables.items) |v| {
@@ -323,6 +335,7 @@ fn lowerStateExit(
     allocator: Allocator,
     module: *bir.Module,
     state: ast.StateDefNode,
+    returns: *const std.StringHashMap(TypeId),
 ) !?bir.FunctionId {
     try ensureTypes(module);
     const body = state.exit_body orelse return null;
@@ -340,11 +353,10 @@ fn lowerStateExit(
         .blk = eid,
         .vars = std.StringHashMap(VarInfo).init(allocator),
         .ret_type = t_void,
-        .func_return_types = std.StringHashMap(TypeId).init(allocator),
+        .func_return_types = returns.*,
         .loop_stack = std.ArrayList(LoopCtx).init(allocator),
     };
     defer b.vars.deinit();
-    defer b.func_return_types.deinit();
     defer b.loop_stack.deinit();
     try lowerBodyStr(&b, tb, ';');
     if (!b.terminated()) try b.retVoid();
