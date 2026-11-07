@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/summary.schema.json",
+  "title": "B+ diagnostic summary",
+  "description": "Final line of an agent-format diagnostic stream.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "errors",
+    "warnings",
+    "notes",
+    "elapsed_ms",
+    "truncated",
+    "exit_code"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bpc.summary/1"
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "warnings": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "notes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "elapsed_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [0, 1, 2]
+    }
+  }
+}

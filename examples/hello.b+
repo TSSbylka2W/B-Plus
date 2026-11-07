@@ -1,0 +1,4 @@
+// B+ / METAL: minimal program
+fn main() {
+    print("Hello, B+")
+}

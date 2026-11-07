@@ -1,0 +1,194 @@
+# Текущее состояние проекта
+
+Обновлено: 2026-11-07.
+
+## Ветка и репозиторий
+
+| Параметр | Значение |
+|----------|----------|
+| Репозиторий | GitLab `vibecodersru/B-Plus` (project id `88630394`) |
+| Рабочая копия | `C:\B-Plus` |
+| Рабочая ветка | `prod/p0-build` |
+| Базовая точка | `f767a518` |
+| `main` | не трогать до зелёного `build.ps1 check` |
+| Локальный git | отсутствует; работа через GitLab API |
+
+## Что уже работает
+
+### Компилятор
+
+- `zig build` — успешно.
+- `zig build test` — успешно (exit 0).
+- `bpc doctor` — все стадии PASS, линкер нативный.
+- `bpc run examples\hello.b+` → `Hello, B+`.
+- `bpc run examples\fib.b+` → `55`.
+- `bpc run examples\fizzbuzz.b+` → корректный FizzBuzz 1..15.
+
+### Windows (PE)
+
+- Свой COFF → PE32+ линкер (`linker/native.zig`).
+- Импорт только `kernel32.dll` через IAT.
+- Фиксированная база `0x140000000`, ASLR off.
+- `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
+- Рантайм `minrt.c` встроен в `bpc`.
+- E2E: **3 passed, 0 failed**.
+
+### Linux (ELF)
+
+- Свой ELF64 `ET_REL` эмиттер (`backend/object/elf/elf.zig`).
+- Свой ELF64 `ET_REL → ET_EXEC` линкер (`linker/elf_native.zig`).
+- Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
+- Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
+- `bpc run <file> --target linux` собирает образ.
+- E2E образов: **3 passed, 0 failed** (структурная проверка на Windows).
+- На реальном Linux-хосте запуск ещё не проверялся в этой среде
+  (WSL не установлен). Проверка образа структурная и линковочная.
+
+### Документация
+
+- `AGENTS/` — 11 файлов, полное описание проекта.
+- `docs/LANGUAGE.md`, `docs/ROADMAP.md`.
+- `tests/README.md`, `examples/README.md`.
+
+## Что сделано за последний цикл
+
+1. Исправлен PE-линкер:
+   - addend релокаций;
+   - aux-индексы символов;
+   - терминаторы `ILT`/`IAT`;
+   - запись заголовков секций.
+2. Исправлен `UndefinedVReg` для рекурсивных функций:
+   - pre-pass `func_return_types` до понижения тел;
+   - покрыты рекурсия, forward-вызовы, state-machine builders.
+3. Добавлены встроенные функции в sema:
+   - `print_i64`, `print_f64`, `print_str`, `read_i64`;
+   - `bplus_exit`, `bplus_malloc`, `bplus_free`;
+   - `bpc_read_line`, `bpc_str_equal`.
+4. Убраны отладочные логи (`liveness.zig`, `mir/passes/verify.zig`).
+5. Написан Linux-рантайм и ELF-линкер.
+6. Исправлены три реальных бага ELF:
+   - `sh_info` у `.symtab` — не индекс секции;
+   - индекс символа в релокации — `idx + 1`;
+   - размер выходного буфера эмиттера.
+7. Добавлен `--target windows|linux` и выбор линкера/рантайма.
+8. `tools/` пополнен дампами ELF и проверкой зависимостей.
+9. `bpc doctor` больше не пишет про `lld-link`.
+10. Убран отладочный вывод из `diag_test.zig`.
+
+## Известные проблемы
+
+| Проблема | Влияние | План |
+|----------|---------|------|
+| Linux-образ не запускался на реальном Linux в этой среде | среднее | прогнать на Linux-хосте/CI |
+| `BPC_USE_LLD` ещё существует | низкое | удалить после стабилизации |
+| PLAN-диспетчер не полноценный | высокое | P3 |
+| Текстовый `bir_bplus_frontend` | среднее | P2: перевести на verified pipeline |
+| Нет отладочной информации (PDB/DWARF) | низкое | позже |
+| `.eh_frame` игнорируется | низкое | осознанно |
+| Нет потоков/TLS | среднее | позже |
+| В коде ещё остались исторические комментарии | низкое | чистить по мере правок |
+
+## Проверка «здесь и сейчас»
+
+```powershell
+cd C:\B-Plus
+powershell -ExecutionPolicy Bypass -File build.ps1 check
+```
+
+Ожидается:
+
+```
+Runtime      PASS
+Linker       PASS (native COFF to PE writer, ELF64 writer)
+Parser       PASS
+HIR          PASS
+THIR         PASS
+BIR          PASS
+MIR          PASS
+x64          PASS
+Compiler stability: OK
+[ OK ] hello
+[ OK ] fib
+[ OK ] fizzbuzz
+3 passed, 0 failed
+[ OK ] hello (linux image verified)
+[ OK ] fib (linux image verified)
+[ OK ] fizzbuzz (linux image verified)
+3 passed, 0 failed
+ALL CHECKS PASSED
+```
+
+## Дорожная карта
+
+### P0 — автономная сборка (закрыт)
+
+- [x] встроенный рантайм;
+- [x] свой PE-линкер;
+- [x] свой ELF-линкер;
+- [x] `bpc doctor`;
+- [x] E2E Windows;
+- [x] E2E Linux-образов.
+
+### P1 — надёжность (закрыт)
+
+- [x] unit-тесты;
+- [x] исправление рекурсии;
+- [x] встроенные функции;
+- [x] дампы IR;
+- [x] документация для агентов.
+
+### P2 — единый пайплайн (следующий)
+
+- [ ] перевести `.b+` на `runFullVerifiedPipeline`;
+- [ ] удалить текстовый `bir_bplus_frontend`;
+- [ ] покрыть HIR/THIR/BIR верификаторами;
+- [ ] сохранить зелёный E2E на обеих платформах.
+
+### P3 — PLAN
+
+- [ ] настоящий `__plan_event_dispatch`;
+- [ ] `guard_fn`;
+- [ ] `Self`;
+- [ ] `exit`;
+- [ ] переходы и жизненный цикл;
+- [ ] E2E для PLAN.
+
+### P4 — производительность
+
+- [ ] SSA-оптимизации;
+- [ ] инлайнинг;
+- [ ] циклы: LICM, unroll;
+- [ ] сравнение с C по бенчмаркам.
+
+## Definition of done для продакшена
+
+- `git clone` + `zig build` работают без ручных шагов.
+- `build.ps1 check` зелёный на Windows и Linux.
+- E2E покрывает METAL и PLAN.
+- Нет внешних зависимостей при компиляции `.b+`.
+- Документация в `AGENTS/` и `docs/` актуальна.
+- `bpc doctor` зелёный.
+- Нет комментариев в коде.
+
+## Строгий слой (2026-11-07)
+
+- `zig/src/compiler/frontend/strict.zig` — строгий чекер и рендеры
+  `human`, `agent`, `json`.
+- Коды: `E0102`, `E0105`, `E0203`, `E0205`, `E0207`, `E0208`, `E0306`,
+  `E0309`, `E0311`.
+- Машинные фиксы: `E0306` предлагает безопасную вставку `mut `.
+- `bpc strict`, `bpc explain`, `bpc schema` подключены к CLI.
+- Unit-тесты: `zig/src/compiler/frontend/strict_test.zig`, входят в `zig build test`.
+- `bpc check --format=agent|json` выдаёт структурированный поток.
+- Абсолютные пути в диагностике заменяются путями относительно рабочего каталога.
+
+## Два GitLab-проекта
+
+- A: `vibecodersru/B-Plus` (id `88630394`);
+- B: `bylka2W/b-plus` (id `84733338`).
+- `push.ps1` отправляет рабочее дерево в оба проекта и проверяет совпадение деревьев.
+- 228 уникальных файлов из проекта B (тесты и старые исходники) влиты в локальное дерево.
+- `tools\clone.ps1` клонирует любой проект, `tools\bootstrap.ps1` ставит Zig.
+- Portable Git скачать не удалось: GitHub-зеркало обрывает соединение. Поэтому
+  синхронизация работает через GitLab API; `tools\git-setup.ps1` готов для случая,
+  когда git появится в системе.
