@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/baseline.schema.json",
+  "title": "B+ diagnostic baseline",
+  "description": "Known diagnostics suppressed by `bpc strict --baseline`. Fingerprints are stable across line shifts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "fingerprints"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bpc.baseline/1"
+    },
+    "fingerprints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{16}$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

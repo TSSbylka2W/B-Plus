@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/fix.schema.json",
+  "title": "B+ fix report",
+  "description": "Emitted by `bpc fix` before the remaining diagnostic stream.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "applied",
+    "skipped",
+    "dry_run",
+    "file"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bpc.fix/1"
+    },
+    "applied": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "skipped": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

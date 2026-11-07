@@ -296,11 +296,18 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux
 | `bpc strict <file> --format=agent` | JSON Lines: meta, diagnostic, summary |
 | `bpc strict <file> --format=json` | один JSON-объект `bpc.report/1` |
 | `bpc strict <file> --max-errors=N` | обрезка вывода |
+| `bpc strict <file> --baseline=<file>` | скрыть известные диагностики |
+| `bpc strict <file> --save-baseline=<file>` | записать текущие диагностики в baseline |
+| `bpc fix <file>` | применить safe-фиксы и перепроверить |
+| `bpc fix <file> --dry-run` | показать, что было бы исправлено |
+| `bpc fix <file> --include-suggested` | применить и suggested-фиксы |
+| `bpc fix <file> --format=agent` | JSONL `bpc.fix/1` + остаток диагностик |
 | `bpc check <file> --format=agent` | строгая проверка + проверка синтаксиса |
 | `bpc explain E0306` | человеческое описание кода ошибки |
 | `bpc explain E0306 --format=json` | машинное описание кода |
 | `bpc schema diagnostic` | JSON Schema диагностики |
 | `bpc schema meta` / `bpc schema summary` | схемы потока |
+| `bpc schema fix` / `bpc schema baseline` | схемы фиксов и baseline |
 
 Строгий чекер реализован в `zig/src/compiler/frontend/strict.zig`.
 Каталог кодов: `AGENTS/ERROR_CODES.md`. Схемы: `AGENTS/schemas/`.
