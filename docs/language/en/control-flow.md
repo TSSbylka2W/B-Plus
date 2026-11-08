@@ -1,0 +1,99 @@
+# Control flow
+
+## if / else
+
+```b+
+if x > 5 {
+    print("big\n")
+} else {
+    print("small\n")
+}
+```
+
+Parentheses around the condition are optional.
+
+`else if` is supported:
+
+```b+
+if x > 10 {
+    print("large\n")
+} else if x > 5 {
+    print("medium\n")
+} else {
+    print("small\n")
+}
+```
+
+## while
+
+```b+
+var i: i64 = 0
+while i < 3 {
+    print_i64(i)
+    i = i + 1
+}
+```
+
+The condition is checked before each iteration.
+
+## for
+
+Classic three-part form:
+
+```b+
+for i = 1; i <= 15; i = i + 1 {
+    print_i64(i)
+}
+```
+
+Range form:
+
+```b+
+for i in 0..10 {
+    print_i64(i)
+}
+```
+
+The range `a..b` excludes the upper bound. The loop variable is available
+inside the body.
+
+## break and continue
+
+```b+
+var i: i64 = 0
+while i < 10 {
+    i += 1
+    if i == 2 { continue }
+    if i == 5 { break }
+    print_i64(i)
+}
+```
+
+- `break` exits the nearest loop;
+- `continue` jumps to the next iteration.
+
+## Nesting
+
+```b+
+for i in 0..3 {
+    for j in 0..2 {
+        print_i64(i * 10 + j)
+    }
+}
+```
+
+## Limitations
+
+| Feature | Status |
+|---------|--------|
+| `if` / `else if` / `else` | ✅ |
+| `while` | ✅ |
+| `for init; cond; update` | ✅ |
+| `for x in a..b` | ✅ |
+| `break` / `continue` | ✅ |
+| `match` | ⛔ |
+
+## See also
+
+- [Operators](operators.md)
+- [Functions](functions.md)
