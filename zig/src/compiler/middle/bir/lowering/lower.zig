@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const Allocator = std.mem.Allocator;
 const bir = @import("../bir.zig");
 const types = @import("../bir_types.zig");
@@ -102,19 +102,28 @@ fn lowerPipelineFunc(module: *bir.Module, pipeline: *const Pipeline) !void {
     }
 
     const tid_x = try module.addInst(f_id, entry_block, .{
-        .op = .thread_id, .ty = u32_ty, .result = bir.NO_VALUE,
-        .operands = &.{}, .data = .{ .group_info = .{ .dim = 0 } },
+        .op = .thread_id,
+        .ty = u32_ty,
+        .result = bir.NO_VALUE,
+        .operands = &.{},
+        .data = .{ .group_info = .{ .dim = 0 } },
     });
     const tid_y = try module.addInst(f_id, entry_block, .{
-        .op = .thread_id, .ty = u32_ty, .result = bir.NO_VALUE,
-        .operands = &.{}, .data = .{ .group_info = .{ .dim = 1 } },
+        .op = .thread_id,
+        .ty = u32_ty,
+        .result = bir.NO_VALUE,
+        .operands = &.{},
+        .data = .{ .group_info = .{ .dim = 1 } },
     });
 
     if (pipeline.passes.len > 0) {
         const fn_e = module.getFunctionMut(f_id);
         try fn_e.blocks.items[entry_block].instrs.append(.{
-            .op = .br, .ty = void_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = pass_block_ids.items[0] },
+            .op = .br,
+            .ty = void_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = pass_block_ids.items[0] },
         });
     }
 
@@ -128,12 +137,18 @@ fn lowerPipelineFunc(module: *bir.Module, pipeline: *const Pipeline) !void {
             const res_idx = res_map.get(read_name) orelse continue;
             const res = &module.resources.items[res_idx];
             const rv = try module.addInst(f_id, pass_block, .{
-                .op = .resource, .ty = res.ty, .result = bir.NO_VALUE,
-                .operands = &.{}, .data = .{ .string = try module.allocator.dupe(u8, read_name) },
+                .op = .resource,
+                .ty = res.ty,
+                .result = bir.NO_VALUE,
+                .operands = &.{},
+                .data = .{ .string = try module.allocator.dupe(u8, read_name) },
             });
             const lv = try module.addInst(f_id, pass_block, .{
-                .op = .texture_load, .ty = f32x4_ty, .result = bir.NO_VALUE,
-                .operands = try module.allocator.dupe(bir.ValueId, &.{ rv, tid_x, tid_y }), .data = .none,
+                .op = .texture_load,
+                .ty = f32x4_ty,
+                .result = bir.NO_VALUE,
+                .operands = try module.allocator.dupe(bir.ValueId, &.{ rv, tid_x, tid_y }),
+                .data = .none,
             });
             try loaded.append(lv);
         }
@@ -143,30 +158,44 @@ fn lowerPipelineFunc(module: *bir.Module, pipeline: *const Pipeline) !void {
             const res_idx = res_map.get(write_name) orelse continue;
             const res = &module.resources.items[res_idx];
             const rv = try module.addInst(f_id, pass_block, .{
-                .op = .resource, .ty = res.ty, .result = bir.NO_VALUE,
-                .operands = &.{}, .data = .{ .string = try module.allocator.dupe(u8, write_name) },
+                .op = .resource,
+                .ty = res.ty,
+                .result = bir.NO_VALUE,
+                .operands = &.{},
+                .data = .{ .string = try module.allocator.dupe(u8, write_name) },
             });
-            const fn_p = module.getFunctionMut(f_id);
-            try fn_p.blocks.items[pass_block].instrs.append(.{
-                .op = .texture_store, .ty = void_ty, .result = bir.NO_VALUE,
-                .operands = &.{}, .data = .{ .texture_store_info = .{
-                    .tex = rv, .coord_x = tid_x, .coord_y = tid_y, .val = store_val,
-                }},
+            _ = try module.addInst(f_id, pass_block, .{
+                .op = .texture_store,
+                .ty = void_ty,
+                .result = bir.NO_VALUE,
+                .operands = &.{},
+                .data = .{ .texture_store_info = .{
+                    .tex = rv,
+                    .coord_x = tid_x,
+                    .coord_y = tid_y,
+                    .val = store_val,
+                } },
             });
         }
 
         const next_block = if (pi == pipeline.passes.len - 1) final_block else pass_block_ids.items[pi + 1];
         const fn_p = module.getFunctionMut(f_id);
         try fn_p.blocks.items[pass_block].instrs.append(.{
-            .op = .br, .ty = void_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = next_block },
+            .op = .br,
+            .ty = void_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = next_block },
         });
     }
 
     const fn_f = module.getFunctionMut(f_id);
     try fn_f.blocks.items[final_block].instrs.append(.{
-        .op = .ret, .ty = void_ty, .result = bir.NO_VALUE,
-        .operands = &.{}, .data = .none,
+        .op = .ret,
+        .ty = void_ty,
+        .result = bir.NO_VALUE,
+        .operands = &.{},
+        .data = .none,
     });
 }
 
