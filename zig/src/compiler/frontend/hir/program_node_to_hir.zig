@@ -1423,7 +1423,6 @@ fn splitTopLevel(allocator: Allocator, text: []const u8, sep: u8) ![]const []con
     return parts.toOwnedSlice();
 }
 
-
 fn findBinOp(expr: []const u8, op: []const u8) ?BinParts {
     var depth: i32 = 0;
     var i: usize = expr.len;

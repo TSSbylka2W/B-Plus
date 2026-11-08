@@ -15,7 +15,7 @@ fn dumpItem(_: *const HirArena, item: arena_mod.HirItem, writer: anytype, indent
     const pad = "  " ** 32;
     switch (item.kind) {
         .fn_decl => |f| {
-            try writer.print("{s}fn {d}(", .{ pad[0..indent * 2], f.name.index });
+            try writer.print("{s}fn {d}(", .{ pad[0 .. indent * 2], f.name.index });
             for (f.params, 0..) |p, idx| {
                 if (idx > 0) try writer.print(", ", .{});
                 try writer.print("{d}: type({d})", .{ p.name.index, p.ty.index });
@@ -23,59 +23,59 @@ fn dumpItem(_: *const HirArena, item: arena_mod.HirItem, writer: anytype, indent
             try writer.print(") type({d})\n", .{f.return_type.index});
         },
         .struct_item => |s| {
-            try writer.print("{s}struct {d}\n", .{ pad[0..indent * 2], s.name.index });
+            try writer.print("{s}struct {d}\n", .{ pad[0 .. indent * 2], s.name.index });
             for (s.fields) |f| {
-                try writer.print("{s}  field {d}: type({d})\n", .{ pad[0..indent * 2], f.name.index, f.ty.index });
+                try writer.print("{s}  field {d}: type({d})\n", .{ pad[0 .. indent * 2], f.name.index, f.ty.index });
             }
         },
         .enum_item => |e| {
-            try writer.print("{s}enum {d}\n", .{ pad[0..indent * 2], e.name.index });
+            try writer.print("{s}enum {d}\n", .{ pad[0 .. indent * 2], e.name.index });
             for (e.variants) |v| {
-                try writer.print("{s}  variant {d}\n", .{ pad[0..indent * 2], v.name.index });
+                try writer.print("{s}  variant {d}\n", .{ pad[0 .. indent * 2], v.name.index });
             }
         },
         .const_item => |c| {
-            try writer.print("{s}const {d}: type({d})\n", .{ pad[0..indent * 2], c.name.index, c.ty.index });
+            try writer.print("{s}const {d}: type({d})\n", .{ pad[0 .. indent * 2], c.name.index, c.ty.index });
         },
         .trait_item => |t| {
-            try writer.print("{s}trait {d}\n", .{ pad[0..indent * 2], t.name.index });
+            try writer.print("{s}trait {d}\n", .{ pad[0 .. indent * 2], t.name.index });
         },
         .impl_item => |_| {
-            try writer.print("{s}impl\n", .{pad[0..indent * 2]});
+            try writer.print("{s}impl\n", .{pad[0 .. indent * 2]});
         },
         .type_alias => |ta| {
-            try writer.print("{s}type {d} = type({d})\n", .{ pad[0..indent * 2], ta.name.index, ta.target.index });
+            try writer.print("{s}type {d} = type({d})\n", .{ pad[0 .. indent * 2], ta.name.index, ta.target.index });
         },
         .extern_fn => |ef| {
-            try writer.print("{s}extern fn {d}()\n", .{ pad[0..indent * 2], ef.name.index });
+            try writer.print("{s}extern fn {d}()\n", .{ pad[0 .. indent * 2], ef.name.index });
         },
         .state_item => |st| {
-            try writer.print("{s}state {d}\n", .{ pad[0..indent * 2], st.name.index });
+            try writer.print("{s}state {d}\n", .{ pad[0 .. indent * 2], st.name.index });
             for (st.fields) |v| {
-                try writer.print("{s}  field {d}: type({d})\n", .{ pad[0..indent * 2], v.name.index, v.ty.index });
+                try writer.print("{s}  field {d}: type({d})\n", .{ pad[0 .. indent * 2], v.name.index, v.ty.index });
             }
             if (st.entry) |b| {
-                try writer.print("{s}  entry: BodyId({d})\n", .{ pad[0..indent * 2], b.index });
+                try writer.print("{s}  entry: BodyId({d})\n", .{ pad[0 .. indent * 2], b.index });
             }
             if (st.exit) |b| {
-                try writer.print("{s}  exit: BodyId({d})\n", .{ pad[0..indent * 2], b.index });
+                try writer.print("{s}  exit: BodyId({d})\n", .{ pad[0 .. indent * 2], b.index });
             }
             for (st.transitions) |tr| {
-                try writer.print("{s}  -> DefId({d})\n", .{ pad[0..indent * 2], tr.target.index });
+                try writer.print("{s}  -> DefId({d})\n", .{ pad[0 .. indent * 2], tr.target.index });
             }
         },
         .kernel_item => |k| {
-            try writer.print("{s}kernel {d}\n", .{ pad[0..indent * 2], k.name.index });
-            try writer.print("{s}  dispatch ({d},{d},{d})\n", .{ pad[0..indent * 2], k.dispatch.x, k.dispatch.y, k.dispatch.z });
+            try writer.print("{s}kernel {d}\n", .{ pad[0 .. indent * 2], k.name.index });
+            try writer.print("{s}  dispatch ({d},{d},{d})\n", .{ pad[0 .. indent * 2], k.dispatch.x, k.dispatch.y, k.dispatch.z });
             for (k.entries) |e| {
-                try writer.print("{s}  entry {d}()\n", .{ pad[0..indent * 2], e.name.index });
+                try writer.print("{s}  entry {d}()\n", .{ pad[0 .. indent * 2], e.name.index });
             }
             for (k.bindings) |b| {
-                try writer.print("{s}  binding {d} slot={d}\n", .{ pad[0..indent * 2], b.name.index, b.slot });
+                try writer.print("{s}  binding {d} slot={d}\n", .{ pad[0 .. indent * 2], b.name.index, b.slot });
             }
         },
         .missing => {
-            try writer.print("{s}<<missing>>\n", .{pad[0..indent * 2]});
+            try writer.print("{s}<<missing>>\n", .{pad[0 .. indent * 2]});
         },
     }
 }

@@ -789,7 +789,7 @@ pub const Parser = struct {
             p.cur_tok = save_tok;
             return null;
         }
-        p.advance(); // (
+        p.advance();
 
         var params = std.ArrayList(ast.KernelParam).init(p.allocator);
         errdefer params.deinit();
@@ -817,7 +817,7 @@ pub const Parser = struct {
             p.cur_tok = save_tok;
             return null;
         }
-        p.advance(); // )
+        p.advance();
         p.consumeNewlines();
 
         var ret_type: ?[]const u8 = null;

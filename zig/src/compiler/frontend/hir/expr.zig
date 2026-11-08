@@ -173,12 +173,31 @@ pub const HirExpr = struct {
 };
 
 pub const BinOp = enum {
-    add, sub, mul, div, mod,
-    eq, ne, lt, gt, le, ge,
-    and_, or_,
-    bitwise_and, bitwise_or, bitwise_xor, shl, shr,
+    add,
+    sub,
+    mul,
+    div,
+    mod,
+    eq,
+    ne,
+    lt,
+    gt,
+    le,
+    ge,
+    and_,
+    or_,
+    bitwise_and,
+    bitwise_or,
+    bitwise_xor,
+    shl,
+    shr,
 };
 
 pub const UnaryOp = enum {
-    negate, not, bitwise_not, borrow, address_of, dereference,
+    negate,
+    not,
+    bitwise_not,
+    borrow,
+    address_of,
+    dereference,
 };

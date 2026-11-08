@@ -29,14 +29,13 @@ pub const GlobalContext = struct {
 
     pub fn populateBuiltins(self: *GlobalContext) !void {
         const builtins = [_][]const u8{
-            "void", "bool", "i8", "i16", "i32", "i64",
-            "u8", "u16", "u32", "u64", "f32", "f64",
-            "string", "true", "false", "null",
-            "fn", "return", "if", "else", "while", "for",
-            "struct", "enum", "trait", "impl",
-            "import", "export", "pub", "priv",
-            "let", "var", "const", "mut",
-            "self", "this", "_",
+            "void",   "bool", "i8",     "i16",    "i32",    "i64",
+            "u8",     "u16",  "u32",    "u64",    "f32",    "f64",
+            "string", "true", "false",  "null",   "fn",     "return",
+            "if",     "else", "while",  "for",    "struct", "enum",
+            "trait",  "impl", "import", "export", "pub",    "priv",
+            "let",    "var",  "const",  "mut",    "self",   "this",
+            "_",
         };
         for (builtins) |b| {
             _ = try self.symbols.intern(b);
