@@ -3,7 +3,6 @@ const mir = @import("../mir/mir.zig");
 const classes = @import("classes.zig");
 const RegClass = classes.RegClass;
 
-
 pub const LiveInterval = struct {
     vreg: u32,
     start: usize,
@@ -13,7 +12,6 @@ pub const LiveInterval = struct {
 };
 
 pub const IntervalList = std.ArrayList(LiveInterval);
-
 
 pub const CfgInfo = struct {
     predecessors: std.ArrayList(usize),
@@ -278,8 +276,10 @@ pub fn computeLiveIntervals(
 
             switch (inst) {
                 .mov => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.src); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.src);
+                    read_count += 1;
                     if (vregOf(m.dst) != 0 and vregOf(m.src) != 0) {
                         try hints.put(vregOf(m.dst), vregOf(m.src));
                         try hints.put(vregOf(m.src), vregOf(m.dst));
@@ -293,148 +293,219 @@ pub fn computeLiveIntervals(
                     }
                 },
                 .add => |a| {
-                    writes[write_count] = vregOf(a.dst); write_count += 1;
-                    reads[read_count] = vregOf(a.dst); read_count += 1;
-                    reads[read_count] = vregOf(a.src); read_count += 1;
+                    writes[write_count] = vregOf(a.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(a.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(a.src);
+                    read_count += 1;
                 },
                 .sub => |s| {
-                    writes[write_count] = vregOf(s.dst); write_count += 1;
-                    reads[read_count] = vregOf(s.dst); read_count += 1;
-                    reads[read_count] = vregOf(s.src); read_count += 1;
+                    writes[write_count] = vregOf(s.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(s.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(s.src);
+                    read_count += 1;
                 },
                 .imul => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
-                    reads[read_count] = vregOf(m.src); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.src);
+                    read_count += 1;
                 },
                 .idiv => |m| {
-                    writes[write_count] = vregOf(m.quotient); write_count += 1;
-                    writes[write_count] = vregOf(m.remainder); write_count += 1;
-                    reads[read_count] = vregOf(m.dividend); read_count += 1;
-                    reads[read_count] = vregOf(m.divisor); read_count += 1;
+                    writes[write_count] = vregOf(m.quotient);
+                    write_count += 1;
+                    writes[write_count] = vregOf(m.remainder);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dividend);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.divisor);
+                    read_count += 1;
                 },
                 .@"and" => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
-                    reads[read_count] = vregOf(m.src); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.src);
+                    read_count += 1;
                 },
                 .@"or" => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
-                    reads[read_count] = vregOf(m.src); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.src);
+                    read_count += 1;
                 },
                 .xor => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
-                    reads[read_count] = vregOf(m.src); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.src);
+                    read_count += 1;
                 },
                 .shl, .shr, .sar => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
-                    reads[read_count] = vregOf(m.amount); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.amount);
+                    read_count += 1;
                 },
                 .not_op, .neg_op => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.dst); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.dst);
+                    read_count += 1;
                 },
                 .test_flags => |tf| {
-                    reads[read_count] = vregOf(tf.a); read_count += 1;
-                    reads[read_count] = vregOf(tf.b); read_count += 1;
+                    reads[read_count] = vregOf(tf.a);
+                    read_count += 1;
+                    reads[read_count] = vregOf(tf.b);
+                    read_count += 1;
                 },
                 .cmp => |c| {
-                    reads[read_count] = vregOf(c.a); read_count += 1;
-                    reads[read_count] = vregOf(c.b); read_count += 1;
+                    reads[read_count] = vregOf(c.a);
+                    read_count += 1;
+                    reads[read_count] = vregOf(c.b);
+                    read_count += 1;
                 },
                 .cmp_flags => |cf| {
-                    reads[read_count] = vregOf(cf.a); read_count += 1;
-                    reads[read_count] = vregOf(cf.b); read_count += 1;
+                    reads[read_count] = vregOf(cf.a);
+                    read_count += 1;
+                    reads[read_count] = vregOf(cf.b);
+                    read_count += 1;
                 },
                 .jmp, .jcc, .trap => {},
                 .alloca => |a| {
-                    writes[write_count] = vregOf(a.dst); write_count += 1;
+                    writes[write_count] = vregOf(a.dst);
+                    write_count += 1;
                 },
                 .lea => |l| {
-                    writes[write_count] = vregOf(l.dst); write_count += 1;
-                    reads[read_count] = vregOf(l.base); read_count += 1;
+                    writes[write_count] = vregOf(l.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(l.base);
+                    read_count += 1;
                     if (l.index != .imm) {
-                        reads[read_count] = vregOf(l.index); read_count += 1;
+                        reads[read_count] = vregOf(l.index);
+                        read_count += 1;
                     }
                 },
                 .load => |l| {
-                    writes[write_count] = vregOf(l.dst); write_count += 1;
-                    reads[read_count] = vregOf(l.ptr); read_count += 1;
+                    writes[write_count] = vregOf(l.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(l.ptr);
+                    read_count += 1;
                 },
                 .store => |s| {
-                    reads[read_count] = vregOf(s.ptr); read_count += 1;
-                    reads[read_count] = vregOf(s.src); read_count += 1;
+                    reads[read_count] = vregOf(s.ptr);
+                    read_count += 1;
+                    reads[read_count] = vregOf(s.src);
+                    read_count += 1;
                 },
                 .call => |c| {
                     try out_call_pos.append(pos);
-                    writes[write_count] = vregOf(c.dst); write_count += 1;
+                    writes[write_count] = vregOf(c.dst);
+                    write_count += 1;
                     for (0..c.arg_count) |i| {
-                        reads[read_count] = vregOf(c.args[i]); read_count += 1;
+                        reads[read_count] = vregOf(c.args[i]);
+                        read_count += 1;
                     }
                 },
                 .ret => |r| switch (r) {
                     .void_ret => {},
                     .value => |v| {
-                        reads[read_count] = vregOf(v); read_count += 1;
+                        reads[read_count] = vregOf(v);
+                        read_count += 1;
                     },
                 },
                 .phi => {
-                    writes[write_count] = vregOf(inst.phi.dst); write_count += 1;
+                    writes[write_count] = vregOf(inst.phi.dst);
+                    write_count += 1;
                 },
                 .fadd, .fsub, .fmul, .fdiv => |f| {
-                    writes[write_count] = vregOf(f.dst); write_count += 1;
-                    reads[read_count] = vregOf(f.a); read_count += 1;
-                    reads[read_count] = vregOf(f.b); read_count += 1;
+                    writes[write_count] = vregOf(f.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(f.a);
+                    read_count += 1;
+                    reads[read_count] = vregOf(f.b);
+                    read_count += 1;
                 },
                 .fneg_op, .fsqrt_op => |f| {
-                    writes[write_count] = vregOf(f.dst); write_count += 1;
-                    reads[read_count] = vregOf(f.dst); read_count += 1;
+                    writes[write_count] = vregOf(f.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(f.dst);
+                    read_count += 1;
                 },
                 .fcmp => |c| {
-                    writes[write_count] = vregOf(c.dst); write_count += 1;
-                    reads[read_count] = vregOf(c.a); read_count += 1;
-                    reads[read_count] = vregOf(c.b); read_count += 1;
+                    writes[write_count] = vregOf(c.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(c.a);
+                    read_count += 1;
+                    reads[read_count] = vregOf(c.b);
+                    read_count += 1;
                 },
                 .sitofp, .fptosi, .fpext, .fptrunc, .sext_op, .zext_op, .trunc_op => |c| {
-                    writes[write_count] = vregOf(c.dst); write_count += 1;
-                    reads[read_count] = vregOf(c.src); read_count += 1;
+                    writes[write_count] = vregOf(c.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(c.src);
+                    read_count += 1;
                 },
                 .select => |s| {
-                    writes[write_count] = vregOf(s.dst); write_count += 1;
-                    reads[read_count] = vregOf(s.dst); read_count += 1;
-                    reads[read_count] = vregOf(s.src); read_count += 1;
+                    writes[write_count] = vregOf(s.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(s.dst);
+                    read_count += 1;
+                    reads[read_count] = vregOf(s.src);
+                    read_count += 1;
                 },
                 .setcc => |s| {
-                    writes[write_count] = vregOf(s.dst); write_count += 1;
+                    writes[write_count] = vregOf(s.dst);
+                    write_count += 1;
                 },
                 .state_init => |m| {
-                    reads[read_count] = vregOf(m.initial_state); read_count += 1;
+                    reads[read_count] = vregOf(m.initial_state);
+                    read_count += 1;
                 },
                 .state_enter => |m| {
-                    reads[read_count] = vregOf(m.state_id); read_count += 1;
+                    reads[read_count] = vregOf(m.state_id);
+                    read_count += 1;
                 },
                 .state_exit => |m| {
-                    reads[read_count] = vregOf(m.state_id); read_count += 1;
+                    reads[read_count] = vregOf(m.state_id);
+                    read_count += 1;
                 },
                 .event_dispatch => |m| {
-                    writes[write_count] = vregOf(m.dst); write_count += 1;
-                    reads[read_count] = vregOf(m.buf); read_count += 1;
-                    reads[read_count] = vregOf(m.size); read_count += 1;
+                    writes[write_count] = vregOf(m.dst);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.buf);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.size);
+                    read_count += 1;
                 },
                 .transition_check => |m| {
-                    writes[write_count] = vregOf(m.result); write_count += 1;
-                    reads[read_count] = vregOf(m.event); read_count += 1;
+                    writes[write_count] = vregOf(m.result);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.event);
+                    read_count += 1;
                 },
                 .guard_eval => |m| {
-                    writes[write_count] = vregOf(m.result); write_count += 1;
-                    reads[read_count] = vregOf(m.lhs); read_count += 1;
-                    reads[read_count] = vregOf(m.rhs); read_count += 1;
+                    writes[write_count] = vregOf(m.result);
+                    write_count += 1;
+                    reads[read_count] = vregOf(m.lhs);
+                    read_count += 1;
+                    reads[read_count] = vregOf(m.rhs);
+                    read_count += 1;
                 },
                 .string_const => |s| {
-                    writes[write_count] = vregOf(s.dst); write_count += 1;
+                    writes[write_count] = vregOf(s.dst);
+                    write_count += 1;
                 },
             }
 

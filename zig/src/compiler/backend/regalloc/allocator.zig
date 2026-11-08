@@ -7,14 +7,10 @@ const LiveInterval = liveness.LiveInterval;
 const IntervalList = liveness.IntervalList;
 const CfgInfo = liveness.CfgInfo;
 
-//повтор размещен значения
-
 pub const Remat = union(enum) {
     imm64: i64,
     zero: void,
 };
-
-//ограничения!!
 
 pub const ConstrainedReg = struct {
     vreg: u32,
@@ -53,8 +49,6 @@ pub fn applyConstraints(
         }
     }
 }
-
-// скан
 
 pub fn linearScanSplitting(
     initial: []const LiveInterval,
@@ -116,7 +110,10 @@ pub fn linearScanSplitting(
             if (regs.get(src_vreg)) |hinted_reg| {
                 var dominated = false;
                 for (free_regs.items) |fr| {
-                    if (fr == hinted_reg) { dominated = true; break; }
+                    if (fr == hinted_reg) {
+                        dominated = true;
+                        break;
+                    }
                 }
                 if (dominated) {
                     removeReg(free_regs, hinted_reg);
