@@ -1,11 +1,14 @@
-// B+ / PLAN: state machine example.
-// NOTE: PLAN codegen is still WIP (see docs/ROADMAP.md, milestone P3).
 state Locked {
     on open -> Opened
     entry { print("locked") }
+    exit { print("unlock") }
 }
 
 state Opened {
     on close -> Locked
     entry { print("opened") }
+    exit { print("closing") }
 }
+
+fire open
+fire close

@@ -29,6 +29,13 @@ pub fn checkDefUse(func: *const machine.MFunction) VerifyError!void {
             if (instruction.dstVReg(inst)) |dst_id| {
                 try defined.put(dst_id, {});
             }
+            switch (inst) {
+                .idiv => |d| switch (d.remainder) {
+                    .vreg => |v| try defined.put(v.id, {}),
+                    else => {},
+                },
+                else => {},
+            }
             collectUses(inst, &used);
         }
     }

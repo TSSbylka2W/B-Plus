@@ -30,6 +30,13 @@ pub fn verifyFunction(func: *const machine.MFunction) VerifyError!void {
             if (instruction.dstVReg(inst)) |dst_id| {
                 try defined.put(dst_id, {});
             }
+            switch (inst) {
+                .idiv => |d| switch (d.remainder) {
+                    .vreg => |v| try defined.put(v.id, {}),
+                    else => {},
+                },
+                else => {},
+            }
             try operands.verifyInst(inst, func, &defined);
         }
     }

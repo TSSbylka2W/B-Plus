@@ -1,6 +1,7 @@
 const std = @import("std");
 const machine = @import("../../machine.zig");
 const instruction = @import("../../core/instruction.zig");
+const settings = @import("../../../../settings.zig");
 
 pub const VerifyError = error{
     InvalidBlockTarget,
@@ -51,6 +52,25 @@ pub fn verifyCFG(func: *const machine.MFunction) VerifyError!void {
 
     for (func.blocks.items, 0..) |_, i| {
         if (i == 0) continue;
-        if (!reachable.contains(@intCast(i))) return error.UnreachableBlock;
+        if (!reachable.contains(@intCast(i))) {
+            if (settings.debug_ir) dumpUnreachable(func, i);
+            return error.UnreachableBlock;
+        }
+    }
+}
+
+fn dumpUnreachable(func: *const machine.MFunction, unreachable_index: usize) void {
+    std.debug.print("unreachable machine block {d} in '{s}'\n", .{ unreachable_index, func.name });
+    for (func.blocks.items, 0..) |*blk, index| {
+        std.debug.print("  b{d} '{s}' ({d} instrs)\n", .{ index, blk.name, blk.instrs.items.len });
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .jmp => |value| std.debug.print("    jmp -> {d}\n", .{value.target}),
+                .jcc => |value| std.debug.print("    jcc ({s}) -> {d}\n", .{ @tagName(value.cc), value.target }),
+                .ret => std.debug.print("    ret\n", .{}),
+                .trap => std.debug.print("    trap\n", .{}),
+                else => {},
+            }
+        }
     }
 }
