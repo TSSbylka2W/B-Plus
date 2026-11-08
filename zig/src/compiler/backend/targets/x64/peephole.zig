@@ -1,8 +1,5 @@
-﻿
-
 const std = @import("std");
 const mir = @import("../../mir/mir.zig");
-
 
 pub fn eliminateRedundantMovs(mfunc: *mir.MFunction) void {
     for (mfunc.blocks.items) |*block| {
@@ -20,7 +17,6 @@ pub fn eliminateRedundantMovs(mfunc: *mir.MFunction) void {
     }
 }
 
-
 pub fn foldMovAdd(mfunc: *mir.MFunction) void {
     for (mfunc.blocks.items) |*block| {
         var i: usize = 0;
@@ -34,7 +30,7 @@ pub fn foldMovAdd(mfunc: *mir.MFunction) void {
                     block.instrs.items[i] = .{ .mov = .{
                         .dst = dst1,
                         .src = .{ .imm = first.mov.src.imm + second.add.src.imm },
-                    }};
+                    } };
                     _ = block.instrs.orderedRemove(i + 1);
                 }
             }

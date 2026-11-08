@@ -255,71 +255,257 @@ pub fn AstVisitor(comptime Context: type) type {
             }
         }
 
-        fn onLiteral(self: *Self, e: ast_node.AstExpr.LiteralExpr) void { _ = self; _ = e; }
-        fn onIdentifier(self: *Self, e: ast_node.AstExpr.IdentifierExpr) void { _ = self; _ = e; }
-        fn onBinary(self: *Self, e: ast_node.AstExpr.BinaryExpr) void { _ = self; _ = e; }
-        fn onUnary(self: *Self, e: ast_node.AstExpr.UnaryExpr) void { _ = self; _ = e; }
-        fn onCall(self: *Self, e: ast_node.AstExpr.CallExpr) void { _ = self; _ = e; }
-        fn onMember(self: *Self, e: ast_node.AstExpr.MemberExpr) void { _ = self; _ = e; }
-        fn onIndex(self: *Self, e: ast_node.AstExpr.IndexExpr) void { _ = self; _ = e; }
-        fn onParen(self: *Self, e: ast_node.AstExpr.ParenExpr) void { _ = self; _ = e; }
-        fn onIfExpr(self: *Self, e: ast_node.AstExpr.IfExpr) void { _ = self; _ = e; }
-        fn onWhileExpr(self: *Self, e: ast_node.AstExpr.WhileExpr) void { _ = self; _ = e; }
-        fn onForExpr(self: *Self, e: ast_node.AstExpr.ForExpr) void { _ = self; _ = e; }
-        fn onLoopExpr(self: *Self, e: ast_node.AstExpr.LoopExpr) void { _ = self; _ = e; }
-        fn onBlockExpr(self: *Self, e: ast_node.AstExpr.BlockExpr) void { _ = self; _ = e; }
-        fn onAssignExpr(self: *Self, e: ast_node.AstExpr.AssignExpr) void { _ = self; _ = e; }
-        fn onReturnExpr(self: *Self, e: ast_node.AstExpr.ReturnExpr) void { _ = self; _ = e; }
-        fn onBreakExpr(self: *Self, e: ast_node.AstExpr.BreakExpr) void { _ = self; _ = e; }
-        fn onContinueExpr(self: *Self, e: ast_node.AstExpr.ContinueExpr) void { _ = self; _ = e; }
-        fn onClosureExpr(self: *Self, e: ast_node.AstExpr.ClosureExpr) void { _ = self; _ = e; }
-        fn onMatchExpr(self: *Self, e: ast_node.AstExpr.MatchExpr) void { _ = self; _ = e; }
-        fn onRangeExpr(self: *Self, e: ast_node.AstExpr.RangeExpr) void { _ = self; _ = e; }
-        fn onTryExpr(self: *Self, e: ast_node.AstExpr.TryExpr) void { _ = self; _ = e; }
-        fn onTypeCastExpr(self: *Self, e: ast_node.AstExpr.TypeCastExpr) void { _ = self; _ = e; }
-        fn onMissingExpr(self: *Self, e: ast_node.AstExpr.MissingExpr) void { _ = self; _ = e; }
+        fn onLiteral(self: *Self, e: ast_node.AstExpr.LiteralExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onIdentifier(self: *Self, e: ast_node.AstExpr.IdentifierExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onBinary(self: *Self, e: ast_node.AstExpr.BinaryExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onUnary(self: *Self, e: ast_node.AstExpr.UnaryExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onCall(self: *Self, e: ast_node.AstExpr.CallExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onMember(self: *Self, e: ast_node.AstExpr.MemberExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onIndex(self: *Self, e: ast_node.AstExpr.IndexExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onParen(self: *Self, e: ast_node.AstExpr.ParenExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onIfExpr(self: *Self, e: ast_node.AstExpr.IfExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onWhileExpr(self: *Self, e: ast_node.AstExpr.WhileExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onForExpr(self: *Self, e: ast_node.AstExpr.ForExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onLoopExpr(self: *Self, e: ast_node.AstExpr.LoopExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onBlockExpr(self: *Self, e: ast_node.AstExpr.BlockExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onAssignExpr(self: *Self, e: ast_node.AstExpr.AssignExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onReturnExpr(self: *Self, e: ast_node.AstExpr.ReturnExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onBreakExpr(self: *Self, e: ast_node.AstExpr.BreakExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onContinueExpr(self: *Self, e: ast_node.AstExpr.ContinueExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onClosureExpr(self: *Self, e: ast_node.AstExpr.ClosureExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onMatchExpr(self: *Self, e: ast_node.AstExpr.MatchExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onRangeExpr(self: *Self, e: ast_node.AstExpr.RangeExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onTryExpr(self: *Self, e: ast_node.AstExpr.TryExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onTypeCastExpr(self: *Self, e: ast_node.AstExpr.TypeCastExpr) void {
+            _ = self;
+            _ = e;
+        }
+        fn onMissingExpr(self: *Self, e: ast_node.AstExpr.MissingExpr) void {
+            _ = self;
+            _ = e;
+        }
 
-        fn onLetStmt(self: *Self, s: ast_node.AstStmt.LetStmt) void { _ = self; _ = s; }
-        fn onVarStmt(self: *Self, s: ast_node.AstStmt.VarStmt) void { _ = self; _ = s; }
-        fn onConstStmt(self: *Self, s: ast_node.AstStmt.ConstStmt) void { _ = self; _ = s; }
-        fn onExprStmt(self: *Self, s: ast_node.AstStmt.ExprStmt) void { _ = self; _ = s; }
-        fn onBlockStmt(self: *Self, s: ast_node.AstStmt.BlockStmt) void { _ = self; _ = s; }
-        fn onIfStmt(self: *Self, s: ast_node.AstStmt.IfStmt) void { _ = self; _ = s; }
-        fn onWhileStmt(self: *Self, s: ast_node.AstStmt.WhileStmt) void { _ = self; _ = s; }
-        fn onForStmt(self: *Self, s: ast_node.AstStmt.ForStmt) void { _ = self; _ = s; }
-        fn onLoopStmt(self: *Self, s: ast_node.AstStmt.LoopStmt) void { _ = self; _ = s; }
-        fn onReturnStmt(self: *Self, s: ast_node.AstStmt.ReturnStmt) void { _ = self; _ = s; }
-        fn onBreakStmt(self: *Self, s: ast_node.AstStmt.BreakStmt) void { _ = self; _ = s; }
-        fn onContinueStmt(self: *Self, s: ast_node.AstStmt.ContinueStmt) void { _ = self; _ = s; }
-        fn onDeferStmt(self: *Self, s: ast_node.AstStmt.DeferStmt) void { _ = self; _ = s; }
-        fn onErrdeferStmt(self: *Self, s: ast_node.AstStmt.ErrdeferStmt) void { _ = self; _ = s; }
-        fn onMissingStmt(self: *Self, s: ast_node.AstStmt.MissingStmt) void { _ = self; _ = s; }
+        fn onLetStmt(self: *Self, s: ast_node.AstStmt.LetStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onVarStmt(self: *Self, s: ast_node.AstStmt.VarStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onConstStmt(self: *Self, s: ast_node.AstStmt.ConstStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onExprStmt(self: *Self, s: ast_node.AstStmt.ExprStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onBlockStmt(self: *Self, s: ast_node.AstStmt.BlockStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onIfStmt(self: *Self, s: ast_node.AstStmt.IfStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onWhileStmt(self: *Self, s: ast_node.AstStmt.WhileStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onForStmt(self: *Self, s: ast_node.AstStmt.ForStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onLoopStmt(self: *Self, s: ast_node.AstStmt.LoopStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onReturnStmt(self: *Self, s: ast_node.AstStmt.ReturnStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onBreakStmt(self: *Self, s: ast_node.AstStmt.BreakStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onContinueStmt(self: *Self, s: ast_node.AstStmt.ContinueStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onDeferStmt(self: *Self, s: ast_node.AstStmt.DeferStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onErrdeferStmt(self: *Self, s: ast_node.AstStmt.ErrdeferStmt) void {
+            _ = self;
+            _ = s;
+        }
+        fn onMissingStmt(self: *Self, s: ast_node.AstStmt.MissingStmt) void {
+            _ = self;
+            _ = s;
+        }
 
-        fn onFnDecl(self: *Self, d: ast_node.AstDecl.FnDecl) void { _ = self; _ = d; }
-        fn onStructDecl(self: *Self, d: ast_node.AstDecl.StructDecl) void { _ = self; _ = d; }
-        fn onEnumDecl(self: *Self, d: ast_node.AstDecl.EnumDecl) void { _ = self; _ = d; }
-        fn onTraitDecl(self: *Self, d: ast_node.AstDecl.TraitDecl) void { _ = self; _ = d; }
-        fn onImplDecl(self: *Self, d: ast_node.AstDecl.ImplDecl) void { _ = self; _ = d; }
-        fn onTypeAliasDecl(self: *Self, d: ast_node.AstDecl.TypeAliasDecl) void { _ = self; _ = d; }
-        fn onImportDecl(self: *Self, d: ast_node.AstDecl.ImportDecl) void { _ = self; _ = d; }
-        fn onModuleDecl(self: *Self, d: ast_node.AstDecl.ModuleDecl) void { _ = self; _ = d; }
-        fn onExternFnDecl(self: *Self, d: ast_node.AstDecl.ExternFnDecl) void { _ = self; _ = d; }
-        fn onMissingDecl(self: *Self, d: ast_node.AstDecl.MissingDecl) void { _ = self; _ = d; }
+        fn onFnDecl(self: *Self, d: ast_node.AstDecl.FnDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onStructDecl(self: *Self, d: ast_node.AstDecl.StructDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onEnumDecl(self: *Self, d: ast_node.AstDecl.EnumDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onTraitDecl(self: *Self, d: ast_node.AstDecl.TraitDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onImplDecl(self: *Self, d: ast_node.AstDecl.ImplDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onTypeAliasDecl(self: *Self, d: ast_node.AstDecl.TypeAliasDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onImportDecl(self: *Self, d: ast_node.AstDecl.ImportDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onModuleDecl(self: *Self, d: ast_node.AstDecl.ModuleDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onExternFnDecl(self: *Self, d: ast_node.AstDecl.ExternFnDecl) void {
+            _ = self;
+            _ = d;
+        }
+        fn onMissingDecl(self: *Self, d: ast_node.AstDecl.MissingDecl) void {
+            _ = self;
+            _ = d;
+        }
 
-        fn onIdentifierPat(self: *Self, p: ast_node.AstPattern.IdentifierPattern) void { _ = self; _ = p; }
-        fn onWildcardPat(self: *Self, p: ast_node.AstPattern.WildcardPattern) void { _ = self; _ = p; }
-        fn onLiteralPat(self: *Self, p: ast_node.AstPattern.LiteralPattern) void { _ = self; _ = p; }
-        fn onTuplePat(self: *Self, p: ast_node.AstPattern.TuplePattern) void { _ = self; _ = p; }
-        fn onPathPat(self: *Self, p: ast_node.AstPattern.PathPattern) void { _ = self; _ = p; }
-        fn onMissingPat(self: *Self, p: ast_node.AstPattern.MissingPattern) void { _ = self; _ = p; }
+        fn onIdentifierPat(self: *Self, p: ast_node.AstPattern.IdentifierPattern) void {
+            _ = self;
+            _ = p;
+        }
+        fn onWildcardPat(self: *Self, p: ast_node.AstPattern.WildcardPattern) void {
+            _ = self;
+            _ = p;
+        }
+        fn onLiteralPat(self: *Self, p: ast_node.AstPattern.LiteralPattern) void {
+            _ = self;
+            _ = p;
+        }
+        fn onTuplePat(self: *Self, p: ast_node.AstPattern.TuplePattern) void {
+            _ = self;
+            _ = p;
+        }
+        fn onPathPat(self: *Self, p: ast_node.AstPattern.PathPattern) void {
+            _ = self;
+            _ = p;
+        }
+        fn onMissingPat(self: *Self, p: ast_node.AstPattern.MissingPattern) void {
+            _ = self;
+            _ = p;
+        }
 
-        fn onNamedType(self: *Self, t: ast_node.AstTypeRef.NamedType) void { _ = self; _ = t; }
-        fn onPointerType(self: *Self, t: ast_node.AstTypeRef.PointerType) void { _ = self; _ = t; }
-        fn onArrayType(self: *Self, t: ast_node.AstTypeRef.ArrayType) void { _ = self; _ = t; }
-        fn onSliceType(self: *Self, t: ast_node.AstTypeRef.SliceType) void { _ = self; _ = t; }
-        fn onTupleType(self: *Self, t: ast_node.AstTypeRef.TupleType) void { _ = self; _ = t; }
-        fn onFnType(self: *Self, t: ast_node.AstTypeRef.FnType) void { _ = self; _ = t; }
-        fn onOptionalType(self: *Self, t: ast_node.AstTypeRef.OptionalType) void { _ = self; _ = t; }
-        fn onMissingType(self: *Self, t: ast_node.AstTypeRef.MissingType) void { _ = self; _ = t; }
+        fn onNamedType(self: *Self, t: ast_node.AstTypeRef.NamedType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onPointerType(self: *Self, t: ast_node.AstTypeRef.PointerType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onArrayType(self: *Self, t: ast_node.AstTypeRef.ArrayType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onSliceType(self: *Self, t: ast_node.AstTypeRef.SliceType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onTupleType(self: *Self, t: ast_node.AstTypeRef.TupleType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onFnType(self: *Self, t: ast_node.AstTypeRef.FnType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onOptionalType(self: *Self, t: ast_node.AstTypeRef.OptionalType) void {
+            _ = self;
+            _ = t;
+        }
+        fn onMissingType(self: *Self, t: ast_node.AstTypeRef.MissingType) void {
+            _ = self;
+            _ = t;
+        }
     };
 }

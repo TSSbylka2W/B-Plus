@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const fs = std.fs;
 const ast = @import("../../../frontend/ast.zig");
 const x64 = @import("encoder/x64enc.zig");
@@ -19,15 +19,33 @@ pub const X64Output = struct {
 };
 
 const Reg = struct {
-    const RAX: i16 = 0; const RCX: i16 = 1; const RDX: i16 = 2; const RBX: i16 = 3;
-    const RSP: i16 = 4; const RBP: i16 = 5; const RSI: i16 = 6; const RDI: i16 = 7;
-    const R8: i16 = 8; const R9: i16 = 9; const R10: i16 = 10; const R11: i16 = 11;
-    const R12: i16 = 12; const R13: i16 = 13; const R14: i16 = 14; const R15: i16 = 15;
+    const RAX: i16 = 0;
+    const RCX: i16 = 1;
+    const RDX: i16 = 2;
+    const RBX: i16 = 3;
+    const RSP: i16 = 4;
+    const RBP: i16 = 5;
+    const RSI: i16 = 6;
+    const RDI: i16 = 7;
+    const R8: i16 = 8;
+    const R9: i16 = 9;
+    const R10: i16 = 10;
+    const R11: i16 = 11;
+    const R12: i16 = 12;
+    const R13: i16 = 13;
+    const R14: i16 = 14;
+    const R15: i16 = 15;
 };
 
 const XMM = struct {
-    const XMM0: i16 = 0; const XMM1: i16 = 1; const XMM2: i16 = 2; const XMM3: i16 = 3;
-    const XMM4: i16 = 4; const XMM5: i16 = 5; const XMM6: i16 = 6; const XMM7: i16 = 7;
+    const XMM0: i16 = 0;
+    const XMM1: i16 = 1;
+    const XMM2: i16 = 2;
+    const XMM3: i16 = 3;
+    const XMM4: i16 = 4;
+    const XMM5: i16 = 5;
+    const XMM6: i16 = 6;
+    const XMM7: i16 = 7;
 };
 
 const ImportGroup = struct {
@@ -37,20 +55,19 @@ const ImportGroup = struct {
 
 const IMPORT_GROUPS = [_]ImportGroup{
     .{ .dll = "kernel32.dll", .fns = &[_][]const u8{
-        "GetStdHandle", "WriteFile", "ReadFile", "ExitProcess",
-        "GetProcessHeap", "HeapAlloc", "HeapFree", "SetThreadAffinityMask",
-        "GetCurrentThread", "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask",
-        "VirtualAlloc", "VirtualFree", "CreateFileW", "GetFileSizeEx",
-        "CreateFileMappingW", "MapViewOfFile", "UnmapViewOfFile", "CloseHandle",
-        "LoadLibraryA", "LoadLibraryW", "GetProcAddress",
-        "GetModuleHandleA", "GetModuleHandleW",
-        "OpenProcess", "VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "WaitForSingleObject",
-        "GetCurrentProcessId", "WinExec",
-        "TlsAlloc", "TlsGetValue", "TlsSetValue", "TlsFree",
+        "GetStdHandle",        "WriteFile",                "ReadFile",                 "ExitProcess",
+        "GetProcessHeap",      "HeapAlloc",                "HeapFree",                 "SetThreadAffinityMask",
+        "GetCurrentThread",    "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask", "VirtualAlloc",
+        "VirtualFree",         "CreateFileW",              "GetFileSizeEx",            "CreateFileMappingW",
+        "MapViewOfFile",       "UnmapViewOfFile",          "CloseHandle",              "LoadLibraryA",
+        "LoadLibraryW",        "GetProcAddress",           "GetModuleHandleA",         "GetModuleHandleW",
+        "OpenProcess",         "VirtualAllocEx",           "WriteProcessMemory",       "CreateRemoteThread",
+        "WaitForSingleObject", "GetCurrentProcessId",      "WinExec",                  "TlsAlloc",
+        "TlsGetValue",         "TlsSetValue",              "TlsFree",
     } },
     .{ .dll = "msvcrt.dll", .fns = &[_][]const u8{
         "sinf", "cosf", "expf", "logf", "powf", "atanf", "tanf", "sqrtf",
-        "sin", "cos", "exp", "log", "pow", "atan", "tan", "sqrt",
+        "sin",  "cos",  "exp",  "log",  "pow",  "atan",  "tan",  "sqrt",
     } },
     .{ .dll = "user32.dll", .fns = &[_][]const u8{
         "MessageBoxW",
@@ -58,21 +75,19 @@ const IMPORT_GROUPS = [_]ImportGroup{
 };
 
 const IMPORT_FNS = [_][]const u8{
-    "GetStdHandle", "WriteFile", "ReadFile", "ExitProcess",
-    "GetProcessHeap", "HeapAlloc", "HeapFree", "SetThreadAffinityMask",
-    "GetCurrentThread", "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask",
-    "VirtualAlloc", "VirtualFree", "CreateFileW", "GetFileSizeEx",
-    "CreateFileMappingW", "MapViewOfFile", "UnmapViewOfFile", "CloseHandle",
-    "LoadLibraryA", "LoadLibraryW", "GetProcAddress",
-    "GetModuleHandleA", "GetModuleHandleW",
-    "OpenProcess", "VirtualAllocEx", "WriteProcessMemory", "CreateRemoteThread", "WaitForSingleObject",
-    "GetCurrentProcessId", "WinExec",
-    "TlsAlloc", "TlsGetValue", "TlsSetValue", "TlsFree",
-    // CRT math functions (msvcrt.dll)
-    "sinf", "cosf", "expf", "logf", "powf", "atanf", "tanf", "sqrtf",
-    "sin", "cos", "exp", "log", "pow", "atan", "tan", "sqrt",
-    // user32.dll
-    "MessageBoxW",
+    "GetStdHandle",        "WriteFile",                "ReadFile",                 "ExitProcess",
+    "GetProcessHeap",      "HeapAlloc",                "HeapFree",                 "SetThreadAffinityMask",
+    "GetCurrentThread",    "GetNumaHighestNodeNumber", "GetNumaNodeProcessorMask", "VirtualAlloc",
+    "VirtualFree",         "CreateFileW",              "GetFileSizeEx",            "CreateFileMappingW",
+    "MapViewOfFile",       "UnmapViewOfFile",          "CloseHandle",              "LoadLibraryA",
+    "LoadLibraryW",        "GetProcAddress",           "GetModuleHandleA",         "GetModuleHandleW",
+    "OpenProcess",         "VirtualAllocEx",           "WriteProcessMemory",       "CreateRemoteThread",
+    "WaitForSingleObject", "GetCurrentProcessId",      "WinExec",                  "TlsAlloc",
+    "TlsGetValue",         "TlsSetValue",              "TlsFree",                  "sinf",
+    "cosf",                "expf",                     "logf",                     "powf",
+    "atanf",               "tanf",                     "sqrtf",                    "sin",
+    "cos",                 "exp",                      "log",                      "pow",
+    "atan",                "tan",                      "sqrt",                     "MessageBoxW",
 };
 
 const ComMethod = struct {
@@ -82,66 +97,65 @@ const ComMethod = struct {
 };
 
 const COM_METHODS = [_]ComMethod{
-    // DXGI
-    .{ .name = "Present",       .iface = "IDXGISwapChain",   .slot = 8  },
-    .{ .name = "GetBuffer",     .iface = "IDXGISwapChain",   .slot = 9  },
-    .{ .name = "ResizeBuffers", .iface = "IDXGISwapChain",   .slot = 10 },
-    .{ .name = "ResizeTarget",  .iface = "IDXGISwapChain",   .slot = 11 },
-    // IUnknown
-    .{ .name = "QueryInterface", .iface = "IUnknown",        .slot = 0  },
-    .{ .name = "AddRef",        .iface = "IUnknown",         .slot = 1  },
-    .{ .name = "Release",       .iface = "IUnknown",         .slot = 2  },
-    // D3D11
-    .{ .name = "CreateBuffer",  .iface = "ID3D11Device",     .slot = 5  },
-    .{ .name = "CreateTexture2D", .iface = "ID3D11Device",   .slot = 7  },
+    .{ .name = "Present", .iface = "IDXGISwapChain", .slot = 8 },
+    .{ .name = "GetBuffer", .iface = "IDXGISwapChain", .slot = 9 },
+    .{ .name = "ResizeBuffers", .iface = "IDXGISwapChain", .slot = 10 },
+    .{ .name = "ResizeTarget", .iface = "IDXGISwapChain", .slot = 11 },
+
+    .{ .name = "QueryInterface", .iface = "IUnknown", .slot = 0 },
+    .{ .name = "AddRef", .iface = "IUnknown", .slot = 1 },
+    .{ .name = "Release", .iface = "IUnknown", .slot = 2 },
+
+    .{ .name = "CreateBuffer", .iface = "ID3D11Device", .slot = 5 },
+    .{ .name = "CreateTexture2D", .iface = "ID3D11Device", .slot = 7 },
     .{ .name = "CreateRenderTargetView", .iface = "ID3D11Device", .slot = 15 },
-    .{ .name = "VSSetShader",   .iface = "ID3D11DeviceContext", .slot = 17 },
-    .{ .name = "PSSetShader",   .iface = "ID3D11DeviceContext", .slot = 20 },
-    .{ .name = "DrawIndexed",   .iface = "ID3D11DeviceContext", .slot = 38 },
-    .{ .name = "Draw",          .iface = "ID3D11DeviceContext", .slot = 39 },
-    .{ .name = "Map",           .iface = "ID3D11DeviceContext", .slot = 43 },
-    .{ .name = "Unmap",         .iface = "ID3D11DeviceContext", .slot = 44 },
-    // D3D12 Device (slots 7+ = index after D3D12BaseVtbl: 3 IUnknown + 4 ID3D12Object)
-    .{ .name = "CreateCommandQueue",       .iface = "ID3D12Device",          .slot = 8  },
-    .{ .name = "CreateCommandAllocator",   .iface = "ID3D12Device",          .slot = 9  },
-    .{ .name = "CreateComputePipelineState",.iface = "ID3D12Device",         .slot = 11 },
-    .{ .name = "CreateCommandList",        .iface = "ID3D12Device",          .slot = 12 },
-    .{ .name = "CreateDescriptorHeap",     .iface = "ID3D12Device",          .slot = 14 },
-    .{ .name = "CreateRootSignature",      .iface = "ID3D12Device",          .slot = 16 },
-    .{ .name = "GetDescriptorHandleIncrementSize", .iface = "ID3D12Device",  .slot = 15 },
-    .{ .name = "CreateConstantBufferView",  .iface = "ID3D12Device",         .slot = 17 },
-    .{ .name = "CreateShaderResourceView",  .iface = "ID3D12Device",         .slot = 18 },
-    .{ .name = "CreateUnorderedAccessView", .iface = "ID3D12Device",         .slot = 19 },
-    .{ .name = "CreateCommittedResource",  .iface = "ID3D12Device",          .slot = 27 },
-    .{ .name = "CreateHeap",               .iface = "ID3D12Device",          .slot = 28 },
-    .{ .name = "CreatePlacedResource",     .iface = "ID3D12Device",          .slot = 29 },
-    .{ .name = "CreateFence",              .iface = "ID3D12Device",          .slot = 36 },
-    .{ .name = "GetCopyableFootprints",    .iface = "ID3D12Device",          .slot = 38 },
-    // D3D12 CommandQueue (slots 10+ = index after D3D12BaseVtbl + DeviceChild)
-    .{ .name = "ExecuteCommandLists",      .iface = "ID3D12CommandQueue",    .slot = 10 },
-    .{ .name = "Signal",                   .iface = "ID3D12CommandQueue",    .slot = 14 },
-    .{ .name = "Wait",                     .iface = "ID3D12CommandQueue",    .slot = 15 },
-    // D3D12 GraphicsCommandList (slots 8+ = index after D3D12BaseVtbl + DeviceChild + CmdList base)
-    .{ .name = "Close",                    .iface = "ID3D12GraphicsCommandList", .slot = 9  },
-    .{ .name = "Reset",                    .iface = "ID3D12GraphicsCommandList", .slot = 10 },
-    .{ .name = "Dispatch",                 .iface = "ID3D12GraphicsCommandList", .slot = 14 },
-    .{ .name = "CopyBufferRegion",         .iface = "ID3D12GraphicsCommandList", .slot = 15 },
-    .{ .name = "CopyTextureRegion",        .iface = "ID3D12GraphicsCommandList", .slot = 16 },
-    .{ .name = "CopyResource",             .iface = "ID3D12GraphicsCommandList", .slot = 17 },
-    .{ .name = "SetPipelineState",         .iface = "ID3D12GraphicsCommandList", .slot = 25 },
-    .{ .name = "ResourceBarrier",          .iface = "ID3D12GraphicsCommandList", .slot = 26 },
-    .{ .name = "SetDescriptorHeaps",       .iface = "ID3D12GraphicsCommandList", .slot = 28 },
-    .{ .name = "SetComputeRootSignature",  .iface = "ID3D12GraphicsCommandList", .slot = 29 },
+    .{ .name = "VSSetShader", .iface = "ID3D11DeviceContext", .slot = 17 },
+    .{ .name = "PSSetShader", .iface = "ID3D11DeviceContext", .slot = 20 },
+    .{ .name = "DrawIndexed", .iface = "ID3D11DeviceContext", .slot = 38 },
+    .{ .name = "Draw", .iface = "ID3D11DeviceContext", .slot = 39 },
+    .{ .name = "Map", .iface = "ID3D11DeviceContext", .slot = 43 },
+    .{ .name = "Unmap", .iface = "ID3D11DeviceContext", .slot = 44 },
+
+    .{ .name = "CreateCommandQueue", .iface = "ID3D12Device", .slot = 8 },
+    .{ .name = "CreateCommandAllocator", .iface = "ID3D12Device", .slot = 9 },
+    .{ .name = "CreateComputePipelineState", .iface = "ID3D12Device", .slot = 11 },
+    .{ .name = "CreateCommandList", .iface = "ID3D12Device", .slot = 12 },
+    .{ .name = "CreateDescriptorHeap", .iface = "ID3D12Device", .slot = 14 },
+    .{ .name = "CreateRootSignature", .iface = "ID3D12Device", .slot = 16 },
+    .{ .name = "GetDescriptorHandleIncrementSize", .iface = "ID3D12Device", .slot = 15 },
+    .{ .name = "CreateConstantBufferView", .iface = "ID3D12Device", .slot = 17 },
+    .{ .name = "CreateShaderResourceView", .iface = "ID3D12Device", .slot = 18 },
+    .{ .name = "CreateUnorderedAccessView", .iface = "ID3D12Device", .slot = 19 },
+    .{ .name = "CreateCommittedResource", .iface = "ID3D12Device", .slot = 27 },
+    .{ .name = "CreateHeap", .iface = "ID3D12Device", .slot = 28 },
+    .{ .name = "CreatePlacedResource", .iface = "ID3D12Device", .slot = 29 },
+    .{ .name = "CreateFence", .iface = "ID3D12Device", .slot = 36 },
+    .{ .name = "GetCopyableFootprints", .iface = "ID3D12Device", .slot = 38 },
+
+    .{ .name = "ExecuteCommandLists", .iface = "ID3D12CommandQueue", .slot = 10 },
+    .{ .name = "Signal", .iface = "ID3D12CommandQueue", .slot = 14 },
+    .{ .name = "Wait", .iface = "ID3D12CommandQueue", .slot = 15 },
+
+    .{ .name = "Close", .iface = "ID3D12GraphicsCommandList", .slot = 9 },
+    .{ .name = "Reset", .iface = "ID3D12GraphicsCommandList", .slot = 10 },
+    .{ .name = "Dispatch", .iface = "ID3D12GraphicsCommandList", .slot = 14 },
+    .{ .name = "CopyBufferRegion", .iface = "ID3D12GraphicsCommandList", .slot = 15 },
+    .{ .name = "CopyTextureRegion", .iface = "ID3D12GraphicsCommandList", .slot = 16 },
+    .{ .name = "CopyResource", .iface = "ID3D12GraphicsCommandList", .slot = 17 },
+    .{ .name = "SetPipelineState", .iface = "ID3D12GraphicsCommandList", .slot = 25 },
+    .{ .name = "ResourceBarrier", .iface = "ID3D12GraphicsCommandList", .slot = 26 },
+    .{ .name = "SetDescriptorHeaps", .iface = "ID3D12GraphicsCommandList", .slot = 28 },
+    .{ .name = "SetComputeRootSignature", .iface = "ID3D12GraphicsCommandList", .slot = 29 },
     .{ .name = "SetComputeRootDescriptorTable", .iface = "ID3D12GraphicsCommandList", .slot = 31 },
-    .{ .name = "SetComputeRoot32BitConstants",  .iface = "ID3D12GraphicsCommandList", .slot = 35 },
+    .{ .name = "SetComputeRoot32BitConstants", .iface = "ID3D12GraphicsCommandList", .slot = 35 },
     .{ .name = "SetComputeRootConstantBufferView", .iface = "ID3D12GraphicsCommandList", .slot = 37 },
     .{ .name = "ClearUnorderedAccessViewFloat", .iface = "ID3D12GraphicsCommandList", .slot = 50 },
-    // D3D12 Fence (slots 8+ = index after D3D12BaseVtbl + DeviceChild)
-    .{ .name = "GetCompletedValue",        .iface = "ID3D12Fence",           .slot = 8  },
-    .{ .name = "SetEventOnCompletion",     .iface = "ID3D12Fence",           .slot = 9  },
-    // D3D12 Resource (slots 8+ = index after D3D12BaseVtbl + DeviceChild)
-    .{ .name = "GetGPUVirtualAddress",     .iface = "ID3D12Resource",        .slot = 11 },
-    // D3D12 DescriptorHeap (slots 9+ = index after D3D12BaseVtbl + DeviceChild)
+
+    .{ .name = "GetCompletedValue", .iface = "ID3D12Fence", .slot = 8 },
+    .{ .name = "SetEventOnCompletion", .iface = "ID3D12Fence", .slot = 9 },
+
+    .{ .name = "GetGPUVirtualAddress", .iface = "ID3D12Resource", .slot = 11 },
+
     .{ .name = "GetCPUDescriptorHandleForHeapStart", .iface = "ID3D12DescriptorHeap", .slot = 9 },
     .{ .name = "GetGPUDescriptorHandleForHeapStart", .iface = "ID3D12DescriptorHeap", .slot = 10 },
 };
@@ -186,24 +200,44 @@ const PendingOutput = struct {
     state_layout_sizes: std.StringHashMap(u32),
     state_code_bounds: std.StringHashMap(StateBounds),
     stack_frame_size: u32,
-    off_hstdin: i32, off_hstdout: i32,
-    off_chars_read: i32, off_chars_written: i32,
-    off_cur_state: i32, off_cursor: i32, off_remaining: i32, off_abudget: i32,
+    off_hstdin: i32,
+    off_hstdout: i32,
+    off_chars_read: i32,
+    off_chars_written: i32,
+    off_cur_state: i32,
+    off_cursor: i32,
+    off_remaining: i32,
+    off_abudget: i32,
     off_buf: i32,
     off_exit_code: i32,
-    off_ctx_var_start: i32, off_state_data_base: i32,
+    off_ctx_var_start: i32,
+    off_state_data_base: i32,
     entry_vars: std.StringHashMap(i32),
     entry_var_types: std.StringHashMap([]const u8),
     in_for_loop: bool,
-    in_for_range: bool, for_range_var_name: []const u8,
-    off_for_loop_x: i32, off_for_loop_y: i32, off_for_range_counter: i32,
+    in_for_range: bool,
+    for_range_var_name: []const u8,
+    off_for_loop_x: i32,
+    off_for_loop_y: i32,
+    off_for_range_counter: i32,
     break_labels: std.ArrayList(u32),
     continue_labels: std.ArrayList(u32),
     defer_scopes: std.ArrayList(std.ArrayList([]const u8)),
-    off_core_type: i32, off_numa_highest_node: i32, off_numa_node_mask: i32,
-    off_l1_base: i32, off_l1_ptr: i32, off_l1_end: i32, off_l1_buf_start: i32,
-    off_l2_base: i32, off_l2_ptr: i32, off_l2_end: i32, off_l2_buf_start: i32,
-    off_l3_base: i32, off_l3_ptr: i32, off_l3_end: i32, off_l3_buf_start: i32,
+    off_core_type: i32,
+    off_numa_highest_node: i32,
+    off_numa_node_mask: i32,
+    off_l1_base: i32,
+    off_l1_ptr: i32,
+    off_l1_end: i32,
+    off_l1_buf_start: i32,
+    off_l2_base: i32,
+    off_l2_ptr: i32,
+    off_l2_end: i32,
+    off_l2_buf_start: i32,
+    off_l3_base: i32,
+    off_l3_ptr: i32,
+    off_l3_end: i32,
+    off_l3_buf_start: i32,
     off_pool_head: i32,
     off_state_hits: i32,
     off_trans_hits: i32,
@@ -240,19 +274,18 @@ const PendingOutput = struct {
     xmm_used: [16]bool,
     symbols: sym.SymbolTable,
     struct_defs: std.StringHashMap(ast.StructDef),
-    enum_defs: std.StringHashMap(i64), // key = "EnumName.Variant", value = variant index
+    enum_defs: std.StringHashMap(i64),
     enum_keys: std.ArrayList([]const u8),
     func_defs: std.StringHashMap(ast.EntryDecl),
     in_function: bool,
     fn_epilogue_lbl: u32,
     expr_arena: std.ArrayList(Expr),
-    value_uses: std.ArrayList(u32), // use count per value (parallel to expr_arena)
+    value_uses: std.ArrayList(u32),
     value_cache: std.AutoHashMap(usize, i16),
     state_base_reg: i16,
     pending_ret: ?RetValue,
     trace_mode: TraceMode,
 };
-
 
 pub fn generate(allocator: Allocator, program: ast.ProgramNode) !X64Output {
     return generateEx(allocator, program, false, .off);
@@ -274,15 +307,33 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
         .state_layout_sizes = std.StringHashMap(u32).init(allocator),
         .state_code_bounds = std.StringHashMap(StateBounds).init(allocator),
         .stack_frame_size = 0,
-        .off_hstdin = -8, .off_hstdout = -16,
-        .off_chars_read = -24, .off_chars_written = -32,
-        .off_cur_state = -40, .off_cursor = -48, .off_remaining = -56, .off_abudget = 0,
-        .off_buf = -64, .off_exit_code = 0,
-        .off_ctx_var_start = -72, .off_state_data_base = -80,
-        .off_core_type = -88, .off_numa_highest_node = -92, .off_numa_node_mask = -100,
-        .off_l1_base = -108, .off_l1_ptr = -116, .off_l1_end = -124, .off_l1_buf_start = 0,
-        .off_l2_base = 0, .off_l2_ptr = 0, .off_l2_end = 0, .off_l2_buf_start = 0,
-        .off_l3_base = 0, .off_l3_ptr = 0, .off_l3_end = 0, .off_l3_buf_start = 0,
+        .off_hstdin = -8,
+        .off_hstdout = -16,
+        .off_chars_read = -24,
+        .off_chars_written = -32,
+        .off_cur_state = -40,
+        .off_cursor = -48,
+        .off_remaining = -56,
+        .off_abudget = 0,
+        .off_buf = -64,
+        .off_exit_code = 0,
+        .off_ctx_var_start = -72,
+        .off_state_data_base = -80,
+        .off_core_type = -88,
+        .off_numa_highest_node = -92,
+        .off_numa_node_mask = -100,
+        .off_l1_base = -108,
+        .off_l1_ptr = -116,
+        .off_l1_end = -124,
+        .off_l1_buf_start = 0,
+        .off_l2_base = 0,
+        .off_l2_ptr = 0,
+        .off_l2_end = 0,
+        .off_l2_buf_start = 0,
+        .off_l3_base = 0,
+        .off_l3_ptr = 0,
+        .off_l3_end = 0,
+        .off_l3_buf_start = 0,
         .off_pool_head = -132,
         .off_state_hits = 0,
         .off_trans_hits = 0,
@@ -297,14 +348,22 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
         .off_ht_free_next = 0,
         .off_ht_free_head = 0,
         .in_for_loop = false,
-        .in_for_range = false, .for_range_var_name = "",
-        .off_for_loop_x = 0, .off_for_loop_y = 0, .off_for_range_counter = 0,
+        .in_for_range = false,
+        .for_range_var_name = "",
+        .off_for_loop_x = 0,
+        .off_for_loop_y = 0,
+        .off_for_range_counter = 0,
         .break_labels = std.ArrayList(u32).init(allocator),
         .continue_labels = std.ArrayList(u32).init(allocator),
         .defer_scopes = std.ArrayList(std.ArrayList([]const u8)).init(allocator),
-        .off_telem_l1_spill = 0, .off_telem_l2_spill = 0,
-        .off_telem_l1_peak = 0, .off_telem_l2_peak = 0, .off_telem_l3_peak = 0,
-        .off_telem_l1_allocs = 0, .off_telem_l2_allocs = 0, .off_telem_l3_allocs = 0,
+        .off_telem_l1_spill = 0,
+        .off_telem_l2_spill = 0,
+        .off_telem_l1_peak = 0,
+        .off_telem_l2_peak = 0,
+        .off_telem_l3_peak = 0,
+        .off_telem_l1_allocs = 0,
+        .off_telem_l2_allocs = 0,
+        .off_telem_l3_allocs = 0,
         .arena_l1_size = 0,
         .arena_l2_size = 0,
         .arena_l3_size = 0,
@@ -336,7 +395,12 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
     for (program.plan.states.items) |s| try p.state_names.append(s.name);
     for (program.plan.states.items, 0..) |s, i| try p.state_index_map.put(s.name, i);
     for (program.plan.states.items) |s| {
-        if (s.hot_weight) |hw| { if (hw >= 0.8) { p.has_hot_states = true; break; } }
+        if (s.hot_weight) |hw| {
+            if (hw >= 0.8) {
+                p.has_hot_states = true;
+                break;
+            }
+        }
     }
     p.dp_id = try allocator.alloc(u32, program.plan.states.items.len);
     p.en_id = try allocator.alloc(u32, program.plan.states.items.len);
@@ -346,7 +410,9 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
     }
     if (program.metal.context) |metal| {
         for (metal.variables.items) |v| try p.ctx_vars.append(.{
-            .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0",
+            .name = v.name,
+            .type_name = v.type_name,
+            .default_value = v.default_value orelse "0",
         });
     }
     p.state_base_reg = Reg.R14;
@@ -366,7 +432,7 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
     }
     try emitPrologueAndInit(&p, program);
     try emitRuntimeSection(&p);
-    // Analyze traces and compute inline_enter before emitting enter funcs
+
     var traces = try analyzeTraces(program, p.state_index_map);
     defer traces.deinit();
     std.mem.sort(Trace, traces.items, {}, struct {
@@ -404,18 +470,18 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
     try embedStringPool(&p);
     try embedStateGlobals(&p);
     const import_dir_rva = try emitImportTable(&p);
-    // Emit user-defined function bodies
+
     {
         var it = p.func_defs.iterator();
         while (it.next()) |entry| {
             const fd = entry.value_ptr.*;
             const fn_lbl = try allocLabelId(&p, "fn_{s}", .{fd.name});
             try setLabel(&p, fn_lbl);
-            // Prologue
+
             try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBP)});
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBP), x64.Operand.r(Reg.RSP) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(32) });
-            // Store parameters from Win64 registers to stack
+
             const win64_param_regs = [_]i16{ 1, 2, 8, 9 };
             const saved_entry_vars = p.entry_vars;
             const saved_entry_var_types = p.entry_var_types;
@@ -438,28 +504,28 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
                 }
                 param_off -= 8;
             }
-            // Save function state flags
+
             const saved_in_fn = p.in_function;
             const saved_epi_lbl = p.fn_epilogue_lbl;
             const fn_epi_lbl = try allocLabelId(&p, "fn_epi_{s}", .{fd.name});
             p.in_function = true;
             p.fn_epilogue_lbl = fn_epi_lbl;
-            // Compile body
+
             const body_text = try std.mem.join(p.allocator, ";", fd.body_lines.items);
             defer p.allocator.free(body_text);
             try emitAction(&p, body_text, "");
-            // Epilogue label
+
             try setLabel(&p, fn_epi_lbl);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RSP), x64.Operand.r(Reg.RBP) });
             try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBP)});
             try x64.emit(&p.cbuf.bytes, .RET, &.{});
-            // Restore state
+
             p.in_function = saved_in_fn;
             p.fn_epilogue_lbl = saved_epi_lbl;
         }
     }
     try applyFixups(&p);
-    // Fill jump table entries (base-relative disp = dp_N - jmp_table)
+
     {
         const jt_id = try allocLabelId(&p, "jmp_table", .{});
         const jt_off = getLabel(&p, jt_id) orelse 0;
@@ -481,7 +547,7 @@ pub fn generateEx(allocator: Allocator, program: ast.ProgramNode, is_dll: bool, 
     p.allocator.free(p.en_id);
     p.allocator.free(p.inline_enter);
     p.func_defs.deinit();
-    // Must extract cbuf.bytes before deinit cbuf, since toOwnedSlice takes ownership
+
     const code = try p.cbuf.bytes.toOwnedSlice();
     p.cbuf.deinit();
     {
@@ -553,7 +619,9 @@ fn getTypeSize(t: []const u8) u32 {
 fn getStructFieldSize(p: *const PendingOutput, type_name: []const u8) u32 {
     if (p.struct_defs.get(type_name)) |sd| {
         var total: u32 = 0;
-        for (sd.fields.items) |f| { total += getStructFieldSize(p, f.type_name); }
+        for (sd.fields.items) |f| {
+            total += getStructFieldSize(p, f.type_name);
+        }
         return total;
     }
     return getTypeSize(type_name);
@@ -571,7 +639,9 @@ fn getStructFieldOffset(p: *const PendingOutput, struct_type: []const u8, field_
 
 fn getStructFieldType(p: *const PendingOutput, struct_type: []const u8, field_name: []const u8) []const u8 {
     const sd = p.struct_defs.get(struct_type) orelse return "int";
-    for (sd.fields.items) |f| { if (std.mem.eql(u8, f.name, field_name)) return f.type_name; }
+    for (sd.fields.items) |f| {
+        if (std.mem.eql(u8, f.name, field_name)) return f.type_name;
+    }
     return "int";
 }
 
@@ -603,7 +673,10 @@ fn computeArenaSizes(p: *PendingOutput, program: ast.ProgramNode) void {
     p.arena_l3_size = @max(max_data_size * MIGRATION_BUDGET, MIN_ARENA);
     p.l3_block_size = max_data_size + 16;
     p.l3_num_blocks = p.arena_l3_size / p.l3_block_size;
-    if (p.l3_num_blocks < 2) { p.l3_num_blocks = 2; p.arena_l3_size = p.l3_block_size * p.l3_num_blocks; }
+    if (p.l3_num_blocks < 2) {
+        p.l3_num_blocks = 2;
+        p.arena_l3_size = p.l3_block_size * p.l3_num_blocks;
+    }
 }
 
 fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
@@ -628,7 +701,6 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
     p.off_remaining = sf.getOffset(.remaining).?;
     p.off_abudget = sf.getOffset(.abudget).?;
 
-    // Fixed slots (part 2)
     try sf.addSlot(.core_type, 4);
     try sf.addSlot(.numa_highest_node, 4);
     try sf.addSlot(.numa_node_mask, 8);
@@ -643,7 +715,6 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
     try sf.addSlot(.l3_ptr, 8);
     try sf.addSlot(.l3_end, 8);
 
-    // Telemetry counters
     try sf.addSlot(.telem_l1_spill, 8);
     try sf.addSlot(.telem_l2_spill, 8);
     try sf.addSlot(.telem_l1_peak, 8);
@@ -679,7 +750,7 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
 
     p.off_ctx_var_start = off;
     for (p.ctx_vars.items) |_| off -= 8;
-    // Allocate stack slots for entry body variables
+
     for (program.metal.entries.items) |entry| {
         for (entry.body_lines.items) |line| {
             const t = std.mem.trim(u8, line, " \t");
@@ -688,11 +759,11 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
                 const eq_idx = std.mem.indexOfScalar(u8, rest, '=');
                 if (eq_idx) |ei| {
                     const name = std.mem.trim(u8, rest[0..ei], " \t\r\n");
-                    var expr = std.mem.trim(u8, rest[ei+1..], " \t\r\n");
-                    if (expr.len > 0 and expr[expr.len-1] == ';') expr = expr[0..expr.len-1];
+                    var expr = std.mem.trim(u8, rest[ei + 1 ..], " \t\r\n");
+                    if (expr.len > 0 and expr[expr.len - 1] == ';') expr = expr[0 .. expr.len - 1];
                     if (!p.entry_vars.contains(name)) {
-                        if (expr.len > 2 and expr[expr.len-1] == '}' and expr[expr.len-2] == '{') {
-                            const type_name = std.mem.trim(u8, expr[0..expr.len-2], " \t");
+                        if (expr.len > 2 and expr[expr.len - 1] == '}' and expr[expr.len - 2] == '{') {
+                            const type_name = std.mem.trim(u8, expr[0 .. expr.len - 2], " \t");
                             if (isStructType(p, type_name)) {
                                 const sz = getStructFieldSize(p, type_name);
                                 off -= @as(i32, @intCast(sz));
@@ -722,8 +793,14 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
         for (state.variables.items) |v| {
             const g = shared.get(v.name);
             const v_sz = if (isStructType(p, v.type_name)) getStructFieldSize(p, v.type_name) else getTypeSize(v.type_name);
-            if (g) |eo| { try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = eo, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 }); }
-            else { const a = getTypeAlign(v.type_name); off = @divFloor(off, @as(i32, @intCast(a))) * @as(i32, @intCast(a)) - @as(i32, @intCast(v_sz)); try shared.put(v.name, off); try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = off, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 }); }
+            if (g) |eo| {
+                try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = eo, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 });
+            } else {
+                const a = getTypeAlign(v.type_name);
+                off = @divFloor(off, @as(i32, @intCast(a))) * @as(i32, @intCast(a)) - @as(i32, @intCast(v_sz));
+                try shared.put(v.name, off);
+                try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = off, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 });
+            }
         }
         try p.state_vars.put(state.name, sv);
     }
@@ -734,33 +811,58 @@ fn computeStackLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
         for (state.variables.items) |v| {
             const g = shared.get(v.name);
             const v_sz = if (isStructType(p, v.type_name)) getStructFieldSize(p, v.type_name) else getTypeSize(v.type_name);
-            if (g) |eo| { try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = eo, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 }); }
-            else { off -= @as(i32, @intCast(v_sz)); try shared.put(v.name, off); try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = off, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 }); }
+            if (g) |eo| {
+                try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = eo, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 });
+            } else {
+                off -= @as(i32, @intCast(v_sz));
+                try shared.put(v.name, off);
+                try sv.append(.{ .name = v.name, .type_name = v.type_name, .default_value = v.default_value orelse "0", .stack_offset = off, .size = v_sz, .cache_policy = v.cache_policy, .layout_offset = 0 });
+            }
         }
         try p.state_vars.put(state.name, sv);
     }
     p.off_state_data_base = off;
 
-    p.off_state_hits = off - @as(i32, @intCast(program.plan.states.items.len * 8)); off -= @as(i32, @intCast(program.plan.states.items.len * 8));
-    p.off_trans_hits = off - @as(i32, @intCast(p.total_transitions * 8)); off -= @as(i32, @intCast(p.total_transitions * 8));
-    p.off_exit_code = off; off -= 8;
-    p.off_buf = off - 256; off -= 256;
-    p.off_l1_buf_start = off - @as(i32, @intCast(p.arena_l1_size)); off -= @as(i32, @intCast(p.arena_l1_size));
-    p.off_l2_buf_start = off - @as(i32, @intCast(p.arena_l2_size)); off -= @as(i32, @intCast(p.arena_l2_size));
-    p.off_l3_buf_start = off - @as(i32, @intCast(p.arena_l3_size)); off -= @as(i32, @intCast(p.arena_l3_size));
-    p.off_epoch = off; off -= 8;
-    p.off_for_loop_x = off; off -= 4;
-    p.off_for_loop_y = off; off -= 4;
-    p.off_for_range_counter = off; off -= 8;
-    p.off_ht_states = off - 64; off -= 64;
-    p.off_ht_tiers = off - 64; off -= 64;
-    p.off_ht_heats = off - 256; off -= 256;
-    p.off_ht_total_heats = off - 256; off -= 256;
-    p.off_ht_generations = off - 256; off -= 256;
-    p.off_ht_sizes = off - 256; off -= 256;
-    p.off_ht_free_next = off - 256; off -= 256;
-    p.off_ht_ptrs = off - 512; off -= 512;
-    p.off_ht_free_head = off - 8; off -= 8;
+    p.off_state_hits = off - @as(i32, @intCast(program.plan.states.items.len * 8));
+    off -= @as(i32, @intCast(program.plan.states.items.len * 8));
+    p.off_trans_hits = off - @as(i32, @intCast(p.total_transitions * 8));
+    off -= @as(i32, @intCast(p.total_transitions * 8));
+    p.off_exit_code = off;
+    off -= 8;
+    p.off_buf = off - 256;
+    off -= 256;
+    p.off_l1_buf_start = off - @as(i32, @intCast(p.arena_l1_size));
+    off -= @as(i32, @intCast(p.arena_l1_size));
+    p.off_l2_buf_start = off - @as(i32, @intCast(p.arena_l2_size));
+    off -= @as(i32, @intCast(p.arena_l2_size));
+    p.off_l3_buf_start = off - @as(i32, @intCast(p.arena_l3_size));
+    off -= @as(i32, @intCast(p.arena_l3_size));
+    p.off_epoch = off;
+    off -= 8;
+    p.off_for_loop_x = off;
+    off -= 4;
+    p.off_for_loop_y = off;
+    off -= 4;
+    p.off_for_range_counter = off;
+    off -= 8;
+    p.off_ht_states = off - 64;
+    off -= 64;
+    p.off_ht_tiers = off - 64;
+    off -= 64;
+    p.off_ht_heats = off - 256;
+    off -= 256;
+    p.off_ht_total_heats = off - 256;
+    off -= 256;
+    p.off_ht_generations = off - 256;
+    off -= 256;
+    p.off_ht_sizes = off - 256;
+    off -= 256;
+    p.off_ht_free_next = off - 256;
+    off -= 256;
+    p.off_ht_ptrs = off - 512;
+    off -= 512;
+    p.off_ht_free_head = off - 8;
+    off -= 8;
     const neg = -off;
     p.stack_frame_size = @as(u32, @intCast(neg + 15)) & ~@as(u32, 15);
     if (p.stack_frame_size < 32) p.stack_frame_size = 32;
@@ -786,92 +888,86 @@ fn computeStateLayout(p: *PendingOutput, program: ast.ProgramNode) !void {
 
 fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     if (p.is_dll) {
-        // ============================================================
-        // DllMain entry point
-        // RCX = hinstDLL, RDX = fdwReason, R8 = lpvReserved
-        // ============================================================
         const dll_main_attach = try allocLabelId(p, "dll_attach", .{});
         const dll_main_detach = try allocLabelId(p, "dll_detach", .{});
-        try p.cbuf.bytes.append(0x55); // push rbp
+        try p.cbuf.bytes.append(0x55);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBP), x64.Operand.r(Reg.RSP) });
         try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(0x30) });
-        try emitCmpEdxImm(p, 1); // DLL_PROCESS_ATTACH
+        try emitCmpEdxImm(p, 1);
         try emitJeRel32(p, dll_main_attach);
-        try emitCmpEdxImm(p, 0); // DLL_PROCESS_DETACH
+        try emitCmpEdxImm(p, 0);
         try emitJeRel32(p, dll_main_detach);
-        // DLL_THREAD_ATTACH or DLL_THREAD_DETACH: return TRUE
+
         try emitXorReg(p, Reg.RAX);
         try emitInc(p, Reg.RAX);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RSP), x64.Operand.r(Reg.RBP) });
-        try p.cbuf.bytes.append(0x5D); // pop rbp
-        try p.cbuf.bytes.append(0xC3); // ret
-        // --- ATTACH ---
+        try p.cbuf.bytes.append(0x5D);
+        try p.cbuf.bytes.append(0xC3);
+
         try setLabel(p, dll_main_attach);
         for (program.plan.states.items, 0..) |state, si| {
             const tls_idx_label = try allocLabelId(p, "tls_idx_{d}", .{si});
             const state_ptr_label = try allocLabelId(p, "state_ptr_{d}", .{si});
-            // Allocate TLS index
-            try emitIatCall(p, 28); // TlsAlloc
+
+            try emitIatCall(p, 28);
             try emitRipRelativeStore32(p, Reg.RAX, tls_idx_label);
-            // Allocate heap state block
-            try emitIatCall(p, 4); // GetProcessHeap → RAX
-            // HeapAlloc(RAX, HEAP_ZERO_MEMORY(8), layout_size)
+
+            try emitIatCall(p, 4);
+
             try emitMovRegImm32(p, Reg.R8, p.state_layout_sizes.get(state.name) orelse 0);
-            try emitMovRegImm32(p, Reg.RDX, 8); // HEAP_ZERO_MEMORY
-            // RCX = heap handle from RAX
+            try emitMovRegImm32(p, Reg.RDX, 8);
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
-            try emitWin32Call(p, 5, &.{}); // HeapAlloc (rcx/rdx/r8 already set)
-            // Store block pointer
+            try emitWin32Call(p, 5, &.{});
+
             try emitRipRelativeStore64(p, Reg.RAX, state_ptr_label);
-            // TlsSetValue(tls_idx, block_ptr)
+
             try emitRipRelativeLoad32(p, Reg.RCX, tls_idx_label);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.RAX) });
-            try emitWin32Call(p, 30, &.{}); // TlsSetValue
+            try emitWin32Call(p, 30, &.{});
         }
         try emitXorReg(p, Reg.RAX);
         try emitInc(p, Reg.RAX);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RSP), x64.Operand.r(Reg.RBP) });
-        try p.cbuf.bytes.append(0x5D); // pop rbp
-        try p.cbuf.bytes.append(0xC3); // ret
-        // --- DETACH ---
+        try p.cbuf.bytes.append(0x5D);
+        try p.cbuf.bytes.append(0xC3);
+
         try setLabel(p, dll_main_detach);
         for (0..program.plan.states.items.len) |si| {
             const tls_idx_label = try allocLabelId(p, "tls_idx_{d}", .{si});
-            // TlsGetValue(tls_idx) → block pointer
+
             try emitRipRelativeLoad32(p, Reg.RCX, tls_idx_label);
-            try emitWin32Call(p, 29, &.{}); // TlsGetValue
-            // Save block pointer (R15 is non-volatile, preserved across calls below)
+            try emitWin32Call(p, 29, &.{});
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R15), x64.Operand.r(Reg.RAX) });
-            // GetProcessHeap
-            try emitIatCall(p, 4); // → RAX = heap
-            // HeapFree(heap, 0, block_ptr)
+
+            try emitIatCall(p, 4);
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
-            try emitXorReg(p, Reg.RDX); // dwFlags = 0
+            try emitXorReg(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.R15) });
-            try emitWin32Call(p, 6, &.{}); // HeapFree
-            // TlsFree(tls_idx)
+            try emitWin32Call(p, 6, &.{});
+
             try emitRipRelativeLoad32(p, Reg.RCX, tls_idx_label);
-            try emitWin32Call(p, 31, &.{}); // TlsFree
+            try emitWin32Call(p, 31, &.{});
         }
         try emitXorReg(p, Reg.RAX);
         try emitInc(p, Reg.RAX);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RSP), x64.Operand.r(Reg.RBP) });
-        try p.cbuf.bytes.append(0x5D); // pop rbp
-        try p.cbuf.bytes.append(0xC3); // ret
+        try p.cbuf.bytes.append(0x5D);
+        try p.cbuf.bytes.append(0xC3);
     }
 
-    // Process forwarders
     for (program.common.forwarders.items) |fwd| {
         const forward_str = try std.fmt.allocPrint(p.allocator, "{s}.{s}", .{ fwd.target_dll, fwd.export_name });
         try p.symbols.addForward(fwd.export_name, forward_str);
         p.allocator.free(forward_str);
     }
-    // Auto-generate bpc_get_state export for test introspection
+
     if (program.plan.states.items.len > 0) {
         const state_name = program.plan.states.items[0].name;
         const sv_list = p.state_vars.get(state_name) orelse return error.NoStateVars;
 
-        // --- bpc_get_state: returns state base pointer ---
         {
             const name = "bpc_get_state";
             const label_id = try allocLabelId(p, "exp_{s}", .{name});
@@ -882,7 +978,7 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
                 const state_idx: usize = 0;
                 const tls_idx_label = try allocLabelId(p, "tls_idx_{d}", .{state_idx});
                 try emitRipRelativeLoad32(p, Reg.RCX, tls_idx_label);
-                try emitWin32Call(p, 29, &.{}); // TlsGetValue
+                try emitWin32Call(p, 29, &.{});
                 try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R14), x64.Operand.r(Reg.RAX) });
             } else {
                 try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R14), x64.Operand.mem(Reg.RBP, p.off_state_data_base) });
@@ -891,53 +987,46 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
             try abi.emitFullEpilogue(&p.cbuf.bytes);
         }
 
-        // --- Field metadata table ---
-        // Each entry: 32-byte zero-padded field name + 4-byte type_tag + 4-byte reserved + 8-byte layout_offset = 48 bytes
         const field_table_label = try allocLabelId(p, "field_table", .{});
         try setLabel(p, field_table_label);
         const table_start_offset = p.cbuf.bytes.items.len;
         for (sv_list.items) |sv| {
-            // Write field name (32 bytes, zero-padded)
             const name_bytes = sv.name;
             var buf: [32]u8 = [_]u8{0} ** 32;
             const copy_len = @min(name_bytes.len, 31);
             @memcpy(buf[0..copy_len], name_bytes[0..copy_len]);
             try p.cbuf.bytes.appendSlice(&buf);
-            // Write type tag as 32-bit little-endian
-            const type_tag: u32 = if (std.mem.eql(u8, sv.type_name, "image<f32>")) 2
-            else if (std.mem.eql(u8, sv.type_name, "float")) 1
-            else 0; // INT = 0, FLOAT = 1, IMAGE_F32 = 2
+
+            const type_tag: u32 = if (std.mem.eql(u8, sv.type_name, "image<f32>")) 2 else if (std.mem.eql(u8, sv.type_name, "float")) 1 else 0;
             const tag_bytes: [4]u8 = @bitCast(type_tag);
             try p.cbuf.bytes.appendSlice(&tag_bytes);
-            // Reserved (4 bytes, zero)
+
             try p.cbuf.bytes.appendSlice(&([_]u8{0} ** 4));
-            // Write layout_offset as 64-bit little-endian
+
             const off_bytes: [8]u8 = @bitCast(@as(i64, @intCast(sv.layout_offset)));
             try p.cbuf.bytes.appendSlice(&off_bytes);
         }
-        // End marker: 48 zero bytes
+
         {
             const zeros: [48]u8 = [_]u8{0} ** 48;
             try p.cbuf.bytes.appendSlice(&zeros);
         }
 
-        // --- bpc_enum_fields: returns absolute address of field table ---
         {
             const name = "bpc_enum_fields";
             const label_id = try allocLabelId(p, "exp_{s}", .{name});
             try setLabel(p, label_id);
             try p.symbols.add(name, sym.SymbolKind.exp, @intCast(p.cbuf.bytes.items.len));
-            // LEA RAX, [RIP + field_table]
+
             const disp = @as(i32, @truncate(@as(i64, @intCast(table_start_offset)) - @as(i64, @intCast(p.cbuf.bytes.items.len + 7))));
-            try p.cbuf.bytes.append(0x48); // REX.W
-            try p.cbuf.bytes.append(0x8D); // LEA
-            try p.cbuf.bytes.append(0x05); // ModRM: mod=00, reg=000(RAX), r/m=101(RIP-rel)
+            try p.cbuf.bytes.append(0x48);
+            try p.cbuf.bytes.append(0x8D);
+            try p.cbuf.bytes.append(0x05);
             const disp_bytes: [4]u8 = @bitCast(disp);
             try p.cbuf.bytes.appendSlice(&disp_bytes);
-            try p.cbuf.bytes.append(0xC3); // RET
+            try p.cbuf.bytes.append(0xC3);
         }
 
-        // --- bpc_get_trace_buf_slot: returns address of trace buffer pointer slot ---
         if (p.trace_mode != .off) {
             try emitBpcGetTraceBufSlot(p);
         }
@@ -948,8 +1037,11 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     p.entry_point_rva = @intCast(p.cbuf.bytes.items.len);
     try p.cbuf.bytes.append(0x55);
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBP), x64.Operand.r(Reg.RSP) });
-    try emitPushR64(p, Reg.RBX); try emitPushR64(p, Reg.R12);
-    try emitPushR64(p, Reg.R13); try emitPushR64(p, Reg.R14); try emitPushR64(p, Reg.R15);
+    try emitPushR64(p, Reg.RBX);
+    try emitPushR64(p, Reg.R12);
+    try emitPushR64(p, Reg.R13);
+    try emitPushR64(p, Reg.R14);
+    try emitPushR64(p, Reg.R15);
     try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(p.stack_frame_size) });
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R14), x64.Operand.mem(Reg.RBP, p.off_state_data_base) });
     var off = p.off_ctx_var_start;
@@ -1005,8 +1097,7 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l3_ptr), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(p.arena_l3_size) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l3_end), x64.Operand.r(Reg.RAX) });
-    // L3 block pool init: link all blocks into free list
-    // L3 block pool init: link all blocks into free list
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_l3_buf_start) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_pool_head), x64.Operand.r(Reg.RAX) });
     if (p.l3_num_blocks > 1) {
@@ -1026,7 +1117,7 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     try emitXorReg(p, Reg.RAX);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_cur_state), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_epoch), x64.Operand.r(Reg.RAX) });
-    // Zero telemetry counters (RAX = 0 from XOR above)
+
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_spill), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_peak), x64.Operand.r(Reg.RAX) });
@@ -1035,13 +1126,13 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_allocs), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l3_allocs), x64.Operand.r(Reg.RAX) });
-    // Zero handle table metadata arrays (RAX=0 from earlier XOR)
-    // Start at ptrs (lowest address), zero upward through free_next/sizes/gens/heats/states
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDI), x64.Operand.mem(Reg.RBP, p.off_ht_ptrs) });
-    try emitMovRegImm32(p, Reg.RCX, 512 + 256 + 256 + 256 + 256 + 256 + 64 + 64); // ptrs + free_next + sizes + gens + total_heats + heats + tiers + states
-    try p.cbuf.bytes.append(0xF3); try p.cbuf.bytes.append(0xAA); // REP STOSB
-    // Init free list: free_next[slot] = slot + 1, last = -1
-    try emitXorReg(p, Reg.RCX); // slot = 0
+    try emitMovRegImm32(p, Reg.RCX, 512 + 256 + 256 + 256 + 256 + 256 + 64 + 64);
+    try p.cbuf.bytes.append(0xF3);
+    try p.cbuf.bytes.append(0xAA);
+
+    try emitXorReg(p, Reg.RCX);
     const fl_loop = try allocLabelId(p, "fl_loop", .{});
     const fl_done = try allocLabelId(p, "fl_done", .{});
     const fl_last = try allocLabelId(p, "fl_last", .{});
@@ -1049,27 +1140,27 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     try setLabel(p, fl_loop);
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.RCX), x64.Operand.immU32(64) });
     try emitCondLongJmp(p, .JAE_REL32, fl_done);
-    // R11 = &free_next[0], R10 = slot, SHL R10, 2, ADD R11, R10 → &free_next[slot]
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_free_next) });
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RCX) });
     try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
     try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
-    // R10 = slot + 1
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R10), x64.Operand.mem(Reg.RCX, 1) });
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(64) });
     try emitCondLongJmp(p, .JAE_REL32, fl_last);
-    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) }); // free_next[slot] = slot+1
+    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
     try emitShortJmp(p, .JMP_REL32, fl_next);
     try setLabel(p, fl_last);
     try emitMovRegImm32(p, Reg.R10, 0xFFFFFFFF);
-    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) }); // free_next[63] = -1
+    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
     try setLabel(p, fl_next);
     try emitInc(p, Reg.RCX);
     try emitShortJmp(p, .JMP_REL32, fl_loop);
     try setLabel(p, fl_done);
-    try emitXorReg(p, Reg.RAX); // free_head = 0
+    try emitXorReg(p, Reg.RAX);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RBP, p.off_ht_free_head), x64.Operand.r(Reg.RAX) });
-    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_exit_code), x64.Operand.r(Reg.RAX) }); // default exit code = 0
+    try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_exit_code), x64.Operand.r(Reg.RAX) });
 
     if (!p.is_dll) {
         try emitWin32Call(p, 0, &.{abi.CallArg{ .imm = -10 }});
@@ -1090,8 +1181,8 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
                     const eq_idx = std.mem.indexOfScalar(u8, rest, '=');
                     if (eq_idx) |ei| {
                         const name = std.mem.trim(u8, rest[0..ei], " \t\r\n");
-                        var expr = std.mem.trim(u8, rest[ei+1..], " \t\r\n");
-                        if (expr.len > 0 and expr[expr.len-1] == ';') expr = expr[0..expr.len-1];
+                        var expr = std.mem.trim(u8, rest[ei + 1 ..], " \t\r\n");
+                        if (expr.len > 0 and expr[expr.len - 1] == ';') expr = expr[0 .. expr.len - 1];
                         const vo = getVarOffset(p, "", name);
                         if (vo != std.math.minInt(i32)) {
                             if (std.mem.startsWith(u8, expr, "if ") or std.mem.startsWith(u8, expr, "if(")) {
@@ -1120,7 +1211,7 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
         try emitMovRegImm32(p, Reg.RAX, 1024);
         try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RBP, p.off_abudget), x64.Operand.r(Reg.RAX) });
         try emitCallToLabel(p, p.en_id[0]);
-        // Process top-level fire events
+
         if (program.plan.fire_events.items.len > 0) {
             const initial_si: usize = 0;
             for (program.plan.fire_events.items) |event_name| {
@@ -1135,7 +1226,7 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
                                 }
                             }
                             try changeToState(p, t.target, si, program, false, false, false);
-                            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{si, ti}));
+                            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{ si, ti }));
                         }
                     }
                 }
@@ -1145,41 +1236,39 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
     } else {
         try emitLongJmp(p, try allocLabelId(p, "exit_process", .{}));
     }
-    // ============================================================
-    // Export stubs for all export entries (emitted after main code
-    // so the PE/ELF entry point points to the main function, not
-    // to an export stub).
-    // ============================================================
+
     for (program.metal.entries.items) |*entry| {
         if (entry.is_export) {
             const label_id = try allocLabelId(p, "exp_{s}", .{entry.name});
             try setLabel(p, label_id);
             try p.symbols.add(entry.name, sym.SymbolKind.exp, @intCast(p.cbuf.bytes.items.len));
             if (entry.body_lines.items.len > 0) {
-                // Entry with body: full frame prologue, state load, init, compile body, epilogue
-                try p.cbuf.bytes.append(0x55); // push rbp
+                try p.cbuf.bytes.append(0x55);
                 try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBP), x64.Operand.r(Reg.RSP) });
-                try emitPushR64(p, Reg.RBX); try emitPushR64(p, Reg.R12);
-                try emitPushR64(p, Reg.R13); try emitPushR64(p, Reg.R14); try emitPushR64(p, Reg.R15);
+                try emitPushR64(p, Reg.RBX);
+                try emitPushR64(p, Reg.R12);
+                try emitPushR64(p, Reg.R13);
+                try emitPushR64(p, Reg.R14);
+                try emitPushR64(p, Reg.R15);
                 try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(p.stack_frame_size) });
-                // Load state block
+
                 const state_ctx = if (program.plan.states.items.len > 0) program.plan.states.items[0].name else entry.name;
                 if (p.is_dll) {
                     const state_idx = p.state_index_map.get(state_ctx) orelse 0;
                     const tls_idx_label = try allocLabelId(p, "tls_idx_{d}", .{state_idx});
                     try emitRipRelativeLoad32(p, Reg.RCX, tls_idx_label);
-                    try emitWin32Call(p, 29, &.{}); // TlsGetValue → RAX = state block
+                    try emitWin32Call(p, 29, &.{});
                     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R14), x64.Operand.r(Reg.RAX) });
                 } else {
                     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R14), x64.Operand.mem(Reg.RBP, p.off_state_data_base) });
                 }
-                // Load R15 with trace buffer pointer slot address (if tracing enabled)
+
                 if (p.trace_mode != .off) {
                     try emitTraceBufPtrLoad(p);
                 }
-                // Init: zero all reserved slots, then init stdin/stdout handles
+
                 try emitXorReg(p, Reg.RAX);
-                // Zero telem counters
+
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_spill), x64.Operand.r(Reg.RAX) });
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill), x64.Operand.r(Reg.RAX) });
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_peak), x64.Operand.r(Reg.RAX) });
@@ -1188,65 +1277,65 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_allocs), x64.Operand.r(Reg.RAX) });
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs), x64.Operand.r(Reg.RAX) });
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l3_allocs), x64.Operand.r(Reg.RAX) });
-                // Init I/O handles (EXE only)
+
                 if (!p.is_dll) {
                     try emitWin32Call(p, 0, &.{abi.CallArg{ .imm = -10 }});
                     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_hstdin), x64.Operand.r(Reg.RAX) });
                     try emitWin32Call(p, 0, &.{abi.CallArg{ .imm = -11 }});
                     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_hstdout), x64.Operand.r(Reg.RAX) });
                 }
-                // Compile body
+
                 var buf = std.ArrayList(u8).init(p.allocator);
                 for (entry.body_lines.items, 0..) |line, i| {
                     const t = std.mem.trim(u8, line, " \t");
-                    std.debug.print("  line[{d}]: t=\"{s}\"\n", .{i, t});
+                    std.debug.print("  line[{d}]: t=\"{s}\"\n", .{ i, t });
                     if (t.len == 0) continue;
                     if (std.mem.startsWith(u8, t, "var ")) {
                         const rest = std.mem.trimLeft(u8, t["var ".len..], " \t\r\n");
                         const eq_idx = std.mem.indexOfScalar(u8, rest, '=');
                         if (eq_idx) |ei| {
                             const name = std.mem.trim(u8, rest[0..ei], " \t\r\n");
-                            var expr = std.mem.trim(u8, rest[ei+1..], " \t\r\n");
-                        if (expr.len > 0 and expr[expr.len-1] == ';') expr = expr[0..expr.len-1];
-                        const vo = getVarOffset(p, state_ctx, name);
-                        std.debug.print("  var: name=\"{s}\" expr=\"{s}\" vo={d}\n", .{name, expr, vo});
-                        if (vo != std.math.minInt(i32)) {
-                            if (expr.len > 2 and expr[expr.len-1] == '}' and expr[expr.len-2] == '{') {
-                                const type_name = std.mem.trim(u8, expr[0..expr.len-2], " \t");
-                                if (isStructType(p, type_name)) {
-                                    const sz = getStructFieldSize(p, type_name);
-                                    try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDI), x64.Operand.mem(Reg.RBP, vo) });
-                                    try emitXorReg(p, Reg.RAX);
-                                    var qoff: u32 = 0;
-                                    while (qoff < sz) {
-                                        const chunk = if (sz - qoff >= 8) @as(u32, 8) else if (sz - qoff >= 4) @as(u32, 4) else if (sz - qoff >= 2) @as(u32, 2) else 1;
-                                        switch (chunk) {
-                                            8 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
-                                            4 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
-                                            2 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
-                                            else => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
+                            var expr = std.mem.trim(u8, rest[ei + 1 ..], " \t\r\n");
+                            if (expr.len > 0 and expr[expr.len - 1] == ';') expr = expr[0 .. expr.len - 1];
+                            const vo = getVarOffset(p, state_ctx, name);
+                            std.debug.print("  var: name=\"{s}\" expr=\"{s}\" vo={d}\n", .{ name, expr, vo });
+                            if (vo != std.math.minInt(i32)) {
+                                if (expr.len > 2 and expr[expr.len - 1] == '}' and expr[expr.len - 2] == '{') {
+                                    const type_name = std.mem.trim(u8, expr[0 .. expr.len - 2], " \t");
+                                    if (isStructType(p, type_name)) {
+                                        const sz = getStructFieldSize(p, type_name);
+                                        try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDI), x64.Operand.mem(Reg.RBP, vo) });
+                                        try emitXorReg(p, Reg.RAX);
+                                        var qoff: u32 = 0;
+                                        while (qoff < sz) {
+                                            const chunk = if (sz - qoff >= 8) @as(u32, 8) else if (sz - qoff >= 4) @as(u32, 4) else if (sz - qoff >= 2) @as(u32, 2) else 1;
+                                            switch (chunk) {
+                                                8 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
+                                                4 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
+                                                2 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
+                                                else => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RDI, @as(i32, @intCast(qoff))), x64.Operand.r(Reg.RAX) }),
+                                            }
+                                            qoff += chunk;
                                         }
-                                        qoff += chunk;
+                                        p.pending_ret = RetValue{ .int = Reg.RAX };
+                                    } else {
+                                        try emitXorReg(p, Reg.RAX);
+                                        try emitStoreVarFromReg(p, vo, Reg.RAX, 8, Reg.RBP);
                                     }
-                                    p.pending_ret = RetValue{ .int = Reg.RAX };
                                 } else {
-                                    try emitXorReg(p, Reg.RAX);
+                                    if (std.mem.startsWith(u8, expr, "if ") or std.mem.startsWith(u8, expr, "if(")) {
+                                        try emitIfAsExprToRAX(p, expr, state_ctx);
+                                    } else {
+                                        try emitExprToRAX(p, expr, state_ctx);
+                                    }
                                     try emitStoreVarFromReg(p, vo, Reg.RAX, 8, Reg.RBP);
                                 }
-                            } else {
-                                if (std.mem.startsWith(u8, expr, "if ") or std.mem.startsWith(u8, expr, "if(")) {
-                                try emitIfAsExprToRAX(p, expr, state_ctx);
-                            } else {
-                                try emitExprToRAX(p, expr, state_ctx);
                             }
-                            try emitStoreVarFromReg(p, vo, Reg.RAX, 8, Reg.RBP);
+                            continue;
                         }
-                        }
-                        continue;
-                    }
-                    if (std.mem.startsWith(u8, t, "state ")) continue;
-                    if (i > 0) try buf.append(';');
-                    try buf.appendSlice(t);
+                        if (std.mem.startsWith(u8, t, "state ")) continue;
+                        if (i > 0) try buf.append(';');
+                        try buf.appendSlice(t);
                     }
                 }
                 p.pending_ret = null;
@@ -1264,11 +1353,13 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
                     try emitReturn(p, rv);
                 }
                 try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(p.stack_frame_size) });
-                try emitPopR64(p, Reg.R15); try emitPopR64(p, Reg.R14);
-                try emitPopR64(p, Reg.R13); try emitPopR64(p, Reg.R12);
+                try emitPopR64(p, Reg.R15);
+                try emitPopR64(p, Reg.R14);
+                try emitPopR64(p, Reg.R13);
+                try emitPopR64(p, Reg.R12);
                 try emitPopR64(p, Reg.RBX);
-                try p.cbuf.bytes.append(0x5D); // pop rbp
-                try p.cbuf.bytes.append(0xC3); // ret
+                try p.cbuf.bytes.append(0x5D);
+                try p.cbuf.bytes.append(0xC3);
             } else {
                 try abi.emitFullPrologue(&p.cbuf.bytes);
                 try emitXorReg(p, Reg.RAX);
@@ -1282,23 +1373,20 @@ fn emitPrologueAndInit(p: *PendingOutput, program: ast.ProgramNode) !void {
 fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
     const lbl = try p.cbuf.allocLabel("rt_{d}", .{@intFromEnum(intrinsic)});
     try setLabel(p, lbl);
-    // Pre‑allocate all labels needed for this intrinsic subroutine.
-    // The caller (emitRuntimeSection) iterates the Intrinsic enum and each
-    // invocation of emitOneIntrinsic produces one self‑contained subroutine.
-    // Labels are allocated ONCE and reused for both jump targets and definitions.
+
     switch (intrinsic) {
         .arena_l1_alloc => {
             const al1_ok = try allocLabelId(p, "al1_ok", .{});
             const al2_ok = try allocLabelId(p, "al2_ok", .{});
             const pk_0_2 = try allocLabelId(p, "pk0_2", .{});
             const pk_0_1 = try allocLabelId(p, "pk0_1", .{});
-            // try L1
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_l1_ptr) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l1_end) });
             try x64.emit(&p.cbuf.bytes, .CMP_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RDX) });
             try emitShortJmp(p, .JBE_REL32, al1_ok);
-            // spill to L2 → l1_spill++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l1_spill) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_spill), x64.Operand.r(Reg.RDX) });
@@ -1307,11 +1395,11 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l2_end) });
             try x64.emit(&p.cbuf.bytes, .CMP_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RDX) });
             try emitShortJmp(p, .JBE_REL32, al2_ok);
-            // spill to L3 → l2_spill++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill), x64.Operand.r(Reg.RDX) });
-            // Inline L3 pool pop
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_pool_head) });
             try x64.emit(&p.cbuf.bytes, .TEST_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
@@ -1329,11 +1417,11 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l2_ptr), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RCX) });
-            // l2_allocs++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs), x64.Operand.r(Reg.RDX) });
-            // peak L2
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l2_ptr) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R8), x64.Operand.mem(Reg.RBP, p.off_l2_base) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.R8) });
@@ -1347,11 +1435,11 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l1_ptr), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RCX) });
-            // l1_allocs++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l1_allocs) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l1_allocs), x64.Operand.r(Reg.RDX) });
-            // peak L1
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l1_ptr) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R8), x64.Operand.mem(Reg.RBP, p.off_l1_base) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.R8) });
@@ -1364,17 +1452,17 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
         .arena_l2_alloc => {
             const bl2_ok = try allocLabelId(p, "bl2_ok", .{});
             const pk_1_2 = try allocLabelId(p, "pk1_2", .{});
-            // try L2
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_l2_ptr) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l2_end) });
             try x64.emit(&p.cbuf.bytes, .CMP_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RDX) });
             try emitShortJmp(p, .JBE_REL32, bl2_ok);
-            // spill to L3 → l2_spill++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_spill), x64.Operand.r(Reg.RDX) });
-            // Inline L3 pool pop
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_pool_head) });
             try x64.emit(&p.cbuf.bytes, .TEST_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
@@ -1392,11 +1480,11 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l2_ptr), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RCX) });
-            // l2_allocs++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs) });
             try emitInc(p, Reg.RDX);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l2_allocs), x64.Operand.r(Reg.RDX) });
-            // peak L2
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_l2_ptr) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R8), x64.Operand.mem(Reg.RBP, p.off_l2_base) });
             try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.R8) });
@@ -1407,26 +1495,24 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try setLabel(p, pk_1_2);
         },
         .arena_l3_alloc => {
-            // Save size in RDX, then pop pool_head
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_pool_head) });
             try x64.emit(&p.cbuf.bytes, .TEST_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
             try emitCondLongJmp(p, .JE_REL32, try allocLabelId(p, "rt_oom", .{}));
-            // pool_head = block->free_next
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R8), x64.Operand.mem(Reg.RAX, 0) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_pool_head), x64.Operand.r(Reg.R8) });
-            // Store original_size and bytes_used in header
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RAX, 8), x64.Operand.r(Reg.RDX) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RAX, 12), x64.Operand.r(Reg.RDX) });
-            // l3_allocs++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R8), x64.Operand.mem(Reg.RBP, p.off_telem_l3_allocs) });
             try emitInc(p, Reg.R8);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_telem_l3_allocs), x64.Operand.r(Reg.R8) });
-            // Return data pointer (block + 16)
+
             try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(16) });
         },
         .arena_l1_reset => {
-            // reset all three arenas (L1 + L2 + L3) — spills are scoped to state handler
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_l1_base) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l1_ptr), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_l2_base) });
@@ -1435,13 +1521,10 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l3_ptr), x64.Operand.r(Reg.RAX) });
         },
         .arena_l2_reset => {
-            // reset L2 arena cursor to base
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_l2_base) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_l2_ptr), x64.Operand.r(Reg.RAX) });
         },
         .arena_l3_reset => {
-            // O(1) reset: pool_head = l3_base
-            // free_next chain is preserved because alloc never writes to block[0]
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_l3_base) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_pool_head), x64.Operand.r(Reg.RAX) });
         },
@@ -1449,31 +1532,31 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             const ha_fail = try allocLabelId(p, "ha_fail", .{});
             const ha_gen_ok = try allocLabelId(p, "ha_gen_ok", .{});
             const ha_done = try allocLabelId(p, "ha_done", .{});
-            // RCX = ptr, RDX = size → RAX = Handle (slot | gen << 32)
+
             try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_ht_free_head) });
             try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(0xFFFFFFFF) });
             try emitCondLongJmp(p, .JE_REL32, ha_fail);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
-            // free_head = free_next[slot]
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_free_next) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
             try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.R10), x64.Operand.mem(Reg.R11, 0) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RBP, p.off_ht_free_head), x64.Operand.r(Reg.R10) });
-            // ptrs[slot] = RCX
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_ptrs) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(3) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.RCX) });
-            // sizes[slot] = RDX
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_sizes) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.RDX) });
-            // generations[slot] = prev_gen + 1 (wrap 0→1)
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_generations) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
@@ -1485,31 +1568,31 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try emitInc(p, Reg.R10);
             try setLabel(p, ha_gen_ok);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // Save gen in R8 for handle construction
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.R10) });
-            // states[slot] = 1 (Used)
+
             try emitMovRegImm32(p, Reg.R10, 1);
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_states) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // heats[slot] = 0
+
             try emitXorReg(p, Reg.R10);
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_heats) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R14), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R14), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R14) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // total_heats[slot] = 0
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_total_heats) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R14), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R14), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R14) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // tiers[slot] = 0 (L1)
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_tiers) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // Restore gen from R8, build handle: RAX = slot | gen << 32
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.R8) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(32) });
@@ -1541,7 +1624,7 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(3) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.R11, 0) });
-            // Touch: heats[slot]++ (capped at maxInt(u32))
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_heats) });
@@ -1551,7 +1634,7 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try emitCondLongJmp(p, .JE_REL32, ha_done);
             try emitInc(p, Reg.R10);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // total_heats[slot]++ (persistent metric, never reset)
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_total_heats) });
@@ -1605,7 +1688,7 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R10) });
             try emitXorReg(p, Reg.R10);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // tiers[slot] = 0
+
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_tiers) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
@@ -1650,24 +1733,24 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
         .log_event => {
             const le_skip = try allocLabelId(p, "le_skip", .{});
             const le_trace = try allocLabelId(p, "trace_buf_ptr", .{});
-            // LEA R10, [RIP + trace_buf_ptr] — address of the global slot
+
             try emitRipRelativeLea(p, Reg.R10, le_trace);
-            // MOV R11, [R10] — load current write pointer
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.R10, 0) });
-            // TEST R11, R11 — null check
+
             try x64.emit(&p.cbuf.bytes, .TEST_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.R11) });
             try emitCondLongJmp(p, .JE_REL32, le_skip);
-            // MOV byte [R11], CL — write kind
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.RCX) });
-            // MOV dword [R11+4], EDX — write slot
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 4), x64.Operand.r(Reg.RDX) });
-            // MOV dword [R11+8], R8D — write gen
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 8), x64.Operand.r(Reg.R8) });
-            // MOV dword [R11+12], R9D — write arg
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 12), x64.Operand.r(Reg.R9) });
-            // ADD R11, 16 — advance pointer
+
             try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.R11), x64.Operand.immU32(16) });
-            // MOV [R10], R11 — store back advanced pointer
+
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.R10, 0), x64.Operand.r(Reg.R11) });
             try setLabel(p, le_skip);
         },
@@ -1696,7 +1779,7 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             try emitCondLongJmp(p, .JE_REL32, ht_skip);
             try emitInc(p, Reg.R10);
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // total_heats[slot]++
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(2) });
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_total_heats) });
@@ -1726,8 +1809,8 @@ fn emitOneIntrinsic(p: *PendingOutput, intrinsic: rt.Intrinsic) !void {
             const tick_next = try allocLabelId(p, "tick_next", .{});
             const tick_skip_mig = try allocLabelId(p, "tick_skip_mig", .{});
             const tick_try_demote = try allocLabelId(p, "tick_try_demote", .{});
-const mh_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_hotter)});
-const mc_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_colder)});
+            const mh_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_hotter)});
+            const mc_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_colder)});
             try emitMovRegImm32(p, Reg.R12, 4);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_epoch) });
             try emitInc(p, Reg.RAX);
@@ -1748,18 +1831,18 @@ const mc_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_
             try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.R10), x64.Operand.mem(Reg.R11, 0) });
             try x64.emit(&p.cbuf.bytes, .SHIFT_RIGHT, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(1) });
             try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.R11, 0), x64.Operand.r(Reg.R10) });
-            // Migration: check budget, thresholds, tier
+
             try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.R12), x64.Operand.r(Reg.R12) });
             try emitCondLongJmp(p, .JE_REL32, tick_skip_mig);
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_tiers) });
             try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.R11), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .MOVZX_R64_MEM8, &.{ x64.Operand.r(Reg.R9), x64.Operand.mem(Reg.R11, 0) });
-            // Promote: heat > 100 && tier > 0
+
             try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(100) });
             try emitCondLongJmp(p, .JBE_REL32, tick_try_demote);
             try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.R9), x64.Operand.r(Reg.R9) });
             try emitCondLongJmp(p, .JE_REL32, tick_try_demote);
-            // Move hotter: RCX=slot, RDX=generations[slot]
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R13), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_generations) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.R13) });
@@ -1771,14 +1854,14 @@ const mc_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.R13) });
             try emitShortJmp(p, .JMP_REL32, tick_next);
             try setLabel(p, tick_try_demote);
-            // Demote: heat > 0 && heat < 30 && tier < 2
+
             try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R10), x64.Operand.immU32(30) });
             try emitCondLongJmp(p, .JAE_REL32, tick_skip_mig);
             try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.R10) });
             try emitCondLongJmp(p, .JE_REL32, tick_skip_mig);
             try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R9), x64.Operand.immU32(2) });
             try emitCondLongJmp(p, .JAE_REL32, tick_skip_mig);
-            // Move colder: RCX=slot, RDX=generations[slot]
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R13), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.RBP, p.off_ht_generations) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.R13) });
@@ -1795,7 +1878,6 @@ const mc_label = try allocLabelId(p, "rt_{d}", .{@intFromEnum(rt.Intrinsic.move_
             try setLabel(p, done_label);
         },
         .panic => {
-            // ExitProcess(1)
             try emitXorReg(p, Reg.RCX);
             try emitInc(p, Reg.RCX);
             try abi.emitCallArgs(&p.cbuf.bytes, &.{});
@@ -1811,12 +1893,10 @@ fn emitRuntimeSection(p: *PendingOutput) !void {
         try emitOneIntrinsic(p, tag);
     }
 
-    // oom helper (shared across alloc intrinsics)
     try setLabel(p, try allocLabelId(p, "rt_oom", .{}));
     try emitXorReg(p, Reg.RAX);
     try emitRet(p);
 
-    // L3 compression/decompression helper subroutines
     try emitL3Helpers(p);
 }
 
@@ -1840,8 +1920,11 @@ fn emitPopR64(p: *PendingOutput, reg: i16) !void {
 
 fn emitAffinityInit(p: *PendingOutput) !void {
     try emitMovRegImm32(p, Reg.RAX, 0x1A);
-    try p.cbuf.bytes.append(0x0F); try p.cbuf.bytes.append(0xA2);
-    try p.cbuf.bytes.append(0xC1); try p.cbuf.bytes.append(0xE8); try p.cbuf.bytes.append(0x18);
+    try p.cbuf.bytes.append(0x0F);
+    try p.cbuf.bytes.append(0xA2);
+    try p.cbuf.bytes.append(0xC1);
+    try p.cbuf.bytes.append(0xE8);
+    try p.cbuf.bytes.append(0x18);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RBP, p.off_core_type), x64.Operand.r(Reg.RAX) });
     try abi.emitCallArgs(&p.cbuf.bytes, &.{});
     try emitIatCall(p, 8);
@@ -1884,9 +1967,15 @@ fn emitStateEnterBodyContent(p: *PendingOutput, state: *const ast.StateDefNode, 
             }
         }
     }
-    if (state.enter_body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, state.name); }
+    if (state.enter_body) |body| {
+        const tb = std.mem.trim(u8, body, " \t\r\n");
+        if (tb.len > 0) try emitAction(p, tb, state.name);
+    }
     for (state.transitions.items) |t| {
-        if (t.body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, state.name); }
+        if (t.body) |body| {
+            const tb = std.mem.trim(u8, body, " \t\r\n");
+            if (tb.len > 0) try emitAction(p, tb, state.name);
+        }
     }
 }
 
@@ -1906,7 +1995,11 @@ fn emitStateEnterFuncs(p: *PendingOutput, program: ast.ProgramNode) !void {
         const state = program.plan.states.items[item.idx];
         if ((state.hot_weight orelse 0) >= 0.8) {
             const av = state.cache_align orelse 64;
-            if (av == 64) { try alignTo64(p); } else if (av >= 16) { while (p.cbuf.bytes.items.len % @as(usize, @intCast(av)) != 0) try p.cbuf.bytes.append(0x90); }
+            if (av == 64) {
+                try alignTo64(p);
+            } else if (av >= 16) {
+                while (p.cbuf.bytes.items.len % @as(usize, @intCast(av)) != 0) try p.cbuf.bytes.append(0x90);
+            }
         }
         if (p.inline_enter.len > item.idx and p.inline_enter[item.idx]) continue;
         const start_off = p.cbuf.bytes.items.len;
@@ -1924,8 +2017,14 @@ fn emitStateEnterFuncs(p: *PendingOutput, program: ast.ProgramNode) !void {
             const t = lv.items[ti];
             const ti_idx = p.state_index_map.get(t.target) orelse return error.UndefinedStateTarget;
             const ts = program.plan.states.items[ti_idx];
-            const level: i32 = if (ts.cache_policy) |cp| blk: { if (std.mem.eql(u8, cp, "L2")) break :blk 2; if (std.mem.eql(u8, cp, "L3")) break :blk 3; break :blk 1; } else 1;
-            if (p.state_vars.get(t.target)) |vars| { for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), level, p.state_base_reg); }
+            const level: i32 = if (ts.cache_policy) |cp| blk: {
+                if (std.mem.eql(u8, cp, "L2")) break :blk 2;
+                if (std.mem.eql(u8, cp, "L3")) break :blk 3;
+                break :blk 1;
+            } else 1;
+            if (p.state_vars.get(t.target)) |vars| {
+                for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), level, p.state_base_reg);
+            }
             if (level <= 1) try emitPrefetch(p, p.en_id[ti_idx]);
         }
         lv.deinit();
@@ -2031,7 +2130,8 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitShortJmp(p, .JNE_REL32, try allocLabelId(p, "exce", .{}));
     try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
     try emitCondLongJmp(p, .JE_REL32, try allocLabelId(p, "exit_process", .{}));
-    try emitInc(p, Reg.RDI); try emitInc(p, Reg.RSI);
+    try emitInc(p, Reg.RDI);
+    try emitInc(p, Reg.RSI);
     try emitShortJmp(p, .JMP_REL32, try allocLabelId(p, "exl", .{}));
     try setLabel(p, try allocLabelId(p, "exce", .{}));
     try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RBX) });
@@ -2056,26 +2156,27 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_abudget) });
     try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
     try emitCondLongJmp(p, .JNE_REL32, try allocLabelId(p, "always_dispatch", .{}));
-    // Budget exhausted: reset to 4 and enter event loop (may read stdin, or exit if EOF)
+
     try emitMovRegImm32(p, Reg.RAX, 4);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(Reg.RBP, p.off_abudget), x64.Operand.r(Reg.RAX) });
     try emitLongJmp(p, try allocLabelId(p, "evloop", .{}));
     try setLabel(p, try allocLabelId(p, "always_dispatch", .{}));
-    // Check budget: if exhausted, enter event loop
+
     try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_abudget) });
     try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
     try emitCondLongJmp(p, .JLE_REL32, try allocLabelId(p, "always_entry", .{}));
     try setLabel(p, try allocLabelId(p, "no_exit", .{}));
     try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.R12), x64.Operand.mem(Reg.RBP, p.off_cur_state) });
-    // Jump table dispatch: bounds check + O(1) indirect jump via [table + state*4]
+
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R12), x64.Operand.immU32(@intCast(p.state_names.items.len)) });
     try emitCondLongJmp(p, .JAE_REL32, try allocLabelId(p, "re_dispatch", .{}));
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(255, 0) });
     try p.cbuf.fixups.append(.{ .offset = p.cbuf.bytes.items.len - 4, .disp_size = 4, .label_id = try allocLabelId(p, "jmp_table", .{}) });
     try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.memIdx(Reg.R11, Reg.R12, 4, 0) });
     try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.R11) });
-    try p.cbuf.bytes.append(0xFF); try p.cbuf.bytes.append(0xE0);
-    // Emit jump table (entries filled after fixups)
+    try p.cbuf.bytes.append(0xFF);
+    try p.cbuf.bytes.append(0xE0);
+
     try setLabel(p, try allocLabelId(p, "jmp_table", .{}));
     for (0..p.state_names.items.len) |_| try p.cbuf.bytes.appendNTimes(0, 4);
     for (traces.items) |trace| {
@@ -2083,11 +2184,11 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
             const is_last = block_si == trace.start_state + trace.len - 1;
             const bs = program.plan.states.items[block_si];
             try setLabel(p, p.dp_id[block_si]);
-            // Profiling: increment state hit counter
+
             const hit_off = p.off_state_hits + @as(i32, @intCast(block_si)) * 8;
-            try p.cbuf.bytes.append(0x48); // REX.W
-            try p.cbuf.bytes.append(0xFF); // Opcode
-            try p.cbuf.bytes.append(0x85); // ModRM: mod=10(disp32), reg=0(INC), rm=101(RBP)
+            try p.cbuf.bytes.append(0x48);
+            try p.cbuf.bytes.append(0xFF);
+            try p.cbuf.bytes.append(0x85);
             try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(hit_off)));
             if ((bs.hot_weight orelse 0.5) <= 0.3) try emitPrefetchColdData(p, &bs);
             const fuse = if (trace.len > 1) !is_last else false;
@@ -2114,18 +2215,22 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitShortJmp(p, .JE_REL32, try allocLabelId(p, "adv_found", .{}));
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(0x0D) });
     try emitShortJmp(p, .JE_REL32, try allocLabelId(p, "adv_cr", .{}));
-    try emitInc(p, Reg.RDI); try emitDec(p, Reg.RCX);
+    try emitInc(p, Reg.RDI);
+    try emitDec(p, Reg.RCX);
     try emitShortJmp(p, .JMP_REL32, try allocLabelId(p, "adv_scan", .{}));
     try setLabel(p, try allocLabelId(p, "adv_cr", .{}));
-    try emitInc(p, Reg.RDI); try emitDec(p, Reg.RCX);
+    try emitInc(p, Reg.RDI);
+    try emitDec(p, Reg.RCX);
     try emitShortJmp(p, .JE_REL32, try allocLabelId(p, "adv_done", .{}));
     try x64.emit(&p.cbuf.bytes, .MOVZX_R64_MEM8, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RDI, 0) });
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(0x0A) });
     try emitShortJmp(p, .JNE_REL32, try allocLabelId(p, "adv_done", .{}));
-    try emitInc(p, Reg.RDI); try emitDec(p, Reg.RCX);
+    try emitInc(p, Reg.RDI);
+    try emitDec(p, Reg.RCX);
     try emitShortJmp(p, .JMP_REL32, try allocLabelId(p, "adv_done", .{}));
     try setLabel(p, try allocLabelId(p, "adv_found", .{}));
-    try emitInc(p, Reg.RDI); try emitDec(p, Reg.RCX);
+    try emitInc(p, Reg.RDI);
+    try emitDec(p, Reg.RCX);
     try setLabel(p, try allocLabelId(p, "adv_done", .{}));
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_buf) });
     try x64.emit(&p.cbuf.bytes, .SUB_R32_R32, &.{ x64.Operand.r(Reg.RDI), x64.Operand.r(Reg.RAX) });
@@ -2137,7 +2242,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_cursor), x64.Operand.r(Reg.RDI) });
     try emitLongJmp(p, try allocLabelId(p, "re_dispatch", .{}));
     try setLabel(p, try allocLabelId(p, "exit_process", .{}));
-    // Telemetry dump: build "TELEM:XXXXXXXXXXXXXXXX...XXXXXXXXXXXXXXXX\n" in buf (256B, dead at exit)
+
     const th_sub = try allocLabelId(p, "th_sub", .{});
     const th_lp = try allocLabelId(p, "th_lp", .{});
     const th_hd = try allocLabelId(p, "th_hd", .{});
@@ -2146,9 +2251,10 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RDI, 0), x64.Operand.r(Reg.RAX) });
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RDI), x64.Operand.immU32(6) });
     const telem_offs = [_]i32{
-        p.off_telem_l1_spill, p.off_telem_l2_spill,
-        p.off_telem_l1_peak, p.off_telem_l2_peak, p.off_telem_l3_peak,
-        p.off_telem_l1_allocs, p.off_telem_l2_allocs, p.off_telem_l3_allocs,
+        p.off_telem_l1_spill,  p.off_telem_l2_spill,
+        p.off_telem_l1_peak,   p.off_telem_l2_peak,
+        p.off_telem_l3_peak,   p.off_telem_l1_allocs,
+        p.off_telem_l2_allocs, p.off_telem_l3_allocs,
     };
     inline for (telem_offs, 0..) |off, i| {
         try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, off) });
@@ -2162,7 +2268,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitMovRegImm32(p, Reg.RAX, 0x0A);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.RDI, 0), x64.Operand.r(Reg.RAX) });
     try emitInc(p, Reg.RDI);
-    // WriteFile(stdout, buf, length)
+
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_hstdout) });
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_buf) });
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.RDI) });
@@ -2173,10 +2279,10 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RSP, 32), x64.Operand.r(Reg.RAX) });
     try emitIatCall(p, 1);
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(40) });
-    // State hit profile dump
+
     try alignTo16(p);
     try setLabel(p, try allocLabelId(p, "sth_start", .{}));
-    // RSI = &state_hits[0], R12 = state count (loop counter)
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RSI), x64.Operand.mem(Reg.RBP, p.off_state_hits) });
     try emitMovRegImm32(p, Reg.R12, @intCast(program.plan.states.items.len));
     try x64.emit(&p.cbuf.bytes, .CMP_R32_IMM32, &.{ x64.Operand.r(Reg.R12), x64.Operand.immU32(0) });
@@ -2194,7 +2300,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitMovRegImm32(p, Reg.RAX, 0x0A);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R8, &.{ x64.Operand.mem(Reg.RDI, 0), x64.Operand.r(Reg.RAX) });
     try emitInc(p, Reg.RDI);
-    // WriteFile(stdout, buf, length)
+
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_hstdout) });
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDX), x64.Operand.mem(Reg.RBP, p.off_buf) });
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R8), x64.Operand.r(Reg.RDI) });
@@ -2209,7 +2315,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitDec(p, Reg.R12);
     try emitCondLongJmp(p, .JNE_REL32, try allocLabelId(p, "sth_loop", .{}));
     try setLabel(p, try allocLabelId(p, "sth_done", .{}));
-    // Transition counter dump
+
     try setLabel(p, try allocLabelId(p, "thr_start", .{}));
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RSI), x64.Operand.mem(Reg.RBP, p.off_trans_hits) });
     try emitMovRegImm32(p, Reg.R12, p.total_transitions);
@@ -2242,7 +2348,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitDec(p, Reg.R12);
     try emitCondLongJmp(p, .JNE_REL32, try allocLabelId(p, "thr_loop", .{}));
     try setLabel(p, try allocLabelId(p, "thr_done", .{}));
-    // Heat dump: "H XXXXXXXX\n" for each slot (Used only)
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RSI), x64.Operand.mem(Reg.RBP, p.off_ht_heats) });
     try emitMovRegImm32(p, Reg.R12, 64);
     try setLabel(p, try allocLabelId(p, "hdp_loop", .{}));
@@ -2271,7 +2377,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RSI), x64.Operand.immU32(4) });
     try emitDec(p, Reg.R12);
     try emitCondLongJmp(p, .JNE_REL32, try allocLabelId(p, "hdp_loop", .{}));
-    // Total heat dump: "TH XXXXXXXX\n" for each slot
+
     try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RSI), x64.Operand.mem(Reg.RBP, p.off_ht_total_heats) });
     try emitMovRegImm32(p, Reg.R12, 64);
     try setLabel(p, try allocLabelId(p, "thdp_loop", .{}));
@@ -2304,7 +2410,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitDec(p, Reg.R12);
     try emitCondLongJmp(p, .JNE_REL32, try allocLabelId(p, "thdp_loop", .{}));
     try emitLongJmp(p, try allocLabelId(p, "exit_end", .{}));
-    // Hex conversion subroutine (reached only via CALL)
+
     try setLabel(p, th_sub);
     try emitMovRegImm32(p, Reg.RCX, 16);
     try setLabel(p, th_lp);
@@ -2322,7 +2428,7 @@ fn emitEventLoop(p: *PendingOutput, program: ast.ProgramNode, traces: std.ArrayL
     try emitCondLongJmp(p, .JNE_REL32, th_lp);
     try emitRet(p);
     try setLabel(p, try allocLabelId(p, "exit_end", .{}));
-    // ExitProcess with saved return value
+
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_exit_code) });
     try emitWin32Call(p, 3, &.{});
     try emitLongJmp(p, try allocLabelId(p, "exit_process", .{}));
@@ -2335,7 +2441,10 @@ fn emitStateDispatch(p: *PendingOutput, state: *const ast.StateDefNode, si: usiz
         if ((t.event_name != null and t.event_name.?.len > 0) or !t.is_always) continue;
         if (t.is_always and (t.event_name == null or t.event_name.?.len == 0)) {
             if (t.guard == null or t.guard.?.len == 0) {
-                if (t.body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, state.name); }
+                if (t.body) |body| {
+                    const tb = std.mem.trim(u8, body, " \t\r\n");
+                    if (tb.len > 0) try emitAction(p, tb, state.name);
+                }
                 const trans_hit_off = p.off_trans_hits + @as(i32, @intCast((state_trans_start + @as(u32, @intCast(ti_))) * 8));
                 try p.cbuf.bytes.appendSlice(&.{ 0x48, 0xFF, 0x85 });
                 try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(trans_hit_off)));
@@ -2343,21 +2452,35 @@ fn emitStateDispatch(p: *PendingOutput, state: *const ast.StateDefNode, si: usiz
                 return;
             }
             try emitGuardSkip(p, t.guard.?, si, 0);
-            if (t.body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, state.name); }
+            if (t.body) |body| {
+                const tb = std.mem.trim(u8, body, " \t\r\n");
+                if (tb.len > 0) try emitAction(p, tb, state.name);
+            }
             const trans_hit_off = p.off_trans_hits + @as(i32, @intCast((state_trans_start + @as(u32, @intCast(ti_))) * 8));
             try p.cbuf.bytes.appendSlice(&.{ 0x48, 0xFF, 0x85 });
             try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(trans_hit_off)));
             try changeToState(p, t.target, si, program, true, fuse, inline_enter);
-            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{si, 0}));
+            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{ si, 0 }));
         }
     }
     var eg_keys = std.ArrayList([]const u8).init(p.allocator);
     var eg_lists = std.StringHashMap(std.ArrayList(*const ast.TransitionNode)).init(p.allocator);
-    defer { eg_keys.deinit(); var git = eg_lists.iterator(); while (git.next()) |e| e.value_ptr.deinit(); eg_lists.deinit(); }
+    defer {
+        eg_keys.deinit();
+        var git = eg_lists.iterator();
+        while (git.next()) |e| e.value_ptr.deinit();
+        eg_lists.deinit();
+    }
     for (state.transitions.items) |*t| {
         if (t.event_name == null or t.event_name.?.len == 0) continue;
-        if (eg_lists.getPtr(t.event_name.?)) |list| { try list.append(t); }
-        else { var nl = std.ArrayList(*const ast.TransitionNode).init(p.allocator); try nl.append(t); try eg_lists.put(t.event_name.?, nl); try eg_keys.append(t.event_name.?); }
+        if (eg_lists.getPtr(t.event_name.?)) |list| {
+            try list.append(t);
+        } else {
+            var nl = std.ArrayList(*const ast.TransitionNode).init(p.allocator);
+            try nl.append(t);
+            try eg_lists.put(t.event_name.?, nl);
+            try eg_keys.append(t.event_name.?);
+        }
     }
     var eg_idx: usize = 0;
     for (eg_keys.items) |en| {
@@ -2366,16 +2489,16 @@ fn emitStateDispatch(p: *PendingOutput, state: *const ast.StateDefNode, si: usiz
         try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RDI), x64.Operand.mem(Reg.RBP, p.off_buf) });
         try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_cursor) });
         try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.RDI), x64.Operand.r(Reg.RAX) });
-        const done_label = try allocLabelId(p, "eg_done_{d}_{d}", .{si, eg_idx});
-        const ws_label = try allocLabelId(p, "eg_ws_{d}_{d}", .{si, eg_idx});
-        const match_label = try allocLabelId(p, "eg_mt_{d}_{d}", .{si, eg_idx});
+        const done_label = try allocLabelId(p, "eg_done_{d}_{d}", .{ si, eg_idx });
+        const ws_label = try allocLabelId(p, "eg_ws_{d}_{d}", .{ si, eg_idx });
+        const match_label = try allocLabelId(p, "eg_mt_{d}_{d}", .{ si, eg_idx });
         if (en.len <= 4 and en.len > 0) {
             try emitCompiledEventMatch(p, en, done_label, ws_label, match_label);
         } else {
             try emitRipLea(p, Reg.RSI, str_idx);
-            const ll = try allocLabelId(p, "eg_lp_{d}_{d}", .{si, eg_idx});
-            const ce = try allocLabelId(p, "eg_ce_{d}_{d}", .{si, eg_idx});
-            const skip_label = try allocLabelId(p, "eg_skip_{d}_{d}", .{si, eg_idx});
+            const ll = try allocLabelId(p, "eg_lp_{d}_{d}", .{ si, eg_idx });
+            const ce = try allocLabelId(p, "eg_ce_{d}_{d}", .{ si, eg_idx });
+            const skip_label = try allocLabelId(p, "eg_skip_{d}_{d}", .{ si, eg_idx });
             try setLabel(p, ll);
             try x64.emit(&p.cbuf.bytes, .MOVZX_R64_MEM8, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RDI, 0) });
             try x64.emit(&p.cbuf.bytes, .MOVZX_R64_MEM8, &.{ x64.Operand.r(Reg.RBX), x64.Operand.mem(Reg.RSI, 0) });
@@ -2383,7 +2506,8 @@ fn emitStateDispatch(p: *PendingOutput, state: *const ast.StateDefNode, si: usiz
             try emitShortJmp(p, .JNE_REL32, ce);
             try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RAX) });
             try emitShortJmp(p, .JE_REL32, match_label);
-            try emitInc(p, Reg.RDI); try emitInc(p, Reg.RSI);
+            try emitInc(p, Reg.RDI);
+            try emitInc(p, Reg.RSI);
             try emitShortJmp(p, .JMP_REL32, ll);
             try setLabel(p, ce);
             try x64.emit(&p.cbuf.bytes, .TEST_R32_R32, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RBX) });
@@ -2424,34 +2548,56 @@ fn emitStateDispatch(p: *PendingOutput, state: *const ast.StateDefNode, si: usiz
         try allTis.appendSlice(specific.items);
         try allTis.appendSlice(guardless.items);
         try allTis.appendSlice(neq.items);
-        // Find the original index for each transition
+
         for (allTis.items) |tt| {
             var orig_ti: usize = 0;
-            for (state.transitions.items, 0..) |*st, sti| { if (@intFromPtr(st) == @intFromPtr(tt)) { orig_ti = sti; break; } }
-            if (tt.guard) |g| { if (g.len > 0) { try emitGuardSkip(p, g, si, orig_ti); } }
+            for (state.transitions.items, 0..) |*st, sti| {
+                if (@intFromPtr(st) == @intFromPtr(tt)) {
+                    orig_ti = sti;
+                    break;
+                }
+            }
+            if (tt.guard) |g| {
+                if (g.len > 0) {
+                    try emitGuardSkip(p, g, si, orig_ti);
+                }
+            }
             try emitPrefetchForTransitionCacheAware(p, tt);
-            if (tt.body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, state.name); }
+            if (tt.body) |body| {
+                const tb = std.mem.trim(u8, body, " \t\r\n");
+                if (tb.len > 0) try emitAction(p, tb, state.name);
+            }
             const trans_hit_off = p.off_trans_hits + @as(i32, @intCast((state_trans_start + @as(u32, @intCast(orig_ti))) * 8));
             try p.cbuf.bytes.appendSlice(&.{ 0x48, 0xFF, 0x85 });
             try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(trans_hit_off)));
             try changeToState(p, tt.target, si, program, false, false, false);
-            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{si, orig_ti}));
+            try setLabel(p, try allocLabelId(p, "sk_{d}_{d}", .{ si, orig_ti }));
         }
-        specific.deinit(); neq.deinit(); guardless.deinit(); allTis.deinit();
-        try setLabel(p, try allocLabelId(p, "eg_done_{d}_{d}", .{si, eg_idx}));
+        specific.deinit();
+        neq.deinit();
+        guardless.deinit();
+        allTis.deinit();
+        try setLabel(p, try allocLabelId(p, "eg_done_{d}_{d}", .{ si, eg_idx }));
         eg_idx += 1;
     }
 }
 
 fn emitGuardSkip(p: *PendingOutput, guard: []const u8, si: usize, ti: usize) !void {
-    const skip = try allocLabelId(p, "sk_{d}_{d}", .{si, ti});
+    const skip = try allocLabelId(p, "sk_{d}_{d}", .{ si, ti });
     const g = std.mem.trim(u8, guard, " \t");
     if (g.len == 0) return;
     const ops = [_][]const u8{ ">=", "<=", "==", "!=", ">", "<" };
-    var lhs: []const u8 = ""; var op: []const u8 = ""; var rhs: []const u8 = "";
+    var lhs: []const u8 = "";
+    var op: []const u8 = "";
+    var rhs: []const u8 = "";
     for (ops) |o| {
         if (std.mem.indexOf(u8, g, o)) |idx| {
-            if (idx > 0) { lhs = std.mem.trim(u8, g[0..idx], " \t"); op = o; rhs = std.mem.trim(u8, g[idx + o.len..], " \t"); break; }
+            if (idx > 0) {
+                lhs = std.mem.trim(u8, g[0..idx], " \t");
+                op = o;
+                rhs = std.mem.trim(u8, g[idx + o.len ..], " \t");
+                break;
+            }
         }
     }
     if (op.len == 0) return;
@@ -2472,12 +2618,19 @@ fn emitGuardSkip(p: *PendingOutput, guard: []const u8, si: usize, ti: usize) !vo
         }
     }
     try x64.emit(&p.cbuf.bytes, .CMP_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-    if (std.mem.eql(u8, op, ">")) { try emitCondLongJmp(p, .JLE_REL32, skip); }
-    else if (std.mem.eql(u8, op, "<")) { try emitCondLongJmp(p, .JGE_REL32, skip); }
-    else if (std.mem.eql(u8, op, ">=")) { try emitCondLongJmp(p, .JL_REL32, skip); }
-    else if (std.mem.eql(u8, op, "<=")) { try emitCondLongJmp(p, .JG_REL32, skip); }
-    else if (std.mem.eql(u8, op, "==")) { try emitCondLongJmp(p, .JNE_REL32, skip); }
-    else if (std.mem.eql(u8, op, "!=")) { try emitCondLongJmp(p, .JE_REL32, skip); }
+    if (std.mem.eql(u8, op, ">")) {
+        try emitCondLongJmp(p, .JLE_REL32, skip);
+    } else if (std.mem.eql(u8, op, "<")) {
+        try emitCondLongJmp(p, .JGE_REL32, skip);
+    } else if (std.mem.eql(u8, op, ">=")) {
+        try emitCondLongJmp(p, .JL_REL32, skip);
+    } else if (std.mem.eql(u8, op, "<=")) {
+        try emitCondLongJmp(p, .JG_REL32, skip);
+    } else if (std.mem.eql(u8, op, "==")) {
+        try emitCondLongJmp(p, .JNE_REL32, skip);
+    } else if (std.mem.eql(u8, op, "!=")) {
+        try emitCondLongJmp(p, .JE_REL32, skip);
+    }
 }
 
 fn emitCompiledEventMatch(p: *PendingOutput, en: []const u8, done_label: u32, ws_label: u32, match_label: u32) !void {
@@ -2530,9 +2683,15 @@ fn changeToState(p: *PendingOutput, target: []const u8, current_si: usize, progr
     const ti = p.state_index_map.get(target) orelse return error.UndefinedStateTarget;
     if (!fuse) try emitIntrinsicCall(p, rt.Intrinsic.arena_l1_reset);
     const cur_state = program.plan.states.items[current_si];
-    if (cur_state.exit_body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, cur_state.name); }
+    if (cur_state.exit_body) |body| {
+        const tb = std.mem.trim(u8, body, " \t\r\n");
+        if (tb.len > 0) try emitAction(p, tb, cur_state.name);
+    }
     for (cur_state.transitions.items) |act| {
-        if (act.body) |body| { const tb = std.mem.trim(u8, body, " \t\r\n"); if (tb.len > 0) try emitAction(p, tb, cur_state.name); }
+        if (act.body) |body| {
+            const tb = std.mem.trim(u8, body, " \t\r\n");
+            if (tb.len > 0) try emitAction(p, tb, cur_state.name);
+        }
     }
     try emitMovRegImm32(p, Reg.RAX, @intCast(ti));
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_cur_state), x64.Operand.r(Reg.RAX) });
@@ -2584,13 +2743,13 @@ fn embedStringPool(p: *PendingOutput) !void {
 fn embedStateGlobals(p: *PendingOutput) !void {
     for (0..p.state_names.items.len) |si| {
         try setLabel(p, try allocLabelId(p, "tls_idx_{d}", .{si}));
-        try p.cbuf.bytes.appendNTimes(0, 4); // dword TLS index
+        try p.cbuf.bytes.appendNTimes(0, 4);
         try setLabel(p, try allocLabelId(p, "state_ptr_{d}", .{si}));
-        try p.cbuf.bytes.appendNTimes(0, 8); // qword state block pointer
+        try p.cbuf.bytes.appendNTimes(0, 8);
     }
-    // Trace buffer pointer slot (written by runner via bpc_set_trace_buffer)
+
     try setLabel(p, try allocLabelId(p, "trace_buf_ptr", .{}));
-    try p.cbuf.bytes.appendNTimes(0, 8); // qword: current write position in trace buffer
+    try p.cbuf.bytes.appendNTimes(0, 8);
 }
 
 fn emitImportTable(p: *PendingOutput) !u32 {
@@ -2605,19 +2764,19 @@ fn emitImportTable(p: *PendingOutput) !u32 {
     var cur_name: u32 = undefined;
     var cur_hint: u32 = undefined;
     var cur_iat: u32 = undefined;
-    // pass 1: allocate INTs
+
     for (IMPORT_GROUPS) |g| {
         try group_ints.append(cur_int);
         cur_int += @as(u32, @intCast((g.fns.len + 1) * 8));
     }
     cur_name = cur_int;
-    // pass 2: allocate DLL names
+
     for (IMPORT_GROUPS) |g| {
         try group_names.append(cur_name);
         cur_name += @as(u32, @intCast(g.dll.len)) + 1;
     }
     cur_hint = cur_name;
-    // pass 3: allocate hint/name entries per group
+
     var group_hint_bases = std.ArrayList(u32).init(p.allocator);
     var hint_offs = std.ArrayList(u32).init(p.allocator);
     var hint_dats = std.ArrayList([]const u8).init(p.allocator);
@@ -2631,55 +2790,50 @@ fn emitImportTable(p: *PendingOutput) !u32 {
         }
     }
     cur_iat = cur_hint;
-    // pass 4: IAT starts after all hint data
+
     for (IMPORT_GROUPS) |g| {
         try group_iats.append(cur_iat);
         cur_iat += @as(u32, @intCast((g.fns.len + 1) * 8));
     }
 
-    // Emit import descriptors
     for (IMPORT_GROUPS, 0..) |_, gi| {
-        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_ints.items[gi]))); // OriginalFirstThunk
-        try p.cbuf.bytes.appendNTimes(0, 4); // TimeDateStamp
-        try p.cbuf.bytes.appendNTimes(0, 4); // ForwarderChain
-        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_names.items[gi]))); // Name
-        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_iats.items[gi]))); // FirstThunk
+        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_ints.items[gi])));
+        try p.cbuf.bytes.appendNTimes(0, 4);
+        try p.cbuf.bytes.appendNTimes(0, 4);
+        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_names.items[gi])));
+        try p.cbuf.bytes.appendSlice(&@as([4]u8, @bitCast(SectionRva + group_iats.items[gi])));
     }
-    try p.cbuf.bytes.appendNTimes(0, 20); // zero terminator
+    try p.cbuf.bytes.appendNTimes(0, 20);
 
-    // Emit per-group INT arrays
     var fn_idx: u32 = 0;
     for (IMPORT_GROUPS) |g| {
         for (0..g.fns.len) |_| {
             try p.cbuf.bytes.appendSlice(&@as([8]u8, @bitCast(@as(u64, SectionRva + hint_offs.items[fn_idx]))));
             fn_idx += 1;
         }
-        try p.cbuf.bytes.appendNTimes(0, 8); // null terminator
+        try p.cbuf.bytes.appendNTimes(0, 8);
     }
 
-    // Emit DLL names
     for (IMPORT_GROUPS) |g| {
         try p.cbuf.bytes.appendSlice(g.dll);
         try p.cbuf.bytes.append(0);
     }
 
-    // Emit hint/name entries
     for (hint_dats.items) |hd| {
-        try p.cbuf.bytes.append(0); try p.cbuf.bytes.append(0); // hint
+        try p.cbuf.bytes.append(0);
+        try p.cbuf.bytes.append(0);
         try p.cbuf.bytes.appendSlice(hd);
     }
 
-    // Emit IAT arrays
     fn_idx = 0;
     for (IMPORT_GROUPS) |g| {
         for (0..g.fns.len) |_| {
             try p.cbuf.bytes.appendSlice(&@as([8]u8, @bitCast(@as(u64, SectionRva + hint_offs.items[fn_idx]))));
             fn_idx += 1;
         }
-        try p.cbuf.bytes.appendNTimes(0, 8); // null terminator
+        try p.cbuf.bytes.appendNTimes(0, 8);
     }
 
-    // Set iat_N labels for each function (flat IAT indices)
     fn_idx = 0;
     for (IMPORT_GROUPS, 0..) |g, gi| {
         var i: u32 = 0;
@@ -2690,10 +2844,13 @@ fn emitImportTable(p: *PendingOutput) !u32 {
         }
     }
 
-    // cleanup
     for (hint_dats.items) |s| p.allocator.free(s);
-    hint_offs.deinit(); hint_dats.deinit();
-    group_ints.deinit(); group_names.deinit(); group_iats.deinit(); group_hint_bases.deinit();
+    hint_offs.deinit();
+    hint_dats.deinit();
+    group_ints.deinit();
+    group_names.deinit();
+    group_iats.deinit();
+    group_hint_bases.deinit();
     return base_off;
 }
 
@@ -2702,12 +2859,12 @@ fn computeImportTableSize() u32 {
     const desc_total: u32 = @as(u32, @intCast((ng + 1) * 20));
     var total: u32 = desc_total;
     for (IMPORT_GROUPS) |g| {
-        total += @as(u32, @intCast((g.fns.len + 1) * 8)); // INT
-        total += @as(u32, @intCast(g.dll.len)) + 1; // DLL name
+        total += @as(u32, @intCast((g.fns.len + 1) * 8));
+        total += @as(u32, @intCast(g.dll.len)) + 1;
         for (g.fns) |fn_name| {
-            total += 2 + @as(u32, @intCast(fn_name.len)) + 1; // hint/name
+            total += 2 + @as(u32, @intCast(fn_name.len)) + 1;
         }
-        total += @as(u32, @intCast((g.fns.len + 1) * 8)); // IAT
+        total += @as(u32, @intCast((g.fns.len + 1) * 8));
     }
     return total;
 }
@@ -2764,7 +2921,8 @@ fn emitRipLeaWide(p: *PendingOutput, dst: i16, wstring_idx: u32) !void {
 }
 
 fn emitIatCall(p: *PendingOutput, import_idx: usize) !void {
-    try p.cbuf.bytes.append(0xFF); try p.cbuf.bytes.append(0x15);
+    try p.cbuf.bytes.append(0xFF);
+    try p.cbuf.bytes.append(0x15);
     const fixoff = p.cbuf.bytes.items.len;
     try p.cbuf.bytes.appendNTimes(0, 4);
     const label_id = try allocLabelId(p, "iat_{d}", .{import_idx});
@@ -2787,7 +2945,9 @@ fn emitCallIndirect(p: *PendingOutput, args_str: []const u8, current_state: []co
         for (args_str, 0..) |c, i| {
             switch (c) {
                 '(' => depth += 1,
-                ')' => { if (depth > 0) depth -= 1; },
+                ')' => {
+                    if (depth > 0) depth -= 1;
+                },
                 ',' => {
                     if (depth == 0) {
                         const arg = std.mem.trim(u8, args_str[start..i], " \t");
@@ -2807,16 +2967,13 @@ fn emitCallIndirect(p: *PendingOutput, args_str: []const u8, current_state: []co
     const call_args = args.items[1..];
     const num_args = call_args.len;
 
-    // Stack needed: shadow space (0x20) + stack args beyond 4
     const extra_stack: i32 = if (num_args > 4) @as(i32, @intCast((num_args - 4) * 8)) else 0;
     const total_alloc: i32 = 0x20 + extra_stack;
     try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(@as(u32, @intCast(total_alloc))) });
 
-    // Save fn ptr to temp at bottom of allocated space
     try emitExprToRAX(p, fn_expr, current_state);
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RSP, 0), x64.Operand.r(Reg.RAX) });
 
-    // Set up first 4 args in registers
     const regs = [_]i16{ Reg.RCX, Reg.RDX, Reg.R8, Reg.R9 };
     const max_reg_args = @min(num_args, 4);
     for (0..max_reg_args) |i| {
@@ -2824,7 +2981,6 @@ fn emitCallIndirect(p: *PendingOutput, args_str: []const u8, current_state: []co
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(regs[i]), x64.Operand.r(Reg.RAX) });
     }
 
-    // Place remaining args on the stack (above shadow space)
     if (num_args > 4) {
         for (4..num_args) |i| {
             const stack_off: i32 = 0x20 + @as(i32, @intCast(i - 4)) * 8;
@@ -2833,17 +2989,15 @@ fn emitCallIndirect(p: *PendingOutput, args_str: []const u8, current_state: []co
         }
     }
 
-    // Load fn ptr from temp and call
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RSP, 0) });
     try x64.emit(&p.cbuf.bytes, .CALL_R64, &.{x64.Operand.r(Reg.RAX)});
 
-    // Restore stack
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(@as(u32, @intCast(total_alloc))) });
 }
 
 fn emitArgToRAX(p: *PendingOutput, arg: []const u8, current_state: []const u8) anyerror!void {
     if (std.mem.startsWith(u8, arg, "call_indirect(") and std.mem.endsWith(u8, arg, ")")) {
-        const inner = arg["call_indirect(".len..arg.len - 1];
+        const inner = arg["call_indirect(".len .. arg.len - 1];
         try emitCallIndirect(p, inner, current_state);
     } else {
         try emitExprToRAX(p, arg, current_state);
@@ -2851,7 +3005,6 @@ fn emitArgToRAX(p: *PendingOutput, arg: []const u8, current_state: []const u8) a
 }
 
 fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8, args_str: []const u8, current_state: []const u8) !void {
-    // Look up method slot
     var slot: u8 = 0;
     var found = false;
     for (COM_METHODS) |m| {
@@ -2863,7 +3016,6 @@ fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8,
     }
     if (!found) return;
 
-    // Parse args
     var args = std.ArrayList([]const u8).init(p.allocator);
     defer args.deinit();
     {
@@ -2873,7 +3025,9 @@ fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8,
         for (s, 0..) |c, i| {
             switch (c) {
                 '(' => depth += 1,
-                ')' => { if (depth > 0) depth -= 1; },
+                ')' => {
+                    if (depth > 0) depth -= 1;
+                },
                 ',' => {
                     if (depth == 0) {
                         const arg = std.mem.trim(u8, s[start..i], " \t");
@@ -2888,22 +3042,18 @@ fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8,
         if (last.len > 0) try args.append(last);
     }
 
-    // RCX = this, RDX/R8/R9 for next 3 args, then stack
     const num_args = args.items.len;
     const extra_stack: i32 = if (num_args > 3) @as(i32, @intCast((num_args - 3) * 8)) else 0;
     const total_alloc: i32 = 0x20 + extra_stack;
     try x64.emit(&p.cbuf.bytes, .SUB_R64_IMM32, &.{ x64.Operand.r(Reg.RSP), x64.Operand.immU32(@as(u32, @intCast(total_alloc))) });
 
-    // Evaluate obj ptr into RCX (this)
     try emitExprToRAX(p, obj_expr, current_state);
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
 
-    // Load vtable ptr, then method ptr
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RCX, 0) });
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RAX, @as(i32, @intCast(slot)) * 8) });
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RSP, 0), x64.Operand.r(Reg.RAX) });
 
-    // Evaluate args into RDX, R8, R9 (skipping RCX which holds this)
     const regs = [_]i16{ Reg.RDX, Reg.R8, Reg.R9 };
     const max_reg_args = @min(num_args, 3);
     for (0..max_reg_args) |i| {
@@ -2911,7 +3061,6 @@ fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8,
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(regs[i]), x64.Operand.r(Reg.RAX) });
     }
 
-    // Place remaining args on the stack (above shadow space)
     if (num_args > 3) {
         for (3..num_args) |i| {
             const stack_off: i32 = 0x20 + @as(i32, @intCast(i - 3)) * 8;
@@ -2920,7 +3069,6 @@ fn emitComCall(p: *PendingOutput, obj_expr: []const u8, method_name: []const u8,
         }
     }
 
-    // Restore method ptr and call
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RSP, 0) });
     try x64.emit(&p.cbuf.bytes, .CALL_R64, &.{x64.Operand.r(Reg.RAX)});
 
@@ -3047,15 +3195,42 @@ fn emitLoadImm(p: *PendingOutput, reg: i16, val: i64) !void {
 
 fn emitNop(p: *PendingOutput, count: usize) !void {
     var remaining = count;
-    while (remaining >= 9) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00 }); remaining -= 9; }
-    while (remaining >= 8) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00 }); remaining -= 8; }
-    while (remaining >= 7) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00 }); remaining -= 7; }
-    while (remaining >= 6) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x0F, 0x1F, 0x44, 0x00, 0x00 }); remaining -= 6; }
-    while (remaining >= 5) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x44, 0x00, 0x00 }); remaining -= 5; }
-    while (remaining >= 4) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x40, 0x00 }); remaining -= 4; }
-    while (remaining >= 3) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x00 }); remaining -= 3; }
-    while (remaining >= 2) { try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x90 }); remaining -= 2; }
-    while (remaining >= 1) { try p.cbuf.bytes.append(0x90); remaining -= 1; }
+    while (remaining >= 9) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        remaining -= 9;
+    }
+    while (remaining >= 8) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00 });
+        remaining -= 8;
+    }
+    while (remaining >= 7) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00 });
+        remaining -= 7;
+    }
+    while (remaining >= 6) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x0F, 0x1F, 0x44, 0x00, 0x00 });
+        remaining -= 6;
+    }
+    while (remaining >= 5) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x44, 0x00, 0x00 });
+        remaining -= 5;
+    }
+    while (remaining >= 4) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x40, 0x00 });
+        remaining -= 4;
+    }
+    while (remaining >= 3) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x0F, 0x1F, 0x00 });
+        remaining -= 3;
+    }
+    while (remaining >= 2) {
+        try p.cbuf.bytes.appendSlice(&[_]u8{ 0x66, 0x90 });
+        remaining -= 2;
+    }
+    while (remaining >= 1) {
+        try p.cbuf.bytes.append(0x90);
+        remaining -= 1;
+    }
 }
 
 fn emitTierMove(p: *PendingOutput, skip: u32, panic: u32, comptime prefix: []const u8, delta: i8) !void {
@@ -3153,7 +3328,8 @@ fn emitTierMove(p: *PendingOutput, skip: u32, panic: u32, comptime prefix: []con
     try emitCallToLabel(p, try allocLabelId(p, "l3_decompress", .{}));
     try emitShortJmp(p, .JMP_REL32, after_copy);
     try setLabel(p, plain);
-    try p.cbuf.bytes.append(0xF3); try p.cbuf.bytes.append(0xA4);
+    try p.cbuf.bytes.append(0xF3);
+    try p.cbuf.bytes.append(0xA4);
     try setLabel(p, after_copy);
     try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RDI) });
     try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.R12) });
@@ -3248,9 +3424,16 @@ fn alignTo16(p: *PendingOutput) !void {
 }
 
 fn emitPrefetchData(p: *PendingOutput, offset: i32, level: i32, base_reg: i16) !void {
-    try p.cbuf.bytes.append(0x0F); try p.cbuf.bytes.append(0x18);
+    try p.cbuf.bytes.append(0x0F);
+    try p.cbuf.bytes.append(0x18);
     var reg: u8 = 3;
-    if (level == 0) { reg = 0; } else if (level == 1) { reg = 1; } else if (level == 2) { reg = 2; }
+    if (level == 0) {
+        reg = 0;
+    } else if (level == 1) {
+        reg = 1;
+    } else if (level == 2) {
+        reg = 2;
+    }
     if (base_reg >= 8) {
         try p.cbuf.bytes.append(0x41);
     }
@@ -3271,14 +3454,18 @@ fn emitPrefetch(p: *PendingOutput, label_id: u32) !void {
 
 fn emitPrefetchColdData(p: *PendingOutput, state: *const ast.StateDefNode) !void {
     if ((state.hot_weight orelse 0.5) > 0.3) return;
-    if (p.state_vars.get(state.name)) |vars| { for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), 0, p.state_base_reg); }
+    if (p.state_vars.get(state.name)) |vars| {
+        for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), 0, p.state_base_reg);
+    }
 }
 
 fn emitPrefetchForTransitionCacheAware(p: *PendingOutput, t: *const ast.TransitionNode) !void {
     const hw = t.hot_weight orelse 0.5;
     const level: i32 = if (hw >= 0.8) 1 else if (hw >= 0.4) 2 else 0;
     const ti = p.state_index_map.get(t.target) orelse return error.UndefinedStateTarget;
-    if (p.state_vars.get(t.target)) |vars| { for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), level, p.state_base_reg); }
+    if (p.state_vars.get(t.target)) |vars| {
+        for (vars.items) |sv| try emitPrefetchData(p, @as(i32, @intCast(sv.layout_offset)), level, p.state_base_reg);
+    }
     try emitPrefetch(p, p.en_id[ti]);
 }
 
@@ -3305,7 +3492,7 @@ fn utf8ToUtf16Le(allocator: std.mem.Allocator, utf8: []const u8) ![]u16 {
     var i: usize = 0;
     while (i < utf8.len) {
         const seq_len = try std.unicode.utf8ByteSequenceLength(utf8[i]);
-        const cp = try std.unicode.utf8Decode(utf8[i..i+seq_len]);
+        const cp = try std.unicode.utf8Decode(utf8[i .. i + seq_len]);
         i += seq_len;
         if (cp >= 0x10000) {
             const cp2 = cp - 0x10000;
@@ -3443,7 +3630,7 @@ fn emitMatch(p: *PendingOutput, expr: []const u8, body: []const u8, current_stat
     const merge_lbl = try allocLabelId(p, "match_merge_{d}", .{p.cbuf.label_names.items.len});
 
     try emitExprToRAX(p, expr, current_state);
-    try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RAX) });
+    try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RAX)});
 
     var arm_labels = std.ArrayList(u32).init(p.allocator);
     defer arm_labels.deinit();
@@ -3454,9 +3641,7 @@ fn emitMatch(p: *PendingOutput, expr: []const u8, body: []const u8, current_stat
 
     for (arms.items, 0..) |arm, idx| {
         if (idx > 0) try setLabel(p, arm_labels.items[idx - 1]);
-        if (arm.pattern.len == 1 and arm.pattern[0] == '_') {
-            // wildcard arm: no comparison needed
-        } else {
+        if (arm.pattern.len == 1 and arm.pattern[0] == '_') {} else {
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RSP, 0) });
             const pval = resolveMatchPattern(p, arm.pattern);
             try x64.emit(&p.cbuf.bytes, .CMP_R64_IMM32, &.{ x64.Operand.r(Reg.RAX), x64.Operand.immU32(@intCast(pval)) });
@@ -3498,7 +3683,9 @@ fn parseMatchArms(body: []const u8, arms: *std.ArrayList(MatchArm)) !void {
     while (i < body.len) : (i += 1) {
         switch (body[i]) {
             '{' => depth += 1,
-            '}' => { if (depth > 0) depth -= 1; },
+            '}' => {
+                if (depth > 0) depth -= 1;
+            },
             ';' => {
                 if (depth == 0) {
                     const arm_text = std.mem.trim(u8, body[start..i], " \t\r\n");
@@ -3633,25 +3820,22 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
     if (body.len == 0) return;
     const trimmed_body = std.mem.trimLeft(u8, body, " \t\r\n");
 
-    // fire <event> — handled at top-level only (see generate entry point)
     if (std.mem.startsWith(u8, trimmed_body, "fire ") or std.mem.eql(u8, trimmed_body, "fire")) {
         return;
     }
 
-    // break
     if (std.mem.eql(u8, trimmed_body, "break")) {
         if (p.break_labels.items.len == 0) return error.BreakOutsideLoop;
         try emitLongJmp(p, p.break_labels.getLast());
         return;
     }
-    // continue
+
     if (std.mem.eql(u8, trimmed_body, "continue")) {
         if (p.continue_labels.items.len == 0) return error.ContinueOutsideLoop;
         try emitLongJmp(p, p.continue_labels.getLast());
         return;
     }
 
-    // defer { body }
     if (std.mem.startsWith(u8, trimmed_body, "defer") and (trimmed_body.len == 5 or trimmed_body[5] == ' ' or trimmed_body[5] == '{')) {
         const after_defer = std.mem.trimLeft(u8, trimmed_body[5..], " \t\r\n");
         if (after_defer.len > 0 and after_defer[0] == '{') {
@@ -3673,9 +3857,9 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             if (after_paren.len > 0 and after_paren[0] == '{') {
                 const then_end = findMatching(after_paren, 0, '{', '}');
                 const then_body = after_paren[1..then_end];
-    var else_body: []const u8 = "";
-    const after_then = std.mem.trimLeft(u8, after_paren[then_end + 1 ..], " \t\r\n");
-    if (std.mem.startsWith(u8, after_then, "else{")) {
+                var else_body: []const u8 = "";
+                const after_then = std.mem.trimLeft(u8, after_paren[then_end + 1 ..], " \t\r\n");
+                if (std.mem.startsWith(u8, after_then, "else{")) {
                     const else_end = findMatching(after_then, 4, '{', '}');
                     else_body = after_then[5..else_end];
                 } else if (std.mem.startsWith(u8, after_then, "else {")) {
@@ -3710,7 +3894,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             const close_paren = findMatching(after_for, 0, '(', ')');
             const args_str = std.mem.trim(u8, after_for[1..close_paren], " \t\r\n");
             const after_paren = std.mem.trimLeft(u8, after_for[close_paren + 1 ..], " \t\r\n");
-            // Detect for-range: for(var : start..end)
+
             const colon_idx = std.mem.indexOfScalar(u8, args_str, ':');
             if (colon_idx != null) {
                 const var_name = std.mem.trim(u8, args_str[0..colon_idx.?], " \t\r\n");
@@ -3725,7 +3909,6 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                     try emitForRangeLoop(p, var_name, start_str, end_str, for_body, current_state);
                 }
             } else {
-                // 2D pixel loop: for(x, y, w, h)
                 var it = std.mem.splitScalar(u8, args_str, ',');
                 _ = std.mem.trim(u8, it.next() orelse "x", " \t\r\n");
                 _ = std.mem.trim(u8, it.next() orelse "y", " \t\r\n");
@@ -3746,7 +3929,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             return;
         }
     }
-    // if (cond) { ... } else { ... } as statement
+
     if (trimmed_body.len >= 2 and std.mem.eql(u8, trimmed_body[0..2], "if")) {
         const after_if = std.mem.trimLeft(u8, trimmed_body[2..], " \t\r\n");
         if (after_if.len > 0 and after_if[0] == '(') {
@@ -3800,7 +3983,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         }
     }
     if (std.mem.startsWith(u8, body, "create_image(") and std.mem.endsWith(u8, body, ")")) {
-        const inner = body["create_image(".len..body.len - 1];
+        const inner = body["create_image(".len .. body.len - 1];
         const first_comma = std.mem.indexOfScalar(u8, inner, ',') orelse return;
         const name = std.mem.trim(u8, inner[0..first_comma], " \t");
         const rest = std.mem.trim(u8, inner[first_comma + 1 ..], " \t");
@@ -3835,7 +4018,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         return;
     }
     if (std.mem.startsWith(u8, body, "print(") and std.mem.endsWith(u8, body, ")")) {
-        const content = std.mem.trim(u8, body["print(".len..body.len - 1], " \t\"");
+        const content = std.mem.trim(u8, body["print(".len .. body.len - 1], " \t\"");
         if (content.len == 0) return;
         const str_off = try addPoolString(p, content);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.mem(Reg.RBP, p.off_hstdout) });
@@ -3850,7 +4033,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         return;
     }
     if (std.mem.startsWith(u8, body, "@handle_release(") and std.mem.endsWith(u8, body, ")")) {
-        const handle_expr = std.mem.trim(u8, body["@handle_release(".len..body.len - 1], " \t");
+        const handle_expr = std.mem.trim(u8, body["@handle_release(".len .. body.len - 1], " \t");
         try emitExprToRAX(p, handle_expr, current_state);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RAX) });
@@ -3865,7 +4048,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         try abi.emitCallCleanup(&p.cbuf.bytes);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try emitXorReg(p, Reg.RDX);
-        const ptr_name = std.mem.trim(u8, body["free(".len..body.len - 1], " \t");
+        const ptr_name = std.mem.trim(u8, body["free(".len .. body.len - 1], " \t");
         if (!try tryLoadVarToReg(p, Reg.R8, ptr_name, current_state)) try emitXorReg(p, Reg.R8);
         try abi.emitCallArgs(&p.cbuf.bytes, &.{});
         try emitIatCall(p, 6);
@@ -3875,7 +4058,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
     if (std.mem.containsAtLeast(u8, body, 1, "+=")) {
         const idx = std.mem.indexOf(u8, body, "+=") orelse return;
         const var_name = std.mem.trim(u8, body[0..idx], " \t");
-        const expr = std.mem.trim(u8, body[idx+2..], " \t");
+        const expr = std.mem.trim(u8, body[idx + 2 ..], " \t");
         const vo = getVarOffset(p, current_state, var_name);
         if (vo != std.math.minInt(i32)) {
             const size = getVarSize(p, current_state, var_name);
@@ -3898,7 +4081,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
     if (std.mem.containsAtLeast(u8, body, 1, "-=")) {
         const idx = std.mem.indexOf(u8, body, "-=") orelse return;
         const var_name = std.mem.trim(u8, body[0..idx], " \t");
-        const expr = std.mem.trim(u8, body[idx+2..], " \t");
+        const expr = std.mem.trim(u8, body[idx + 2 ..], " \t");
         const vo = getVarOffset(p, current_state, var_name);
         if (vo != std.math.minInt(i32)) {
             const size = getVarSize(p, current_state, var_name);
@@ -3918,28 +4101,35 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         }
         return;
     }
-    // call_indirect(fn_ptr, arg1, arg2, ...)
+
     if (std.mem.startsWith(u8, body, "call_indirect(") and std.mem.endsWith(u8, body, ")")) {
-        const inner = body["call_indirect(".len..body.len - 1];
+        const inner = body["call_indirect(".len .. body.len - 1];
         try emitCallIndirect(p, inner, current_state);
         return;
     }
-    // ptr_store(dest, value) — store value into pointer dest
-    if (std.mem.startsWith(u8, trimmed_body, "ptr_store(") and trimmed_body[trimmed_body.len-1] == ')') {
-        const inner = std.mem.trim(u8, trimmed_body["ptr_store(".len..trimmed_body.len-1], " \t");
+
+    if (std.mem.startsWith(u8, trimmed_body, "ptr_store(") and trimmed_body[trimmed_body.len - 1] == ')') {
+        const inner = std.mem.trim(u8, trimmed_body["ptr_store(".len .. trimmed_body.len - 1], " \t");
         var depth: u32 = 0;
         var comma_idx: ?usize = null;
         for (inner, 0..) |c, j| {
             switch (c) {
                 '(' => depth += 1,
-                ')' => { if (depth > 0) depth -= 1; },
-                ',' => { if (depth == 0) { comma_idx = j; break; } },
+                ')' => {
+                    if (depth > 0) depth -= 1;
+                },
+                ',' => {
+                    if (depth == 0) {
+                        comma_idx = j;
+                        break;
+                    }
+                },
                 else => {},
             }
         }
         if (comma_idx) |ci| {
             const dest_expr = std.mem.trim(u8, inner[0..ci], " \t");
-            const value_expr = std.mem.trim(u8, inner[ci+1..], " \t");
+            const value_expr = std.mem.trim(u8, inner[ci + 1 ..], " \t");
             try emitExprToRAX(p, dest_expr, current_state);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
             try emitExprToRAX(p, value_expr, current_state);
@@ -3947,7 +4137,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         }
         return;
     }
-    // obj.Method(arg1, ...) or obj->Method(arg1, ...) — COM vtbl call
+
     {
         const paren_open = std.mem.indexOfScalar(u8, body, '(');
         if (paren_open != null) {
@@ -3964,8 +4154,8 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                     if (paren_close == body.len - 1) {
                         const sep_len: usize = if (arrow != null) 2 else 1;
                         const obj_expr = std.mem.trim(u8, body[0..si], " \t");
-                        const method_name = std.mem.trim(u8, body[si+sep_len..po], " \t");
-                        const args = std.mem.trim(u8, body[po+1..paren_close.?], " \t");
+                        const method_name = std.mem.trim(u8, body[si + sep_len .. po], " \t");
+                        const args = std.mem.trim(u8, body[po + 1 .. paren_close.?], " \t");
                         try emitComCall(p, obj_expr, method_name, args, current_state);
                         return;
                     }
@@ -3974,16 +4164,15 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         }
     }
     if (try tryEmitWin32Call(p, body, current_state)) return;
-    // State name as bare identifier: transition to that state
+
     {
         const name = std.mem.trim(u8, body, " \t\r\n;");
         if (p.state_index_map.get(name)) |state_idx| {
             if (state_idx < p.en_id.len and state_idx < p.dp_id.len) {
-                // Emit exit body and transition actions for current state
                 _ = for (p.state_names.items, 0..) |sn, i| {
                     if (std.mem.eql(u8, sn, current_state)) break i;
                 } else std.math.maxInt(usize);
-                // Set cur_state, decrement migration budget, return to dispatch
+
                 try emitMovRegImm32(p, Reg.RAX, @intCast(state_idx));
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_cur_state), x64.Operand.r(Reg.RAX) });
                 try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RBP, p.off_abudget) });
@@ -3993,7 +4182,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             }
         }
     }
-    // return expr (inside function body)
+
     if (std.mem.startsWith(u8, trimmed_body, "return ")) {
         const expr = std.mem.trimLeft(u8, trimmed_body["return ".len..], " \t\r\n;");
         if (expr.len > 0) {
@@ -4002,7 +4191,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         try emitLongJmp(p, p.fn_epilogue_lbl);
         return;
     }
-    // return -> expr
+
     if (std.mem.startsWith(u8, trimmed_body, "return ")) {
         const after_return = std.mem.trimLeft(u8, trimmed_body["return ".len..], " \t\r\n");
         if (std.mem.startsWith(u8, after_return, "-> ")) {
@@ -4013,7 +4202,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                 return;
             }
             if (std.mem.startsWith(u8, expr, "call_indirect(") and std.mem.endsWith(u8, expr, ")")) {
-                const inner = expr["call_indirect(".len..expr.len - 1];
+                const inner = expr["call_indirect(".len .. expr.len - 1];
                 try emitCallIndirect(p, inner, current_state);
                 try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RBP, p.off_exit_code), x64.Operand.r(Reg.RAX) });
                 p.pending_ret = RetValue{ .int = Reg.RAX };
@@ -4040,7 +4229,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             return;
         }
     }
-    // { block }
+
     if (trimmed_body.len > 0 and trimmed_body[0] == '{') {
         const close = findMatching(trimmed_body, 0, '{', '}');
         const inner = trimmed_body[1..close];
@@ -4055,7 +4244,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         if (std.mem.startsWith(u8, var_name, "var ")) {
             var_name = std.mem.trimLeft(u8, var_name["var ".len..], " \t\r\n");
         }
-        const expr = std.mem.trim(u8, body[eq.?+1..], " \t");
+        const expr = std.mem.trim(u8, body[eq.? + 1 ..], " \t");
 
         if (std.mem.startsWith(u8, expr, "if ") or std.mem.startsWith(u8, expr, "if(")) {
             try emitIfAsExprToRAX(p, expr, current_state);
@@ -4069,12 +4258,12 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
 
         const brk = std.mem.indexOf(u8, var_name, "[");
         if (brk != null and std.mem.indexOf(u8, var_name, ",") != null and std.mem.indexOf(u8, var_name, "]") != null) {
-            const rest = var_name[brk.?+1..];
+            const rest = var_name[brk.? + 1 ..];
             const comma_idx = std.mem.indexOf(u8, rest, ",") orelse return;
             const close_idx = std.mem.indexOf(u8, rest, "]") orelse return;
             const img_name = std.mem.trim(u8, var_name[0..brk.?], " \t");
             const x_expr = std.mem.trim(u8, rest[0..comma_idx], " \t");
-            const y_expr = std.mem.trim(u8, rest[comma_idx+1..close_idx], " \t");
+            const y_expr = std.mem.trim(u8, rest[comma_idx + 1 .. close_idx], " \t");
             const elem_size: u32 = 4;
             const reg = try emitExprToXmm(p, expr, current_state, elem_size);
             try emitImagePixelStoreReg(p, img_name, x_expr, y_expr, current_state, elem_size, reg);
@@ -4082,20 +4271,20 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             freeXmm(p, reg);
             return;
         }
-        // Array index assignment: arr[idx] = expr
+
         const bracket_pos = std.mem.indexOfScalar(u8, var_name, '[');
         if (bracket_pos != null and bracket_pos.? > 0) {
             const close_bracket = std.mem.indexOfScalar(u8, var_name, ']');
             if (close_bracket != null) {
                 const base_name = std.mem.trim(u8, var_name[0..bracket_pos.?], " \t");
-                const index_expr = std.mem.trim(u8, var_name[bracket_pos.?+1..close_bracket.?], " \t");
-                // Compute base address
+                const index_expr = std.mem.trim(u8, var_name[bracket_pos.? + 1 .. close_bracket.?], " \t");
+
                 try emitExprAtomToRAX(p, base_name, current_state);
                 try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
-                // Compute address: base + index*8
+
                 try emitExprToRAX(p, index_expr, current_state);
                 try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RCX), x64.Operand.memIdx(Reg.RBX, Reg.RAX, 3, 0) });
-                // Evaluate RHS and store to [RCX]
+
                 if (try tryEmitWin32Call(p, expr, current_state)) {
                     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RCX, 0), x64.Operand.r(Reg.RAX) });
                     p.pending_ret = RetValue{ .int = Reg.RAX };
@@ -4118,7 +4307,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                 return;
             }
         }
-        // *ptr = expr — dereference pointer and store
+
         if (std.mem.startsWith(u8, var_name, "*")) {
             const ptr_name = std.mem.trim(u8, var_name[1..], " \t");
             try emitExprToRAX(p, ptr_name, current_state);
@@ -4144,10 +4333,10 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             }
             return;
         }
-        // Struct field assignment: var.field = expr
+
         if (std.mem.indexOfScalar(u8, var_name, '.')) |dot| {
             const struct_var = std.mem.trim(u8, var_name[0..dot], " \t");
-            const field_name = std.mem.trim(u8, var_name[dot+1..], " \t");
+            const field_name = std.mem.trim(u8, var_name[dot + 1 ..], " \t");
             const struct_vo = getVarOffset(p, current_state, struct_var);
             if (struct_vo != std.math.minInt(i32)) {
                 const struct_type = getVarTypeName(p, current_state, struct_var);
@@ -4157,12 +4346,12 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                         const field_addr = struct_vo + @as(i32, @intCast(field_off));
                         const field_type = getStructFieldType(p, struct_type, field_name);
                         const field_size = if (isStructType(p, field_type)) getStructFieldSize(p, field_type) else getTypeSize(field_type);
-                        // Evaluate RHS and store to field
+
                         if (try tryEmitWin32Call(p, expr, current_state)) {
                             try emitStoreVarFromReg(p, field_addr, Reg.RAX, field_size, base_reg);
                             p.pending_ret = RetValue{ .int = Reg.RAX };
                         } else if (std.mem.startsWith(u8, expr, "call_indirect(") and std.mem.endsWith(u8, expr, ")")) {
-                            const inner = expr["call_indirect(".len..expr.len - 1];
+                            const inner = expr["call_indirect(".len .. expr.len - 1];
                             try emitCallIndirect(p, inner, current_state);
                             try emitStoreVarFromReg(p, field_addr, Reg.RAX, field_size, base_reg);
                             p.pending_ret = RetValue{ .int = Reg.RAX };
@@ -4190,7 +4379,6 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
         if (vo != std.math.minInt(i32)) {
             const size = getVarSize(p, current_state, var_name);
             if (isFloatVar(p, current_state, var_name)) {
-                // Try win32/math call first (handles sinf/cosf/etc)
                 if (try tryEmitWin32Call(p, expr, current_state)) {
                     try emitStoreVarFromReg(p, vo, Reg.RAX, size, getVarBaseReg(p, current_state, var_name));
                     p.pending_ret = RetValue{ .int = Reg.RAX };
@@ -4204,7 +4392,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                 try emitStoreVarFromReg(p, vo, Reg.RAX, size, getVarBaseReg(p, current_state, var_name));
                 p.pending_ret = RetValue{ .int = Reg.RAX };
             } else if (std.mem.startsWith(u8, expr, "call_indirect(") and std.mem.endsWith(u8, expr, ")")) {
-                const inner = expr["call_indirect(".len..expr.len - 1];
+                const inner = expr["call_indirect(".len .. expr.len - 1];
                 try emitCallIndirect(p, inner, current_state);
                 try emitStoreVarFromReg(p, vo, Reg.RAX, size, getVarBaseReg(p, current_state, var_name));
                 p.pending_ret = RetValue{ .int = Reg.RAX };
@@ -4231,7 +4419,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
             }
             return;
         }
-        // *ptr = value (store to pointer)
+
         if (var_name.len > 0 and var_name[0] == '*') {
             const ptr_var = std.mem.trim(u8, var_name[1..], " \t");
             if (try tryEmitWin32Call(p, expr, current_state)) {
@@ -4247,7 +4435,7 @@ fn emitSingleAction(p: *PendingOutput, body: []const u8, current_state: []const 
                 p.pending_ret = RetValue{ .float = reg };
                 freeXmm(p, reg);
             } else if (std.mem.startsWith(u8, expr, "call_indirect(") and std.mem.endsWith(u8, expr, ")")) {
-                const inner = expr["call_indirect(".len..expr.len - 1];
+                const inner = expr["call_indirect(".len .. expr.len - 1];
                 try emitCallIndirect(p, inner, current_state);
                 if (try tryLoadVarToReg(p, Reg.RCX, ptr_var, current_state)) {
                     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.RCX, 0), x64.Operand.r(Reg.RAX) });
@@ -4285,8 +4473,7 @@ fn isMathFn(name: []const u8) bool {
 }
 
 fn emitMathCall(p: *PendingOutput, name: []const u8, args_str: []const u8, import_idx: usize, current_state: []const u8) !void {
-    // Float-arg calling convention: args in XMM0, XMM1, ..., result in XMM0
-    const simd_size: u32 = if (name[name.len - 1] == 'f') 4 else 8; // sinf=float(4), sin=double(8)
+    const simd_size: u32 = if (name[name.len - 1] == 'f') 4 else 8;
     var xmm_args: [4]i16 = [_]i16{-1} ** 4;
     var num_xmm: usize = 0;
     if (args_str.len > 0) {
@@ -4300,21 +4487,21 @@ fn emitMathCall(p: *PendingOutput, name: []const u8, args_str: []const u8, impor
             num_xmm += 1;
         }
     }
-    // Move args to XMM0, XMM1, etc
+
     if (num_xmm >= 1 and xmm_args[0] != 0) {
         try x64.emit(&p.cbuf.bytes, .SSE_MOVSS_LD, &.{ x64.Operand.xmm(0), x64.Operand.xmm(xmm_args[0]) });
     }
     if (num_xmm >= 2 and xmm_args[1] != 1) {
         try x64.emit(&p.cbuf.bytes, .SSE_MOVSS_LD, &.{ x64.Operand.xmm(1), x64.Operand.xmm(xmm_args[1]) });
     }
-    // Free temp regs
+
     for (0..num_xmm) |i| {
         if (xmm_args[i] >= 0) freeXmm(p, xmm_args[i]);
     }
     try abi.emitCallArgs(&p.cbuf.bytes, &.{});
     try emitIatCall(p, import_idx);
     try abi.emitCallCleanup(&p.cbuf.bytes);
-    // Move result from XMM0 to RAX
+
     try x64.emit(&p.cbuf.bytes, .SSE_MOVD_ST, &.{ x64.Operand.r(Reg.RAX), x64.Operand.xmm(0) });
 }
 
@@ -4357,7 +4544,7 @@ fn findLastSubstrDepth0(input: []const u8, substr: []const u8) ?usize {
         } else if (input[i] == '(') {
             if (depth > 0) depth -= 1;
         } else if (depth == 0 and i + substr.len <= input.len) {
-            if (std.mem.eql(u8, input[i..i + substr.len], substr)) {
+            if (std.mem.eql(u8, input[i .. i + substr.len], substr)) {
                 return i;
             }
         }
@@ -4370,7 +4557,7 @@ fn stripOuterParens(input: []const u8) []const u8 {
     while (s.len >= 2 and s[0] == '(') {
         const close = findMatching(s, 0, '(', ')');
         if (close == s.len - 1) {
-            s = std.mem.trim(u8, s[1..s.len-1], " \t\r\n");
+            s = std.mem.trim(u8, s[1 .. s.len - 1], " \t\r\n");
         } else {
             break;
         }
@@ -4384,7 +4571,7 @@ fn emitCondCheckToLabel(p: *PendingOutput, cond: []const u8, false_lbl: u32, cur
     const or_idx = findLastSubstrDepth0(c, "||");
     if (or_idx != null and or_idx.? > 0) {
         const lhs = std.mem.trim(u8, c[0..or_idx.?], " \t");
-        const rhs = std.mem.trim(u8, c[or_idx.?+2..], " \t");
+        const rhs = std.mem.trim(u8, c[or_idx.? + 2 ..], " \t");
         const check_rhs_lbl = try allocLabelId(p, "or_chk_{d}", .{p.cbuf.label_names.items.len});
         const true_skip_lbl = try allocLabelId(p, "or_skip_{d}", .{p.cbuf.label_names.items.len});
         try emitCondCheckToLabel(p, lhs, check_rhs_lbl, current_state);
@@ -4398,7 +4585,7 @@ fn emitCondCheckToLabel(p: *PendingOutput, cond: []const u8, false_lbl: u32, cur
     const and_idx = findLastSubstrDepth0(c, "&&");
     if (and_idx != null and and_idx.? > 0) {
         const lhs = std.mem.trim(u8, c[0..and_idx.?], " \t");
-        const rhs = std.mem.trim(u8, c[and_idx.?+2..], " \t");
+        const rhs = std.mem.trim(u8, c[and_idx.? + 2 ..], " \t");
         try emitCondCheckToLabel(p, lhs, false_lbl, current_state);
         try emitCondCheckToLabel(p, rhs, false_lbl, current_state);
         return;
@@ -4413,37 +4600,37 @@ fn emitCondCheckToLabel(p: *PendingOutput, cond: []const u8, false_lbl: u32, cur
 
     if (eq_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+2..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JNE_REL32, false_lbl);
     } else if (ne_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+2..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JE_REL32, false_lbl);
     } else if (ge_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+2..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JL_REL32, false_lbl);
     } else if (le_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+2..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JG_REL32, false_lbl);
     } else if (gt_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+1..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 1 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JLE_REL32, false_lbl);
     } else if (lt_idx) |idx| {
         const lhs = std.mem.trim(u8, c[0..idx], " \t");
-        const rhs = std.mem.trim(u8, c[idx+1..], " \t");
+        const rhs = std.mem.trim(u8, c[idx + 1 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try emitCmpR64ImmOrVar(p, rhs, current_state);
         try emitCondLongJmp(p, .JGE_REL32, false_lbl);
@@ -4463,18 +4650,18 @@ fn tryEmitWin32Call(p: *PendingOutput, body: []const u8, current_state: []const 
                 const fn_name = std.mem.trim(u8, body[0..po], " \t");
                 for (IMPORT_FNS, 0..) |import_name, import_idx| {
                     if (std.mem.eql(u8, fn_name, import_name)) {
-                        const args_str = std.mem.trim(u8, body[po+1..pc], " \t");
-                         if (isMathFn(fn_name)) {
+                        const args_str = std.mem.trim(u8, body[po + 1 .. pc], " \t");
+                        if (isMathFn(fn_name)) {
                             try emitMathCall(p, fn_name, args_str, @intCast(import_idx), current_state);
                             return true;
                         }
                         const is_wide = fn_name.len > 0 and fn_name[fn_name.len - 1] == 'W';
-                        const target_regs = [_]i16{ 1, 2, 8, 9 }; // RCX, RDX, R8, R9
-                        // Parse all args into fixed buffers
+                        const target_regs = [_]i16{ 1, 2, 8, 9 };
+
                         var imm_buf: [12]i64 = undefined;
                         var str_buf: [12]u32 = undefined;
                         var var_buf: [12][]const u8 = undefined;
-                        var typ_buf: [12]u8 = undefined; // 0=imm, 1=str, 2=var
+                        var typ_buf: [12]u8 = undefined;
                         var num_total: usize = 0;
                         if (args_str.len > 0) {
                             var arg_list = try splitArgsDepthAware(args_str, p.allocator);
@@ -4486,9 +4673,9 @@ fn tryEmitWin32Call(p: *PendingOutput, body: []const u8, current_state: []const 
                                 if (arg[0] == '"' and arg[arg.len - 1] == '"') {
                                     typ_buf[num_total] = 1;
                                     str_buf[num_total] = if (is_wide)
-                                        try addPoolWString(p, arg[1..arg.len - 1])
+                                        try addPoolWString(p, arg[1 .. arg.len - 1])
                                     else
-                                        try addPoolString(p, arg[1..arg.len - 1]);
+                                        try addPoolString(p, arg[1 .. arg.len - 1]);
                                 } else {
                                     const n = parseNumber(arg);
                                     if (n != 0 or (arg.len > 0 and (std.ascii.isDigit(arg[0]) or arg[0] == '-' or arg[0] == '+'))) {
@@ -4502,12 +4689,12 @@ fn tryEmitWin32Call(p: *PendingOutput, body: []const u8, current_state: []const 
                                 num_total += 1;
                             }
                         }
-                        // Register args (first 4)
+
                         for (0..@min(num_total, 4)) |i| {
                             switch (typ_buf[i]) {
                                 0 => try emitLoadImm(p, target_regs[i], imm_buf[i]),
                                 1 => {
-                                    std.debug.print("  emitStrArg i={d} is_wide={} str_idx={d}\n", .{i, is_wide, str_buf[i]});
+                                    std.debug.print("  emitStrArg i={d} is_wide={} str_idx={d}\n", .{ i, is_wide, str_buf[i] });
                                     if (is_wide) try emitRipLeaWide(p, target_regs[i], str_buf[i]) else try emitRipLea(p, target_regs[i], str_buf[i]);
                                 },
                                 2 => {
@@ -4520,7 +4707,7 @@ fn tryEmitWin32Call(p: *PendingOutput, body: []const u8, current_state: []const 
                             }
                         }
                         try abi.emitCallArgs(&p.cbuf.bytes, &.{});
-                        // Stack args (beyond 4) at [RSP + 0x20 + (i-4)*8]
+
                         if (num_total > 4) {
                             for (4..num_total) |i| {
                                 const stack_off: i32 = 0x20 + @as(i32, @intCast(i - 4)) * 8;
@@ -4564,9 +4751,15 @@ fn getVarOffset(p: *PendingOutput, state_name: []const u8, var_name: []const u8)
         if (std.mem.eql(u8, var_name, "x")) return p.off_for_loop_x;
         if (std.mem.eql(u8, var_name, "y")) return p.off_for_loop_y;
     }
-    for (p.ctx_vars.items, 0..) |cv, i| { if (std.mem.eql(u8, cv.name, var_name)) return p.off_ctx_var_start - @as(i32, @intCast(i)) * 8; }
+    for (p.ctx_vars.items, 0..) |cv, i| {
+        if (std.mem.eql(u8, cv.name, var_name)) return p.off_ctx_var_start - @as(i32, @intCast(i)) * 8;
+    }
     if (p.entry_vars.get(var_name)) |off| return off;
-    if (p.state_vars.get(state_name)) |sv_list| { for (sv_list.items) |sv| { if (std.mem.eql(u8, sv.name, var_name)) return @as(i32, @intCast(sv.layout_offset)); } }
+    if (p.state_vars.get(state_name)) |sv_list| {
+        for (sv_list.items) |sv| {
+            if (std.mem.eql(u8, sv.name, var_name)) return @as(i32, @intCast(sv.layout_offset));
+        }
+    }
     return std.math.minInt(i32);
 }
 
@@ -4577,9 +4770,15 @@ fn isStateVar(p: *PendingOutput, state_name: []const u8, var_name: []const u8) b
     if (p.in_for_loop) {
         if (std.mem.eql(u8, var_name, "x") or std.mem.eql(u8, var_name, "y")) return false;
     }
-    for (p.ctx_vars.items) |cv| { if (std.mem.eql(u8, cv.name, var_name)) return false; }
+    for (p.ctx_vars.items) |cv| {
+        if (std.mem.eql(u8, cv.name, var_name)) return false;
+    }
     if (p.entry_vars.contains(var_name)) return false;
-    if (p.state_vars.get(state_name)) |sv_list| { for (sv_list.items) |sv| { if (std.mem.eql(u8, sv.name, var_name)) return true; } }
+    if (p.state_vars.get(state_name)) |sv_list| {
+        for (sv_list.items) |sv| {
+            if (std.mem.eql(u8, sv.name, var_name)) return true;
+        }
+    }
     return false;
 }
 
@@ -4596,9 +4795,15 @@ fn getVarSize(p: *PendingOutput, state_name: []const u8, var_name: []const u8) u
         if (std.mem.eql(u8, var_name, "x")) return 4;
         if (std.mem.eql(u8, var_name, "y")) return 4;
     }
-    for (p.ctx_vars.items) |cv| { if (std.mem.eql(u8, cv.name, var_name)) return 8; }
+    for (p.ctx_vars.items) |cv| {
+        if (std.mem.eql(u8, cv.name, var_name)) return 8;
+    }
     if (p.entry_vars.contains(var_name)) return 8;
-    if (p.state_vars.get(state_name)) |sv_list| { for (sv_list.items) |sv| { if (std.mem.eql(u8, sv.name, var_name)) return sv.size; } }
+    if (p.state_vars.get(state_name)) |sv_list| {
+        for (sv_list.items) |sv| {
+            if (std.mem.eql(u8, sv.name, var_name)) return sv.size;
+        }
+    }
     return 8;
 }
 
@@ -4609,7 +4814,7 @@ fn emitLoadVarToReg(p: *PendingOutput, reg: i16, offset: i32, size: u32, base_re
         4 => try x64.emit(&p.cbuf.bytes, .MOV_R32_MEM, &.{ x64.Operand.r(reg), x64.Operand.mem(base_reg, offset) }),
         else => try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(reg), x64.Operand.mem(base_reg, offset) }),
     }
-    // Trace read of state field
+
     if (p.trace_mode == .reads or p.trace_mode == .full) {
         if (base_reg == p.state_base_reg) {
             try emitTraceRead(p, @as(u8, @intCast(size)), offset, reg);
@@ -4624,7 +4829,7 @@ fn emitStoreVarFromReg(p: *PendingOutput, offset: i32, reg: i16, size: u32, base
         4 => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R32, &.{ x64.Operand.mem(base_reg, offset), x64.Operand.r(reg) }),
         else => try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(base_reg, offset), x64.Operand.r(reg) }),
     }
-    // Trace write of state field
+
     if (p.trace_mode == .writes or p.trace_mode == .full) {
         if (base_reg == p.state_base_reg) {
             try emitTraceWrite(p, @as(u8, @intCast(size)), offset, reg);
@@ -4640,10 +4845,9 @@ fn emitLoadXmmToReg(p: *PendingOutput, xmm: i16, offset: i32, size: u32, base_re
         16 => try x64.emit(&p.cbuf.bytes, .SSE_MOVUPS_LD, &.{ x64.Operand.xmm(xmm), mem }),
         else => try x64.emit(&p.cbuf.bytes, .SSE_MOVUPS_LD, &.{ x64.Operand.xmm(xmm), mem }),
     }
-    // Trace read of SIMD state field
+
     if (p.trace_mode == .reads or p.trace_mode == .full) {
         if (base_reg == p.state_base_reg) {
-            // Move XMM value to GPR for tracing
             const tmp_reg = Reg.RCX;
             if (size <= 4) {
                 try x64.emit(&p.cbuf.bytes, .SSE_MOVD_ST, &.{ x64.Operand.r(tmp_reg), x64.Operand.xmm(xmm) });
@@ -4657,10 +4861,9 @@ fn emitLoadXmmToReg(p: *PendingOutput, xmm: i16, offset: i32, size: u32, base_re
 
 fn emitStoreXmmFromReg(p: *PendingOutput, offset: i32, xmm: i16, size: u32, base_reg: i16) !void {
     const mem = x64.Operand.mem(base_reg, offset);
-    // For trace, capture value before store (XMM still holds it)
+
     const should_trace = (p.trace_mode == .writes or p.trace_mode == .full) and base_reg == p.state_base_reg;
     if (should_trace) {
-        // Move XMM value to GPR for tracing before the store
         const tmp_reg = Reg.RCX;
         if (size <= 4) {
             try x64.emit(&p.cbuf.bytes, .SSE_MOVD_ST, &.{ x64.Operand.r(tmp_reg), x64.Operand.xmm(xmm) });
@@ -4679,42 +4882,37 @@ fn emitStoreXmmFromReg(p: *PendingOutput, offset: i32, xmm: i16, size: u32, base
     }
 }
 
-// --- Trace Event Instrumentation ---
-// TraceEvent layout (16 bytes):
-//   [0] u8  opcode  (0=read, 1=write)
-//   [1] u8  size    (access size: 1/2/4/8)
-//   [2] u16 reserved
-//   [4] u32 field_offset (state field layout_offset)
-//   [8] u64 value (raw bits)
-//
-// R15 = address of trace_buf_ptr global slot (loaded in export prologue)
-// [R15] = current write position in trace buffer (advances with each event)
-
 fn emitTraceEvent(p: *PendingOutput, opcode: u8, size: u8, field_offset: i32, value_reg: i16) !void {
-    // Use R11 as buffer temp (R11 is volatile, unused by callers like emitImagePixelStoreReg)
-    // mov r11, [r15]         ; r11 = current buffer write position
     try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.R11), x64.Operand.mem(Reg.R15, 0) });
-    // mov byte [r11], opcode
-    try p.cbuf.bytes.append(0x41); try p.cbuf.bytes.append(0xC6); try p.cbuf.bytes.append(0x03); try p.cbuf.bytes.append(opcode);
-    // mov byte [r11+1], size
-    try p.cbuf.bytes.append(0x41); try p.cbuf.bytes.append(0xC6); try p.cbuf.bytes.append(0x43); try p.cbuf.bytes.append(0x01); try p.cbuf.bytes.append(size);
-    // mov dword [r11+4], field_offset
-    try p.cbuf.bytes.append(0x41); try p.cbuf.bytes.append(0xC7); // MOV r/m32, imm32 with REX.B
-    try p.cbuf.bytes.append(0x43); // ModRM: mod=01, reg=000, r/m=011(R11), disp8
-    try p.cbuf.bytes.append(0x04); // disp8 = 4
+
+    try p.cbuf.bytes.append(0x41);
+    try p.cbuf.bytes.append(0xC6);
+    try p.cbuf.bytes.append(0x03);
+    try p.cbuf.bytes.append(opcode);
+
+    try p.cbuf.bytes.append(0x41);
+    try p.cbuf.bytes.append(0xC6);
+    try p.cbuf.bytes.append(0x43);
+    try p.cbuf.bytes.append(0x01);
+    try p.cbuf.bytes.append(size);
+
+    try p.cbuf.bytes.append(0x41);
+    try p.cbuf.bytes.append(0xC7);
+    try p.cbuf.bytes.append(0x43);
+    try p.cbuf.bytes.append(0x04);
     const off_bytes: [4]u8 = @bitCast(@as(i32, @intCast(field_offset)));
     try p.cbuf.bytes.appendSlice(&off_bytes);
-    // mov [r11+8], value_reg  (64-bit store)
-    const rex_b: u8 = 0x01; // REX.B for R11 r/m
-    const rex_r: u8 = if (value_reg >= 8) 0x04 else 0; // REX.R for ModRM.reg (source in 0x89 encoding)
+
+    const rex_b: u8 = 0x01;
+    const rex_r: u8 = if (value_reg >= 8) 0x04 else 0;
     try p.cbuf.bytes.append(0x48 | rex_b | rex_r);
-    try p.cbuf.bytes.append(0x89); // MOV r/m64, r64
-    // ModRM: mod=01 (disp8), reg=value_reg&7, r/m=011(R11), disp8=8
+    try p.cbuf.bytes.append(0x89);
+
     try p.cbuf.bytes.append(0x43 | (@as(u8, @intCast(value_reg & 7)) << 3));
-    try p.cbuf.bytes.append(0x08); // disp8 = 8
-    // add r11, 16
+    try p.cbuf.bytes.append(0x08);
+
     try x64.emit(&p.cbuf.bytes, .ADD_R64_IMM32, &.{ x64.Operand.r(Reg.R11), x64.Operand.immU32(16) });
-    // mov [r15], r11          ; store back advanced position
+
     try x64.emit(&p.cbuf.bytes, .MOV_MEM_R64, &.{ x64.Operand.mem(Reg.R15, 0), x64.Operand.r(Reg.R11) });
 }
 
@@ -4726,35 +4924,33 @@ fn emitTraceWrite(p: *PendingOutput, size: u8, field_offset: i32, value_reg: i16
     try emitTraceEvent(p, 1, size, field_offset, value_reg);
 }
 
-// Load R15 with address of trace_buf_ptr global slot (called in export prologue)
 fn emitTraceBufPtrLoad(p: *PendingOutput) !void {
     const label_id = try allocLabelId(p, "trace_buf_ptr", .{});
-    // LEA R15, [RIP + trace_buf_ptr]
-    const rex: u8 = 0x48 | 0x04; // REX.W + REX.R (R15 in ModRM.reg)
+
+    const rex: u8 = 0x48 | 0x04;
     try p.cbuf.bytes.append(rex);
-    try p.cbuf.bytes.append(0x8D); // LEA
-    try p.cbuf.bytes.append(0x3D); // ModRM: mod=00, reg=111(R15), r/m=101(RIP-rel)
+    try p.cbuf.bytes.append(0x8D);
+    try p.cbuf.bytes.append(0x3D);
     try p.cbuf.fixups.append(.{ .offset = @intCast(p.cbuf.bytes.items.len), .disp_size = 4, .label_id = label_id });
     try p.cbuf.bytes.appendNTimes(0, 4);
 }
 
 fn emitRipRelativeLea(p: *PendingOutput, reg: i16, label_id: u32) !void {
-    const rex: u8 = 0x48 | (if (reg >= 8) @as(u8, 0x04) else 0); // REX.W + REX.R for extended reg
+    const rex: u8 = 0x48 | (if (reg >= 8) @as(u8, 0x04) else 0);
     try p.cbuf.bytes.append(rex);
-    try p.cbuf.bytes.append(0x8D); // LEA
-    // ModRM: mod=00, reg=reg&7, r/m=101 (RIP-relative)
+    try p.cbuf.bytes.append(0x8D);
+
     try p.cbuf.bytes.append(0x05 | (@as(u8, @intCast(reg & 7)) << 3));
     try p.cbuf.fixups.append(.{ .offset = @intCast(p.cbuf.bytes.items.len), .disp_size = 4, .label_id = label_id });
     try p.cbuf.bytes.appendNTimes(0, 4);
 }
 
-// --- Expose trace buffer slot address to runner ---
 fn emitBpcGetTraceBufSlot(p: *PendingOutput) !void {
     const name = "bpc_get_trace_buf_slot";
     try setLabel(p, try allocLabelId(p, "exp_{s}", .{name}));
     try p.symbols.add(name, sym.SymbolKind.exp, @intCast(p.cbuf.bytes.items.len));
     try abi.emitFullPrologue(&p.cbuf.bytes);
-    // LEA RAX, [RIP + trace_buf_ptr]
+
     const label_id = try allocLabelId(p, "trace_buf_ptr", .{});
     try emitRipRelativeLea(p, Reg.RAX, label_id);
     try abi.emitFullEpilogue(&p.cbuf.bytes);
@@ -4803,15 +4999,23 @@ fn emitIfAsExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const
 
 fn emitExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const u8) anyerror!void {
     const e = std.mem.trim(u8, expr, " \t");
-    if (e.len == 0) { try emitXorReg(p, Reg.RAX); return; }
-    if (std.mem.eql(u8, e, "true")) { try emitLoadImm(p, Reg.RAX, 1); return; }
-    if (std.mem.eql(u8, e, "false")) { try emitXorReg(p, Reg.RAX); return; }
+    if (e.len == 0) {
+        try emitXorReg(p, Reg.RAX);
+        return;
+    }
+    if (std.mem.eql(u8, e, "true")) {
+        try emitLoadImm(p, Reg.RAX, 1);
+        return;
+    }
+    if (std.mem.eql(u8, e, "false")) {
+        try emitXorReg(p, Reg.RAX);
+        return;
+    }
 
-    // || (lowest precedence among operators)
     const or_idx_e = findLastSubstrDepth0(e, "||");
     if (or_idx_e != null and or_idx_e.? > 0) {
         const lhs = std.mem.trim(u8, e[0..or_idx_e.?], " \t");
-        const rhs = std.mem.trim(u8, e[or_idx_e.?+2..], " \t");
+        const rhs = std.mem.trim(u8, e[or_idx_e.? + 2 ..], " \t");
         const end_lbl = try allocLabelId(p, "or_end_{d}", .{p.cbuf.label_names.items.len});
         const true_lbl = try allocLabelId(p, "or_true_{d}", .{p.cbuf.label_names.items.len});
         try emitExprToRAX(p, lhs, current_state);
@@ -4828,11 +5032,10 @@ fn emitExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const u8)
         return;
     }
 
-    // &&
     const and_idx_e = findLastSubstrDepth0(e, "&&");
     if (and_idx_e != null and and_idx_e.? > 0) {
         const lhs = std.mem.trim(u8, e[0..and_idx_e.?], " \t");
-        const rhs = std.mem.trim(u8, e[and_idx_e.?+2..], " \t");
+        const rhs = std.mem.trim(u8, e[and_idx_e.? + 2 ..], " \t");
         const end_lbl = try allocLabelId(p, "and_end_{d}", .{p.cbuf.label_names.items.len});
         const false_lbl = try allocLabelId(p, "and_false_{d}", .{p.cbuf.label_names.items.len});
         try emitExprToRAX(p, lhs, current_state);
@@ -4849,73 +5052,66 @@ fn emitExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const u8)
         return;
     }
 
-    // << (shift left, higher precedence than | &)
     const shl_idx_e = findLastSubstrDepth0(e, "<<");
     if (shl_idx_e != null and shl_idx_e.? > 0) {
         const lhs = std.mem.trim(u8, e[0..shl_idx_e.?], " \t");
-        const rhs = std.mem.trim(u8, e[shl_idx_e.?+2..], " \t");
+        const rhs = std.mem.trim(u8, e[shl_idx_e.? + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
-        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
         try emitExprToRAX(p, rhs, current_state);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT_CL, &.{ x64.Operand.r(Reg.RAX) });
-        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .SHIFT_LEFT_CL, &.{x64.Operand.r(Reg.RAX)});
+        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
         return;
     }
 
-    // >> (shift right, higher precedence than | &)
     const shr_idx_e = findLastSubstrDepth0(e, ">>");
     if (shr_idx_e != null and shr_idx_e.? > 0) {
         const lhs = std.mem.trim(u8, e[0..shr_idx_e.?], " \t");
-        const rhs = std.mem.trim(u8, e[shr_idx_e.?+2..], " \t");
+        const rhs = std.mem.trim(u8, e[shr_idx_e.? + 2 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
-        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
         try emitExprToRAX(p, rhs, current_state);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .SAR_R64_CL, &.{ x64.Operand.r(Reg.RAX) });
-        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .SAR_R64_CL, &.{x64.Operand.r(Reg.RAX)});
+        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
         return;
     }
 
-    // | (bitwise OR, between <<>> and comparisons)
     const bitor_idx = findLastSubstrDepth0(e, "|");
     if (bitor_idx != null and bitor_idx.? > 0) {
-        // Make sure it's not || (already checked above)
         if (bitor_idx.? + 1 >= e.len or e[bitor_idx.? + 1] != '|') {
             const lhs = std.mem.trim(u8, e[0..bitor_idx.?], " \t");
-            const rhs = std.mem.trim(u8, e[bitor_idx.?+1..], " \t");
+            const rhs = std.mem.trim(u8, e[bitor_idx.? + 1 ..], " \t");
             try emitExprToRAX(p, lhs, current_state);
-            try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+            try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
             try emitExprToRAX(p, rhs, current_state);
             try x64.emit(&p.cbuf.bytes, .OR_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-            try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+            try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
             return;
         }
     }
 
-    // & (bitwise AND, between | and comparisons)
     const bitand_idx = findLastSubstrDepth0(e, "&");
     if (bitand_idx != null and bitand_idx.? > 0) {
-        // Make sure it's not && (already checked above)
         if (bitand_idx.? + 1 >= e.len or e[bitand_idx.? + 1] != '&') {
             const lhs = std.mem.trim(u8, e[0..bitand_idx.?], " \t");
-            const rhs = std.mem.trim(u8, e[bitand_idx.?+1..], " \t");
+            const rhs = std.mem.trim(u8, e[bitand_idx.? + 1 ..], " \t");
             try emitExprToRAX(p, lhs, current_state);
-            try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+            try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
             try emitExprToRAX(p, rhs, current_state);
             try x64.emit(&p.cbuf.bytes, .AND_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-            try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+            try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
             return;
         }
     }
 
-    // Comparisons as values (higher precedence than &&/||/|/&, lower than arithmetic)
     {
         var cmp_pos: ?usize = null;
         var cmp_len: usize = 0;
@@ -4925,35 +5121,56 @@ fn emitExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const u8)
         const cle_idx = findLastSubstrDepth0(e, "<=");
         const cgt_idx = findLastSubstrDepth0(e, ">");
         const clt_idx = findLastSubstrDepth0(e, "<");
-        if (ceq_idx) |p0| { if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 2; } }
-        if (cne_idx) |p0| { if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 2; } }
-        if (cge_idx) |p0| { if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 2; } }
-        if (cle_idx) |p0| { if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 2; } }
+        if (ceq_idx) |p0| {
+            if (cmp_pos == null or p0 > cmp_pos.?) {
+                cmp_pos = p0;
+                cmp_len = 2;
+            }
+        }
+        if (cne_idx) |p0| {
+            if (cmp_pos == null or p0 > cmp_pos.?) {
+                cmp_pos = p0;
+                cmp_len = 2;
+            }
+        }
+        if (cge_idx) |p0| {
+            if (cmp_pos == null or p0 > cmp_pos.?) {
+                cmp_pos = p0;
+                cmp_len = 2;
+            }
+        }
+        if (cle_idx) |p0| {
+            if (cmp_pos == null or p0 > cmp_pos.?) {
+                cmp_pos = p0;
+                cmp_len = 2;
+            }
+        }
         if (cgt_idx) |p0| {
             if (cge_idx == null or p0 != cge_idx.?) {
-                if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 1; }
+                if (cmp_pos == null or p0 > cmp_pos.?) {
+                    cmp_pos = p0;
+                    cmp_len = 1;
+                }
             }
         }
         if (clt_idx) |p0| {
             if (cle_idx == null or p0 != cle_idx.?) {
-                if (cmp_pos == null or p0 > cmp_pos.?) { cmp_pos = p0; cmp_len = 1; }
+                if (cmp_pos == null or p0 > cmp_pos.?) {
+                    cmp_pos = p0;
+                    cmp_len = 1;
+                }
             }
         }
         if (cmp_pos) |idx| {
             if (idx > 0) {
                 const lhs = std.mem.trim(u8, e[0..idx], " \t");
-                const rhs = std.mem.trim(u8, e[idx+cmp_len..], " \t");
+                const rhs = std.mem.trim(u8, e[idx + cmp_len ..], " \t");
                 const true_lbl = try allocLabelId(p, "cmp_true_{d}", .{p.cbuf.label_names.items.len});
                 const end_lbl = try allocLabelId(p, "cmp_end_{d}", .{p.cbuf.label_names.items.len});
-                const op = e[idx..idx+cmp_len];
+                const op = e[idx .. idx + cmp_len];
                 try emitExprToRAX(p, lhs, current_state);
                 try emitCmpR64ImmOrVar(p, rhs, current_state);
-                const jcc: x64.OpCode = if (std.mem.eql(u8, op, "==")) .JE_REL32
-                else if (std.mem.eql(u8, op, "!=")) .JNE_REL32
-                else if (std.mem.eql(u8, op, ">=")) .JGE_REL32
-                else if (std.mem.eql(u8, op, "<=")) .JLE_REL32
-                else if (std.mem.eql(u8, op, ">")) .JG_REL32
-                else .JL_REL32;
+                const jcc: x64.OpCode = if (std.mem.eql(u8, op, "==")) .JE_REL32 else if (std.mem.eql(u8, op, "!=")) .JNE_REL32 else if (std.mem.eql(u8, op, ">=")) .JGE_REL32 else if (std.mem.eql(u8, op, "<=")) .JLE_REL32 else if (std.mem.eql(u8, op, ">")) .JG_REL32 else .JL_REL32;
                 try emitCondLongJmp(p, jcc, true_lbl);
                 try emitXorReg(p, Reg.RAX);
                 try emitLongJmp(p, end_lbl);
@@ -4970,64 +5187,63 @@ fn emitExprToRAX(p: *PendingOutput, expr: []const u8, current_state: []const u8)
     const minus_idx = lastIndexOfScalarDepth0(u8, e, '-');
     if (div_idx != null and div_idx.? > 0) {
         const lhs = std.mem.trim(u8, e[0..div_idx.?], " \t");
-        const rhs = std.mem.trim(u8, e[div_idx.?+1..], " \t");
+        const rhs = std.mem.trim(u8, e[div_idx.? + 1 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
         try x64.emit(&p.cbuf.bytes, .CQO, &.{});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RDX) });
-        if (try tryLoadVarToReg(p, Reg.R8, rhs, current_state)) {
-        } else {
+        if (try tryLoadVarToReg(p, Reg.R8, rhs, current_state)) {} else {
             const rn = parseNumber(rhs);
             try emitLoadImm(p, Reg.R8, rn);
         }
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RCX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RDX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .IDIV_R64, &.{ x64.Operand.r(Reg.R8) });
+        try x64.emit(&p.cbuf.bytes, .IDIV_R64, &.{x64.Operand.r(Reg.R8)});
         return;
     }
     if (plus_idx != null and plus_idx.? > 0) {
         const lhs = std.mem.trim(u8, e[0..plus_idx.?], " \t");
-        const rhs = std.mem.trim(u8, e[plus_idx.?+1..], " \t");
+        const rhs = std.mem.trim(u8, e[plus_idx.? + 1 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
-        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
         try emitExprToRAX(p, rhs, current_state);
         try x64.emit(&p.cbuf.bytes, .ADD_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
         return;
     }
     if (minus_idx != null and minus_idx.? > 0) {
         const lhs = std.mem.trim(u8, e[0..minus_idx.?], " \t");
-        const rhs = std.mem.trim(u8, e[minus_idx.?+1..], " \t");
+        const rhs = std.mem.trim(u8, e[minus_idx.? + 1 ..], " \t");
         try emitExprToRAX(p, rhs, current_state);
-        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
         try emitExprToRAX(p, lhs, current_state);
         try x64.emit(&p.cbuf.bytes, .SUB_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
         return;
     }
-    // Multiplication (must come before function-call detection to handle n * fact(n-1))
+
     const mul_idx = lastIndexOfScalarDepth0(u8, e, '*');
     if (mul_idx != null and mul_idx.? > 0) {
         const lhs = std.mem.trim(u8, e[0..mul_idx.?], " \t");
-        const rhs = std.mem.trim(u8, e[mul_idx.?+1..], " \t");
+        const rhs = std.mem.trim(u8, e[mul_idx.? + 1 ..], " \t");
         try emitExprToRAX(p, lhs, current_state);
-        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .PUSH_R64, &.{x64.Operand.r(Reg.RBX)});
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
         try emitExprToRAX(p, rhs, current_state);
         try x64.emit(&p.cbuf.bytes, .IMUL_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RBX) });
-        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{ x64.Operand.r(Reg.RBX) });
+        try x64.emit(&p.cbuf.bytes, .POP_R64, &.{x64.Operand.r(Reg.RBX)});
         return;
     }
-    // User-defined function call: name(args)
+
     if (std.mem.indexOfScalar(u8, e, '(')) |paren| {
         if (paren > 0) {
             const fn_name = std.mem.trim(u8, e[0..paren], " \t");
             const found = p.func_defs.get(fn_name);
             if (found) |_| {
                 const close_paren = std.mem.lastIndexOfScalar(u8, e, ')') orelse return;
-                const args_str = std.mem.trim(u8, e[paren+1..close_paren], " \t");
+                const args_str = std.mem.trim(u8, e[paren + 1 .. close_paren], " \t");
                 const win64_args = [_]i16{ 1, 2, 8, 9 };
                 var num_args: usize = 0;
                 if (args_str.len > 0) {
@@ -5074,9 +5290,12 @@ fn emitExprToRAXSub(p: *PendingOutput, expr: []const u8, current_state: []const 
 
 fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const u8) anyerror!void {
     const a = std.mem.trim(u8, atom, " \t");
-    if (a.len == 0) { try emitXorReg(p, Reg.RAX); return; }
+    if (a.len == 0) {
+        try emitXorReg(p, Reg.RAX);
+        return;
+    }
     if (std.mem.startsWith(u8, a, "@handle_alloc(") and std.mem.endsWith(u8, a, ")")) {
-        const size_expr = std.mem.trim(u8, a["@handle_alloc(".len..a.len-1], " \t");
+        const size_expr = std.mem.trim(u8, a["@handle_alloc(".len .. a.len - 1], " \t");
         try emitExprToRAX(p, size_expr, current_state);
         try emitPushR64(p, Reg.RAX);
         try emitIntrinsicCall(p, .arena_l1_alloc);
@@ -5086,7 +5305,7 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
         return;
     }
     if (std.mem.startsWith(u8, a, "@handle_access(") and std.mem.endsWith(u8, a, ")")) {
-        const handle_expr = std.mem.trim(u8, a["@handle_access(".len..a.len-1], " \t");
+        const handle_expr = std.mem.trim(u8, a["@handle_access(".len .. a.len - 1], " \t");
         try emitExprToRAX(p, handle_expr, current_state);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RCX), x64.Operand.r(Reg.RAX) });
         try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.R10), x64.Operand.r(Reg.RAX) });
@@ -5096,19 +5315,19 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
         return;
     }
     if (std.mem.startsWith(u8, a, "@entry_addr(") and std.mem.endsWith(u8, a, ")")) {
-        var entry_name = std.mem.trim(u8, a["@entry_addr(".len..a.len-1], " \t");
-        if (entry_name.len >= 2 and entry_name[0] == '"' and entry_name[entry_name.len-1] == '"') {
-            entry_name = entry_name[1..entry_name.len-1];
+        var entry_name = std.mem.trim(u8, a["@entry_addr(".len .. a.len - 1], " \t");
+        if (entry_name.len >= 2 and entry_name[0] == '"' and entry_name[entry_name.len - 1] == '"') {
+            entry_name = entry_name[1 .. entry_name.len - 1];
         }
         const label_id = try allocLabelId(p, "exp_{s}", .{entry_name});
         try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(255, 0) });
         const disp_off = p.cbuf.bytes.items.len - 4;
-        std.debug.print("@entry_addr: entry_name={s} label_id={} disp_off={}\n", .{entry_name, label_id, disp_off});
+        std.debug.print("@entry_addr: entry_name={s} label_id={} disp_off={}\n", .{ entry_name, label_id, disp_off });
         try p.cbuf.fixups.append(.{ .offset = disp_off, .disp_size = 4, .label_id = label_id });
         return;
     }
     if (std.mem.startsWith(u8, a, "malloc(") and std.mem.endsWith(u8, a, ")")) {
-        const size_expr = std.mem.trim(u8, a["malloc(".len..a.len-1], " \t");
+        const size_expr = std.mem.trim(u8, a["malloc(".len .. a.len - 1], " \t");
         const sz_val = parseNumber(size_expr);
         try abi.emitCallArgs(&p.cbuf.bytes, &.{});
         try emitIatCall(p, 4);
@@ -5122,13 +5341,13 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
         return;
     }
     if (std.mem.startsWith(u8, a, "ptr_load(") and std.mem.endsWith(u8, a, ")")) {
-        const inner = std.mem.trim(u8, a["ptr_load(".len..a.len-1], " \t");
+        const inner = std.mem.trim(u8, a["ptr_load(".len .. a.len - 1], " \t");
         try emitExprToRAX(p, inner, current_state);
         try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RAX, 0) });
         return;
     }
     if (std.mem.startsWith(u8, a, "addr(") and std.mem.endsWith(u8, a, ")")) {
-        const var_name = std.mem.trim(u8, a["addr(".len..a.len-1], " \t");
+        const var_name = std.mem.trim(u8, a["addr(".len .. a.len - 1], " \t");
         const vo = getVarOffset(p, current_state, var_name);
         if (vo != std.math.minInt(i32)) {
             const base_reg = getVarBaseReg(p, current_state, var_name);
@@ -5155,13 +5374,13 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
         try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RAX, 0) });
         return;
     }
-    // reinterpret_cast<T>(expr) → strip cast, eval inner expr
+
     if (std.mem.startsWith(u8, a, "reinterpret_cast<")) {
         const gt = std.mem.indexOfScalar(u8, a, '>') orelse {
             try emitXorReg(p, Reg.RAX);
             return;
         };
-        const after_gt = std.mem.trimLeft(u8, a[gt+1..], " \t");
+        const after_gt = std.mem.trimLeft(u8, a[gt + 1 ..], " \t");
         if (after_gt.len > 0 and after_gt[0] == '(') {
             const close_paren = std.mem.lastIndexOfScalar(u8, after_gt, ')') orelse {
                 try emitXorReg(p, Reg.RAX);
@@ -5172,7 +5391,7 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
             return;
         }
     }
-    // Array index: base[index]
+
     if (std.mem.indexOfScalar(u8, a, '[')) |bracket| {
         if (bracket > 0) {
             const close_bracket = std.mem.indexOfScalar(u8, a, ']') orelse {
@@ -5180,29 +5399,29 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
                 return;
             };
             const base_name = std.mem.trim(u8, a[0..bracket], " \t");
-            const index_expr = std.mem.trim(u8, a[bracket+1..close_bracket], " \t");
-            // Compute base address
+            const index_expr = std.mem.trim(u8, a[bracket + 1 .. close_bracket], " \t");
+
             try emitExprAtomToRAX(p, base_name, current_state);
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
-            // Compute address: base + index*8
+
             try emitExprToRAX(p, index_expr, current_state);
             try x64.emit(&p.cbuf.bytes, .LEA_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.memIdx(Reg.RBX, Reg.RAX, 3, 0) });
-            // Load from computed address
+
             try x64.emit(&p.cbuf.bytes, .MOV_R64_MEM, &.{ x64.Operand.r(Reg.RAX), x64.Operand.mem(Reg.RAX, 0) });
             return;
         }
     }
-    // Enum variant access: EnumName.Variant
+
     if (std.mem.indexOfScalar(u8, a, '.')) |_| {
         if (p.enum_defs.get(a)) |val| {
             try emitLoadImm(p, Reg.RAX, val);
             return;
         }
     }
-    // Struct field access: var.fieldname
+
     if (std.mem.indexOfScalar(u8, a, '.')) |dot| {
         const struct_var = a[0..dot];
-        const field_name = a[dot+1..];
+        const field_name = a[dot + 1 ..];
         const struct_vo = getVarOffset(p, current_state, struct_var);
         if (struct_vo != std.math.minInt(i32)) {
             const struct_type = getVarTypeName(p, current_state, struct_var);
@@ -5223,7 +5442,6 @@ fn emitExprAtomToRAX(p: *PendingOutput, atom: []const u8, current_state: []const
         if (n != 0 or (a.len > 0 and (std.ascii.isDigit(a[0]) or a[0] == '-'))) {
             try emitLoadImm(p, Reg.RAX, n);
         } else {
-            // Try import table (Win32 API function as expression)
             var found_import = false;
             for (IMPORT_FNS, 0..) |import_name, import_idx| {
                 if (std.mem.eql(u8, a, import_name)) {
@@ -5256,7 +5474,7 @@ fn isFloatVar(p: *PendingOutput, state: []const u8, name: []const u8) bool {
 
 fn isFloatExpr(p: *PendingOutput, state: []const u8, expr: []const u8) bool {
     for (expr, 0..) |c, i| {
-        if (c == '.' and i > 0 and i < expr.len - 1 and std.ascii.isDigit(expr[i-1]) and std.ascii.isDigit(expr[i+1])) {
+        if (c == '.' and i > 0 and i < expr.len - 1 and std.ascii.isDigit(expr[i - 1]) and std.ascii.isDigit(expr[i + 1])) {
             return true;
         }
     }
@@ -5274,8 +5492,14 @@ fn isFloatExpr(p: *PendingOutput, state: []const u8, expr: []const u8) bool {
 }
 
 fn getVarTypeName(p: *PendingOutput, state_name: []const u8, var_name: []const u8) []const u8 {
-    for (p.ctx_vars.items) |cv| { if (std.mem.eql(u8, cv.name, var_name)) return cv.type_name; }
-    if (p.state_vars.get(state_name)) |sv_list| { for (sv_list.items) |sv| { if (std.mem.eql(u8, sv.name, var_name)) return sv.type_name; } }
+    for (p.ctx_vars.items) |cv| {
+        if (std.mem.eql(u8, cv.name, var_name)) return cv.type_name;
+    }
+    if (p.state_vars.get(state_name)) |sv_list| {
+        for (sv_list.items) |sv| {
+            if (std.mem.eql(u8, sv.name, var_name)) return sv.type_name;
+        }
+    }
     if (p.entry_var_types.get(var_name)) |tn| return tn;
     return "int64";
 }
@@ -5412,7 +5636,7 @@ fn parseAtom(p: *PendingOutput, src: []const u8, pos: *usize) anyerror!usize {
                 const t = try parseAddSub(p, src, pos);
                 skipSpaces(src, pos);
                 if (pos.* < src.len and src[pos.*] == ')') pos.* += 1;
-                // a + t * (b - a)
+
                 const b_minus_a = try pushExpr(p, .{ .Sub = .{ .lhs = b, .rhs = a } });
                 const t_times = try pushExpr(p, .{ .Mul = .{ .lhs = t, .rhs = b_minus_a } });
                 return pushExpr(p, .{ .Add = .{ .lhs = a, .rhs = t_times } });
@@ -5427,7 +5651,7 @@ fn parseAtom(p: *PendingOutput, src: []const u8, pos: *usize) anyerror!usize {
                 const c = try parseAddSub(p, src, pos);
                 skipSpaces(src, pos);
                 if (pos.* < src.len and src[pos.*] == ')') pos.* += 1;
-                // max(min(a,b), min(max(a,b), c))
+
                 const min_ab = try pushExpr(p, .{ .Min = .{ .lhs = a, .rhs = b } });
                 const max_ab = try pushExpr(p, .{ .Max = .{ .lhs = a, .rhs = b } });
                 const min_maxab_c = try pushExpr(p, .{ .Min = .{ .lhs = max_ab, .rhs = c } });
@@ -5441,17 +5665,15 @@ fn parseAtom(p: *PendingOutput, src: []const u8, pos: *usize) anyerror!usize {
                 if (std.mem.eql(u8, name, "sqrt")) return pushExpr(p, .{ .Sqrt = a });
                 if (std.mem.eql(u8, name, "rsqrt")) return pushExpr(p, .{ .Rsqrt = a });
                 if (std.mem.eql(u8, name, "abs")) {
-                    // abs(x) -> max(x, 0.0 - x)
                     const zero = try pushExpr(p, .{ .Const = 0 });
                     const neg = try pushExpr(p, .{ .Sub = .{ .lhs = zero, .rhs = a } });
                     return try pushExpr(p, .{ .Max = .{ .lhs = a, .rhs = neg } });
                 }
                 if (std.mem.eql(u8, name, "frac")) {
-                    // frac(x) -> x - floor(x)
                     const floored = try pushExpr(p, .{ .Floor = a });
                     return try pushExpr(p, .{ .Sub = .{ .lhs = a, .rhs = floored } });
                 }
-                // saturate(x) -> min(1.0, max(0.0, x))
+
                 const zero = try pushExpr(p, .{ .Const = 0 });
                 const one = try pushExpr(p, .{ .Const = 1.0 });
                 const maxed = try pushExpr(p, .{ .Max = .{ .lhs = zero, .rhs = a } });
@@ -5716,7 +5938,7 @@ fn emitValueImpl(p: *PendingOutput, value_id: usize, state: []const u8, simd_siz
         },
         .Floor => |inner| {
             const inner_reg = try emitValue(p, inner, state, simd_size);
-            const mode: u32 = 1; // 1 = round down (floor)
+            const mode: u32 = 1;
             try x64.emit(&p.cbuf.bytes, .SSE_ROUNDSS, &.{ x64.Operand.xmm(inner_reg), x64.Operand.xmm(inner_reg), x64.Operand.immU32(mode) });
             consumeValue(p, inner);
             return inner_reg;
@@ -5964,7 +6186,7 @@ fn emitIntToRax(p: *PendingOutput, expr_idx: usize, state: []const u8) !void {
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RBX), x64.Operand.r(Reg.RAX) });
             try x64.emit(&p.cbuf.bytes, .MOV_R64_R64, &.{ x64.Operand.r(Reg.RAX), x64.Operand.r(Reg.RCX) });
             try x64.emit(&p.cbuf.bytes, .CQO, &.{});
-            try x64.emit(&p.cbuf.bytes, .IDIV_R64, &.{ x64.Operand.r(Reg.RBX) });
+            try x64.emit(&p.cbuf.bytes, .IDIV_R64, &.{x64.Operand.r(Reg.RBX)});
         },
         else => try emitLoadImm(p, Reg.RAX, 0),
     }
@@ -6062,12 +6284,3 @@ fn emitSseArith(p: *PendingOutput, dest: i16, src: i16, packed_op: x64.OpCode, s
     const op = if (simd_size == 4) scalar_op else packed_op;
     try x64.emit(&p.cbuf.bytes, op, &.{ x64.Operand.xmm(dest), x64.Operand.xmm(src) });
 }
-
-
-
-
-
-
-
-
-

@@ -20,7 +20,6 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
     try w.writeAll("#include <cstddef>\n");
     try w.writeAll("#include <cstdio>\n\n");
 
-    // Built-in B+ intrinsics as C++ macros/functions
     try w.writeAll("// B+ (Plan/Metal) builtins\n");
     try w.writeAll("static float saturate(float x) { return x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x); }\n");
     try w.writeAll("static int32_t saturate_i32(int32_t x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }\n");
@@ -37,7 +36,6 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
     try w.writeAll("static float abs(float a) { return a < 0.0f ? -a : a; }\n");
     try w.writeAll("static int32_t abs(int32_t a) { return a < 0 ? -a : a; }\n\n");
 
-    // Enums
     for (program.metal.enums.items) |e| {
         try w.print("enum class {s} : uint32_t {{\n", .{e.name});
         for (e.members.items, 0..) |m, i| {
@@ -48,7 +46,6 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
         try w.writeAll("};\n\n");
     }
 
-    // Structs
     {
         var it = program.metal.struct_defs.iterator();
         while (it.next()) |entry| {
@@ -60,13 +57,11 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
         }
     }
 
-    // Forwards (dllimport)
     for (program.metal.forwarders.items) |fwd| {
         try w.print("extern \"C\" __declspec(dllimport) void {s}();\n", .{fwd.export_name});
     }
     if (program.metal.forwarders.items.len > 0) try w.writeAll("\n");
 
-    // ExternCppFn declarations
     for (program.metal.extern_cpp_fns.items) |ext| {
         try w.print("extern \"C\" {s} {s}(", .{ mapType(ext.return_type orelse "void"), ext.name });
         for (ext.parameters.items, 0..) |p, i| {
@@ -83,7 +78,6 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
     }
     if (program.metal.extern_cpp_fns.items.len > 0) try w.writeAll("\n");
 
-    // Metal (global state variables)
     if (program.metal.context) |ctx| {
         if (ctx.variables.items.len > 0) {
             try w.writeAll("// Context\n");
@@ -98,7 +92,6 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
         }
     }
 
-    // State variables as globals (for entries to access)
     for (program.plan.states.items) |*state| {
         for (state.variables.items) |v| {
             try w.print("static {s} {s}_{s} = {{}};\n", .{ mapType(v.type_name), state.name, v.name });
@@ -110,12 +103,10 @@ pub fn generate(allocator: std.mem.Allocator, program: ast.ProgramNode) !CppOutp
     }
     if (program.plan.states.items.len > 0 and program.plan.states.items[0].variables.items.len > 0) try w.writeAll("\n");
 
-    // Entries (functions)
     for (program.metal.entries.items) |*entry| {
         try emitEntryFunction(w, entry, &allocator, &program);
     }
 
-    // States → struct with methods
     for (program.plan.states.items) |*state| {
         try emitStateClass(w, state, &allocator, &program);
     }
@@ -154,7 +145,6 @@ fn emitStateClass(w: anytype, state: *const ast.StateDefNode, allocator: *const 
     _ = program;
     try w.print("struct {s} {{\n", .{state.name});
 
-    // Variables
     for (state.variables.items) |v| {
         try w.print("    {s} {s}", .{ mapType(v.type_name), v.name });
         if (v.default_value) |dv| {
@@ -163,14 +153,12 @@ fn emitStateClass(w: anytype, state: *const ast.StateDefNode, allocator: *const 
         try w.writeAll(";\n");
     }
 
-    // Enter body
     if (state.enter_body) |body| {
         try w.writeAll("\n    void enter() {\n");
         try transpileBodyString(w, body, allocator);
         try w.writeAll("    }\n");
     }
 
-    // Exit body
     if (state.exit_body) |body| {
         try w.writeAll("\n    void exit() {\n");
         try transpileBodyString(w, body, allocator);
@@ -181,7 +169,6 @@ fn emitStateClass(w: anytype, state: *const ast.StateDefNode, allocator: *const 
 }
 
 fn transpileBodyLines(w: anytype, lines_param: []const []const u8, ctx: *Ctx) !void {
-    // Pre-merge: combine if ... { body } + next-line else { body } into single line
     const merged = blk: {
         var ml = std.ArrayList([]const u8).init(ctx.allocator);
         var mi: usize = 0;
@@ -211,15 +198,20 @@ fn transpileBodyLines(w: anytype, lines_param: []const []const u8, ctx: *Ctx) !v
         if (line.len == 0) continue;
         if (std.mem.eql(u8, line, "{") or std.mem.eql(u8, line, "}")) continue;
 
-        // Skip annotations/comments that start with @
         if (std.mem.startsWith(u8, line, "@")) continue;
 
         if (std.mem.startsWith(u8, line, "for(") or std.mem.startsWith(u8, line, "for (")) {
             const body_lines = try extractBlockLines(ctx.allocator, lines, i + 1);
             defer ctx.allocator.free(body_lines);
 
-            const paren_start = std.mem.indexOfScalar(u8, line, '(') orelse { i += body_lines.len; continue; };
-            const paren_end_rel = std.mem.indexOfScalar(u8, line[paren_start..], ')') orelse { i += body_lines.len; continue; };
+            const paren_start = std.mem.indexOfScalar(u8, line, '(') orelse {
+                i += body_lines.len;
+                continue;
+            };
+            const paren_end_rel = std.mem.indexOfScalar(u8, line[paren_start..], ')') orelse {
+                i += body_lines.len;
+                continue;
+            };
             const parens = std.mem.trim(u8, line[paren_start + 1 .. paren_start + paren_end_rel], " \t");
 
             if (std.mem.indexOfScalar(u8, parens, ';') != null) {
@@ -235,7 +227,6 @@ fn transpileBodyLines(w: anytype, lines_param: []const []const u8, ctx: *Ctx) !v
                 try transpileBodyLines(w, body_lines, ctx);
                 try w.writeAll("    }\n");
             } else if (std.mem.indexOfScalar(u8, parens, '=') != null) {
-                // for_ch = 0, 4 style — range-based loop
                 var pit = std.mem.splitScalar(u8, parens, ',');
                 const var_name = std.mem.trim(u8, pit.next() orelse "", " \t");
                 const start_val = std.mem.trim(u8, pit.next() orelse "0", " \t");
@@ -301,8 +292,14 @@ fn transpileBodyLines(w: anytype, lines_param: []const []const u8, ctx: *Ctx) !v
                     try w.writeAll("    }");
                     const after_if = std.mem.trim(u8, line[body_end + 1 ..], " \t");
                     if (std.mem.startsWith(u8, after_if, "else")) {
-                        const else_brace = std.mem.indexOfScalar(u8, after_if, '{') orelse { try w.writeAll("\n"); continue; };
-                        const else_end = findMatchingBraceOnLine(after_if, else_brace) orelse { try w.writeAll("\n"); continue; };
+                        const else_brace = std.mem.indexOfScalar(u8, after_if, '{') orelse {
+                            try w.writeAll("\n");
+                            continue;
+                        };
+                        const else_end = findMatchingBraceOnLine(after_if, else_brace) orelse {
+                            try w.writeAll("\n");
+                            continue;
+                        };
                         const else_body = std.mem.trim(u8, after_if[else_brace + 1 .. else_end], " \t");
                         try w.writeAll(" else {\n");
                         if (else_body.len > 0) {
@@ -362,14 +359,12 @@ fn transpileBodyString(w: anytype, body: []const u8, allocator: *const std.mem.A
 fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
     const s = std.mem.trimRight(u8, stmt, " \t;\r\n");
 
-    // return expr  →  return expr;
     if (std.mem.startsWith(u8, s, "return ")) {
         const expr = std.mem.trim(u8, s["return ".len..], " \t");
         return tryConcat(&.{ "return ", transpileExpr(expr) });
     }
     if (std.mem.eql(u8, s, "return")) return "return";
 
-    // result = <expr> in a function with return type → return <expr>;
     if (std.mem.startsWith(u8, s, "result ")) {
         if (ctx.return_type != null and !ctx.declared_locals.contains("result")) {
             if (std.mem.indexOfScalar(u8, s, '=')) |eq| {
@@ -378,7 +373,6 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
         }
     }
 
-    // var name: type = expr  →  type name = expr
     if (std.mem.startsWith(u8, s, "var ")) {
         const decl = std.mem.trim(u8, s["var ".len..], " \t");
         if (std.mem.indexOfScalar(u8, decl, ':')) |colon| {
@@ -386,20 +380,25 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
             const after_colon = std.mem.trim(u8, decl[colon + 1 ..], " \t");
             ctx.declared_locals.put(name, {}) catch {};
 
-            // Check if type has array suffix: float[12]
             const bracket_pos = std.mem.indexOfScalar(u8, after_colon, '[');
             const base_type_end = bracket_pos orelse after_colon.len;
             const array_suffix = if (bracket_pos) |bp| std.mem.trim(u8, after_colon[bp..], " \t") else "";
 
-            // Find = not inside brackets
             var actual_eq: ?usize = null;
             var depth: i32 = 0;
             var j: usize = 0;
             while (j < after_colon.len) : (j += 1) {
                 const c = after_colon[j];
-                if (c == '[') { depth += 1; }
-                if (c == ']') { depth -= 1; }
-                if (c == '=' and depth == 0) { actual_eq = j; break; }
+                if (c == '[') {
+                    depth += 1;
+                }
+                if (c == ']') {
+                    depth -= 1;
+                }
+                if (c == '=' and depth == 0) {
+                    actual_eq = j;
+                    break;
+                }
             }
 
             if (actual_eq) |eq| {
@@ -427,12 +426,10 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
         return s;
     }
 
-    // print("...")  →  printf("...")
     if (std.mem.startsWith(u8, s, "print(")) {
         return tryConcat(&.{ "printf(", s["print(".len..] });
     }
 
-    // *ptr + offset = value  →  ptr[offset] = value
     if (s.len > 0 and s[0] == '*') {
         const eq_pos = std.mem.indexOfScalar(u8, s, '=') orelse return s;
         const lhs = std.mem.trim(u8, s[1..eq_pos], " \t");
@@ -441,7 +438,6 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
         return tryConcat(&.{ idx[0], "[", idx[1], "] = ", transpileExpr(rhs) });
     }
 
-    // variable = *ptr + offset  →  variable = ptr[offset]
     if (std.mem.indexOf(u8, s, "= *")) |eq_pos| {
         const lhs = std.mem.trim(u8, s[0..eq_pos], " \t");
         const rhs = std.mem.trim(u8, s[eq_pos + 1 ..], " \t");
@@ -465,7 +461,6 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
         return s;
     }
 
-    // Track variable definitions: lhs = <expr> without * on either side
     if (std.mem.indexOfScalar(u8, s, '=')) |eq_pos| {
         if (eq_pos > 0 and s[eq_pos - 1] != '*' and s[eq_pos + 1] != '*') {
             const lhs = std.mem.trim(u8, s[0..eq_pos], " \t");
@@ -476,7 +471,6 @@ fn transpileStmt(stmt: []const u8, ctx: *Ctx) []const u8 {
         }
     }
 
-    // Map B+ (Plan/Metal) intrinsics to C++
     if (std.mem.startsWith(u8, s, "saturate(")) {
         return tryConcat(&.{ "saturate(", s["saturate(".len..] });
     }
@@ -498,14 +492,13 @@ fn transpileExpr(expr: []const u8) []const u8 {
 }
 
 fn extractPtrIndex(ptr_expr: []const u8) ?[2][]const u8 {
-    // Pattern: base + offset
     const trimmed = std.mem.trim(u8, ptr_expr, " \t");
     if (std.mem.indexOf(u8, trimmed, " + ")) |plus| {
         const base = std.mem.trim(u8, trimmed[0..plus], " \t");
         const idx = std.mem.trim(u8, trimmed[plus + 3 ..], " \t");
         return .{ base, idx };
     }
-    // Plain variable with no + offset — not an indexed access
+
     return null;
 }
 
@@ -575,7 +568,10 @@ fn matchingParen(s: []const u8, open_pos: usize) ?usize {
     while (i < s.len) : (i += 1) {
         switch (s[i]) {
             '(' => depth += 1,
-            ')' => { depth -= 1; if (depth == 0) return i; },
+            ')' => {
+                depth -= 1;
+                if (depth == 0) return i;
+            },
             else => {},
         }
     }
@@ -588,7 +584,10 @@ fn findMatchingBraceOnLine(line: []const u8, open_pos: usize) ?usize {
     while (i < line.len) : (i += 1) {
         switch (line[i]) {
             '{' => depth += 1,
-            '}' => { depth -= 1; if (depth == 0) return i; },
+            '}' => {
+                depth -= 1;
+                if (depth == 0) return i;
+            },
             else => {},
         }
     }
