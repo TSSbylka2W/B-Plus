@@ -82,6 +82,20 @@ for i in 0..3 {
 }
 ```
 
+## match
+
+```b+
+match value {
+    0 => { print_i64(100) }
+    1 => { print_i64(200) }
+    _ => { print_i64(0) }
+}
+```
+
+`match` is lowered to an `if`/`else if` chain. Integer patterns, enum
+variants, and the `_`/`else` branch are supported. Arms may contain `return`,
+assignments, and other statements. `match` is a statement, not an expression.
+
 ## Limitations
 
 | Feature | Status |
@@ -91,7 +105,7 @@ for i in 0..3 {
 | `for init; cond; update` | ✅ |
 | `for x in a..b` | ✅ |
 | `break` / `continue` | ✅ |
-| `match` | ⛔ |
+| `match` (statement) | ✅ |
 
 ## See also
 

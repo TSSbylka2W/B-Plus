@@ -1,10 +1,13 @@
 # Structs and enums
 
-> Status: ⛔ WIP. Declarations parse, but field access and enum variants in
-> expressions are not lowered yet. Do not use them in working programs:
-> the result may be wrong without an error.
+> Status: ⚠️ partially implemented. Struct fields with `i64` elements, enum
+> variants as integer constants, and `match` work end to end. Struct
+> literals, nested fields, and structs with non-`i64` fields are not
+> supported.
 
 ## Structs
+
+Declaration:
 
 ```b+
 struct Point {
@@ -13,22 +16,21 @@ struct Point {
 }
 ```
 
-Single line:
+Usage:
 
 ```b+
-struct Point { x: i64, y: i64 }
+fn main() {
+    var p: Point
+    p.x = 10
+    p.y = 20
+    print_i64(p.x + p.y)
+}
 ```
 
-Planned usage:
+A struct lives on the stack as a set of 8-byte slots; field `k` is at offset
+`k * 8`. A declaration without an initializer is zero-filled.
 
-```b+
-var p: Point
-p.x = 10
-p.y = 20
-print_i64(p.x)
-```
-
-Struct literal:
+Struct literals are not supported yet:
 
 ```b+
 var p = Point { x: 10, y: 20 }
@@ -44,8 +46,31 @@ enum Color {
 }
 ```
 
-Variants are intended to be named constants. In the current version, using
-`Red` in an expression produces `undefined variable`.
+Variants are integer constants: `Red` = 0, `Yellow` = 1, `Green` = 2.
+
+```b+
+fn main() {
+    var c: Color = Color.Green
+    if c == Color.Green {
+        print_i64(1)
+    }
+}
+```
+
+## Match
+
+```b+
+fn score(c: Color) -> i64 {
+    match c {
+        Color.Red => { return 10 }
+        Color.Green => { return 20 }
+        _ => { return 0 }
+    }
+}
+```
+
+`match` is lowered to an `if`/`else if` chain over a temporary variable.
+Integer patterns, enum variants, and `_`/`else` are supported.
 
 ## Current state
 
@@ -53,43 +78,27 @@ Variants are intended to be named constants. In the current version, using
 |---------|--------|
 | parse `struct` | ✅ |
 | parse `enum` | ✅ |
-| field access `p.x` | ⛔ |
+| field access `p.x` (fields `i64`) | ✅ |
+| field write `p.x = v` | ✅ |
 | struct literal | ⛔ |
-| enum variant in an expression | ⛔ |
+| nested structs and fields | ⛔ |
+| enum variants as constants | ✅ |
+| `match` over integers and enums | ✅ |
+| `match` as an expression | ⛔ |
 
-## Workaround
+## Limitations
 
-Use separate variables instead of a struct:
-
-```b+
-fn main() {
-    var px: i64 = 10
-    var py: i64 = 20
-    print_i64(px + py)
-}
-```
-
-Use integer constants instead of an enum:
-
-```b+
-fn main() {
-    var color: i64 = 1
-    if color == 1 {
-        print("green\n")
-    }
-}
-```
-
-## Implementation plan
-
-1. lower field access and struct literals;
-2. stack layout and passing structs by value;
-3. enum variants as integer constants;
-4. `match` over enums;
-5. E2E examples.
+- struct fields are assumed to be 8 bytes; `i32`, `u8`, `f64` and other
+  field types are not accounted for;
+- structs cannot be passed to functions or returned from functions;
+- `match` supports no string patterns and no ranges;
+- `match` is not checked for exhaustiveness: if no pattern matches and there
+  is no `_`, execution simply continues.
 
 ## See also
 
 - [Types](types.md)
 - [Arrays and slices](collections.md)
-- [Roadmap](../ROADMAP.md)
+- [Control flow](control-flow.md)
+- [Roadmap](../../ROADMAP.md)
+- Example: `examples/types_lite.b+`
