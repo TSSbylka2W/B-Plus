@@ -38,10 +38,6 @@ fn makeI64Ty(engine: *TypeEngine) thir.TypeId {
     return engine.builtin(.i64_type);
 }
 
-// ═══════════════════════════════════════════════════
-// Test 1: Empty function
-// ═══════════════════════════════════════════════════
-
 test "THIR->BIR: empty function" {
     const allocator = testing.allocator;
     var engine = TypeEngine.init(allocator);
@@ -76,10 +72,6 @@ test "THIR->BIR: empty function" {
     const func = bir_mod.getFunctionMut(0);
     try testing.expectEqual(@as(usize, 1), func.blocks.items.len);
 }
-
-// ═══════════════════════════════════════════════════
-// Test 2: Return literal
-// ═══════════════════════════════════════════════════
 
 test "THIR->BIR: return literal" {
     const allocator = testing.allocator;
@@ -128,10 +120,6 @@ test "THIR->BIR: return literal" {
     const last = entry.instrs.items[entry.instrs.items.len - 1];
     try testing.expectEqual(bir.Op.ret, last.op);
 }
-
-// ═══════════════════════════════════════════════════
-// Test 3: Binary expression (a + b)
-// ═══════════════════════════════════════════════════
 
 test "THIR->BIR: binary add" {
     const allocator = testing.allocator;
@@ -188,10 +176,6 @@ test "THIR->BIR: binary add" {
     const last = entry.instrs.items[entry.instrs.items.len - 1];
     try testing.expectEqual(bir.Op.ret, last.op);
 }
-
-// ═══════════════════════════════════════════════════
-// Test 4: Let binding with store
-// ═══════════════════════════════════════════════════
 
 test "THIR->BIR: let binding creates store" {
     const allocator = testing.allocator;
@@ -252,10 +236,6 @@ test "THIR->BIR: let binding creates store" {
     try testing.expect(has_const42);
 }
 
-// ═══════════════════════════════════════════════════
-// Test 5: If statement creates multiple blocks
-// ═══════════════════════════════════════════════════
-
 test "THIR->BIR: if creates cond_br" {
     const allocator = testing.allocator;
     var engine = TypeEngine.init(allocator);
@@ -309,10 +289,6 @@ test "THIR->BIR: if creates cond_br" {
     }
     try testing.expect(has_cond_br);
 }
-
-// ═══════════════════════════════════════════════════
-// Test 6: Parameter function
-// ═══════════════════════════════════════════════════
 
 test "THIR->BIR: function with parameters" {
     const allocator = testing.allocator;
@@ -372,10 +348,6 @@ test "THIR->BIR: function with parameters" {
     try testing.expect(has_add);
 }
 
-// ═══════════════════════════════════════════════════
-// Test 7: While loop
-// ═══════════════════════════════════════════════════
-
 test "THIR->BIR: while loop creates blocks" {
     const allocator = testing.allocator;
     var engine = TypeEngine.init(allocator);
@@ -424,10 +396,6 @@ test "THIR->BIR: while loop creates blocks" {
     try testing.expect(func.blocks.items.len >= 3);
 }
 
-// ═══════════════════════════════════════════════════
-// Test 8: Phi insertion at merge block
-// ═══════════════════════════════════════════════════
-
 test "THIR->BIR: phi inserted at merge block" {
     const allocator = testing.allocator;
     var engine = TypeEngine.init(allocator);
@@ -439,7 +407,6 @@ test "THIR->BIR: phi inserted at merge block" {
 
     const i32_ty = makeI32Ty(&engine);
 
-    // Values: 0=cond(true), 1=literal 10, 2=literal 20, 3=x (stack)
     const values = [_]ValueDef{
         .{ .ty = i32_ty, .storage = .local_reg, .expr = ExprId.new(0) },
         .{ .ty = i32_ty, .storage = .local_reg, .expr = ExprId.new(1) },

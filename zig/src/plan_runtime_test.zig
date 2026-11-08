@@ -13,10 +13,6 @@ const PlanFunctionTable = plan_rt.PlanFunctionTable;
 const LifecycleHooks = plan_rt.LifecycleHooks;
 const PlanContext = plan_rt.PlanContext;
 
-// ──────────────────────────────────────────────
-//  Shared counters for lifecycle hook tests
-// ──────────────────────────────────────────────
-
 var enter_count: u32 = 0;
 var exit_count: u32 = 0;
 var last_entered: PlanStateId = PlanStateId.new(0);
@@ -33,11 +29,6 @@ fn testOnExit(ctx: *PlanContext, state: PlanStateId) void {
     exit_count += 1;
     last_exited = state;
 }
-
-// ──────────────────────────────────────────────
-//  Traffic Light graph builder
-// ──────────────────────────────────────────────
-//  GREEN(0) --timer--> YELLOW(1) --timer--> RED(2) --timer--> GREEN(0)
 
 const TL_GREEN = 0;
 const TL_YELLOW = 1;
@@ -156,10 +147,6 @@ fn makeMachine(metadata: *PlanMetadata) plan_rt.PlanMachine {
 
 const timer = PlanEventId.new(TL_TIMER);
 
-// ──────────────────────────────────────────────
-//  TEST 1: Full cycle GREEN→YELLOW→RED→GREEN
-// ──────────────────────────────────────────────
-
 test "E2E: traffic light full cycle" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLight(allocator);
@@ -188,10 +175,6 @@ test "E2E: traffic light full cycle" {
     try std.testing.expect(m.dispatch_count == 3);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 2: Multiple cycles
-// ──────────────────────────────────────────────
-
 test "E2E: traffic light 10 cycles" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLight(allocator);
@@ -212,10 +195,6 @@ test "E2E: traffic light 10 cycles" {
     try std.testing.expect(m.dispatch_count == 30);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 3: Unknown event → no_transition
-// ──────────────────────────────────────────────
-
 test "E2E: unknown event returns no_transition" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLight(allocator);
@@ -227,10 +206,6 @@ test "E2E: unknown event returns no_transition" {
     try std.testing.expect(r == .no_transition);
     try std.testing.expect(m.current_state.index == TL_GREEN);
 }
-
-// ──────────────────────────────────────────────
-//  TEST 4: Lifecycle hooks fire correctly
-// ──────────────────────────────────────────────
 
 test "E2E: lifecycle hooks fire on transition" {
     const allocator = std.testing.allocator;
@@ -264,10 +239,6 @@ test "E2E: lifecycle hooks fire on transition" {
     try std.testing.expect(last_entered.index == TL_RED);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 5: Pause / unpause
-// ──────────────────────────────────────────────
-
 test "E2E: pause blocks, unpause restores" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLight(allocator);
@@ -283,10 +254,6 @@ test "E2E: pause blocks, unpause restores" {
     try std.testing.expect(m.current_state.index == TL_YELLOW);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 6: Restart
-// ──────────────────────────────────────────────
-
 test "E2E: restart resets to initial" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLight(allocator);
@@ -301,10 +268,6 @@ test "E2E: restart resets to initial" {
     try std.testing.expect(m.current_state.index == TL_GREEN);
     try std.testing.expect(m.dispatch_count == 0);
 }
-
-// ──────────────────────────────────────────────
-//  TEST 7: Guard rejection
-// ──────────────────────────────────────────────
 
 fn buildTrafficLightGuarded(allocator: std.mem.Allocator) !PlanMetadata {
     var metadata = try buildTrafficLight(allocator);
@@ -360,10 +323,6 @@ test "E2E: guard rejects transition" {
     try std.testing.expect(m.current_state.index == TL_GREEN);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 8: Guard accepts transition
-// ──────────────────────────────────────────────
-
 test "E2E: guard accepts transition" {
     const allocator = std.testing.allocator;
     var metadata = try buildTrafficLightGuarded(allocator);
@@ -395,10 +354,6 @@ test "E2E: guard accepts transition" {
     try std.testing.expect(m.current_state.index == TL_YELLOW);
 }
 
-// ──────────────────────────────────────────────
-//  TEST 9: Hot reload migrate (same state names)
-// ──────────────────────────────────────────────
-
 test "E2E: hot reload preserves current state" {
     const allocator = std.testing.allocator;
     var old_meta = try buildTrafficLight(allocator);
@@ -421,10 +376,6 @@ test "E2E: hot reload preserves current state" {
     try std.testing.expect(ok);
     try std.testing.expect(m.current_state.index == TL_YELLOW);
 }
-
-// ──────────────────────────────────────────────
-//  TEST 10: HandleTable lifecycle
-// ──────────────────────────────────────────────
 
 test "E2E: handle table allocate/lookup/release" {
     const allocator = std.testing.allocator;
