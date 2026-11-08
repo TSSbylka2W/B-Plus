@@ -4,3 +4,4 @@ hello|examples/hello.b+|tests/e2e/expected/hello.txt
 fib|examples/fib.b+|tests/e2e/expected/fib.txt
 fizzbuzz|examples/fizzbuzz.b+|tests/e2e/expected/fizzbuzz.txt
 lock|examples/plan/lock.b+|tests/e2e/expected/lock.txt
+counter|examples/plan/counter.b+|tests/e2e/expected/counter.txt
