@@ -11,7 +11,28 @@
 | [../AGENTS/README.md](../AGENTS/README.md) | ИИ-агенты | точка входа, порядок чтения, запреты |
 | [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | что сделано, что сломано, что дальше |
 | [ROADMAP.md](ROADMAP.md) | все | вехи P0–P5 и definition of done |
-| [LANGUAGE.md](LANGUAGE.md) | все | краткая спека языка |
+| [language/README.md](language/README.md) | все | справочник языка по темам |
+| [LANGUAGE.md](LANGUAGE.md) | все | краткая спека и границы языка |
+
+## Справочник языка
+
+Большие разделы README разбиты на небольшие документы:
+
+| Тема | Документ | Статус |
+|------|----------|--------|
+| Состояния и события PLAN | [language/plan.md](language/plan.md) | ✅ |
+| Переменные | [language/variables.md](language/variables.md) | 🟡 |
+| Типы | [language/types.md](language/types.md) | ✅ |
+| Операторы | [language/operators.md](language/operators.md) | ✅ |
+| Управляющие конструкции | [language/control-flow.md](language/control-flow.md) | ✅ |
+| Функции | [language/functions.md](language/functions.md) | ✅ |
+| Массивы и срезы | [language/collections.md](language/collections.md) | ⛔ |
+| Структуры и enum | [language/structs-enums.md](language/structs-enums.md) | ⛔ |
+| Комментарии | [language/comments.md](language/comments.md) | ✅ |
+| Диагностика | [language/diagnostics.md](language/diagnostics.md) | ✅ |
+| METAL | [language/metal.md](language/metal.md) | ✅ |
+
+Английские версии: [language/en/README.md](language/en/README.md).
 
 ## Устройство компилятора
 
@@ -46,7 +67,7 @@
 
 | Где | Что |
 |-----|-----|
-| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `plan/lock`, `plan/counter`, `plan/guard`, `plan/body` |
+| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `plan/lock`, `plan/counter`, `plan/guard`, `plan/body` |
 | [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` |
 
 ## Правило поддержки

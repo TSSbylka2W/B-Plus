@@ -1,0 +1,8 @@
+fn main() {
+    var total: i64 = 0
+    for i in 0..4 {
+        total += i
+    }
+    print_i64(total)
+    print("a\tb\n")
+}
