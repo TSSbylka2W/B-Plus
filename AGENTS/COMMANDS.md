@@ -328,11 +328,17 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux
 - A: `vibecodersru/B-Plus` (id `88630394`)
 - B: `bylka2W/b-plus` (id `84733338`)
 
+**Правило: один push — сразу в оба проекта.** Не отправляй в A или B по
+отдельности. `push.ps1` без аргументов синхронизирует `prod/p0-build`,
+затем `main` в обоих проектах и проверяет совпадение деревьев. Если
+`main` синхронизировать не нужно, передай `-SkipMain`.
+
 Токен хранится только в `.gitlab/token` (файл в `.gitignore`).
 Переменная окружения `GITLAB_TOKEN` имеет приоритет.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File push.ps1
+powershell -ExecutionPolicy Bypass -File push.ps1 -Branch prod/p0-build -SkipMain
 powershell -ExecutionPolicy Bypass -File push.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File tools\sync.ps1 -Task status
 powershell -ExecutionPolicy Bypass -File tools\sync.ps1 -Task verify
