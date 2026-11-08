@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const mir = @import("../../mir/mir.zig");
 const regalloc = @import("../../regalloc/regalloc.zig");
 const enc = @import("encoder.zig");
