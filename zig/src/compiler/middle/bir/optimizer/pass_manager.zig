@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const Module = @import("../core/module.zig").Module;
