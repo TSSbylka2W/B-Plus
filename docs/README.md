@@ -46,7 +46,7 @@
 
 | Где | Что |
 |-----|-----|
-| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `plan/lock`, `plan/counter` |
+| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `plan/lock`, `plan/counter`, `plan/guard`, `plan/body` |
 | [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` |
 
 ## Правило поддержки

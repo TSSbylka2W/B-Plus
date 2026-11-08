@@ -31,7 +31,7 @@
 - Фиксированная база `0x140000000`, ASLR off.
 - `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **5 passed, 0 failed**.
+- E2E: **7 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -40,7 +40,7 @@
 - Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
-- E2E образов: **5 passed, 0 failed** (структурная проверка на Windows).
+- E2E образов: **7 passed, 0 failed** (структурная проверка на Windows).
 - На реальном Linux-хосте запуск ещё не проверялся в этой среде
   (WSL не установлен). Проверка образа структурная и линковочная.
 
@@ -65,7 +65,7 @@
    исключают `examples/hello` и `.bpc_*`.
 5. Документация разложена по индексам: `docs/README.md` + `AGENTS/README.md`,
    ссылки добавлены в корневой `README.md`.
-6. `build.ps1 check` — `ALL CHECKS PASSED`, Strict 40/40, E2E 5/5 на Windows и
+6. `build.ps1 check` — `ALL CHECKS PASSED`, Strict 40/40, E2E 7/7 на Windows и
    Linux-образах.
 
 ## Предыдущий цикл: P0–P2
@@ -129,12 +129,18 @@ Compiler stability: OK
 [ OK ] fib
 [ OK ] fizzbuzz
 [ OK ] lock
-4 passed, 0 failed
+[ OK ] counter
+[ OK ] guard
+[ OK ] body
+7 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
 [ OK ] lock (linux image verified)
-4 passed, 0 failed
+[ OK ] counter (linux image verified)
+[ OK ] guard (linux image verified)
+[ OK ] body (linux image verified)
+7 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
@@ -177,8 +183,15 @@ ALL CHECKS PASSED
 - [x] E2E для переходов PLAN (`tests/e2e/expected/lock.txt`);
 - [x] цель `-> Self`: переход остаётся в текущем состоянии без повторного
   вызова `exit`/`entry` (`examples/plan/counter.b+`);
-- [ ] `guard_fn` (условия `[expr]` пока не вычисляются);
-- [ ] переменные состояний между переходами и тело перехода (`Self { ... }`);
+- [x] guard-функции `[expr]`: `__plan_guard_<state>_<n>` возвращает `bool`,
+  `main` ветвится через `cond_br` и не меняет состояние при `false`
+  (`examples/plan/guard.b+`);
+- [x] динамическая диспетчеризация по состоянию: слот состояния в `main`,
+  сравнение и переход к обработчику нужного состояния на каждый `fire`;
+- [x] тело перехода `-> Target { ... }` и `-> Self { ... }`:
+  `__plan_transition_<state>_<n>` вызывается между `exit` и `entry`
+  (`examples/plan/body.b+`);
+- [ ] переменные состояний между переходами (полноценное хранилище);
 - [ ] рантайм-очередь событий / stdin → события;
 - [ ] удалить заглушку `__plan_event_dispatch` (`xor eax, eax; ret`).
 
@@ -235,8 +248,15 @@ ALL CHECKS PASSED
   `locked → unlock → opened → closing → locked`.
 - Цель `-> Self` не вызывает `exit`/`entry` и остаётся в текущем состоянии
   (`counter.b+`).
-- E2E расширен до 5 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`, `counter`);
-  `build.ps1 check` — `ALL CHECKS PASSED`.
+- Guard'ы `[expr]` компилируются в функции `__plan_guard_<state>_<n>`; `main`
+  хранит текущее состояние в стековом слоте и на каждый `fire` выбирает
+  обработчик по состоянию, поэтому при `false` состояние не меняется
+  (`guard.b+`).
+- Тела переходов `-> Target { ... }` и `-> Self { ... }` компилируются в
+  функции `__plan_transition_<state>_<n>` и вызываются между `exit` и `entry`
+  (`body.b+`).
+- E2E расширен до 7 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`, `counter`,
+  `guard`, `body`); `build.ps1 check` — `ALL CHECKS PASSED`.
 - Исправлена типизация `alloca` в THIR→BIR: тип alloca — тип значения, а не
   указателя; `mem2reg` больше не создаёт phi несовпадающего типа.
 - Завершение THIR-блоков идемпотентно (`current_block_finished`), ветки

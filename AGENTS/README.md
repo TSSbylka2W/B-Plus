@@ -89,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 check
 ALL CHECKS PASSED
 ```
 
-включая `5 passed, 0 failed` для Windows E2E и `5 passed, 0 failed` для
+включая `7 passed, 0 failed` для Windows E2E и `7 passed, 0 failed` для
 Linux-образов.
 
 ## Что НЕЛЬЗЯ делать
