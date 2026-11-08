@@ -33,14 +33,12 @@ const HirBodyId = ids.BodyId;
 
 const HirItemKind = hir_item.HirItem.HirItemKind;
 
-// ─── IR Stores ───
 pub const HirExprStore = std.ArrayList(HirExpr);
 pub const HirStmtStore = std.ArrayList(HirStmt);
 pub const HirItemStore = std.ArrayList(HirItem);
 pub const HirBodyStore = std.ArrayList(HirBody);
 pub const HirPatternStore = std.ArrayList(HirPattern);
 
-// ─── Lowering Error ───
 pub const LowerError = error{
     OutOfMemory,
     UnsupportedSyntax,
@@ -48,14 +46,12 @@ pub const LowerError = error{
     MismatchedType,
 };
 
-// ─── Loop Context ───
 const LoopContext = struct {
     break_block: thir.BlockId,
     continue_block: thir.BlockId,
     next: ?*const LoopContext = null,
 };
 
-// ─── Lowering Context ───
 pub const LowerContext = struct {
     backing: Allocator,
     arena: *std.heap.ArenaAllocator,
@@ -69,28 +65,22 @@ pub const LowerContext = struct {
     items: *const HirItemStore,
     hir_bodies: *const HirBodyStore,
 
-    // Map HIR DefId → THIR ValueId for variables and params
     def_to_value: std.AutoHashMap(HirDefId, thir.ValueId),
 
-    // Current function being lowered
     func: ?*thir.ThirFunction = null,
 
-    // Current block being built
     current_stmts: std.ArrayList(thir.ThirStmt),
     current_block: thir.BlockId = thir.INVALID_BLOCK,
     current_terminated: bool = false,
     current_block_finished: bool = false,
 
-    // Block storage
     blocks: std.ArrayList(thir.BasicBlock),
     block_labels: std.ArrayList([]const u8),
 
-    // Value arena
     values: std.ArrayList(thir.ValueDef),
     value_exprs: std.ArrayList(thir.ThirExpr),
     places: std.ArrayList(thir.PlaceDesc),
 
-    // Loop context stack
     loop_ctx: ?*const LoopContext = null,
 
     pub fn init(
@@ -132,8 +122,6 @@ pub const LowerContext = struct {
         self.backing.destroy(self.arena);
     }
 
-
-    // ─── Value Allocation ───
     pub fn allocValue(self: *LowerContext, ty: ids.TypeId, storage: thir.Storage) !thir.ValueId {
         const id = thir.ValueId.new(@intCast(self.values.items.len));
         try self.values.append(.{ .ty = ty, .storage = storage, .expr = ids.ExprId.new(id.index) });
@@ -151,7 +139,6 @@ pub const LowerContext = struct {
         return id;
     }
 
-    // ─── Block Management ───
     pub fn newBlock(self: *LowerContext, label: []const u8) !thir.BlockId {
         const id = thir.BlockId.new(@intCast(self.blocks.items.len));
         try self.block_labels.append(label);
@@ -186,13 +173,10 @@ pub const LowerContext = struct {
         self.blocks.items[id.index].terminator = term;
     }
 
-    // ─── Emit Statement ───
     pub fn emitStmt(self: *LowerContext, stmt: thir.ThirStmt) !void {
         try self.current_stmts.append(stmt);
     }
 
-    // ─── Expression Lowering ───
-    // Returns the ValueId of the result (or NO_VALUE for unit expressions).
     pub fn lowerExpr(self: *LowerContext, expr_id: HirExprId) LowerError!thir.ValueId {
         const expr = self.hir_exprs.items[expr_id.index];
         const ty = expr.ty;
@@ -225,7 +209,6 @@ pub const LowerContext = struct {
         }
     }
 
-    // ─── Statement Lowering ───
     pub fn lowerStmt(self: *LowerContext, stmt_id: HirStmtId) LowerError!void {
         if (self.current_terminated) return;
         const stmt = self.stmts.items[stmt_id.index];
@@ -280,8 +263,6 @@ pub const LowerContext = struct {
         }
     }
 
-    // ─── Specific Lowerers ───
-
     fn lowerLiteral(self: *LowerContext, lit: HirLiteral, ty: ids.TypeId) !thir.ValueId {
         const val = try self.allocValue(ty, .local_reg);
         const thir_lit: thir.Literal = switch (lit) {
@@ -301,7 +282,7 @@ pub const LowerContext = struct {
             try self.setExpr(result, .{ .span = .{}, .ty = var_ty, .kind = .{ .load = .{ .place = .{ .local = var_vid, .projections = &.{} } } } });
             return result;
         }
-        // Unknown definition — produce a zero value as placeholder
+
         const val = try self.allocValue(.{ .index = 0 }, .local_reg);
         try self.setExpr(val, .{ .span = .{}, .ty = .{ .index = 0 }, .kind = .{ .literal = .{ .int = 0 } } });
         return val;
@@ -443,7 +424,6 @@ pub const LowerContext = struct {
     }
 
     fn lowerIf(self: *LowerContext, if_e: HirExpr.HirExprKind.IfExpr, ty: ids.TypeId) !thir.ValueId {
-        // if as expression → phi-like merge
         const cond = try self.lowerExpr(if_e.condition);
         const entry = self.current_block;
         const then_blk = try self.newBlock("if.then");
@@ -612,13 +592,10 @@ pub const LowerContext = struct {
         return thir.NO_VALUE;
     }
 
-    // ─── Statement Lowerers ───
-
     fn lowerLocalDecl(self: *LowerContext, ld: HirStmt.HirStmtKind.LocalDecl, span: SourceSpan) !void {
         const init_val = if (ld.init) |e| try self.lowerExpr(e) else thir.NO_VALUE;
         const mutable = ld.kind == .@"var";
 
-        // Allocate the local
         const ty = if (ld.type_annotation) |t| t else ids.TypeId{ .index = 0 };
         const place_val = try self.allocLocal(ty, mutable);
 
@@ -633,7 +610,6 @@ pub const LowerContext = struct {
             });
         }
 
-        // Map the pattern's DefId to this THIR value
         const pat = self.hir_patterns.items[ld.pattern.index];
         if (pat.kind == .binding) {
             try self.def_to_value.put(pat.kind.binding.def, place_val);
@@ -715,8 +691,6 @@ pub const LowerContext = struct {
         try self.lowerStmt(ls.body);
     }
 
-    // ─── Item Lowering ───
-
     pub fn lowerItem(self: *LowerContext, item_idx: u32) !void {
         const item = self.items.items[item_idx];
         switch (item.kind) {
@@ -726,7 +700,7 @@ pub const LowerContext = struct {
             .const_item => |c| {
                 _ = try self.lowerExpr(c.init);
             },
-            .state_item, .kernel_item => {}, // Handled by domain-specific passes
+            .state_item, .kernel_item => {},
             .impl_item => |impl_item| {
                 for (impl_item.methods) |method| {
                     try self.lowerFnDecl(method, item.span);
@@ -769,13 +743,11 @@ pub const LowerContext = struct {
         self.current_block_finished = false;
         self.def_to_value.clearRetainingCapacity();
 
-        // Create THIR values for parameters (SSA, not stack slots)
         for (func.params) |param| {
             const param_val = try self.allocValue(param.ty, .local_reg);
             try self.def_to_value.put(param.def_id, param_val);
         }
 
-        // Lower body
         const entry_blk = try self.startBlock("entry");
         const fb = self.hir_bodies.items[f.body.index];
         const result_val = try self.lowerExpr(fb.entry);
@@ -787,7 +759,6 @@ pub const LowerContext = struct {
             self.finishBlock(final_blk, .{ .return_ret = .{ .value = return_val } });
         }
 
-        // Build the body
         func.body = .{
             .blocks = self.blocks.toOwnedSlice() catch unreachable,
             .entry = entry_blk,
@@ -827,8 +798,6 @@ pub const LowerContext = struct {
             .variants = variants,
         });
     }
-
-    // ─── Op Mapping ───
 
     fn mapBinOp(op: HirBinOp) thir.BinOp {
         return switch (op) {

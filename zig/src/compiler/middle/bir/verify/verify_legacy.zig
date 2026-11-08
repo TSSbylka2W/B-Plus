@@ -61,8 +61,6 @@ pub const VerifyResult = struct {
     }
 };
 
-// ─── Public API — run all checks ───
-
 pub fn verifyModule(module: *bir.Module, allocator: Allocator) !VerifyResult {
     var errs = std.ArrayList(VerifyError).init(allocator);
     errdefer {
@@ -124,8 +122,6 @@ fn addError(errs: *std.ArrayList(VerifyError), comptime fmt: []const u8, args: a
     });
 }
 
-// ─── PassContract ───
-
 pub const PassContract = struct {
     module: *bir.Module,
     func_id: FunctionId,
@@ -153,8 +149,6 @@ pub const PassContract = struct {
         return bir.ChangeSet.all();
     }
 };
-
-// ─── CFG Checks ───
 
 fn checkCFGSymmetry(func: *bir.Function, cfg: *const bir_cfg.CFG, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     _ = cfg;
@@ -198,8 +192,6 @@ fn checkEntryBlock(func: *bir.Function, cfg: *const bir_cfg.CFG, func_id: Functi
         try addError(errs, "entry block {} has {} predecessors", .{ cfg.entry, func.blocks.items[cfg.entry].preds.items.len }, .cfgs_entry_has_predecessor, func_id, cfg.entry, null, null);
     }
 }
-
-// ─── Block Structure ───
 
 fn checkBlockStructure(block: *bir.BasicBlock, bid: BlockId, nblocks: usize, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     const n = block.instrs.items.len;
@@ -263,8 +255,6 @@ fn checkTerminator(inst: bir.Inst, bid: BlockId, nblocks: usize, func_id: Functi
     }
 }
 
-// ─── Dominator Tree Checks ───
-
 fn checkDominatorTree(dt: *const bir_dominators.DominatorTree, n: usize, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     if (n == 0) return;
 
@@ -305,8 +295,6 @@ fn dominates(dt: *const bir_dominators.DominatorTree, a: BlockId, b: BlockId) bo
     }
     return false;
 }
-
-// ─── Instruction Checks ───
 
 fn checkInst(module: *bir.Module, func: *bir.Function, _: *bir.BasicBlock, bid: BlockId, inst: *const bir.Inst, idx: u32, cfg: *const bir_cfg.CFG, dom_tree: *const bir_dominators.DominatorTree, dom_frontier: *const bir_dominators.DominanceFrontier, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     try checkValueDef(func, inst, bid, idx, func_id, errs);
@@ -392,24 +380,14 @@ fn checkPhi(func: *bir.Function, inst: *const bir.Inst, bid: BlockId, cfg: *cons
     }
 }
 
-// ─── Type Consistency (TypeVerifier) ───
-
 fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const bir.Inst, func_id: FunctionId, bid: BlockId, idx: u32, errs: *std.ArrayList(VerifyError)) !void {
     const ops = inst.operands;
     const result_ty = inst.ty;
 
-
     switch (inst.op) {
-        // ── VOID ops (no meaningful result type) ──
-        .br, .cond_br, .ret, .unreachable_op, .branch_on_bit,
-        .barrier, .groupshared_barrier,
-        .fence,
-        .texture_store => {},
+        .br, .cond_br, .ret, .unreachable_op, .branch_on_bit, .barrier, .groupshared_barrier, .fence, .texture_store => {},
 
-        // ── Integer arithmetic — operands == result == integer ──
-        .add, .sub, .mul, .div, .mod, .max, .min, .neg,
-        .shl, .shr, .shra,
-        .or_op, .and_op, .xor_op, .not => {
+        .add, .sub, .mul, .div, .mod, .max, .min, .neg, .shl, .shr, .shra, .or_op, .and_op, .xor_op, .not => {
             if (result_ty == INVALID_TYPE) return;
             if (!isIntType(module, result_ty)) return;
             for (ops) |op_val| {
@@ -421,9 +399,7 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Float arithmetic — operands == result == float ──
-        .fadd, .fsub, .fmul, .fdiv, .fmod, .fneg, .sqrt, .rsqrt, .exp, .log, .sin, .cos,
-        .floor, .ceil, .frac, .abs, .saturate, .fma, .lerp => {
+        .fadd, .fsub, .fmul, .fdiv, .fmod, .fneg, .sqrt, .rsqrt, .exp, .log, .sin, .cos, .floor, .ceil, .frac, .abs, .saturate, .fma, .lerp => {
             if (result_ty == INVALID_TYPE) return;
             if (!isFloatType(module, result_ty)) return;
             for (ops) |op_val| {
@@ -435,7 +411,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Integer comparison — operands int same, result i1 ──
         .eq, .ne, .lt, .le, .gt, .ge => {
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
                 const op0_ty = getTypeOfValue(module, func, ops[0]) orelse return;
@@ -449,7 +424,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Float comparison — operands float same, result i1 ──
         .feq, .fne, .flt, .fle, .fgt, .fge => {
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
                 const op0_ty = getTypeOfValue(module, func, ops[0]) orelse return;
@@ -463,7 +437,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Select — cond bool, true/false same type ──
         .select => {
             if (result_ty == INVALID_TYPE) return;
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
@@ -486,7 +459,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Phi — all incoming values same type as result ──
         .phi => {
             if (result_ty == INVALID_TYPE) return;
             if (inst.data != .phi_incoming) return;
@@ -499,7 +471,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Cast — cast_info.from == operand, cast_info.to == result ──
         .cast, .bitcast, .sext, .zext, .trunc, .fptosi, .sitofp, .fpext, .fptrunc => {
             const ci = switch (inst.data) {
                 .cast_info => |c| c,
@@ -516,7 +487,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Load — ptr operand, pointee type == result type ──
         .load => {
             if (result_ty == INVALID_TYPE) return;
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
@@ -532,7 +502,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Store — ptr operand, value operand type matches pointee ──
         .store => {
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
                 const ptr_ty = getTypeOfValue(module, func, ops[0]) orelse return;
@@ -544,14 +513,12 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Alloca — result is pointer ──
         .alloca => {
             if (result_ty != INVALID_TYPE and !isPtrKind(module, result_ty)) {
                 try addError(errs, "alloca result type must be a pointer", .{}, .type_mismatch, func_id, bid, idx, inst.result);
             }
         },
 
-        // ── GEP — result is pointer, indices are integers ──
         .getelementptr => {
             if (result_ty == INVALID_TYPE) return;
             if (!isPtrKind(module, result_ty)) {
@@ -564,7 +531,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Ptr offset — ptr + int → same ptr type ──
         .ptr_offset => {
             if (result_ty == INVALID_TYPE) return;
             if (!isPtrKind(module, result_ty)) {
@@ -578,7 +544,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Ptr <-> int conversions ──
         .ptr_to_int => {
             if (result_ty == INVALID_TYPE) return;
             if (!isIntType(module, result_ty)) {
@@ -605,9 +570,7 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Vector ops — all operands same vector type, result same ──
-        .vector_add, .vector_sub, .vector_mul, .vector_div,
-        .vector_reflect, .vector_refract => {
+        .vector_add, .vector_sub, .vector_mul, .vector_div, .vector_reflect, .vector_refract => {
             if (result_ty == INVALID_TYPE) return;
             if (!isVectorType(module, result_ty)) return;
             for (ops) |op_val| {
@@ -619,7 +582,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Vector dot product — result is scalar (not vector) ──
         .vector_dot => {
             if (result_ty == INVALID_TYPE) return;
             if (!isScalarType(module, result_ty)) return;
@@ -644,13 +606,11 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             if (!isScalarType(module, result_ty)) return;
         },
 
-        // ── Splat — scalar → vector ──
         .splat => {
             if (result_ty == INVALID_TYPE) return;
             if (!isVectorType(module, result_ty)) return;
         },
 
-        // ── Extract element — vector → scalar ──
         .extract_element => {
             if (result_ty == INVALID_TYPE) return;
             if (isVectorType(module, result_ty)) return;
@@ -663,18 +623,15 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Insert element — vector, scalar → vector ──
         .insert_element => {
             if (result_ty == INVALID_TYPE) return;
             if (!isVectorType(module, result_ty)) return;
         },
 
-        // ── Composite ──
         .composite => {
             if (result_ty == INVALID_TYPE) return;
         },
 
-        // ── Extract ──
         .extract => {
             if (result_ty == INVALID_TYPE) return;
             if (ops.len >= 1 and ops[0] != bir.NO_VALUE) {
@@ -683,7 +640,6 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Insert ──
         .insert => {
             if (result_ty == INVALID_TYPE) return;
             if (ops.len >= 2 and ops[1] != bir.NO_VALUE) {
@@ -692,39 +648,25 @@ fn checkTypeConsistency(module: *bir.Module, func: *bir.Function, inst: *const b
             }
         },
 
-        // ── Shuffle ──
         .shuffle => {
             if (result_ty == INVALID_TYPE) return;
         },
 
-        // ── Const ──
         .@"const" => {},
 
-        // ── Call ──
         .call => {},
 
-        // ── Resource ──
         .resource => {},
 
-        // ── Matrix ops ──
         .matrix_mul, .matrix_transpose, .matrix_inverse, .matrix_determinant => {},
 
-        // ── Atomic ──
-        .atomic_add, .atomic_sub, .atomic_min, .atomic_max,
-        .atomic_and, .atomic_or, .atomic_xor, .atomic_xchg, .atomic_cmpxchg => {},
+        .atomic_add, .atomic_sub, .atomic_min, .atomic_max, .atomic_and, .atomic_or, .atomic_xor, .atomic_xchg, .atomic_cmpxchg => {},
 
-        // ── Texture ──
-        .texture_sample, .texture_load, .texture_gather,
-        .texture_query_dimensions, .texture_query_lod => {
+        .texture_sample, .texture_load, .texture_gather, .texture_query_dimensions, .texture_query_lod => {
             if (result_ty == INVALID_TYPE) return;
         },
 
-        // ── GPU intrinsics ──
-        .thread_id, .block_id, .thread_count, .block_count,
-        .wave_get_lane_index, .wave_is_first_lane, .wave_read_lane_first,
-        .wave_active_all_equal,
-        .quad_read_across_x, .quad_read_across_y,
-        .groupshared_alloc => {
+        .thread_id, .block_id, .thread_count, .block_count, .wave_get_lane_index, .wave_is_first_lane, .wave_read_lane_first, .wave_active_all_equal, .quad_read_across_x, .quad_read_across_y, .groupshared_alloc => {
             if (result_ty == INVALID_TYPE) return;
         },
     }
@@ -847,8 +789,6 @@ fn isValidLoadStoreSpace(module: *bir.Module, tid: TypeId) bool {
     };
 }
 
-// ─── Phi Placement (DF-based) ───
-
 fn checkPhiPlacement(func: *bir.Function, inst: *const bir.Inst, bid: BlockId, dom_frontier: *const bir_dominators.DominanceFrontier, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     const incoming = inst.data.phi_incoming;
     if (incoming.len <= 1) return;
@@ -881,8 +821,6 @@ fn checkPhiPlacement(func: *bir.Function, inst: *const bir.Inst, bid: BlockId, d
         try addError(errs, "phi at block {} has incoming values from {} different defining blocks, but {} is not in the dominance frontier of any of them", .{ bid, def_blocks.count(), bid }, .phi_placement_invalid, func_id, bid, null, inst.result);
     }
 }
-
-// ─── Data Ref Checks ───
 
 fn checkDataRefsDefined(func: *bir.Function, inst: *const bir.Inst, use_bid: BlockId, dom_tree: *const bir_dominators.DominatorTree, cfg: *const bir_cfg.CFG, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     switch (inst.data) {
@@ -927,8 +865,7 @@ fn checkDataRefsDefined(func: *bir.Function, inst: *const bir.Inst, use_bid: Blo
         .branch_on_bit => |bb| {
             if (bb.bit != bir.NO_VALUE) try checkValueDefined(func, bb.bit, use_bid, dom_tree, cfg, func_id, errs);
         },
-        .none, .string, .block_target, .const_data, .vector_shuffle,
-        .cast_info, .barrier_kind, .extract_info, .group_info, .fence_info, .groupshared_size => {},
+        .none, .string, .block_target, .const_data, .vector_shuffle, .cast_info, .barrier_kind, .extract_info, .group_info, .fence_info, .groupshared_size => {},
     }
 }
 
@@ -989,8 +926,6 @@ fn checkPhiValueDefined(func: *bir.Function, val: ValueId, pred_block: BlockId, 
     }
 }
 
-// ─── Use-Def Symmetry ───
-
 fn checkUseDefSymmetry(func: *bir.Function, func_id: FunctionId, errs: *std.ArrayList(VerifyError)) !void {
     const vi_len = func.value_info.items.len;
     for (func.blocks.items, 0..) |*block, bi| {
@@ -1028,8 +963,6 @@ fn checkUseDefSymmetry(func: *bir.Function, func_id: FunctionId, errs: *std.Arra
     }
 }
 
-// ─── MemorySSA Verification ───
-
 pub fn verifyMemorySSA(allocator: Allocator, func: *bir.Function, func_id: FunctionId, cfg: *const bir_cfg.CFG, dom_tree: *const bir_dominators.DominatorTree, errs: *std.ArrayList(VerifyError)) !void {
     var mssa = try bir_memory_ssa.build(allocator, func, cfg, dom_tree);
     defer {
@@ -1062,7 +995,6 @@ pub fn verifyMemorySSA(allocator: Allocator, func: *bir.Function, func_id: Funct
                         try addError(errs, "load at ({},{}) reaching def ({},{}) does not dominate the load", .{ bid, idx, reaching.block, reaching.idx }, .mssa_invalid_reaching_def, func_id, bid, idx, inst.result);
                     }
 
-                    // Check that reaching def forms a valid SSA chain: def dominates all uses
                     const stored_val = mssa.getStoredValue(reaching) orelse bir.NO_VALUE;
                     if (stored_val != bir.NO_VALUE and stored_val <= func.value_info.items.len) {
                         const sv_vi = func.getValueInfo(stored_val);
@@ -1096,7 +1028,6 @@ pub fn verifyMemorySSA(allocator: Allocator, func: *bir.Function, func_id: Funct
         }
     }
 
-    // Check no cycles in reaching def chains
     var visited = std.AutoHashMap(bir_memory_ssa.MemOpKey, void).init(allocator);
     defer visited.deinit();
 
