@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const testing = std.testing;
 const lexer_mod = @import("syntax/lexer/scanner.zig");
 const token_stream_mod = @import("syntax/token/token_stream.zig");
