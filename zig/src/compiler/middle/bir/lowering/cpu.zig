@@ -411,6 +411,12 @@ pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTabl
                     try mblock.instrs.append(.{ .store = .{ .ptr = .{ .vreg = inst.operands[0] }, .src = .{ .vreg = inst.operands[1] }, .size = store_size } });
                 },
 
+                .ptr_offset => {
+                    if (result == NO_VALUE or inst.operands.len < 2) continue;
+                    try mblock.instrs.append(.{ .mov = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = inst.operands[0] } } });
+                    try mblock.instrs.append(.{ .add = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = inst.operands[1] } } });
+                },
+
                 .fadd => {
                     if (result == NO_VALUE or inst.operands.len < 2) continue;
                     try mblock.instrs.append(.{ .fadd = .{ .dst = .{ .vreg = result }, .a = .{ .vreg = inst.operands[0] }, .b = .{ .vreg = inst.operands[1] } } });

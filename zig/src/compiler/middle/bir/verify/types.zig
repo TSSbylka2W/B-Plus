@@ -147,7 +147,8 @@ fn verifyInstTypes(
             const ty_target = getTypeOfValue(module, func, inst.operands[0]);
             const ty_val = getTypeOfValue(module, func, inst.operands[1]);
             if (ty_target) |tt| {
-                if (!isPtrType(module, tt)) {
+                const pointed = pointeeOfValue(module, func, inst.operands[0]) orelse getPointeeType(module, tt);
+                if (pointed == null) {
                     try errs.push(.{
                         .code = .store_target_not_pointer,
                         .func_id = func_id,
@@ -160,7 +161,7 @@ fn verifyInstTypes(
                         .message = "store target is not a pointer",
                     });
                 } else if (ty_val) |tv| {
-                    const pointee = getPointeeType(module, tt);
+                    const pointee = pointed;
                     if (pointee) |pe| {
                         if (!typesEqual(module, pe, tv)) {
                             try errs.push(.{
@@ -184,7 +185,8 @@ fn verifyInstTypes(
             if (inst.operands.len < 1) return;
             const ty_ptr = getTypeOfValue(module, func, inst.operands[0]);
             if (ty_ptr) |tp| {
-                if (!isPtrType(module, tp)) {
+                const pointed = pointeeOfValue(module, func, inst.operands[0]) orelse getPointeeType(module, tp);
+                if (pointed == null) {
                     try errs.push(.{
                         .code = .type_not_pointer,
                         .func_id = func_id,
@@ -198,7 +200,7 @@ fn verifyInstTypes(
                         .message = "load source is not a pointer",
                     });
                 } else if (inst.ty != 0) {
-                    const pointee = getPointeeType(module, tp);
+                    const pointee = pointed;
                     if (pointee) |pe| {
                         if (!typesEqual(module, pe, inst.ty)) {
                             try errs.push(.{
@@ -421,6 +423,23 @@ fn isVoidType(module: *const bir.Module, tid: TypeId) bool {
 fn getPointeeType(module: *const bir.Module, tid: TypeId) ?TypeId {
     const t = module.types.get(tid);
     return switch (t.kind) {
+        .pointer => |p| p.elem,
+        else => null,
+    };
+}
+
+fn pointeeOfValue(module: *const bir.Module, func: *const bir.Function, val: ValueId) ?TypeId {
+    if (val == bir.NO_VALUE) return null;
+    if (val == 0 or val > func.value_info.items.len) return null;
+    const vi = &func.value_info.items[val - 1];
+    if (vi.def.block == INVALID_ID) return null;
+    if (vi.def.block >= func.blocks.items.len) return null;
+    const blk = &func.blocks.items[vi.def.block];
+    if (vi.def.idx >= blk.instrs.items.len) return null;
+    const inst = blk.instrs.items[vi.def.idx];
+    if (inst.op == .alloca) return inst.ty;
+    if (inst.ty == 0) return null;
+    return switch (module.types.get(inst.ty).kind) {
         .pointer => |p| p.elem,
         else => null,
     };
