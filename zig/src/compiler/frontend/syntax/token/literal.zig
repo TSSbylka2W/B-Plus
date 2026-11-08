@@ -104,8 +104,5 @@ pub fn charLiteralValue(text: []const u8) ?u32 {
 }
 
 fn hexDigit(ch: u8) ?u8 {
-    return if (ch >= '0' and ch <= '9') ch - '0'
-    else if (ch >= 'a' and ch <= 'f') ch - 'a' + 10
-    else if (ch >= 'A' and ch <= 'F') ch - 'A' + 10
-    else null;
+    return if (ch >= '0' and ch <= '9') ch - '0' else if (ch >= 'a' and ch <= 'f') ch - 'a' + 10 else if (ch >= 'A' and ch <= 'F') ch - 'A' + 10 else null;
 }

@@ -218,7 +218,6 @@ test "diagnostics are deterministic and sorted" {
     }
 }
 
-
 test "undefined variable" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
