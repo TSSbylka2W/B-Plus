@@ -54,14 +54,20 @@ Compiler stability: OK
 [ OK ] fib
 [ OK ] fizzbuzz
 [ OK ] lock
+[ OK ] counter
+[ OK ] guard
+[ OK ] body
 
-4 passed, 0 failed
+7 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
 [ OK ] lock (linux image verified)
+[ OK ] counter (linux image verified)
+[ OK ] guard (linux image verified)
+[ OK ] body (linux image verified)
 
-4 passed, 0 failed
+7 passed, 0 failed
 ALL CHECKS PASSED
 ```
 

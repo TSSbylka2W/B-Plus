@@ -45,13 +45,15 @@ C:\B-Plus\
 │   ├── fizzbuzz.b+               FizzBuzz 1..15
 │   ├── plan/lock.b+              PLAN: переходы и exit
 │   ├── plan/counter.b+           PLAN: Self
+│   ├── plan/guard.b+             PLAN: guard'ы [expr]
+│   ├── plan/body.b+              PLAN: тело перехода и Self { ... }
 │   └── README.md
 ├── tests/
 │   ├── README.md
 │   └── e2e/
 │       ├── cases.txt             список кейсов (name|src|expected)
 │       ├── run.ps1               раннер: host/windows/linux
-│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, lock.txt, counter.txt
+│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, lock.txt, counter.txt, guard.txt, body.txt
 ├── tools/
 │   ├── dump_elf.ps1              дамп ELF-объекта: секции/символы/релокации
 │   ├── dump_exe_elf.ps1          дамп ELF-исполняемого: e_entry/PT_LOAD

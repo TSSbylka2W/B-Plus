@@ -7,6 +7,8 @@
 | `fizzbuzz.b+` | METAL | работает (E2E) |
 | `plan/lock.b+` | PLAN | работает (E2E): переходы, `exit` |
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |
+| `plan/guard.b+` | PLAN | работает (E2E): guard'ы `[expr]` |
+| `plan/body.b+` | PLAN | работает (E2E): тело перехода и `Self { ... }` |
 
 Сборка и запуск:
 
