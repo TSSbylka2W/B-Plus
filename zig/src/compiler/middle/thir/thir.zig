@@ -254,6 +254,7 @@ pub const ThirStmt = struct {
     pub const AssignStmt = struct {
         place: ValueId,
         value: ValueId,
+        projections: []const Place.Projection = &.{},
     };
 
     pub const ExprStmt = struct {

@@ -383,13 +383,22 @@ const Builder = struct {
                 }
             },
             .assignment => |assign_stmt| {
-                const binding = self.lookup(assign_stmt.place);
-                if (binding.value == BIR_NO_VALUE) return;
-                const slot_ty = self.value_ty_map.get(assign_stmt.place) orelse (self.mod.types.voidType() catch 0);
                 const val = try self.lowerValueExpr(assign_stmt.value);
-                if (val != BIR_NO_VALUE) {
+                if (val == BIR_NO_VALUE) return;
+                if (assign_stmt.projections.len == 0) {
+                    const binding = self.lookup(assign_stmt.place);
+                    if (binding.value == BIR_NO_VALUE) return;
+                    const slot_ty = self.value_ty_map.get(assign_stmt.place) orelse (self.mod.types.voidType() catch 0);
                     try self.storeSlot(binding.value, val, slot_ty);
+                    return;
                 }
+                const ptr = try self.lowerPlace(.{
+                    .local = assign_stmt.place,
+                    .projections = assign_stmt.projections,
+                });
+                if (ptr == BIR_NO_VALUE) return;
+                const val_ty = self.birValueType(val) orelse (self.mod.types.voidType() catch 0);
+                _ = try self.emitOp(.store, val_ty, &.{ ptr, val }, .{ .none = {} });
             },
             .expr_stmt => |es| {
                 _ = try self.lowerValueExpr(es.expr);
@@ -675,8 +684,47 @@ const Builder = struct {
         }
         const ptr = try self.lowerPlace(ld.place);
         if (ptr == BIR_NO_VALUE) return BIR_NO_VALUE;
-        const bir_ty = self.lowerer.typeToBir(ty);
+        var bir_ty = self.lowerer.typeToBir(ty);
+        if (!ty.isValid() or bir_ty == (self.mod.types.voidType() catch 0)) {
+            bir_ty = self.pointeeOfValue(ptr) orelse bir_ty;
+        }
         return self.emitOp(.load, bir_ty, &.{ptr}, .{ .none = {} });
+    }
+
+    fn birValueType(self: *Builder, val: BIRValueId) ?BIRTypeId {
+        if (val == BIR_NO_VALUE) return null;
+        const func = self.mod.getFunction(self.fid);
+        if (val > func.value_info.items.len) return null;
+        const vi = &func.value_info.items[val - 1];
+        if (vi.def.block == bir.INVALID_ID or vi.def.block >= func.blocks.items.len) return null;
+        const blk = &func.blocks.items[vi.def.block];
+        if (vi.def.idx >= blk.instrs.items.len) return null;
+        return blk.instrs.items[vi.def.idx].ty;
+    }
+
+    fn pointeeOfValue(self: *Builder, val: BIRValueId) ?BIRTypeId {
+        if (val == BIR_NO_VALUE) return null;
+        const func = self.mod.getFunction(self.fid);
+        if (val > func.value_info.items.len) return null;
+        const vi = &func.value_info.items[val - 1];
+        if (vi.def.block == bir.INVALID_ID or vi.def.block >= func.blocks.items.len) return null;
+        const blk = &func.blocks.items[vi.def.block];
+        if (vi.def.idx >= blk.instrs.items.len) return null;
+        const inst = blk.instrs.items[vi.def.idx];
+        if (inst.op == .alloca) return inst.ty;
+        return switch (self.mod.types.get(inst.ty).kind) {
+            .pointer => |p| p.elem,
+            else => null,
+        };
+    }
+
+    fn pointerTo(self: *Builder, elem: BIRTypeId) BIRTypeId {
+        return self.mod.types.pointerType(elem, .generic) catch 0;
+    }
+
+    fn emitConstI64(self: *Builder, value: u64) LowerError!BIRValueId {
+        const i64_ty = try self.mod.types.scalarType(.i64);
+        return self.emitOp(.@"const", i64_ty, &.{}, .{ .const_data = .{ .int = @intCast(value) } });
     }
 
     fn lowerPlace(self: *Builder, place: ThirPlace) LowerError!BIRValueId {
@@ -685,22 +733,44 @@ const Builder = struct {
         const binding = self.lookup(place.local);
         var ptr = binding.value;
         if (ptr == BIR_NO_VALUE) return BIR_NO_VALUE;
-        const current_ty = self.value_ty_map.get(place.local) orelse (self.mod.types.voidType() catch 0);
+
+        var current_ty = self.value_ty_map.get(place.local) orelse (self.mod.types.voidType() catch 0);
 
         for (place.projections) |proj| {
             switch (proj) {
                 .field => |field_idx| {
-                    const idx_ty = try self.mod.types.scalarType(.i32);
-                    const idx = try self.emitOp(.@"const", idx_ty, &.{}, .{ .const_data = .{ .int = @intCast(field_idx) } });
-                    ptr = try self.emitOp(.getelementptr, current_ty, &.{ ptr, idx }, .{ .none = {} });
+                    var field_ty = current_ty;
+                    var offset: u64 = 0;
+                    switch (self.mod.types.get(current_ty).kind) {
+                        .struct_type => |st| {
+                            if (field_idx < st.fields.len) {
+                                field_ty = st.fields[field_idx];
+                                if (field_idx < st.offsets.len) offset = st.offsets[field_idx];
+                            }
+                        },
+                        else => {},
+                    }
+                    const off_val = try self.emitConstI64(offset);
+                    ptr = try self.emitOp(.ptr_offset, self.pointerTo(field_ty), &.{ ptr, off_val }, .{ .none = {} });
+                    current_ty = field_ty;
                 },
                 .index => |index_vid| {
+                    const elem_ty: BIRTypeId = switch (self.mod.types.get(current_ty).kind) {
+                        .array => |a| a.elem,
+                        .pointer => |p| p.elem,
+                        else => current_ty,
+                    };
                     const idx = try self.lowerValueExpr(index_vid);
                     if (idx == BIR_NO_VALUE) return BIR_NO_VALUE;
-                    ptr = try self.emitOp(.getelementptr, current_ty, &.{ ptr, idx }, .{ .none = {} });
+                    const scale = try self.emitConstI64(self.mod.types.sizeOf(elem_ty));
+                    const i64_ty = try self.mod.types.scalarType(.i64);
+                    const off = try self.emitOp(.mul, i64_ty, &.{ idx, scale }, .{ .none = {} });
+                    ptr = try self.emitOp(.ptr_offset, self.pointerTo(elem_ty), &.{ ptr, off }, .{ .none = {} });
+                    current_ty = elem_ty;
                 },
-                .deref => {
-                    // ptr already holds the address — no-op for Place semantics
+                .deref => switch (self.mod.types.get(current_ty).kind) {
+                    .pointer => |p| current_ty = p.elem,
+                    else => {},
                 },
                 .downcast => |_| {},
             }
