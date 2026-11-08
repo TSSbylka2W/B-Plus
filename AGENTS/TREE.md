@@ -37,12 +37,27 @@ C:\B-Plus\
 │   └── syntaxes/bplus.tmLanguage.json
 ├── docs/
 │   ├── README.md                 индекс документации
-│   ├── LANGUAGE.md               описание языка
-│   └── ROADMAP.md                дорожная карта
+│   ├── LANGUAGE.md               краткая спека и границы языка
+│   ├── ROADMAP.md                дорожная карта
+│   └── language/
+│       ├── README.md             индекс справочника языка
+│       ├── plan.md               PLAN: состояния, guard, body, Self
+│       ├── variables.md          переменные и присваивания
+│       ├── types.md              типы и литералы
+│       ├── operators.md          операторы и приоритеты
+│       ├── control-flow.md       if/while/for/break/continue
+│       ├── functions.md          fn, return, extern fn
+│       ├── collections.md        массивы и срезы (WIP)
+│       ├── structs-enums.md      структуры и enum (WIP)
+│       ├── comments.md           комментарии
+│       ├── diagnostics.md        ошибки и диагностика
+│       ├── metal.md              обзор METAL
+│       └── en/                   английские версии тех же документов
 ├── examples/
 │   ├── hello.b+                  минимальная программа
 │   ├── fib.b+                    рекурсивный Фибоначчи
 │   ├── fizzbuzz.b+               FizzBuzz 1..15
+│   ├── basics.b+                 +=, for in, escapes
 │   ├── plan/lock.b+              PLAN: переходы и exit
 │   ├── plan/counter.b+           PLAN: Self
 │   ├── plan/guard.b+             PLAN: guard'ы [expr]
@@ -53,7 +68,7 @@ C:\B-Plus\
 │   └── e2e/
 │       ├── cases.txt             список кейсов (name|src|expected)
 │       ├── run.ps1               раннер: host/windows/linux
-│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, lock.txt, counter.txt, guard.txt, body.txt
+│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, basics.txt, lock.txt, counter.txt, guard.txt, body.txt
 ├── tools/
 │   ├── dump_elf.ps1              дамп ELF-объекта: секции/символы/релокации
 │   ├── dump_exe_elf.ps1          дамп ELF-исполняемого: e_entry/PT_LOAD
