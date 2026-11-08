@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const dxil_bc = @import("../../src/compiler/gpu/dxil_bitcode.zig");
 
 pub fn main() !void {
@@ -8,14 +8,12 @@ pub fn main() !void {
     var bw = dxil_bc.Writer.init(alloc);
     defer bw.deinit();
 
-    // Test 1: Just MODULE + VERSION + END_BLOCK
     try bw.enterBlock(8, 2);
-    try bw.record(1, &.{2}); // VERSION
+    try bw.record(1, &.{2});
     try bw.exitBlock();
 
     const bytes = try bw.finish();
-    
-    // Write raw BC (magic only)
+
     var f = std.ArrayList(u8).init(alloc);
     try f.appendSlice("BC\xc0\xde");
     try f.appendSlice(bytes);
