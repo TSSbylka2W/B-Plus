@@ -5,6 +5,17 @@
 **B+** компилирует `.plan` / `.metal` файлы напрямую в машинный код x64 и упаковывает в Windows PE (.exe/.dll).
 Никаких ассемблеров, линкеров, LLVM — весь кодогенератор и оптимизатор написаны с нуля на Zig.
 
+## Документация
+
+Документация разбита на несколько документов со ссылками друг на друга.
+
+- [docs/README.md](docs/README.md) — индекс всей документации;
+- [AGENTS/README.md](AGENTS/README.md) — точка входа для ИИ-агентов;
+- [docs/LANGUAGE.md](docs/LANGUAGE.md) — спека языка;
+- [docs/ROADMAP.md](docs/ROADMAP.md) — дорожная карта до продакшена;
+- [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
+- [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
+
 ### Что нового в v4.6.4-beta
 
 - Новая архитектура: Frontend → HIR → BIR → MIR → Targets
@@ -213,16 +224,15 @@ state Hello {
 ```text
 bpc run   <входной.b+>              — скомпилировать и сразу запустить
 bpc dll   <входной.b+>              — скомпилировать в DLL
-bpc build <входной.b+> [-o <каталог>] — сгенерировать C++ UE5 плагин (6 файлов)
 bpc hlsl  <входной.b+>              — сгенерировать HLSL шейдер
-bpc gpu   <входной.b+>              — сгенерировать DXIL
-bpc cpp   <входной.b+>              — сгенерировать C++ код
 bpc mir   <входной.b+>              — сгенерировать COFF .obj
 bpc bpl   <входной.b+>              — понизить B+ до BIR и вывести
 bpc ir    <входной.b+>              — вывести BIR pipeline
 bpc cfg   <входной.b+>              — вывести граф потока управления
 bpc dom   <входной.b+>              — вывести дерево доминирования
 bpc loops <входной.b+>              — вывести иерархию циклов
+bpc check <входной.b+>              — проверить все слои без кодогенерации
+bpc strict <входной.b+>             — строгий чекер
 bpc test  <тест.bpt>                — запустить тест
 ```
 
@@ -247,66 +257,25 @@ bpc dll test.b+ -o test.dll -exports Init,Update
 bpc dll module.b+
 ```
 
-#### `bpc build <input.b+> [-o <output_dir>]`
+#### `bpc hlsl <input.b+> [-o <output.hlsl>]`
 
-Генерирует C++ UE5 плагин из B+ файла с описанием pipeline (6 файлов).
+Генерирует HLSL-скелет из описания pipeline в `.b+`.
 
 | Шаг | Описание |
 |-----|----------|
 | 1 | Читает файл `.b+` целиком в память |
-| 2 | Разбирает описание pipeline |
-| 3 | Генерирует TSSShaders.h / TSSShaders.cpp |
-| 4 | Генерирует TSSRuntime.h / TSSRuntime.cpp |
-| 5 | Генерирует TSSViewExtension.h / TSSViewExtension.cpp |
-| 6 | Записывает 6 файлов в выходной каталог |
-
-Если `-o` не указан, файлы записываются в каталог исходного файла.
-
-**Примеры:**
-```bash
-bpc build pipeline.b+               → 6 C++ файлов рядом с pipeline.b+
-bpc build pipeline.b+ -o ./Plugin   → 6 C++ файлов в ./Plugin
-```
-
-#### `bpc gpu <input.b+> [-o <output>]` / `bpc hlsl <input.b+> [-o <output.hlsl>]`
-
-Генерирует HLSL-код из B+ файла с блочным `kernel { ... }` синтаксисом
-или старым (legacy `@bind`/`@cbuffer`). `bpc hlsl` автодетектит синтаксис.
-
-| Шаг | Описание (новый pipeline) |
-|-----|--------------------------|
-| 1 | Читает файл `.b+` целиком в память |
-| 2 | Разбирает (парсит) в GPU AST (`gpu_ast.zig`) |
-| 3 | Семантический анализ (`gpu_sema.zig`): дубликаты регистров, лимиты, numthreads |
-| 4 | Понижение до GPU IR (`gpu_lower.zig`): GPU AST → SSA IR |
-| 5 | Генерация HLSL из IR (`gpu_hlsl.zig`) |
-| 6 | Записывает результат на диск |
-
-**Аннотации:**
-
-```rust
-// Текстуры
-g_InputColor: @bind(t, 0, float4)     // Texture2D<float4> : register(t0)
-g_OutputColor: @bind(u, 0, float4)    // RWTexture2D<float4> : register(u0)
-g_OutputUAV: @bind(u, 1, uint, globallycoherent)  // globallycoherent RWTexture2D<uint>
-// Сэмплер
-linearClamp: @bind(s, 0)              // SamplerState : register(s0)
-
-// Константный буфер
-inputSize: @cbuffer(FSR2Constants, 0, float2)   // cbuffer FSR2Constants : register(b0) { float2 inputSize; ... }
-
-// Shared memory
-sharedMem: @groupshared(sharedMem, 256)           // groupshared float sharedMem[256];
-```
-
-В теле `entry` цикл `for(x, y, w, h)` транслируется в `uint x = tid.x; if (x >= w) return;`.
-HLSL-интринсики (WaveActiveSum, InterlockedAdd, mad, lerp и др.) проходят насквозь.
+| 2 | Разбирает `pipeline Name { resource ... pass ... }` |
+| 3 | Понижает описание в BIR (`bir/lowering/lower.zig`) |
+| 4 | Проверяет BIR верификатором |
+| 5 | Генерирует HLSL (`bir_hlsl.zig`) и пишет файл |
 
 **Пример:**
 ```bash
-bpc hlsl fsr2_easu.b+ -o fsr2_easu.hlsl
-dxc -T cs_6_6 -E main -Fo fsr2_easu.cso fsr2_easu.hlsl
+bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
+
+Тот же BIR можно посмотреть командами `bpc ir`, `bpc cfg`, `bpc dom`,
+`bpc loops`.
 
 #### `bpc run <input.b+>`
 
@@ -355,7 +324,6 @@ bpc doctor            — проверка здоровья компилятор
 
 - Компилятор **не использует** внешние ассемблеры, линкеры или LLVM — весь машинный код генерируется самостоятельно.
 - Команда `bpc run` компилирует в `.exe` и сразу запускает.
-- Команда `bpc build` генерирует C++ UE5 плагин (а не .exe).
 
 ---
 
@@ -504,7 +472,7 @@ export entry <Имя> {
 Используется при сборке DLL (`bpc dll`) вместе с флагом `-exports`.
 
 ```rust
-export entry TSS_Init {
+export entry Plugin_Init {
     print("init\n")
 }
 ```
@@ -1205,80 +1173,37 @@ If `hello.exe` appeared and the program ran — the compiler is installed and wo
 ```text
 bpc run   <input.b+>              — compile and run immediately
 bpc dll   <input.b+>              — compile to DLL
-bpc build <input.b+> [-o <dir>]   — generate C++ UE5 plugin (6 files)
 bpc hlsl  <input.b+>              — generate HLSL shader code
-bpc gpu   <input.b+>              — generate DXIL
-bpc cpp   <input.b+>              — generate C++ code
 bpc mir   <input.b+>              — generate COFF .obj
 bpc bpl   <input.b+>              — lower B+ to BIR and dump
 bpc ir    <input.b+>              — dump BIR pipeline
 bpc cfg   <input.b+>              — dump control flow graph
 bpc dom   <input.b+>              — dump dominator tree
 bpc loops <input.b+>              — dump loop hierarchy
+bpc check <input.b+>              — verify all layers without codegen
+bpc strict <input.b+>             — strict checker
 bpc test  <test.bpt>              — run test
 ```
 
-#### `bpc build <input.b+> [-o <output_dir>]`
+#### `bpc hlsl <input.b+> [-o <output.hlsl>]`
 
-Generates a C++ UE5 plugin from a B+ file with pipeline description (6 files).
-
-| Step | Description |
-|------|-------------|
-| 1 | Reads the entire `.b+` file into memory |
-| 2 | Parses pipeline description |
-| 3 | Generates TSSShaders.h / TSSShaders.cpp |
-| 4 | Generates TSSRuntime.h / TSSRuntime.cpp |
-| 5 | Generates TSSViewExtension.h / TSSViewExtension.cpp |
-| 6 | Writes 6 files to output directory |
-
-If `-o` is omitted, files are written next to the input file.
-
-**Examples:**
-```bash
-bpc build pipeline.b+               → 6 C++ files next to pipeline.b+
-bpc build pipeline.b+ -o ./Plugin   → 6 C++ files in ./Plugin
-```
-
-#### `bpc gpu <input.b+> [-o <output>]` / `bpc hlsl <input.b+> [-o <output.hlsl>]`
-
-Generates HLSL shader code from a B+ file using `@bind`, `@cbuffer`, `@groupshared` annotations.
-Designed for authoring GPU compute shaders in B+ and compiling them via DXC or FXC.
+Generates an HLSL skeleton from a `.b+` pipeline description.
 
 | Step | Description |
 |------|-------------|
 | 1 | Reads the entire `.b+` file |
-| 2 | Parses source into AST |
-| 3 | Parses `@bind(kind, reg, format)` annotations |
-| 4 | Parses `@cbuffer(var, cbName, reg, type)` annotations |
-| 5 | Parses `@groupshared(name, size)` annotations |
-| 6 | Generates HLSL: cbuffers, resource declarations, `[numthreads]`, shader body |
-| 7 | Writes output `.hlsl` file |
-
-**Annotations:**
-
-```rust
-// Textures
-g_InputColor: @bind(t, 0, float4)     // Texture2D<float4> : register(t0)
-g_OutputColor: @bind(u, 0, float4)    // RWTexture2D<float4> : register(u0)
-g_OutputUAV: @bind(u, 1, uint, globallycoherent)  // globallycoherent RWTexture2D<uint>
-// Sampler
-linearClamp: @bind(s, 0)              // SamplerState : register(s0)
-
-// Constant buffer
-inputSize: @cbuffer(FSR2Constants, 0, float2)   // cbuffer FSR2Constants : register(b0) { float2 inputSize; ... }
-
-// Groupshared
-sharedMem: @groupshared(sharedMem, 256)           // groupshared float sharedMem[256];
-```
-
-Inside `entry`, `for(x, y, w, h)` loops translate to `uint x = tid.x; if (x >= w) return;`.
-HLSL intrinsics (WaveActiveSum, InterlockedAdd, mad, lerp, etc.) pass through verbatim.
+| 2 | Parses `pipeline Name { resource ... pass ... }` |
+| 3 | Lowers the pipeline description to BIR (`bir/lowering/lower.zig`) |
+| 4 | Verifies BIR |
+| 5 | Generates HLSL (`bir_hlsl.zig`) and writes the file |
 
 **Example:**
 ```bash
-bpc hlsl fsr2_easu.b+ -o fsr2_easu.hlsl
-dxc -T cs_6_6 -E main -Fo fsr2_easu.cso fsr2_easu.hlsl
+bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
+
+The same BIR can be inspected with `bpc ir`, `bpc cfg`, `bpc dom`, and
+`bpc loops`.
 
 #### `bpc run <input.b+>`
 
@@ -1309,7 +1234,6 @@ bpc run hello.b+      — compiles and runs immediately
 
 - The compiler does **not** use external assemblers, linkers, or LLVM — all machine code is self-generated.
 - `bpc run` compiles to `.exe` and runs it immediately.
-- `bpc build` generates a C++ UE5 plugin (not an .exe).
 
 ---
 
@@ -1458,7 +1382,7 @@ An exported entry point — compiled as a function visible from outside the DLL.
 Used when building DLLs (`bpc dll`) with the `-exports` flag.
 
 ```rust
-export entry TSS_Init {
+export entry Plugin_Init {
     print("init\n")
 }
 ```

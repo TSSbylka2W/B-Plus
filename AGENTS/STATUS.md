@@ -1,6 +1,6 @@
 # Текущее состояние проекта
 
-Обновлено: 2026-11-07.
+Обновлено: 2026-11-08.
 
 ## Ветка и репозиторий
 
@@ -31,7 +31,7 @@
 - Фиксированная база `0x140000000`, ASLR off.
 - `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **4 passed, 0 failed**.
+- E2E: **5 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -40,17 +40,35 @@
 - Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
-- E2E образов: **4 passed, 0 failed** (структурная проверка на Windows).
+- E2E образов: **5 passed, 0 failed** (структурная проверка на Windows).
 - На реальном Linux-хосте запуск ещё не проверялся в этой среде
   (WSL не установлен). Проверка образа структурная и линковочная.
 
 ### Документация
 
-- `AGENTS/` — 11 файлов, полное описание проекта.
+- `AGENTS/` — 16 файлов, полное описание проекта.
+- `docs/README.md` — индекс документации со ссылками на все документы.
 - `docs/LANGUAGE.md`, `docs/ROADMAP.md`.
 - `tests/README.md`, `examples/README.md`.
 
-## Что сделано за последний цикл
+## Цикл 2026-11-08: чистка и инфраструктура
+
+1. Удалён `bpc build` и весь UE5/TSS C++-генератор из
+   `backend/mir/pipeline_gen.zig`; остался только разбор описания pipeline.
+2. `bpc hlsl` / `ir` / `cfg` / `dom` / `loops` больше не запускают
+   оптимизатор и не падают: BIR проверяется верификатором и выводится сразу
+   после lowering. `bpc dom` печатает дерево доминирования, а не CFG.
+3. Исправлены два бага BIR:
+   - `texture_store` регистрирует use-связи через `addInst`;
+   - `replaceAllUses` в `cfgsimplify` не падает на `NO_VALUE`.
+4. Удалён бинарный мусор из `examples/`; `.gitignore` и `tools/sync.ps1`
+   исключают `examples/hello` и `.bpc_*`.
+5. Документация разложена по индексам: `docs/README.md` + `AGENTS/README.md`,
+   ссылки добавлены в корневой `README.md`.
+6. `build.ps1 check` — `ALL CHECKS PASSED`, Strict 40/40, E2E 5/5 на Windows и
+   Linux-образах.
+
+## Предыдущий цикл: P0–P2
 
 1. Исправлен PE-линкер:
    - addend релокаций;

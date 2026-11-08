@@ -28,6 +28,10 @@ C:\B-Plus\AGENTS\
 ├── INTERNALS.md         подробный пайплайн до файлов и функций
 ├── PLATFORMS.md         Windows (PE) + Linux (ELF) в деталях
 ├── COMMANDS.md          все команды: сборка, тесты, запуск, отладка
+├── STRICTNESS.md        правила строгого чекера
+├── ERROR_CODES.md       стабильные коды диагностик
+├── AI_ERRORS.md         типичные ошибки ИИ-агентов
+├── RUST_LAYER.md        строгий драйвер/типы/диагностика на Rust
 ├── TREE.md              полное дерево всего репозитория
 ├── AGENTS_TREE.md       полное дерево этой папки и правила поддержки
 ├── STATUS.md            что сделано, что сломано, что дальше
@@ -45,10 +49,15 @@ C:\B-Plus\AGENTS\
 | 5 | [PLATFORMS.md](PLATFORMS.md) | Windows и Linux: как один исходник даёт две платформы |
 | 6 | [INTERNALS.md](INTERNALS.md) | Глубокое погружение: от токена до машинного кода |
 | 7 | [COMMANDS.md](COMMANDS.md) | Все команды сборки, тестов, запуска, отладки |
-| 8 | [TREE.md](TREE.md) | Полное дерево каталогов: что где лежит |
-| 9 | [AGENTS_TREE.md](AGENTS_TREE.md) | Дерево этой папки и правила её поддержки |
-| 10 | [STATUS.md](STATUS.md) | Текущее состояние, проблемы, дорожная карта |
-| 11 | [GOTCHAS.md](GOTCHAS.md) | Грабли, на которые уже наступали |
+| 8 | [STRICTNESS.md](STRICTNESS.md) | Что запрещает строгий чекер и как читать диагностику |
+| 9 | [ERROR_CODES.md](ERROR_CODES.md) | Стабильные коды ошибок |
+| 10 | [RUST_LAYER.md](RUST_LAYER.md) | Строгий слой на Rust |
+| 11 | [TREE.md](TREE.md) | Полное дерево каталогов: что где лежит |
+| 12 | [AGENTS_TREE.md](AGENTS_TREE.md) | Дерево этой папки и правила её поддержки |
+| 13 | [STATUS.md](STATUS.md) | Текущее состояние, проблемы, дорожная карта |
+| 14 | [GOTCHAS.md](GOTCHAS.md) | Грабли, на которые уже наступали |
+
+Остальная документация — в [../docs/README.md](../docs/README.md).
 
 ## TL;DR
 
@@ -80,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 check
 ALL CHECKS PASSED
 ```
 
-включая `4 passed, 0 failed` для Windows E2E и `4 passed, 0 failed` для
+включая `5 passed, 0 failed` для Windows E2E и `5 passed, 0 failed` для
 Linux-образов.
 
 ## Что НЕЛЬЗЯ делать
@@ -114,7 +123,7 @@ C:\B-Plus\
 ├── examples\        hello.b+, fib.b+, fizzbuzz.b+, plan/
 ├── tests\           E2E: cases.txt, run.ps1, expected/
 ├── tools\           dump_elf.ps1, dump_exe_elf.ps1, check_dependencies.ps1
-├── docs\            LANGUAGE.md, ROADMAP.md
+├── docs\            README.md (индекс), LANGUAGE.md, ROADMAP.md
 ├── bplus-vscode\    расширение VS Code для подсветки B+
 ├── build.ps1        build | test | doctor | e2e | check | run
 └── bpc.bat          запуск bpc без PowerShell
