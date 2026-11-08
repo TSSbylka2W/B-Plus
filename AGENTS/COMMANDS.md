@@ -57,8 +57,9 @@ Compiler stability: OK
 [ OK ] counter
 [ OK ] guard
 [ OK ] body
+[ OK ] basics
 
-7 passed, 0 failed
+8 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
@@ -66,8 +67,9 @@ Compiler stability: OK
 [ OK ] counter (linux image verified)
 [ OK ] guard (linux image verified)
 [ OK ] body (linux image verified)
+[ OK ] basics (linux image verified)
 
-7 passed, 0 failed
+8 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
