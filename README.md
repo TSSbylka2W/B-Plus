@@ -315,8 +315,8 @@ bpc doctor            — проверка здоровья компилятор
 | Операторы | [docs/language/operators.md](docs/language/operators.md) |
 | `if`, `while`, `for` | [docs/language/control-flow.md](docs/language/control-flow.md) |
 | Функции | [docs/language/functions.md](docs/language/functions.md) |
-| Массивы и срезы (WIP) | [docs/language/collections.md](docs/language/collections.md) |
-| Структуры и enum (WIP) | [docs/language/structs-enums.md](docs/language/structs-enums.md) |
+| Массивы и срезы | [docs/language/collections.md](docs/language/collections.md) |
+| Структуры и enum | [docs/language/structs-enums.md](docs/language/structs-enums.md) |
 | Комментарии | [docs/language/comments.md](docs/language/comments.md) |
 | Ошибки и диагностика | [docs/language/diagnostics.md](docs/language/diagnostics.md) |
 
@@ -838,8 +838,8 @@ The reference is split by topic:
 | Operators | [docs/language/en/operators.md](docs/language/en/operators.md) |
 | `if`, `while`, `for` | [docs/language/en/control-flow.md](docs/language/en/control-flow.md) |
 | Functions | [docs/language/en/functions.md](docs/language/en/functions.md) |
-| Arrays and slices (WIP) | [docs/language/en/collections.md](docs/language/en/collections.md) |
-| Structs and enums (WIP) | [docs/language/en/structs-enums.md](docs/language/en/structs-enums.md) |
+| Arrays and slices | [docs/language/en/collections.md](docs/language/en/collections.md) |
+| Structs and enums | [docs/language/en/structs-enums.md](docs/language/en/structs-enums.md) |
 | Comments | [docs/language/en/comments.md](docs/language/en/comments.md) |
 | Errors and diagnostics | [docs/language/en/diagnostics.md](docs/language/en/diagnostics.md) |
 

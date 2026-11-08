@@ -354,8 +354,9 @@ fn defineVarsFromStatement(
     }
 
     // var x:i32 = 10 (old syntax)
-    if (std.mem.startsWith(u8, s, "var ")) {
-        const rest = s["var ".len..];
+    if (std.mem.startsWith(u8, s, "var ") or std.mem.startsWith(u8, s, "let ")) {
+        var rest = if (std.mem.startsWith(u8, s, "var ")) s["var ".len..] else s["let ".len..];
+        if (std.mem.startsWith(u8, rest, "mut ")) rest = rest["mut ".len..];
         const name = extractVarName(rest);
         const vtype = extractVarType(rest);
         if (name.len > 0) {
@@ -415,7 +416,12 @@ fn validateFuncBody(
         const trimmed = std.mem.trim(u8, line, " \t\r\n");
         if (trimmed.len == 0) continue;
 
-        if (std.mem.startsWith(u8, trimmed, "return")) return_count += 1;
+        if (std.mem.startsWith(u8, trimmed, "return") or
+            std.mem.indexOf(u8, trimmed, "=> { return") != null or
+            std.mem.indexOf(u8, trimmed, "=> return") != null)
+        {
+            return_count += 1;
+        }
 
         //scan for top-level statements at depth 0
         var scan_depth: i32 = 0;
@@ -552,8 +558,9 @@ fn validateBody(
                 }
             }
 
-            if (std.mem.startsWith(u8, trimmed, "var ")) {
-                const rest = trimmed["var ".len..];
+            if (std.mem.startsWith(u8, trimmed, "var ") or std.mem.startsWith(u8, trimmed, "let ")) {
+                var rest = if (std.mem.startsWith(u8, trimmed, "var ")) trimmed["var ".len..] else trimmed["let ".len..];
+                if (std.mem.startsWith(u8, rest, "mut ")) rest = rest["mut ".len..];
                 const name = extractVarName(rest);
                 const vtype = extractVarType(rest);
                 if (name.len > 0) {
@@ -606,6 +613,15 @@ fn validateBodyLine(
     src: []const u8,
 ) !void {
     if (line.len == 0) return;
+
+    if (std.mem.indexOf(u8, line, "=>")) |arrow| {
+        const arm_body = std.mem.trim(u8, line[arrow + 2 ..], " \t\r\n");
+        if (arm_body.len == 0) return;
+        if (arm_body[0] == '{' and arm_body[arm_body.len - 1] == '}') {
+            return validateBodyLine(allocator, std.mem.trim(u8, arm_body[1 .. arm_body.len - 1], " \t\r\n"), symtab, defined_funcs, defined_structs, defined_enums, file_path, src);
+        }
+        return validateBodyLine(allocator, arm_body, symtab, defined_funcs, defined_structs, defined_enums, file_path, src);
+    }
 
     if (std.mem.indexOf(u8, line, "[-") != null) {
         const ln = findLineNumber(src, line);
@@ -836,7 +852,7 @@ fn isKeyword(ident: []const u8) bool {
     const kws = [_][]const u8{
         "state", "entry",  "fn",    "var",    "if",    "else",   "while", "return", "print",
         "free",  "struct", "enum",  "import", "on",    "always", "run",   "break",  "continue",
-        "defer", "for",    "match", "true",   "false", "null",
+        "defer", "for",    "match", "true",   "false", "null",   "let",   "mut",    "unsafe",
     };
     for (kws) |kw| {
         if (std.mem.eql(u8, ident, kw)) return true;
@@ -1059,8 +1075,8 @@ fn checkTypeAssignment(
     const trimmed = std.mem.trim(u8, line, " \t\r\n");
 
     // "var x: Type = expr" — check if expr type matches Type
-    if (std.mem.startsWith(u8, trimmed, "var ")) {
-        const rest = trimmed["var ".len..];
+    if (std.mem.startsWith(u8, trimmed, "var ") or std.mem.startsWith(u8, trimmed, "let ")) {
+        const rest = if (std.mem.startsWith(u8, trimmed, "var ")) trimmed["var ".len..] else trimmed["let ".len..];
         const vtype = extractVarType(rest);
         const eq_idx = std.mem.indexOfScalar(u8, rest, '=');
         if (vtype != null and eq_idx != null) {
@@ -1080,7 +1096,7 @@ fn checkTypeAssignment(
     }
 
     // "x = expr" — check if expr type matches x's declared type
-    if (!std.mem.startsWith(u8, trimmed, "var ")) {
+    if (!(std.mem.startsWith(u8, trimmed, "var ") or std.mem.startsWith(u8, trimmed, "let "))) {
         if (std.mem.indexOfScalar(u8, trimmed, '=')) |eq_idx| {
             const lhs = std.mem.trim(u8, trimmed[0..eq_idx], " \t\r\n");
             if (lhs.len > 0 and !std.mem.containsAtLeast(u8, lhs, 1, " ")) {
