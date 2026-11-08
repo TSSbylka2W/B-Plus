@@ -7,26 +7,28 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+$sync = Join-Path $root "tools\sync.ps1"
 
 Write-Host "Dual push: vibecodersru/B-Plus + bylka2W/b-plus"
 Write-Host "Branch: $Branch"
 
-& (Join-Path $root "tools\sync.ps1") -Task push -Branch $Branch -Message $Message -DryRun:$DryRun
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $sync -Task push -Branch $Branch -Message $Message -DryRun:$DryRun
+if (-not $?) { exit 1 }
 
 if (-not $DryRun -and -not $SkipMain -and $Branch -ne "main") {
     Write-Host "Dual push: syncing main in both projects"
-    & (Join-Path $root "tools\sync.ps1") -Task push -Branch main -Message $Message
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $sync -Task push -Branch main -Message $Message
+    if (-not $?) { exit 1 }
 }
 
 if (-not $DryRun) {
-    & (Join-Path $root "tools\sync.ps1") -Task verify -Branch $Branch
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $sync -Task verify -Branch $Branch
+    if (-not $?) { exit 1 }
     if (-not $SkipMain -and $Branch -ne "main") {
-        & (Join-Path $root "tools\sync.ps1") -Task verify -Branch main
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $sync -Task verify -Branch main
+        if (-not $?) { exit 1 }
     }
 }
 
+Write-Host "Dual push complete: both projects identical"
 exit 0
