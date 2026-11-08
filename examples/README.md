@@ -6,6 +6,7 @@
 | `fib.b+` | METAL | работает (E2E) |
 | `fizzbuzz.b+` | METAL | работает (E2E) |
 | `basics.b+` | METAL | работает (E2E): `+=`, `for in`, escapes |
+| `arrays.b+` | METAL | работает (E2E): `[N]i64`, литерал, `xs[i]` |
 | `plan/lock.b+` | PLAN | работает (E2E): переходы, `exit` |
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |
 | `plan/guard.b+` | PLAN | работает (E2E): guard'ы `[expr]` |
