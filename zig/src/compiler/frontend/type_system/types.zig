@@ -28,8 +28,12 @@ pub const BuiltinKind = enum(u8) {
 pub const TypeVarId = struct {
     index: u32,
     pub const INVALID = TypeVarId{ .index = std.math.maxInt(u32) };
-    pub fn new(idx: u32) TypeVarId { return .{ .index = idx }; }
-    pub fn isValid(self: TypeVarId) bool { return self.index != std.math.maxInt(u32); }
+    pub fn new(idx: u32) TypeVarId {
+        return .{ .index = idx };
+    }
+    pub fn isValid(self: TypeVarId) bool {
+        return self.index != std.math.maxInt(u32);
+    }
 };
 
 pub const Mutability = enum { @"const", mut };
@@ -111,16 +115,14 @@ pub const TypeData = union(enum) {
             .builtin => |b| try writer.print("{s}", .{@tagName(b)}),
             .adt => |a| try writer.print("Adt({d})", .{a.def_id.index}),
             .pointer => |p| {
-                if (p.mutable == .mut) try writer.print("*mut {d}", .{p.pointee.index})
-                else try writer.print("*{d}", .{p.pointee.index});
+                if (p.mutable == .mut) try writer.print("*mut {d}", .{p.pointee.index}) else try writer.print("*{d}", .{p.pointee.index});
             },
             .slice => |s| try writer.print("[{d}]", .{s.element.index}),
             .array => |a| try writer.print("[{d}; {d}]", .{ a.element.index, a.length }),
             .tuple => |t| try writer.print("({d} params)", .{t.elements.len}),
             .fn_ptr => |f| try writer.print("fn({d}) -> {d}", .{ f.params.len, f.ret.index }),
             .reference => |r| {
-                if (r.mutable == .mut) try writer.print("&mut {d}", .{r.referent.index})
-                else try writer.print("&{d}", .{r.referent.index});
+                if (r.mutable == .mut) try writer.print("&mut {d}", .{r.referent.index}) else try writer.print("&{d}", .{r.referent.index});
             },
             .optional => |o| try writer.print("{d}?", .{o.inner.index}),
             .error_union => |eu| try writer.print("{d}!{d}", .{ eu.ok.index, eu.err.index }),

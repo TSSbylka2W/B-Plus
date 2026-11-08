@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const Allocator = std.mem.Allocator;
 const bir = @import("bir.zig");
 const types_mod = @import("bir_types.zig");
