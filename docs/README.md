@@ -26,8 +26,8 @@
 | Операторы | [language/operators.md](language/operators.md) | ✅ |
 | Управляющие конструкции | [language/control-flow.md](language/control-flow.md) | ✅ |
 | Функции | [language/functions.md](language/functions.md) | ✅ |
-| Массивы и срезы | [language/collections.md](language/collections.md) | ⛔ |
-| Структуры и enum | [language/structs-enums.md](language/structs-enums.md) | ⛔ |
+| Массивы и срезы | [language/collections.md](language/collections.md) | 🟡 |
+| Структуры и enum | [language/structs-enums.md](language/structs-enums.md) | 🟡 |
 | Комментарии | [language/comments.md](language/comments.md) | ✅ |
 | Диагностика | [language/diagnostics.md](language/diagnostics.md) | ✅ |
 | METAL | [language/metal.md](language/metal.md) | ✅ |

@@ -54,7 +54,18 @@ fn main() {
 }
 ```
 
-`let` is not supported in the current version; use `var`.
+`let` declares an immutable variable; `let mut` declares a mutable one:
+
+```b+
+fn main() {
+    let x: i64 = 42
+    let mut y: i64 = 10
+    y += x
+    print_i64(y)
+}
+```
+
+Assigning to a `let` without `mut` produces `E0306`.
 
 ## Assignment
 
@@ -105,7 +116,7 @@ fn main() {
 | `var` with type and inference | ✅ | verified |
 | comma-separated `var` | 🟡 | in PLAN states |
 | `=`, `+=`, `-=`, `*=`, `/=`, `%=` | ✅ | verified |
-| `let` | ⛔ | not supported |
+| `let`, `let mut` | ✅ | verified, `let` is immutable |
 | state values across `fire` | ⛔ | WIP |
 | pointer assignment `*p = x` | ⛔ | WIP |
 
