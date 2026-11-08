@@ -93,7 +93,6 @@ Remove-Item -Recurse -Force .zig-cache, zig-out
 ## `bpc` — команды компилятора
 
 ```
-bpc build  <pipeline.b+> [-o <output_dir>]
 bpc dll    <input.b+> [-o <output.dll>] [-exports <n1,n2,...>]
 bpc run    <input.b+> [-o <output>] [--target windows|linux]
 bpc test   <test.bpt>
