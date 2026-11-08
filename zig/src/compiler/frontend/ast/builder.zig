@@ -72,9 +72,20 @@ pub const AstBuilder = struct {
             .impl_decl => self.lowerImplDecl(node),
             .type_decl => self.lowerTypeAlias(node),
             .import_decl => self.lowerImport(node),
-            .expr_stmt, .let_stmt, .var_stmt, .const_stmt, .if_stmt, .while_stmt,
-            .for_stmt, .loop_stmt, .return_stmt, .break_stmt, .continue_stmt,
-            .defer_stmt, .errdefer_stmt, .block_stmt,
+            .expr_stmt,
+            .let_stmt,
+            .var_stmt,
+            .const_stmt,
+            .if_stmt,
+            .while_stmt,
+            .for_stmt,
+            .loop_stmt,
+            .return_stmt,
+            .break_stmt,
+            .continue_stmt,
+            .defer_stmt,
+            .errdefer_stmt,
+            .block_stmt,
             => {
                 self.stmts_as_items.append(.{ .statement = self.lowerStmt(node) }) catch {};
                 return null;
@@ -658,8 +669,16 @@ pub const AstBuilder = struct {
 
     pub fn lowerExpr(self: *AstBuilder, node: SyntaxNode) ExprId {
         return switch (node.kind()) {
-            .literal_expr, .int_literal, .float_literal, .string_literal, .char_literal,
-            .byte_literal, .byte_string_literal, .true_literal, .false_literal, .null_literal,
+            .literal_expr,
+            .int_literal,
+            .float_literal,
+            .string_literal,
+            .char_literal,
+            .byte_literal,
+            .byte_string_literal,
+            .true_literal,
+            .false_literal,
+            .null_literal,
             => self.lowerLiteral(node),
             .identifier_expr, .identifier => self.lowerIdentifier(node),
             .binary_expr => self.lowerBinaryExpr(node),
@@ -1064,8 +1083,7 @@ pub const AstBuilder = struct {
 
         var iter = node.childNodes();
         while (iter.next()) |child| {
-            if (child.kind() == .match_expr)
-            {
+            if (child.kind() == .match_expr) {
                 var pat_id: PatId = PatId.INVALID;
                 var arm_body: ?ExprId = null;
                 var arm_iter = child.childNodes();
