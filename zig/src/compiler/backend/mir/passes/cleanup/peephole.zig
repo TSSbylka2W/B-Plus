@@ -163,7 +163,10 @@ fn putVal(map: *std.AutoHashMap(u32, VRegVal), dv: u32, val: VRegVal) !void {
 
 fn handleMov(map: *std.AutoHashMap(u32, VRegVal), block: *mir.MBlock, ip: *usize) !void {
     const m = block.instrs.items[ip.*].mov;
-    const dv = vreg(m.dst) orelse { ip.* += 1; return; };
+    const dv = vreg(m.dst) orelse {
+        ip.* += 1;
+        return;
+    };
 
     const new_src = resolveConstOp(map, m.src);
 
@@ -191,7 +194,10 @@ fn handleAddSub(map: *std.AutoHashMap(u32, VRegVal), block: *mir.MBlock, ip: *us
 
     const dst = if (tag == 0) inst.add.dst else inst.sub.dst;
     const src = if (tag == 0) inst.add.src else inst.sub.src;
-    const dv = vreg(dst) orelse { ip.* += 1; return; };
+    const dv = vreg(dst) orelse {
+        ip.* += 1;
+        return;
+    };
 
     const new_src = resolveConstOp(map, src);
 
@@ -213,7 +219,10 @@ fn handleAddSub(map: *std.AutoHashMap(u32, VRegVal), block: *mir.MBlock, ip: *us
 
 fn handleIMul(map: *std.AutoHashMap(u32, VRegVal), block: *mir.MBlock, ip: *usize) !void {
     const m = block.instrs.items[ip.*].imul;
-    const dv = vreg(m.dst) orelse { ip.* += 1; return; };
+    const dv = vreg(m.dst) orelse {
+        ip.* += 1;
+        return;
+    };
 
     const new_src = resolveConstOp(map, m.src);
 
@@ -298,7 +307,10 @@ fn isZero(op: mir.MOperand) bool {
 
 fn handleLoad(map: *std.AutoHashMap(u32, VRegVal), block: *mir.MBlock, ip: *usize) !void {
     const m = block.instrs.items[ip.*].load;
-    const dv = vreg(m.dst) orelse { ip.* += 1; return; };
+    const dv = vreg(m.dst) orelse {
+        ip.* += 1;
+        return;
+    };
     const new_ptr = resolveCopyOp(map, m.ptr);
     redefineVReg(map, dv);
     if (!operandEq(new_ptr, m.ptr)) {
