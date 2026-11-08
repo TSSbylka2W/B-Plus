@@ -1,0 +1,209 @@
+# PLAN: states and events
+
+PLAN is a deterministic state machine. A program declares states,
+transitions, and entry points; `fire` fixes the event order.
+
+## State
+
+```b+
+state Red {
+    on timer -> Green
+    entry { print("RED\n") }
+}
+```
+
+A state can contain variables (`var`), transitions (`on`, `always`), and
+`entry` / `exit` blocks.
+
+## Event transition
+
+```b+
+on <event> -> <TargetState>
+```
+
+When the event fires, `exit` of the current state runs first, then the
+transition body, then `entry` of the target state.
+
+```b+
+state Green {
+    on timer -> Yellow
+    on pedestrian -> Red
+}
+```
+
+## Guard
+
+A condition in square brackets is checked before the transition:
+
+```b+
+on open [key == 1] -> Opened
+```
+
+If it is false, the state does not change and the transition body does not
+run. Guards are compiled into a function returning `bool`.
+
+```b+
+state Door {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+```
+
+## Transition body
+
+A braced body runs between `exit` and `entry`:
+
+```b+
+state Idle {
+    on activate -> Active { print("switching\n") }
+    entry { print("idle\n") }
+    exit { print("leaving idle\n") }
+}
+
+state Active {
+    entry { print("active\n") }
+}
+
+fire activate
+```
+
+## Self target
+
+`-> Self` stays in the current state. `exit` and `entry` do not run, but the
+transition body does:
+
+```b+
+state Active {
+    on bump -> Self { print("bump\n") }
+    entry { print("active\n") }
+}
+
+fire bump
+```
+
+## Unconditional transition
+
+```b+
+always -> <TargetState>
+```
+
+`always` fires immediately on entering the state, without waiting for an
+event. An explicit `on` handler has priority over `always`.
+
+```b+
+state Init {
+    always -> Menu
+}
+```
+
+## Entry and exit
+
+```b+
+state Door {
+    entry { print("entered\n") }
+    exit  { print("left\n") }
+    on open -> Opened
+}
+```
+
+- `entry { ... }` runs on entering the state;
+- `exit { ... }` runs before leaving it.
+
+For `-> Self` neither block runs.
+
+## Event order
+
+```b+
+fire open
+fire knock
+```
+
+`fire` lists events in the order they arrive. The compiler builds a
+deterministic dispatcher that selects the handler for the current state.
+
+## Entry points
+
+```b+
+entry main {
+    print("Starting...\n")
+}
+```
+
+`entry` runs once at startup.
+
+```b+
+export entry Plugin_Init {
+    print("init\n")
+}
+```
+
+`export entry` is exported from a DLL (`bpc dll -exports`).
+
+## Print
+
+```b+
+print("text")
+```
+
+Escapes: `\n`, `\r`, `\t`, `\\`, `\"`.
+
+## Complete example
+
+```b+
+state Locked {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit  { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+    exit  { print("lock\n") }
+    on close -> Locked
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+fire close
+```
+
+## Limitations
+
+| Feature | Status | Note |
+|---------|--------|------|
+| `state`, `on`, `always` | ✅ | E2E covered |
+| `entry`, `exit` | ✅ | E2E covered |
+| guard `[expr]` | ✅ | E2E covered |
+| transition body `{ ... }` | ✅ | E2E covered |
+| `-> Self` | ✅ | E2E covered |
+| `fire` | ✅ | deterministic order |
+| state variables across transitions | ⛔ | values do not persist between handlers |
+| `stdin` to events | ⛔ | only explicit `fire` for now |
+
+Variables declared inside a single handler work as locals. Do not rely on a
+state variable keeping its value across separate `fire` calls.
+
+## See also
+
+- [Variables](variables.md)
+- [Types](types.md)
+- [Operators](operators.md)
+- [Control flow](control-flow.md)
