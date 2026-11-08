@@ -1,0 +1,75 @@
+# Types and literals
+
+## Integers and bool
+
+| Type | Size | Note |
+|------|------|------|
+| `i8`, `int8`, `byte`, `bool` | 1 byte | `bool` is 0 or 1 |
+| `i16`, `int16`, `short`, `half` | 2 bytes | |
+| `i32`, `int32`, `u32` | 4 bytes | |
+| `i64`, `int64`, `u64` | 8 bytes | main integer type |
+| `int`, `uint` | 8 bytes | aliases for `i64` and `u64` |
+
+## Floating point
+
+| Type | Size |
+|------|------|
+| `f32`, `float` | 4 bytes |
+| `f64` | 8 bytes |
+
+## Pointers and special types
+
+| Type | Size |
+|------|------|
+| `*T` | 8 bytes |
+| `void` | 0 |
+
+## Literals
+
+```b+
+42
+-7
+3.14
+true
+false
+"text\n"
+```
+
+String escapes:
+
+| Form | Meaning |
+|------|---------|
+| `\n` | newline |
+| `\r` | carriage return |
+| `\t` | tab |
+| `\\` | backslash |
+| `\"` | quote |
+
+## Type annotations
+
+```b+
+var count: i64 = 0
+var ratio: f64 = 0.5
+var ok: bool = true
+```
+
+Without an annotation the type is inferred from the value.
+
+## Casts
+
+Explicit casts are not documented as stable yet. Arithmetic runs in 64-bit
+registers; use `i64` and `u64` for portable code.
+
+## Verified
+
+| Feature | Status |
+|---------|--------|
+| `i64`, `i32`, `bool` in expressions | ✅ |
+| `f64` declarations | 🟡 |
+| string literals and escapes | ✅ |
+| `f32`, `i8`, `i16`, `u8`, `u16` | 🟡 |
+
+## See also
+
+- [Variables](variables.md)
+- [Operators](operators.md)
