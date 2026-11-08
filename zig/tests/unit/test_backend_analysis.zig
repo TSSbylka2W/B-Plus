@@ -49,8 +49,6 @@ pub fn main() !void {
     try stdout.print("\n=== ALL TESTS PASSED ===\n", .{});
 }
 
-// ─── Helper: build BIR directly ───
-
 fn buildSimpleAddModule(alloc: std.mem.Allocator) !bir.Module {
     var mod = bir.Module.init(alloc);
 
@@ -257,8 +255,6 @@ fn buildDiamondModule(alloc: std.mem.Allocator) !bir.Module {
 
     return mod;
 }
-
-// ─── Tests ───
 
 fn testLinearCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testLinearCFG ---\n");
@@ -470,7 +466,6 @@ fn testFullPipeline(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testMem2Reg ---\n");
 
-    // Test 1: Simple alloca → store → load in linear CFG
     {
         try stdout.writeAll("  test 1: linear alloca\n");
         var mod = bir.Module.init(alloc);
@@ -482,30 +477,45 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b1 = try mod.addBlock(func_id, "exit");
 
         const alloca_val = try mod.addInst(func_id, b0, .{
-            .op = .alloca, .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         const c42 = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 42 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 42 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c42 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b1 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b1 },
         });
 
         const loaded = try mod.addInst(func_id, b1, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{loaded}),
             .data = .{ .none = {} },
         });
@@ -537,7 +547,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.print("    PASS: ret uses const 42 directly\n", .{});
     }
 
-    // Test 2: Diamond CFG — alloca in both branches, loads in merge
     {
         try stdout.writeAll("  test 2: diamond alloca (phi insertion)\n");
         var mod = bir.Module.init(alloc);
@@ -552,45 +561,68 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b3 = try mod.addBlock(func_id, "if.merge");
 
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i1_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .bool = true } },
+            .op = .@"const",
+            .ty = i1_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .bool = true } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = &.{},
             .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
 
         const alloca_val = try mod.addInst(func_id, b1, .{
-            .op = .alloca, .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         const c10 = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c10 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
         const loaded = try mod.addInst(func_id, b3, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{loaded}),
             .data = .{ .none = {} },
         });
@@ -648,7 +680,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.print("    PASS\n", .{});
     }
 
-    // Test 3: Store dominant — same value stored in all paths
     {
         try stdout.writeAll("  test 3: store dominant\n");
         var mod = bir.Module.init(alloc);
@@ -659,25 +690,37 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b0 = try mod.addBlock(func_id, "entry");
 
         const alloca_val = try mod.addInst(func_id, b0, .{
-            .op = .alloca, .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         const c99 = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 99 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 99 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c99 }),
             .data = .{ .none = {} },
         });
         const loaded = try mod.addInst(func_id, b0, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{loaded}),
             .data = .{ .none = {} },
         });
@@ -721,12 +764,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         }
     }
 
-    // Test 4: if/else phi — stores in BOTH branches, phi inserted at merge
-    // Expected after mem2reg:
-    //   entry:  const 10, const 20, cond_br → then/else
-    //   then:   br merge
-    //   else:   br merge
-    //   merge:  phi [10, then], [20, else] → ret phi_result
     {
         try stdout.writeAll("  test 4: if/else diamond phi\n");
         var mod = bir.Module.init(alloc);
@@ -740,65 +777,88 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b_else = try mod.addBlock(func_id, "if.else");
         const b_merge = try mod.addBlock(func_id, "if.merge");
 
-        // entry: alloca, const 10, const 20, store 10, store 20, cond_br
         const alloca_val = try mod.addInst(func_id, b_entry, .{
-            .op = .alloca, .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         const c10 = try mod.addInst(func_id, b_entry, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         const c20 = try mod.addInst(func_id, b_entry, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 20 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 20 } },
         });
-        // dummy condition (we don't need a real one for this test)
+
         const cond = try mod.addInst(func_id, b_entry, .{
-            .op = .@"const", .ty = try mod.types.scalarType(.i1), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = try mod.types.scalarType(.i1),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         _ = try mod.addInst(func_id, b_entry, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{cond}),
             .data = .{ .cond_branch = .{ .cond = cond, .then_block = b_then, .else_block = b_else } },
         });
 
-        // then: store 10 → alloca, br merge
         _ = try mod.addInst(func_id, b_then, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c10 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_then, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b_merge },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b_merge },
         });
 
-        // else: store 20 → alloca, br merge
         _ = try mod.addInst(func_id, b_else, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c20 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_else, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b_merge },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b_merge },
         });
 
-        // merge: load from alloca, ret load_result
         const loaded = try mod.addInst(func_id, b_merge, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_merge, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{loaded}),
             .data = .{ .none = {} },
         });
 
-        // print before
         try stdout.writeAll("    before:\n");
         {
             const func_b = mod.getFunction(func_id);
@@ -815,13 +875,11 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
             }
         }
 
-        // run mem2reg
         var pm = bir.PassManager.init(alloc);
         defer pm.deinit();
         try pm.addPass(bir_mem2reg.Mem2RegPass);
         try runPasses(&pm, &mod, alloc);
 
-        // print after
         var found_phi = false;
         var phi_block: i64 = -1;
         var phi_incoming_count: usize = 0;
@@ -836,7 +894,7 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
                         found_phi = true;
                         phi_block = @intCast(bi);
                         phi_incoming_count = inst.data.phi_incoming.len;
-                        // print phi incoming
+
                         try stdout.print("        [{d}] phi incoming=[", .{inst.result});
                         for (inst.data.phi_incoming, 0..) |inc, ii| {
                             if (ii > 0) try stdout.writeAll(", ");
@@ -856,7 +914,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
             }
         }
 
-        // verify: alloca/store/load gone
         var found_alloca = false;
         var found_store = false;
         var found_load = false;
@@ -874,12 +931,10 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         try std.testing.expect(!found_store);
         try std.testing.expect(!found_load);
 
-        // verify: phi exists in merge block
         try std.testing.expect(found_phi);
-        try std.testing.expectEqual(@as(i64, 3), phi_block); // merge is block 3
+        try std.testing.expectEqual(@as(i64, 3), phi_block);
         try std.testing.expectEqual(@as(usize, 2), phi_incoming_count);
 
-        // verify: ret operand is phi result
         const func_check = mod.getFunction(func_id);
         const merge_blk = func_check.blocks.items[3];
         for (merge_blk.instrs.items) |inst| {
@@ -888,19 +943,17 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
             }
         }
 
-        // verify: phi incoming values are the constants (c10, c20)
         for (merge_blk.instrs.items) |inst| {
             if (inst.op == .phi) {
                 const inc0 = inst.data.phi_incoming[0];
                 const inc1 = inst.data.phi_incoming[1];
-                // values should be c10 and c20 (order may vary)
+
                 const v0 = if (inc0.value == c10) @as(i64, 10) else if (inc0.value == c20) @as(i64, 20) else -1;
                 const v1 = if (inc1.value == c10) @as(i64, 10) else if (inc1.value == c20) @as(i64, 20) else -1;
                 try std.testing.expect(v0 == 10 or v0 == 20);
                 try std.testing.expect(v1 == 10 or v1 == 20);
-                try std.testing.expect(v0 + v1 == 30); // one is 10, other is 20
+                try std.testing.expect(v0 + v1 == 30);
 
-                // verify incoming blocks are then and else
                 const b0 = inc0.block;
                 const b1 = inc1.block;
                 try std.testing.expect((b0 == b_then and b1 == b_else) or (b0 == b_else and b1 == b_then));
@@ -909,7 +962,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
             }
         }
 
-        // verify with verifier
         {
             var result = bir_verify.verify(&mod, .{});
             defer result.deinit();
@@ -923,7 +975,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.print("    PASS\n", .{});
     }
 
-    // Test 5: mem2reg + cfgsimplify pipeline
     {
         try stdout.writeAll("  test 5: mem2reg + cfgsimplify pipeline\n");
         var mod = bir.Module.init(alloc);
@@ -932,72 +983,89 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
         const i64_ty = try mod.types.scalarType(.i64);
         const func_id = try mod.addFunction("pipe_test", try mod.types.voidType(), .internal);
 
-        // entry → middle → exit
-        // entry: alloca, store 42, br → middle
-        // middle: load alloca, store 42 again, br → exit
-        // exit: load alloca, ret
         const b_entry = try mod.addBlock(func_id, "entry");
         const b_middle = try mod.addBlock(func_id, "middle");
         const b_exit = try mod.addBlock(func_id, "exit");
 
         const alloca_val = try mod.addInst(func_id, b_entry, .{
-            .op = .alloca, .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         const c42 = try mod.addInst(func_id, b_entry, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 42 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 42 } },
         });
         _ = try mod.addInst(func_id, b_entry, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c42 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_entry, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b_middle },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b_middle },
         });
 
-        // middle: load (dead), store again, br exit
         _ = try mod.addInst(func_id, b_middle, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         const c42b = try mod.addInst(func_id, b_middle, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 42 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 42 } },
         });
         _ = try mod.addInst(func_id, b_middle, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ alloca_val, c42b }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_middle, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b_exit },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b_exit },
         });
 
-        // exit: load, ret
         const final_load = try mod.addInst(func_id, b_exit, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{alloca_val}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b_exit, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{final_load}),
             .data = .{ .none = {} },
         });
 
-        // run pipeline: mem2reg then cfgsimplify
         var pm = bir.PassManager.init(alloc);
         defer pm.deinit();
         try pm.addPass(bir_mem2reg.Mem2RegPass);
         try pm.addPass(bir_cfgsimplify.CFGSimplifyPass);
         try runPasses(&pm, &mod, alloc);
 
-        // verify: no alloca/store/load
         var found_alloca = false;
         var found_store = false;
         var found_load = false;
@@ -1044,8 +1112,6 @@ fn testMem2Reg(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.print("  ALL mem2reg tests PASSED\n", .{});
 }
 
-// ─── CFGSimplify dedicated tests ───
-
 fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("\n--- testCFGSimplify ---\n");
 
@@ -1062,29 +1128,46 @@ fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b2 = try mod.addBlock(func_id, "exit");
 
         _ = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 5 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 5 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b1 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b1 },
         });
 
         _ = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b2 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b2 },
         });
 
         const c_exit = try mod.addInst(func_id, b2, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 99 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 99 } },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{c_exit}),
             .data = .{ .none = {} },
         });
@@ -1127,16 +1210,25 @@ fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b2 = try mod.addBlock(func_id, "end");
 
         _ = try mod.addInst(func_id, b0, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b1 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b1 },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b2 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b2 },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var pm = bir.PassManager.init(alloc);
@@ -1164,25 +1256,39 @@ fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b3 = try mod.addBlock(func_id, "merge");
 
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = try mod.types.scalarType(.i1), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = try mod.types.scalarType(.i1),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{cond}),
             .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var pm = bir.PassManager.init(alloc);
@@ -1213,25 +1319,39 @@ fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b2 = try mod.addBlock(func_id, "exit");
 
         _ = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 5 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 5 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b1 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b1 },
         });
 
         const c10_in_b1 = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b2 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b2 },
         });
 
         _ = try mod.addInst(func_id, b2, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{c10_in_b1}),
             .data = .{ .none = {} },
         });
@@ -1262,14 +1382,9 @@ fn testCFGSimplify(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.print("  ALL cfgsimplify tests PASSED\n", .{});
 }
 
-// ═══════════════════════════════════════════════════
-// BIR Verifier Tests
-// ═══════════════════════════════════════════════════
-
 fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierValidPrograms ---\n");
 
-    // Valid: simple ret
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1278,11 +1393,16 @@ fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
         const func_id = try mod.addFunction("valid_ret", i64_ty, .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         const c = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 42 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 42 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{c}),
             .data = .{ .none = {} },
         });
@@ -1293,7 +1413,6 @@ fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  valid ret: PASS\n");
     }
 
-    // Valid: diamond CFG
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1307,30 +1426,48 @@ fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b3 = try mod.addBlock(func_id, "merge");
 
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i1_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .bool = true } },
+            .op = .@"const",
+            .ty = i1_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .bool = true } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
 
         const c10 = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
         const c20 = try mod.addInst(func_id, b2, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 20 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 20 } },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
         const phi_val = try mod.addPhi(func_id, b3, i64_ty, try alloc.dupe(bir.PhiIncoming, &.{
@@ -1338,7 +1475,9 @@ fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
             .{ .value = c20, .block = b2 },
         }));
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{phi_val}),
             .data = .{ .none = {} },
         });
@@ -1356,7 +1495,6 @@ fn testVerifierValidPrograms(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidCFG ---\n");
 
-    // Branch to nonexistent block
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1364,8 +1502,11 @@ fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
         const func_id = try mod.addFunction("bad_br", try mod.types.voidType(), .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         _ = try mod.addInst(func_id, b0, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = 99 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = 99 },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1375,7 +1516,6 @@ fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  branch out of range: PASS\n");
     }
 
-    // Block without terminator
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1384,8 +1524,11 @@ fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
         const func_id = try mod.addFunction("no_term", try mod.types.voidType(), .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         _ = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1394,7 +1537,6 @@ fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  missing terminator: PASS\n");
     }
 
-    // Duplicate function names
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1414,7 +1556,6 @@ fn testVerifierInvalidCFG(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testVerifierInvalidSSA(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidSSA ---\n");
 
-    // Use before def: value from nowhere (bypass addInst to inject invalid operand)
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1424,11 +1565,13 @@ fn testVerifierInvalidSSA(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b0 = try mod.addBlock(func_id, "entry");
 
         _ = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
 
-        // Directly push a ret with non-existent operand value 99
         const func_ptr = mod.getFunctionMut(func_id);
         try func_ptr.blocks.items[b0].instrs.append(.{
             .op = .ret,
@@ -1444,7 +1587,6 @@ fn testVerifierInvalidSSA(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  use before def: PASS\n");
     }
 
-    // Value not dominating use (cross-block)
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1457,35 +1599,48 @@ fn testVerifierInvalidSSA(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b2 = try mod.addBlock(func_id, "else");
         const b3 = try mod.addBlock(func_id, "merge");
 
-        // b0: const + cond_br
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i1_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .bool = true } },
+            .op = .@"const",
+            .ty = i1_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .bool = true } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
 
-        // b1: define x, then br to b3
         const x = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
-        // b2: just br to b3 (no definition of x)
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
-        // b3: use x - dominated by b1 but NOT by b0 (path b0->b2->b3)
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{x}),
             .data = .{ .none = {} },
         });
@@ -1503,7 +1658,6 @@ fn testVerifierInvalidSSA(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testVerifierInvalidPhi(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidPhi ---\n");
 
-    // Phi incoming count mismatch
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1517,34 +1671,51 @@ fn testVerifierInvalidPhi(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b3 = try mod.addBlock(func_id, "merge");
 
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i1_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .bool = true } },
+            .op = .@"const",
+            .ty = i1_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .bool = true } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
         const c = try mod.addInst(func_id, b1, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
 
-        // Phi with 1 incoming but 2 predecessors
         _ = try mod.addPhi(func_id, b3, i64_ty, try alloc.dupe(bir.PhiIncoming, &.{
             .{ .value = c, .block = b1 },
         }));
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1553,7 +1724,6 @@ fn testVerifierInvalidPhi(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  phi incoming count mismatch: PASS\n");
     }
 
-    // Phi references non-predecessor block
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1568,36 +1738,52 @@ fn testVerifierInvalidPhi(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b4 = try mod.addBlock(func_id, "unrelated");
 
         const cond = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i1_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .bool = true } },
+            .op = .@"const",
+            .ty = i1_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .bool = true } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .cond_br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
+            .op = .cond_br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .cond_branch = .{ .cond = cond, .then_block = b1, .else_block = b2 } },
         });
         _ = try mod.addInst(func_id, b1, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
         _ = try mod.addInst(func_id, b2, .{
-            .op = .br, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .block_target = b3 },
+            .op = .br,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .block_target = b3 },
         });
 
-        // b4 is unrelated, not a predecessor of b3
         const c = try mod.addInst(func_id, b4, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 10 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 10 } },
         });
 
-        // Phi references b4 which is not a predecessor of b3
         _ = try mod.addPhi(func_id, b3, i64_ty, try alloc.dupe(bir.PhiIncoming, &.{
             .{ .value = c, .block = b4 },
             .{ .value = c, .block = b4 },
         }));
         _ = try mod.addInst(func_id, b3, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1612,7 +1798,6 @@ fn testVerifierInvalidPhi(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testVerifierInvalidTypes(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidTypes ---\n");
 
-    // Type mismatch in arithmetic
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1623,21 +1808,32 @@ fn testVerifierInvalidTypes(alloc: std.mem.Allocator, stdout: anytype) !void {
         const b0 = try mod.addBlock(func_id, "entry");
 
         const a = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i32_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i32_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         const b = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 2 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 2 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .add, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .add,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ a, b }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1652,7 +1848,6 @@ fn testVerifierInvalidTypes(alloc: std.mem.Allocator, stdout: anytype) !void {
 fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidInstructions ---\n");
 
-    // Alloca with void type
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1661,12 +1856,18 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
         const func_id = try mod.addFunction("alloca_void", try mod.types.voidType(), .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         _ = try mod.addInst(func_id, b0, .{
-            .op = .alloca, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .alloca,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1675,7 +1876,6 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
         try stdout.writeAll("  alloca void: PASS\n");
     }
 
-    // Binary op with wrong operand count
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1684,17 +1884,25 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
         const func_id = try mod.addFunction("add_one_op", i64_ty, .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         const a = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .add, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .add,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{a}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1703,7 +1911,6 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
         try stdout.writeAll("  binary wrong operand count: PASS\n");
     }
 
-    // Store with wrong operand count
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1712,17 +1919,25 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
         const func_id = try mod.addFunction("store_one_op", try mod.types.voidType(), .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         const a = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{a}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1737,7 +1952,6 @@ fn testVerifierInvalidInstructions(alloc: std.mem.Allocator, stdout: anytype) !v
 fn testVerifierInvalidMemory(alloc: std.mem.Allocator, stdout: anytype) !void {
     try stdout.writeAll("--- testVerifierInvalidMemory ---\n");
 
-    // Load from non-pointer
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1746,18 +1960,26 @@ fn testVerifierInvalidMemory(alloc: std.mem.Allocator, stdout: anytype) !void {
         const func_id = try mod.addFunction("load_non_ptr", i64_ty, .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         const c = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 42 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 42 } },
         });
-        // Try to load from an integer (not a pointer)
+
         _ = try mod.addInst(func_id, b0, .{
-            .op = .load, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .load,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{c}),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});
@@ -1766,7 +1988,6 @@ fn testVerifierInvalidMemory(alloc: std.mem.Allocator, stdout: anytype) !void {
         try stdout.writeAll("  load from non-pointer: PASS\n");
     }
 
-    // Store to non-pointer
     {
         var mod = bir.Module.init(alloc);
         defer mod.deinit();
@@ -1775,22 +1996,33 @@ fn testVerifierInvalidMemory(alloc: std.mem.Allocator, stdout: anytype) !void {
         const func_id = try mod.addFunction("store_non_ptr", try mod.types.voidType(), .internal);
         const b0 = try mod.addBlock(func_id, "entry");
         const c1 = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 1 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 1 } },
         });
         const c2 = try mod.addInst(func_id, b0, .{
-            .op = .@"const", .ty = i64_ty, .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .const_data = .{ .int = 2 } },
+            .op = .@"const",
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .const_data = .{ .int = 2 } },
         });
-        // Store to an integer (not a pointer)
+
         _ = try mod.addInst(func_id, b0, .{
-            .op = .store, .ty = i64_ty, .result = bir.NO_VALUE,
+            .op = .store,
+            .ty = i64_ty,
+            .result = bir.NO_VALUE,
             .operands = try alloc.dupe(bir.ValueId, &.{ c1, c2 }),
             .data = .{ .none = {} },
         });
         _ = try mod.addInst(func_id, b0, .{
-            .op = .ret, .ty = try mod.types.voidType(), .result = bir.NO_VALUE,
-            .operands = &.{}, .data = .{ .none = {} },
+            .op = .ret,
+            .ty = try mod.types.voidType(),
+            .result = bir.NO_VALUE,
+            .operands = &.{},
+            .data = .{ .none = {} },
         });
 
         var result = bir_verify.verify(&mod, .{});

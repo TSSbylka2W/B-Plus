@@ -81,12 +81,12 @@ test "semantic contracts" {
         defer result.ast_arena.deinit();
 
         const has_error = result.errors.count() > 0;
-                if (c.has_error != has_error) {
-    std.debug.print(
-        "SEMANTIC MISMATCH: %{s} expected_error=%{?} actual_error=%{?}",
-        .{ c.name, c.has_error, has_error },
-    );
-    return error.TestExpectedEqual;
-}
+        if (c.has_error != has_error) {
+            std.debug.print(
+                "SEMANTIC MISMATCH: %{s} expected_error=%{?} actual_error=%{?}",
+                .{ c.name, c.has_error, has_error },
+            );
+            return error.TestExpectedEqual;
+        }
     }
 }

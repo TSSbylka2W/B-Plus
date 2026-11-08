@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const test_exports = @import("test_exports");
 const bir = test_exports.bir;
 const bir_cpu = test_exports.bir_cpu;
@@ -43,13 +43,12 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
 
     const i64_ty = try mod.types.scalarType(.i64);
 
-    // fn add(a: i64, b: i64) -> i64 { return a + b; }
     const add_id = try mod.addFunction("add", i64_ty, .internal);
     {
         const func = mod.getFunctionMut(add_id);
         func.param_values = try alloc.dupe(bir.ValueId, &.{
-            try func.createValue(), // v1 = a
-            try func.createValue(), // v2 = b
+            try func.createValue(),
+            try func.createValue(),
         });
         func.params = try alloc.dupe(bir.FuncParam, &.{
             .{ .name = try alloc.dupe(u8, "a"), .ty = i64_ty },
@@ -57,7 +56,7 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         });
     }
     const add_block = try mod.addBlock(add_id, "entry");
-    // v3 = add v1, v2
+
     _ = try mod.addInst(add_id, add_block, .{
         .op = .add,
         .ty = i64_ty,
@@ -65,7 +64,7 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         .operands = try alloc.dupe(bir.ValueId, &.{ 1, 2 }),
         .data = .{ .none = {} },
     });
-    // ret v3
+
     _ = try mod.addInst(add_id, add_block, .{
         .op = .ret,
         .ty = i64_ty,
@@ -74,10 +73,9 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         .data = .{ .none = {} },
     });
 
-    // fn main() -> i64 { return add(20, 22); }
     const main_id = try mod.addFunction("main", i64_ty, .internal);
     const main_block = try mod.addBlock(main_id, "entry");
-    // v1 = const 20
+
     _ = try mod.addInst(main_id, main_block, .{
         .op = .@"const",
         .ty = i64_ty,
@@ -85,7 +83,7 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         .operands = try alloc.dupe(bir.ValueId, &.{}),
         .data = .{ .const_data = .{ .int = 20 } },
     });
-    // v2 = const 22
+
     _ = try mod.addInst(main_id, main_block, .{
         .op = .@"const",
         .ty = i64_ty,
@@ -93,7 +91,7 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         .operands = try alloc.dupe(bir.ValueId, &.{}),
         .data = .{ .const_data = .{ .int = 22 } },
     });
-    // v3 = call add(v1, v2)
+
     _ = try mod.addInst(main_id, main_block, .{
         .op = .call,
         .ty = i64_ty,
@@ -101,7 +99,7 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
         .operands = try alloc.dupe(bir.ValueId, &.{}),
         .data = .{ .named_call = .{ .name = try alloc.dupe(u8, "add"), .args = try alloc.dupe(bir.ValueId, &.{ 1, 2 }) } },
     });
-    // ret v3
+
     _ = try mod.addInst(main_id, main_block, .{
         .op = .ret,
         .ty = i64_ty,
@@ -112,12 +110,10 @@ fn testBirPipelineAdd(alloc: std.mem.Allocator, stdout: anytype) !void {
 
     mod.entry_point = main_id;
 
-    // Lower BIR → MIR
     const mfuncs = try bir_cpu.lowerModuleToMir(alloc, &mod);
     defer alloc.free(mfuncs);
     defer for (mfuncs) |*mf| mf.deinit();
 
-    // Emit MIR → x64
     var result = try mir_x64.emitModule(mfuncs);
     defer result.code.deinit();
 
@@ -139,7 +135,6 @@ fn testCoffOutput(alloc: std.mem.Allocator, stdout: anytype) !void {
 
     const zig_exe = "C:\\tools\\zig\\zig-windows-x86_64-0.14.0\\zig.exe";
 
-    // Build MIR module: main() → 42
     var mfuncs = std.ArrayList(mir.MFunction).init(alloc);
     defer mfuncs.deinit();
     defer for (mfuncs.items) |*mf| mf.deinit();
@@ -156,23 +151,19 @@ fn testCoffOutput(alloc: std.mem.Allocator, stdout: anytype) !void {
         try mfuncs.append(main_func);
     }
 
-    // Emit COFF .obj
     const coff_result = try coff.emitCoff(mfuncs.items);
     defer coff_result.bytes.deinit();
 
-    // Use temp dir for output files
     const tmp_dir_path = "C:\\Users\\Local\\AppData\\Local\\Temp\\opencode";
     const tmp_dir = try std.fs.openDirAbsolute(tmp_dir_path, .{});
     const obj_name = "test_coff_output.obj";
     const exe_name = "test_coff_output.exe";
 
-    // Clean up any previous files
     _ = tmp_dir.deleteFile(obj_name) catch {};
     _ = tmp_dir.deleteFile(exe_name) catch {};
 
     try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = coff_result.bytes.items });
 
-    // Run zig build-exe to link
     const obj_path = try std.fs.path.join(alloc, &.{ tmp_dir_path, obj_name });
     defer alloc.free(obj_path);
     const exe_path = try std.fs.path.join(alloc, &.{ tmp_dir_path, exe_name });
@@ -205,7 +196,6 @@ fn testCoffOutput(alloc: std.mem.Allocator, stdout: anytype) !void {
         return error.TestFailed;
     }
 
-    // Run the .exe from temp dir
     var run_argv = std.ArrayList([]const u8).init(alloc);
     defer run_argv.deinit();
     try run_argv.append(exe_path);
@@ -218,7 +208,6 @@ fn testCoffOutput(alloc: std.mem.Allocator, stdout: anytype) !void {
     try std.testing.expectEqual(@as(i32, 42), run_term.Exited);
     try stdout.print("  exit code: {d} (expected 42) OK\n", .{run_term.Exited});
 
-    // Cleanup
     _ = tmp_dir.deleteFile(obj_name) catch {};
     _ = tmp_dir.deleteFile(exe_name) catch {};
 }
@@ -229,7 +218,6 @@ fn testBirAddArgs(alloc: std.mem.Allocator, stdout: anytype) !void {
     var mfuncs = std.ArrayList(mir.MFunction).init(alloc);
     errdefer for (mfuncs.items) |*mf| mf.deinit();
 
-    // fn add(a: i64, b: i64) -> i64 { return a + b; }
     {
         var add_func = mir.MFunction.init(alloc, "add");
         try add_func.blocks.append(.{
@@ -249,7 +237,6 @@ fn testBirAddArgs(alloc: std.mem.Allocator, stdout: anytype) !void {
         try mfuncs.append(add_func);
     }
 
-    // fn main() -> i64 { return add(20, 22); }
     {
         var main_func = mir.MFunction.init(alloc, "main");
         try main_func.blocks.append(.{
@@ -351,7 +338,7 @@ fn runAndPrint(alloc: std.mem.Allocator, stdout: anytype, label: []const u8, mod
     defer mfunc.deinit();
     var result = try mir_x64.emitModule(&[_]mir.MFunction{mfunc});
     defer result.code.deinit();
-    try stdout.print("{d} bytes: ", .{ result.code.items.len });
+    try stdout.print("{d} bytes: ", .{result.code.items.len});
     for (result.code.items) |b| try stdout.print("{x:0>2} ", .{b});
     try stdout.print("\n", .{});
 }
@@ -841,7 +828,7 @@ fn testCpuSpill(alloc: std.mem.Allocator, stdout: anytype) !void {
     @memcpy(@as([*]u8, @ptrCast(mem))[0..result.code.items.len], result.code.items);
     const func_ptr: *const fn () callconv(.C) i64 = @ptrCast(@alignCast(mem));
 
-    const expected: i64 = @as(i64, @intCast((16 * 17) / 2)); // sum 1..16 = 136
+    const expected: i64 = @as(i64, @intCast((16 * 17) / 2));
     const actual = func_ptr();
     try stdout.print("  result: {d} (expected {d})\n", .{ actual, expected });
     try std.testing.expectEqual(expected, actual);
@@ -854,7 +841,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
     const func_id = try mod.addFunction("main", i32_ty, .internal);
     const func = mod.getFunctionMut(func_id);
 
-    // Sum 1..100 with many live values in the loop
     const vi = try func.createValue();
     const vn = try func.createValue();
     const vsum = try func.createValue();
@@ -864,7 +850,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
     const vc1 = try func.createValue();
     const v100 = try func.createValue();
 
-    // Extra live values to create register pressure
     const ve1 = try func.createValue();
     const ve2 = try func.createValue();
     const ve3 = try func.createValue();
@@ -874,7 +859,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
     const ve7 = try func.createValue();
     const ve8 = try func.createValue();
 
-    // phi nodes
     const v_i_phi = try func.createValue();
     const v_sum_phi = try func.createValue();
 
@@ -884,7 +868,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
     try func.blocks.append(.{ .label = try alloc.dupe(u8, "latch"), .instrs = std.ArrayList(bir.Inst).init(alloc), .next_value_id = 0, .preds = std.ArrayList(bir.BlockId).init(alloc), .succs = std.ArrayList(bir.BlockId).init(alloc), .phi_count = 0 });
     try func.blocks.append(.{ .label = try alloc.dupe(u8, "exit"), .instrs = std.ArrayList(bir.Inst).init(alloc), .next_value_id = 0, .preds = std.ArrayList(bir.BlockId).init(alloc), .succs = std.ArrayList(bir.BlockId).init(alloc), .phi_count = 0 });
 
-    // entry: i=0, sum=0, extra=42
     {
         const b = &func.blocks.items[0];
         try b.instrs.append(.{ .op = .@"const", .ty = i32_ty, .result = vi, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .const_data = .{ .int = 0 } } });
@@ -900,7 +883,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
         try b.instrs.append(.{ .op = .br, .ty = i32_ty, .result = bir.NO_VALUE, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .block_target = 1 } });
     }
 
-    // header: phi, check i < 100
     {
         const b = &func.blocks.items[1];
         const inc1 = try alloc.alloc(bir.PhiIncoming, 2);
@@ -916,12 +898,11 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
         try b.instrs.append(.{ .op = .cond_br, .ty = i32_ty, .result = bir.NO_VALUE, .operands = try alloc.dupe(bir.ValueId, &.{vcond}), .data = .{ .cond_branch = .{ .cond = vcond, .then_block = 2, .else_block = 4 } } });
     }
 
-    // body: sum += i, use all extra vars to keep them live
     {
         const b = &func.blocks.items[2];
         try b.instrs.append(.{ .op = .@"const", .ty = i32_ty, .result = vc1, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .const_data = .{ .int = 1 } } });
         try b.instrs.append(.{ .op = .add, .ty = i32_ty, .result = vsum_next, .operands = try alloc.dupe(bir.ValueId, &.{ v_sum_phi, v_i_phi }), .data = .{ .none = {} } });
-        // Touch all extra vars to keep them live across the loop
+
         try b.instrs.append(.{ .op = .add, .ty = i32_ty, .result = try func.createValue(), .operands = try alloc.dupe(bir.ValueId, &.{ ve1, v_i_phi }), .data = .{ .none = {} } });
         try b.instrs.append(.{ .op = .add, .ty = i32_ty, .result = try func.createValue(), .operands = try alloc.dupe(bir.ValueId, &.{ ve2, v_i_phi }), .data = .{ .none = {} } });
         try b.instrs.append(.{ .op = .add, .ty = i32_ty, .result = try func.createValue(), .operands = try alloc.dupe(bir.ValueId, &.{ ve3, v_i_phi }), .data = .{ .none = {} } });
@@ -933,7 +914,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
         try b.instrs.append(.{ .op = .br, .ty = i32_ty, .result = bir.NO_VALUE, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .block_target = 3 } });
     }
 
-    // latch: i += 1
     {
         const b = &func.blocks.items[3];
         try b.instrs.append(.{ .op = .@"const", .ty = i32_ty, .result = vn, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .const_data = .{ .int = 1 } } });
@@ -941,7 +921,6 @@ fn buildSpillLoopFunc(alloc: std.mem.Allocator) !bir.Module {
         try b.instrs.append(.{ .op = .br, .ty = i32_ty, .result = bir.NO_VALUE, .operands = try alloc.dupe(bir.ValueId, &.{}), .data = .{ .block_target = 1 } });
     }
 
-    // exit: return sum
     {
         const b = &func.blocks.items[4];
         try b.instrs.append(.{ .op = .ret, .ty = i32_ty, .result = try func.createValue(), .operands = try alloc.dupe(bir.ValueId, &.{v_sum_phi}), .data = .{ .none = {} } });
@@ -968,7 +947,7 @@ fn testCpuSpillLoop(alloc: std.mem.Allocator, stdout: anytype) !void {
     @memcpy(@as([*]u8, @ptrCast(mem))[0..result.code.items.len], result.code.items);
     const func_ptr: *const fn () callconv(.C) i64 = @ptrCast(@alignCast(mem));
 
-    const expected: i64 = @as(i64, @intCast((99 * 100) / 2)); // sum 0..99 = 4950
+    const expected: i64 = @as(i64, @intCast((99 * 100) / 2));
     const actual = func_ptr();
     try stdout.print("  result: {d} (expected {d})\n", .{ actual, expected });
     try std.testing.expectEqual(expected, actual);
@@ -1012,12 +991,11 @@ fn buildCallSpillFunc(alloc: std.mem.Allocator) !struct { std.ArrayList(mir.MFun
         const fn_name = try alloc.dupe(u8, "add7");
         try b.instrs.append(.{ .call = .{
             .name = fn_name,
-                .args = makeCallArgs(&.{ .{ .vreg = 1 } }),
+            .args = makeCallArgs(&.{.{ .vreg = 1 }}),
             .arg_count = 1,
             .dst = .{ .vreg = 17 },
         } });
 
-        // Sum vreg1..vreg16 (all live across the call) + vreg17 (call result)
         try b.instrs.append(.{ .mov = .{ .dst = .{ .vreg = 18 }, .src = .{ .vreg = 1 } } });
         for (2..17) |i| {
             try b.instrs.append(.{ .add = .{ .dst = .{ .vreg = 18 }, .src = .{ .vreg = @intCast(i) } } });
@@ -1027,7 +1005,6 @@ fn buildCallSpillFunc(alloc: std.mem.Allocator) !struct { std.ArrayList(mir.MFun
         try mfuncs.append(main_func);
     }
 
-    // sum(1..16) + (1+7) = 136 + 8 = 144
     return .{ mfuncs, 144 };
 }
 

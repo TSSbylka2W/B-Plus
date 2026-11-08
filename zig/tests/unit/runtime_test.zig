@@ -55,7 +55,12 @@ test "HandleTable alloc reuses freed slot" {
 
     const h1 = ht.alloc(0, 0, 16);
     try std.testing.expectEqual(@as(u32, 0), h1.slot);
-    { var dummy_cs: [1]rt.Chunk = undefined; var dummy_fl: [1]u32 = undefined; var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl); ht.release(h1, &cs); }
+    {
+        var dummy_cs: [1]rt.Chunk = undefined;
+        var dummy_fl: [1]u32 = undefined;
+        var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl);
+        ht.release(h1, &cs);
+    }
     const h2 = ht.alloc(1, 0, 32);
     try std.testing.expectEqual(@as(u32, 0), h2.slot);
     try std.testing.expectEqual(@as(u32, 2), h2.generation);
@@ -115,7 +120,12 @@ test "release zeros heat" {
     ht.touch(h);
     ht.touch(h);
     try std.testing.expectEqual(@as(u32, 2), ht.meta.heats[h.slot]);
-    { var dummy_cs: [1]rt.Chunk = undefined; var dummy_fl: [1]u32 = undefined; var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl); ht.release(h, &cs); }
+    {
+        var dummy_cs: [1]rt.Chunk = undefined;
+        var dummy_fl: [1]u32 = undefined;
+        var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl);
+        ht.release(h, &cs);
+    }
     try std.testing.expectEqual(@as(u32, 0), ht.meta.heats[h.slot]);
 }
 
@@ -392,8 +402,6 @@ test "budget limits chunk migrations per tick to 4" {
     const big_ms = rt.MetaStore.init(&big_cids, &big_offs, &big_gens, &big_sizes, &big_states, &big_free_next, &big_heats, &big_total_heats);
     var tr = rt.TieredRuntime.init(&l1, &l2, &l3, big_ms, &big_log, &big_chunks, &big_free_list);
 
-    // Allocate 8 handles with 200 bytes each so each gets its own chunk
-    // (2*200 = 400 > CHUNK_SIZE=256)
     var handles: [8]rt.Handle = undefined;
     var i: usize = 0;
     while (i < 8) : (i += 1) {
@@ -545,7 +553,12 @@ test "Handle invalid returns INVALID_HANDLE" {
     var ht = rt.HandleTable.init(makeMetaStore(&cids, &offs, &gens, &sizes, &states, &free_next, &heats, &total_heats));
 
     const h = ht.alloc(0, 0, 16);
-    { var dummy_cs: [1]rt.Chunk = undefined; var dummy_fl: [1]u32 = undefined; var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl); ht.release(h, &cs); }
+    {
+        var dummy_cs: [1]rt.Chunk = undefined;
+        var dummy_fl: [1]u32 = undefined;
+        var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl);
+        ht.release(h, &cs);
+    }
 
     try std.testing.expectEqual(rt.SlotState.Free, ht.meta.states[h.slot]);
     try std.testing.expectEqual(@as(u32, 1), ht.meta.generations[h.slot]);
@@ -662,7 +675,12 @@ test "dual-heat: heat=0 after release, total_heat preserved" {
     try std.testing.expectEqual(@as(u32, 10), ht.meta.heats[slot]);
     try std.testing.expectEqual(@as(u32, 10), ht.meta.total_heats[slot]);
 
-    { var dummy_cs: [1]rt.Chunk = undefined; var dummy_fl: [1]u32 = undefined; var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl); ht.release(h, &cs); }
+    {
+        var dummy_cs: [1]rt.Chunk = undefined;
+        var dummy_fl: [1]u32 = undefined;
+        var cs = rt.ChunkStore.init(&dummy_cs, &dummy_fl);
+        ht.release(h, &cs);
+    }
     try std.testing.expectEqual(@as(u32, 0), ht.meta.heats[slot]);
     try std.testing.expectEqual(@as(u32, 10), ht.meta.total_heats[slot]);
 }
@@ -686,8 +704,6 @@ test "top-K: only hottest chunks promoted within budget" {
     const big_ms = rt.MetaStore.init(&big_cids, &big_offs, &big_gens, &big_sizes, &big_states, &big_free_next, &big_heats, &big_total_heats);
     var tr = rt.TieredRuntime.init(&l1, &l2, &l3, big_ms, &big_log, &big_chunks, &big_free_list);
 
-    // Create 6 chunks with decreasing heat (heat values: 250, 240, 230, 220, 210, 200)
-    // Each alloc uses 200B → separate chunk (2*200=400 > CHUNK_SIZE=256)
     var handles: [6]rt.Handle = undefined;
     var i: usize = 0;
     while (i < 6) : (i += 1) {
@@ -703,14 +719,12 @@ test "top-K: only hottest chunks promoted within budget" {
         if (tr.tierOfHandle(h) == .L1) promoted[idx] = true;
     }
 
-    // Budget=4, only 4 hottest should promote (heat 250, 240, 230, 220)
-    // Coldest 2 (210, 200) stay in L2
-    try std.testing.expect(promoted[0]); // heat=250
-    try std.testing.expect(promoted[1]); // heat=240
-    try std.testing.expect(promoted[2]); // heat=230
-    try std.testing.expect(promoted[3]); // heat=220
-    try std.testing.expect(!promoted[4]); // heat=210
-    try std.testing.expect(!promoted[5]); // heat=200
+    try std.testing.expect(promoted[0]);
+    try std.testing.expect(promoted[1]);
+    try std.testing.expect(promoted[2]);
+    try std.testing.expect(promoted[3]);
+    try std.testing.expect(!promoted[4]);
+    try std.testing.expect(!promoted[5]);
 }
 
 test "top-K: tie-breaking by chunk_id for equal heat" {
@@ -732,7 +746,6 @@ test "top-K: tie-breaking by chunk_id for equal heat" {
     const big_ms = rt.MetaStore.init(&big_cids, &big_offs, &big_gens, &big_sizes, &big_states, &big_free_next, &big_heats, &big_total_heats);
     var tr = rt.TieredRuntime.init(&l1, &l2, &l3, big_ms, &big_log, &big_chunks, &big_free_list);
 
-    // Create 5 chunks all with heat=250 → tie needs chunk_id to break
     var handles: [5]rt.Handle = undefined;
     var i: usize = 0;
     while (i < 5) : (i += 1) {
@@ -743,8 +756,6 @@ test "top-K: tie-breaking by chunk_id for equal heat" {
 
     tr.tick();
 
-    // Budget=4, 5 eligible with equal heat
-    // Lowest chunk_id should win tie-break (chunk 0,1,2,3 promote; chunk 4 stays)
     var promoted: [5]bool = .{false} ** 5;
     for (handles, 0..) |h, idx| {
         if (tr.tierOfHandle(h) == .L1) promoted[idx] = true;
@@ -774,7 +785,7 @@ test "cooldown: fresh chunk migrates without cooldown" {
     const ms = makeMetaStore(&cids, &offs, &gens, &sizes, &states, &free_next, &heats, &total_heats);
     var tr = makeRuntime(&l1, &l2, &l3, ms, &log, &chunks);
 
-    tr.tick(); // epoch=1
+    tr.tick();
     const h = tr.allocL2(16);
     const cid = tr.handles.meta.chunk_ids[h.slot];
     try std.testing.expectEqual(.success, tr.migrateChunk(cid, .L1));
@@ -797,25 +808,20 @@ test "cooldown blocks re-migration within window" {
     const ms = makeMetaStore(&cids, &offs, &gens, &sizes, &states, &free_next, &heats, &total_heats);
     var tr = makeRuntime(&l1, &l2, &l3, ms, &log, &chunks);
 
-    tr.tick(); // epoch=1
+    tr.tick();
     const h = tr.allocL2(16);
     const cid = tr.handles.meta.chunk_ids[h.slot];
 
-    // Migrate L2→L1 (succeeds)
     try std.testing.expectEqual(.success, tr.migrateChunk(cid, .L1));
 
-    // Same epoch: cooldown blocks
     try std.testing.expectEqual(.cooldown, tr.migrateChunk(cid, .L2));
 
-    // 1 tick later (epoch=2): cooldown active (2-1=1 < 3)
     tr.tick();
     try std.testing.expectEqual(.cooldown, tr.migrateChunk(cid, .L2));
 
-    // 2 ticks later (epoch=3): cooldown active (3-1=2 < 3)
     tr.tick();
     try std.testing.expectEqual(.cooldown, tr.migrateChunk(cid, .L2));
 
-    // 3 ticks later (epoch=4): cooldown expired (4-1=3 >= 3)
     tr.tick();
     const r = tr.migrateChunk(cid, .L2);
     try std.testing.expect(r != .cooldown);
@@ -842,22 +848,16 @@ test "cooldown in tick: promoted chunk stays L1 for COOLDOWN_TICKS" {
     const cid = tr.handles.meta.chunk_ids[h.slot];
     tr.chunks.chunks[cid].heat = 250;
 
-    // Tick 1: promotes L2→L1, cooldown starts
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L1, tr.tierOfHandle(h));
 
-    // Tick 2 & 3: cooldown active → heat decays but stays L1
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L1, tr.tierOfHandle(h));
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L1, tr.tierOfHandle(h));
 
-    // Tick 4: cooldown expired (3 ticks = COOLDOWN_TICKS) + heat below DEMOTE_THRESH → demotes
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L2, tr.tierOfHandle(h));
-    // heat after 4 ticks of decay: 250 → 125(t1) → 62(t2) → 31(t3) → 15(t4)
-    // After t4 promote: 125>>1 = 62. After t2: 31. After t3: 15. After t4: 7.
-    // At t4: cooldown expired (4-1=3) + heat 7 < 30 → demote L1→L2
 }
 
 test "cost: expensive demote blocked for heat near threshold" {
@@ -879,7 +879,7 @@ test "cost: expensive demote blocked for heat near threshold" {
 
     const h = tr.allocL1(16);
     const cid = tr.handles.meta.chunk_ids[h.slot];
-    // Before tick: heat=59. After decay: 29. cost=2 → score=(30-29)-2 = -1 ≤ 0 → blocked
+
     tr.chunks.chunks[cid].heat = 59;
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L1, tr.tierOfHandle(h));
@@ -904,7 +904,7 @@ test "cost: cheap demote passes for cold chunk" {
 
     const h = tr.allocL2(16);
     const cid = tr.handles.meta.chunk_ids[h.slot];
-    // Before tick: heat=5. After decay: 2. cost=1 → score=(30-2)-1 = 27 > 0 → passes
+
     tr.chunks.chunks[cid].heat = 5;
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L3, tr.tierOfHandle(h));
@@ -929,15 +929,11 @@ test "cost: promote still works for hot chunk" {
 
     const h = tr.allocL3(16);
     const cid = tr.handles.meta.chunk_ids[h.slot];
-    // Before tick: heat=300. After decay: 150 (>100) → promote. cost=1 → score=149 > 0 → passes
+
     tr.chunks.chunks[cid].heat = 300;
     tr.tick();
     try std.testing.expectEqual(rt.Tier.L2, tr.tierOfHandle(h));
 }
-
-// ═══════════════════════════════════════════════
-// Stage 6: Memory Layer (free-list + compaction)
-// ═══════════════════════════════════════════════
 
 test "Stage 6: free list reuses chunk IDs after release empties chunk" {
     var l1: [4096]u8 = undefined;
@@ -959,10 +955,8 @@ test "Stage 6: free list reuses chunk IDs after release empties chunk" {
     const h1 = tr.allocL2(200);
     const cid1 = tr.handles.meta.chunk_ids[h1.slot];
 
-    // Release — chunk has 1 slot so it becomes empty
     tr.release(h1);
 
-    // Allocate again — should reuse freed chunk_id
     const h2 = tr.allocL2(200);
     const cid2 = tr.handles.meta.chunk_ids[h2.slot];
     try std.testing.expectEqual(cid1, cid2);
@@ -987,7 +981,6 @@ test "Stage 6: free list maintains multiple freed chunk IDs" {
     const big_ms = rt.MetaStore.init(&big_cids, &big_offs, &big_gens, &big_sizes, &big_states, &big_free_next, &big_heats, &big_total_heats);
     var tr = rt.TieredRuntime.init(&l1, &l2, &l3, big_ms, &big_log, &big_chunks, &big_free_list);
 
-    // Allocate 3 chunks, each 200 bytes (separate chunks because 2*200 > 256)
     var handles: [3]rt.Handle = undefined;
     for (&handles, 0..) |*h, i| {
         h.* = tr.allocL2(200);
@@ -1000,20 +993,17 @@ test "Stage 6: free list maintains multiple freed chunk IDs" {
         try std.testing.expectEqual(@as(u8, @intCast((i * 200) & 0xFF)), slice[0]);
     }
 
-    // Release all handles (reverse order to test LIFO free stack)
     var released_cids: [3]u32 = undefined;
     for (&released_cids, handles, 0..) |*rc, h, i| {
         rc.* = tr.handles.meta.chunk_ids[h.slot];
         tr.release(h);
-        // After release, chunk is freed
+
         _ = i;
     }
 
-    // Allocate again — should reuse freed IDs (LIFO: last freed first)
     var new_handles: [3]rt.Handle = undefined;
     for (&new_handles) |*h| h.* = tr.allocL2(200);
 
-    // The last freed chunk_id should be reused first
     const new_cid0 = tr.handles.meta.chunk_ids[new_handles[0].slot];
     try std.testing.expectEqual(released_cids[2], new_cid0);
 }
@@ -1040,21 +1030,18 @@ test "Stage 6: compaction preserves data integrity" {
     const slice = tr.access(h);
     for (0..128) |j| slice[j] = @intCast(j ^ 0xAB);
 
-    // Set heat in stable range (30-100) so tick doesn't migrate
     tr.chunks.chunks[cid].heat = 90;
 
-    // Force compaction by setting epoch to COMPACT_INTERVAL-1 then ticking
     tr.setAllocator(std.testing.allocator);
     tr.epoch = rt.TieredRuntime.COMPACT_INTERVAL - 1;
     tr.tick();
 
-    // Verify data survived compaction
     const slice2 = tr.access(h);
     try std.testing.expectEqual(@as(usize, 128), slice2.len);
     for (0..128) |j| {
         try std.testing.expectEqual(@as(u8, @intCast(j ^ 0xAB)), slice2[j]);
     }
-    // Tier unchanged (heat 90→45 after decay, still in stable range)
+
     try std.testing.expectEqual(rt.Tier.L2, tr.tierOfHandle(h));
 }
 
@@ -1079,7 +1066,6 @@ test "Stage 6: compaction across multiple tiers" {
     const h2 = tr.allocL2(64);
     const h3 = tr.allocL3(64);
 
-    // Set heats in stable range so tick doesn't migrate
     {
         const c1 = tr.handles.meta.chunk_ids[h1.slot];
         const c2 = tr.handles.meta.chunk_ids[h2.slot];
@@ -1089,7 +1075,6 @@ test "Stage 6: compaction across multiple tiers" {
         tr.chunks.chunks[c3].heat = 90;
     }
 
-    // Write distinct patterns
     var s1 = tr.access(h1);
     var s2 = tr.access(h2);
     var s3 = tr.access(h3);
@@ -1099,12 +1084,10 @@ test "Stage 6: compaction across multiple tiers" {
         s3[j] = @intCast(0x30 + j);
     }
 
-    // Force compaction
     tr.setAllocator(std.testing.allocator);
     tr.epoch = rt.TieredRuntime.COMPACT_INTERVAL - 1;
     tr.tick();
 
-    // Verify all three patterns survived
     const r1 = tr.access(h1);
     const r2 = tr.access(h2);
     const r3 = tr.access(h3);
@@ -1132,30 +1115,24 @@ test "Stage 6: free-list invariant — no double-free under single release" {
     const ms = makeMetaStore(&cids, &offs, &gens, &sizes, &states, &free_next, &heats, &total_heats);
     var tr = makeRuntime(&l1, &l2, &l3, ms, &log, &chunks);
 
-    // Alloc → capture chunk_id → release
     const h1 = tr.allocL2(200);
     const cid1 = tr.handles.meta.chunk_ids[h1.slot];
     tr.release(h1);
 
-    // Free list should contain exactly one entry
     try std.testing.expectEqual(@as(u32, 1), tr.chunks.free_count);
 
-    // Alloc again — must reuse the freed chunk_id (LIFO)
     const h2 = tr.allocL2(200);
     const cid2 = tr.handles.meta.chunk_ids[h2.slot];
     try std.testing.expectEqual(cid1, cid2);
 
-    // Free list now empty
     try std.testing.expectEqual(@as(u32, 0), tr.chunks.free_count);
 
-    // Verify data is clean (fresh allocation)
     const slice = tr.access(h2);
     for (0..200) |j| slice[j] = @intCast(j & 0xFF);
     for (0..200) |j| {
         try std.testing.expectEqual(@as(u8, @intCast(j & 0xFF)), slice[j]);
     }
 
-    // Release again → back to free list
     tr.release(h2);
     try std.testing.expectEqual(@as(u32, 1), tr.chunks.free_count);
 }
