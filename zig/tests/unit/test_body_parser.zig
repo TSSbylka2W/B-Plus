@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const gpu_ir = @import("../../src/compiler/gpu/gpu_ir.zig");
 const gpu_body_parser = @import("../../src/compiler/gpu/frontend/gpu_body_parser.zig");
 

@@ -171,7 +171,9 @@ test "deterministic stress: 100k ops with migration, budget, heat" {
         sorted_th[slot] = .{ .slot = @intCast(slot), .val = th };
     }
     std.mem.sort(Pair, &sorted_th, {}, struct {
-        fn lessThan(_: void, a: Pair, b: Pair) bool { return a.val > b.val; }
+        fn lessThan(_: void, a: Pair, b: Pair) bool {
+            return a.val > b.val;
+        }
     }.lessThan);
     std.debug.print("Top total_heat: ", .{});
     for (0..@min(5, handles.items.len)) |j| {
@@ -184,7 +186,9 @@ test "deterministic stress: 100k ops with migration, budget, heat" {
         sorted_h[slot] = .{ .slot = @intCast(slot), .val = h };
     }
     std.mem.sort(Pair, &sorted_h, {}, struct {
-        fn lessThan(_: void, a: Pair, b: Pair) bool { return a.val > b.val; }
+        fn lessThan(_: void, a: Pair, b: Pair) bool {
+            return a.val > b.val;
+        }
     }.lessThan);
     std.debug.print("Top heat: ", .{});
     for (0..@min(5, handles.items.len)) |j| {

@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const gpu_ir = @import("../../src/compiler/gpu/gpu_ir.zig");
 const gpu_body_parser = @import("../../src/compiler/gpu/frontend/gpu_body_parser.zig");
 const gpu_hlsl = @import("../../src/compiler/gpu/gpu_hlsl.zig");
@@ -34,18 +34,16 @@ pub fn main() !void {
     for (&resources) |*r| try ir.resources.append(r.*);
     try ir.functions.append(func);
 
-    // Native DXIL compilation (no DXC)
     var result = try gpu_dxil.backend.compile(alloc, &ir, .{});
     defer result.deinit();
     std.debug.print("=== DXIL === {} bytes\n", .{result.bytecode.len});
 
     const magic = std.mem.readInt(u32, result.bytecode[0..4], .little);
     std.debug.print("Magic: 0x{x} ('{c}{c}{c}{c}')\n", .{
-        magic, result.bytecode[0], result.bytecode[1],
+        magic,              result.bytecode[0], result.bytecode[1],
         result.bytecode[2], result.bytecode[3],
     });
 
-    // Validate with DXC dumpbin
     try std.fs.cwd().writeFile(.{ .sub_path = "test_native.dxil", .data = result.bytecode });
     std.debug.print("Wrote test_native.dxil ({d} bytes)\n", .{result.bytecode.len});
 }
