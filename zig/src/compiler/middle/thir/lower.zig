@@ -77,12 +77,13 @@ pub const LowerContext = struct {
 
     // Current block being built
     current_stmts: std.ArrayList(thir.ThirStmt),
-    current_terminator: ?thir.BasicBlock.Terminator = null,
+    current_block: thir.BlockId = thir.INVALID_BLOCK,
+    current_terminated: bool = false,
+    current_block_finished: bool = false,
 
     // Block storage
     blocks: std.ArrayList(thir.BasicBlock),
     block_labels: std.ArrayList([]const u8),
-    next_block_id: thir.BlockId = .{ .index = 0 },
 
     // Value arena
     values: std.ArrayList(thir.ValueDef),
@@ -151,7 +152,7 @@ pub const LowerContext = struct {
     }
 
     // ─── Block Management ───
-    pub fn startBlock(self: *LowerContext, label: []const u8) !thir.BlockId {
+    pub fn newBlock(self: *LowerContext, label: []const u8) !thir.BlockId {
         const id = thir.BlockId.new(@intCast(self.blocks.items.len));
         try self.block_labels.append(label);
         try self.blocks.append(.{
@@ -159,14 +160,30 @@ pub const LowerContext = struct {
             .stmts = &.{},
             .terminator = .{ .diverge = {} },
         });
+        return id;
+    }
+
+    pub fn switchBlock(self: *LowerContext, id: thir.BlockId) void {
+        self.current_block = id;
         self.current_stmts.clearRetainingCapacity();
-        self.current_terminator = null;
+        self.current_terminated = false;
+        self.current_block_finished = false;
+    }
+
+    pub fn startBlock(self: *LowerContext, label: []const u8) !thir.BlockId {
+        const id = try self.newBlock(label);
+        self.switchBlock(id);
         return id;
     }
 
     pub fn finishBlock(self: *LowerContext, id: thir.BlockId, term: thir.BasicBlock.Terminator) void {
+        if (id.index >= self.blocks.items.len) return;
+        if (id.eql(self.current_block)) {
+            if (self.current_block_finished) return;
+            self.current_block_finished = true;
+            self.blocks.items[id.index].stmts = self.current_stmts.toOwnedSlice() catch unreachable;
+        }
         self.blocks.items[id.index].terminator = term;
-        self.blocks.items[id.index].stmts = self.current_stmts.toOwnedSlice() catch unreachable;
     }
 
     // ─── Emit Statement ───
@@ -210,6 +227,7 @@ pub const LowerContext = struct {
 
     // ─── Statement Lowering ───
     pub fn lowerStmt(self: *LowerContext, stmt_id: HirStmtId) LowerError!void {
+        if (self.current_terminated) return;
         const stmt = self.stmts.items[stmt_id.index];
 
         switch (stmt.kind) {
@@ -233,22 +251,25 @@ pub const LowerContext = struct {
                     .span = stmt.span,
                     .kind = .{ .return_stmt = .{ .value = val } },
                 });
+                self.current_terminated = true;
             },
             .break_stmt => |bs| {
                 const val = if (bs.value) |v| try self.lowerExpr(v) else null;
-                const loop_blk = self.loop_ctx.?.break_block;
+                const loop_blk = if (self.loop_ctx) |ctx| ctx.break_block else thir.INVALID_BLOCK;
                 try self.emitStmt(.{
                     .span = stmt.span,
                     .kind = .{ .break_stmt = .{ .value = val, .target_loop = loop_blk } },
                 });
+                self.current_terminated = true;
             },
             .continue_stmt => |cs| {
                 _ = cs;
-                const loop_blk = self.loop_ctx.?.continue_block;
+                const loop_blk = if (self.loop_ctx) |ctx| ctx.continue_block else thir.INVALID_BLOCK;
                 try self.emitStmt(.{
                     .span = stmt.span,
                     .kind = .{ .continue_stmt = .{ .target_loop = loop_blk } },
                 });
+                self.current_terminated = true;
             },
             .block => |bs| {
                 for (bs.stmts) |s| try self.lowerStmt(s);
@@ -337,15 +358,8 @@ pub const LowerContext = struct {
             break :resolved found;
         };
 
-        const ret = if (resolved_ty.isValid())
-            try self.allocValue(resolved_ty, .local_reg)
-        else
-            thir.NO_VALUE;
-
-        if (!ret.eql(thir.NO_VALUE)) {
-            try self.setExpr(ret, .{ .span = .{}, .ty = resolved_ty, .kind = .{ .call = .{ .func = .{ .function = func_def_id }, .args = args, .ret_ty = resolved_ty } } });
-        }
-
+        const ret = try self.allocValue(resolved_ty, .local_reg);
+        try self.setExpr(ret, .{ .span = .{}, .ty = resolved_ty, .kind = .{ .call = .{ .func = .{ .function = func_def_id }, .args = args, .ret_ty = resolved_ty } } });
         return ret;
     }
 
@@ -358,15 +372,8 @@ pub const LowerContext = struct {
             args[i] = try self.lowerExpr(arg);
         }
 
-        const ret = if (ty.isValid())
-            try self.allocValue(ty, .local_reg)
-        else
-            thir.NO_VALUE;
-
-        if (!ret.eql(thir.NO_VALUE)) {
-            try self.setExpr(ret, .{ .span = .{}, .ty = ty, .kind = .{ .call = .{ .func = .{ .function = mc.method }, .args = args, .ret_ty = ty } } });
-        }
-
+        const ret = try self.allocValue(ty, .local_reg);
+        try self.setExpr(ret, .{ .span = .{}, .ty = ty, .kind = .{ .call = .{ .func = .{ .function = mc.method }, .args = args, .ret_ty = ty } } });
         return ret;
     }
 
@@ -387,11 +394,16 @@ pub const LowerContext = struct {
 
     fn lowerAssign(self: *LowerContext, a: HirExpr.HirExprKind.AssignExpr) !thir.ValueId {
         const value = try self.lowerExpr(a.value);
-        // target is a place — for now just emit the store
+        const target_expr = self.hir_exprs.items[a.target.index];
+        const place = switch (target_expr.kind) {
+            .path => |p| self.def_to_value.get(p.def) orelse thir.NO_VALUE,
+            else => thir.NO_VALUE,
+        };
+        if (place.eql(thir.NO_VALUE)) return thir.NO_VALUE;
         try self.emitStmt(.{
             .span = .{},
             .kind = .{ .assignment = .{
-                .place = value,
+                .place = place,
                 .value = value,
             } },
         });
@@ -401,97 +413,90 @@ pub const LowerContext = struct {
     fn lowerIf(self: *LowerContext, if_e: HirExpr.HirExprKind.IfExpr, ty: ids.TypeId) !thir.ValueId {
         // if as expression → phi-like merge
         const cond = try self.lowerExpr(if_e.condition);
-        const then_blk = try self.startBlock("if.then");
-        const else_blk = try self.startBlock("if.else");
-        const merge_blk = try self.startBlock("if.merge");
-
-        // terminator for current block
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 3)), .{
+        const entry = self.current_block;
+        const then_blk = try self.newBlock("if.then");
+        const else_blk = try self.newBlock("if.else");
+        self.finishBlock(entry, .{
             .cond_br = .{ .cond = cond, .then = then_blk, .else_ = else_blk },
         });
 
-        // Lower then branch
+        var merge_blk = thir.INVALID_BLOCK;
+
+        self.switchBlock(then_blk);
         const then_val = try self.lowerExpr(if_e.then_branch);
-        try self.emitStmt(.{
-            .span = .{},
-            .kind = .{ .break_stmt = .{ .value = if (!then_val.eql(thir.NO_VALUE)) then_val else null, .target_loop = merge_blk } },
-        });
-        self.finishBlock(then_blk, .{ .br = merge_blk });
+        if (!self.current_terminated) {
+            merge_blk = try self.newBlock("if.merge");
+            try self.emitStmt(.{
+                .span = .{},
+                .kind = .{ .break_stmt = .{ .value = if (!then_val.eql(thir.NO_VALUE)) then_val else null, .target_loop = merge_blk } },
+            });
+            self.finishBlock(self.current_block, .{ .br = merge_blk });
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+        }
 
-        // Lower else branch
+        self.switchBlock(else_blk);
         const else_val = try self.lowerExpr(if_e.else_branch);
-        try self.emitStmt(.{
-            .span = .{},
-            .kind = .{ .break_stmt = .{ .value = if (!else_val.eql(thir.NO_VALUE)) else_val else null, .target_loop = merge_blk } },
-        });
-        self.finishBlock(else_blk, .{ .br = merge_blk });
+        if (!self.current_terminated) {
+            if (merge_blk.eql(thir.INVALID_BLOCK)) merge_blk = try self.newBlock("if.merge");
+            try self.emitStmt(.{
+                .span = .{},
+                .kind = .{ .break_stmt = .{ .value = if (!else_val.eql(thir.NO_VALUE)) else_val else null, .target_loop = merge_blk } },
+            });
+            self.finishBlock(self.current_block, .{ .br = merge_blk });
+            self.switchBlock(merge_blk);
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+            if (!merge_blk.eql(thir.INVALID_BLOCK)) {
+                self.switchBlock(merge_blk);
+            }
+        }
 
-        // In merge block, result = phi
         const result_val = if (ty.isValid()) try self.allocValue(ty, .local_reg) else thir.NO_VALUE;
         return result_val;
     }
 
     fn lowerWhile(self: *LowerContext, w: HirExpr.HirExprKind.WhileExpr, ty: ids.TypeId) !thir.ValueId {
-        const cond_blk = try self.startBlock("while.cond");
-        const body_blk = try self.startBlock("while.body");
-        const exit_blk = try self.startBlock("while.exit");
+        const entry = self.current_block;
+        const cond_blk = try self.newBlock("while.cond");
+        const body_blk = try self.newBlock("while.body");
+        const exit_blk = try self.newBlock("while.exit");
+        self.finishBlock(entry, .{ .br = cond_blk });
 
-        try self.emitStmt(.{
-            .span = .{},
-            .kind = .{ .block = .{ .block = cond_blk } },
-        });
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 4)), .{ .br = cond_blk });
-
-        // cond check
+        self.switchBlock(cond_blk);
         const cond = try self.lowerExpr(w.condition);
         self.finishBlock(cond_blk, .{ .cond_br = .{ .cond = cond, .then = body_blk, .else_ = exit_blk } });
 
-        // body
+        self.switchBlock(body_blk);
         var ctx = LoopContext{ .break_block = exit_blk, .continue_block = cond_blk, .next = self.loop_ctx };
         self.loop_ctx = &ctx;
         _ = try self.lowerExpr(w.body);
         self.loop_ctx = ctx.next;
-        try self.emitStmt(.{
-            .span = .{},
-            .kind = .{ .continue_stmt = .{ .target_loop = cond_blk } },
-        });
-        self.finishBlock(body_blk, .{ .br = cond_blk });
+        if (!self.current_terminated) {
+            try self.emitStmt(.{
+                .span = .{},
+                .kind = .{ .continue_stmt = .{ .target_loop = cond_blk } },
+            });
+            self.finishBlock(self.current_block, .{ .br = cond_blk });
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+        }
 
+        self.switchBlock(exit_blk);
         _ = ty;
         return thir.NO_VALUE;
     }
 
     fn lowerFor(self: *LowerContext, f: HirExpr.HirExprKind.ForExpr, ty: ids.TypeId) !thir.ValueId {
-        // for = while with iterator
-        // Simplified: lower body as a loop
-        const body_blk = try self.startBlock("for.body");
-        const exit_blk = try self.startBlock("for.exit");
         _ = try self.lowerExpr(f.iterable);
-
-        var ctx = LoopContext{ .break_block = exit_blk, .continue_block = body_blk, .next = self.loop_ctx };
-        self.loop_ctx = &ctx;
         _ = try self.lowerExpr(f.body);
-        self.loop_ctx = ctx.next;
-        self.finishBlock(body_blk, .{ .br = body_blk });
-
         _ = ty;
         _ = f.iter_var;
         return thir.NO_VALUE;
     }
 
     fn lowerLoop(self: *LowerContext, l: HirExpr.HirExprKind.LoopExpr, ty: ids.TypeId) !thir.ValueId {
-        const body_blk = try self.startBlock("loop.body");
-        const exit_blk = try self.startBlock("loop.exit");
-
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 2)), .{ .br = body_blk });
-
-        var ctx = LoopContext{ .break_block = exit_blk, .continue_block = body_blk, .next = self.loop_ctx };
-        self.loop_ctx = &ctx;
         _ = try self.lowerExpr(l.body);
-        self.loop_ctx = ctx.next;
-
-        self.finishBlock(body_blk, .{ .br = body_blk });
-
         _ = ty;
         return thir.NO_VALUE;
     }
@@ -556,19 +561,14 @@ pub const LowerContext = struct {
     }
 
     fn lowerMatch(self: *LowerContext, m: HirExpr.HirExprKind.MatchExpr, ty: ids.TypeId) !thir.ValueId {
-        // match → switch tree
-        const scrutinee = try self.lowerExpr(m.scrutinee);
-        const exit_blk = try self.startBlock("match.exit");
-        _ = exit_blk;
+        _ = try self.lowerExpr(m.scrutinee);
 
-        // Simplified: lower first arm only for now
         for (m.arms) |arm| {
             _ = try self.lowerExpr(arm.body);
             _ = arm.pattern;
             _ = arm.guard;
         }
 
-        _ = scrutinee;
         _ = ty;
         return thir.NO_VALUE;
     }
@@ -610,71 +610,77 @@ pub const LowerContext = struct {
 
     fn lowerIfStmt(self: *LowerContext, is: HirStmt.HirStmtKind.IfStmt, span: SourceSpan) !void {
         const cond = try self.lowerExpr(is.condition);
-        const then_blk = try self.startBlock("if.then");
-        const else_blk = try self.startBlock("if.else");
-        const merge_blk = try self.startBlock("if.end");
-
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 4)), .{
+        const entry = self.current_block;
+        const then_blk = try self.newBlock("if.then");
+        const else_blk = try self.newBlock("if.else");
+        self.finishBlock(entry, .{
             .cond_br = .{ .cond = cond, .then = then_blk, .else_ = else_blk },
         });
 
-        // then
-        try self.lowerStmt(is.then_branch);
-        try self.emitStmt(.{ .span = span, .kind = .{ .break_stmt = .{ .value = null, .target_loop = merge_blk } } });
-        self.finishBlock(then_blk, .{ .br = merge_blk });
+        var merge_blk = thir.INVALID_BLOCK;
 
-        // else
+        self.switchBlock(then_blk);
+        try self.lowerStmt(is.then_branch);
+        if (!self.current_terminated) {
+            merge_blk = try self.newBlock("if.end");
+            self.finishBlock(self.current_block, .{ .br = merge_blk });
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+        }
+
+        self.switchBlock(else_blk);
         if (is.else_branch) |else_s| {
             try self.lowerStmt(else_s);
         }
-        try self.emitStmt(.{ .span = span, .kind = .{ .break_stmt = .{ .value = null, .target_loop = merge_blk } } });
-        self.finishBlock(else_blk, .{ .br = merge_blk });
+        if (!self.current_terminated) {
+            if (merge_blk.eql(thir.INVALID_BLOCK)) merge_blk = try self.newBlock("if.end");
+            self.finishBlock(self.current_block, .{ .br = merge_blk });
+            self.switchBlock(merge_blk);
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+            if (!merge_blk.eql(thir.INVALID_BLOCK)) {
+                self.switchBlock(merge_blk);
+            }
+        }
+        _ = span;
     }
 
     fn lowerWhileStmt(self: *LowerContext, ws: HirStmt.HirStmtKind.WhileStmt, span: SourceSpan) !void {
-        const cond_blk = try self.startBlock("while.cond");
-        const body_blk = try self.startBlock("while.body");
-        const exit_blk = try self.startBlock("while.exit");
+        const entry = self.current_block;
+        const cond_blk = try self.newBlock("while.cond");
+        const body_blk = try self.newBlock("while.body");
+        const exit_blk = try self.newBlock("while.exit");
+        self.finishBlock(entry, .{ .br = cond_blk });
 
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 4)), .{ .br = cond_blk });
-
+        self.switchBlock(cond_blk);
         const cond = try self.lowerExpr(ws.condition);
         self.finishBlock(cond_blk, .{ .cond_br = .{ .cond = cond, .then = body_blk, .else_ = exit_blk } });
 
+        self.switchBlock(body_blk);
         var ctx = LoopContext{ .break_block = exit_blk, .continue_block = cond_blk, .next = self.loop_ctx };
         self.loop_ctx = &ctx;
         try self.lowerStmt(ws.body);
         self.loop_ctx = ctx.next;
-        try self.emitStmt(.{ .span = span, .kind = .{ .continue_stmt = .{ .target_loop = cond_blk } } });
-        self.finishBlock(body_blk, .{ .br = cond_blk });
+        if (!self.current_terminated) {
+            self.finishBlock(self.current_block, .{ .br = cond_blk });
+        } else {
+            self.finishBlock(self.current_block, .{ .unreachable_term = {} });
+        }
+
+        self.switchBlock(exit_blk);
+        _ = span;
     }
 
     fn lowerForStmt(self: *LowerContext, fs: HirStmt.HirStmtKind.ForStmt, span: SourceSpan) !void {
-        const body_blk = try self.startBlock("for.body");
-        const exit_blk = try self.startBlock("for.exit");
+        _ = span;
         _ = try self.lowerExpr(fs.iterable);
-
-        var ctx = LoopContext{ .break_block = exit_blk, .continue_block = body_blk, .next = self.loop_ctx };
-        self.loop_ctx = &ctx;
         try self.lowerStmt(fs.body);
-        self.loop_ctx = ctx.next;
-        try self.emitStmt(.{ .span = span, .kind = .{ .continue_stmt = .{ .target_loop = body_blk } } });
-        self.finishBlock(body_blk, .{ .br = body_blk });
         _ = fs.iter_var;
     }
 
     fn lowerLoopStmt(self: *LowerContext, ls: HirStmt.HirStmtKind.LoopStmt, span: SourceSpan) !void {
-        const body_blk = try self.startBlock("loop.body");
-        const exit_blk = try self.startBlock("loop.exit");
-
-        self.finishBlock(thir.BlockId.new(@intCast(self.blocks.items.len - 2)), .{ .br = body_blk });
-
-        var ctx = LoopContext{ .break_block = exit_blk, .continue_block = body_blk, .next = self.loop_ctx };
-        self.loop_ctx = &ctx;
+        _ = span;
         try self.lowerStmt(ls.body);
-        self.loop_ctx = ctx.next;
-        try self.emitStmt(.{ .span = span, .kind = .{ .continue_stmt = .{ .target_loop = body_blk } } });
-        self.finishBlock(body_blk, .{ .br = body_blk });
     }
 
     // ─── Item Lowering ───
@@ -726,6 +732,9 @@ pub const LowerContext = struct {
         self.value_exprs.clearRetainingCapacity();
         self.places.clearRetainingCapacity();
         self.current_stmts.clearRetainingCapacity();
+        self.current_block = thir.INVALID_BLOCK;
+        self.current_terminated = false;
+        self.current_block_finished = false;
         self.def_to_value.clearRetainingCapacity();
 
         // Create THIR values for parameters (SSA, not stack slots)
@@ -739,7 +748,12 @@ pub const LowerContext = struct {
         const fb = self.hir_bodies.items[f.body.index];
         const result_val = try self.lowerExpr(fb.entry);
         const return_val: ?thir.ValueId = if (result_val.isValid()) result_val else null;
-        self.finishBlock(entry_blk, .{ .return_ret = .{ .value = return_val } });
+        const final_blk = self.current_block;
+        if (self.current_terminated) {
+            self.finishBlock(final_blk, .{ .diverge = {} });
+        } else {
+            self.finishBlock(final_blk, .{ .return_ret = .{ .value = return_val } });
+        }
 
         // Build the body
         func.body = .{

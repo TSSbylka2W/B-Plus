@@ -532,8 +532,13 @@ pub fn main() !void {
         var type_engine = type_sys.TypeEngine.init(allocator);
         defer type_engine.deinit();
 
-        var verified_result: ?ver_pipeline.FullVerifiedResult =
-            ver_pipeline.runFullVerifiedPipeline(allocator, &program, &sema_result_main, &type_engine) catch null;
+        var verified_result: ?ver_pipeline.FullVerifiedResult = ver_pipeline.runFullVerifiedPipeline(allocator, &program, &sema_result_main, &type_engine) catch |err| blk: {
+            std.debug.print("warning: verified pipeline failed ({s}); falling back to legacy frontend\n", .{@errorName(err)});
+            break :blk null;
+        };
+        if (settings.debug_ir) {
+            std.debug.print("bplus path: verified={s}\n", .{if (verified_result != null) "ok" else "failed"});
+        }
         defer if (verified_result) |*result| {
             result.verified_machine.deinit();
             result.verified_mir.deinit();

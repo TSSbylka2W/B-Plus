@@ -210,8 +210,7 @@ pub const ThirToBir = struct {
             const thir_vid = ThirValueId.new(@intCast(i));
             if (val_def.storage == .stack) {
                 const slot_ty = self.typeToBir(val_def.ty);
-                const ptr_ty = try self.module.types.pointerType(slot_ty, .generic);
-                const slot = try self.module.addInst(func_id, entry_bir, try makeInst(self.allocator, .alloca, ptr_ty, &.{}, .{ .none = {} }));
+                const slot = try self.module.addInst(func_id, entry_bir, try makeInst(self.allocator, .alloca, slot_ty, &.{}, .{ .none = {} }));
                 try value_map.put(thir_vid, .{ .value = slot, .kind = .stack_slot });
                 try value_ty_map.put(thir_vid, slot_ty);
             } else {
