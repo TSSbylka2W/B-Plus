@@ -11,11 +11,13 @@ const thir_to_bir = @import("../thir/lowering/thir_to_bir.zig");
 const type_sys = @import("../../frontend/type_system/type_system.zig");
 const TypeEngine = type_sys.TypeEngine;
 const mir = @import("../../backend/mir/mir.zig");
+const mir_ssa_destroy = @import("../../backend/mir/passes/ssa/ssa_destroy.zig");
 const bir_cpu = @import("../bir/lowering/cpu.zig");
 const mir_lower = @import("../../backend/machine/lowering/mir_lower.zig");
 const machine = @import("../../backend/machine/machine.zig");
 const thir = @import("../thir/thir.zig");
 const plan_to_bir = @import("../../plan/lowering/plan_to_bir.zig");
+const settings = @import("../../settings.zig");
 
 pub const PipelineError = error{
     HIRError,
@@ -45,6 +47,7 @@ pub const CheckReporter = struct {
 };
 
 fn reportStage(reporter: ?*const CheckReporter, stage: []const u8) void {
+    if (settings.debug_ir) std.debug.print("stage: {s}\n", .{stage});
     if (reporter) |r| r.report(stage);
 }
 
@@ -74,6 +77,9 @@ pub fn lowerVerifiedBIRtoMIR(allocator: Allocator, verified: *const verifier.Ver
 
 pub fn lowerVerifiedMIRtoMachine(allocator: Allocator, verified: *const verifier.VerifiedMIR) !verifier.VerifiedMachineIR {
     const mir_mod = verified.getModule();
+    for (mir_mod.functions.items) |*func| {
+        try mir_ssa_destroy.destroySSA(func);
+    }
     const mach_module = try allocator.create(machine.MModule);
     mach_module.* = try mir_lower.lowerModule(mir_mod, mir_mod.allocator);
     errdefer mach_module.deinit();
@@ -105,7 +111,7 @@ pub fn runVerifiedPipelineReport(allocator: Allocator, program: *const ast.Progr
 
     // 2.5. Inject Plan entry functions into HIR before THIR lowering
     if (plan_to_bir.hasStateItems(&arena)) {
-        try plan_to_bir.addEntryFunctions(&arena);
+        try plan_to_bir.addEntryFunctions(&arena, program);
     }
 
     // 3. Lower HIR → THIR
@@ -145,7 +151,7 @@ pub fn runVerifiedPipelineReport(allocator: Allocator, program: *const ast.Progr
 
     // 5.5. Create Plan runtime main function
     if (plan_to_bir.hasStateItems(&arena)) {
-        try plan_to_bir.createRuntimeMain(bir_module);
+        try plan_to_bir.createRuntimeMain(bir_module, program);
     }
 
     // ctx.deinit() and arena.deinit() fire here via defer
