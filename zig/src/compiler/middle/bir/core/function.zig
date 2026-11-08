@@ -115,10 +115,8 @@ pub fn registerDataUses(func: *Function, data: *const Inst.Data, result_val: Val
         },
         .named_call => |nc| for (nc.args) |arg|
             if (arg != NO_VALUE) func.getValueInfo(arg).uses.append(result_val) catch {},
-        .cond_branch => |cb|
-            if (cb.cond != NO_VALUE) func.getValueInfo(cb.cond).uses.append(result_val) catch {},
-        .branch_on_bit => |bb|
-            if (bb.bit != NO_VALUE) func.getValueInfo(bb.bit).uses.append(result_val) catch {},
+        .cond_branch => |cb| if (cb.cond != NO_VALUE) func.getValueInfo(cb.cond).uses.append(result_val) catch {},
+        .branch_on_bit => |bb| if (bb.bit != NO_VALUE) func.getValueInfo(bb.bit).uses.append(result_val) catch {},
         else => {},
     }
 }
