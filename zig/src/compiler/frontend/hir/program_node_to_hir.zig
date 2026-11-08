@@ -51,8 +51,10 @@ pub const ProgramNodeToHir = struct {
     sema: *const SemaView,
 
     name_to_def: std.StringHashMap(DefId),
+    struct_of_def: std.AutoHashMap(DefId, []const u8),
     next_def: u32,
     next_sym: u32,
+    match_seq: u32,
 
     pub const SemaView = struct {
         func_names: []const []const u8,
@@ -96,13 +98,16 @@ pub const ProgramNodeToHir = struct {
             .hir = hir,
             .sema = sema,
             .name_to_def = std.StringHashMap(DefId).init(allocator),
+            .struct_of_def = std.AutoHashMap(DefId, []const u8).init(allocator),
             .next_def = 1,
             .next_sym = 1,
+            .match_seq = 0,
         };
     }
 
     pub fn deinit(self: *ProgramNodeToHir) void {
         self.name_to_def.deinit();
+        self.struct_of_def.deinit();
     }
 
     pub fn convert(self: *ProgramNodeToHir) ConvertError!void {
@@ -391,6 +396,18 @@ pub const ProgramNodeToHir = struct {
             return self.hir.addType(.{ .builtin = .{ .kind = bk } });
         }
 
+        for (self.program.metal.enums.items) |ed| {
+            if (std.mem.eql(u8, ed.name, name)) {
+                return self.hir.addType(.{ .builtin = .{ .kind = .i64 } });
+            }
+        }
+
+        if (self.program.metal.struct_defs.get(name)) |sd| {
+            const elem = self.hir.addType(.{ .builtin = .{ .kind = .i64 } });
+            const length: u64 = if (sd.fields.items.len == 0) 1 else sd.fields.items.len;
+            return self.hir.addType(.{ .array = .{ .element = elem, .length = length } });
+        }
+
         if (self.sema.isStruct(name) or self.sema.isEnum(name)) {
             const sym = self.allocSym();
             return self.hir.addType(.{ .named = .{ .name = sym, .args = &.{} } });
@@ -426,6 +443,11 @@ pub const ProgramNodeToHir = struct {
         const t = std.mem.trim(u8, line, " \t\r\n");
         if (t.len == 0) return;
 
+        if (std.mem.startsWith(u8, t, "match ") or std.mem.startsWith(u8, t, "match(")) {
+            try self.lowerMatchStmt(bb, t, stmts);
+            return;
+        }
+
         if (std.mem.startsWith(u8, t, "return")) {
             const rest = std.mem.trim(u8, t["return".len..], " \t\r\n");
             const val = if (rest.len > 0) try self.lowerExprStr(bb, rest) else self.makeMissingExpr();
@@ -437,8 +459,10 @@ pub const ProgramNodeToHir = struct {
         }
 
         if (std.mem.startsWith(u8, t, "var ") or std.mem.startsWith(u8, t, "let ")) {
-            const prefix: usize = if (std.mem.startsWith(u8, t, "var ")) 4 else 4;
-            const rest = std.mem.trim(u8, t[prefix..], " \t\r\n");
+            const is_let = std.mem.startsWith(u8, t, "let ");
+            const prefix: usize = 4;
+            var rest = std.mem.trim(u8, t[prefix..], " \t\r\n");
+            if (std.mem.startsWith(u8, rest, "mut ")) rest = std.mem.trim(u8, rest["mut ".len..], " \t\r\n");
             const name = extractName(rest);
             if (name.len == 0) return;
 
@@ -446,8 +470,15 @@ pub const ProgramNodeToHir = struct {
             try bb.def_scope.put(name, p_def);
 
             var var_ty: ?TypeId = null;
+            var type_text: ?[]const u8 = null;
             if (extractVarType(rest)) |vt| {
                 var_ty = self.typeNameToId(vt);
+                type_text = vt;
+            }
+            if (type_text) |vt| {
+                if (self.program.metal.struct_defs.get(vt) != null) {
+                    try self.struct_of_def.put(p_def, vt);
+                }
             }
 
             var init_expr: ?ExprId = null;
@@ -482,7 +513,7 @@ pub const ProgramNodeToHir = struct {
                     .def = p_def,
                     .sub_pattern = PatId.INVALID,
                     .ty = var_ty orelse TypeId.INVALID,
-                    .mutable = true,
+                    .mutable = !is_let,
                 } },
             });
 
@@ -491,7 +522,7 @@ pub const ProgramNodeToHir = struct {
             try stmts.append(self.hir.addStmt(.{
                 .span = .{ .file_id = 0, .start = 0, .end = 0 },
                 .kind = .{ .local_decl = .{
-                    .kind = .@"var",
+                    .kind = if (is_let) .let else .@"var",
                     .pattern = pat,
                     .type_annotation = var_ty,
                     .init = init_expr,
@@ -997,7 +1028,133 @@ pub const ProgramNodeToHir = struct {
             });
         }
 
+        if (self.fieldAccessIndex(bb, t)) |fa| {
+            const object = try self.lowerExprStr(bb, fa.object);
+            const index = self.hir.addExpr(.{
+                .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                .ty = TypeId.INVALID,
+                .kind = .{ .literal = .{ .value = .{ .int = fa.index } } },
+            });
+            return self.hir.addExpr(.{
+                .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                .ty = TypeId.INVALID,
+                .kind = .{ .index = .{ .object = object, .index = index } },
+            });
+        }
+
+        if (self.enumConstantValue(t)) |value| {
+            return self.hir.addExpr(.{
+                .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                .ty = TypeId.INVALID,
+                .kind = .{ .literal = .{ .value = .{ .int = value } } },
+            });
+        }
+
         return self.makePath(t);
+    }
+
+    fn lowerMatchStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, t: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
+        const Arm = struct { pattern: []const u8, body: []const u8 };
+
+        const rest = std.mem.trim(u8, t["match".len..], " \t\r\n");
+        const open = std.mem.indexOfScalar(u8, rest, '{') orelse return;
+        const subject = std.mem.trim(u8, rest[0..open], " \t\r\n");
+        if (subject.len == 0) return;
+        const close = findMatchingBrace(rest, open) orelse return;
+        const arms_text = rest[open + 1 .. close];
+
+        var arms = std.ArrayList(Arm).init(self.hir.allocator());
+        defer arms.deinit();
+        var default_body: ?[]const u8 = null;
+
+        var pos: usize = 0;
+        while (pos < arms_text.len) {
+            while (pos < arms_text.len) {
+                const c = arms_text[pos];
+                if (c == ' ' or c == '\t' or c == '\r' or c == '\n' or c == ';' or c == ',') {
+                    pos += 1;
+                } else break;
+            }
+            if (pos >= arms_text.len) break;
+            const arrow = std.mem.indexOfPos(u8, arms_text, pos, "=>") orelse break;
+            const pattern = std.mem.trim(u8, arms_text[pos..arrow], " \t\r\n");
+            var p = arrow + 2;
+            while (p < arms_text.len and std.ascii.isWhitespace(arms_text[p])) : (p += 1) {}
+            var body: []const u8 = "";
+            if (p < arms_text.len and arms_text[p] == '{') {
+                const bclose = findMatchingBrace(arms_text, p) orelse break;
+                body = arms_text[p + 1 .. bclose];
+                pos = bclose + 1;
+            } else {
+                const semi = std.mem.indexOfPos(u8, arms_text, p, ";");
+                const end = semi orelse arms_text.len;
+                body = std.mem.trim(u8, arms_text[p..end], " \t\r\n");
+                pos = if (semi != null) end + 1 else end;
+            }
+            if (pattern.len == 0) continue;
+            if (std.mem.eql(u8, pattern, "_") or std.mem.eql(u8, pattern, "else")) {
+                default_body = body;
+            } else {
+                try arms.append(.{ .pattern = pattern, .body = body });
+            }
+        }
+
+        const tmp = try std.fmt.allocPrint(self.hir.allocator(), "__match_{d}", .{self.match_seq});
+        self.match_seq += 1;
+
+        const decl = try std.fmt.allocPrint(self.hir.allocator(), "var {s} = {s}", .{ tmp, subject });
+        try self.lowerStmtLine(bb, decl, stmts);
+
+        if (arms.items.len == 0) {
+            if (default_body) |db| {
+                if (db.len > 0) try self.parseBodyStr(bb, db, stmts);
+            }
+            return;
+        }
+
+        var cond = std.ArrayList(u8).init(self.hir.allocator());
+        defer cond.deinit();
+        for (arms.items, 0..) |arm, i| {
+            if (i > 0) try cond.appendSlice(" else ");
+            try cond.writer().print("if {s} == {s} {{ {s} }}", .{ tmp, arm.pattern, arm.body });
+        }
+        if (default_body) |db| {
+            try cond.writer().print(" else {{ {s} }}", .{db});
+        } else {
+            try cond.appendSlice(" else { }");
+        }
+        try self.lowerStmtLine(bb, cond.items, stmts);
+    }
+
+    fn fieldAccessIndex(self: *ProgramNodeToHir, bb: *BodyBuilder, text: []const u8) ?struct { object: []const u8, index: i64 } {
+        const dot = std.mem.indexOfScalar(u8, text, '.') orelse return null;
+        const object = std.mem.trim(u8, text[0..dot], " \t\r\n");
+        const field = std.mem.trim(u8, text[dot + 1 ..], " \t\r\n");
+        if (!isSimpleName(object) or !isSimpleName(field)) return null;
+        const def = bb.def_scope.get(object) orelse return null;
+        const struct_name = self.struct_of_def.get(def) orelse return null;
+        const sd = self.program.metal.struct_defs.get(struct_name) orelse return null;
+        for (sd.fields.items, 0..) |f, i| {
+            if (std.mem.eql(u8, f.name, field)) {
+                return .{ .object = object, .index = @intCast(i) };
+            }
+        }
+        return null;
+    }
+
+    fn enumConstantValue(self: *ProgramNodeToHir, text: []const u8) ?i64 {
+        const dot = std.mem.indexOfScalar(u8, text, '.') orelse return null;
+        const enum_name = std.mem.trim(u8, text[0..dot], " \t\r\n");
+        const member = std.mem.trim(u8, text[dot + 1 ..], " \t\r\n");
+        if (!isSimpleName(enum_name) or !isSimpleName(member)) return null;
+        for (self.program.metal.enums.items) |ed| {
+            if (!std.mem.eql(u8, ed.name, enum_name)) continue;
+            for (ed.members.items, 0..) |m, i| {
+                if (std.mem.eql(u8, m, member)) return @intCast(i);
+            }
+            return null;
+        }
+        return null;
     }
 
     fn lowerCallExpr(self: *ProgramNodeToHir, bb: *BodyBuilder, name: []const u8, args_str: []const u8) ConvertError!ExprId {
@@ -1204,6 +1361,24 @@ fn findBraceBlock(text: []const u8) ?BraceBlock {
 const BinParts = struct { left: []const u8, right: []const u8 };
 
 const IndexParts = struct { object: []const u8, index: []const u8 };
+
+fn findMatchingBrace(text: []const u8, open: usize) ?usize {
+    if (open >= text.len or text[open] != '{') return null;
+    var depth: i32 = 0;
+    var in_str = false;
+    var i = open;
+    while (i < text.len) : (i += 1) {
+        const c = text[i];
+        if (c == '"') in_str = !in_str;
+        if (in_str) continue;
+        if (c == '{') depth += 1;
+        if (c == '}') {
+            depth -= 1;
+            if (depth == 0) return i;
+        }
+    }
+    return null;
+}
 
 fn findIndexParts(text: []const u8) ?IndexParts {
     if (text.len < 3 or text[text.len - 1] != ']') return null;

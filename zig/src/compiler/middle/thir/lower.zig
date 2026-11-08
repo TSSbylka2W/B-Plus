@@ -616,7 +616,7 @@ pub const LowerContext = struct {
 
     fn lowerLocalDecl(self: *LowerContext, ld: HirStmt.HirStmtKind.LocalDecl, span: SourceSpan) !void {
         const init_val = if (ld.init) |e| try self.lowerExpr(e) else thir.NO_VALUE;
-        const mutable = ld.kind == .@"var" or ld.kind == .let;
+        const mutable = ld.kind == .@"var";
 
         // Allocate the local
         const ty = if (ld.type_annotation) |t| t else ids.TypeId{ .index = 0 };

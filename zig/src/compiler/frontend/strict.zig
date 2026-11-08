@@ -1284,6 +1284,9 @@ fn analyzeFunctionBody(
                 {
                     zero_initialized = true;
                 }
+                if (type_name) |tn| {
+                    if (types.contains(tn)) zero_initialized = true;
+                }
                 if (!locals.contains(name)) {
                     locals.put(name, .{
                         .name = name,
