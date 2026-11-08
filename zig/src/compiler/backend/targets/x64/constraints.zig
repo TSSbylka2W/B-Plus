@@ -47,7 +47,7 @@ pub fn getConstraints(inst: MInst) InstConstraints {
         .fadd, .fsub, .fmul, .fdiv => .{ .requirements = &xmm_binop_constraints },
         .fneg_op, .fsqrt_op => .{ .requirements = &xmm_unop_constraints },
         .sitofp, .fptosi, .fpext, .fptrunc => .{ .requirements = &conversion_constraints },
-        else => .{ .requirements = &.{ } },
+        else => .{ .requirements = &.{} },
     };
 }
 
