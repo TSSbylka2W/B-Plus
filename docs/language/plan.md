@@ -1,0 +1,220 @@
+# PLAN: состояния и события
+
+PLAN — детерминированная машина состояний. Программа описывает состояния,
+переходы и точки входа, а `fire` задаёт порядок событий.
+
+## Состояние
+
+```b+
+state Red {
+    on timer -> Green
+    entry { print("RED\n") }
+}
+```
+
+Состояние содержит:
+
+- переменные (`var`);
+- переходы `on` и `always`;
+- блоки `entry` и `exit`.
+
+## Переход по событию
+
+```b+
+on <событие> -> <ЦелевоеСостояние>
+```
+
+Событие — имя, которое передаётся в `fire`. При переходе сначала выполняется
+`exit` текущего состояния, затем тело перехода, затем `entry` целевого
+состояния.
+
+```b+
+state Green {
+    on timer -> Yellow
+    on pedestrian -> Red
+}
+```
+
+## Guard
+
+Условие в квадратных скобках выполняется перед переходом:
+
+```b+
+on open [key == 1] -> Opened
+```
+
+Если условие ложно, состояние не меняется и тело перехода не выполняется.
+Guard компилируется в отдельную функцию, возвращающую `bool`.
+
+```b+
+state Door {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+```
+
+## Тело перехода
+
+Тело в фигурных скобках выполняется между `exit` и `entry`:
+
+```b+
+state Idle {
+    on activate -> Active { print("switching\n") }
+    entry { print("idle\n") }
+    exit { print("leaving idle\n") }
+}
+
+state Active {
+    entry { print("active\n") }
+}
+
+fire activate
+```
+
+## Цель Self
+
+`-> Self` остаётся в текущем состоянии. `exit` и `entry` не вызываются,
+но тело перехода выполняется:
+
+```b+
+state Active {
+    on bump -> Self { print("bump\n") }
+    entry { print("active\n") }
+}
+
+fire bump
+```
+
+## Безусловный переход
+
+```b+
+always -> <ЦелевоеСостояние>
+```
+
+`always` срабатывает сразу при входе в состояние, не ожидая события.
+Если для события есть явный `on`, он имеет приоритет над `always`.
+
+```b+
+state Init {
+    always -> Menu
+}
+```
+
+## Вход и выход
+
+```b+
+state Door {
+    entry { print("entered\n") }
+    exit  { print("left\n") }
+    on open -> Opened
+}
+```
+
+- `entry { ... }` — при входе в состояние;
+- `exit { ... }` — перед сменой состояния.
+
+Для `-> Self` эти блоки не выполняются.
+
+## Порядок событий
+
+```b+
+fire open
+fire knock
+```
+
+`fire` перечисляет события в том порядке, в котором они должны прийти.
+Компилятор строит детерминированный диспетчер: на каждое событие выбирается
+обработчик текущего состояния.
+
+## Точки входа
+
+```b+
+entry main {
+    print("Starting...\n")
+}
+```
+
+`entry` выполняется один раз при старте программы.
+
+```b+
+export entry Plugin_Init {
+    print("init\n")
+}
+```
+
+`export entry` — экспортируемая функция для DLL (`bpc dll -exports`).
+
+## Печать
+
+```b+
+print("строка")
+```
+
+Поддерживаются escape-последовательности `\n`, `\r`, `\t`, `\\`, `\"`.
+
+```b+
+state Hello {
+    entry { print("Hello, world!\n") }
+}
+```
+
+## Полный пример
+
+```b+
+state Locked {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit  { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+    exit  { print("lock\n") }
+    on close -> Locked
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+fire close
+```
+
+## Ограничения
+
+| Возможность | Статус | Комментарий |
+|-------------|--------|-------------|
+| `state`, `on`, `always` | ✅ | проверено E2E |
+| `entry`, `exit` | ✅ | проверено E2E |
+| guard `[expr]` | ✅ | проверено E2E |
+| тело перехода `{ ... }` | ✅ | проверено E2E |
+| `-> Self` | ✅ | проверено E2E |
+| `fire` | ✅ | детерминированный порядок |
+| переменные состояния между переходами | ⛔ | значения не сохраняются между обработчиками |
+| `stdin` → события | ⛔ | пока только явный `fire` |
+
+Переменные, объявленные внутри одного обработчика, работают как локальные.
+Не рассчитывайте на сохранение переменной состояния между разными `fire`.
+
+## Смотрите также
+
+- [Переменные](../language/variables.md)
+- [Типы](../language/types.md)
+- [Операторы](../language/operators.md)
+- [Управляющие конструкции](../language/control-flow.md)
