@@ -165,9 +165,7 @@ pub fn buildFromEvents(tree: *GreenTree, events: []const Event, root_kind: Synta
                 if (node_stack.items.len == 0) continue;
                 try node_stack.items[node_stack.items.len - 1].children.append(.{ .node = n.node });
             },
-            .error_event => {
-                // errors tracked separately
-            },
+            .error_event => {},
         }
     }
 

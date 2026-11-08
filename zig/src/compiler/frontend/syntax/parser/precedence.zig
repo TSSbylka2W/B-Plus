@@ -84,8 +84,17 @@ pub fn postfixPrecedence(kind: TokenKind) ?Precedence {
 
 pub fn isRightAssociative(kind: TokenKind) bool {
     return switch (kind) {
-        .eq, .plus_eq, .minus_eq, .star_eq, .slash_eq, .percent_eq,
-        .amp_eq, .pipe_eq, .caret_eq, .shl_eq, .shr_eq,
+        .eq,
+        .plus_eq,
+        .minus_eq,
+        .star_eq,
+        .slash_eq,
+        .percent_eq,
+        .amp_eq,
+        .pipe_eq,
+        .caret_eq,
+        .shl_eq,
+        .shr_eq,
         .caret,
         .dot_dot_eq,
         => true,

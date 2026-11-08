@@ -110,16 +110,7 @@ pub const TypeChecker = struct {
                 try self.checkFnItem(f);
             },
 
-            .state_item,
-            .kernel_item,
-            .struct_item,
-            .enum_item,
-            .trait_item,
-            .impl_item,
-            .const_item,
-            .type_alias,
-            .extern_fn,
-            .missing => {},
+            .state_item, .kernel_item, .struct_item, .enum_item, .trait_item, .impl_item, .const_item, .type_alias, .extern_fn, .missing => {},
         }
     }
 
@@ -272,9 +263,7 @@ pub const TypeChecker = struct {
                 );
             },
 
-            .generic,
-            .inference_var,
-            .missing => {
+            .generic, .inference_var, .missing => {
                 return self.engine.freshVar();
             },
 

@@ -20,9 +20,16 @@ pub fn canCoerce(from: BuiltinKind, to: BuiltinKind) CoercionResult {
 
 pub fn isNumeric(k: BuiltinKind) bool {
     return switch (k) {
-        .i8_type, .i16_type, .i32_type, .i64_type,
-        .u8_type, .u16_type, .u32_type, .u64_type,
-        .f32_type, .f64_type,
+        .i8_type,
+        .i16_type,
+        .i32_type,
+        .i64_type,
+        .u8_type,
+        .u16_type,
+        .u32_type,
+        .u64_type,
+        .f32_type,
+        .f64_type,
         => true,
         else => false,
     };
@@ -30,8 +37,14 @@ pub fn isNumeric(k: BuiltinKind) bool {
 
 pub fn isIntegral(k: BuiltinKind) bool {
     return switch (k) {
-        .i8_type, .i16_type, .i32_type, .i64_type,
-        .u8_type, .u16_type, .u32_type, .u64_type,
+        .i8_type,
+        .i16_type,
+        .i32_type,
+        .i64_type,
+        .u8_type,
+        .u16_type,
+        .u32_type,
+        .u64_type,
         => true,
         else => false,
     };

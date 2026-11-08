@@ -870,11 +870,10 @@ fn tokenize(allocator: std.mem.Allocator, source: []const u8) ![]Tok {
 
 fn isKeywordText(name: []const u8) bool {
     const keywords = [_][]const u8{
-        "fn", "let", "var", "mut", "if", "else", "while", "for", "in", "return",
-        "break", "continue", "struct", "enum", "type", "impl", "extern", "pub",
-        "unsafe", "const", "import", "match", "as", "true", "false", "nil",
-        "and", "or", "not", "is", "on", "state", "entry", "always",
-        "transition", "export", "self", "defer", "loop", "switch",
+        "fn",     "let",      "var",    "mut",    "if",         "else",   "while",  "for",   "in",     "return",
+        "break",  "continue", "struct", "enum",   "type",       "impl",   "extern", "pub",   "unsafe", "const",
+        "import", "match",    "as",     "true",   "false",      "nil",    "and",    "or",    "not",    "is",
+        "on",     "state",    "entry",  "always", "transition", "export", "self",   "defer", "loop",   "switch",
     };
     for (keywords) |keyword| {
         if (std.mem.eql(u8, name, keyword)) return true;
@@ -884,14 +883,12 @@ fn isKeywordText(name: []const u8) bool {
 
 fn isBuiltinText(name: []const u8) bool {
     const builtins = [_][]const u8{
-        "print", "free", "malloc", "ptr_load", "ptr_store",
-        "reinterpret_cast", "addr", "sizeof", "alignof",
-        "print_i64", "print_f64", "print_str", "read_i64",
-        "bplus_exit", "bplus_malloc", "bplus_free",
-        "bpc_read_line", "bpc_str_equal",
-        "GetStdHandle", "WriteConsoleA", "ReadConsoleA",
-        "ExitProcess", "GetLastError", "VirtualAlloc",
-        "LoadLibraryA", "GetProcAddress",
+        "print",            "free",          "malloc",        "ptr_load",     "ptr_store",
+        "reinterpret_cast", "addr",          "sizeof",        "alignof",      "print_i64",
+        "print_f64",        "print_str",     "read_i64",      "bplus_exit",   "bplus_malloc",
+        "bplus_free",       "bpc_read_line", "bpc_str_equal", "GetStdHandle", "WriteConsoleA",
+        "ReadConsoleA",     "ExitProcess",   "GetLastError",  "VirtualAlloc", "LoadLibraryA",
+        "GetProcAddress",
     };
     for (builtins) |builtin| {
         if (std.mem.eql(u8, name, builtin)) return true;
@@ -901,9 +898,9 @@ fn isBuiltinText(name: []const u8) bool {
 
 fn isTypeNameText(name: []const u8) bool {
     const types = [_][]const u8{
-        "i8", "i16", "i32", "i64", "i128", "u8", "u16", "u32", "u64",
-        "u128", "isize", "usize", "f32", "f64", "bool", "string", "String",
-        "str", "void", "char", "byte",
+        "i8",   "i16",   "i32",   "i64", "i128", "u8",   "u16",    "u32",    "u64",
+        "u128", "isize", "usize", "f32", "f64",  "bool", "string", "String", "str",
+        "void", "char",  "byte",
     };
     for (types) |type_name| {
         if (std.mem.eql(u8, name, type_name)) return true;
@@ -946,13 +943,13 @@ fn analyzeTokens(self: *Checker) !void {
     var globals = std.StringHashMap(void).init(self.allocator);
     defer globals.deinit();
 
-    try collectTopLevel(self,tokens, &funcs, &types, &globals);
+    try collectTopLevel(self, tokens, &funcs, &types, &globals);
 
     var iterator = funcs.iterator();
     while (iterator.next()) |entry| {
         const signature = entry.value_ptr.*;
         if (!signature.has_body) continue;
-        try analyzeFunctionBody(self,tokens, signature, &funcs, &types, &globals);
+        try analyzeFunctionBody(self, tokens, signature, &funcs, &types, &globals);
     }
 }
 
@@ -993,12 +990,12 @@ fn collectTopLevel(
             if (index + 1 < tokens.len and tokens[index + 1].kind == .ident and
                 std.mem.eql(u8, tokText(self.source, tokens[index + 1]), "fn"))
             {
-                index = try parseFnSignature(self,tokens, index + 1, funcs) - 1;
+                index = try parseFnSignature(self, tokens, index + 1, funcs) - 1;
             }
             continue;
         }
         if (std.mem.eql(u8, text, "fn")) {
-            index = try parseFnSignature(self,tokens, index, funcs) - 1;
+            index = try parseFnSignature(self, tokens, index, funcs) - 1;
             continue;
         }
         if (std.mem.eql(u8, text, "struct") or std.mem.eql(u8, text, "enum") or
@@ -1320,7 +1317,7 @@ fn analyzeFunctionBody(
                     .help = "move it inside a while or for loop",
                 });
             }
-            try reportUnreachable(self,tokens, index, signature.body_end, text);
+            try reportUnreachable(self, tokens, index, signature.body_end, text);
             continue;
         }
 
@@ -1385,7 +1382,7 @@ fn analyzeFunctionBody(
         if (text.len > 0 and text[0] >= 'A' and text[0] <= 'Z') continue;
         if (globals.contains(text)) continue;
         if (funcs.get(text)) |callee| {
-            if (std.mem.eql(u8, next, "(")) try checkArity(self,tokens, index, callee, signature.body_end);
+            if (std.mem.eql(u8, next, "(")) try checkArity(self, tokens, index, callee, signature.body_end);
             continue;
         }
         if (isBuiltinText(text)) continue;
@@ -1549,8 +1546,8 @@ fn reportUnreachable(self: *Checker, tokens: []const Tok, keyword_index: usize, 
 fn continuesExpression(source: []const u8, token: Tok) bool {
     const text = tokText(source, token);
     const markers = [_][]const u8{
-        "+", "-", "*", "/", "%", ",", "=", "==", "!=", "<", ">", "<=", ">=",
-        "&&", "||", "and", "or", "not", ".", "(", "[", "{", "->", "=>", "::", "!",
+        "+",  "-",  "*",   "/",  "%",   ",", "=", "==", "!=", "<",  ">",  "<=", ">=",
+        "&&", "||", "and", "or", "not", ".", "(", "[",  "{",  "->", "=>", "::", "!",
     };
     for (markers) |marker| {
         if (std.mem.eql(u8, text, marker)) return true;
