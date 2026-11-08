@@ -44,5 +44,5 @@ fn checkInitialDeadEnd(graph: plan_ir.PlanGraph, diagnostics: *diag.DiagnosticLi
         if (t.from.eql(graph.initial_state)) return;
     }
 
-    diagnostics.push(.initial_state_dead_end, .@"warning", graph.initial_state, "PLAN102: initial state has no outgoing transitions");
+    diagnostics.push(.initial_state_dead_end, .warning, graph.initial_state, "PLAN102: initial state has no outgoing transitions");
 }

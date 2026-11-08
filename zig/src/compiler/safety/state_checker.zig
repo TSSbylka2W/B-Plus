@@ -57,7 +57,8 @@ pub const StateChecker = struct {
 
         if (plan.initial_state) |initial| {
             initial_idx = state_names.get(initial) orelse {
-                const msg = try std.fmt.allocPrint(self.allocator,
+                const msg = try std.fmt.allocPrint(
+                    self.allocator,
                     "initial state '{s}' is not defined in the state machine",
                     .{initial},
                 );
@@ -78,7 +79,8 @@ pub const StateChecker = struct {
 
             for (plan.states.items, 0..) |state, i| {
                 if (!reachable[i]) {
-                    const msg = try std.fmt.allocPrint(self.allocator,
+                    const msg = try std.fmt.allocPrint(
+                        self.allocator,
                         "state '{s}' is unreachable from initial state '{s}'",
                         .{ state.name, initial_name },
                     );
@@ -97,7 +99,8 @@ pub const StateChecker = struct {
 
             for (plan.states.items, 0..) |state, i| {
                 if (reachable[i] and state.transitions.items.len == 0 and state.enter_body == null and state.exit_body == null) {
-                    const msg = try std.fmt.allocPrint(self.allocator,
+                    const msg = try std.fmt.allocPrint(
+                        self.allocator,
                         "state '{s}' is reachable but has no transitions or behaviour",
                         .{state.name},
                     );
@@ -152,7 +155,8 @@ pub const StateChecker = struct {
                                 }
                             }
                             if (has_return_to_self) {
-                                const msg = try std.fmt.allocPrint(self.allocator,
+                                const msg = try std.fmt.allocPrint(
+                                    self.allocator,
                                     "infinite always-transition loop detected: '{s}' -> '{s}' -> '{s}'. machine can never process events",
                                     .{ state.name, target_state.name, state.name },
                                 );

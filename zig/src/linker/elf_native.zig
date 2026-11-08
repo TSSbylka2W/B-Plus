@@ -1,12 +1,3 @@
-﻿//! Self-contained ELF64 x86_64 linker: ET_REL objects -> static ET_EXEC.
-//!
-//! This is the Linux counterpart of `linker/native.zig` (the PE writer). It
-//! consumes the objects produced by bpc (`object/elf/elf.zig`) plus the
-//! embedded Linux runtime object, resolves symbols, applies relocations and
-//! writes a two-segment executable (R+X text/rodata, R+W data/bss). No libc,
-//! no dynamic loader, no external linker: the result is a static ELF that the
-//! kernel can exec directly.
-
 const std = @import("std");
 
 pub const Options = struct {
@@ -122,7 +113,7 @@ fn parseObject(allocator: std.mem.Allocator, bytes: []const u8, obj_idx: usize) 
     if (bytes.len < 64) return LinkError.TruncatedElf;
     if (bytes[0] != 0x7F or bytes[1] != 'E' or bytes[2] != 'L' or bytes[3] != 'F') return LinkError.NotElf64;
     if (bytes[4] != 2 or bytes[5] != 1) return LinkError.NotElf64;
-    if (rd16(bytes, 16) != 1) return LinkError.NotRelocatable; // ET_REL
+    if (rd16(bytes, 16) != 1) return LinkError.NotRelocatable;
 
     const shoff = rd64(bytes, 40);
     const shentsize = rd16(bytes, 58);
@@ -164,7 +155,6 @@ fn parseObject(allocator: std.mem.Allocator, bytes: []const u8, obj_idx: usize) 
         };
     }
 
-    // Section names + classification
     if (shstrndx < sections.len) {
         const strtab = sections[shstrndx].raw;
         for (sections) |*s| {
@@ -180,7 +170,7 @@ fn parseObject(allocator: std.mem.Allocator, bytes: []const u8, obj_idx: usize) 
             } else {
                 s.kind = .rodata;
             }
-            // Exception tables are not needed for a static image without unwind.
+
             if (std.mem.startsWith(u8, s.name, ".eh_frame") or
                 std.mem.startsWith(u8, s.name, ".note") or
                 std.mem.eql(u8, s.name, ".comment"))
@@ -190,7 +180,6 @@ fn parseObject(allocator: std.mem.Allocator, bytes: []const u8, obj_idx: usize) 
         }
     }
 
-    // Symbols (from all SHT_SYMTAB sections; usually exactly one)
     var symbols = std.ArrayList(Symbol).init(allocator);
     for (sections) |s| {
         if (s.sh_type != SHT_SYMTAB) continue;
@@ -244,7 +233,6 @@ pub fn linkObjects(
         objects[i] = try parseObject(allocator, bytes, i);
     }
 
-    // в”Ђв”Ђ GOT symbols (needed before layout so the GOT can be sized) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     var got_refs = std.StringHashMap(void).init(allocator);
     defer got_refs.deinit();
     for (objects) |obj| {
@@ -265,7 +253,6 @@ pub fn linkObjects(
         }
     }
 
-    // в”Ђв”Ђ Section layout (per kind) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     var text_size: u64 = 0;
     var rodata_size: u64 = 0;
     var data_size: u64 = 0;
@@ -304,7 +291,6 @@ pub fn linkObjects(
     const got_size: u64 = @as(u64, @intCast(got_count)) * 8;
     const bss_off = alignUp(got_off + got_size, 16);
 
-    // в”Ђв”Ђ Addresses в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const text_file: u64 = 0x1000;
     const text_addr = opts.image_base + text_file;
     const rodata_file = alignUp(text_file + text_size, 16);
@@ -325,19 +311,17 @@ pub fn linkObjects(
         }
     }
 
-    // в”Ђв”Ђ Global symbol table в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     var globals = std.StringHashMap(SymRef).init(allocator);
     defer globals.deinit();
     for (objects, 0..) |obj, oi| {
         for (obj.symbols, 0..) |sym, si| {
             if (sym.shndx == SHN_UNDEF or sym.name.len == 0) continue;
             const bind = sym.info >> 4;
-            if (bind != 1 and bind != 2) continue; // GLOBAL / WEAK
+            if (bind != 1 and bind != 2) continue;
             if (!globals.contains(sym.name)) try globals.put(sym.name, .{ .obj = oi, .index = si });
         }
     }
 
-    // в”Ђв”Ђ GOT slots в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     var got_slot = std.StringHashMap(u64).init(allocator);
     defer got_slot.deinit();
     {
@@ -349,7 +333,6 @@ pub fn linkObjects(
         }
     }
 
-    // в”Ђв”Ђ Entry point в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const entry_ref = globals.get(opts.entry) orelse {
         if (opts.verbose) {
             std.debug.print("elf: entry '{s}' not found; globals:\n", .{opts.entry});
@@ -361,14 +344,12 @@ pub fn linkObjects(
     };
     const entry_addr = try resolveSym(objects, &globals, entry_ref.obj, objects[entry_ref.obj].symbols[entry_ref.index]);
 
-    // в”Ђв”Ђ Output image в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const rw_file_size = got_off + got_size;
     const has_data = rw_file_size > 0 or bss_size > 0;
     const total = @max(data_file + rw_file_size, rodata_file + rodata_size);
     const out = try allocator.alloc(u8, @intCast(@max(total, 64 + 2 * 56)));
     @memset(out, 0);
 
-    // ELF header
     out[0] = 0x7F;
     out[1] = 'E';
     out[2] = 'L';
@@ -376,12 +357,12 @@ pub fn linkObjects(
     out[4] = 2;
     out[5] = 1;
     out[6] = 1;
-    wr16(out, 16, 2); // ET_EXEC
-    wr16(out, 18, 62); // EM_X86_64
+    wr16(out, 16, 2);
+    wr16(out, 18, 62);
     wr32(out, 20, 1);
     wr64(out, 24, entry_addr);
-    wr64(out, 32, 64); // e_phoff
-    wr64(out, 40, 0); // e_shoff
+    wr64(out, 32, 64);
+    wr64(out, 40, 0);
     wr32(out, 48, 0);
     wr16(out, 52, 64);
     wr16(out, 54, 56);
@@ -390,7 +371,6 @@ pub fn linkObjects(
     wr16(out, 60, 0);
     wr16(out, 62, 0);
 
-    // PT_LOAD 1: text + rodata, R|X
     const ph1: usize = 64;
     wr32(out, ph1 + 0, 1);
     wr32(out, ph1 + 4, 0x5);
@@ -401,7 +381,6 @@ pub fn linkObjects(
     wr64(out, ph1 + 40, rodata_file + rodata_size - text_file);
     wr64(out, ph1 + 48, 0x1000);
 
-    // PT_LOAD 2: data + got + bss, R|W
     if (has_data) {
         const ph2: usize = 64 + 56;
         wr32(out, ph2 + 0, 1);
@@ -414,7 +393,6 @@ pub fn linkObjects(
         wr64(out, ph2 + 48, 0x1000);
     }
 
-    // Section contents
     for (objects) |obj| {
         for (obj.sections) |s| {
             if (s.kind == .skip or s.kind == .bss or s.raw.len == 0) continue;
@@ -428,7 +406,6 @@ pub fn linkObjects(
         }
     }
 
-    // GOT contents
     {
         var it = got_slot.iterator();
         while (it.next()) |e| {
@@ -439,7 +416,6 @@ pub fn linkObjects(
         }
     }
 
-    // в”Ђв”Ђ Relocations в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     for (objects) |obj| {
         for (obj.sections) |s| {
             if (s.sh_type != SHT_RELA or s.info >= obj.sections.len) continue;
