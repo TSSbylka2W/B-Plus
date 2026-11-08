@@ -93,7 +93,12 @@ fn unrollLoop(module: *bir.Module, func_id: bir.FunctionId, func: *bir.Function,
         var first_body_bid: bir.BlockId = undefined;
         {
             var in_body = false;
-            for (body_blocks.items) |b| { if (b == header_term_succs[0]) { in_body = true; break; } }
+            for (body_blocks.items) |b| {
+                if (b == header_term_succs[0]) {
+                    in_body = true;
+                    break;
+                }
+            }
             if (in_body) {
                 first_body_bid = header_term_succs[0];
                 exit_bid = header_term_succs[1];
@@ -335,7 +340,12 @@ fn unrollLoop(module: *bir.Module, func_id: bir.FunctionId, func: *bir.Function,
                 for (func.blocks.items, 0..) |*blk, bid| {
                     if (bid == header) continue;
                     var in_body = false;
-                    for (body_blocks.items) |bb| { if (bid == bb) { in_body = true; break; } }
+                    for (body_blocks.items) |bb| {
+                        if (bid == bb) {
+                            in_body = true;
+                            break;
+                        }
+                    }
                     if (in_body) continue;
                     for (blk.instrs.items) |*inst| {
                         for (inst.operands, 0..) |op, i| {
@@ -360,15 +370,23 @@ fn unrollLoop(module: *bir.Module, func_id: bir.FunctionId, func: *bir.Function,
                                 if (phi_to_last.get(si.tex)) |nv| si.tex = nv;
                                 if (phi_to_last.get(si.sampler)) |nv| si.sampler = nv;
                                 if (phi_to_last.get(si.coord)) |nv| si.coord = nv;
-                                if (si.lod) |*lod| { if (phi_to_last.get(lod.*)) |nv| lod.* = nv; }
-                                if (si.offset) |*off| { if (phi_to_last.get(off.*)) |nv| off.* = nv; }
+                                if (si.lod) |*lod| {
+                                    if (phi_to_last.get(lod.*)) |nv| lod.* = nv;
+                                }
+                                if (si.offset) |*off| {
+                                    if (phi_to_last.get(off.*)) |nv| off.* = nv;
+                                }
                             },
                             .named_call => |*nc| {
-                                for (nc.args) |*arg| { if (phi_to_last.get(arg.*)) |nv| arg.* = nv; }
+                                for (nc.args) |*arg| {
+                                    if (phi_to_last.get(arg.*)) |nv| arg.* = nv;
+                                }
                             },
                             .gep_info => |*gi| {
                                 if (phi_to_last.get(gi.ptr)) |nv| gi.ptr = nv;
-                                for (gi.indices) |*idx| { if (phi_to_last.get(idx.*)) |nv| idx.* = nv; }
+                                for (gi.indices) |*idx| {
+                                    if (phi_to_last.get(idx.*)) |nv| idx.* = nv;
+                                }
                             },
                             .atomic_info => |*ai| {
                                 if (phi_to_last.get(ai.ptr)) |nv| ai.ptr = nv;
@@ -465,7 +483,10 @@ fn detectInductionVar(func: *bir.Function, loop: *const bir_loops.Loop, preheade
             var has_iv = false;
             var step_detected = false;
             for (add_ops) |op| {
-                if (op == iv_phi_val) { has_iv = true; continue; }
+                if (op == iv_phi_val) {
+                    has_iv = true;
+                    continue;
+                }
                 const op_def = getDef(func, op);
                 if (op_def != null and op_def.?.op == .@"const") {
                     if (op_def.?.data.const_data == .int) {
