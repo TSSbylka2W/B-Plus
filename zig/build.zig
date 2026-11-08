@@ -1,15 +1,9 @@
-﻿const std = @import("std");
+const std = @import("std");
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    // в”Ђв”Ђ Runtime object в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-    // bpc embeds the Windows runtime object at compile time:
-    //     @embedFile("runtime/minrt.obj")        (zig/src/main.zig)
-    //     @embedFile("../../runtime/minrt.obj")  (zig/src/tools/test_runner)
-    // minrt.obj is generated from minrt.c, so a clean checkout builds with no
-    // manual steps. Run `zig build runtime` after editing minrt.c.
     const runtime_obj_rel = "src/runtime/minrt.obj";
 
     const rt_target = b.resolveTargetQuery(.{
@@ -35,9 +29,6 @@ pub fn build(b: *std.Build) void {
     const runtime_step = b.step("runtime", "Generate src/runtime/minrt.obj from minrt.c");
     runtime_step.dependOn(&update_rt.step);
 
-    // ── Linux runtime object ────────────────────────────────────────────────
-    // Freestanding x86_64-linux object (syscalls only, no libc). Cross-compiled
-    // on any host; embedded into bpc so `bpc --target linux` needs no tools.
     const linux_runtime_rel = "src/runtime/linuxrt.obj";
     const linux_target = b.resolveTargetQuery(.{
         .cpu_arch = .x86_64,
@@ -69,7 +60,6 @@ pub fn build(b: *std.Build) void {
         break :blk false;
     };
 
-    // в”Ђв”Ђ Compiler в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const exe = b.addExecutable(.{
         .name = "bpc",
         .root_source_file = b.path("src/main.zig"),
@@ -86,7 +76,6 @@ pub fn build(b: *std.Build) void {
     const run_step = b.step("run", "Run bpc");
     run_step.dependOn(&run_cmd.step);
 
-    // в”Ђв”Ђ Tests в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
     const frontend_tests = b.addTest(.{
         .root_source_file = b.path("src/compiler/frontend/frontend_test.zig"),
         .target = target,

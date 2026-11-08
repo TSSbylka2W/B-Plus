@@ -1,11 +1,18 @@
-﻿const std = @import("std");
+const std = @import("std");
 const mir = @import("compiler/backend/mir/mir.zig");
 const coff = @import("compiler/backend/object/coff/coff.zig");
 
 const TypeKind = enum {
-    void, bool,
-    i8, i16, i32, i64,
-    u8, u16, u32, u64,
+    void,
+    bool,
+    i8,
+    i16,
+    i32,
+    i64,
+    u8,
+    u16,
+    u32,
+    u64,
     ptr,
     struct_type,
 };
@@ -104,7 +111,6 @@ fn findField(def: StructDef, name: []const u8) ?Field {
 const RawField = struct { name: []const u8, type_name: []const u8 };
 const RawStruct = struct { name: []const u8, fields: []const RawField };
 
-
 const Param = struct { name: []const u8, type_name: []const u8 };
 const FnDef = struct {
     name: []const u8,
@@ -136,9 +142,20 @@ const Program = struct {
 
 fn parse(ctx: *CompilerContext, source: []const u8) !Program {
     var externs = std.ArrayList([]const u8).init(ctx.allocator);
-    errdefer { for (externs.items) |e| ctx.allocator.free(e); externs.deinit(); }
+    errdefer {
+        for (externs.items) |e| ctx.allocator.free(e);
+        externs.deinit();
+    }
     var funcs = std.ArrayList(FnDef).init(ctx.allocator);
-    errdefer { for (funcs.items) |*f| { ctx.allocator.free(f.name); ctx.allocator.free(f.params); for (f.body) |l| ctx.allocator.free(l); ctx.allocator.free(f.body); } funcs.deinit(); }
+    errdefer {
+        for (funcs.items) |*f| {
+            ctx.allocator.free(f.name);
+            ctx.allocator.free(f.params);
+            for (f.body) |l| ctx.allocator.free(l);
+            ctx.allocator.free(f.body);
+        }
+        funcs.deinit();
+    }
 
     var lines = std.ArrayList([]const u8).init(ctx.allocator);
     defer lines.deinit();
@@ -150,7 +167,10 @@ fn parse(ctx: *CompilerContext, source: []const u8) !Program {
 
     var raw_structs = std.ArrayList(RawStruct).init(ctx.allocator);
     defer {
-        for (raw_structs.items) |rs| { ctx.allocator.free(rs.name); ctx.allocator.free(rs.fields); }
+        for (raw_structs.items) |rs| {
+            ctx.allocator.free(rs.name);
+            ctx.allocator.free(rs.fields);
+        }
         raw_structs.deinit();
     }
 
@@ -195,7 +215,10 @@ fn parse(ctx: *CompilerContext, source: []const u8) !Program {
             while (i < lines.items.len) {
                 const bline = std.mem.trim(u8, lines.items[i], " \t");
                 if (std.mem.eql(u8, bline, "}")) break;
-                if (bline.len == 0) { i += 1; continue; }
+                if (bline.len == 0) {
+                    i += 1;
+                    continue;
+                }
                 const colon = std.mem.indexOfScalar(u8, bline, ':') orelse return error.ExpectedColonInParam;
                 const fname = std.mem.trim(u8, bline[0..colon], " \t");
                 const ftype_str = std.mem.trim(u8, bline[colon + 1 ..], " \t;,");
@@ -261,8 +284,14 @@ fn parse(ctx: *CompilerContext, source: []const u8) !Program {
             i += 1;
             while (i < lines.items.len and brace_depth > 0) {
                 const bline = std.mem.trim(u8, lines.items[i], " \t");
-                if (bline.len == 0) { i += 1; continue; }
-                if (std.mem.startsWith(u8, bline, "//")) { i += 1; continue; }
+                if (bline.len == 0) {
+                    i += 1;
+                    continue;
+                }
+                if (std.mem.startsWith(u8, bline, "//")) {
+                    i += 1;
+                    continue;
+                }
                 var has_open = false;
                 var has_close = false;
                 for (bline) |c| {
@@ -366,11 +395,10 @@ const VarStack = struct {
 };
 
 fn compileFn(ctx: *CompilerContext, func_def: FnDef) !mir.MFunction {
-    // DEBUG: dump body lines
     const stderr3 = std.io.getStdErr().writer();
-    stderr3.print("; compileFn: '{s}' body lines ({d}):\n", .{func_def.name, func_def.body.len}) catch {};
+    stderr3.print("; compileFn: '{s}' body lines ({d}):\n", .{ func_def.name, func_def.body.len }) catch {};
     for (func_def.body, 0..) |bl, i| {
-        stderr3.print(";   [{d}]: '{s}' (len={d})\n", .{i, bl, bl.len}) catch {};
+        stderr3.print(";   [{d}]: '{s}' (len={d})\n", .{ i, bl, bl.len }) catch {};
     }
 
     var mfunc = mir.MFunction.init(ctx.allocator, func_def.name);
@@ -432,9 +460,13 @@ fn compileVar(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarStack, n
         for (rest, 0..) |c, idx| {
             switch (c) {
                 '{' => depth += 1,
-                '}' => { if (depth > 0) depth -= 1; },
+                '}' => {
+                    if (depth > 0) depth -= 1;
+                },
                 '(' => depth += 1,
-                ')' => { if (depth > 0) depth -= 1; },
+                ')' => {
+                    if (depth > 0) depth -= 1;
+                },
                 ':' => if (depth == 0) break :blk idx,
                 else => {},
             }
@@ -446,7 +478,9 @@ fn compileVar(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarStack, n
         for (rest, 0..) |c, idx| {
             switch (c) {
                 '(' => depth += 1,
-                ')' => { if (depth > 0) depth -= 1; },
+                ')' => {
+                    if (depth > 0) depth -= 1;
+                },
                 '=' => if (depth == 0) break :blk idx,
                 else => {},
             }
@@ -494,7 +528,7 @@ fn compileVar(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarStack, n
                 }
                 const fname = std.mem.trim(u8, init_expr[fname_start..field_start], " \t");
                 if (field_start >= init_expr.len) return error.UnexpectedToken;
-                field_start += 1; // skip ':'
+                field_start += 1;
                 skipSpaces(init_expr, &field_start);
                 const fval_start = field_start;
                 var depth: usize = 0;
@@ -538,7 +572,9 @@ fn findAssignment(line: []const u8) ?usize {
     while (i < line.len) {
         switch (line[i]) {
             '(' => depth += 1,
-            ')' => { if (depth > 0) depth -= 1; },
+            ')' => {
+                if (depth > 0) depth -= 1;
+            },
             '=' => if (depth == 0 and
                 (i + 1 >= line.len or line[i + 1] != '=') and
                 (i == 0 or (line[i - 1] != '+' and line[i - 1] != '-' and line[i - 1] != '*'))) return i,
@@ -555,10 +591,12 @@ fn findCompoundAssign(line: []const u8) ?struct { pos: usize, op: []const u8 } {
     while (i < line.len) {
         switch (line[i]) {
             '(' => depth += 1,
-            ')' => { if (depth > 0) depth -= 1; },
+            ')' => {
+                if (depth > 0) depth -= 1;
+            },
             '+', '-', '*' => {
                 if (depth == 0 and i + 1 < line.len and line[i + 1] == '=') {
-                    return .{ .pos = i, .op = line[i..i+2] };
+                    return .{ .pos = i, .op = line[i .. i + 2] };
                 }
             },
             else => {},
@@ -849,7 +887,10 @@ fn compileWhile(ctx: *CompilerContext, mfunc: *mir.MFunction, var_stack: *VarSta
         if (has_close) brace_depth -= 1;
         if (brace_depth == 0) break;
         if (has_open) brace_depth += 1;
-        if (has_open or has_close) { i += 1; continue; }
+        if (has_open or has_close) {
+            i += 1;
+            continue;
+        }
         i += 1;
     }
 
@@ -924,7 +965,10 @@ fn compileFor(ctx: *CompilerContext, mfunc: *mir.MFunction, var_stack: *VarStack
         if (has_close) brace_depth -= 1;
         if (brace_depth == 0) break;
         if (has_open) brace_depth += 1;
-        if (has_open or has_close) { i += 1; continue; }
+        if (has_open or has_close) {
+            i += 1;
+            continue;
+        }
         i += 1;
     }
 
@@ -1178,14 +1222,14 @@ fn parseMulDiv(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarStack, 
         } else {
             const dst = next_vreg.*;
             next_vreg.* += 1;
-                try block.instrs.append(.{ .mov = .{ .dst = .{ .vreg = dst }, .src = .{ .vreg = left.vreg } } });
-                if (op == '*') {
-                    try block.instrs.append(.{ .imul = .{ .dst = .{ .vreg = dst }, .src = .{ .vreg = right.vreg } } });
-                } else {
-                    const rem = next_vreg.*;
-                    next_vreg.* += 1;
-                    try block.instrs.append(.{ .idiv = .{ .dividend = .{ .vreg = dst }, .divisor = .{ .vreg = right.vreg }, .quotient = .{ .vreg = dst }, .remainder = .{ .vreg = rem } } });
-                }
+            try block.instrs.append(.{ .mov = .{ .dst = .{ .vreg = dst }, .src = .{ .vreg = left.vreg } } });
+            if (op == '*') {
+                try block.instrs.append(.{ .imul = .{ .dst = .{ .vreg = dst }, .src = .{ .vreg = right.vreg } } });
+            } else {
+                const rem = next_vreg.*;
+                next_vreg.* += 1;
+                try block.instrs.append(.{ .idiv = .{ .dividend = .{ .vreg = dst }, .divisor = .{ .vreg = right.vreg }, .quotient = .{ .vreg = dst }, .remainder = .{ .vreg = rem } } });
+            }
             left = .{ .vreg = dst, .val = null };
         }
     }
@@ -1229,16 +1273,16 @@ fn parseComparison(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarSta
         if (pos.* >= expr.len) break;
         var op: []const u8 = undefined;
         if (pos.* + 1 < expr.len) {
-            const two = expr[pos.*..pos.*+2];
+            const two = expr[pos.* .. pos.* + 2];
             if (std.mem.eql(u8, two, ">=") or std.mem.eql(u8, two, "<=") or std.mem.eql(u8, two, "==") or std.mem.eql(u8, two, "!=")) {
                 op = two;
                 pos.* += 2;
             } else if (expr[pos.*] == '>' or expr[pos.*] == '<') {
-                op = expr[pos.*..pos.*+1];
+                op = expr[pos.* .. pos.* + 1];
                 pos.* += 1;
             } else break;
         } else if (expr[pos.*] == '>' or expr[pos.*] == '<') {
-            op = expr[pos.*..pos.*+1];
+            op = expr[pos.* .. pos.* + 1];
             pos.* += 1;
         } else break;
 
@@ -1247,8 +1291,12 @@ fn parseComparison(ctx: *CompilerContext, block: *mir.MBlock, var_stack: *VarSta
             const cmp = struct {
                 fn eval(l: i64, r: i64, cc: mir.CondCode) bool {
                     return switch (cc) {
-                        .ge => l >= r, .le => l <= r, .eq => l == r,
-                        .ne => l != r, .gt => l > r, .lt => l < r,
+                        .ge => l >= r,
+                        .le => l <= r,
+                        .eq => l == r,
+                        .ne => l != r,
+                        .gt => l > r,
+                        .lt => l < r,
                     };
                 }
             }.eval(left.val.?, right.val.?, if (std.mem.eql(u8, op, ">=")) .ge else if (std.mem.eql(u8, op, "<=")) .le else if (std.mem.eql(u8, op, "==")) .eq else if (std.mem.eql(u8, op, "!=")) .ne else if (std.mem.eql(u8, op, ">")) .gt else .lt);

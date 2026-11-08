@@ -97,6 +97,8 @@ function Get-LocalFiles {
         '^(.*/)?zig-out/',
         '^(.*/)?\.zig-cache/',
         '^(.*/)?zig-cache/',
+        '^dist/',
+        '^(.*/)?node_modules/',
         '\.(exe|dll|lib|obj|pdb|exp|ilk|bin)$',
         '\.log$',
         '^\.bpc_',
