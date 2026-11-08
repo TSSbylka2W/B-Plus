@@ -31,7 +31,7 @@
 - Фиксированная база `0x140000000`, ASLR off.
 - `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **7 passed, 0 failed**.
+- E2E: **8 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -40,7 +40,7 @@
 - Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
-- E2E образов: **7 passed, 0 failed** (структурная проверка на Windows).
+- E2E образов: **8 passed, 0 failed** (структурная проверка на Windows).
 - На реальном Linux-хосте запуск ещё не проверялся в этой среде
   (WSL не установлен). Проверка образа структурная и линковочная.
 
@@ -49,6 +49,10 @@
 - `AGENTS/` — 16 файлов, полное описание проекта.
 - `docs/README.md` — индекс документации со ссылками на все документы.
 - `docs/LANGUAGE.md`, `docs/ROADMAP.md`.
+- `docs/language/` — справочник языка из 12 тем (RU) и `docs/language/en/`
+  (EN-зеркало): PLAN, переменные, типы, операторы, управляющие конструкции,
+  функции, массивы (WIP), структуры/enum (WIP), комментарии, диагностика,
+  METAL.
 - `tests/README.md`, `examples/README.md`.
 
 ## Цикл 2026-11-08: чистка и инфраструктура
@@ -65,8 +69,17 @@
    исключают `examples/hello` и `.bpc_*`.
 5. Документация разложена по индексам: `docs/README.md` + `AGENTS/README.md`,
    ссылки добавлены в корневой `README.md`.
-6. `build.ps1 check` — `ALL CHECKS PASSED`, Strict 40/40, E2E 7/7 на Windows и
+6. `build.ps1 check` — `ALL CHECKS PASSED`, Strict 43/43, E2E 8/8 на Windows и
    Linux-образах.
+7. Исправлено составное присваивание `+=`, `-=`, `*=`, `/=`, `%=`: раньше
+   `i += 1` молча не менял значение, теперь раскрывается в `i = i + op`.
+8. Реализован `for x in a..b`: переменная цикла объявляется в sema и HIR,
+   верхняя граница не включается.
+9. Строковые литералы разворачивают escape-последовательности `\n`, `\r`,
+   `\t`, `\\`, `\"`; раньше печатались буквальные `\n`.
+10. Корневой `README.md` сокращён с 1902 до ~1130 строк: разделы 3–5 заменены
+    таблицей ссылок на `docs/language/`, примеры переписаны на проверенные
+    конструкции.
 
 ## Предыдущий цикл: P0–P2
 
@@ -132,7 +145,8 @@ Compiler stability: OK
 [ OK ] counter
 [ OK ] guard
 [ OK ] body
-7 passed, 0 failed
+[ OK ] basics
+8 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
@@ -140,7 +154,8 @@ Compiler stability: OK
 [ OK ] counter (linux image verified)
 [ OK ] guard (linux image verified)
 [ OK ] body (linux image verified)
-7 passed, 0 failed
+[ OK ] basics (linux image verified)
+8 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
@@ -255,8 +270,8 @@ ALL CHECKS PASSED
 - Тела переходов `-> Target { ... }` и `-> Self { ... }` компилируются в
   функции `__plan_transition_<state>_<n>` и вызываются между `exit` и `entry`
   (`body.b+`).
-- E2E расширен до 7 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`, `counter`,
-  `guard`, `body`); `build.ps1 check` — `ALL CHECKS PASSED`.
+- E2E расширен до 8 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`, `counter`,
+  `guard`, `body`, `basics`); `build.ps1 check` — `ALL CHECKS PASSED`.
 - Исправлена типизация `alloca` в THIR→BIR: тип alloca — тип значения, а не
   указателя; `mem2reg` больше не создаёт phi несовпадающего типа.
 - Завершение THIR-блоков идемпотентно (`current_block_finished`), ветки
