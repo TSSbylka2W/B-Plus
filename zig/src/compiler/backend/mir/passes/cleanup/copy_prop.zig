@@ -199,9 +199,6 @@ fn resolve(map: std.AutoHashMap(u32, CopyEntry), op: mir.MOperand) mir.MOperand 
     return .{ .vreg = cur };
 }
 
-///работает как resolve() но на выходе всегда будет только виртуальный регистр а не константа
-///нужно для базового и индексного адресов команды LEA — они не могут быть константами и обязаны оставаться в регистрах
-
 fn resolveVregOnly(map: std.AutoHashMap(u32, CopyEntry), op: mir.MOperand) mir.MOperand {
     if (op != .vreg) return op;
     var cur = op.vreg;
@@ -276,22 +273,42 @@ fn dstOf(inst: mir.MInst) ?u32 {
 
 fn replaceOpWithResolved(map: std.AutoHashMap(u32, CopyEntry), inst: *mir.MInst) void {
     switch (inst.*) {
-        .add => |*m| { m.src = resolve(map, m.src); },
-        .sub => |*m| { m.src = resolve(map, m.src); },
-        .imul => |*m| { m.src = resolve(map, m.src); },
-        .idiv => |*m| { m.divisor = resolve(map, m.divisor); },
-        .@"and" => |*m| { m.src = resolve(map, m.src); },
-        .@"or" => |*m| { m.src = resolve(map, m.src); },
-        .xor => |*m| { m.src = resolve(map, m.src); },
+        .add => |*m| {
+            m.src = resolve(map, m.src);
+        },
+        .sub => |*m| {
+            m.src = resolve(map, m.src);
+        },
+        .imul => |*m| {
+            m.src = resolve(map, m.src);
+        },
+        .idiv => |*m| {
+            m.divisor = resolve(map, m.divisor);
+        },
+        .@"and" => |*m| {
+            m.src = resolve(map, m.src);
+        },
+        .@"or" => |*m| {
+            m.src = resolve(map, m.src);
+        },
+        .xor => |*m| {
+            m.src = resolve(map, m.src);
+        },
         else => {},
     }
 }
 
 fn replaceShiftAmount(map: std.AutoHashMap(u32, CopyEntry), inst: *mir.MInst) void {
     switch (inst.*) {
-        .shl => |*m| { m.amount = resolve(map, m.amount); },
-        .shr => |*m| { m.amount = resolve(map, m.amount); },
-        .sar => |*m| { m.amount = resolve(map, m.amount); },
+        .shl => |*m| {
+            m.amount = resolve(map, m.amount);
+        },
+        .shr => |*m| {
+            m.amount = resolve(map, m.amount);
+        },
+        .sar => |*m| {
+            m.amount = resolve(map, m.amount);
+        },
         else => {},
     }
 }

@@ -55,120 +55,255 @@ fn srcVregs(inst: mir.MInst, buf: *[8]u32) usize {
     var n: usize = 0;
     switch (inst) {
         .mov => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .add => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .sub => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .imul => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .idiv => |m| {
-            if (m.dividend == .vreg) { buf[n] = m.dividend.vreg; n += 1; }
-            if (m.divisor == .vreg) { buf[n] = m.divisor.vreg; n += 1; }
+            if (m.dividend == .vreg) {
+                buf[n] = m.dividend.vreg;
+                n += 1;
+            }
+            if (m.divisor == .vreg) {
+                buf[n] = m.divisor.vreg;
+                n += 1;
+            }
         },
         .@"and" => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .@"or" => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .xor => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .shl, .shr, .sar => |m| {
-            if (m.dst == .vreg) { buf[n] = m.dst.vreg; n += 1; }
-            if (m.amount == .vreg) { buf[n] = m.amount.vreg; n += 1; }
+            if (m.dst == .vreg) {
+                buf[n] = m.dst.vreg;
+                n += 1;
+            }
+            if (m.amount == .vreg) {
+                buf[n] = m.amount.vreg;
+                n += 1;
+            }
         },
         .not_op, .neg_op => |m| {
-            if (m.dst == .vreg) { buf[n] = m.dst.vreg; n += 1; }
+            if (m.dst == .vreg) {
+                buf[n] = m.dst.vreg;
+                n += 1;
+            }
         },
         .cmp => |m| {
-            if (m.a == .vreg) { buf[n] = m.a.vreg; n += 1; }
-            if (m.b == .vreg) { buf[n] = m.b.vreg; n += 1; }
+            if (m.a == .vreg) {
+                buf[n] = m.a.vreg;
+                n += 1;
+            }
+            if (m.b == .vreg) {
+                buf[n] = m.b.vreg;
+                n += 1;
+            }
         },
         .cmp_flags => |m| {
-            if (m.a == .vreg) { buf[n] = m.a.vreg; n += 1; }
-            if (m.b == .vreg) { buf[n] = m.b.vreg; n += 1; }
+            if (m.a == .vreg) {
+                buf[n] = m.a.vreg;
+                n += 1;
+            }
+            if (m.b == .vreg) {
+                buf[n] = m.b.vreg;
+                n += 1;
+            }
         },
         .test_flags => |m| {
-            if (m.a == .vreg) { buf[n] = m.a.vreg; n += 1; }
-            if (m.b == .vreg) { buf[n] = m.b.vreg; n += 1; }
+            if (m.a == .vreg) {
+                buf[n] = m.a.vreg;
+                n += 1;
+            }
+            if (m.b == .vreg) {
+                buf[n] = m.b.vreg;
+                n += 1;
+            }
         },
         .call => |m| {
             for (0..m.arg_count) |j| {
-                if (m.args[j] == .vreg) { buf[n] = m.args[j].vreg; n += 1; }
+                if (m.args[j] == .vreg) {
+                    buf[n] = m.args[j].vreg;
+                    n += 1;
+                }
             }
         },
         .load => |m| {
-            if (m.ptr == .vreg) { buf[n] = m.ptr.vreg; n += 1; }
+            if (m.ptr == .vreg) {
+                buf[n] = m.ptr.vreg;
+                n += 1;
+            }
         },
         .store => |m| {
-            if (m.ptr == .vreg) { buf[n] = m.ptr.vreg; n += 1; }
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.ptr == .vreg) {
+                buf[n] = m.ptr.vreg;
+                n += 1;
+            }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .ret => |m| {
             switch (m) {
                 .void_ret => {},
                 .value => |v| {
-                    if (v == .vreg) { buf[n] = v.vreg; n += 1; }
+                    if (v == .vreg) {
+                        buf[n] = v.vreg;
+                        n += 1;
+                    }
                 },
             }
         },
         .phi => |p| {
             for (p.incoming) |inc| {
-                if (inc.src == .vreg) { buf[n] = inc.src.vreg; n += 1; }
+                if (inc.src == .vreg) {
+                    buf[n] = inc.src.vreg;
+                    n += 1;
+                }
             }
         },
         .jmp, .jcc, .alloca, .trap => {},
         .lea => |m| {
-            if (m.base == .vreg) { buf[n] = m.base.vreg; n += 1; }
-            if (m.index == .vreg) { buf[n] = m.index.vreg; n += 1; }
+            if (m.base == .vreg) {
+                buf[n] = m.base.vreg;
+                n += 1;
+            }
+            if (m.index == .vreg) {
+                buf[n] = m.index.vreg;
+                n += 1;
+            }
         },
         .fadd, .fsub, .fmul, .fdiv => |m| {
-            if (m.a == .vreg) { buf[n] = m.a.vreg; n += 1; }
-            if (m.b == .vreg) { buf[n] = m.b.vreg; n += 1; }
+            if (m.a == .vreg) {
+                buf[n] = m.a.vreg;
+                n += 1;
+            }
+            if (m.b == .vreg) {
+                buf[n] = m.b.vreg;
+                n += 1;
+            }
         },
         .fneg_op, .fsqrt_op => |m| {
-            if (m.dst == .vreg) { buf[n] = m.dst.vreg; n += 1; }
+            if (m.dst == .vreg) {
+                buf[n] = m.dst.vreg;
+                n += 1;
+            }
         },
         .fcmp => |m| {
-            if (m.a == .vreg) { buf[n] = m.a.vreg; n += 1; }
-            if (m.b == .vreg) { buf[n] = m.b.vreg; n += 1; }
+            if (m.a == .vreg) {
+                buf[n] = m.a.vreg;
+                n += 1;
+            }
+            if (m.b == .vreg) {
+                buf[n] = m.b.vreg;
+                n += 1;
+            }
         },
         .sitofp, .fptosi, .fpext, .fptrunc, .sext_op, .zext_op, .trunc_op => |m| {
-            if (m.src == .vreg) { buf[n] = m.src.vreg; n += 1; }
+            if (m.src == .vreg) {
+                buf[n] = m.src.vreg;
+                n += 1;
+            }
         },
         .select => |s| {
-            if (s.dst == .vreg) { buf[n] = s.dst.vreg; n += 1; }
-            if (s.src == .vreg) { buf[n] = s.src.vreg; n += 1; }
+            if (s.dst == .vreg) {
+                buf[n] = s.dst.vreg;
+                n += 1;
+            }
+            if (s.src == .vreg) {
+                buf[n] = s.src.vreg;
+                n += 1;
+            }
         },
         .setcc => {},
         .state_init => |m| {
-            if (m.initial_state == .vreg) { buf[n] = m.initial_state.vreg; n += 1; }
+            if (m.initial_state == .vreg) {
+                buf[n] = m.initial_state.vreg;
+                n += 1;
+            }
         },
         .state_enter => |m| {
-            if (m.state_id == .vreg) { buf[n] = m.state_id.vreg; n += 1; }
+            if (m.state_id == .vreg) {
+                buf[n] = m.state_id.vreg;
+                n += 1;
+            }
         },
         .state_exit => |m| {
-            if (m.state_id == .vreg) { buf[n] = m.state_id.vreg; n += 1; }
+            if (m.state_id == .vreg) {
+                buf[n] = m.state_id.vreg;
+                n += 1;
+            }
         },
         .event_dispatch => |m| {
-            if (m.dst == .vreg) { buf[n] = m.dst.vreg; n += 1; }
-            if (m.buf == .vreg) { buf[n] = m.buf.vreg; n += 1; }
-            if (m.size == .vreg) { buf[n] = m.size.vreg; n += 1; }
+            if (m.dst == .vreg) {
+                buf[n] = m.dst.vreg;
+                n += 1;
+            }
+            if (m.buf == .vreg) {
+                buf[n] = m.buf.vreg;
+                n += 1;
+            }
+            if (m.size == .vreg) {
+                buf[n] = m.size.vreg;
+                n += 1;
+            }
         },
         .transition_check => |m| {
-            if (m.result == .vreg) { buf[n] = m.result.vreg; n += 1; }
-            if (m.event == .vreg) { buf[n] = m.event.vreg; n += 1; }
+            if (m.result == .vreg) {
+                buf[n] = m.result.vreg;
+                n += 1;
+            }
+            if (m.event == .vreg) {
+                buf[n] = m.event.vreg;
+                n += 1;
+            }
         },
         .guard_eval => |m| {
-            if (m.result == .vreg) { buf[n] = m.result.vreg; n += 1; }
-            if (m.lhs == .vreg) { buf[n] = m.lhs.vreg; n += 1; }
-            if (m.rhs == .vreg) { buf[n] = m.rhs.vreg; n += 1; }
+            if (m.result == .vreg) {
+                buf[n] = m.result.vreg;
+                n += 1;
+            }
+            if (m.lhs == .vreg) {
+                buf[n] = m.lhs.vreg;
+                n += 1;
+            }
+            if (m.rhs == .vreg) {
+                buf[n] = m.rhs.vreg;
+                n += 1;
+            }
         },
         .string_const => {},
     }

@@ -12,8 +12,12 @@ fn hasBackedge(mfunc: *const mir.MFunction) bool {
         if (block.instrs.items.len == 0) continue;
         const last = block.instrs.items[block.instrs.items.len - 1];
         switch (last) {
-            .jcc => |j| { if (j.target <= bi) return true; },
-            .jmp => |j| { if (j.target <= bi) return true; },
+            .jcc => |j| {
+                if (j.target <= bi) return true;
+            },
+            .jmp => |j| {
+                if (j.target <= bi) return true;
+            },
             else => {},
         }
     }
@@ -34,65 +38,280 @@ fn dumpMIR(mfunc: *const mir.MFunction, label: []const u8) void {
 
 fn dumpInst(inst: mir.MInst) void {
     switch (inst) {
-        .mov => |m| { std.debug.print("mov ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .add => |m| { std.debug.print("add ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .sub => |m| { std.debug.print("sub ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .imul => |m| { std.debug.print("imul ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .@"and" => |m| { std.debug.print("and ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .@"or" => |m| { std.debug.print("or ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .xor => |m| { std.debug.print("xor ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.src); },
-        .cmp_flags => |cf| { std.debug.print("cmp_flags ", .{}); dumpOp(cf.a); std.debug.print(", ", .{}); dumpOp(cf.b); },
-        .cmp => |c| { std.debug.print("cmp {s} ", .{@tagName(c.cc)}); dumpOp(c.a); std.debug.print(", ", .{}); dumpOp(c.b); },
+        .mov => |m| {
+            std.debug.print("mov ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .add => |m| {
+            std.debug.print("add ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .sub => |m| {
+            std.debug.print("sub ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .imul => |m| {
+            std.debug.print("imul ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .@"and" => |m| {
+            std.debug.print("and ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .@"or" => |m| {
+            std.debug.print("or ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .xor => |m| {
+            std.debug.print("xor ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.src);
+        },
+        .cmp_flags => |cf| {
+            std.debug.print("cmp_flags ", .{});
+            dumpOp(cf.a);
+            std.debug.print(", ", .{});
+            dumpOp(cf.b);
+        },
+        .cmp => |c| {
+            std.debug.print("cmp {s} ", .{@tagName(c.cc)});
+            dumpOp(c.a);
+            std.debug.print(", ", .{});
+            dumpOp(c.b);
+        },
         .jmp => |j| std.debug.print("jmp b{d}", .{j.target}),
         .jcc => |j| std.debug.print("jcc {s} b{d}", .{ @tagName(j.cc), j.target }),
         .trap => std.debug.print("trap", .{}),
         .lea => |l| {
-            std.debug.print("lea ", .{}); dumpOp(l.dst);
-            std.debug.print(", [", .{}); dumpOp(l.base);
-            if (l.index != .imm) { std.debug.print(" + ", .{}); dumpOp(l.index); }
+            std.debug.print("lea ", .{});
+            dumpOp(l.dst);
+            std.debug.print(", [", .{});
+            dumpOp(l.base);
+            if (l.index != .imm) {
+                std.debug.print(" + ", .{});
+                dumpOp(l.index);
+            }
             std.debug.print(" * {d} + {d}]", .{ l.scale, l.disp });
         },
         .ret => |r| {
             switch (r) {
                 .void_ret => std.debug.print("ret void", .{}),
-                .value => |v| { std.debug.print("ret ", .{}); dumpOp(v); },
+                .value => |v| {
+                    std.debug.print("ret ", .{});
+                    dumpOp(v);
+                },
             }
         },
-        .alloca => |a| { std.debug.print("alloca ", .{}); dumpOp(a.dst); },
-        .load => |l| { std.debug.print("load ", .{}); dumpOp(l.dst); std.debug.print(", ", .{}); dumpOp(l.ptr); },
-        .store => |s| { std.debug.print("store ", .{}); dumpOp(s.ptr); std.debug.print(", ", .{}); dumpOp(s.src); },
-        .not_op => |n| { std.debug.print("not ", .{}); dumpOp(n.dst); },
-        .neg_op => |n| { std.debug.print("neg ", .{}); dumpOp(n.dst); },
-        .shl => |s| { std.debug.print("shl ", .{}); dumpOp(s.dst); std.debug.print(", ", .{}); dumpOp(s.amount); },
-        .shr => |s| { std.debug.print("shr ", .{}); dumpOp(s.dst); std.debug.print(", ", .{}); dumpOp(s.amount); },
-        .sar => |s| { std.debug.print("sar ", .{}); dumpOp(s.dst); std.debug.print(", ", .{}); dumpOp(s.amount); },
-        .select => |s| { std.debug.print("select ", .{}); dumpOp(s.dst); std.debug.print(", cc={s}", .{@tagName(s.cc)}); },
-        .phi => |_| { std.debug.print("phi", .{}); },
-        .test_flags => |tf| { std.debug.print("test_flags ", .{}); dumpOp(tf.a); std.debug.print(", ", .{}); dumpOp(tf.b); },
-        .setcc => |s| { std.debug.print("setcc ", .{}); dumpOp(s.dst); std.debug.print(", cc={s}", .{@tagName(s.cc)}); },
-        .call => |c| { std.debug.print("call {s}", .{c.name}); },
-        .sext_op => |c| { std.debug.print("sext ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .zext_op => |c| { std.debug.print("zext ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .trunc_op => |c| { std.debug.print("trunc ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .fadd => |f| { std.debug.print("fadd ", .{}); dumpOp(f.dst); std.debug.print(", ", .{}); dumpOp(f.a); std.debug.print(", ", .{}); dumpOp(f.b); },
-        .fsub => |f| { std.debug.print("fsub ", .{}); dumpOp(f.dst); std.debug.print(", ", .{}); dumpOp(f.a); std.debug.print(", ", .{}); dumpOp(f.b); },
-        .fmul => |f| { std.debug.print("fmul ", .{}); dumpOp(f.dst); std.debug.print(", ", .{}); dumpOp(f.a); std.debug.print(", ", .{}); dumpOp(f.b); },
-        .fdiv => |f| { std.debug.print("fdiv ", .{}); dumpOp(f.dst); std.debug.print(", ", .{}); dumpOp(f.a); std.debug.print(", ", .{}); dumpOp(f.b); },
-        .fneg_op => |n| { std.debug.print("fneg ", .{}); dumpOp(n.dst); },
-        .fsqrt_op => |n| { std.debug.print("fsqrt ", .{}); dumpOp(n.dst); },
-        .fcmp => |c| { std.debug.print("fcmp ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.a); std.debug.print(", ", .{}); dumpOp(c.b); },
-        .sitofp => |c| { std.debug.print("sitofp ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .fptosi => |c| { std.debug.print("fptosi ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .fpext => |c| { std.debug.print("fpext ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .fptrunc => |c| { std.debug.print("fptrunc ", .{}); dumpOp(c.dst); std.debug.print(", ", .{}); dumpOp(c.src); },
-        .idiv => |m| { std.debug.print("idiv ", .{}); dumpOp(m.quotient); std.debug.print(", ", .{}); dumpOp(m.divisor); },
-        .state_init => |m| { std.debug.print("state_init ", .{}); dumpOp(m.initial_state); },
-        .state_enter => |m| { std.debug.print("state_enter ", .{}); dumpOp(m.state_id); },
-        .state_exit => |m| { std.debug.print("state_exit ", .{}); dumpOp(m.state_id); },
-        .event_dispatch => |m| { std.debug.print("event_dispatch ", .{}); dumpOp(m.dst); std.debug.print(", ", .{}); dumpOp(m.buf); std.debug.print(", ", .{}); dumpOp(m.size); },
-        .transition_check => |m| { std.debug.print("transition_check ", .{}); dumpOp(m.event); std.debug.print(" ev={d}", .{m.event_id}); },
-        .guard_eval => |m| { std.debug.print("guard_eval ", .{}); dumpOp(m.lhs); std.debug.print(", ", .{}); dumpOp(m.rhs); std.debug.print(" cc={s}", .{@tagName(m.cc)}); },
-        .string_const => |s| { std.debug.print("string_const ", .{}); dumpOp(s.dst); std.debug.print(", \"{s}\"", .{s.data}); },
+        .alloca => |a| {
+            std.debug.print("alloca ", .{});
+            dumpOp(a.dst);
+        },
+        .load => |l| {
+            std.debug.print("load ", .{});
+            dumpOp(l.dst);
+            std.debug.print(", ", .{});
+            dumpOp(l.ptr);
+        },
+        .store => |s| {
+            std.debug.print("store ", .{});
+            dumpOp(s.ptr);
+            std.debug.print(", ", .{});
+            dumpOp(s.src);
+        },
+        .not_op => |n| {
+            std.debug.print("not ", .{});
+            dumpOp(n.dst);
+        },
+        .neg_op => |n| {
+            std.debug.print("neg ", .{});
+            dumpOp(n.dst);
+        },
+        .shl => |s| {
+            std.debug.print("shl ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", ", .{});
+            dumpOp(s.amount);
+        },
+        .shr => |s| {
+            std.debug.print("shr ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", ", .{});
+            dumpOp(s.amount);
+        },
+        .sar => |s| {
+            std.debug.print("sar ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", ", .{});
+            dumpOp(s.amount);
+        },
+        .select => |s| {
+            std.debug.print("select ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", cc={s}", .{@tagName(s.cc)});
+        },
+        .phi => |_| {
+            std.debug.print("phi", .{});
+        },
+        .test_flags => |tf| {
+            std.debug.print("test_flags ", .{});
+            dumpOp(tf.a);
+            std.debug.print(", ", .{});
+            dumpOp(tf.b);
+        },
+        .setcc => |s| {
+            std.debug.print("setcc ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", cc={s}", .{@tagName(s.cc)});
+        },
+        .call => |c| {
+            std.debug.print("call {s}", .{c.name});
+        },
+        .sext_op => |c| {
+            std.debug.print("sext ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .zext_op => |c| {
+            std.debug.print("zext ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .trunc_op => |c| {
+            std.debug.print("trunc ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .fadd => |f| {
+            std.debug.print("fadd ", .{});
+            dumpOp(f.dst);
+            std.debug.print(", ", .{});
+            dumpOp(f.a);
+            std.debug.print(", ", .{});
+            dumpOp(f.b);
+        },
+        .fsub => |f| {
+            std.debug.print("fsub ", .{});
+            dumpOp(f.dst);
+            std.debug.print(", ", .{});
+            dumpOp(f.a);
+            std.debug.print(", ", .{});
+            dumpOp(f.b);
+        },
+        .fmul => |f| {
+            std.debug.print("fmul ", .{});
+            dumpOp(f.dst);
+            std.debug.print(", ", .{});
+            dumpOp(f.a);
+            std.debug.print(", ", .{});
+            dumpOp(f.b);
+        },
+        .fdiv => |f| {
+            std.debug.print("fdiv ", .{});
+            dumpOp(f.dst);
+            std.debug.print(", ", .{});
+            dumpOp(f.a);
+            std.debug.print(", ", .{});
+            dumpOp(f.b);
+        },
+        .fneg_op => |n| {
+            std.debug.print("fneg ", .{});
+            dumpOp(n.dst);
+        },
+        .fsqrt_op => |n| {
+            std.debug.print("fsqrt ", .{});
+            dumpOp(n.dst);
+        },
+        .fcmp => |c| {
+            std.debug.print("fcmp ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.a);
+            std.debug.print(", ", .{});
+            dumpOp(c.b);
+        },
+        .sitofp => |c| {
+            std.debug.print("sitofp ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .fptosi => |c| {
+            std.debug.print("fptosi ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .fpext => |c| {
+            std.debug.print("fpext ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .fptrunc => |c| {
+            std.debug.print("fptrunc ", .{});
+            dumpOp(c.dst);
+            std.debug.print(", ", .{});
+            dumpOp(c.src);
+        },
+        .idiv => |m| {
+            std.debug.print("idiv ", .{});
+            dumpOp(m.quotient);
+            std.debug.print(", ", .{});
+            dumpOp(m.divisor);
+        },
+        .state_init => |m| {
+            std.debug.print("state_init ", .{});
+            dumpOp(m.initial_state);
+        },
+        .state_enter => |m| {
+            std.debug.print("state_enter ", .{});
+            dumpOp(m.state_id);
+        },
+        .state_exit => |m| {
+            std.debug.print("state_exit ", .{});
+            dumpOp(m.state_id);
+        },
+        .event_dispatch => |m| {
+            std.debug.print("event_dispatch ", .{});
+            dumpOp(m.dst);
+            std.debug.print(", ", .{});
+            dumpOp(m.buf);
+            std.debug.print(", ", .{});
+            dumpOp(m.size);
+        },
+        .transition_check => |m| {
+            std.debug.print("transition_check ", .{});
+            dumpOp(m.event);
+            std.debug.print(" ev={d}", .{m.event_id});
+        },
+        .guard_eval => |m| {
+            std.debug.print("guard_eval ", .{});
+            dumpOp(m.lhs);
+            std.debug.print(", ", .{});
+            dumpOp(m.rhs);
+            std.debug.print(" cc={s}", .{@tagName(m.cc)});
+        },
+        .string_const => |s| {
+            std.debug.print("string_const ", .{});
+            dumpOp(s.dst);
+            std.debug.print(", \"{s}\"", .{s.data});
+        },
     }
 }
 
@@ -117,7 +336,9 @@ fn dumpOp(op: mir.MOperand) void {
 
 pub fn optimize(mfunc: *mir.MFunction) !void {
     const debug = blk: {
-        const val = std.process.getEnvVarOwned(mfunc.allocator, "BPC_DEBUG") catch { break :blk false; };
+        const val = std.process.getEnvVarOwned(mfunc.allocator, "BPC_DEBUG") catch {
+            break :blk false;
+        };
         defer mfunc.allocator.free(val);
         break :blk hasBackedge(mfunc) and val.len > 0;
     };
