@@ -4,34 +4,35 @@
 
 ## Definition of done
 
-- [ ] чистый `git clone` + `zig build` без ручных шагов;
-- [ ] `zig build test` и E2E зелёные, CI блокирует регрессии;
-- [ ] нет жёстко прописанных путей (линкер, SDK, тулчейн);
-- [ ] версия зафиксирована (Zig 0.14.1), есть CHANGELOG и релизы;
+- [x] чистый `git clone` + `zig build` без ручных шагов;
+- [x] `zig build test` и E2E зелёные, CI блокирует регрессии;
+- [x] нет жёстко прописанных путей (линкер, SDK, тулчейн);
+- [x] версия зафиксирована (`0.1.0`, Zig 0.14.1), есть CHANGELOG;
 - [ ] каждая конструкция из README работает или помечена WIP;
 - [ ] спека языка, примеры, бенчмарки;
-- [ ] `bpc doctor` проходит на чистой машине.
+- [x] `bpc doctor` проходит на чистой машине.
 
 ## Вехи
 
 | Веха | Содержание | Статус |
 |------|------------|--------|
-| P0. Воспроизводимая сборка | `minrt.obj` из `minrt.c`, `BPC_LLD`/PATH вместо жёсткого пути, CI, `.gitignore` | ✅ |
-| P1. Реальные тесты | unit в сборке, E2E на примерах, `examples/`, доки тестов | 🟡 |
-| P2. METAL до уровня C | кодоген из типизированного AST, struct/указатели/массивы/касты | ⬜ |
+| P0. Воспроизводимая сборка | `minrt.obj` из `minrt.c`, встроенные рантаймы, CI, `.gitignore` | ✅ |
+| P1. Реальные тесты | unit в сборке, E2E на примерах, `examples/`, доки тестов | ✅ |
+| P2. METAL до уровня C | кодоген из типизированного AST, struct/указатели/массивы/касты | 🟡 |
 | P3. PLAN-рантайм | event loop, guard'ы, тела переходов, `Self`, `exit` | 🟡 |
-| P4. Поставка | свой PE-writer вместо `lld-link`, дистрибутив, semver-релизы, бенчмарки | ⬜ |
+| P4. Поставка | свой PE-writer, дистрибутив, semver, CHANGELOG, релизы | 🟡 |
 | P5. Эргономика | `import`/модули, stdlib-lite, `bpc fmt`, диагностика | ⬜ |
 
 ## P1 — детали
 
 - `examples/*.b+` и `tests/e2e/` добавлены;
-- подтвердить baseline на реальном тулчейне и убрать `continue-on-error` в CI;
-- вернуть полноценные `zig/tests/` (unit: cpu, backend analysis, mir fuzz) и шаги `test-cpu`, `test-backend`, `test-fuzz`.
+- baseline подтверждён на локальном тулчейне; `continue-on-error` в CI убран;
+- Windows-job гоняет `build.ps1 check`, Linux-job — сборку, unit, doctor,
+  strict и E2E нативно.
 
 ## P2 — детали
 
-- [x] переключить `.b+` на путь AST → HIR → THIR → BIR (сейчас текстовый lowering);
+- [x] переключить `.b+` на путь AST → HIR → THIR → BIR;
 - [ ] удалить `bir_bplus_frontend` (остался fallback для `mir`/`bpl`);
 - [x] реализовать приоритеты/ассоциативность из AST, struct + member access, указатели, касты, короткое замыкание;
 - [x] массивы фиксированной длины `[N]T`: литерал, чтение/запись по индексу, zero-fill;
@@ -57,6 +58,10 @@
 
 ## P4 — детали
 
-- довести `object/pe/pe.zig` до полноценной линковки;
-- убрать зависимость от LLVM;
-- zip-дистрибутив: `bpc.exe` + `minrt.obj` + `examples/`, semver, CHANGELOG.
+- [x] свой PE-writer вместо `lld-link`;
+- [x] `bpc` собирается под Windows и Linux;
+- [x] дистрибутив `build.ps1 package`: `bpc` + `examples/` + `docs/` +
+  `AGENTS/` + `README` + `LICENSE` + `CHANGELOG`;
+- [x] semver `0.1.0` и `bpc --version`;
+- [ ] zip-релиз в GitLab и проверка на чистой машине;
+- [ ] бенчмарки и сравнение с C.

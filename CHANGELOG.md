@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to B+ are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-08
+
+### Added
+
+- Self-contained `bpc` compiler for B+ (`.b+`) programs.
+- Frontend pipeline: parser, semantic analysis, HIR, THIR, BIR, MIR, x64.
+- Verified pipeline with per-layer verifiers and `bpc check`.
+- Native x86-64 code generator with register allocation and stack frames.
+- Native PE32+ writer for Windows and ELF64 writer for Linux.
+- Embedded runtimes: `minrt` (Windows) and `linuxrt` (Linux syscalls only).
+- Static Linux images without `PT_INTERP`, `DT_NEEDED`, or libc.
+- PLAN state machines: `state`, `on`, `always`, `entry`, `exit`, guards,
+  transition bodies, `-> Self`, and deterministic `fire` dispatch.
+- METAL functions, arrays, structs, enums, `let`/`let mut`, and `match`.
+- Strict checker with machine-readable `human`, `agent`, and `json` output,
+  safe auto-fixes (`bpc fix`), baselines, and error explanations.
+- `bpc doctor` health check.
+- Language reference in `docs/language` (Russian and English).
+- Agent documentation in `AGENTS/`.
+
+### Changed
+
+- Windows linking uses the built-in COFF-to-PE writer only; the external
+  `lld-link` fallback and `BPC_USE_LLD` were removed.
+- CLI reports `bpc 0.1.0` via `bpc --version`; `bpc --help` exits successfully.
+- Unknown CLI commands fail with exit code 2 instead of being treated as input.
+- E2E runner detects the host platform and validates both PE and ELF images.
+- `build.ps1` works on Windows and Linux and adds `release` and `package`.
+
+[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.1.0...main
+[0.1.0]: https://gitlab.com/vibecodersru/B-Plus/-/tags/v0.1.0
