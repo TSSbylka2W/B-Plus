@@ -1,4 +1,3 @@
-///выбор инструкций целочисленной арифметики для x64
 const mir = @import("../../../mir/mir.zig");
 const enc = @import("../encoder.zig");
 const OpCode = enc.OpCode;
@@ -20,9 +19,15 @@ pub fn selectMov(ctx: *Ctx, m: mir.MovInst) !void {
     const dst_spilled = regalloc.isSpilled(ctx.ra, m.dst);
     const src_spilled = regalloc.isSpilled(ctx.ra, m.src);
 
-    const dst_vreg = switch (m.dst) { .vreg => |v| v, else => 0 };
+    const dst_vreg = switch (m.dst) {
+        .vreg => |v| v,
+        else => 0,
+    };
     const dst_is_xmm = dst_vreg != 0 and (ctx.mfunc.getVRegClass(dst_vreg) orelse .gpr) == .xmm;
-    const src_vreg = switch (m.src) { .vreg => |v| v, else => 0 };
+    const src_vreg = switch (m.src) {
+        .vreg => |v| v,
+        else => 0,
+    };
     const src_is_xmm = src_vreg != 0 and (ctx.mfunc.getVRegClass(src_vreg) orelse .gpr) == .xmm;
 
     if (dst_spilled and src_spilled) {

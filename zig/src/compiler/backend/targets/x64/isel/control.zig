@@ -1,4 +1,3 @@
-///выбор инструкций управления потоком для x64: переходы вызовы возвраты и select
 const std = @import("std");
 const mir = @import("../../../mir/mir.zig");
 const enc = @import("../encoder.zig");
@@ -32,10 +31,9 @@ pub fn selectTrap(ctx: *Ctx) !void {
 }
 
 pub fn selectCall(ctx: *Ctx, c: mir.CallInst) !void {
-    const int_arg_regs = [_]i16{ 1, 2, 8, 9 }; // RCX, RDX, R8, R9
-    const float_arg_regs = [_]i16{ 0, 1, 2, 3 }; // XMM0-XMM3
+    const int_arg_regs = [_]i16{ 1, 2, 8, 9 };
+    const float_arg_regs = [_]i16{ 0, 1, 2, 3 };
 
-    //определяет для каждого аргумента это целое число или float
     var int_idx: usize = 0;
     var float_idx: usize = 0;
     var gpr_src: [14]i16 = .{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
@@ -166,14 +164,17 @@ pub fn selectCall(ctx: *Ctx, c: mir.CallInst) !void {
 
     if (!c.is_void) {
         const dst_spilled = regalloc.isSpilled(ctx.ra, c.dst);
-        const dst_vreg = switch (c.dst) { .vreg => |v| v, else => 0 };
+        const dst_vreg = switch (c.dst) {
+            .vreg => |v| v,
+            else => 0,
+        };
         const ret_dtype = ctx.mfunc.getVRegType(dst_vreg) orelse .i64;
         if (ret_dtype.isFloat()) {
             if (dst_spilled) {
-                        if (ret_dtype == .f64) {
-                            try append2(ctx, .SSE_MOVQ_ST, Operand.r(ctx.scratch), Operand.xmm(0));
-                        } else {
-                            try append2(ctx, .SSE_MOVD_ST, Operand.r(ctx.scratch), Operand.xmm(0));
+                if (ret_dtype == .f64) {
+                    try append2(ctx, .SSE_MOVQ_ST, Operand.r(ctx.scratch), Operand.xmm(0));
+                } else {
+                    try append2(ctx, .SSE_MOVD_ST, Operand.r(ctx.scratch), Operand.xmm(0));
                 }
                 try spill.storeSpilledOp(ctx, c.dst, ctx.scratch);
             } else {
@@ -203,14 +204,17 @@ pub fn selectRet(ctx: *Ctx, r: mir.RetInst) !void {
             try append2(ctx, .XOR_R64_R64, Operand.r(0), Operand.r(0));
         },
         .value => |val| {
-            const val_vreg = switch (val) { .vreg => |v| v, else => 0 };
+            const val_vreg = switch (val) {
+                .vreg => |v| v,
+                else => 0,
+            };
             const dtype = ctx.mfunc.getVRegType(val_vreg) orelse .i64;
 
             if (dtype.isFloat()) {
                 const val_spilled = regalloc.isSpilled(ctx.ra, val);
                 if (val_spilled) {
                     try spill.loadSpilledOp(ctx, val, ctx.scratch);
-                    const xs: i16 = if (ctx.scratch == 15) 14 else 15; 
+                    const xs: i16 = if (ctx.scratch == 15) 14 else 15;
                     if (dtype == .f64) {
                         try append2(ctx, .SSE_MOVQ_LD, Operand.xmm(xs), Operand.r(ctx.scratch));
                     } else {

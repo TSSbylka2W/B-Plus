@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const ast = @import("../../../frontend/ast.zig");
 const Allocator = std.mem.Allocator;
 

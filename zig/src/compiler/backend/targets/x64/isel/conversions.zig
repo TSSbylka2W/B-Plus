@@ -1,4 +1,3 @@
-/// x64 type conversion instruction selection (sext/zext/trunc/sitofp/fptosi/fpext/fptrunc).
 const mir = @import("../../../mir/mir.zig");
 const enc = @import("../encoder.zig");
 const OpCode = enc.OpCode;
@@ -11,8 +10,14 @@ const append2 = ctx_mod.append2;
 const resolveReg = ctx_mod.resolveReg;
 
 pub fn selectConv(ctx: *Ctx, c: mir.ConvInst, ss32_op: OpCode, sd32_op: OpCode, ss64_op: OpCode, sd64_op: OpCode) !void {
-    const dst_vreg = switch (c.dst) { .vreg => |v| v, else => 0 };
-    const src_vreg = switch (c.src) { .vreg => |v| v, else => 0 };
+    const dst_vreg = switch (c.dst) {
+        .vreg => |v| v,
+        else => 0,
+    };
+    const src_vreg = switch (c.src) {
+        .vreg => |v| v,
+        else => 0,
+    };
     const dst_dtype = ctx.mfunc.getVRegType(dst_vreg) orelse .i64;
     const src_dtype = ctx.mfunc.getVRegType(src_vreg) orelse .i64;
     const is_single_float = (src_dtype == .f32) or (dst_dtype == .f32);
