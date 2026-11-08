@@ -19,6 +19,10 @@ C:\B-Plus\
 │   ├── INTERNALS.md
 │   ├── PLATFORMS.md
 │   ├── COMMANDS.md
+│   ├── STRICTNESS.md
+│   ├── ERROR_CODES.md
+│   ├── AI_ERRORS.md
+│   ├── RUST_LAYER.md
 │   ├── TREE.md
 │   ├── AGENTS_TREE.md
 │   ├── STATUS.md
@@ -32,20 +36,22 @@ C:\B-Plus\
 │   ├── src/extension.ts
 │   └── syntaxes/bplus.tmLanguage.json
 ├── docs/
+│   ├── README.md                 индекс документации
 │   ├── LANGUAGE.md               описание языка
 │   └── ROADMAP.md                дорожная карта
 ├── examples/
 │   ├── hello.b+                  минимальная программа
 │   ├── fib.b+                    рекурсивный Фибоначчи
 │   ├── fizzbuzz.b+               FizzBuzz 1..15
-│   ├── plan/lock.b+              PLAN (WIP)
+│   ├── plan/lock.b+              PLAN: переходы и exit
+│   ├── plan/counter.b+           PLAN: Self
 │   └── README.md
 ├── tests/
 │   ├── README.md
 │   └── e2e/
 │       ├── cases.txt             список кейсов (name|src|expected)
 │       ├── run.ps1               раннер: host/windows/linux
-│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt
+│       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, lock.txt, counter.txt
 ├── tools/
 │   ├── dump_elf.ps1              дамп ELF-объекта: секции/символы/релокации
 │   ├── dump_exe_elf.ps1          дамп ELF-исполняемого: e_entry/PT_LOAD
@@ -92,7 +98,7 @@ C:\B-Plus\
 ### Точка входа и линкеры
 
 ```
-zig/src/main.zig                            CLI bpc: run/dll/build/test/hlsl/ir/cfg/dom/loops/bpl/mir/link/check/doctor
+zig/src/main.zig                            CLI bpc: run/dll/test/hlsl/ir/cfg/dom/loops/bpl/mir/link/check/doctor
 zig/src/linker/linker.zig                   диспетчер линковки (target + BPC_USE_LLD)
 zig/src/linker/native.zig                   свой COFF→PE32+ линкер (Windows)
 zig/src/linker/elf_native.zig               свой ELF64 ET_REL→ET_EXEC линкер (Linux)

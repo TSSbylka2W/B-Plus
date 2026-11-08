@@ -100,8 +100,10 @@ function Get-LocalFiles {
         '\.(exe|dll|lib|obj|pdb|exp|ilk|bin)$',
         '\.log$',
         '^\.bpc_',
+        '^(.*/)?\.bpc_',
         '^\.out\.txt$',
-        '^\.hello\.obj$'
+        '^\.hello\.obj$',
+        '^examples/hello$'
     )
     $files = @{}
     Get-ChildItem -LiteralPath $Root -Recurse -File -Force | ForEach-Object {
