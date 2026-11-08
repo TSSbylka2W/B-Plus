@@ -29,9 +29,9 @@
 - Свой COFF → PE32+ линкер (`linker/native.zig`).
 - Импорт только `kernel32.dll` через IAT.
 - Фиксированная база `0x140000000`, ASLR off.
-- `BPC_USE_LLD=1` — внешний fallback (не используется по умолчанию).
+- Внешний `lld-link` и переменная `BPC_USE_LLD` удалены.
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **8 passed, 0 failed**.
+- E2E: **10 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -40,9 +40,11 @@
 - Рантайм `linuxrt.zig` на raw syscall'ах, встроен в `bpc`.
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
-- E2E образов: **8 passed, 0 failed** (структурная проверка на Windows).
-- На реальном Linux-хосте запуск ещё не проверялся в этой среде
-  (WSL не установлен). Проверка образа структурная и линковочная.
+- `bpc` собирается и для Linux (`zig build -Dtarget=x86_64-linux-gnu`).
+- E2E образов: **10 passed, 0 failed** (структурная проверка на Windows).
+- CI-job `linux` собирает компилятор, запускает unit-тесты, `doctor`,
+  strict и E2E нативно. В этой локальной среде WSL нет, поэтому Linux-бинарь
+  здесь только кросс-собран, а не запущен.
 
 ### Документация
 
@@ -54,6 +56,33 @@
   функции, массивы, структуры/enum, комментарии, диагностика,
   METAL.
 - `tests/README.md`, `examples/README.md`.
+
+## Цикл 2026-11-08: поставка и переносимость
+
+1. Добавлена версия `0.1.0` (`compiler/version.zig`), команды
+   `bpc --version` / `-v` и `bpc --help` / `-h` с кодом возврата 0.
+   Неизвестная команда завершается с кодом 2 и подсказкой.
+2. Удалён внешний линкер `lld-link`: `linker/windows.zig`, `BPC_USE_LLD`
+   и `BPC_LLD` больше не существуют. Windows всегда собирается своим
+   COFF → PE writer.
+3. `test_runner` переведён на `std.DynLib`; `bpc` теперь компилируется
+   под Linux. Проверено кросс-сборкой `x86_64-linux-gnu`.
+4. `tests/e2e/run.ps1` определяет хост (`Windows`/`Linux`) и умеет
+   проверять как ELF64, так и PE32+ образы при кросс-сборке.
+5. `build.ps1` работает на Windows и Linux, добавлены задачи `release`
+   (ReleaseSafe) и `package`.
+6. `tools/package.ps1` собирает `dist/bpc-<version>-<platform>-x64.zip`
+   с бинарником, примерами, `docs/`, `AGENTS/`, `README`, `LICENSE` и
+   `CHANGELOG`.
+7. CI переписан: Windows-job прогоняет `build.ps1 check`; Linux-job
+   собирает компилятор, гоняет unit-тесты, `doctor`, strict, нативный
+   Linux E2E и кросс-проверку Windows-образов. `continue-on-error` убран.
+8. Добавлен `CHANGELOG.md` (Keep a Changelog, semver).
+9. Из `zig/src`, `zig/tests` и `zig/build.zig` удалены все комментарии;
+   `zig fmt` применён ко всему дереву. Остались только строковые литералы,
+   где `//` является данными.
+10. Удалены сгенерированные артефакты из корня и `examples/`; `dist/`
+    добавлен в `.gitignore`.
 
 ## Цикл 2026-11-08: чистка и инфраструктура
 
@@ -149,14 +178,12 @@
 
 | Проблема | Влияние | План |
 |----------|---------|------|
-| Linux-образ не запускался на реальном Linux в этой среде | среднее | прогнать на Linux-хосте/CI |
-| `BPC_USE_LLD` ещё существует | низкое | удалить после стабилизации |
+| Linux-бинарь не запускался локально (нет WSL) | среднее | CI-job `linux` |
 | PLAN-диспетчер не полноценный | высокое | P3 |
 | Текстовый `bir_bplus_frontend` | среднее | P2: перевести на verified pipeline |
 | Нет отладочной информации (PDB/DWARF) | низкое | позже |
 | `.eh_frame` игнорируется | низкое | осознанно |
 | Нет потоков/TLS | среднее | позже |
-| В коде ещё остались исторические комментарии | низкое | чистить по мере правок |
 
 ## Проверка «здесь и сейчас»
 
@@ -185,7 +212,9 @@ Compiler stability: OK
 [ OK ] guard
 [ OK ] body
 [ OK ] basics
-8 passed, 0 failed
+[ OK ] arrays
+[ OK ] types_lite
+10 passed, 0 failed
 [ OK ] hello (linux image verified)
 [ OK ] fib (linux image verified)
 [ OK ] fizzbuzz (linux image verified)
@@ -194,7 +223,9 @@ Compiler stability: OK
 [ OK ] guard (linux image verified)
 [ OK ] body (linux image verified)
 [ OK ] basics (linux image verified)
-8 passed, 0 failed
+[ OK ] arrays (linux image verified)
+[ OK ] types_lite (linux image verified)
+10 passed, 0 failed
 ALL CHECKS PASSED
 ```
 
@@ -258,13 +289,17 @@ ALL CHECKS PASSED
 
 ## Definition of done для продакшена
 
-- `git clone` + `zig build` работают без ручных шагов.
-- `build.ps1 check` зелёный на Windows и Linux.
-- E2E покрывает METAL и PLAN.
-- Нет внешних зависимостей при компиляции `.b+`.
-- Документация в `AGENTS/` и `docs/` актуальна.
-- `bpc doctor` зелёный.
-- Нет комментариев в коде.
+- [x] `git clone` + `zig build` работают без ручных шагов.
+- [x] `build.ps1 check` зелёный на Windows; Linux-job в CI.
+- [x] E2E покрывает METAL и PLAN.
+- [x] Нет внешних зависимостей при компиляции `.b+`.
+- [x] Документация в `AGENTS/` и `docs/` актуальна.
+- [x] `bpc doctor` зелёный.
+- [x] Нет комментариев в коде (кроме строковых литералов с `//`).
+- [x] Версия `0.1.0`, `CHANGELOG.md`, `bpc --version`.
+- [x] Дистрибутив собирается `build.ps1 package`.
+- [ ] CI подтверждён на удалённом runner (нужен push).
+- [ ] Спека языка, бенчмарки и сравнение с C (P4).
 
 ## Строгий слой (2026-11-07)
 

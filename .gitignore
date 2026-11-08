@@ -1,6 +1,7 @@
 .toolchain/
 .gitlab/token
 zig-out/
+dist/
 .zig-cache/
 **/.zig-cache/
 zig-cache/
@@ -17,6 +18,7 @@ examples/hello
 .vscode/
 .vs/
 .idea/
+node_modules/
 *.swp
 *.swo
 Thumbs.db
