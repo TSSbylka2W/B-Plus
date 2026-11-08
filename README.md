@@ -1,4 +1,4 @@
-# B+ v4.6.4-beta — Compiled `.plan` / `.metal` Language (Frontend → HIR → BIR → MIR → Targets)
+﻿# B+ v4.6.4-beta — Compiled `.plan` / `.metal` Language (Frontend → HIR → BIR → MIR → Targets)
 
 > [English version ↓](#b-v461-beta--compiled-plan--metal-language-frontend--hir--bir--mir--targets)
 
@@ -151,32 +151,7 @@ hello.b+
 1. [Быстрый старт](#1-быстрый-старт)
 2. [Команды компилятора](#2-команды-компилятора)
 3. [Синтаксис языка (.b+)](#3-синтаксис-языка)
-   - [3.1 Состояния](#31-состояния)
-   - [3.2 Переходы (on)](#32-переходы-on)
-   - [3.3 Безусловные переходы (always)](#33-безусловные-переходы-always)
-   - [3.4 Вход (entry)](#34-вход-entry)
-   - [3.5 Переменные](#35-переменные)
-   - [3.6 Присваивания](#36-присваивания)
-   - [3.7 Печать (print)](#37-печать-print)
-   - [3.8 Export entry](#38-export-entry)
-   - [3.9 Entry point](#39-entry-point)
-   - [3.10 Перечисления (enum)](#310-перечисления-enum)
-   - [3.11 Комментарии](#311-комментарии)
-4. [Синтаксис METAL](#4-синтаксис-metal)
-   - [4.1 Типы](#41-типы)
-   - [4.2 Функции](#42-функции)
-   - [4.3 Внешние функции](#43-внешние-функции)
-   - [4.4 Переменные](#44-переменные)
-   - [4.5 Структуры](#45-структуры)
-   - [4.6 Указатели](#46-указатели)
-   - [4.7 If/else](#47-ifelse)
-   - [4.8 While](#48-while)
-   - [4.9 For](#49-for)
-   - [4.10 Составные присваивания](#410-составные-присваивания)
-   - [4.11 Операторы](#411-операторы)
-   - [4.12 Комментарии](#412-комментарии)
-   - [4.13 Сообщения об ошибках](#413-сообщения-об-ошибках)
-   - [4.14 CLI](#414-cli)
+4. [METAL](#4-metal)
 5. [Типы данных](#5-типы-данных)
 6. [Примеры](#6-примеры)
 7. [Оптимизатор BIR — бенчмарки и архитектура](#7-оптимизатор-bir--бенчмарки-и-архитектура)
@@ -329,425 +304,58 @@ bpc doctor            — проверка здоровья компилятор
 
 ## 3. Синтаксис языка
 
-### 3.1 Состояния
+Справочник разбит по темам, чтобы каждую конструкцию можно было читать
+отдельно:
 
-```rust
-state <Имя> {
-    ...
-}
-```
+| Тема | Документ |
+|------|----------|
+| Состояния, события, guard, тело перехода | [docs/language/plan.md](docs/language/plan.md) |
+| Переменные и присваивания | [docs/language/variables.md](docs/language/variables.md) |
+| Типы и литералы | [docs/language/types.md](docs/language/types.md) |
+| Операторы | [docs/language/operators.md](docs/language/operators.md) |
+| `if`, `while`, `for` | [docs/language/control-flow.md](docs/language/control-flow.md) |
+| Функции | [docs/language/functions.md](docs/language/functions.md) |
+| Массивы и срезы (WIP) | [docs/language/collections.md](docs/language/collections.md) |
+| Структуры и enum (WIP) | [docs/language/structs-enums.md](docs/language/structs-enums.md) |
+| Комментарии | [docs/language/comments.md](docs/language/comments.md) |
+| Ошибки и диагностика | [docs/language/diagnostics.md](docs/language/diagnostics.md) |
 
-Состояние — базовый строительный блок. Внутри могут быть переменные, переходы, entry/exit-блоки.
+Полный индекс: [docs/language/README.md](docs/language/README.md).
 
-```rust
-state Red {
-    on timer -> Green
-    entry { print("RED\n") }
-}
-```
+### 3.1 Минимальный пример PLAN
 
-### 3.2 Переходы (on)
-
-```rust
-on <событие> -> <ЦелевоеСостояние>
-```
-
-Когда приходит событие (строка из stdin), автомат переходит в указанное состояние.
-
-```rust
-state Green {
-    on timer -> Yellow
-    on pedestrian -> Red
-}
-```
-
-### 3.3 Безусловные переходы (always)
-
-```rust
-always -> <ЦелевоеСостояние>
-```
-
-Переход происходит сразу при входе в состояние, без ожидания события.
-
-```rust
-state Init {
-    always -> Menu
-}
-```
-
-### 3.4 Вход (entry)
-
-```rust
-state Door {
-    entry { print("entered\n") }
-    on open -> Opened
-}
-```
-
-`entry { ... }` — выполняется при входе в состояние.
-
-### 3.5 Переменные
-
-```rust
-var <имя>: <тип> [= <значение>]
-```
-
-Объявляются внутри состояния. Типы: int8, int16, int32, int64, u8, u16, u32, u64, byte, bool, short, int, float и т.д.
-
-```rust
-state Counter {
-    var count: int = 0
-    on tick -> Self {
-        count += 1
-    }
-}
-```
-
-Можно объявлять несколько переменных через запятую:
-
-```rust
-var x: int, y: int, name: int
-```
-
-Допускается сокращённая запись — идентификатор без `var` и типа:
-
-```rust
-state S {
-    x     // эквивалентно var x: i64
-}
-```
-
-Такие голые идентификаторы автоматически регистрируются как переменные `i64`.
-
-### 3.6 Присваивания
-
-Внутри `entry { }`, `exit { }` или тела перехода:
-
-```rust
-var x: int
-
-on event -> Next {
-    x = 42
-    x += 1
-    x -= 5
-}
-```
-
-Поддерживаются операторы `=`, `+=`, `-=".
-В правой части можно использовать числа и имена переменных.
-
-**Запись через указатель** — если левая часть это `*<имя>`, то значение записывается в память
-по адресу, хранящемуся в переменной:
-
-```rust
-*ctl = new_value    // MOV [RCX], RAX — запись по указателю
-result = *ctl       // чтение: RAX = [RCX]
-```
-
-Используется для работы с TLS-сохранёнными указателями на persistent-кучу.
-
-### 3.7 Печать (print)
-
-```rust
-print("строка")
-```
-
-Печатает строку в stdout. Поддерживаются escape-последовательности `\n`, `\r`, `\t`.
-
-```rust
+```b+
 state Hello {
     entry { print("Hello, world!\n") }
 }
 ```
 
-### 3.9 export entry
+### 3.2 Минимальный пример METAL
 
-```rust
-export entry <Имя> {
-    ...
-}
-```
-
-Экспортируемая точка входа — компилируется как функция, видимая извне DLL.
-Используется при сборке DLL (`bpc dll`) вместе с флагом `-exports`.
-
-```rust
-export entry Plugin_Init {
-    print("init\n")
-}
-```
-
-### 3.9 Entry point
-
-```rust
-entry <Имя> {
-    ...
-}
-```
-
-Точка входа — выполняется один раз при старте программы.
-
-```rust
-entry main {
-    print("Starting...\n")
-}
-```
-
-### 3.11 Перечисления (enum)
-
-```rust
-enum <Имя> {
-    Член1,
-    Член2,
-    ...
-}
-```
-
-Глобальное объявление перечисления.
-
-```rust
-enum Color {
-    Red,
-    Yellow,
-    Green
-}
-```
-
-### 3.11 Комментарии
-
-```rust
-// однострочный комментарий
--- тоже комментарий
-```
-
----
-
-## 4. Синтаксис METAL
-
-METAL — это второй домен B+ (наряду с PLAN). Используется для функций, переменных, структур, указателей, `if`/`while`/`for`, составных присваиваний.
-
-### 4.1 Типы
-
-| Тип | Размер (байт) |
-|-----|--------------|
-| `i8` / `u8` / `bool` | 1 |
-| `i16` / `u16` | 2 |
-| `i32` / `u32` | 4 |
-| `i64` / `u64` | 8 |
-| `int` | алиас `i64` |
-| `uint` | алиас `u64` |
-| `*T` | 8 (указатель) |
-| `void` | 0 |
-
-### 4.2 Функции
-
-```rust
-fn add(a: i64, b: i64) -> i64 {
-    a + b
-}
-
+```b+
 fn main() {
-    print_i64(add(3, 4));
+    print("Hello, B+\n")
 }
 ```
 
-Последнее выражение — неявный `return`. Можно явно:
+## 4. METAL
 
-```rust
-fn max(a: i64, b: i64) -> i64 {
-    if a > b {
-        return a;
-    }
-    return b;
-}
-```
-
-### 4.3 Внешние функции
-
-```rust
-extern fn print_i64(x: i64);
-extern fn read_i64() i64;
-extern fn bplus_malloc(size: i64) i64;
-extern fn bplus_free(ptr: i64);
-extern fn bplus_exit(code: i64);
-```
-
-### 4.4 Переменные
-
-```rust
-var x: i64 = 42;
-var y;
-var z = 10;
-x = 10;
-```
-
-### 4.5 Структуры
-
-```rust
-struct Point {
-    x: i64,
-    y: i64,
-}
-```
-
-Можно в строку: `struct Point { x: i64, y: i64 }`
-
-```rust
-var p: Point;
-p.x = 10;
-p.y = 20;
-print_i64(p.x);
-```
-
-Литералы:
-
-```rust
-var p = Point { x: 10, y: 20 };
-var q = Point {
-    x: 30,
-    y: 40,
-};
-```
-
-### 4.6 Указатели
-
-```rust
-var x: i64 = 42;
-var p: *i64 = &x;
-var y: i64 = *p;
-*p = 10;
-var addr: *i64 = &p.x;
-```
-
-### 4.7 If/else
-
-```rust
-if x > 5 {
-    print_i64(1);
-} else {
-    print_i64(0);
-}
-if (x > 5) {
-    print_i64(1);
-}
-```
-
-### 4.8 While
-
-```rust
-while i < 3 {
-    print_i64(i);
-    i += 1;
-}
-```
-
-`break` / `continue`:
-
-```rust
-while i < 10 {
-    if i == 5 { break; }
-    if i == 2 { i += 1; continue; }
-    print_i64(i);
-    i += 1;
-}
-```
-
-### 4.9 For
-
-```rust
-for i in 0..10 {
-    print_i64(i);
-}
-```
-
-### 4.10 Составные присваивания
-
-```rust
-x += 1;
-y -= 5;
-z *= 2;
-```
-
-### 4.11 Операторы
-
-| Оператор | Описание |
-|----------|----------|
-| `*` / `/` | умножение, деление |
-| `+` / `-` | сложение, вычитание |
-| `==` / `!=` / `>` / `<` / `>=` / `<=` | сравнения |
-| `&&` | логическое И |
-| `\|\|` | логическое ИЛИ |
-
-### 4.12 Комментарии
-
-```rust
-// однострочный комментарий
-```
-
-### 4.13 Сообщения об ошибках
-
-```
-error[UnknownVariable]: test_error.b+:4:1
-   4 |     print_i64(y);
-       | ^
-```
-
-### 4.14 CLI
-
-```text
-bpc run   <input.b+> [-o <output.exe>]
-bpc mir   <input.b+> [-o <output.obj>]
-```
-
-```
-                      B+ Source (.b+)
-                              │
-              ┌───────────────┴───────────────┐
-              │                               │
-              ▼                               ▼
-         PLAN Domain                    METAL Domain
-              │                               │
-              └───────────────┬───────────────┘
-                              ▼
-                           Parser
-                              │
-                              ▼
-                             AST
-                              │
-                              ▼
-                             HIR
-                              │
-                              ▼
-                         BIR (SSA)
-                              │
-        mem2reg → CFG → SCCP → InstCombine
-        → Constant Folding → GVN → LICM
-        → Loop Unroll → DCE
-                              │
-                              ▼
-                             MIR
-                              │
-        SSA Destroy → AddrFold → CopyProp
-        → Peephole → DCE
-                              │
-                              ▼
-                       x64 Backend
-                              │
-                 ┌────────────┴────────────┐
-                 ▼                         ▼
-         PE (.exe / .dll)            COFF (.obj)
-```
-
----
+METAL — обычный код: функции, переменные, `if`/`while`/`for`, операторы.
+Подробный обзор: [docs/language/metal.md](docs/language/metal.md).
 
 ## 5. Типы данных
 
 | Тип | Размер (байт) |
-|-----|--------------|
-| `int8`, `i8`, `u8`, `byte`, `bool` | 1 |
-| `int16`, `i16`, `u16`, `short`, `half` | 2 |
-| `int32`, `i32`, `u32`, `int`, `uint`, `float` | 4 |
-| `int64`, `i64`, `u64` (и всё остальное) | 8 |
+|-----|---------------|
+| `i8`, `u8`, `byte`, `bool` | 1 |
+| `i16`, `u16`, `short`, `half` | 2 |
+| `i32`, `u32` | 4 |
+| `i64`, `u64`, `int`, `uint` | 8 |
+| `f32`, `float` | 4 |
+| `f64` | 8 |
+| `*T` | 8 |
+
+Подробно: [docs/language/types.md](docs/language/types.md).
 
 ---
 
@@ -755,7 +363,7 @@ bpc mir   <input.b+> [-o <output.obj>]
 
 ### Светофор
 
-```rust
+```b+
 state Green {
     on timer -> Yellow
     entry { print("GREEN\n") }
@@ -770,41 +378,47 @@ state Red {
     on timer -> Green
     entry { print("RED\n") }
 }
+
+fire timer
+fire timer
+fire timer
 ```
 
-Ввод: `timer\n` переключает состояния.
+### Счётчик (METAL)
 
-### Счётчик
-
-```rust
-state Count {
-    var n: int = 0
-    on inc -> Self { n += 1 }
-    on show -> Show
-}
-
-state Show {
-    always -> Count
-    entry { print("n="); print("?\n") }
+```b+
+fn main() {
+    var sum: i64 = 0
+    for i in 0..4 {
+        sum += i
+    }
+    print_i64(sum)
 }
 ```
 
 ### Охраняемый переход
 
-```rust
+```b+
 state Door {
-    on open [key == 1] -> Opened
+    on open [false] -> Broken
+    on knock [true] -> Opened
     entry { print("locked\n") }
+    exit  { print("unlock\n") }
 }
 
 state Opened {
-    on close -> Door
     entry { print("opened\n") }
 }
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
 ```
 
 ---
-
 ## 7. Оптимизатор BIR — бенчмарки и архитектура
 
 ### Архитектура backend
@@ -1100,32 +714,7 @@ B+ combines the simplicity of high-level languages with the control of systems p
 1. [Quick Start](#1-quick-start)
 2. [Compiler Commands](#2-compiler-commands)
 3. [Language Syntax](#3-language-syntax)
-   - [3.1 States](#31-states)
-   - [3.2 Transitions (on)](#32-transitions-on)
-   - [3.3 Unconditional Transitions (always)](#33-unconditional-transitions-always)
-   - [3.4 Entry (entry)](#34-entry-entry)
-   - [3.5 Variables](#35-variables)
-   - [3.6 Assignments](#36-assignments)
-   - [3.7 Print (print)](#37-print-print)
-   - [3.8 Export entry](#38-export-entry)
-   - [3.9 Entry point](#39-entry-point)
-   - [3.10 Enums (enum)](#310-enums-enum)
-   - [3.11 Comments](#311-comments)
-4. [METAL Syntax (New CPU Backend)](#4-metal-syntax-new-cpu-backend)
-   - [4.1 Types](#41-types)
-   - [4.2 Functions](#42-functions)
-   - [4.3 Extern Functions](#43-extern-functions)
-   - [4.4 Variables](#44-variables)
-   - [4.5 Structs](#45-structs)
-   - [4.6 Pointers](#46-pointers)
-   - [4.7 If/else](#47-ifelse)
-   - [4.8 While](#48-while)
-   - [4.9 For](#49-for)
-   - [4.10 Compound Assignment](#410-compound-assignment)
-   - [4.11 Operators](#411-operators)
-   - [4.12 Comments](#412-comments)
-   - [4.13 Error Messages](#413-error-messages)
-   - [4.14 CLI](#414-cli)
+4. [METAL](#4-metal)
 5. [Data Types](#5-data-types)
 6. [Examples](#6-examples)
 7. [BIR Optimizer — Benchmarks & Architecture](#7-bir-optimizer--benchmarks--architecture)
@@ -1239,425 +828,57 @@ bpc run hello.b+      — compiles and runs immediately
 
 ## 3. Language Syntax
 
-### 3.1 States
+The reference is split by topic:
 
-```rust
-state <Name> {
-    ...
-}
-```
+| Topic | Document |
+|-------|----------|
+| States, events, guards, transition bodies | [docs/language/en/plan.md](docs/language/en/plan.md) |
+| Variables and assignments | [docs/language/en/variables.md](docs/language/en/variables.md) |
+| Types and literals | [docs/language/en/types.md](docs/language/en/types.md) |
+| Operators | [docs/language/en/operators.md](docs/language/en/operators.md) |
+| `if`, `while`, `for` | [docs/language/en/control-flow.md](docs/language/en/control-flow.md) |
+| Functions | [docs/language/en/functions.md](docs/language/en/functions.md) |
+| Arrays and slices (WIP) | [docs/language/en/collections.md](docs/language/en/collections.md) |
+| Structs and enums (WIP) | [docs/language/en/structs-enums.md](docs/language/en/structs-enums.md) |
+| Comments | [docs/language/en/comments.md](docs/language/en/comments.md) |
+| Errors and diagnostics | [docs/language/en/diagnostics.md](docs/language/en/diagnostics.md) |
 
-A state is the basic building block. It can contain variables, transitions, and entry/exit blocks.
+Full index: [docs/language/en/README.md](docs/language/en/README.md).
 
-```rust
-state Red {
-    on timer -> Green
-    entry { print("RED\n") }
-}
-```
+### 3.1 Minimal PLAN example
 
-### 3.2 Transitions (on)
-
-```rust
-on <event> -> <TargetState>
-```
-
-When an event (a string from stdin) arrives, the machine transitions to the specified state.
-
-```rust
-state Green {
-    on timer -> Yellow
-    on pedestrian -> Red
-}
-```
-
-### 3.3 Unconditional Transitions (always)
-
-```rust
-always -> <TargetState>
-```
-
-The transition happens immediately upon entering the state, without waiting for an event.
-
-```rust
-state Init {
-    always -> Menu
-}
-```
-
-### 3.4 Entry (entry)
-
-```rust
-state Door {
-    entry { print("entered\n") }
-    on open -> Opened
-}
-```
-
-`entry { ... }` — executed when entering the state.
-
-### 3.5 Variables
-
-```rust
-var <name>: <type> [= <value>]
-```
-
-Declared inside a state. Types: int8, int16, int32, int64, u8, u16, u32, u64, byte, bool, short, int, float, etc.
-
-```rust
-state Counter {
-    var count: int = 0
-    on tick -> Self {
-        count += 1
-    }
-}
-```
-
-Multiple variables can be declared separated by commas:
-
-```rust
-var x: int, y: int, name: int
-```
-
-Bare identifiers without `var` and type are also accepted in state bodies:
-
-```rust
-state S {
-    x     // equivalent to var x: i64
-}
-```
-
-Such bare identifiers are automatically registered as `i64` variables.
-
-### 3.6 Assignments
-
-Inside `entry { }`, `exit { }` or a transition body:
-
-```rust
-var x: int
-
-on event -> Next {
-    x = 42
-    x += 1
-    x -= 5
-}
-```
-
-Supported operators: `=`, `+=`, `-=`.
-The right side can use numbers and variable names.
-
-**Pointer dereference assignment** — when the left side is `*<name>`, the value
-is written to the memory address stored in the variable:
-
-```rust
-*ctl = new_value    // MOV [RCX], RAX
-result = *ctl       // RAX = [RCX]
-```
-
-Used for accessing heap memory via TLS-stored pointers.
-
-### 3.7 Print (print)
-
-```rust
-print("string")
-```
-
-Prints a string to stdout. Supports escape sequences `\n`, `\r`, `\t`.
-
-```rust
+```b+
 state Hello {
     entry { print("Hello, world!\n") }
 }
 ```
 
-### 3.8 Export entry
+### 3.2 Minimal METAL example
 
-```rust
-export entry <Name> {
-    ...
-}
-```
-
-An exported entry point — compiled as a function visible from outside the DLL.
-Used when building DLLs (`bpc dll`) with the `-exports` flag.
-
-```rust
-export entry Plugin_Init {
-    print("init\n")
-}
-```
-
-### 3.9 Entry point
-
-```rust
-entry <Name> {
-    ...
-}
-```
-
-An entry point — executed once at program startup.
-
-```rust
-entry main {
-    print("Starting...\n")
-}
-```
-
-### 3.10 Enums (enum)
-
-```rust
-enum <Name> {
-    Member1,
-    Member2,
-    ...
-}
-```
-
-A global enum declaration.
-
-```rust
-enum Color {
-    Red,
-    Yellow,
-    Green
-}
-```
-
-### 3.11 Comments
-
-```rust
-// single-line comment
--- also a comment
-```
-
----
-
-## 4. METAL Syntax
-
-METAL is the second B+ domain (alongside PLAN). Used for functions, variables, structs, pointers, `if`/`while`/`for`, compound assignment.
-
-### 4.1 Types
-
-| Type | Size (bytes) |
-|------|-------------|
-| `i8` / `u8` / `bool` | 1 |
-| `i16` / `u16` | 2 |
-| `i32` / `u32` | 4 |
-| `i64` / `u64` | 8 |
-| `int` | alias for `i64` |
-| `uint` | alias for `u64` |
-| `*T` | 8 (pointer) |
-| `void` | 0 |
-
-### 4.2 Functions
-
-```rust
-fn add(a: i64, b: i64) -> i64 {
-    a + b
-}
-
+```b+
 fn main() {
-    print_i64(add(3, 4));
+    print("Hello, B+\n")
 }
 ```
 
-Last expression is implicit `return`. Explicit `return` also works:
+## 4. METAL
 
-```rust
-fn max(a: i64, b: i64) -> i64 {
-    if a > b {
-        return a;
-    }
-    return b;
-}
-```
-
-### 4.3 Extern Functions
-
-```rust
-extern fn print_i64(x: i64);
-extern fn read_i64() i64;
-extern fn bplus_malloc(size: i64) i64;
-extern fn bplus_free(ptr: i64);
-extern fn bplus_exit(code: i64);
-```
-
-### 4.4 Variables
-
-```rust
-var x: i64 = 42;
-var y;
-var z = 10;
-x = 10;
-```
-
-### 4.5 Structs
-
-```rust
-struct Point {
-    x: i64,
-    y: i64,
-}
-```
-
-Single-line: `struct Point { x: i64, y: i64 }`
-
-```rust
-var p: Point;
-p.x = 10;
-p.y = 20;
-print_i64(p.x);
-```
-
-Literals:
-
-```rust
-var p = Point { x: 10, y: 20 };
-var q = Point {
-    x: 30,
-    y: 40,
-};
-```
-
-### 4.6 Pointers
-
-```rust
-var x: i64 = 42;
-var p: *i64 = &x;
-var y: i64 = *p;
-*p = 10;
-var addr: *i64 = &p.x;
-```
-
-### 4.7 If/else
-
-```rust
-if x > 5 {
-    print_i64(1);
-} else {
-    print_i64(0);
-}
-if (x > 5) {
-    print_i64(1);
-}
-```
-
-### 4.8 While
-
-```rust
-while i < 3 {
-    print_i64(i);
-    i += 1;
-}
-```
-
-`break` / `continue`:
-
-```rust
-while i < 10 {
-    if i == 5 { break; }
-    if i == 2 { i += 1; continue; }
-    print_i64(i);
-    i += 1;
-}
-```
-
-### 4.9 For
-
-```rust
-for i in 0..10 {
-    print_i64(i);
-}
-```
-
-### 4.10 Compound Assignment
-
-```rust
-x += 1;
-y -= 5;
-z *= 2;
-```
-
-### 4.11 Operators
-
-| Operator | Description |
-|----------|-------------|
-| `*` / `/` | multiply, divide |
-| `+` / `-` | add, subtract |
-| `==` / `!=` / `>` / `<` / `>=` / `<=` | comparisons |
-| `&&` | logical AND |
-| `\|\|` | logical OR |
-
-### 4.12 Comments
-
-```rust
-// single-line comment
-```
-
-### 4.13 Error Messages
-
-```
-error[UnknownVariable]: test_error.b+:4:1
-   4 |     print_i64(y);
-       | ^
-```
-
-### 4.14 CLI
-
-```text
-bpc run   <input.b+> [-o <output.exe>]
-bpc mir   <input.b+> [-o <output.obj>]
-```
-
-```
-                      B+ Source (.b+)
-                              │
-              ┌───────────────┴───────────────┐
-              │                               │
-              ▼                               ▼
-         PLAN Domain                    METAL Domain
-              │                               │
-              └───────────────┬───────────────┘
-                              ▼
-                           Parser
-                              │
-                              ▼
-                             AST
-                              │
-                              ▼
-                             HIR
-                              │
-                              ▼
-                         BIR (SSA)
-                              │
-        mem2reg → CFG → SCCP → InstCombine
-        → Constant Folding → GVN → LICM
-        → Loop Unroll → DCE
-                              │
-                              ▼
-                             MIR
-                              │
-        SSA Destroy → AddrFold → CopyProp
-        → Peephole → DCE
-                              │
-                              ▼
-                       x64 Backend
-                              │
-                 ┌────────────┴────────────┐
-                 ▼                         ▼
-         PE (.exe / .dll)            COFF (.obj)
-```
-
----
+METAL is regular code: functions, variables, `if`/`while`/`for`, operators.
+Overview: [docs/language/en/metal.md](docs/language/en/metal.md).
 
 ## 5. Data Types
 
 | Type | Size (bytes) |
-|------|-------------|
-| `int8`, `i8`, `u8`, `byte`, `bool` | 1 |
-| `int16`, `i16`, `u16`, `short`, `half` | 2 |
-| `int32`, `i32`, `u32`, `int`, `uint`, `float` | 4 |
-| `int64`, `i64`, `u64` (and anything else) | 8 |
+|------|--------------|
+| `i8`, `u8`, `byte`, `bool` | 1 |
+| `i16`, `u16`, `short`, `half` | 2 |
+| `i32`, `u32` | 4 |
+| `i64`, `u64`, `int`, `uint` | 8 |
+| `f32`, `float` | 4 |
+| `f64` | 8 |
+| `*T` | 8 |
+
+Details: [docs/language/en/types.md](docs/language/en/types.md).
 
 ---
 
@@ -1665,7 +886,7 @@ bpc mir   <input.b+> [-o <output.obj>]
 
 ### Traffic Light
 
-```rust
+```b+
 state Green {
     on timer -> Yellow
     entry { print("GREEN\n") }
@@ -1680,41 +901,47 @@ state Red {
     on timer -> Green
     entry { print("RED\n") }
 }
+
+fire timer
+fire timer
+fire timer
 ```
 
-Input: `timer\n` cycles through states.
+### Counter (METAL)
 
-### Counter
-
-```rust
-state Count {
-    var n: int = 0
-    on inc -> Self { n += 1 }
-    on show -> Show
-}
-
-state Show {
-    always -> Count
-    entry { print("n="); print("?\n") }
+```b+
+fn main() {
+    var sum: i64 = 0
+    for i in 0..4 {
+        sum += i
+    }
+    print_i64(sum)
 }
 ```
 
 ### Guarded Transition
 
-```rust
+```b+
 state Door {
-    on open [key == 1] -> Opened
+    on open [false] -> Broken
+    on knock [true] -> Opened
     entry { print("locked\n") }
+    exit  { print("unlock\n") }
 }
 
 state Opened {
-    on close -> Door
     entry { print("opened\n") }
 }
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
 ```
 
 ---
-
 ## 7. BIR Optimizer — Benchmarks & Architecture
 
 ### Backend Architecture
