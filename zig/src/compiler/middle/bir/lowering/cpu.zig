@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const bir = @import("../bir.zig");
 const mir = @import("../../../backend/mir/mir.zig");
 const settings = @import("../../../../compiler/settings.zig");
@@ -94,14 +94,16 @@ pub fn lowerStateMachine(allocator: std.mem.Allocator, mod: *const bir.Module, s
     errdefer mfunc.deinit();
     var next_vreg: u32 = 1;
 
-    const state_slot = allocVreg(&next_vreg);  // vreg 1 = state slot
+    const state_slot = allocVreg(&next_vreg);
 
     const init_st = &sm.states.items[sm.initial_state_idx];
 
-    // Block 0: entry — state_init, enter initial state, call entry function
     {
         var block = mir.MBlock{ .label = try allocator.dupe(u8, "entry"), .instrs = std.ArrayList(mir.MInst).init(allocator) };
-        errdefer { allocator.free(block.label); block.instrs.deinit(); }
+        errdefer {
+            allocator.free(block.label);
+            block.instrs.deinit();
+        }
 
         try block.instrs.append(.{ .alloca = .{ .size = 8, .dst = .{ .vreg = state_slot } } });
         try block.instrs.append(.{ .state_init = .{ .initial_state = .{ .imm = @as(i64, @intCast(sm.initial_state_idx)) } } });
@@ -115,10 +117,12 @@ pub fn lowerStateMachine(allocator: std.mem.Allocator, mod: *const bir.Module, s
         try mfunc.blocks.append(block);
     }
 
-    // Block 1: event_loop — dispatch event, check transitions via cmp+jcc
     {
         var block = mir.MBlock{ .label = try allocator.dupe(u8, "event_loop"), .instrs = std.ArrayList(mir.MInst).init(allocator) };
-        errdefer { allocator.free(block.label); block.instrs.deinit(); }
+        errdefer {
+            allocator.free(block.label);
+            block.instrs.deinit();
+        }
 
         const event_val = allocVreg(&next_vreg);
         const buf_val = allocVreg(&next_vreg);
@@ -127,10 +131,9 @@ pub fn lowerStateMachine(allocator: std.mem.Allocator, mod: *const bir.Module, s
         try block.instrs.append(.{ .mov = .{ .dst = .{ .vreg = size_val }, .src = .{ .imm = 0 } } });
         try block.instrs.append(.{ .event_dispatch = .{ .dst = .{ .vreg = event_val }, .buf = .{ .vreg = buf_val }, .size = .{ .vreg = size_val } } });
 
-        // For each transition: cmp event, event_id → jcc to transition block
         for (sm.transitions.items, 0..) |t, ti| {
             const block_idx: u32 = @as(u32, @intCast(2 + ti));
-            _ = try allocator.dupe(u8, "");  // keep errdefer happy — no free needed
+            _ = try allocator.dupe(u8, "");
             try block.instrs.append(.{ .cmp = .{ .cc = .eq, .a = .{ .vreg = event_val }, .b = .{ .imm = @as(i64, @intCast(t.event_id)) } } });
             try block.instrs.append(.{ .jcc = .{ .cc = .eq, .target = block_idx } });
         }
@@ -139,10 +142,12 @@ pub fn lowerStateMachine(allocator: std.mem.Allocator, mod: *const bir.Module, s
         try mfunc.blocks.append(block);
     }
 
-    // Blocks 2+: transition blocks — state_exit, state_enter, call action, jmp back
     for (sm.transitions.items, 0..) |t, ti| {
         var block = mir.MBlock{ .label = try std.fmt.allocPrint(allocator, "trans_{d}", .{ti}), .instrs = std.ArrayList(mir.MInst).init(allocator) };
-        errdefer { allocator.free(block.label); block.instrs.deinit(); }
+        errdefer {
+            allocator.free(block.label);
+            block.instrs.deinit();
+        }
 
         try block.instrs.append(.{ .state_exit = .{ .state_id = .{ .imm = @as(i64, @intCast(t.from_state_idx)) } } });
         try block.instrs.append(.{ .state_enter = .{ .state_id = .{ .imm = @as(i64, @intCast(t.to_state_idx)) } } });
@@ -169,14 +174,14 @@ fn allocValue(next_vreg: *u32) u32 {
 pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTable, bir_func: *const bir.Function) !mir.MFunction {
     if (settings.debug_ir) {
         const stderr4 = std.io.getStdErr().writer();
-        stderr4.print("; BIR FUNC: '{s}' (blocks={d}, locals={d}, params={d})\n", .{bir_func.name, bir_func.blocks.items.len, bir_func.locals_count, bir_func.param_values.len}) catch {};
+        stderr4.print("; BIR FUNC: '{s}' (blocks={d}, locals={d}, params={d})\n", .{ bir_func.name, bir_func.blocks.items.len, bir_func.locals_count, bir_func.param_values.len }) catch {};
         for (bir_func.param_values, 0..) |pv, i| {
-            stderr4.print(";   param[{d}]: value={d}\n", .{i, pv}) catch {};
+            stderr4.print(";   param[{d}]: value={d}\n", .{ i, pv }) catch {};
         }
         for (bir_func.blocks.items, 0..) |bir_block, bi| {
-            stderr4.print(";   blk {d} '{s}' ({d} instrs):\n", .{bi, bir_block.label, bir_block.instrs.items.len}) catch {};
+            stderr4.print(";   blk {d} '{s}' ({d} instrs):\n", .{ bi, bir_block.label, bir_block.instrs.items.len }) catch {};
             for (bir_block.instrs.items, 0..) |inst, ii| {
-                stderr4.print(";     {d}: op={s} result={d} operands=[", .{ii, @tagName(inst.op), inst.result}) catch {};
+                stderr4.print(";     {d}: op={s} result={d} operands=[", .{ ii, @tagName(inst.op), inst.result }) catch {};
                 for (inst.operands, 0..) |op, oi| {
                     if (oi > 0) stderr4.print(",", .{}) catch {};
                     stderr4.print("{d}", .{op}) catch {};
@@ -189,7 +194,6 @@ pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTabl
     var mfunc = mir.MFunction.init(allocator, bir_func.name);
     errdefer mfunc.deinit();
 
-    // Map BIR param values to MIR param vregs (so x64 codegen emits MOVs from ABI registers)
     {
         const mir_params = try allocator.alloc(mir.MOperand, bir_func.param_values.len);
         for (bir_func.param_values, 0..) |pv, i| {
@@ -227,16 +231,16 @@ pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTabl
                                 .data = owned,
                             } });
                         },
-                else => {
-                    const val = switch (inst.data) {
-                        .const_data => |cd| switch (cd) {
-                            .int => |v| @as(i64, v),
-                            .float => |v| @as(i64, @bitCast(v)),
-                            .bool => |v| @as(i64, @intFromBool(v)),
-                            .undefined, .zero => 0,
-                        },
-                        else => 0,
-                    };
+                        else => {
+                            const val = switch (inst.data) {
+                                .const_data => |cd| switch (cd) {
+                                    .int => |v| @as(i64, v),
+                                    .float => |v| @as(i64, @bitCast(v)),
+                                    .bool => |v| @as(i64, @intFromBool(v)),
+                                    .undefined, .zero => 0,
+                                },
+                                else => 0,
+                            };
                             try mblock.instrs.append(.{ .mov = .{
                                 .dst = .{ .vreg = result },
                                 .src = .{ .imm = val },

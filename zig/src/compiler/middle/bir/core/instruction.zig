@@ -149,7 +149,7 @@ pub const ConstData = union(enum) {
     int: i64,
     float: f64,
     bool: bool,
-    @"undefined": void,
+    undefined: void,
     zero: void,
 };
 

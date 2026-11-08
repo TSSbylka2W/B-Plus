@@ -251,19 +251,29 @@ fn replaceAllUsesOf(func: *bir.Function, old_val: ValueId, new_val: ValueId) voi
                 if (si.tex == old_val) si.tex = new_val;
                 if (si.sampler == old_val) si.sampler = new_val;
                 if (si.coord == old_val) si.coord = new_val;
-                if (si.lod) |*lod| { if (lod.* == old_val) lod.* = new_val; }
-                if (si.offset) |*off| { if (off.* == old_val) off.* = new_val; }
+                if (si.lod) |*lod| {
+                    if (lod.* == old_val) lod.* = new_val;
+                }
+                if (si.offset) |*off| {
+                    if (off.* == old_val) off.* = new_val;
+                }
             },
             .call_info => |*ci| {
                 if (ci.callee == old_val) ci.callee = new_val;
-                for (ci.args) |*arg| { if (arg.* == old_val) arg.* = new_val; }
+                for (ci.args) |*arg| {
+                    if (arg.* == old_val) arg.* = new_val;
+                }
             },
             .gep_info => |*gi| {
                 if (gi.ptr == old_val) gi.ptr = new_val;
-                for (gi.indices) |*idx| { if (idx.* == old_val) idx.* = new_val; }
+                for (gi.indices) |*idx| {
+                    if (idx.* == old_val) idx.* = new_val;
+                }
             },
             .named_call => |*nc| {
-                for (nc.args) |*arg| { if (arg.* == old_val) arg.* = new_val; }
+                for (nc.args) |*arg| {
+                    if (arg.* == old_val) arg.* = new_val;
+                }
             },
             .atomic_info => |*ai| {
                 if (ai.ptr == old_val) ai.ptr = new_val;

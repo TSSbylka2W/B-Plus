@@ -115,7 +115,6 @@ pub const TypeTable = struct {
     }
 
     pub fn add(self: *TypeTable, kind: Type.Kind) !TypeId {
-        // Deduplicate: return existing ID if this kind already exists
         for (self.types.items, 0..) |t, i| {
             if (std.meta.eql(t.kind, kind)) return @intCast(i);
         }
@@ -195,7 +194,6 @@ pub const TypeTable = struct {
             .custom_opaque => 1,
         };
     }
-
 };
 
 pub fn scalarBitSize(sk: ScalarKind) u32 {
