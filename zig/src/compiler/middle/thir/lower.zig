@@ -385,6 +385,22 @@ pub const LowerContext = struct {
     }
 
     fn lowerIndex(self: *LowerContext, idx: HirExpr.HirExprKind.IndexExpr, ty: ids.TypeId) !thir.ValueId {
+        if (try self.buildPlace(idx.object)) |base| {
+            const index = try self.lowerExpr(idx.index);
+            var projs = std.ArrayList(thir.Place.Projection).init(self.allocator);
+            try projs.appendSlice(base.projections);
+            try projs.append(.{ .index = index });
+            const result = try self.allocValue(ids.TypeId.INVALID, .local_reg);
+            try self.setExpr(result, .{
+                .span = .{},
+                .ty = ids.TypeId.INVALID,
+                .kind = .{ .load = .{ .place = .{
+                    .local = base.local,
+                    .projections = try projs.toOwnedSlice(),
+                } } },
+            });
+            return result;
+        }
         const object = try self.lowerExpr(idx.object);
         const index = try self.lowerExpr(idx.index);
         const result = try self.allocValue(ty, .local_reg);
@@ -392,21 +408,37 @@ pub const LowerContext = struct {
         return result;
     }
 
+    fn buildPlace(self: *LowerContext, expr_id: HirExprId) LowerError!?thir.Place {
+        const expr = self.hir_exprs.items[expr_id.index];
+        switch (expr.kind) {
+            .path => |p| {
+                const vid = self.def_to_value.get(p.def) orelse return null;
+                return thir.Place{ .local = vid, .projections = &.{} };
+            },
+            .index => |idx| {
+                const base = try self.buildPlace(idx.object) orelse return null;
+                const index = try self.lowerExpr(idx.index);
+                var projs = std.ArrayList(thir.Place.Projection).init(self.allocator);
+                try projs.appendSlice(base.projections);
+                try projs.append(.{ .index = index });
+                return thir.Place{ .local = base.local, .projections = try projs.toOwnedSlice() };
+            },
+            else => return null,
+        }
+    }
+
     fn lowerAssign(self: *LowerContext, a: HirExpr.HirExprKind.AssignExpr) !thir.ValueId {
         const value = try self.lowerExpr(a.value);
-        const target_expr = self.hir_exprs.items[a.target.index];
-        const place = switch (target_expr.kind) {
-            .path => |p| self.def_to_value.get(p.def) orelse thir.NO_VALUE,
-            else => thir.NO_VALUE,
-        };
-        if (place.eql(thir.NO_VALUE)) return thir.NO_VALUE;
-        try self.emitStmt(.{
-            .span = .{},
-            .kind = .{ .assignment = .{
-                .place = place,
-                .value = value,
-            } },
-        });
+        if (try self.buildPlace(a.target)) |place| {
+            try self.emitStmt(.{
+                .span = .{},
+                .kind = .{ .assignment = .{
+                    .place = place.local,
+                    .projections = place.projections,
+                    .value = value,
+                } },
+            });
+        }
         return thir.NO_VALUE;
     }
 

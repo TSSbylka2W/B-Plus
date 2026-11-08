@@ -334,7 +334,6 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
     const void_ty = try bir_module.types.voidType();
     const bool_ty = try bir_module.types.scalarType(.i1);
     const i32_ty = try bir_module.types.scalarType(.i32);
-    const i32_ptr_ty = try bir_module.types.pointerType(i32_ty, .generic);
     const main_id = try bir_module.addFunction("main", void_ty, .entry);
     bir_module.entry_point = main_id;
 
@@ -343,7 +342,7 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
 
     const state_slot = try bir_module.addInst(main_id, entry_block, .{
         .op = .alloca,
-        .ty = i32_ptr_ty,
+        .ty = i32_ty,
         .result = bir_mod.NO_VALUE,
         .operands = &.{},
         .data = .none,
