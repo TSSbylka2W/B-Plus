@@ -1,10 +1,3 @@
-﻿//! Freestanding Linux x86_64 runtime for B+ вЂ” raw syscalls, no libc.
-//!
-//! The B+ x64 backend emits Win64-style calls (args in rcx/rdx/r8/r9) on every
-//! platform, so every exported entry point here uses `callconv(.Win64)`.
-//! Nothing in this file depends on libc; the only external interface is the
-//! Linux syscall instruction.
-
 const SYS_read: usize = 0;
 const SYS_write: usize = 1;
 const SYS_mmap: usize = 9;
@@ -69,15 +62,13 @@ fn exitNow(code: usize) noreturn {
     unreachable;
 }
 
-// в”Ђв”Ђ Integer formatting в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
-
 fn formatI64(buf: []u8, value: i64) usize {
     var i: usize = 0;
     var v = value;
     var negative = false;
     if (v < 0) {
         negative = true;
-        // Avoid overflow for i64 min by working on the unsigned magnitude.
+
         v = v +% 1;
     }
     var mag: u64 = if (negative) @as(u64, @bitCast(-(v))) + 1 else @bitCast(v);
@@ -104,8 +95,6 @@ fn formatI64(buf: []u8, value: i64) usize {
     }
     return i;
 }
-
-// в”Ђв”Ђ Float formatting (6 decimal places, no libc) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 
 fn formatF64(buf: []u8, value: f64) usize {
     var i: usize = 0;
@@ -143,8 +132,6 @@ fn formatF64(buf: []u8, value: f64) usize {
     }
     return i;
 }
-
-// в”Ђв”Ђ Exported runtime API (Win64 calling convention) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 
 pub export fn print_i64(val: i64) callconv(.Win64) void {
     @setRuntimeSafety(false);
@@ -242,8 +229,6 @@ pub export fn bpc_str_equal(a_ptr: i64, b_ptr: i64) callconv(.Win64) i64 {
     }
     return 0;
 }
-
-// в”Ђв”Ђ Process entry point в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
 
 extern fn main() callconv(.Win64) i32;
 
