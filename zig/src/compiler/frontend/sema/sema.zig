@@ -10,33 +10,38 @@ fn inferTypeFromValue(allocator: Allocator, default_value: []const u8) ![]const 
         for (default_value, 0..) |ch, i| {
             if (i == 0 and (ch == '-' or ch == '+')) continue;
             if (ch == '.') {
-                if (has_dot) { is_number = false; break; }
+                if (has_dot) {
+                    is_number = false;
+                    break;
+                }
                 has_dot = true;
                 continue;
             }
-            if (ch < '0' or ch > '9') { is_number = false; break; }
+            if (ch < '0' or ch > '9') {
+                is_number = false;
+                break;
+            }
         }
-        
+
         if (is_number and default_value.len > 0) {
             if (has_dot) {
-
                 return try allocator.dupe(u8, "f64");
             } else {
                 return try allocator.dupe(u8, "i64");
             }
         }
-        
+
         // String literal → string
         if (default_value[0] == '"' and default_value[default_value.len - 1] == '"') {
             return try allocator.dupe(u8, "string");
         }
-        
+
         // Boolean literals
         if (std.mem.eql(u8, default_value, "true") or std.mem.eql(u8, default_value, "false")) {
             return try allocator.dupe(u8, "bool");
         }
     }
-    
+
     // Default to i64 if can't infer (B+ default integer)
     return try allocator.dupe(u8, "i64");
 }
@@ -58,8 +63,18 @@ fn inferReturnTypeName(func: ast.EntryDecl) []const u8 {
         var has_dot = false;
         for (rest, 0..) |ch, i| {
             if (i == 0 and (ch == '-' or ch == '+')) continue;
-            if (ch == '.') { if (has_dot) { is_num = false; break; } has_dot = true; continue; }
-            if (ch < '0' or ch > '9') { is_num = false; break; }
+            if (ch == '.') {
+                if (has_dot) {
+                    is_num = false;
+                    break;
+                }
+                has_dot = true;
+                continue;
+            }
+            if (ch < '0' or ch > '9') {
+                is_num = false;
+                break;
+            }
         }
         if (is_num and rest.len > 0) {
             return if (has_dot) "f64" else "i64";
@@ -220,6 +235,7 @@ pub fn analyze(allocator: Allocator, program: ast.ProgramNode, src: []const u8, 
     // ── Pass 3: Validate transitions & state bodies ──
     for (program.plan.states.items) |state| {
         for (state.transitions.items) |trans| {
+            if (std.mem.eql(u8, trans.target, "Self")) continue;
             if (symtab.lookup(trans.target) == null) {
                 const ln = findLineNumber(src, state.name);
                 std.log.err("{s}:{d}: error: undefined state '{s}' in transition from state '{s}'", .{ file_path, ln, trans.target, state.name });
@@ -395,10 +411,15 @@ fn validateFuncBody(
             const at_end = scan_pos == trimmed.len;
             if (!at_end and !in_str_v) {
                 const sc = trimmed[scan_pos];
-                if (sc == '"') { in_str_v = !in_str_v; scan_pos += 1; continue; }
-                if (sc == '(') scan_depth += 1
-                else if (sc == ')') { scan_depth -= 1; if (scan_depth < 0) scan_depth = 0; }
-                else if (sc == ';' and scan_depth == 0) {
+                if (sc == '"') {
+                    in_str_v = !in_str_v;
+                    scan_pos += 1;
+                    continue;
+                }
+                if (sc == '(') scan_depth += 1 else if (sc == ')') {
+                    scan_depth -= 1;
+                    if (scan_depth < 0) scan_depth = 0;
+                } else if (sc == ';' and scan_depth == 0) {
                     const s = std.mem.trim(u8, trimmed[scan_start..scan_pos], " \t\r\n");
                     scan_start = scan_pos + 1;
                     scan_pos += 1;
@@ -411,11 +432,17 @@ fn validateFuncBody(
                             //skip for/while/if body: scan to matching }
                             var skip_braces: i32 = 0;
                             var found_open = std.mem.indexOfScalar(u8, s, '{') != null;
-                            for (s) |ch| { if (ch == '{') skip_braces += 1; if (ch == '}') skip_braces -= 1; }
+                            for (s) |ch| {
+                                if (ch == '{') skip_braces += 1;
+                                if (ch == '}') skip_braces -= 1;
+                            }
                             while (scan_pos < trimmed.len) {
                                 if (found_open and skip_braces <= 0) break;
                                 const sc2 = trimmed[scan_pos];
-                                if (sc2 == '{') { skip_braces += 1; found_open = true; }
+                                if (sc2 == '{') {
+                                    skip_braces += 1;
+                                    found_open = true;
+                                }
                                 if (sc2 == '}') skip_braces -= 1;
                                 scan_pos += 1;
                             }
@@ -476,9 +503,7 @@ fn validateBody(
     // Register state variables
     for (state_vars) |v| {
         // Auto-infer type if not specified
-        const resolved_type_name = if (v.type_name) |tn| tn 
-            else if (v.default_value) |dv| try inferTypeFromValue(allocator, dv)
-            else "i32";
+        const resolved_type_name = if (v.type_name) |tn| tn else if (v.default_value) |dv| try inferTypeFromValue(allocator, dv) else "i32";
         const type_id = ast.TypeId.fromName(resolved_type_name);
         try parent_symtab.define(v.name, .variable, type_id, resolved_type_name);
         if (v.type_name) |tn| {
@@ -794,9 +819,9 @@ fn isControlKeyword(line: []const u8) bool {
 
 fn isKeyword(ident: []const u8) bool {
     const kws = [_][]const u8{
-        "state", "entry", "fn", "var", "if", "else", "while", "return", "print",
-        "free", "struct", "enum", "import", "on", "always", "run", "break",
-        "continue", "defer", "for", "match", "true", "false", "null",
+        "state", "entry",  "fn",    "var",    "if",    "else",   "while", "return", "print",
+        "free",  "struct", "enum",  "import", "on",    "always", "run",   "break",  "continue",
+        "defer", "for",    "match", "true",   "false", "null",
     };
     for (kws) |kw| {
         if (std.mem.eql(u8, ident, kw)) return true;
@@ -806,7 +831,7 @@ fn isKeyword(ident: []const u8) bool {
 
 fn isType(ident: []const u8) bool {
     const types = [_][]const u8{
-        "int", "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64",
+        "int", "u8",  "u16",  "u32",  "u64",    "i8",  "i16", "i32", "i64",
         "f32", "f64", "bool", "void", "string", "ptr",
     };
     for (types) |t| {
@@ -817,16 +842,15 @@ fn isType(ident: []const u8) bool {
 
 fn isBuiltin(ident: []const u8) bool {
     const builtins = [_][]const u8{
-        "print", "free", "malloc", "ptr_load", "ptr_store",
-        "reinterpret_cast", "addr", "sizeof", "alignof",
+        "print",            "free",          "malloc",        "ptr_load",     "ptr_store",
+        "reinterpret_cast", "addr",          "sizeof",        "alignof",
         // Runtime entry points provided by the embedded runtime object
         // (zig/src/runtime/minrt.c). They are always linkable.
-        "print_i64", "print_f64", "print_str", "read_i64",
-        "bplus_exit", "bplus_malloc", "bplus_free",
-        "bpc_read_line", "bpc_str_equal",
-        "GetStdHandle", "WriteConsoleA", "ReadConsoleA",
-        "ExitProcess", "GetLastError", "VirtualAlloc",
-        "LoadLibraryA", "GetProcAddress",
+             "print_i64",
+        "print_f64",        "print_str",     "read_i64",      "bplus_exit",   "bplus_malloc",
+        "bplus_free",       "bpc_read_line", "bpc_str_equal", "GetStdHandle", "WriteConsoleA",
+        "ReadConsoleA",     "ExitProcess",   "GetLastError",  "VirtualAlloc", "LoadLibraryA",
+        "GetProcAddress",
     };
     for (builtins) |b| {
         if (std.mem.eql(u8, ident, b)) return true;
@@ -871,8 +895,8 @@ fn validateTypeRef(
 
 fn isOperator(ident: []const u8) bool {
     const ops = [_][]const u8{
-        "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=",
-        "&&", "||", "!", "&", "|", "^", "~", "<<", ">>",
+        "+",  "-",  "*", "/", "%", "==", "!=", "<",  ">",  "<=", ">=",
+        "&&", "||", "!", "&", "|", "^",  "~",  "<<", ">>",
     };
     for (ops) |op| {
         if (std.mem.eql(u8, ident, op)) return true;

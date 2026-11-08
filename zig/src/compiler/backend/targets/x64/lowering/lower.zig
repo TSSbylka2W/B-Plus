@@ -79,7 +79,10 @@ pub fn iselFunction(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !
                 const aligned = (inst.alloca.size + 15) & ~@as(u32, 15);
                 local_size += aligned;
                 const off: i32 = -@as(i32, @intCast(local_size));
-                try alloca_offsets.put(switch (inst.alloca.dst) { .vreg => |v| v, else => 0 }, off);
+                try alloca_offsets.put(switch (inst.alloca.dst) {
+                    .vreg => |v| v,
+                    else => 0,
+                }, off);
             }
         }
     }
@@ -125,7 +128,10 @@ pub fn encodeFunction(
     var int_arg_idx: usize = 0;
     var float_arg_idx: usize = 0;
     for (mfunc.params) |p| {
-        const vreg = switch (p) { .vreg => |v| v, else => continue };
+        const vreg = switch (p) {
+            .vreg => |v| v,
+            else => continue,
+        };
         const dtype = mfunc.getVRegType(vreg) orelse .i64;
         const dst = ra.regs.get(vreg) orelse continue;
         if (dtype.isFloat()) {
@@ -170,9 +176,7 @@ pub fn encodeFunction(
             const fixup_info: ?struct { offset: usize, kind: FixupKind } = switch (inst.op) {
                 .JMP_REL32 => .{ .offset = code.items.len + 1, .kind = .block },
                 .CALL_REL32 => .{ .offset = code.items.len + 1, .kind = .call },
-                .JE_REL32, .JNE_REL32, .JG_REL32, .JGE_REL32,
-                .JL_REL32, .JLE_REL32, .JA_REL32, .JB_REL32, .JBE_REL32,
-                .JAE_REL32 => .{ .offset = code.items.len + 2, .kind = .block },
+                .JE_REL32, .JNE_REL32, .JG_REL32, .JGE_REL32, .JL_REL32, .JLE_REL32, .JA_REL32, .JB_REL32, .JBE_REL32, .JAE_REL32 => .{ .offset = code.items.len + 2, .kind = .block },
                 else => null,
             };
             if (fixup_info) |fi| {
@@ -264,15 +268,15 @@ pub fn emitCode(mfuncs: []const mir.MFunction) !EmitCodeResult {
             stderr.print(";   params: {d}\n", .{mf.params.len}) catch {};
             for (mf.params, 0..) |param, pi| {
                 if (param == .vreg) {
-                    stderr.print(";   param[{d}]: vreg={d}\n", .{pi, param.vreg}) catch {};
+                    stderr.print(";   param[{d}]: vreg={d}\n", .{ pi, param.vreg }) catch {};
                 } else {
                     stderr.print(";   param[{d}]: (not vreg)\n", .{pi}) catch {};
                 }
             }
             for (mf.blocks.items, 0..) |*blk, bi| {
-                stderr.print(";   b{d} '{s}' ({d} instrs):\n", .{bi, blk.label, blk.instrs.items.len}) catch {};
+                stderr.print(";   b{d} '{s}' ({d} instrs):\n", .{ bi, blk.label, blk.instrs.items.len }) catch {};
                 for (blk.instrs.items, 0..) |mi, ii| {
-                    stderr.print(";     {d}: {s}", .{ii, @tagName(mi)}) catch {};
+                    stderr.print(";     {d}: {s}", .{ ii, @tagName(mi) }) catch {};
                     if (mi == .mov) {
                         if (mi.mov.dst == .vreg) stderr.print(" dst=v{d}", .{mi.mov.dst.vreg}) catch {};
                         if (mi.mov.src == .vreg) stderr.print(" src=v{d}", .{mi.mov.src.vreg}) catch {};
@@ -309,9 +313,9 @@ pub fn emitCode(mfuncs: []const mir.MFunction) !EmitCodeResult {
             const stderr = std.io.getStdErr().writer();
             stderr.print("; === MIR AFTER OPT: '{s}' ===\n", .{mf.name}) catch {};
             for (mf.blocks.items, 0..) |*blk, bi| {
-                stderr.print(";   b{d} '{s}' ({d} instrs):\n", .{bi, blk.label, blk.instrs.items.len}) catch {};
+                stderr.print(";   b{d} '{s}' ({d} instrs):\n", .{ bi, blk.label, blk.instrs.items.len }) catch {};
                 for (blk.instrs.items, 0..) |mi, ii| {
-                    stderr.print(";     {d}: {s}", .{ii, @tagName(mi)}) catch {};
+                    stderr.print(";     {d}: {s}", .{ ii, @tagName(mi) }) catch {};
                     if (mi == .mov) {
                         if (mi.mov.dst == .vreg) stderr.print(" dst=v{d}", .{mi.mov.dst.vreg}) catch {};
                         if (mi.mov.src == .vreg) stderr.print(" src=v{d}", .{mi.mov.src.vreg}) catch {};
@@ -359,7 +363,14 @@ pub fn emitCode(mfuncs: []const mir.MFunction) !EmitCodeResult {
         try emitSingleFunction(&code, &all_call_fixups, &string_pool, &string_disp_fixups, mf);
     }
 
-    if (true) {
+    var needs_event_dispatch_stub = false;
+    for (all_call_fixups.items) |cf| {
+        if (std.mem.eql(u8, cf.name, "__plan_event_dispatch")) {
+            needs_event_dispatch_stub = true;
+            break;
+        }
+    }
+    if (needs_event_dispatch_stub and !name_to_offset.contains("__plan_event_dispatch")) {
         const rt_start = code.items.len;
         try name_to_offset.put("__plan_event_dispatch", rt_start);
         try code.append(0x48);
@@ -381,7 +392,7 @@ pub fn emitCode(mfuncs: []const mir.MFunction) !EmitCodeResult {
         for (0..sf.str_idx) |j| {
             str_off += string_pool.items[j].len + 1;
         }
-        const lea_end = sf.disp_pos + 4; 
+        const lea_end = sf.disp_pos + 4;
         const disp: i32 = @intCast(@as(i64, @intCast(str_off)) - @as(i64, @intCast(lea_end)));
         @memcpy(code.items[sf.disp_pos..][0..4], &@as([4]u8, @bitCast(disp)));
     }

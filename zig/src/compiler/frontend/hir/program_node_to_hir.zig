@@ -117,6 +117,16 @@ pub const ProgramNodeToHir = struct {
     fn registerBuiltins(self: *ProgramNodeToHir) ConvertError!void {
         const builtins = [_]struct { name: []const u8, ret_ty: []const u8 }{
             .{ .name = "print", .ret_ty = "void" },
+            .{ .name = "print_i64", .ret_ty = "void" },
+            .{ .name = "print_u64", .ret_ty = "void" },
+            .{ .name = "print_f64", .ret_ty = "void" },
+            .{ .name = "print_bool", .ret_ty = "void" },
+            .{ .name = "print_str", .ret_ty = "void" },
+            .{ .name = "read_i64", .ret_ty = "i64" },
+            .{ .name = "malloc", .ret_ty = "u64" },
+            .{ .name = "free", .ret_ty = "void" },
+            .{ .name = "ptr_load", .ret_ty = "i64" },
+            .{ .name = "ptr_store", .ret_ty = "void" },
         };
         for (builtins) |b| {
             const def_id = try self.getOrCreateDef(b.name);
@@ -369,32 +379,24 @@ pub const ProgramNodeToHir = struct {
     }
 
     fn lowerBodyStr(self: *ProgramNodeToHir, bb: *BodyBuilder, lines: []const []const u8) ConvertError!ExprId {
-        if (lines.len == 0) return self.makeMissingExpr();
-
-        var stmts = std.ArrayList(StmtId).init(self.hir.allocator());
+        var joined = std.ArrayList(u8).init(self.hir.allocator());
+        defer joined.deinit();
         for (lines) |line| {
             const trimmed = std.mem.trim(u8, line, " \t\r\n");
             if (trimmed.len == 0) continue;
-            if (trimmed[0] == '{' or trimmed[0] == '}') continue;
-            try self.lowerStmtLine(bb, trimmed, &stmts);
+            if (joined.items.len > 0) joined.append(';') catch return error.OutOfMemory;
+            joined.appendSlice(trimmed) catch return error.OutOfMemory;
         }
 
-        const last_result = if (stmts.items.len > 0) blk: {
-            const last = self.hir.getStmt(stmts.items[stmts.items.len - 1]) orelse break :blk self.makeMissingExpr();
-            if (last.kind == .expr) {
-                const result = last.kind.expr.expr;
-                _ = stmts.pop();
-                break :blk result;
-            }
-            break :blk self.makeMissingExpr();
-        } else self.makeMissingExpr();
+        var stmts = std.ArrayList(StmtId).init(self.hir.allocator());
+        try self.parseBodyStr(bb, joined.items, &stmts);
 
         return self.hir.addExpr(.{
             .span = .{ .file_id = 0, .start = 0, .end = 0 },
             .ty = TypeId.INVALID,
             .kind = .{ .block = .{
                 .stmts = stmts.toOwnedSlice() catch return error.OutOfMemory,
-                .result = last_result,
+                .result = self.makeMissingExpr(),
             } },
         });
     }
@@ -413,8 +415,9 @@ pub const ProgramNodeToHir = struct {
             return;
         }
 
-        if (std.mem.startsWith(u8, t, "var ")) {
-            const rest = std.mem.trim(u8, t["var ".len..], " \t\r\n");
+        if (std.mem.startsWith(u8, t, "var ") or std.mem.startsWith(u8, t, "let ")) {
+            const prefix: usize = if (std.mem.startsWith(u8, t, "var ")) 4 else 4;
+            const rest = std.mem.trim(u8, t[prefix..], " \t\r\n");
             const name = extractName(rest);
             if (name.len == 0) return;
 
@@ -427,10 +430,13 @@ pub const ProgramNodeToHir = struct {
             }
 
             var init_expr: ?ExprId = null;
-            if (std.mem.indexOfScalar(u8, rest, '=')) |eq| {
+            var init_text: []const u8 = "";
+            if (findAssignOp(rest)) |eq| {
                 const expr_str = std.mem.trim(u8, rest[eq + 1 ..], " \t\r\n");
+                init_text = expr_str;
                 init_expr = try self.lowerExprStr(bb, expr_str);
             }
+            if (var_ty == null) var_ty = self.inferTypeFromText(init_text);
 
             const pat = self.hir.addPattern(.{
                 .span = .{ .file_id = 0, .start = 0, .end = 0 },
@@ -466,13 +472,59 @@ pub const ProgramNodeToHir = struct {
             return;
         }
 
-        if (std.mem.indexOfScalar(u8, t, '=')) |eq_idx| {
+        if (std.mem.startsWith(u8, t, "for ") or std.mem.startsWith(u8, t, "for(")) {
+            try self.lowerForStmt(bb, t, stmts);
+            return;
+        }
+
+        if (std.mem.eql(u8, t, "break")) {
+            try stmts.append(self.hir.addStmt(.{
+                .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                .kind = .{ .break_stmt = .{ .label = null, .value = null } },
+            }));
+            return;
+        }
+
+        if (std.mem.eql(u8, t, "continue")) {
+            try stmts.append(self.hir.addStmt(.{
+                .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                .kind = .{ .continue_stmt = .{ .label = null } },
+            }));
+            return;
+        }
+
+        if (findAssignOp(t)) |eq_idx| {
             const lhs = std.mem.trim(u8, t[0..eq_idx], " \t\r\n");
             const rhs = std.mem.trim(u8, t[eq_idx + 1 ..], " \t\r\n");
-            const looks_like_assign = lhs.len > 0 and rhs.len > 0 and
-                std.mem.indexOfScalar(u8, lhs, '(') == null and
-                std.mem.indexOfScalar(u8, lhs, '"') == null;
-            if (looks_like_assign) {
+            if (lhs.len > 0 and rhs.len > 0) {
+                const declared = bb.def_scope.get(lhs) != null;
+                if (!declared and isSimpleName(lhs)) {
+                    const p_def = self.allocDef();
+                    try bb.def_scope.put(lhs, p_def);
+                    const var_ty = self.inferTypeFromText(rhs);
+                    const init_expr = try self.lowerExprStr(bb, rhs);
+                    const pat = self.hir.addPattern(.{
+                        .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                        .kind = .{ .binding = .{
+                            .def = p_def,
+                            .sub_pattern = PatId.INVALID,
+                            .ty = var_ty,
+                            .mutable = true,
+                        } },
+                    });
+                    bb.local_count += 1;
+                    try stmts.append(self.hir.addStmt(.{
+                        .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                        .kind = .{ .local_decl = .{
+                            .kind = .@"var",
+                            .pattern = pat,
+                            .type_annotation = var_ty,
+                            .init = init_expr,
+                        } },
+                    }));
+                    return;
+                }
+
                 const target = try self.lowerExprStr(bb, lhs);
                 const val = try self.lowerExprStr(bb, rhs);
                 const assign_expr = self.hir.addExpr(.{
@@ -496,8 +548,9 @@ pub const ProgramNodeToHir = struct {
     }
 
     fn lowerIfStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
-        const rest = std.mem.trim(u8, line[3..], " \t\r\n");
+        const rest = std.mem.trim(u8, line[2..], " \t\r\n");
         const cb = findBraceBlock(rest) orelse return;
+        if (cb.body_end >= rest.len) return;
         const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
         const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
@@ -509,7 +562,24 @@ pub const ProgramNodeToHir = struct {
             .kind = .{ .block = .{ .stmts = then_stmts.toOwnedSlice() catch return error.OutOfMemory } },
         });
 
-        const else_block: ?StmtId = null;
+        var else_block: ?StmtId = null;
+        const after = std.mem.trim(u8, rest[cb.body_end + 1 ..], " \t\r\n");
+        if (std.mem.startsWith(u8, after, "else")) {
+            const else_rest = std.mem.trim(u8, after["else".len..], " \t\r\n");
+            var else_stmts = std.ArrayList(StmtId).init(self.hir.allocator());
+            if (std.mem.startsWith(u8, else_rest, "if ") or std.mem.startsWith(u8, else_rest, "if(")) {
+                try self.lowerIfStmt(bb, else_rest, &else_stmts);
+            } else if (findBraceBlock(else_rest)) |eb| {
+                const else_body = std.mem.trim(u8, else_rest[eb.body_start..eb.body_end], " \t\r\n");
+                try self.parseBodyStr(bb, else_body, &else_stmts);
+            }
+            if (else_stmts.items.len > 0) {
+                else_block = self.hir.addStmt(.{
+                    .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                    .kind = .{ .block = .{ .stmts = else_stmts.toOwnedSlice() catch return error.OutOfMemory } },
+                });
+            }
+        }
 
         try stmts.append(self.hir.addStmt(.{
             .span = .{ .file_id = 0, .start = 0, .end = 0 },
@@ -522,7 +592,7 @@ pub const ProgramNodeToHir = struct {
     }
 
     fn lowerWhileStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
-        const rest = std.mem.trim(u8, line[6..], " \t\r\n");
+        const rest = std.mem.trim(u8, line[5..], " \t\r\n");
         const cb = findBraceBlock(rest) orelse return;
         const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
         const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
@@ -530,6 +600,41 @@ pub const ProgramNodeToHir = struct {
         const cond = try self.lowerExprStr(bb, cond_str);
         var body_stmts = std.ArrayList(StmtId).init(self.hir.allocator());
         try self.parseBodyStr(bb, body_str, &body_stmts);
+        const body_block = self.hir.addStmt(.{
+            .span = .{ .file_id = 0, .start = 0, .end = 0 },
+            .kind = .{ .block = .{ .stmts = body_stmts.toOwnedSlice() catch return error.OutOfMemory } },
+        });
+
+        const saved = bb.in_loop;
+        bb.in_loop = true;
+        try stmts.append(self.hir.addStmt(.{
+            .span = .{ .file_id = 0, .start = 0, .end = 0 },
+            .kind = .{ .while_stmt = .{
+                .condition = cond,
+                .body = body_block,
+            } },
+        }));
+        bb.in_loop = saved;
+    }
+
+    fn lowerForStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
+        const rest = std.mem.trim(u8, line[3..], " \t\r\n");
+        const cb = findBraceBlock(rest) orelse return;
+        const header = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+        const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
+
+        var parts = std.mem.splitScalar(u8, header, ';');
+        const init_str = std.mem.trim(u8, parts.next() orelse "", " \t\r\n");
+        const cond_str = std.mem.trim(u8, parts.next() orelse "", " \t\r\n");
+        const update_str = std.mem.trim(u8, parts.next() orelse "", " \t\r\n");
+
+        if (init_str.len > 0) try self.lowerStmtLine(bb, init_str, stmts);
+
+        var body_stmts = std.ArrayList(StmtId).init(self.hir.allocator());
+        try self.parseBodyStr(bb, body_str, &body_stmts);
+        if (update_str.len > 0) try self.lowerStmtLine(bb, update_str, &body_stmts);
+
+        const cond = if (cond_str.len > 0) try self.lowerExprStr(bb, cond_str) else self.makeMissingExpr();
         const body_block = self.hir.addStmt(.{
             .span = .{ .file_id = 0, .start = 0, .end = 0 },
             .kind = .{ .block = .{ .stmts = body_stmts.toOwnedSlice() catch return error.OutOfMemory } },
@@ -576,15 +681,61 @@ pub const ProgramNodeToHir = struct {
                     }
                 }
                 if (c == ';' and depth == 0) {
-                    const stmt = std.mem.trim(u8, body[start..pos], " \t\r\n");
+                    var stmt = std.mem.trim(u8, body[start..pos], " \t\r\n");
                     pos += 1;
-                    start = pos;
+                    const is_ctrl = stmt.len > 2 and (std.mem.startsWith(u8, stmt, "for ") or
+                        std.mem.startsWith(u8, stmt, "for(") or
+                        std.mem.startsWith(u8, stmt, "while ") or
+                        std.mem.startsWith(u8, stmt, "while(") or
+                        std.mem.startsWith(u8, stmt, "if ") or
+                        std.mem.startsWith(u8, stmt, "if("));
+                    if (is_ctrl) {
+                        var brace_depth: i32 = 0;
+                        for (stmt) |ch| {
+                            if (ch == '{') brace_depth += 1;
+                            if (ch == '}') brace_depth -= 1;
+                        }
+                        var found_open = std.mem.indexOfScalar(u8, stmt, '{') != null;
+                        while (pos < body.len) {
+                            if (found_open and brace_depth <= 0) break;
+                            while (pos < body.len and (body[pos] == ' ' or body[pos] == '\t' or body[pos] == '\r' or body[pos] == '\n')) : (pos += 1) {}
+                            if (pos >= body.len) break;
+                            const part_start = pos;
+                            while (pos < body.len) {
+                                const c2 = body[pos];
+                                if (c2 == '"') in_str = !in_str;
+                                if (in_str) {
+                                    pos += 1;
+                                    continue;
+                                }
+                                if (c2 == '(' or c2 == '{') {
+                                    depth += 1;
+                                    brace_depth += 1;
+                                }
+                                if (c2 == ')' or c2 == '}') {
+                                    depth -= 1;
+                                    brace_depth -= 1;
+                                }
+                                if (c2 == ';' and depth == 0) break;
+                                pos += 1;
+                            }
+                            const part = std.mem.trim(u8, body[part_start..pos], " \t\r\n");
+                            if (part.len > 0) {
+                                const merged = std.mem.concat(self.hir.allocator(), u8, &.{ stmt, ";", part }) catch return error.OutOfMemory;
+                                stmt = merged;
+                            }
+                            if (!found_open) found_open = std.mem.indexOfScalar(u8, stmt, '{') != null;
+                            if (found_open and brace_depth <= 0) break;
+                            if (pos < body.len and body[pos] == ';') pos += 1;
+                        }
+                    }
                     if (stmt.len > 0) try self.lowerStmtLine(bb, stmt, stmts);
+                    start = pos;
                     break;
                 }
                 pos += 1;
             }
-            if (pos >= body.len or (pos == body.len)) {
+            if (pos >= body.len) {
                 if (start < body.len) {
                     const stmt = std.mem.trim(u8, body[start..body.len], " \t\r\n");
                     if (stmt.len > 0) try self.lowerStmtLine(bb, stmt, stmts);
@@ -592,6 +743,15 @@ pub const ProgramNodeToHir = struct {
                 break;
             }
         }
+    }
+
+    fn inferTypeFromText(self: *ProgramNodeToHir, text: []const u8) TypeId {
+        const t = std.mem.trim(u8, text, " \t\r\n");
+        if (t.len == 0) return self.typeNameToId("i64");
+        if (t[0] == '"') return self.typeNameToId("string");
+        if (std.mem.eql(u8, t, "true") or std.mem.eql(u8, t, "false")) return self.typeNameToId("bool");
+        if (std.mem.indexOfScalar(u8, t, '.') != null and std.ascii.isDigit(t[0])) return self.typeNameToId("f64");
+        return self.typeNameToId("i64");
     }
 
     fn lowerExprStr(self: *ProgramNodeToHir, bb: *BodyBuilder, expr: []const u8) ConvertError!ExprId {
@@ -641,22 +801,13 @@ pub const ProgramNodeToHir = struct {
             }
         }
 
-        if (std.mem.indexOfScalar(u8, t, '(')) |pp| {
-            if (pp > 0) {
-                const nm = std.mem.trim(u8, t[0..pp], " \t\r\n");
-                if (findParenEnd(t, pp)) |c| {
-                    return self.lowerCallExpr(bb, nm, std.mem.trim(u8, t[pp + 1 .. c], " \t\r\n"));
-                }
-            }
-        }
-
         const ops = [_]struct { []const u8, BinOp }{
-            .{ "+", .add }, .{ "-", .sub }, .{ "*", .mul },
-            .{ "/", .div }, .{ "%", .mod },
+            .{ "||", .or_ }, .{ "&&", .and_ },
             .{ "==", .eq }, .{ "!=", .ne },
             .{ "<=", .le }, .{ ">=", .ge },
             .{ "<", .lt },  .{ ">", .gt },
-            .{ "&&", .and_ }, .{ "||", .or_ },
+            .{ "+", .add }, .{ "-", .sub }, .{ "*", .mul },
+            .{ "/", .div }, .{ "%", .mod },
         };
         for (ops) |pair| {
             if (findBinOp(t, pair[0])) |parts| {
@@ -677,6 +828,17 @@ pub const ProgramNodeToHir = struct {
                 .ty = TypeId.INVALID,
                 .kind = .{ .unary = .{ .op = .negate, .operand = inner } },
             });
+        }
+
+        if (std.mem.indexOfScalar(u8, t, '(')) |pp| {
+            if (pp > 0) {
+                const nm = std.mem.trim(u8, t[0..pp], " \t\r\n");
+                if (findParenEnd(t, pp)) |c| {
+                    if (c == t.len - 1 and isSimpleName(nm)) {
+                        return self.lowerCallExpr(bb, nm, std.mem.trim(u8, t[pp + 1 .. c], " \t\r\n"));
+                    }
+                }
+            }
         }
 
         if (bb.def_scope.get(t)) |d| {
@@ -772,6 +934,32 @@ fn extractVarType(rest: []const u8) ?[]const u8 {
     const type_str = std.mem.trimRight(u8, after_colon[0..end], " \t\r\n");
     if (type_str.len == 0) return null;
     return type_str;
+}
+
+fn isSimpleName(text: []const u8) bool {
+    if (text.len == 0) return false;
+    if (!std.ascii.isAlphabetic(text[0]) and text[0] != '_') return false;
+    for (text[1..]) |c| {
+        if (!std.ascii.isAlphanumeric(c) and c != '_') return false;
+    }
+    return true;
+}
+
+fn findAssignOp(text: []const u8) ?usize {
+    var depth: i32 = 0;
+    var i: usize = text.len;
+    while (i > 0) {
+        i -= 1;
+        const c = text[i];
+        if (c == ')') depth += 1;
+        if (c == '(') depth -= 1;
+        if (depth != 0) continue;
+        if (c != '=') continue;
+        if (i > 0 and (text[i - 1] == '=' or text[i - 1] == '<' or text[i - 1] == '>' or text[i - 1] == '!')) continue;
+        if (i + 1 < text.len and text[i + 1] == '=') continue;
+        return i;
+    }
+    return null;
 }
 
 const BraceBlock = struct { body_start: usize, body_end: usize };
