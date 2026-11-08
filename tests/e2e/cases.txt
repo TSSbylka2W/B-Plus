@@ -5,3 +5,5 @@ fib|examples/fib.b+|tests/e2e/expected/fib.txt
 fizzbuzz|examples/fizzbuzz.b+|tests/e2e/expected/fizzbuzz.txt
 lock|examples/plan/lock.b+|tests/e2e/expected/lock.txt
 counter|examples/plan/counter.b+|tests/e2e/expected/counter.txt
+guard|examples/plan/guard.b+|tests/e2e/expected/guard.txt
+body|examples/plan/body.b+|tests/e2e/expected/body.txt
