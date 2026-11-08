@@ -1,4 +1,3 @@
-﻿///отладочкааааааа 64
 const std = @import("std");
 const mir = @import("../../mir/mir.zig");
 const regalloc = @import("../../regalloc/regalloc.zig");
@@ -11,16 +10,33 @@ pub fn dumpBlock(stdout: anytype, mfunc: *const mir.MFunction, block_idx: usize,
         switch (inst) {
             .cmp => |c| stdout.print("cmp {s} v{d}, v{d}, v{d}", .{
                 @tagName(c.cc),
-                switch (c.dst) { .vreg => |v| v, else => 0 },
-                switch (c.a) { .vreg => |v| v, else => 0 },
-                switch (c.b) { .vreg => |v| v, else => 0 },
+                switch (c.dst) {
+                    .vreg => |v| v,
+                    else => 0,
+                },
+                switch (c.a) {
+                    .vreg => |v| v,
+                    else => 0,
+                },
+                switch (c.b) {
+                    .vreg => |v| v,
+                    else => 0,
+                },
             }),
             .cmp_flags => |cf| {
                 const a_reg: i16 = regalloc.regForOp(ra, cf.a);
                 const b_reg: i16 = regalloc.regForOp(ra, cf.b);
                 stdout.print("cmp_flags (vreg {d}->r{d}, vreg {d}->r{d})", .{
-                    switch (cf.a) { .vreg => |v| v, else => 0 }, a_reg,
-                    switch (cf.b) { .vreg => |v| v, else => 0 }, b_reg,
+                    switch (cf.a) {
+                        .vreg => |v| v,
+                        else => 0,
+                    },
+                    a_reg,
+                    switch (cf.b) {
+                        .vreg => |v| v,
+                        else => 0,
+                    },
+                    b_reg,
                 });
             },
             .jcc => |j| stdout.print("jcc {s} b{d}", .{ @tagName(j.cc), j.target }),
@@ -46,7 +62,7 @@ pub fn dumpFunction(stdout: anytype, mfunc: *const mir.MFunction) void {
             } else if (mi == .cmp_flags) {
                 const a = if (mi.cmp_flags.a == .vreg) mi.cmp_flags.a.vreg else 0;
                 const b = if (mi.cmp_flags.b == .vreg) mi.cmp_flags.b.vreg else 0;
-                stdout.print("cmp_flags v{d}, v{d}", .{a, b});
+                stdout.print("cmp_flags v{d}, v{d}", .{ a, b });
                 if (a == 0 or b == 0) stdout.print(" \xe2\x86\x90 BOGUS VREG 0!", .{});
             } else if (mi == .jmp) {
                 stdout.print("jmp b{d}", .{mi.jmp.target});
@@ -70,8 +86,12 @@ pub fn hasBackEdges(mfunc: *const mir.MFunction) bool {
         if (b.instrs.items.len == 0) continue;
         const last = b.instrs.items[b.instrs.items.len - 1];
         switch (last) {
-            .jcc => |j| { if (j.target <= bi) return true; },
-            .jmp => |j| { if (j.target <= bi) return true; },
+            .jcc => |j| {
+                if (j.target <= bi) return true;
+            },
+            .jmp => |j| {
+                if (j.target <= bi) return true;
+            },
             else => {},
         }
     }
