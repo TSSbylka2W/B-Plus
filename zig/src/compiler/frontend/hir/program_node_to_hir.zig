@@ -343,7 +343,17 @@ pub const ProgramNodeToHir = struct {
     }
 
     fn typeNameToId(self: *ProgramNodeToHir, type_name: ?[]const u8) TypeId {
-        const name = type_name orelse return TypeId.INVALID;
+        const raw = type_name orelse return TypeId.INVALID;
+        const name = std.mem.trim(u8, raw, " \t\r\n");
+        if (name.len > 0 and name[0] == '[') {
+            const close = std.mem.indexOfScalar(u8, name, ']') orelse return TypeId.INVALID;
+            const len_text = std.mem.trim(u8, name[1..close], " \t\r\n");
+            if (len_text.len == 0) return TypeId.INVALID;
+            const length = std.fmt.parseInt(u64, len_text, 10) catch return TypeId.INVALID;
+            const elem = self.typeNameToId(std.mem.trim(u8, name[close + 1 ..], " \t\r\n"));
+            if (!elem.isValid()) return TypeId.INVALID;
+            return self.hir.addType(.{ .array = .{ .element = elem, .length = length } });
+        }
         const builtin_kind: ?HirTy.BuiltinKind = if (std.mem.eql(u8, name, "void"))
             .void_type
         else if (std.mem.eql(u8, name, "bool"))
@@ -442,12 +452,29 @@ pub const ProgramNodeToHir = struct {
 
             var init_expr: ?ExprId = null;
             var init_text: []const u8 = "";
+            var array_literal: ?[]const u8 = null;
+            const has_array_annotation = self.arrayLength(var_ty) != null;
             if (findAssignOp(rest)) |eq| {
                 const expr_str = std.mem.trim(u8, rest[eq + 1 ..], " \t\r\n");
                 init_text = expr_str;
-                init_expr = try self.lowerExprStr(bb, expr_str);
+                if (has_array_annotation and expr_str.len > 1 and
+                    expr_str[0] == '[' and expr_str[expr_str.len - 1] == ']')
+                {
+                    array_literal = expr_str;
+                } else {
+                    init_expr = try self.lowerExprStr(bb, expr_str);
+                }
             }
             if (var_ty == null) var_ty = self.inferTypeFromText(init_text);
+            if (!has_array_annotation and var_ty != null and init_text.len > 1 and
+                init_text[0] == '[' and init_text[init_text.len - 1] == ']')
+            {
+                const items = try splitTopLevel(self.hir.allocator(), init_text[1 .. init_text.len - 1], ',');
+                const elem_ty = if (items.len > 0) self.inferTypeFromText(items[0]) else self.typeNameToId("i64");
+                var_ty = self.hir.addType(.{ .array = .{ .element = elem_ty, .length = items.len } });
+                array_literal = init_text;
+                init_expr = null;
+            }
 
             const pat = self.hir.addPattern(.{
                 .span = .{ .file_id = 0, .start = 0, .end = 0 },
@@ -470,6 +497,21 @@ pub const ProgramNodeToHir = struct {
                     .init = init_expr,
                 } },
             }));
+
+            if (init_expr == null) {
+                if (self.arrayLength(var_ty)) |length| {
+                    const items: []const []const u8 = if (array_literal) |lit|
+                        try splitTopLevel(self.hir.allocator(), lit[1 .. lit.len - 1], ',')
+                    else
+                        &[_][]const u8{};
+                    var i: u64 = 0;
+                    while (i < length) : (i += 1) {
+                        const value_text = if (i < items.len) items[i] else "0";
+                        const elem_line = try std.fmt.allocPrint(self.hir.allocator(), "{s}[{d}] = {s}", .{ name, i, value_text });
+                        try self.lowerStmtLine(bb, elem_line, stmts);
+                    }
+                }
+            }
             return;
         }
 
@@ -823,6 +865,16 @@ pub const ProgramNodeToHir = struct {
         }
     }
 
+    fn arrayLength(self: *ProgramNodeToHir, ty: ?TypeId) ?u64 {
+        const t = ty orelse return null;
+        if (!t.isValid()) return null;
+        const ht = self.hir.getType(t) orelse return null;
+        return switch (ht) {
+            .array => |a| a.length,
+            else => null,
+        };
+    }
+
     fn inferTypeFromText(self: *ProgramNodeToHir, text: []const u8) TypeId {
         const t = std.mem.trim(u8, text, " \t\r\n");
         if (t.len == 0) return self.typeNameToId("i64");
@@ -879,6 +931,20 @@ pub const ProgramNodeToHir = struct {
         if (t[0] == '(') {
             if (findParenEnd(t, 0)) |end| {
                 if (end == t.len - 1) return self.lowerExprStr(bb, t[1..end]);
+            }
+        }
+
+        if (t[t.len - 1] == ']') {
+            if (findIndexParts(t)) |parts| {
+                if (parts.object.len > 0 and parts.index.len > 0) {
+                    const object = try self.lowerExprStr(bb, parts.object);
+                    const index = try self.lowerExprStr(bb, parts.index);
+                    return self.hir.addExpr(.{
+                        .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                        .ty = TypeId.INVALID,
+                        .kind = .{ .index = .{ .object = object, .index = index } },
+                    });
+                }
             }
         }
 
@@ -1010,6 +1076,15 @@ fn extractVarType(rest: []const u8) ?[]const u8 {
     const t = std.mem.trim(u8, rest, " \t\r\n");
     const colon_idx = std.mem.indexOfScalar(u8, t, ':') orelse return null;
     const after_colon = std.mem.trim(u8, t[colon_idx + 1 ..], " \t\r\n");
+    if (after_colon.len > 0 and after_colon[0] == '[') {
+        const close = std.mem.indexOfScalar(u8, after_colon, ']') orelse return null;
+        var end = close + 1;
+        while (end < after_colon.len and
+            (std.ascii.isAlphanumeric(after_colon[end]) or after_colon[end] == '_')) : (end += 1)
+        {}
+        if (end == close + 1) return null;
+        return std.mem.trim(u8, after_colon[0..end], " \t\r\n");
+    }
     var end: usize = 0;
     while (end < after_colon.len and std.ascii.isAlphanumeric(after_colon[end])) : (end += 1) {}
     if (end == 0) return null;
@@ -1127,6 +1202,52 @@ fn findBraceBlock(text: []const u8) ?BraceBlock {
 }
 
 const BinParts = struct { left: []const u8, right: []const u8 };
+
+const IndexParts = struct { object: []const u8, index: []const u8 };
+
+fn findIndexParts(text: []const u8) ?IndexParts {
+    if (text.len < 3 or text[text.len - 1] != ']') return null;
+    var depth: i32 = 0;
+    var open: usize = 0;
+    var in_str = false;
+    for (text, 0..) |c, i| {
+        if (c == '"') in_str = !in_str;
+        if (in_str) continue;
+        if (c == '[') {
+            if (depth == 0) open = i;
+            depth += 1;
+        } else if (c == ']') {
+            depth -= 1;
+            if (depth == 0 and i == text.len - 1) {
+                const object = std.mem.trim(u8, text[0..open], " \t\r\n");
+                const index = std.mem.trim(u8, text[open + 1 .. i], " \t\r\n");
+                return .{ .object = object, .index = index };
+            }
+        }
+    }
+    return null;
+}
+
+fn splitTopLevel(allocator: Allocator, text: []const u8, sep: u8) ![]const []const u8 {
+    var parts = std.ArrayList([]const u8).init(allocator);
+    var depth: i32 = 0;
+    var in_str = false;
+    var start: usize = 0;
+    for (text, 0..) |c, i| {
+        if (c == '"') in_str = !in_str;
+        if (in_str) continue;
+        if (c == '(' or c == '[' or c == '{') depth += 1;
+        if (c == ')' or c == ']' or c == '}') depth -= 1;
+        if (c == sep and depth == 0) {
+            try parts.append(std.mem.trim(u8, text[start..i], " \t\r\n"));
+            start = i + 1;
+        }
+    }
+    const last = std.mem.trim(u8, text[start..], " \t\r\n");
+    if (last.len > 0) try parts.append(last);
+    return parts.toOwnedSlice();
+}
+
 
 fn findBinOp(expr: []const u8, op: []const u8) ?BinParts {
     var depth: i32 = 0;

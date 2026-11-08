@@ -1278,6 +1278,12 @@ fn analyzeFunctionBody(
                 {
                     type_name = tokText(self.source, tokens[cursor + 2]);
                 }
+                var zero_initialized = false;
+                if (cursor + 1 < signature.body_end and isSymbolText(self.source, tokens[cursor + 1], ":") and
+                    cursor + 2 < signature.body_end and isSymbolText(self.source, tokens[cursor + 2], "["))
+                {
+                    zero_initialized = true;
+                }
                 if (!locals.contains(name)) {
                     locals.put(name, .{
                         .name = name,
@@ -1286,7 +1292,7 @@ fn analyzeFunctionBody(
                         .decl_index = cursor,
                         .mutable = mutable,
                         .assigned = false,
-                        .initialized = has_initializer,
+                        .initialized = has_initializer or zero_initialized,
                         .used = false,
                         .mut_offset = mut_offset,
                         .explicit = !is_var,
