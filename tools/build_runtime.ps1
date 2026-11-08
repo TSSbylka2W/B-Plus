@@ -1,5 +1,3 @@
-# Regenerates zig/src/runtime/minrt.obj from minrt.c.
-# Usage: powershell -ExecutionPolicy Bypass -File tools/build_runtime.ps1 [-Zig <path-to-zig.exe>]
 param(
     [string]$Zig = "zig"
 )
@@ -7,8 +5,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
-$src  = Join-Path $root "zig\src\runtime\minrt.c"
-$out  = Join-Path $root "zig\src\runtime\minrt.obj"
+$src = Join-Path $root "zig/src/runtime/minrt.c"
+$out = Join-Path $root "zig/src/runtime/minrt.obj"
 
 if (-not (Test-Path $src)) { throw "minrt.c not found: $src" }
 

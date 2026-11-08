@@ -4,10 +4,24 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
-  build-and-test:
+  windows:
     runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.14.1
+
+      - name: Build, test, doctor, strict, E2E
+        run: pwsh -NoProfile -File build.ps1 check
+
+  linux:
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: zig
@@ -19,18 +33,20 @@ jobs:
         with:
           version: 0.14.1
 
-      - name: Build compiler (generates runtime object)
+      - name: Build compiler
         run: zig build
 
       - name: Unit tests
         run: zig build test
 
       - name: Compiler health check
-        run: ./zig-out/bin/bpc.exe doctor
-        # TODO(P1): remove continue-on-error once verified on CI
-        continue-on-error: true
+        run: ./zig-out/bin/bpc doctor
 
-      - name: E2E examples
-        run: pwsh -File ../tests/e2e/run.ps1
-        # TODO(P1): remove continue-on-error once the baseline is confirmed
-        continue-on-error: true
+      - name: Strict check
+        run: pwsh -NoProfile -File ../build.ps1 strict
+
+      - name: E2E native Linux
+        run: pwsh -NoProfile -File ../tests/e2e/run.ps1
+
+      - name: E2E cross-compiled Windows images
+        run: pwsh -NoProfile -File ../tests/e2e/run.ps1 -Target windows

@@ -116,8 +116,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1 check
 
 Зелёный `check` = сборка + unit-тесты + `bpc doctor` + E2E.
 
-## 7. Текущий долг
+## 7. Статус чистки
 
-В коде, написанном до введения этого правила, ещё остались комментарии
-(в т.ч. в `linker/native.zig`, `linker/elf_native.zig`, `object/elf/elf.zig`,
-`runtime/linuxrt.zig`). Их нужно вычистить отдельным проходом, не меняя поведение.
+Комментарии удалены из `zig/src`, `zig/tests` и `zig/build.zig`; дерево
+отформатировано `zig fmt`. Строковые литералы, в которых `//` является
+данными (HLSL-вывод, URL, примеры в тестах), не считаются комментариями.
