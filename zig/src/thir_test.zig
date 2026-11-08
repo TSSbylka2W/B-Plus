@@ -17,10 +17,6 @@ const ValueId = thir_mod.ValueId;
 const BlockId = thir_mod.BlockId;
 const INVALID_BLOCK = thir_mod.INVALID_BLOCK;
 
-// ═══════════════════════════════════════════════════
-// Core IR tests
-// ═══════════════════════════════════════════════════
-
 test "ThirModule init/deinit" {
     var module = ThirModule.init(testing.allocator);
     defer module.deinit();
@@ -71,10 +67,10 @@ test "BlockId typed id semantics" {
 
 test "BinOp enum has 18 operations" {
     const ops = [_]thir_mod.BinOp{
-        .add, .sub, .mul, .div, .mod,
-        .eq, .ne, .lt, .le, .gt, .ge,
-        .and_, .or_,
-        .bitwise_and, .bitwise_or, .bitwise_xor, .shl, .shr,
+        .add,         .sub,  .mul, .div,         .mod,
+        .eq,          .ne,   .lt,  .le,          .gt,
+        .ge,          .and_, .or_, .bitwise_and, .bitwise_or,
+        .bitwise_xor, .shl,  .shr,
     };
     try testing.expectEqual(@as(usize, 18), ops.len);
 }
@@ -87,11 +83,11 @@ test "UnOp enum has 3 operations" {
 test "CastKind has 16 conversion types" {
     const kinds = [_]thir_mod.CastKind{
         .int_extend_signed, .int_extend_unsigned, .int_truncate,
-        .int_to_float, .uint_to_float, .float_to_int, .float_to_uint,
-        .float_extend, .float_truncate,
-        .bool_to_int, .int_to_bool,
-        .pointer_cast, .pointer_to_int, .int_to_pointer,
-        .bitcast, .unsize,
+        .int_to_float,      .uint_to_float,       .float_to_int,
+        .float_to_uint,     .float_extend,        .float_truncate,
+        .bool_to_int,       .int_to_bool,         .pointer_cast,
+        .pointer_to_int,    .int_to_pointer,      .bitcast,
+        .unsize,
     };
     try testing.expectEqual(@as(usize, 16), kinds.len);
 }
@@ -125,10 +121,6 @@ test "ThirFunction linkage types" {
     const linkages = [_]ThirFunction.Linkage{ .@"export", .internal, .entry };
     try testing.expectEqual(@as(usize, 3), linkages.len);
 }
-
-// ═══════════════════════════════════════════════════
-// Verifier tests
-// ═══════════════════════════════════════════════════
 
 test "VerifyContext: valid module passes" {
     var module = ThirModule.init(testing.allocator);
@@ -181,10 +173,6 @@ test "VerifyContext: invalid block reference fails" {
     try testing.expect(ctx.errors.items.len > 0);
 }
 
-// ═══════════════════════════════════════════════════
-// CFG tests
-// ═══════════════════════════════════════════════════
-
 fn makeFunc(blocks: []const BasicBlock, entry: BlockId) ThirFunction {
     return .{
         .name = .{ .index = 0 },
@@ -215,7 +203,7 @@ test "CFG: linear entry -> exit" {
 
     try testing.expectEqual(@as(u32, 2), cfg.block_count);
     try testing.expectEqual(@as(usize, 2), cfg.reverse_post_order.len);
-    // idom[entry] = entry
+
     try testing.expectEqual(BlockId.new(0), cfg.idom[0]);
 }
 
@@ -232,12 +220,10 @@ test "CFG: diamond if-merge" {
 
     try testing.expectEqual(@as(u32, 4), cfg.block_count);
 
-    // idom[then] = entry, idom[else] = entry, idom[merge] = entry
     try testing.expectEqual(BlockId.new(0), cfg.idom[1]);
     try testing.expectEqual(BlockId.new(0), cfg.idom[2]);
     try testing.expectEqual(BlockId.new(0), cfg.idom[3]);
 
-    // entry dominates all
     try testing.expect(cfg.dominates(BlockId.new(0), BlockId.new(1)));
     try testing.expect(cfg.dominates(BlockId.new(0), BlockId.new(2)));
     try testing.expect(cfg.dominates(BlockId.new(0), BlockId.new(3)));
@@ -290,10 +276,6 @@ test "CFG: edges have correct kinds" {
     try testing.expectEqual(cfg_mod.EdgeKind.normal, cfg.edges[2].kind);
     try testing.expectEqual(cfg_mod.EdgeKind.normal, cfg.edges[3].kind);
 }
-
-// ═══════════════════════════════════════════════════
-// Dominance tests
-// ═══════════════════════════════════════════════════
 
 test "DominanceTree: same block" {
     const blocks = [_]BasicBlock{
@@ -354,10 +336,6 @@ test "DominanceTree: idom values in diamond" {
     try testing.expectEqual(BlockId.new(0), tree.idom(BlockId.new(3)));
 }
 
-// ═══════════════════════════════════════════════════
-// Reachability tests
-// ═══════════════════════════════════════════════════
-
 test "Reachability: all reachable in linear" {
     const blocks = [_]BasicBlock{
         .{ .label = "entry", .stmts = &.{}, .terminator = .{ .br = BlockId.new(1) } },
@@ -385,10 +363,6 @@ test "Reachability: dead block not reachable" {
     try testing.expect(!reach.isReachable(BlockId.new(1)));
     try testing.expectEqual(@as(u32, 1), reach.reachableCount());
 }
-
-// ═══════════════════════════════════════════════════
-// Loop analysis tests
-// ═══════════════════════════════════════════════════
 
 test "LoopNest: simple loop detected" {
     const blocks = [_]BasicBlock{

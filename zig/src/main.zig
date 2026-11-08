@@ -30,6 +30,7 @@ const strict = @import("compiler/frontend/strict.zig");
 const explain_mod = @import("compiler/frontend/explain.zig");
 const ver_pipeline = @import("compiler/middle/pipeline/pipeline.zig");
 const settings = @import("compiler/settings.zig");
+const version = @import("compiler/version.zig");
 const minrt_obj_bytes = @embedFile("runtime/minrt.obj");
 const linuxrt_obj_bytes = @embedFile("runtime/linuxrt.obj");
 
@@ -47,7 +48,35 @@ fn resolvePlatform(name: ?[]const u8) Platform {
 
 fn platformExt(p: Platform, is_dll: bool) []const u8 {
     if (p == .windows) return if (is_dll) "dll" else "exe";
-    return ""; // Linux executables have no extension
+    return "";
+}
+
+fn printUsage(writer: anytype) !void {
+    try writer.writeAll("       bpc dll   <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]\n");
+    try writer.writeAll("       bpc run   <input.b+> [--target windows|linux]\n");
+    try writer.writeAll("       bpc test  <test.bpt>\n");
+    try writer.writeAll("       bpc hlsl  <input.b+> [-o <output.hlsl>]\n");
+    try writer.writeAll("       bpc ir    <pipeline.b+>\n");
+    try writer.writeAll("       bpc cfg   <pipeline.b+>\n");
+    try writer.writeAll("       bpc dom   <pipeline.b+>\n");
+    try writer.writeAll("       bpc loops <pipeline.b+>\n");
+    try writer.writeAll("       bpc bpl   <input.b+>\n");
+    try writer.writeAll("       bpc mir   <input.b+>        B+ source to COFF .obj\n");
+    try writer.writeAll("       bpc link  <input.obj> -o <output.exe>\n");
+    try writer.writeAll("       bpc check <input.b+>        verify all IR layers without codegen\n");
+    try writer.writeAll("       bpc check <input.b+> --format=agent|json [--max-errors=N|all]\n");
+    try writer.writeAll("       bpc strict <input.b+> [--format=human|agent|json] [--max-errors=N|all]\n");
+    try writer.writeAll("       bpc strict <input.b+> [--baseline=<file>] [--save-baseline=<file>]\n");
+    try writer.writeAll("       bpc fix    <input.b+> [--dry-run] [--include-suggested] [--format=human|agent]\n");
+    try writer.writeAll("       bpc explain <E0000> [--format=human|json]\n");
+    try writer.writeAll("       bpc schema <meta|diagnostic|summary|fix|baseline>\n");
+    try writer.writeAll("       bpc doctor                  compiler health check\n");
+    try writer.writeAll("       bpc --version               print compiler version\n");
+    try writer.writeAll("       bpc --help                  print this help\n");
+}
+
+fn printVersion(writer: anytype) !void {
+    try writer.print("{s} {s}\n", .{ version.name, version.string });
 }
 
 pub fn main() !void {
@@ -57,32 +86,42 @@ pub fn main() !void {
     const args = try std.process.argsAlloc(allocator);
     defer std.process.argsFree(allocator, args);
 
+    if (args.len == 2) {
+        const only = args[1];
+        if (std.mem.eql(u8, only, "--version") or std.mem.eql(u8, only, "-v") or std.mem.eql(u8, only, "version")) {
+            try printVersion(std.io.getStdOut().writer());
+            return;
+        }
+        if (std.mem.eql(u8, only, "--help") or std.mem.eql(u8, only, "-h") or std.mem.eql(u8, only, "help")) {
+            try printUsage(std.io.getStdOut().writer());
+            return;
+        }
+    }
+
     if (args.len < 3 and !(args.len == 2 and std.mem.eql(u8, args[1], "doctor"))) {
-        const stderr = std.io.getStdErr().writer();
-        try stderr.writeAll("       bpc dll   <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]\n");
-        try stderr.writeAll("       bpc run   <input.b+> [--target windows|linux]\n");
-        try stderr.writeAll("       bpc test  <test.bpt>\n");
-        try stderr.writeAll("       bpc hlsl  <input.b+> [-o <output.hlsl>]\n");
-        try stderr.writeAll("       bpc ir    <pipeline.b+>\n");
-        try stderr.writeAll("       bpc cfg   <pipeline.b+>\n");
-        try stderr.writeAll("       bpc dom   <pipeline.b+>\n");
-        try stderr.writeAll("       bpc loops <pipeline.b+>\n");
-        try stderr.writeAll("       bpc bpl   <input.b+>\n");
-        try stderr.writeAll("       bpc mir   <input.b+>        B+ source to COFF .obj\n");
-        try stderr.writeAll("       bpc link  <input.obj> -o <output.exe>\n");
-        try stderr.writeAll("       bpc check <input.b+>        verify all IR layers without codegen\n");
-        try stderr.writeAll("       bpc check <input.b+> --format=agent|json [--max-errors=N|all]\n");
-        try stderr.writeAll("       bpc strict <input.b+> [--format=human|agent|json] [--max-errors=N|all]\n");
-        try stderr.writeAll("       bpc strict <input.b+> [--baseline=<file>] [--save-baseline=<file>]\n");
-        try stderr.writeAll("       bpc fix    <input.b+> [--dry-run] [--include-suggested] [--format=human|agent]\n");
-        try stderr.writeAll("       bpc explain <E0000> [--format=human|json]\n");
-        try stderr.writeAll("       bpc schema <meta|diagnostic|summary|fix|baseline>\n");
-        try stderr.writeAll("       bpc doctor                  compiler health check\n");
+        try printUsage(std.io.getStdErr().writer());
         std.process.exit(1);
     }
 
     const command = args[1];
     const input_path: []const u8 = if (args.len > 2) args[2] else "";
+
+    const known_commands = [_][]const u8{
+        "doctor", "check", "strict", "fix", "explain", "schema", "test",
+        "hlsl",   "ir",    "cfg",    "dom", "loops",   "mir",    "link",
+        "bpl",    "dll",   "run",
+    };
+    var known = false;
+    for (known_commands) |name| {
+        if (std.mem.eql(u8, command, name)) {
+            known = true;
+            break;
+        }
+    }
+    if (!known) {
+        std.log.err("unknown command '{s}' (try: bpc --help)", .{command});
+        std.process.exit(2);
+    }
 
     if (std.mem.eql(u8, command, "doctor")) {
         return doctorRun(allocator);
@@ -134,7 +173,6 @@ pub fn main() !void {
         src = stripped;
     }
 
-    // Test command: parse .bpt, run tests, report
     if (std.mem.eql(u8, command, "test")) {
         const test_text = try std.fs.cwd().readFileAlloc(allocator, input_path, std.math.maxInt(u32));
         defer allocator.free(test_text);
@@ -148,7 +186,7 @@ pub fn main() !void {
             }
             return err;
         };
-        // Resolve source path relative to .bpt directory
+
         const source_full = try std.fs.path.join(allocator, &.{ dir, desc.source });
         defer allocator.free(source_full);
 
@@ -198,7 +236,6 @@ pub fn main() !void {
         }
     }
 
-    // IR mode: lower pipeline to BIR and dump it
     if (std.mem.eql(u8, command, "ir")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -214,7 +251,6 @@ pub fn main() !void {
         return;
     }
 
-    // CFG mode: dump control flow graph for pipeline
     if (std.mem.eql(u8, command, "cfg")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -236,7 +272,6 @@ pub fn main() !void {
         return;
     }
 
-    // DOM mode: dump dominator tree for pipeline
     if (std.mem.eql(u8, command, "dom")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -268,7 +303,6 @@ pub fn main() !void {
         return;
     }
 
-    // LOOPS mode: dump loop hierarchy
     if (std.mem.eql(u8, command, "loops")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -292,7 +326,7 @@ pub fn main() !void {
         }
         return;
     }
-    // MIR mode: B+ source -> BIR -> MIR -> x64 COFF object
+
     if (std.mem.eql(u8, command, "mir")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -344,9 +378,6 @@ pub fn main() !void {
             }
         }
 
-        // Dump MIR instructions per block
-        // This is the path from main.zig pipeline, not used by bplus.zig
-
         const coff_result = try coff.emitCoff(mfuncs);
         defer coff_result.bytes.deinit();
 
@@ -362,7 +393,6 @@ pub fn main() !void {
         return;
     }
 
-    // LINK mode: link a COFF object file into an executable
     if (std.mem.eql(u8, command, "link")) {
         const linker = @import("linker/linker.zig");
 
@@ -370,7 +400,6 @@ pub fn main() !void {
         const base = input_path[0..ext_idx];
         const out_path = output_path orelse try std.fmt.allocPrint(allocator, "{s}.exe", .{base});
 
-        // Write embedded runtime object to a temp file
         const tmp_dir = std.fs.cwd();
         const rt_obj_name = ".bpc_minrt.obj";
         try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = minrt_obj_bytes });
@@ -385,7 +414,6 @@ pub fn main() !void {
             .extra_objs = &.{rt_obj_name},
         });
 
-        // Link succeeded: drop the import library / .exp that lld-link may emit.
         const base_ext = std.mem.lastIndexOfScalar(u8, out_path, '.') orelse out_path.len;
         std.fs.cwd().deleteFile(try std.fmt.allocPrint(allocator, "{s}.lib", .{out_path[0..base_ext]})) catch {};
         std.fs.cwd().deleteFile(try std.fmt.allocPrint(allocator, "{s}.exp", .{out_path[0..base_ext]})) catch {};
@@ -395,7 +423,6 @@ pub fn main() !void {
         return;
     }
 
-    // BPL mode: lower B+ source to BIR and dump
     if (std.mem.eql(u8, command, "bpl")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -439,7 +466,6 @@ pub fn main() !void {
     var program = try p.parse();
     defer program.deinit();
 
-    // Semantic analysis pass
     const sema_result_main = sema_mod.analyze(allocator, program, src, input_path) catch |err| {
         std.log.err("semantic analysis failed: {}", .{err});
         std.process.exit(1);
@@ -449,8 +475,6 @@ pub fn main() !void {
     const is_dll = std.mem.eql(u8, command, "dll");
     const is_run = std.mem.eql(u8, command, "run");
 
-    // For .b+ files: prefer the verified pipeline, fall back to the legacy
-    // line-based lowering only if the verified pipeline cannot produce code.
     const is_bplus_file = std.mem.endsWith(u8, input_path, ".b+");
     if (is_bplus_file and (is_run or is_dll)) {
         var type_engine = type_sys.TypeEngine.init(allocator);
@@ -556,7 +580,7 @@ pub fn main() !void {
         }
         return;
     }
-    // Verified pipeline: HIR -> THIR -> BIR(SSA) -> MIR -> COFF -> link -> PE/DLL
+
     var type_engine = type_sys.TypeEngine.init(allocator);
     defer type_engine.deinit();
 
@@ -589,19 +613,16 @@ pub fn main() !void {
     };
     defer if (output_path == null) allocator.free(out_path);
 
-    // Write COFF/ELF to temp file
     const tmp_dir = std.fs.cwd();
     const obj_ext = if (platform == .linux) "o" else "obj";
     const obj_name = try std.fmt.allocPrint(allocator, ".bpc_{s}.{s}", .{ std.fs.path.stem(input_path), obj_ext });
     defer allocator.free(obj_name);
     try tmp_dir.writeFile(.{ .sub_path = obj_name, .data = obj_list2.items });
 
-    // Write embedded runtime object
     const rt_obj_name = if (platform == .linux) ".bpc_linuxrt.o" else ".bpc_minrt.obj";
     const rt_bytes: []const u8 = if (platform == .linux) linuxrt_obj_bytes else minrt_obj_bytes;
     try tmp_dir.writeFile(.{ .sub_path = rt_obj_name, .data = rt_bytes });
 
-    // Link with the native linker (PE) or our ELF linker
     const linker = @import("linker/linker.zig");
     try linker.link(allocator, .{
         .obj_path = obj_name,
@@ -617,7 +638,6 @@ pub fn main() !void {
         .extra_objs = &.{rt_obj_name},
     });
 
-    // Clean up temp artifacts
     const base_ext = std.mem.lastIndexOfScalar(u8, out_path, '.') orelse out_path.len;
     const lib_path = try std.fmt.allocPrint(allocator, "{s}.lib", .{out_path[0..base_ext]});
     defer allocator.free(lib_path);
@@ -633,7 +653,7 @@ pub fn main() !void {
         child.stdin_behavior = .Inherit;
         child.stdout_behavior = .Inherit;
         child.stderr_behavior = .Inherit;
-        // Mark launch so the runtime wrapper does not pause for a key.
+
         var env = try std.process.getEnvMap(allocator);
         defer env.deinit();
         try env.put("BPC_RUN", "1");

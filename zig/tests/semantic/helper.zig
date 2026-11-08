@@ -5,15 +5,11 @@ const testing = std.testing;
 const sema_mod = @import("../../src/compiler/frontend/sema/sema.zig");
 const parser_mod = @import("../../src/compiler/frontend/parser/parser.zig");
 
-/// Reads a .b+ file, parses, runs semantic analysis,
-/// and returns the SemaResult.
 pub fn analyzeTestFile(alloc: mem.Allocator, path: []const u8) !sema_mod.SemaResult {
-    // Read file content
     const file = try fs.cwd().openFile(path, .{ .mode = .read });
     defer file.close();
     const content = try file.readToEndAlloc(alloc, 32 * 1024);
 
-    // Parse into program
     var lexer = parser_mod.Lexer.init(content, 0, alloc);
     defer lexer.deinit();
     const tokens = try lexer.lex();
@@ -28,12 +24,10 @@ pub fn analyzeTestFile(alloc: mem.Allocator, path: []const u8) !sema_mod.SemaRes
     const program = try parser.parse();
     defer program.deinit();
 
-    // Semantic analysis
     return try sema_mod.analyze(alloc, program, content, path);
 }
 
 fn expectDiagnostic(result: sema_mod.SemaResult, tag: any) void {
-    // Find diagnostic with given tag; fail if not found
     for (result.diagnostics) |diag| {
         if (mem.eq(u8, diag.tag, @typeName(tag))) {
             return;

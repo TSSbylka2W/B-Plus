@@ -1,7 +1,6 @@
 const std = @import("std");
 const windows = std.os.windows;
 
-
 pub const PanicCode = enum(u8) {
     INVALID_HANDLE,
     INVALID_TIER,
@@ -19,7 +18,6 @@ fn panicRuntime(code: PanicCode) noreturn {
 fn assertInvariant(cond: bool, code: PanicCode) void {
     if (!cond) panicRuntime(code);
 }
-
 
 pub const Tier = enum(u8) {
     L1 = 0,
@@ -55,8 +53,7 @@ pub const Tier = enum(u8) {
     }
 };
 
-
-pub const CHUNK_SIZE = 256; 
+pub const CHUNK_SIZE = 256;
 
 pub const Chunk = struct {
     tier: Tier,
@@ -165,7 +162,7 @@ pub const ChunkStore = struct {
         var ci: u32 = 0;
         while (ci < n) : (ci += 1) {
             const chunk_id = buf[ci];
-          
+
             const cap = handles.capacity();
             var si: u32 = 0;
             while (si < cap) : (si += 1) {
@@ -173,19 +170,18 @@ pub const ChunkStore = struct {
                     handles.invalidateSlot(si);
                 }
             }
-           
+
             cs.chunks[chunk_id].slot_count = 0;
         }
-       
+
         if (n > 0) {
             var write: u32 = buf[0];
             var read: u32 = buf[0] + 1;
             while (read < cs.count) : (read += 1) {
                 if (cs.chunks[read].tier == tier) {
-                    
                     continue;
                 }
-                
+
                 const cap = handles.capacity();
                 var si: u32 = 0;
                 while (si < cap) : (si += 1) {
@@ -200,8 +196,6 @@ pub const ChunkStore = struct {
         }
     }
 };
-
-
 
 pub const SlotState = enum(u8) {
     Free = 0,
@@ -272,7 +266,6 @@ pub const MetaStore = struct {
     }
 };
 
-
 pub const HandleTable = struct {
     meta: MetaStore,
     free_head: u32,
@@ -290,14 +283,12 @@ pub const HandleTable = struct {
         return ht.meta.capacity();
     }
 
-
     pub fn validateHandle(ht: *const HandleTable, handle: Handle) void {
         assertInvariant(handle.isValid(), .INVALID_HANDLE);
         assertInvariant(handle.slot < ht.capacity(), .INVALID_HANDLE);
         assertInvariant(ht.meta.states[handle.slot] == .Used, .INVALID_HANDLE);
         assertInvariant(ht.meta.generations[handle.slot] == handle.generation, .INVALID_HANDLE);
     }
-
 
     pub fn alloc(ht: *HandleTable, chunk_id: u32, offset: u32, size: u32) Handle {
         const cap = ht.capacity();
@@ -363,7 +354,6 @@ pub const HandleTable = struct {
     }
 };
 
-
 pub const Arena = struct {
     base_addr: usize,
     cursor_addr: usize,
@@ -404,9 +394,7 @@ pub const Arena = struct {
     pub fn remaining(arena: *const Arena) usize {
         return arena.end_addr - arena.cursor_addr;
     }
-
 };
-
 
 pub const EventKind = enum(u8) {
     ALLOC,
@@ -462,7 +450,6 @@ pub const RingLogger = struct {
         if (rl.count < cap) rl.count += 1;
     }
 };
-
 
 pub const TieredRuntime = struct {
     l1: Arena,
@@ -580,15 +567,11 @@ pub const TieredRuntime = struct {
         };
     }
 
-
-
     pub fn tierOfHandle(tr: *const TieredRuntime, handle: Handle) Tier {
         tr.handles.validateHandle(handle);
         const cid = tr.handles.meta.chunk_ids[handle.slot];
         return tr.chunks.chunks[cid].tier;
     }
-
-
 
     fn allocInArena(tr: *TieredRuntime, arena: *Arena, size: u32, tier: Tier) Handle {
         if (tr.chunks.findChunkWithSpace(tier, size)) |chunk_id| {
@@ -625,7 +608,6 @@ pub const TieredRuntime = struct {
         return tr.allocInArena(&tr.l3, size, .L3);
     }
 
-
     pub fn release(tr: *TieredRuntime, handle: Handle) void {
         tr.handles.validateHandle(handle);
         const slot = handle.slot;
@@ -634,7 +616,6 @@ pub const TieredRuntime = struct {
         tr.logger.log(.RELEASE, slot, gen, size);
         tr.handles.release(handle, &tr.chunks);
     }
-
 
     pub fn access(tr: *TieredRuntime, handle: Handle) []u8 {
         tr.handles.validateHandle(handle);
@@ -662,7 +643,6 @@ pub const TieredRuntime = struct {
         const ptr = @as([*]u8, @ptrFromInt(chunk.arena_base + chunk.arena_offset + offset));
         return ptr[0..size];
     }
-
 
     pub fn migrateChunk(tr: *TieredRuntime, chunk_id: u32, dst_tier: Tier) MigrationResult {
         if (chunk_id >= tr.chunks.count) return .invalid_handle;
@@ -721,23 +701,27 @@ pub const TieredRuntime = struct {
         };
     }
 
-
     fn resetArena(tr: *TieredRuntime, arena: *Arena, tier: Tier) void {
         tr.chunks.releaseHandlesInTier(tier, &tr.handles);
         arena.reset();
         tr.logger.log(.RESET_INVALIDATE, 0, 0, @intCast(@intFromEnum(tier)));
     }
 
-    pub fn resetL1(tr: *TieredRuntime) void { tr.resetArena(&tr.l1, .L1); }
-    pub fn resetL2(tr: *TieredRuntime) void { tr.resetArena(&tr.l2, .L2); }
-    pub fn resetL3(tr: *TieredRuntime) void { tr.resetArena(&tr.l3, .L3); }
+    pub fn resetL1(tr: *TieredRuntime) void {
+        tr.resetArena(&tr.l1, .L1);
+    }
+    pub fn resetL2(tr: *TieredRuntime) void {
+        tr.resetArena(&tr.l2, .L2);
+    }
+    pub fn resetL3(tr: *TieredRuntime) void {
+        tr.resetArena(&tr.l3, .L3);
+    }
 
     pub fn setAllocator(tr: *TieredRuntime, a: std.mem.Allocator) void {
         tr.allocator = a;
     }
 
     pub const COMPACT_INTERVAL: u32 = 1000;
-
 
     const PROMOTE_THRESH: u32 = 100;
     const DEMOTE_THRESH: u32 = 30;
@@ -867,7 +851,10 @@ pub const TieredRuntime = struct {
             if (ch.tier == tier and isLive(ch)) {
                 var found = false;
                 for (live_ids) |id| {
-                    if (id == ci) { found = true; break; }
+                    if (id == ci) {
+                        found = true;
+                        break;
+                    }
                 }
                 assertInvariant(found, .INVALID_HANDLE);
             }
@@ -933,10 +920,8 @@ pub const TieredRuntime = struct {
             const arena = tr.arenaForTier(tier);
             tr.compactArena(arena, tier, allocator);
         }
-
     }
 };
-
 
 pub const Intrinsic = enum(u16) {
     arena_l1_alloc = 0,
@@ -987,7 +972,6 @@ pub const INTRINSICS = blk: {
     };
     break :blk sigs;
 };
-
 
 pub fn reserveViaVirtualAlloc(size: usize) ![*]u8 {
     const ptr = windows.VirtualAlloc(null, size, windows.MEM_RESERVE | windows.MEM_COMMIT, windows.PAGE_READWRITE);

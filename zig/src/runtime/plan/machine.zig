@@ -234,7 +234,6 @@ pub const MachineConfig = struct {
     lifecycle: ?LifecycleHooks,
 };
 
-
 const MAX_MACHINES = 256;
 
 pub const SlotState = enum(u8) {
