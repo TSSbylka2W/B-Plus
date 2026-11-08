@@ -92,10 +92,6 @@ pub fn main() !void {
             continue;
         };
 
-        // Hand the mfunc off to the backend. emitCode mutates (and rebuilds) the
-        // blocks of the passed mfunc in place, so it must be given real storage
-        // (a named array), and the original `result.mfunc` must not be touched or
-        // deinit'd afterwards — it shares backing memory with `funcs[0]`.
         var funcs = [_]mir.MFunction{result.mfunc};
         const compile_result = mir_x64.emitModule(&funcs) catch |err| {
             try stdout.print("\n  [{d}] compile failed: {}\n", .{ test_i, err });
@@ -150,7 +146,6 @@ fn generateRandomMIR(alloc: std.mem.Allocator, rand: std.Random) !FuzzResult {
     var mfunc = mir.MFunction.init(alloc, "main");
     errdefer mfunc.deinit();
 
-    // Create all blocks
     var i: usize = 0;
     while (i < num_blocks) : (i += 1) {
         const label = try std.fmt.allocPrint(alloc, "b{d}", .{i});
@@ -160,7 +155,6 @@ fn generateRandomMIR(alloc: std.mem.Allocator, rand: std.Random) !FuzzResult {
         });
     }
 
-    // Block 0 preamble: define all vregs as mov vN, 0
     {
         const b = &mfunc.blocks.items[0];
         var v: u32 = 1;
@@ -169,7 +163,6 @@ fn generateRandomMIR(alloc: std.mem.Allocator, rand: std.Random) !FuzzResult {
         }
     }
 
-    // Distribute body instructions across blocks (excluding preamble and terminators)
     var remaining = num_body_instrs;
     for (mfunc.blocks.items, 0..) |*block, bi| {
         if (remaining == 0) break;
@@ -187,10 +180,9 @@ fn generateRandomMIR(alloc: std.mem.Allocator, rand: std.Random) !FuzzResult {
         }
     }
 
-    // Add terminators
     for (mfunc.blocks.items, 0..) |*block, bi| {
         const is_last = bi == mfunc.blocks.items.len - 1;
-        // Only add terminator if the block doesn't already have one
+
         if (block.instrs.items.len > 0) {
             const last = block.instrs.items[block.instrs.items.len - 1];
             if (last == .ret or last == .jmp or last == .jcc) continue;
@@ -199,12 +191,9 @@ fn generateRandomMIR(alloc: std.mem.Allocator, rand: std.Random) !FuzzResult {
         if (is_last) {
             try block.instrs.append(.{ .ret = .{ .value = randomMOperand(rand, num_vregs) } });
         } else {
-            // Random chance for a conditional jump, otherwise unconditional
             if (rand.boolean()) {
-                // Simple unconditional forward jump
                 try block.instrs.append(.{ .jmp = .{ .target = @intCast(bi + 1) } });
             } else {
-                // cmp_flags + jcc (conditional) + jmp (fallthrough to next)
                 const av = randomVReg(rand, num_vregs);
                 const bv = randomVReg(rand, num_vregs);
                 try block.instrs.append(.{ .cmp_flags = .{ .a = .{ .vreg = av }, .b = .{ .vreg = bv } } });
@@ -310,7 +299,6 @@ fn interpretMFunction(mfunc: *const mir.MFunction) !i64 {
                     if (taken) {
                         bi = m.target;
                     } else {
-                        // Fall through: the next instruction in the same block (should be jmp)
                         continue;
                     }
                     did_control = true;
@@ -320,15 +308,12 @@ fn interpretMFunction(mfunc: *const mir.MFunction) !i64 {
                     try setValue(&values, m.dst, 0);
                 },
                 .alloca => |m| {
-                    // Simulated alloca: return a dummy address
                     try setValue(&values, m.dst, 0x1000);
                 },
                 .load => |m| {
-                    // Unsupported in fuzzer, return 0
                     try setValue(&values, m.dst, 0);
                 },
                 .store => |m| {
-                    // Unsupported in fuzzer, no-op
                     _ = m;
                 },
                 .ret => |m| {

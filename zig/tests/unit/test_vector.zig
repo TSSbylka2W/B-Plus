@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const gpu_ir = @import("../../src/compiler/gpu/gpu_ir.zig");
 const gpu_body_parser = @import("../../src/compiler/gpu/frontend/gpu_body_parser.zig");
 const gpu_hlsl = @import("../../src/compiler/gpu/gpu_hlsl.zig");
@@ -10,7 +10,6 @@ pub fn main() !void {
 
     const stdout = std.io.getStdOut().writer();
 
-    // Test 1: int2 * int, swizzle, >=, ||
     {
         const body = [_][]const u8{
             "uint w, h;",
@@ -37,7 +36,6 @@ pub fn main() !void {
         });
     }
 
-    // Test 2: Simple swizzle
     {
         const body = [_][]const u8{
             "int2 a = int2(1, 2);",
@@ -57,7 +55,6 @@ pub fn main() !void {
         });
     }
 
-    // Test 3: Vector * scalar
     {
         const body = [_][]const u8{
             "int2 a = int2(1, 2);",
@@ -77,7 +74,6 @@ pub fn main() !void {
         });
     }
 
-    // Test 4: float2 ops
     {
         const body = [_][]const u8{
             "float2 uv = float2(x, y) * float2(0.5, 0.5);",
@@ -97,7 +93,6 @@ pub fn main() !void {
         });
     }
 
-    // Test 5: >= and || 
     {
         const body = [_][]const u8{
             "int a = 5;",

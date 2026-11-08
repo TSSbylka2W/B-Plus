@@ -1,16 +1,15 @@
-﻿const std = @import("std");
+const std = @import("std");
 const dxil_bc = @import("../../src/compiler/gpu/dxil_bitcode.zig");
 
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     const alloc = gpa.allocator();
 
-    // Test 1: Just MODULE block with VERSION
     {
         var bw = dxil_bc.Writer.init(alloc);
         defer bw.deinit();
         try bw.enterBlock(8, 3);
-        try bw.record(1, &.{2}); // VERSION
+        try bw.record(1, &.{2});
         try bw.exitBlock();
         const bytes = try bw.finish();
         var hdr: [12]u8 = undefined;
@@ -25,13 +24,12 @@ pub fn main() !void {
         try stdout.print("Test 1: MODULE + VERSION only: {d} bytes\n", .{bytes.len});
     }
 
-    // Test 2: MODULE + VERSION + TRIPLE
     {
         var bw = dxil_bc.Writer.init(alloc);
         defer bw.deinit();
         try bw.enterBlock(8, 3);
-        try bw.record(1, &.{2}); // VERSION
-        try bw.record(2, &.{ 'd', 'x', 'i', 'l', '-', 'm', 's', '-', 'd', 'x' }); // TRIPLE
+        try bw.record(1, &.{2});
+        try bw.record(2, &.{ 'd', 'x', 'i', 'l', '-', 'm', 's', '-', 'd', 'x' });
         try bw.exitBlock();
         const bytes = try bw.finish();
         var hdr: [12]u8 = undefined;
@@ -46,7 +44,6 @@ pub fn main() !void {
         try stdout.print("Test 2: + TRIPLE: {d} bytes\n", .{bytes.len});
     }
 
-    // Test 3: + DATALAYOUT
     {
         var bw = dxil_bc.Writer.init(alloc);
         defer bw.deinit();
@@ -71,7 +68,6 @@ pub fn main() !void {
         try stdout.print("Test 3: + DATALAYOUT: {d} bytes\n", .{bytes.len});
     }
 
-    // Test 4: + TYPE_BLOCK
     {
         var bw = dxil_bc.Writer.init(alloc);
         defer bw.deinit();
@@ -82,9 +78,9 @@ pub fn main() !void {
         var dl_ops: [100]u32 = undefined;
         for (dl, 0..) |c, i| dl_ops[i] = c;
         try bw.record(3, dl_ops[0..dl.len]);
-        try bw.enterBlock(10, 2); // TYPE_BLOCK
-        try bw.record(1, &.{1}); // NUMENTRY: 1 type
-        try bw.record(2, &.{}); // TYPE_VOID
+        try bw.enterBlock(10, 2);
+        try bw.record(1, &.{1});
+        try bw.record(2, &.{});
         try bw.exitBlock();
         try bw.exitBlock();
         const bytes = try bw.finish();
