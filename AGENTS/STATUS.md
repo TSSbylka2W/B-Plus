@@ -151,12 +151,18 @@ ALL CHECKS PASSED
 
 - [x] базовый entry-dispatch через verified pipeline (`lock.b+` → `locked`);
 - [x] E2E для PLAN entry;
-- [ ] настоящий `__plan_event_dispatch`;
-- [ ] `guard_fn`;
-- [ ] `Self`;
-- [ ] `exit`;
-- [ ] переходы и жизненный цикл;
-- [ ] E2E для переходов PLAN.
+- [x] диспетчеризация переходов по `fire`-событиям: `plan_to_bir` резолвит
+  переход во время компиляции и генерирует вызовы `entry`/`exit`-хуков;
+- [x] `exit` вызывается перед сменой состояния, `entry` — после;
+- [x] переходы и жизненный цикл (`locked` → `unlock` → `opened` → `closing`
+  → `locked`);
+- [x] E2E для переходов PLAN (`tests/e2e/expected/lock.txt`);
+- [x] цель `-> Self`: переход остаётся в текущем состоянии без повторного
+  вызова `exit`/`entry` (`examples/plan/counter.b+`);
+- [ ] `guard_fn` (условия `[expr]` пока не вычисляются);
+- [ ] переменные состояний между переходами и тело перехода (`Self { ... }`);
+- [ ] рантайм-очередь событий / stdin → события;
+- [ ] удалить заглушку `__plan_event_dispatch` (`xor eax, eax; ret`).
 
 ### P4 — производительность
 
@@ -205,8 +211,25 @@ ALL CHECKS PASSED
   команд `bpc mir` / `bpc bpl`.
 - PLAN entry-dispatch проходит через `plan_to_bir` в общем пайплайне:
   `examples/plan/lock.b+` печатает `locked` на Windows и в ELF-образе.
-- E2E расширен до 4 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`);
+- PLAN-переходы резолвятся по `fire`-событиям в `plan_to_bir`: для каждого
+  перехода генерируются вызовы `exit`-хука текущего состояния и `entry`-хука
+  целевого; `lock.b+` проходит полный цикл
+  `locked → unlock → opened → closing → locked`.
+- Цель `-> Self` не вызывает `exit`/`entry` и остаётся в текущем состоянии
+  (`counter.b+`).
+- E2E расширен до 5 кейсов (`hello`, `fib`, `fizzbuzz`, `lock`, `counter`);
   `build.ps1 check` — `ALL CHECKS PASSED`.
+- Исправлена типизация `alloca` в THIR→BIR: тип alloca — тип значения, а не
+  указателя; `mem2reg` больше не создаёт phi несовпадающего типа.
+- Завершение THIR-блоков идемпотентно (`current_block_finished`), ветки
+  `if/else` закрывают фактический текущий блок, а не исходный.
+- Верифицированный пайплайн разрушает MIR SSA (`destroySSA`) перед x64:
+  phi больше не теряются при переходе MIR→machine.
+- Верификатор machine IR учитывает `idiv.remainder` как определение vreg.
+- Приоритет бинарных операторов в HIR исправлен (`||` → `&&` → сравнения →
+  `+/-` → `*/%`), поэтому `i % 15 == 0` разбирается как `(i % 15) == 0`.
+- Fallback на текстовый `bir_bplus_frontend` больше не молчит: при сбое
+  верифицированного пайплайна в stderr печатается предупреждение.
 
 ## Два GitLab-проекта
 
