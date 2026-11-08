@@ -192,7 +192,7 @@ fn cloneInstData(allocator: Allocator, data: *const bir.Inst.Data) bir.Inst.Data
 
 fn replaceAllUses(func: *bir.Function, old_val: ValueId, new_val: ValueId) void {
     if (old_val == new_val) return;
-    if (old_val > func.locals_count) return;
+    if (old_val == NO_VALUE or old_val > func.locals_count) return;
     const old_vi = func.getValueInfo(old_val);
     const uses_copy = func.allocator.dupe(ValueId, old_vi.uses.items) catch return;
     defer func.allocator.free(uses_copy);

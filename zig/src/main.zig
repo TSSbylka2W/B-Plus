@@ -11,6 +11,7 @@ const type_sys = @import("compiler/frontend/type_system/type_system.zig");
 const bir = @import("compiler/middle/bir/bir.zig");
 const bir_frontend = @import("compiler/middle/bir/bir_frontend.zig");
 const bir_passes = @import("compiler/middle/bir/passes/manager.zig");
+const bir_verify = @import("compiler/middle/bir/verify/verifier.zig");
 const bir_lower = @import("compiler/middle/bir/lowering/lower.zig");
 const bir_cfg = @import("compiler/middle/bir/bir_cfg.zig");
 const bir_dominators = @import("compiler/middle/bir/analysis/dominator/dominator.zig");
@@ -51,8 +52,6 @@ fn platformExt(p: Platform, is_dll: bool) []const u8 {
 
 pub fn main() !void {
     var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    // Leak reports suppressed вЂ” BIR/MIR data structures are intentionally
-    // not freed; the OS reclaims all memory at process exit.
     const allocator = gpa.allocator();
 
     const args = try std.process.argsAlloc(allocator);
@@ -60,7 +59,6 @@ pub fn main() !void {
 
     if (args.len < 3 and !(args.len == 2 and std.mem.eql(u8, args[1], "doctor"))) {
         const stderr = std.io.getStdErr().writer();
-        try stderr.writeAll("Usage: bpc build <pipeline.b+> [-o <output_dir>]\n");
         try stderr.writeAll("       bpc dll   <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]\n");
         try stderr.writeAll("       bpc run   <input.b+> [--target windows|linux]\n");
         try stderr.writeAll("       bpc test  <test.bpt>\n");
@@ -173,31 +171,20 @@ pub fn main() !void {
         std.process.exit(if (result.status == .pass) 0 else 1);
     }
 
-    // HLSL mode: generate HLSL shader text
     if (std.mem.eql(u8, command, "hlsl")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
         const arena_alloc = arena.allocator();
 
-        // Pipeline description в†’ BIR в†’ HLSL
         {
             const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
             const pipeline = pipeline_gen_m.parsePipeline(arena_alloc, src) catch {
-                // Old hlslgen fallback removed вЂ” use BIR pipeline
                 const stderr = std.io.getStdErr().writer();
-                try stderr.writeAll("Pipeline parse failed and legacy HLSLgen is removed. Use BIR pipeline.\n");
+                try stderr.writeAll("pipeline description expected\n");
                 std.process.exit(1);
             };
-        var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
-        var am = bir.AnalysisManager.init(arena_alloc, &module);
-        defer am.deinit();
-        var ctx = bir.PassContext{
-            .module = &module,
-            .analysis = &am,
-            .allocator = arena_alloc,
-        };
-        var pm = bir_passes.StandardPasses.init(arena_alloc);
-        try pm.run(&ctx);
+            var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
+            try verifyLoweredBIR(&module);
             const output = try bir_hlsl.generateHlsl(arena_alloc, &module);
             const out_path = output_path orelse blk: {
                 const ext_idx = std.mem.lastIndexOfScalar(u8, input_path, '.') orelse input_path.len;
@@ -206,7 +193,7 @@ pub fn main() !void {
             };
             try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = output });
             const stdout = std.io.getStdOut().writer();
-            try stdout.print("BIRв†’HLSL written to {s}\n", .{out_path});
+            try stdout.print("BIR to HLSL written to {s}\n", .{out_path});
             return;
         }
     }
@@ -221,15 +208,6 @@ pub fn main() !void {
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
-        var am = bir.AnalysisManager.init(arena_alloc, &module);
-        defer am.deinit();
-        var ctx = bir.PassContext{
-            .module = &module,
-            .analysis = &am,
-            .allocator = arena_alloc,
-        };
-        var pm = bir_passes.StandardPasses.init(arena_alloc);
-        try pm.run(&ctx);
 
         const stdout = std.io.getStdOut().writer();
         try bir_lower.dumpModule(&module, stdout);
@@ -246,15 +224,7 @@ pub fn main() !void {
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
-        var am = bir.AnalysisManager.init(arena_alloc, &module);
-        defer am.deinit();
-        var ctx = bir.PassContext{
-            .module = &module,
-            .analysis = &am,
-            .allocator = arena_alloc,
-        };
-        var pm = bir_passes.StandardPasses.init(arena_alloc);
-        try pm.run(&ctx);
+        try verifyLoweredBIR(&module);
 
         const stdout = std.io.getStdOut().writer();
         for (module.functions.items) |*func| {
@@ -276,22 +246,24 @@ pub fn main() !void {
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
-        var am = bir.AnalysisManager.init(arena_alloc, &module);
-        defer am.deinit();
-        var ctx = bir.PassContext{
-            .module = &module,
-            .analysis = &am,
-            .allocator = arena_alloc,
-        };
-        var pm = bir_passes.StandardPasses.init(arena_alloc);
-        try pm.run(&ctx);
+        try verifyLoweredBIR(&module);
 
         const stdout = std.io.getStdOut().writer();
         for (module.functions.items) |*func| {
             try stdout.print("; Function: {s}\n", .{func.name});
             var cfg = try bir_cfg.buildCFG(arena_alloc, func);
             defer cfg.deinit();
-            try bir_cfg.dumpCFG(&cfg, func, stdout);
+            var dt = try bir_dominators.buildDominators(arena_alloc, &cfg, func);
+            defer dt.deinit();
+            try stdout.writeAll("; Dominator tree\n");
+            for (func.blocks.items, 0..) |block, bi| {
+                const idom = dt.getImmediateDominator(@intCast(bi));
+                if (idom == bir.INVALID_ID) {
+                    try stdout.print("  {s} (root)\n", .{block.label});
+                } else {
+                    try stdout.print("  {s} <- {s}\n", .{ block.label, func.blocks.items[idom].label });
+                }
+            }
         }
         return;
     }
@@ -306,15 +278,7 @@ pub fn main() !void {
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
-        var am = bir.AnalysisManager.init(arena_alloc, &module);
-        defer am.deinit();
-        var ctx = bir.PassContext{
-            .module = &module,
-            .analysis = &am,
-            .allocator = arena_alloc,
-        };
-        var pm = bir_passes.StandardPasses.init(arena_alloc);
-        try pm.run(&ctx);
+        try verifyLoweredBIR(&module);
 
         const stdout = std.io.getStdOut().writer();
         for (module.functions.items) |*func| {
@@ -328,8 +292,7 @@ pub fn main() !void {
         }
         return;
     }
-
-    // MIR mode: B+ source в†’ BIR в†’ MIR в†’ x64 COFF object
+    // MIR mode: B+ source -> BIR -> MIR -> x64 COFF object
     if (std.mem.eql(u8, command, "mir")) {
         var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
         defer arena.deinit();
@@ -343,10 +306,21 @@ pub fn main() !void {
         };
         defer sema_result.deinit();
 
-        var bir_module = try bir_bplus_frontend.lowerProgram(arena_alloc, &program);
+        var type_engine = type_sys.TypeEngine.init(arena_alloc);
+        defer type_engine.deinit();
+
+        var verified = ver_pipeline.runFullVerifiedPipeline(arena_alloc, &program, &sema_result, &type_engine) catch |err| {
+            std.log.err("verified pipeline failed: {}", .{err});
+            std.process.exit(1);
+        };
+        defer {
+            verified.verified_machine.deinit();
+            verified.verified_mir.deinit();
+            verified.verified_bir.deinit();
+        }
 
         {
-            var safety_result = try safety.runSafetyChecks(arena_alloc, &program, &bir_module);
+            var safety_result = try safety.runSafetyChecks(arena_alloc, &program, verified.verified_bir.getModule());
             defer safety_result.deinit();
             if (safety_result.hasErrors()) {
                 try safety.reportSafetyErrors(std.io.getStdErr().writer(), &safety_result);
@@ -354,15 +328,9 @@ pub fn main() !void {
             }
         }
 
-        const mfuncs = try bir_cpu.lowerModuleToMir(arena_alloc, &bir_module);
+        const mfuncs = verified.verified_mir.getModule().functions.items;
+        const mach_mod = verified.verified_machine.getModule();
 
-        // Wrap in MIR module for Machine IR lowering
-        var mir_funcs_list = std.ArrayList(mir.MFunction).init(arena_alloc);
-        try mir_funcs_list.appendSlice(mfuncs);
-        var mir_mod = mir.MModule{ .functions = mir_funcs_list, .allocator = arena_alloc };
-        const mach_mod = try mir_lower.lowerModule(&mir_mod, arena_alloc);
-
-        // Dump Machine IR
         {
             const stdout = std.io.getStdOut().writer();
             for (mach_mod.functions.items) |mach_func| {
@@ -411,7 +379,7 @@ pub fn main() !void {
         try linker.link(allocator, .{
             .obj_path = input_path,
             .output_path = out_path,
-        .entry = "bplus_start",
+            .entry = "bplus_start",
             .subsystem = "console",
             .libs = &.{"kernel32.lib"},
             .extra_objs = &.{rt_obj_name},
@@ -443,11 +411,19 @@ pub fn main() !void {
         };
         defer sema_result_bpl.deinit();
 
-        var module = try bir_bplus_frontend.lowerProgram(arena_alloc, &program);
-        defer module.deinit();
+        var type_engine = type_sys.TypeEngine.init(arena_alloc);
+        defer type_engine.deinit();
+
+        var verified = ver_pipeline.runVerifiedPipeline(arena_alloc, &program, &sema_result_bpl, &type_engine) catch |err| {
+            std.log.err("verified pipeline failed: {}", .{err});
+            std.process.exit(1);
+        };
+        defer verified.verified_bir.deinit();
+
+        const module = verified.verified_bir.getModule();
 
         {
-            var safety_result = try safety.runSafetyChecks(arena_alloc, &program, &module);
+            var safety_result = try safety.runSafetyChecks(arena_alloc, &program, module);
             defer safety_result.deinit();
             if (safety_result.hasErrors()) {
                 try safety.reportSafetyErrors(std.io.getStdErr().writer(), &safety_result);
@@ -455,59 +431,7 @@ pub fn main() !void {
         }
 
         const stdout = std.io.getStdOut().writer();
-        try bir_lower_dump.dumpModule(&module, stdout);
-        return;
-    }
-
-    // Build mode: generate C++ UE5 plugin code from pipeline description
-    if (std.mem.eql(u8, command, "build")) {
-        var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-        defer arena.deinit();
-        const arena_alloc = arena.allocator();
-
-        const pipeline_gen = @import("compiler/backend/mir/pipeline_gen.zig");
-        const pipeline = try pipeline_gen.parsePipeline(arena_alloc, src);
-
-        // Output dir = -o <dir> or same dir as input file
-        const out_dir = if (output_path) |p| p else blk: {
-            const last_slash = std.mem.lastIndexOfScalar(u8, input_path, '\\') orelse
-                std.mem.lastIndexOfScalar(u8, input_path, '/') orelse 0;
-            break :blk input_path[0..last_slash];
-        };
-
-        const stdout = std.io.getStdOut().writer();
-        try stdout.writeAll("Pipeline '");
-        try stdout.writeAll(pipeline.name);
-        try stdout.writeAll("': generating C++ in '");
-        try stdout.writeAll(out_dir);
-        try stdout.writeAll("'...\n");
-
-        const shaders_h = try pipeline_gen.generateShadersHeader(arena_alloc, &pipeline);
-        const shaders_cpp = try pipeline_gen.generateShadersCpp(arena_alloc, &pipeline);
-        const runtime_h = try pipeline_gen.generateRuntimeHeader(arena_alloc, &pipeline);
-        const runtime_cpp = try pipeline_gen.generateRuntimeCpp(arena_alloc, &pipeline);
-        const viewext_h = try pipeline_gen.generateViewExtensionHeader(arena_alloc, &pipeline);
-        const viewext_cpp = try pipeline_gen.generateViewExtensionCpp(arena_alloc, &pipeline);
-
-        const file_infos = [_]struct { []const u8, []const u8 }{
-            .{ "TSSShaders.h", shaders_h },
-            .{ "TSSShaders.cpp", shaders_cpp },
-            .{ "TSSRuntime.h", runtime_h },
-            .{ "TSSRuntime.cpp", runtime_cpp },
-            .{ "TSSViewExtension.h", viewext_h },
-            .{ "TSSViewExtension.cpp", viewext_cpp },
-        };
-        for (file_infos) |pair| {
-            const full_path = try std.fs.path.join(arena_alloc, &.{ out_dir, pair.@"0" });
-            try std.fs.cwd().writeFile(.{ .sub_path = full_path, .data = pair.@"1" });
-            try stdout.writeAll("  wrote ");
-            try stdout.writeAll(full_path);
-            try stdout.writeAll("\n");
-        }
-
-        try stdout.writeAll("Done. Pipeline '");
-        try stdout.writeAll(pipeline.name);
-        try stdout.writeAll("' built: 6 files.\n");
+        try bir_lower_dump.dumpModule(module, stdout);
         return;
     }
 
@@ -515,7 +439,7 @@ pub fn main() !void {
     var program = try p.parse();
     defer program.deinit();
 
-    // в”Ђв”Ђ Semantic analysis pass в”Ђв”Ђ
+    // Semantic analysis pass
     const sema_result_main = sema_mod.analyze(allocator, program, src, input_path) catch |err| {
         std.log.err("semantic analysis failed: {}", .{err});
         std.process.exit(1);
@@ -592,7 +516,10 @@ pub fn main() !void {
             .entry = "bplus_start",
             .subsystem = "console",
             .mode = if (is_dll) .dll else .exe,
-            .target = switch (platform) { .windows => .windows, .linux => .linux },
+            .target = switch (platform) {
+                .windows => .windows,
+                .linux => .linux,
+            },
             .libs = if (platform == .windows) &.{"kernel32.lib"} else &.{},
             .extra_objs = &.{rt_obj_name},
         });
@@ -629,8 +556,7 @@ pub fn main() !void {
         }
         return;
     }
-
-    // Verified pipeline: HIR в†’ THIR в†’ BIR(SSA) в†’ MIR в†’ COFF в†’ link в†’ PE/DLL
+    // Verified pipeline: HIR -> THIR -> BIR(SSA) -> MIR -> COFF -> link -> PE/DLL
     var type_engine = type_sys.TypeEngine.init(allocator);
     defer type_engine.deinit();
 
@@ -683,7 +609,10 @@ pub fn main() !void {
         .entry = "bplus_start",
         .subsystem = "console",
         .mode = if (is_dll) .dll else .exe,
-        .target = switch (platform) { .windows => .windows, .linux => .linux },
+        .target = switch (platform) {
+            .windows => .windows,
+            .linux => .linux,
+        },
         .libs = if (platform == .windows) &.{"kernel32.lib"} else &.{},
         .extra_objs = &.{rt_obj_name},
     });
@@ -700,7 +629,7 @@ pub fn main() !void {
     std.fs.cwd().deleteFile(exp_path) catch {};
 
     if (is_run) {
-        var child = std.process.Child.init(&[_][]const u8{ out_path }, allocator);
+        var child = std.process.Child.init(&[_][]const u8{out_path}, allocator);
         child.stdin_behavior = .Inherit;
         child.stdout_behavior = .Inherit;
         child.stderr_behavior = .Inherit;
@@ -746,6 +675,16 @@ fn parseFormat(value: []const u8) ?OutputFormat {
     if (std.mem.eql(u8, value, "agent")) return .agent;
     if (std.mem.eql(u8, value, "json")) return .json;
     return null;
+}
+
+fn verifyLoweredBIR(module: *bir.Module) !void {
+    var result = bir_verify.verify(module, .{});
+    defer result.deinit();
+    if (!result.isValid()) {
+        const stderr = std.io.getStdErr().writer();
+        try result.printErrors(stderr, module);
+        return error.VerificationFailed;
+    }
 }
 
 fn parseMaxErrors(value: []const u8) ?usize {

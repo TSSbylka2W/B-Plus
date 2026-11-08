@@ -90,7 +90,10 @@ pub fn verifySSA(
                     // Allow function parameters (they have no defining instruction)
                     var is_param = false;
                     for (func.param_values) |pv| {
-                        if (pv == op_val) { is_param = true; break; }
+                        if (pv == op_val) {
+                            is_param = true;
+                            break;
+                        }
                     }
                     if (!is_param) {
                         try errs.push(.{
@@ -270,7 +273,10 @@ pub fn verifyPhis(
                     // Allow function parameters
                     var is_param = false;
                     for (func.param_values) |pv| {
-                        if (pv == inc.value) { is_param = true; break; }
+                        if (pv == inc.value) {
+                            is_param = true;
+                            break;
+                        }
                     }
                     if (!is_param) {
                         try errs.push(.{
