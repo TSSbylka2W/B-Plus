@@ -1,0 +1,8 @@
+idle
+leaving idle
+switching
+active
+bump
+leaving active
+deactivating
+idle

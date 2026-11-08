@@ -22,6 +22,8 @@ pub fn lowerStateItem(self: *HirLowering, state: ast.StateDefNode) LowerError!It
             .event = null,
             .target = .INVALID,
             .guard = null,
+            .guard_body = null,
+            .body = null,
             .priority = if (t.hot_weight) |hw| @intFromFloat(hw) else 0,
             .attrs = &.{},
         }) catch return error.OutOfMemory;

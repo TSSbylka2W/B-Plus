@@ -114,6 +114,8 @@ pub const HirItem = struct {
             event: ?SymbolId,
             target: DefId,
             guard: ?ExprId,
+            guard_body: ?BodyId,
+            body: ?BodyId,
             priority: u32,
             attrs: []const HirAttr,
         };
@@ -183,7 +185,9 @@ pub const HirItem = struct {
         };
 
         pub const Visibility = enum {
-            public, private, package,
+            public,
+            private,
+            package,
         };
     };
 };

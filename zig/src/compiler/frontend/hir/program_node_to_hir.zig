@@ -181,16 +181,16 @@ pub const ProgramNodeToHir = struct {
             });
         }
 
-                var bb = BodyBuilder{
-                    .allocator = self.allocator,
-                    .hir = self.hir,
-                    .bridge = self,
-                    .def_scope = std.StringHashMap(DefId).init(self.allocator),
-                    .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
-                    .in_loop = false,
-                    .stmt_depth = 0,
-                    .local_count = 0,
-                };
+        var bb = BodyBuilder{
+            .allocator = self.allocator,
+            .hir = self.hir,
+            .bridge = self,
+            .def_scope = std.StringHashMap(DefId).init(self.allocator),
+            .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
+            .in_loop = false,
+            .stmt_depth = 0,
+            .local_count = 0,
+        };
         defer bb.def_scope.deinit();
         defer bb.func_return_types.deinit();
 
@@ -223,6 +223,26 @@ pub const ProgramNodeToHir = struct {
         try self.lowerFunction(entry);
     }
 
+    fn lowerRawBody(self: *ProgramNodeToHir, def_id: DefId, body_str: []const u8) ConvertError!?BodyId {
+        if (std.mem.trim(u8, body_str, " \t\r\n").len == 0) return null;
+        var bb = BodyBuilder{
+            .allocator = self.allocator,
+            .hir = self.hir,
+            .bridge = self,
+            .def_scope = std.StringHashMap(DefId).init(self.allocator),
+            .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
+            .in_loop = false,
+            .stmt_depth = 0,
+            .local_count = 0,
+        };
+        defer bb.def_scope.deinit();
+        defer bb.func_return_types.deinit();
+        const lines = [_][]const u8{body_str};
+        const expr = try self.lowerBodyStr(&bb, &lines);
+        const body = HirBody{ .owner = OwnerId.new(def_id.index), .entry = expr, .local_count = @intCast(bb.local_count) };
+        return self.hir.addBody(body);
+    }
+
     fn lowerState(self: *ProgramNodeToHir, state: *const ast.StateDefNode) ConvertError!void {
         const def_id = try self.getOrCreateDef(state.name);
         const sym_id = self.allocSym();
@@ -239,61 +259,52 @@ pub const ProgramNodeToHir = struct {
         var transitions = std.ArrayList(HirItemKind.Transition).init(self.hir.allocator());
         for (state.transitions.items) |*t| {
             const t_def = try self.getOrCreateDef(t.target);
+
+            var guard_expr: ?ExprId = null;
+            var guard_body: ?BodyId = null;
+            if (t.guard) |guard_text| {
+                if (std.mem.trim(u8, guard_text, " \t\r\n").len > 0) {
+                    var gb = BodyBuilder{
+                        .allocator = self.allocator,
+                        .hir = self.hir,
+                        .bridge = self,
+                        .def_scope = std.StringHashMap(DefId).init(self.allocator),
+                        .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
+                        .in_loop = false,
+                        .stmt_depth = 0,
+                        .local_count = 0,
+                    };
+                    defer gb.def_scope.deinit();
+                    defer gb.func_return_types.deinit();
+                    guard_expr = try self.lowerExprStr(&gb, guard_text);
+
+                    const ret_text = try std.fmt.allocPrint(self.allocator, "return {s}", .{guard_text});
+                    defer self.allocator.free(ret_text);
+                    guard_body = try self.lowerRawBody(def_id, ret_text);
+                }
+            }
+
+            var transition_body: ?BodyId = null;
+            if (t.body) |body_str| {
+                transition_body = try self.lowerRawBody(def_id, body_str);
+            }
+
             try transitions.append(.{
                 .event = if (t.event_name) |_| blk: {
                     const e_sym = self.allocSym();
                     break :blk e_sym;
                 } else null,
                 .target = t_def,
-                .guard = null,
+                .guard = guard_expr,
+                .guard_body = guard_body,
+                .body = transition_body,
                 .priority = if (t.hot_weight) |hw| @intFromFloat(hw) else 0,
                 .attrs = &.{},
             });
         }
 
-        var entry_body: ?BodyId = null;
-        if (state.enter_body) |body_str| {
-            if (std.mem.trim(u8, body_str, " \t\r\n").len > 0) {
-                var bb = BodyBuilder{
-                    .allocator = self.allocator,
-                    .hir = self.hir,
-                    .bridge = self,
-                    .def_scope = std.StringHashMap(DefId).init(self.allocator),
-                    .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
-                    .in_loop = false,
-                    .stmt_depth = 0,
-                    .local_count = 0,
-                };
-                defer bb.def_scope.deinit();
-                defer bb.func_return_types.deinit();
-                const lines = [_][]const u8{body_str};
-                const entry_expr = try self.lowerBodyStr(&bb, &lines);
-                const body = HirBody{ .owner = OwnerId.new(def_id.index), .entry = entry_expr, .local_count = @intCast(bb.local_count) };
-                entry_body = self.hir.addBody(body);
-            }
-        }
-
-        var exit_body: ?BodyId = null;
-        if (state.exit_body) |body_str| {
-            if (std.mem.trim(u8, body_str, " \t\r\n").len > 0) {
-                var bb = BodyBuilder{
-                    .allocator = self.allocator,
-                    .hir = self.hir,
-                    .bridge = self,
-                    .def_scope = std.StringHashMap(DefId).init(self.allocator),
-                    .func_return_types = std.StringHashMap(TypeId).init(self.allocator),
-                    .in_loop = false,
-                    .stmt_depth = 0,
-                    .local_count = 0,
-                };
-                defer bb.def_scope.deinit();
-                defer bb.func_return_types.deinit();
-                const lines = [_][]const u8{body_str};
-                const exit_expr = try self.lowerBodyStr(&bb, &lines);
-                const body = HirBody{ .owner = OwnerId.new(def_id.index), .entry = exit_expr, .local_count = @intCast(bb.local_count) };
-                exit_body = self.hir.addBody(body);
-            }
-        }
+        const entry_body = if (state.enter_body) |body_str| try self.lowerRawBody(def_id, body_str) else null;
+        const exit_body = if (state.exit_body) |body_str| try self.lowerRawBody(def_id, body_str) else null;
 
         const item = HirItem{
             .span = .{ .file_id = 0, .start = 0, .end = 0 },
@@ -551,7 +562,7 @@ pub const ProgramNodeToHir = struct {
         const rest = std.mem.trim(u8, line[2..], " \t\r\n");
         const cb = findBraceBlock(rest) orelse return;
         if (cb.body_end >= rest.len) return;
-        const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+        const cond_str = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
         const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
         const cond = try self.lowerExprStr(bb, cond_str);
@@ -594,7 +605,7 @@ pub const ProgramNodeToHir = struct {
     fn lowerWhileStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
         const rest = std.mem.trim(u8, line[5..], " \t\r\n");
         const cb = findBraceBlock(rest) orelse return;
-        const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+        const cond_str = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
         const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
         const cond = try self.lowerExprStr(bb, cond_str);
@@ -620,7 +631,7 @@ pub const ProgramNodeToHir = struct {
     fn lowerForStmt(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
         const rest = std.mem.trim(u8, line[3..], " \t\r\n");
         const cb = findBraceBlock(rest) orelse return;
-        const header = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+        const header = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
         const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
         var parts = std.mem.splitScalar(u8, header, ';');
@@ -803,11 +814,12 @@ pub const ProgramNodeToHir = struct {
 
         const ops = [_]struct { []const u8, BinOp }{
             .{ "||", .or_ }, .{ "&&", .and_ },
-            .{ "==", .eq }, .{ "!=", .ne },
-            .{ "<=", .le }, .{ ">=", .ge },
-            .{ "<", .lt },  .{ ">", .gt },
-            .{ "+", .add }, .{ "-", .sub }, .{ "*", .mul },
-            .{ "/", .div }, .{ "%", .mod },
+            .{ "==", .eq },  .{ "!=", .ne },
+            .{ "<=", .le },  .{ ">=", .ge },
+            .{ "<", .lt },   .{ ">", .gt },
+            .{ "+", .add },  .{ "-", .sub },
+            .{ "*", .mul },  .{ "/", .div },
+            .{ "%", .mod },
         };
         for (ops) |pair| {
             if (findBinOp(t, pair[0])) |parts| {

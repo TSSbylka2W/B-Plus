@@ -180,8 +180,8 @@ pub fn encodeFunction(
                 else => null,
             };
             if (fixup_info) |fi| {
-                fixup_positions.appendAssumeCapacity(fi.offset);
-                fixup_kinds.appendAssumeCapacity(fi.kind);
+                try fixup_positions.append(mfunc.allocator, fi.offset);
+                try fixup_kinds.append(mfunc.allocator, fi.kind);
             }
             if (inst.op == .LEA_R64_MEM and inst.operands.len >= 2) {
                 const mem_op = inst.operands[1];
