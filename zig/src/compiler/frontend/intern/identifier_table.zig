@@ -54,13 +54,12 @@ pub const IdentifierInterner = struct {
 
     fn setupBuiltins(self: *IdentifierInterner) void {
         const builtins = [_][]const u8{
-            "void", "bool", "i8", "i16", "i32", "i64",
-            "u8", "u16", "u32", "u64", "f32", "f64",
-            "string", "true", "false", "null",
-            "fn", "return", "if", "else", "while", "for",
-            "struct", "enum", "import", "export",
-            "let", "var", "const",
-            "self", "this",
+            "void",   "bool",   "i8",    "i16",  "i32",    "i64",
+            "u8",     "u16",    "u32",   "u64",  "f32",    "f64",
+            "string", "true",   "false", "null", "fn",     "return",
+            "if",     "else",   "while", "for",  "struct", "enum",
+            "import", "export", "let",   "var",  "const",  "self",
+            "this",
         };
         for (builtins) |b| {
             _ = self.intern(b);

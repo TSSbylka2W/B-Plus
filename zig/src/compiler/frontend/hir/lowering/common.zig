@@ -43,29 +43,46 @@ pub fn lowerPatternSlice(self: *HirLowering, ast_ids: []const PatId) LowerError!
 pub fn lowerBinOp(self: *HirLowering, op: ast_node.BinOp) BinOp {
     _ = self;
     return switch (op) {
-        .add => .add, .sub => .sub, .mul => .mul, .div => .div, .mod => .mod,
-        .eq => .eq, .ne => .ne, .lt => .lt, .gt => .gt, .le => .le, .ge => .ge,
-        .and_ => .and_, .or_ => .or_,
-        .bitwise_and => .bitwise_and, .bitwise_or => .bitwise_or, .bitwise_xor => .bitwise_xor,
-        .shl => .shl, .shr => .shr,
-        .pow, .assign, .assign_add, .assign_sub, .assign_mul, .assign_div,
-        .assign_mod, .assign_and, .assign_or, .assign_xor, .assign_shl,
-        .assign_shr, .range, .range_inclusive => .add,
+        .add => .add,
+        .sub => .sub,
+        .mul => .mul,
+        .div => .div,
+        .mod => .mod,
+        .eq => .eq,
+        .ne => .ne,
+        .lt => .lt,
+        .gt => .gt,
+        .le => .le,
+        .ge => .ge,
+        .and_ => .and_,
+        .or_ => .or_,
+        .bitwise_and => .bitwise_and,
+        .bitwise_or => .bitwise_or,
+        .bitwise_xor => .bitwise_xor,
+        .shl => .shl,
+        .shr => .shr,
+        .pow, .assign, .assign_add, .assign_sub, .assign_mul, .assign_div, .assign_mod, .assign_and, .assign_or, .assign_xor, .assign_shl, .assign_shr, .range, .range_inclusive => .add,
     };
 }
 
 pub fn lowerUnaryOp(self: *HirLowering, op: ast_node.UnaryOp) UnaryOp {
     _ = self;
     return switch (op) {
-        .negate => .negate, .not => .not, .bitwise_not => .bitwise_not,
-        .deref => .dereference, .address => .address_of, .ref => .borrow,
+        .negate => .negate,
+        .not => .not,
+        .bitwise_not => .bitwise_not,
+        .deref => .dereference,
+        .address => .address_of,
+        .ref => .borrow,
     };
 }
 
 pub fn lowerVisibility(self: *HirLowering, vis: ast_node.Visibility) @import("lower.zig").HirVisibility {
     _ = self;
     return switch (vis) {
-        .public => .public, .private => .private, .package => .package,
+        .public => .public,
+        .private => .private,
+        .package => .package,
     };
 }
 

@@ -1384,4 +1384,3 @@ test "program architecture: all three sections populated" {
     try std.testing.expectEqualStrings("Idle", program.plan.states.items[0].name);
     try std.testing.expectEqualStrings("Render", program.metal.kernels.items[0].name);
 }
-
