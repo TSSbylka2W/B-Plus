@@ -1,4 +1,4 @@
-﻿const std = @import("std");
+const std = @import("std");
 const Allocator = std.mem.Allocator;
 const ast = @import("../../frontend/ast.zig");
 const bir = @import("bir.zig");
@@ -70,9 +70,6 @@ pub fn lowerProgram(allocator: Allocator, program: *const ast.ProgramNode) !bir.
     errdefer module.deinit();
     try ensureTypes(&module);
 
-    // Pre-pass: register every function's return type so that forward and
-    // recursive calls resolve to the right result type. Without this, calls
-    // default to `void` and their results never get a MIR vreg.
     var returns = std.StringHashMap(TypeId).init(allocator);
     defer returns.deinit();
     for (program.metal.func_defs.items) |func| {
@@ -103,32 +100,39 @@ const VarInfo = struct {
     is_param: bool = false,
 };
 
-/// Infer function return type from its body's return statements.
-/// Pre-scans body lines for `return expr` and uses simple literal inference.
-/// Falls back to t_i64 (B+ default) if no return found or can't infer.
 fn inferReturnType(module: *bir.Module, func: ast.EntryDecl) TypeId {
     _ = module;
     for (func.body_lines.items) |line| {
         const trimmed = std.mem.trim(u8, line, " \t\r\n");
         if (!std.mem.startsWith(u8, trimmed, "return")) continue;
         const rest = std.mem.trim(u8, trimmed["return".len..], " \t\r\n");
-        if (rest.len == 0) continue; // bare `return` → void, keep scanning
-        // String literal
+        if (rest.len == 0) continue;
+
         if (rest[0] == '"') return t_ptr;
-        // Boolean literals
+
         if (std.mem.eql(u8, rest, "true") or std.mem.eql(u8, rest, "false")) return t_i1;
-        // Numeric literal
+
         var is_num = true;
         var has_dot = false;
         for (rest, 0..) |ch, i| {
             if (i == 0 and (ch == '-' or ch == '+')) continue;
-            if (ch == '.') { if (has_dot) { is_num = false; break; } has_dot = true; continue; }
-            if (ch < '0' or ch > '9') { is_num = false; break; }
+            if (ch == '.') {
+                if (has_dot) {
+                    is_num = false;
+                    break;
+                }
+                has_dot = true;
+                continue;
+            }
+            if (ch < '0' or ch > '9') {
+                is_num = false;
+                break;
+            }
         }
         if (is_num and rest.len > 0) {
             return if (has_dot) t_f64 else t_i64;
         }
-        // For variables/expressions/function calls, default to i64
+
         return t_i64;
     }
     return t_void;
@@ -141,7 +145,7 @@ fn lowerFunction(
     returns: *const std.StringHashMap(TypeId),
 ) !void {
     try ensureTypes(module);
-    // B+ design: return type is optional. Infer from return expressions if not declared.
+
     const ret_type = if (func.return_type) |rt| try mapType(module, rt) else inferReturnType(module, func);
     const func_id = try module.addFunction(func.name, ret_type, .internal);
 
@@ -299,15 +303,24 @@ fn lowerStateEntry(
 
     for (state.variables.items) |v| {
         const resolved_type = v.type_name orelse blk: {
-            // Auto-infer from default value (B+ rules: int → i64, float → f64)
             if (v.default_value) |dv| {
                 if (dv.len > 0) {
                     var is_num = true;
                     var has_dot = false;
                     for (dv, 0..) |ch, i| {
                         if (i == 0 and (ch == '-' or ch == '+')) continue;
-                        if (ch == '.') { if (has_dot) { is_num = false; break; } has_dot = true; continue; }
-                        if (ch < '0' or ch > '9') { is_num = false; break; }
+                        if (ch == '.') {
+                            if (has_dot) {
+                                is_num = false;
+                                break;
+                            }
+                            has_dot = true;
+                            continue;
+                        }
+                        if (ch < '0' or ch > '9') {
+                            is_num = false;
+                            break;
+                        }
                     }
                     if (is_num) break :blk if (has_dot) "f64" else "i64";
                     if (dv[0] == '"') break :blk "string";
@@ -472,8 +485,6 @@ const Builder = struct {
     }
 };
 
-/// Resolve the correct BIR Op for a binary operation based on operand types.
-/// Returns the BIR op or error if the operation is not valid for the given types.
 fn resolveBinOp(op_str: []const u8, ty: TypeId) !Op {
     const is_float = (ty == t_f32 or ty == t_f64);
     const is_int = (ty == t_i64 or ty == t_i32 or ty == t_i16 or ty == t_i8 or
@@ -672,7 +683,6 @@ fn lowerStmt(b: *Builder, line: []const u8) anyerror!void {
         const lhs = std.mem.trim(u8, line[0..eq_idx], " \t\r\n");
         const rhs = std.mem.trim(u8, line[eq_idx + 1 ..], " \t\r\n");
         if (lhs.len > 0 and rhs.len > 0) {
-            // Check if this is a type annotation: name:type = value
             if (std.mem.indexOfScalar(u8, lhs, ':')) |colon_idx| {
                 const var_name = std.mem.trim(u8, lhs[0..colon_idx], " \t\r\n");
                 const type_name = std.mem.trim(u8, lhs[colon_idx + 1 ..], " \t\r\n");
@@ -694,7 +704,7 @@ fn lowerStmt(b: *Builder, line: []const u8) anyerror!void {
                     return;
                 }
             }
-            // Auto-infer: if variable doesn't exist, create it with inferred type
+
             if (b.getVar(lhs) == null) {
                 const val = try lowerExpr(b, rhs);
                 const inferred_type = try inferExprType(b, rhs);
@@ -829,12 +839,12 @@ fn lowerExpr(b: *Builder, expr: []const u8) anyerror!ValueId {
             const r = try lowerExpr(b, parts.right);
             const lty = try inferExprType(b, parts.left);
             const rty = try inferExprType(b, parts.right);
-            // Both operands must have the same type
+
             if (lty != rty) {
                 std.log.err("type mismatch: binary operand types must match (got different types)", .{});
                 return BIRError.TypeError;
             }
-            // Resolve correct BIR op for the type
+
             const bir_op = try resolveBinOp(op_str, lty);
             return b.emitOp(bir_op, lty, &.{ l, r }, .{ .none = {} });
         }
@@ -897,7 +907,7 @@ fn lowerCallExpr(b: *Builder, name: []const u8, args_str: []const u8) anyerror!V
 fn lowerIf(b: *Builder, line: []const u8) anyerror!void {
     const rest = std.mem.trim(u8, line[3..], " \t\r\n");
     const cb = findBraceBlock(rest) orelse return;
-    const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+    const cond_str = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
     const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
     const cond_val = try lowerExpr(b, cond_str);
@@ -908,12 +918,10 @@ fn lowerIf(b: *Builder, line: []const u8) anyerror!void {
 
     try b.emitCondBr(cond_val, then_id, else_id);
 
-    // Lower then body
     b.blk = then_id;
     try lowerBodyStr(b, body_str, ';');
     const then_term = b.terminated();
 
-    // Lower else body
     b.blk = else_id;
     const after_body = std.mem.trim(u8, rest[cb.body_end + 1 ..], " \t\r\n");
     if (after_body.len > 0 and std.mem.startsWith(u8, after_body, "else")) {
@@ -931,22 +939,17 @@ fn lowerIf(b: *Builder, line: []const u8) anyerror!void {
     const else_term = b.terminated();
 
     if (then_term and else_term) {
-        // Both branches terminate — no merge needed, no continuation
-        // Point b.blk to a terminated block so no more code is emitted
         b.blk = else_id;
     } else if (then_term and !else_term) {
-        // Only then terminates — else needs to jump to merge
         const merge_id = try b.newBlock("if_merge");
         try b.emitBr(merge_id);
         b.blk = merge_id;
     } else if (!then_term and else_term) {
-        // Only else terminates — then needs to jump to merge
         const merge_id = try b.newBlock("if_merge");
         b.blk = then_id;
         try b.emitBr(merge_id);
         b.blk = merge_id;
     } else {
-        // Neither terminates — both jump to merge
         const merge_id = try b.newBlock("if_merge");
         b.blk = then_id;
         try b.emitBr(merge_id);
@@ -959,7 +962,7 @@ fn lowerIf(b: *Builder, line: []const u8) anyerror!void {
 fn lowerWhile(b: *Builder, line: []const u8) anyerror!void {
     const rest = std.mem.trim(u8, line[6..], " \t\r\n");
     const cb = findBraceBlock(rest) orelse return;
-    const cond_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+    const cond_str = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
     const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
     const header_id = try b.newBlock("while_header");
@@ -973,7 +976,6 @@ fn lowerWhile(b: *Builder, line: []const u8) anyerror!void {
     if (cond_val == NO_VALUE) return;
     try b.emitCondBr(cond_val, body_id, exit_id);
 
-    //пушим контекст цикла чтобы break/continue знали куда прыгать
     try b.loop_stack.append(.{ .header_id = header_id, .exit_id = exit_id });
     defer _ = b.loop_stack.pop();
 
@@ -985,13 +987,11 @@ fn lowerWhile(b: *Builder, line: []const u8) anyerror!void {
 }
 
 fn lowerFor(b: *Builder, line: []const u8) anyerror!void {
-    //for i = 0; i < n; i = i + 1 { body }
     const rest = std.mem.trim(u8, line[4..], " \t\r\n");
     const cb = findBraceBlock(rest) orelse return;
-    const header_str = std.mem.trim(u8, rest[0..cb.body_start - 1], " \t\r\n");
+    const header_str = std.mem.trim(u8, rest[0 .. cb.body_start - 1], " \t\r\n");
     const body_str = std.mem.trim(u8, rest[cb.body_start..cb.body_end], " \t\r\n");
 
-    //разбиваем по точке с запятой: init; cond; update
     var parts: [3][]const u8 = .{ "", "", "" };
     var part_idx: usize = 0;
     var depth: i32 = 0;
@@ -1014,7 +1014,6 @@ fn lowerFor(b: *Builder, line: []const u8) anyerror!void {
     const cond_str = parts[1];
     const update_str = parts[2];
 
-    //init
     if (init_str.len > 0) try lowerStmt(b, init_str);
 
     const header_id = try b.newBlock("for_header");
@@ -1024,7 +1023,6 @@ fn lowerFor(b: *Builder, line: []const u8) anyerror!void {
 
     try b.emitBr(header_id);
 
-    //условие
     b.blk = header_id;
     if (cond_str.len > 0) {
         const cond_val = try lowerExpr(b, cond_str);
@@ -1034,7 +1032,6 @@ fn lowerFor(b: *Builder, line: []const u8) anyerror!void {
         try b.emitBr(body_id);
     }
 
-    //тело цикла
     try b.loop_stack.append(.{ .header_id = update_id, .exit_id = exit_id });
     defer _ = b.loop_stack.pop();
 
@@ -1042,7 +1039,6 @@ fn lowerFor(b: *Builder, line: []const u8) anyerror!void {
     try lowerBodyStr(b, body_str, ';');
     if (!b.terminated()) try b.emitBr(update_id);
 
-    //update
     b.blk = update_id;
     if (update_str.len > 0) try lowerStmt(b, update_str);
     if (!b.terminated()) try b.emitBr(header_id);
@@ -1100,11 +1096,14 @@ fn lowerBodyStr(b: *Builder, body: []const u8, sep: u8) anyerror!void {
                 var stmt = std.mem.trim(u8, body[start..pos], " \t\r\n");
                 pos += 1;
                 start = pos;
-                //для for/while/if
+
                 const is_ctrl = stmt.len > 2 and (std.mem.startsWith(u8, stmt, "for ") or std.mem.startsWith(u8, stmt, "for(") or std.mem.startsWith(u8, stmt, "while ") or std.mem.startsWith(u8, stmt, "while(") or std.mem.startsWith(u8, stmt, "if ") or std.mem.startsWith(u8, stmt, "if("));
                 if (is_ctrl) {
                     var brace_depth: i32 = 0;
-                    for (stmt) |ch| { if (ch == '{') brace_depth += 1; if (ch == '}') brace_depth -= 1; }
+                    for (stmt) |ch| {
+                        if (ch == '{') brace_depth += 1;
+                        if (ch == '}') brace_depth -= 1;
+                    }
                     var found_open = std.mem.indexOfScalar(u8, stmt, '{') != null;
                     while (pos < body.len) {
                         if (found_open and brace_depth <= 0) break;
@@ -1114,9 +1113,18 @@ fn lowerBodyStr(b: *Builder, body: []const u8, sep: u8) anyerror!void {
                         while (pos < body.len) {
                             const c2 = body[pos];
                             if (c2 == '"') in_str = !in_str;
-                            if (in_str) { pos += 1; continue; }
-                            if (c2 == '(' or c2 == '{') { depth += 1; brace_depth += 1; }
-                            if (c2 == ')' or c2 == '}') { depth -= 1; brace_depth -= 1; }
+                            if (in_str) {
+                                pos += 1;
+                                continue;
+                            }
+                            if (c2 == '(' or c2 == '{') {
+                                depth += 1;
+                                brace_depth += 1;
+                            }
+                            if (c2 == ')' or c2 == '}') {
+                                depth -= 1;
+                                brace_depth -= 1;
+                            }
                             if (c2 == sep and depth == 0) break;
                             pos += 1;
                         }
@@ -1124,7 +1132,9 @@ fn lowerBodyStr(b: *Builder, body: []const u8, sep: u8) anyerror!void {
                         if (part.len > 0) stmt = std.mem.concat(b.alloc, u8, &.{ stmt, ";", part }) catch stmt;
                         if (!found_open) found_open = std.mem.indexOfScalar(u8, stmt, '{') != null;
                         if (found_open and brace_depth <= 0) break;
-                        if (pos < body.len and body[pos] == sep) { pos += 1; }
+                        if (pos < body.len and body[pos] == sep) {
+                            pos += 1;
+                        }
                     }
                 }
                 if (stmt.len > 0) try lowerStmt(b, stmt);
