@@ -162,7 +162,8 @@ pub const InitChecker = struct {
                         for (slot_ids, 0..) |sid, i| {
                             if (ptr_val == sid) {
                                 if (!entry_state.initialized[i]) {
-                                    const msg = try std.fmt.allocPrint(self.allocator,
+                                    const msg = try std.fmt.allocPrint(
+                                        self.allocator,
                                         "variable '{s}' is used before initialization",
                                         .{slot_names.items[i]},
                                     );

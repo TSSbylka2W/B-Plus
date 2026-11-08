@@ -1,0 +1,6 @@
+pub const major: u32 = 0;
+pub const minor: u32 = 1;
+pub const patch: u32 = 0;
+
+pub const string = "0.1.0";
+pub const name = "bpc";
