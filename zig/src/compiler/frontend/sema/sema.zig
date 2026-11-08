@@ -307,6 +307,21 @@ fn defineVarsFromStatement(
     file_path: []const u8,
     src: []const u8,
 ) !void {
+    // for name in a..b { body } — define the iterator variable
+    if (std.mem.startsWith(u8, s, "for ") or std.mem.startsWith(u8, s, "for(")) {
+        const rest = if (s[3] == ' ') s[4..] else s[4..];
+        const header = if (std.mem.indexOfScalar(u8, rest, '{')) |brace| rest[0..brace] else rest;
+        const header_trim = std.mem.trim(u8, header, " \t\r\n");
+        if (std.mem.indexOf(u8, header_trim, " in ")) |in_pos| {
+            const var_name = std.mem.trim(u8, header_trim[0..in_pos], " \t\r\n");
+            if (var_name.len > 0) {
+                const type_name = try allocator.dupe(u8, "i64");
+                try symtab.define(var_name, .variable, ast.TypeId.fromName("i64"), type_name);
+            }
+            return;
+        }
+    }
+
     // for init; cond; update { body } — define init variable
     if (std.mem.startsWith(u8, s, "for ") or std.mem.startsWith(u8, s, "for(")) {
         const rest = if (s[3] == ' ') s[4..] else s[4..];

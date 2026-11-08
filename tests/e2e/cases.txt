@@ -7,3 +7,4 @@ lock|examples/plan/lock.b+|tests/e2e/expected/lock.txt
 counter|examples/plan/counter.b+|tests/e2e/expected/counter.txt
 guard|examples/plan/guard.b+|tests/e2e/expected/guard.txt
 body|examples/plan/body.b+|tests/e2e/expected/body.txt
+basics|examples/basics.b+|tests/e2e/expected/basics.txt
