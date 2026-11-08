@@ -44,13 +44,19 @@ const Lexer = struct {
         if (self.char == '/' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '/') {
             while (self.char != '\n' and self.char != 0) self.advance();
             self.tok_start = self.pos;
-            if (self.char == '\n') { self.advance(); return self.token(.newline); }
+            if (self.char == '\n') {
+                self.advance();
+                return self.token(.newline);
+            }
             return self.token(.eof);
         }
         if (self.char == '-' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '-') {
             while (self.char != '\n' and self.char != 0) self.advance();
             self.tok_start = self.pos;
-            if (self.char == '\n') { self.advance(); return self.token(.newline); }
+            if (self.char == '\n') {
+                self.advance();
+                return self.token(.newline);
+            }
             return self.token(.eof);
         }
 
@@ -70,12 +76,17 @@ const Lexer = struct {
             if (self.char == '-') self.advance();
             while (isDigit(self.char)) self.advance();
             var is_float = false;
-            if (self.char == '.') { is_float = true; self.advance(); while (isDigit(self.char)) self.advance(); }
+            if (self.char == '.') {
+                is_float = true;
+                self.advance();
+                while (isDigit(self.char)) self.advance();
+            }
             return self.token(if (is_float) .float_literal else .int_literal);
         }
 
         if (self.char == '0' and self.pos + 1 < self.src.len and (self.src[self.pos + 1] == 'x' or self.src[self.pos + 1] == 'X')) {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             while (isHexDigit(self.char)) self.advance();
             return self.token(.int_literal);
         }
@@ -99,44 +110,61 @@ const Lexer = struct {
         }
 
         if (self.char == '-' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '>') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.arrow);
         }
         if (self.char == '+' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.plus_eq);
         }
         if (self.char == '-' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.minus_eq);
         }
         if (self.char == '=' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.eq_eq);
         }
         if (self.char == '!' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.bang_eq);
         }
         if (self.char == '<' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.less_eq);
         }
         if (self.char == '>' and self.pos + 1 < self.src.len and self.src[self.pos + 1] == '=') {
-            self.advance(); self.advance();
+            self.advance();
+            self.advance();
             return self.token(.greater_eq);
         }
 
-        const c = self.char; self.advance();
+        const c = self.char;
+        self.advance();
         return switch (c) {
-            '{' => self.token(.lbrace), '}' => self.token(.rbrace),
-            '(' => self.token(.lparen), ')' => self.token(.rparen),
-            '[' => self.token(.lbracket), ']' => self.token(.rbracket),
-            ':' => self.token(.colon), ';' => self.token(.semicolon),
-            ',' => self.token(.comma), '.' => self.token(.dot),
-            '+' => self.token(.plus), '-' => self.token(.minus),
-            '*' => self.token(.star), '/' => self.token(.slash),
-            '=' => self.token(.eq), '<' => self.token(.less), '>' => self.token(.greater),
+            '{' => self.token(.lbrace),
+            '}' => self.token(.rbrace),
+            '(' => self.token(.lparen),
+            ')' => self.token(.rparen),
+            '[' => self.token(.lbracket),
+            ']' => self.token(.rbracket),
+            ':' => self.token(.colon),
+            ';' => self.token(.semicolon),
+            ',' => self.token(.comma),
+            '.' => self.token(.dot),
+            '+' => self.token(.plus),
+            '-' => self.token(.minus),
+            '*' => self.token(.star),
+            '/' => self.token(.slash),
+            '=' => self.token(.eq),
+            '<' => self.token(.less),
+            '>' => self.token(.greater),
             '#' => self.token(.hash),
             else => self.token(.error_token),
         };
@@ -146,10 +174,18 @@ const Lexer = struct {
         return .{ .kind = kind, .start = self.tok_start, .end = self.pos };
     }
 
-    fn isIdentStart(c: u8) bool { return std.ascii.isAlphabetic(c) or c == '_' or c >= 0x80; }
-    fn isIdentChar(c: u8) bool { return std.ascii.isAlphanumeric(c) or c == '_' or c == '?' or c == '<' or c == '>' or c >= 0x80; }
-    fn isDigit(c: u8) bool { return std.ascii.isDigit(c); }
-    fn isHexDigit(c: u8) bool { return std.ascii.isDigit(c) or (c >= 'a' and c <= 'f') or (c >= 'A' and c <= 'F'); }
+    fn isIdentStart(c: u8) bool {
+        return std.ascii.isAlphabetic(c) or c == '_' or c >= 0x80;
+    }
+    fn isIdentChar(c: u8) bool {
+        return std.ascii.isAlphanumeric(c) or c == '_' or c == '?' or c == '<' or c == '>' or c >= 0x80;
+    }
+    fn isDigit(c: u8) bool {
+        return std.ascii.isDigit(c);
+    }
+    fn isHexDigit(c: u8) bool {
+        return std.ascii.isDigit(c) or (c >= 'a' and c <= 'f') or (c >= 'A' and c <= 'F');
+    }
 };
 
 pub const Parser = struct {
@@ -180,7 +216,9 @@ pub const Parser = struct {
         p.cur_tok = p.lexer.next();
     }
 
-    fn peek(p: *Parser, kind: TokenKind) bool { return p.cur_tok.kind == kind; }
+    fn peek(p: *Parser, kind: TokenKind) bool {
+        return p.cur_tok.kind == kind;
+    }
     fn expect(p: *Parser, kind: TokenKind) !void {
         if (p.cur_tok.kind != kind) {
             const found = p.src[p.cur_tok.start..p.cur_tok.end];
@@ -262,7 +300,10 @@ pub const Parser = struct {
                 if (p.peek(.newline)) p.advance();
             } else if (p.peek(.kw_state)) {
                 const s = try p.parseStateDef();
-                errdefer { s.variables.deinit(); s.transitions.deinit(); }
+                errdefer {
+                    s.variables.deinit();
+                    s.transitions.deinit();
+                }
                 try program.plan.states.append(s);
             } else if (p.peek(.kw_export)) {
                 p.advance();
@@ -287,7 +328,10 @@ pub const Parser = struct {
                     try p.skipGpuKernelBlock();
                 } else {
                     const k = try p.parseKernel();
-                    errdefer { k.params.deinit(); k.annotations.deinit(); }
+                    errdefer {
+                        k.params.deinit();
+                        k.annotations.deinit();
+                    }
                     try program.metal.kernels.append(k);
                 }
             } else if (p.peek(.kw_struct)) {
@@ -305,7 +349,10 @@ pub const Parser = struct {
             } else if (p.peek(.kw_parallel)) {
                 const pb = try p.parseParallel();
                 errdefer {
-                    for (pb.states.items) |*s| { s.variables.deinit(); s.transitions.deinit(); }
+                    for (pb.states.items) |*s| {
+                        s.variables.deinit();
+                        s.transitions.deinit();
+                    }
                     pb.states.deinit();
                 }
                 try program.plan.parallel_blocks.append(pb);
@@ -326,15 +373,21 @@ pub const Parser = struct {
                 var params = std.ArrayList(ast.KernelParam).init(p.allocator);
                 errdefer params.deinit();
                 while (!p.peek(.rparen)) {
-                    const pname = try p.allocator.dupe(u8, p.identText()); p.advance();
+                    const pname = try p.allocator.dupe(u8, p.identText());
+                    p.advance();
                     try p.expect(.colon);
-                    const ptype = try p.allocator.dupe(u8, p.identText()); p.advance();
+                    const ptype = try p.allocator.dupe(u8, p.identText());
+                    p.advance();
                     try params.append(.{ .name = pname, .type_name = ptype });
                     if (p.peek(.comma)) p.advance();
                 }
                 try p.expect(.rparen);
                 var ret: ?[]const u8 = null;
-                if (p.peek(.arrow)) { p.advance(); ret = try p.allocator.dupe(u8, p.identText()); p.advance(); }
+                if (p.peek(.arrow)) {
+                    p.advance();
+                    ret = try p.allocator.dupe(u8, p.identText());
+                    p.advance();
+                }
                 try program.metal.extern_cpp_fns.append(.{ .name = fn_name, .parameters = params, .return_type = ret });
                 try p.expect(.semicolon);
             } else if (p.peek(.kw_import)) {
@@ -431,16 +484,24 @@ pub const Parser = struct {
 
         while (p.peek(.at)) {
             const full_a = p.readAnnotationFull();
-            if (std.mem.eql(u8, full_a, "hot")) { hot_weight = 0.9; }
-            else if (std.mem.eql(u8, full_a, "cold")) { hot_weight = 0.1; }
-            else if (std.mem.startsWith(u8, full_a, "Cache(")) {
+            if (std.mem.eql(u8, full_a, "hot")) {
+                hot_weight = 0.9;
+            } else if (std.mem.eql(u8, full_a, "cold")) {
+                hot_weight = 0.1;
+            } else if (std.mem.startsWith(u8, full_a, "Cache(")) {
                 const pol = full_a["Cache(".len..];
                 cache_policy = try p.allocator.dupe(u8, std.mem.trimRight(u8, pol, ")"));
-            } else if (std.mem.eql(u8, full_a, "fast_path")) { is_fast_path = true; }
-            else if (std.mem.eql(u8, full_a, "always_inline")) { inline_hint = .always_inline; }
-            else if (std.mem.eql(u8, full_a, "no_inline")) { inline_hint = .no_inline; }
-            else if (std.mem.eql(u8, full_a, "owned")) { ownership = .owned; }
-            else if (std.mem.eql(u8, full_a, "borrowed")) { ownership = .borrowed; }
+            } else if (std.mem.eql(u8, full_a, "fast_path")) {
+                is_fast_path = true;
+            } else if (std.mem.eql(u8, full_a, "always_inline")) {
+                inline_hint = .always_inline;
+            } else if (std.mem.eql(u8, full_a, "no_inline")) {
+                inline_hint = .no_inline;
+            } else if (std.mem.eql(u8, full_a, "owned")) {
+                ownership = .owned;
+            } else if (std.mem.eql(u8, full_a, "borrowed")) {
+                ownership = .borrowed;
+            }
             p.consumeNewlines();
         }
 
@@ -573,10 +634,10 @@ pub const Parser = struct {
 
     fn parseVarDecls(p: *Parser) !std.ArrayList(ast.VariableNode) {
         var vars = std.ArrayList(ast.VariableNode).init(p.allocator);
-        
+
         const has_var_kw = p.peek(.kw_var);
         if (has_var_kw) {
-            p.advance();  
+            p.advance();
         }
 
         const is_fast_path = false;
@@ -584,15 +645,13 @@ pub const Parser = struct {
         const name = p.identText();
         p.advance();
 
-  
         var type_name: ?[]const u8 = null;
         if (p.peek(.colon)) {
-            p.advance();  
+            p.advance();
             type_name = p.identText();
             p.advance();
         }
 
-        
         var default: ?[]const u8 = null;
         if (p.peek(.eq)) {
             p.advance();
@@ -605,30 +664,29 @@ pub const Parser = struct {
         const cp = parseVarCacheAnnotation(p);
         try vars.append(.{
             .name = name,
-            .type_name = type_name,  
+            .type_name = type_name,
             .default_value = default,
             .is_fast_path = is_fast_path,
             .cache_policy = cp,
             .cache_align = null,
         });
 
-        
         while (p.peek(.comma)) {
             p.advance();
             const n = p.identText();
             p.advance();
-            
+
             var t: ?[]const u8 = null;
             if (p.peek(.colon)) {
                 p.advance();
                 t = p.identText();
                 p.advance();
             }
-            
+
             const cp2 = parseVarCacheAnnotation(p);
             try vars.append(.{
                 .name = n,
-                .type_name = t,  
+                .type_name = t,
                 .default_value = null,
                 .is_fast_path = false,
                 .cache_policy = cp2,
@@ -661,7 +719,6 @@ pub const Parser = struct {
             is_always = true;
             p.advance();
 
-            
             if (p.peek(.lbracket)) {
                 p.advance();
                 const guardStart = p.cur_tok.start;
@@ -674,7 +731,6 @@ pub const Parser = struct {
             event = p.identText();
             p.advance();
 
-            
             if (p.peek(.lbracket)) {
                 p.advance();
                 const guardStart = p.cur_tok.start;
@@ -683,12 +739,12 @@ pub const Parser = struct {
                 if (p.peek(.rbracket)) p.advance();
             }
 
-            
             while (p.peek(.at)) {
                 const full_a = p.readAnnotationFull();
-                if (std.mem.eql(u8, full_a, "hot")) { hot_weight = 0.9; }
-                else if (std.mem.startsWith(u8, full_a, "hot(")) {
-                    const valstr = full_a["hot(".len..std.mem.indexOfScalar(u8, full_a, ')') orelse full_a.len];
+                if (std.mem.eql(u8, full_a, "hot")) {
+                    hot_weight = 0.9;
+                } else if (std.mem.startsWith(u8, full_a, "hot(")) {
+                    const valstr = full_a["hot(".len .. std.mem.indexOfScalar(u8, full_a, ')') orelse full_a.len];
                     hot_weight = std.fmt.parseFloat(f64, valstr) catch null;
                 }
                 p.advance();
@@ -699,6 +755,12 @@ pub const Parser = struct {
         const target = p.identText();
         p.advance();
 
+        var body: ?[]const u8 = null;
+        if (p.peek(.lbrace)) {
+            body = try p.parseBraceBody();
+            if (body != null) p.advance();
+        }
+
         if (p.peek(.newline)) p.advance();
         if (p.peek(.semicolon)) p.advance();
 
@@ -708,13 +770,11 @@ pub const Parser = struct {
             .is_always = is_always,
             .hot_weight = hot_weight,
             .guard = guard,
-            .body = null,
+            .body = body,
         };
     }
 
     fn tryParseFunction(p: *Parser) !?ast.EntryDecl {
-        
-       
         const save_pos = p.lexer.pos;
         const save_char = p.lexer.char;
         const save_tok = p.cur_tok;
@@ -747,7 +807,10 @@ pub const Parser = struct {
             if (p.peek(.comma)) p.advance();
         }
         if (!p.peek(.rparen)) {
-            for (params.items) |pp| { p.allocator.free(pp.name); p.allocator.free(pp.type_name); }
+            for (params.items) |pp| {
+                p.allocator.free(pp.name);
+                p.allocator.free(pp.type_name);
+            }
             params.deinit();
             p.lexer.pos = save_pos;
             p.lexer.char = save_char;
@@ -765,7 +828,6 @@ pub const Parser = struct {
             p.consumeNewlines();
         }
 
-        
         if (!p.peek(.lbrace)) {
             params.deinit();
             p.lexer.pos = save_pos;
@@ -895,7 +957,7 @@ pub const Parser = struct {
                     if (t.len > 0) try body_lines.append(try p.allocator.dupe(u8, t));
                 }
             }
-           
+
             p.lexer.pos = scan_pos - 1;
             p.lexer.char = if (scan_pos - 1 < p.src.len) p.src[scan_pos - 1] else 0;
             p.cur_tok = p.lexer.next();
@@ -941,15 +1003,21 @@ pub const Parser = struct {
         var params = std.ArrayList(ast.KernelParam).init(p.allocator);
         errdefer params.deinit();
         while (!p.peek(.rparen)) {
-            const pn = p.identText(); p.advance();
+            const pn = p.identText();
+            p.advance();
             try p.expect(.colon);
-            const pt = p.identText(); p.advance();
+            const pt = p.identText();
+            p.advance();
             try params.append(.{ .name = pn, .type_name = pt });
             if (p.peek(.comma)) p.advance();
         }
         try p.expect(.rparen);
         var ret: ?[]const u8 = null;
-        if (p.peek(.arrow)) { p.advance(); ret = p.identText(); p.advance(); }
+        if (p.peek(.arrow)) {
+            p.advance();
+            ret = p.identText();
+            p.advance();
+        }
         return ast.KernelDecl{ .name = name, .params = params, .return_type = ret, .annotations = annotations };
     }
 
@@ -962,8 +1030,8 @@ pub const Parser = struct {
     }
 
     fn skipGpuKernelBlock(p: *Parser) !void {
-        p.advance(); 
-        p.advance(); 
+        p.advance();
+        p.advance();
         p.consumeNewlines();
         try p.expect(.lbrace);
         var depth: u32 = 1;
@@ -975,11 +1043,10 @@ pub const Parser = struct {
         }
     }
 
-
-
     fn parseStructDef(p: *Parser) !ast.StructDef {
         try p.expect(.kw_struct);
-        const name = p.identText(); p.advance();
+        const name = p.identText();
+        p.advance();
         p.consumeNewlines();
         try p.expect(.lbrace);
         var fields = std.ArrayList(ast.StructField).init(p.allocator);
@@ -987,9 +1054,11 @@ pub const Parser = struct {
         while (!p.peek(.rbrace)) {
             p.consumeNewlines();
             if (p.peek(.rbrace)) break;
-            const fname = p.identText(); p.advance();
+            const fname = p.identText();
+            p.advance();
             try p.expect(.colon);
-            const ftype = p.identText(); p.advance();
+            const ftype = p.identText();
+            p.advance();
             try fields.append(.{ .name = fname, .type_name = ftype });
             if (p.peek(.comma)) p.advance();
         }
@@ -999,12 +1068,14 @@ pub const Parser = struct {
 
     fn parseEnum(p: *Parser) !ast.EnumDecl {
         try p.expect(.kw_enum);
-        const name = p.identText(); p.advance();
+        const name = p.identText();
+        p.advance();
         try p.expect(.lbrace);
         var members = std.ArrayList([]const u8).init(p.allocator);
         errdefer members.deinit();
         while (!p.peek(.rbrace)) {
-            const m = p.identText(); p.advance();
+            const m = p.identText();
+            p.advance();
             try members.append(m);
             if (p.peek(.comma)) p.advance();
         }
@@ -1014,11 +1085,15 @@ pub const Parser = struct {
 
     fn parseParallel(p: *Parser) !ast.ParallelBlock {
         try p.expect(.kw_parallel);
-        const name = p.identText(); p.advance();
+        const name = p.identText();
+        p.advance();
         try p.expect(.lbrace);
         var states = std.ArrayList(ast.StateDefNode).init(p.allocator);
         errdefer {
-            for (states.items) |*s| { s.variables.deinit(); s.transitions.deinit(); }
+            for (states.items) |*s| {
+                s.variables.deinit();
+                s.transitions.deinit();
+            }
             states.deinit();
         }
         while (!p.peek(.rbrace)) {
@@ -1108,5 +1183,3 @@ pub const Parser = struct {
         return null;
     }
 };
-
-

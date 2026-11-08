@@ -38,13 +38,11 @@ pub fn emitMachineFunc(code: *std.ArrayList(u8), mf: ir.MachineFunction) !EmitIn
         for (block.instrs.items) |inst| {
             const fixup_offset: ?usize = switch (inst.op) {
                 .JMP_REL32, .CALL_REL32 => code.items.len + 1,
-                .JE_REL32, .JNE_REL32, .JG_REL32, .JGE_REL32,
-                .JL_REL32, .JLE_REL32, .JA_REL32, .JB_REL32, .JBE_REL32,
-                .JAE_REL32 => code.items.len + 2,
+                .JE_REL32, .JNE_REL32, .JG_REL32, .JGE_REL32, .JL_REL32, .JLE_REL32, .JA_REL32, .JB_REL32, .JBE_REL32, .JAE_REL32 => code.items.len + 2,
                 else => null,
             };
             if (fixup_offset) |off| {
-                info.fixup_positions.appendAssumeCapacity(off);
+                try info.fixup_positions.append(allocator, off);
             }
             try emitInst(code, inst);
         }
@@ -52,7 +50,6 @@ pub fn emitMachineFunc(code: *std.ArrayList(u8), mf: ir.MachineFunction) !EmitIn
 
     return info;
 }
-
 
 pub fn rexByte(w: u1, r: u1, x: u1, b: u1) u8 {
     return 0x40 | (@as(u8, b) << 0) | (@as(u8, x) << 1) | (@as(u8, r) << 2) | (@as(u8, w) << 3);
