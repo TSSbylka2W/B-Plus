@@ -11,6 +11,7 @@ statevar|examples/plan/statevar.b+|tests/e2e/expected/statevar.txt
 stdin_events|examples/plan/stdin_events.b+|tests/e2e/expected/stdin_events.txt|tests/e2e/input/stdin_events.txt
 always|examples/plan/always.b+|tests/e2e/expected/always.txt
 prelude|examples/plan/prelude.b+|tests/e2e/expected/prelude.txt
+guards_chain|examples/plan/guards_chain.b+|tests/e2e/expected/guards_chain.txt
 basics|examples/basics.b+|tests/e2e/expected/basics.txt
 arrays|examples/arrays.b+|tests/e2e/expected/arrays.txt
 types_lite|examples/types_lite.b+|tests/e2e/expected/types_lite.txt
