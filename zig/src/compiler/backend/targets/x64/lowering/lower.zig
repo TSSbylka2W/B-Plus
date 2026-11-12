@@ -363,22 +363,6 @@ pub fn emitCode(mfuncs: []const mir.MFunction) !EmitCodeResult {
         try emitSingleFunction(&code, &all_call_fixups, &string_pool, &string_disp_fixups, mf);
     }
 
-    var needs_event_dispatch_stub = false;
-    for (all_call_fixups.items) |cf| {
-        if (std.mem.eql(u8, cf.name, "__plan_event_dispatch")) {
-            needs_event_dispatch_stub = true;
-            break;
-        }
-    }
-    if (needs_event_dispatch_stub and !name_to_offset.contains("__plan_event_dispatch")) {
-        const rt_start = code.items.len;
-        try name_to_offset.put("__plan_event_dispatch", rt_start);
-        try code.append(0x48);
-        try code.append(0x31);
-        try code.append(0xC0);
-        try code.append(0xC3);
-    }
-
     const string_data_start = code.items.len;
     for (string_pool.items, 0..) |sdata, i| {
         _ = i;

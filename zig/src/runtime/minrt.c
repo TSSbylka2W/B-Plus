@@ -86,6 +86,75 @@ __declspec(dllexport) void print_str(long long ptr) {
     WriteFile(handle, "\n", 1, &written, NULL);
 }
 
+/* Reads one line (without the trailing newline) into buf.
+ * Returns the number of bytes read, or -1 on end of input. */
+__declspec(dllexport) long long bpc_read_line(long long buf_ptr, long long buf_size) {
+    if (buf_ptr == 0 || buf_size <= 0) return -1;
+    char *buf = (char *)(size_t)buf_ptr;
+    DWORD cap = (DWORD)buf_size;
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    if (in == INVALID_HANDLE_VALUE || in == NULL) return -1;
+
+    DWORD len = 0;
+    int saw_any = 0;
+    while (len + 1 < cap) {
+        char ch;
+        DWORD got = 0;
+        if (!ReadFile(in, &ch, 1, &got, NULL) || got == 0) {
+            if (!saw_any) return -1;
+            break;
+        }
+        saw_any = 1;
+        if (ch == '\n') break;
+        if (ch != '\r') buf[len++] = ch;
+    }
+    buf[len] = 0;
+    return (long long)len;
+}
+
+__declspec(dllexport) long long bpc_str_equal(long long a_ptr, long long b_ptr) {
+    if (a_ptr == 0 || b_ptr == 0) return (a_ptr == b_ptr) ? 1 : 0;
+    const char *a = (const char *)(size_t)a_ptr;
+    const char *b = (const char *)(size_t)b_ptr;
+    while (*a && *b) {
+        if (*a != *b) return 0;
+        a++;
+        b++;
+    }
+    return (*a == 0 && *b == 0) ? 1 : 0;
+}
+
+__declspec(dllexport) long long read_i64(void) {
+    char buf[32];
+    DWORD got = 0;
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    if (in == INVALID_HANDLE_VALUE || in == NULL) return 0;
+
+    DWORD len = 0;
+    while (len + 1 < (DWORD)sizeof(buf)) {
+        char ch;
+        DWORD n = 0;
+        if (!ReadFile(in, &ch, 1, &n, NULL) || n == 0) break;
+        if (ch == '\n') break;
+        if (ch != '\r') buf[len++] = ch;
+    }
+    buf[len] = 0;
+
+    DWORD i = 0;
+    while (buf[i] == ' ' || buf[i] == '\t') i++;
+    int negative = 0;
+    if (buf[i] == '-' || buf[i] == '+') {
+        negative = (buf[i] == '-');
+        i++;
+    }
+    long long value = 0;
+    while (buf[i] >= '0' && buf[i] <= '9') {
+        value = value * 10 + (buf[i] - '0');
+        i++;
+    }
+    return negative ? -value : value;
+}
+
 __declspec(dllexport) void bplus_exit(long long code) {
     ExitProcess((UINT)code);
 }

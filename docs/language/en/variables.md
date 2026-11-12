@@ -40,8 +40,20 @@ state S {
 
 Such an identifier is registered as an `i64` variable.
 
-> State variables do not yet keep their value across separate handlers (WIP).
-> Locals inside one body work.
+State variable values live in slots that `main` allocates once and passes to
+every handler, so a value persists across transitions and separate `fire`
+calls:
+
+```b+
+state Idle {
+    var visits = 0
+    on ping -> Self {
+        visits += 1
+        print_i64(visits)
+    }
+    entry { print("idle\n") }
+}
+```
 
 ## METAL variables
 

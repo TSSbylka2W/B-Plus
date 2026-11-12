@@ -276,9 +276,12 @@ ALL CHECKS PASSED
 - [x] тело перехода `-> Target { ... }` и `-> Self { ... }`:
   `__plan_transition_<state>_<n>` вызывается между `exit` и `entry`
   (`examples/plan/body.b+`);
-- [ ] переменные состояний между переходами (полноценное хранилище);
-- [ ] рантайм-очередь событий / stdin → события;
-- [ ] удалить заглушку `__plan_event_dispatch` (`xor eax, eax; ret`).
+- [x] переменные состояний между переходами: слоты `*T` в `main`, передаются
+  в `entry`/`exit`/guard/transition-хуки (`examples/plan/statevar.b+`);
+- [x] stdin → события: `fire stdin` читает строки через `bpc_read_line` и
+  сопоставляет их с известными событиями (`examples/plan/stdin_events.b+`);
+- [x] удалена заглушка `__plan_event_dispatch` (`xor eax, eax; ret`):
+  legacy-диспетчер читает числовой id события через `read_i64`.
 
 ### P4 — производительность
 

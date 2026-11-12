@@ -1,0 +1,7 @@
+idle
+opening
+opened
+closing
+idle
+opening
+opened

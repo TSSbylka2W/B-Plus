@@ -564,19 +564,23 @@ pub fn main() !void {
                 });
                 std.process.exit(1);
             }
-            const run_result = std.process.Child.run(.{
-                .allocator = allocator,
-                .argv = &.{out_path_result},
-            }) catch |err| {
+            makeStdHandlesInheritable();
+            var child = std.process.Child.init(&.{out_path_result}, allocator);
+            child.stdin_behavior = .Inherit;
+            child.stdout_behavior = .Inherit;
+            child.stderr_behavior = .Inherit;
+            var env = try std.process.getEnvMap(allocator);
+            defer env.deinit();
+            try env.put("BPC_RUN", "1");
+            child.env_map = &env;
+            const term = child.spawnAndWait() catch |err| {
                 std.log.err("failed to run: {}", .{err});
                 std.process.exit(1);
             };
-            defer allocator.free(run_result.stdout);
-            defer allocator.free(run_result.stderr);
-            try std.io.getStdOut().writeAll(run_result.stdout);
-            if (run_result.stderr.len > 0) {
-                try std.io.getStdErr().writeAll(run_result.stderr);
-            }
+            std.process.exit(switch (term) {
+                .Exited => |code| code,
+                else => 1,
+            });
         }
         return;
     }
@@ -649,6 +653,7 @@ pub fn main() !void {
     std.fs.cwd().deleteFile(exp_path) catch {};
 
     if (is_run) {
+        makeStdHandlesInheritable();
         var child = std.process.Child.init(&[_][]const u8{out_path}, allocator);
         child.stdin_behavior = .Inherit;
         child.stdout_behavior = .Inherit;
@@ -670,6 +675,25 @@ const StageReporter = struct {
     stdout: std.fs.File.Writer,
     failed: bool = false,
 };
+
+/// When stdin/stdout are redirected (files, pipes) PowerShell and other shells
+/// may hand us non-inheritable handles. The child process created by `bpc run`
+/// receives these handles through STARTF_USESTDHANDLES, so they must be marked
+/// inheritable or the child sees an immediate end of input.
+fn makeStdHandlesInheritable() void {
+    if (builtin.os.tag != .windows) return;
+    const windows = std.os.windows;
+    const kernel32 = windows.kernel32;
+    inline for ([_]windows.DWORD{
+        windows.STD_INPUT_HANDLE,
+        windows.STD_OUTPUT_HANDLE,
+        windows.STD_ERROR_HANDLE,
+    }) |kind| {
+        if (kernel32.GetStdHandle(kind)) |handle| {
+            _ = kernel32.SetHandleInformation(handle, windows.HANDLE_FLAG_INHERIT, windows.HANDLE_FLAG_INHERIT);
+        }
+    }
+}
 
 fn reportStageCb(ctx: *anyopaque, stage: []const u8) void {
     const self: *StageReporter = @ptrCast(@alignCast(ctx));

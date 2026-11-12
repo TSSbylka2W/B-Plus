@@ -134,6 +134,37 @@ fire knock
 `fire` lists events in the order they arrive. The compiler builds a
 deterministic dispatcher that selects the handler for the current state.
 
+## Events from stdin
+
+Instead of a static `fire` list, a program can read events line by line from
+stdin:
+
+```b+
+state Idle {
+    on open -> Opened
+    entry { print("idle\n") }
+}
+
+state Opened {
+    on close -> Idle
+    entry { print("opened\n") }
+}
+
+fire stdin
+```
+
+`fire stdin` starts a loop: `bpc_read_line` reads a line, strips the newline,
+and matches it against the program's known events. Unknown lines are
+ignored, and EOF ends the program. An event only fires if the current state
+has a transition for it.
+
+```console
+$ printf 'open\nclose\n' | bpc run stdin_events.b+
+idle
+opened
+idle
+```
+
 ## Entry points
 
 ```b+
@@ -195,11 +226,11 @@ fire close
 | transition body `{ ... }` | ✅ | E2E covered |
 | `-> Self` | ✅ | E2E covered |
 | `fire` | ✅ | deterministic order |
-| state variables across transitions | ⛔ | values do not persist between handlers |
-| `stdin` to events | ⛔ | only explicit `fire` for now |
+| state variables across transitions | ✅ | slots, E2E covered |
+| `stdin` to events | ✅ | `fire stdin`, E2E covered |
 
-Variables declared inside a single handler work as locals. Do not rely on a
-state variable keeping its value across separate `fire` calls.
+State variables keep their values across transitions and separate `fire`
+calls. Variables declared inside one handler body are locals.
 
 ## See also
 

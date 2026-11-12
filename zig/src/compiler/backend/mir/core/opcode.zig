@@ -52,6 +52,8 @@ pub const RetInst = union(enum) {
 pub const StateInitInst = struct { initial_state: MOperand };
 pub const StateEnterInst = struct { state_id: MOperand };
 pub const StateExitInst = struct { state_id: MOperand };
+/// Reads the next numeric event id from stdin into `dst`. `buf`/`size` are
+/// reserved for a future name-based legacy dispatcher and are currently unused.
 pub const EventDispatchInst = struct { dst: MOperand, buf: MOperand, size: MOperand };
 pub const TransitionCheckInst = struct { result: MOperand, event: MOperand, event_id: u32 };
 pub const GuardEvalInst = struct { result: MOperand, lhs: MOperand, rhs: MOperand, cc: CondCode };

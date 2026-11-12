@@ -41,7 +41,10 @@ pub fn selectStateEnter(ctx: *Ctx, m: mir.StateEnterInst) !void {
 pub fn selectStateExit(_: *Ctx, _: mir.StateExitInst) !void {}
 
 pub fn selectEventDispatch(ctx: *Ctx, m: mir.EventDispatchInst) !void {
-    try ctx.call_fixups.append(ctx.mf.allocator, .{ .name = "__plan_event_dispatch", .disp_pos = 0 });
+    // Legacy PLAN state machines read one numeric event id per iteration from
+    // stdin. The verified pipeline builds a name-based dispatcher instead and
+    // never reaches this instruction.
+    try ctx.call_fixups.append(ctx.mf.allocator, .{ .name = "read_i64", .disp_pos = 0 });
     try append1(ctx, .CALL_REL32, Operand.imm(0));
 
     const dst_spilled = regalloc.isSpilled(ctx.ra, m.dst);

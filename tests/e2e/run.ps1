@@ -100,9 +100,14 @@ foreach ($line in $cases) {
     $name = $parts[0]
     $src = Join-Path $root $parts[1]
     $exp = Join-Path $root $parts[2]
+    $stdinPath = $null
+    if ($parts.Count -ge 4 -and $parts[3].Trim() -ne "") {
+        $stdinPath = Join-Path $root $parts[3].Trim()
+    }
 
     if (-not (Test-Path $src)) { $failed++; Write-Host "[FAIL] $name - source not found: $src" -ForegroundColor Red; continue }
     if (-not (Test-Path $exp)) { $failed++; Write-Host "[FAIL] $name - expected output not found: $exp" -ForegroundColor Red; continue }
+    if ($stdinPath -and -not (Test-Path $stdinPath)) { $failed++; Write-Host "[FAIL] $name - stdin file not found: $stdinPath" -ForegroundColor Red; continue }
 
     if ($canRun) {
         $argList = @("run", $src)
@@ -110,9 +115,17 @@ foreach ($line in $cases) {
         $outFile = [System.IO.Path]::GetTempFileName()
         $errFile = [System.IO.Path]::GetTempFileName()
         try {
-            $proc = Start-Process -FilePath $Bpc -ArgumentList $argList `
-                -NoNewWindow -Wait -PassThru `
-                -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            $spArgs = @{
+                FilePath = $Bpc
+                ArgumentList = $argList
+                NoNewWindow = $true
+                Wait = $true
+                PassThru = $true
+                RedirectStandardOutput = $outFile
+                RedirectStandardError = $errFile
+            }
+            if ($stdinPath) { $spArgs.RedirectStandardInput = $stdinPath }
+            $proc = Start-Process @spArgs
             $code = $proc.ExitCode
             $raw = Get-Content $outFile -Raw
             $err = Get-Content $errFile -Raw

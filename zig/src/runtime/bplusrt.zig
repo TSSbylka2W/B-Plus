@@ -47,14 +47,26 @@ pub export fn bplus_free(ptr: i64) void {
 
 pub export fn bpc_read_line(buf_ptr: i64, buf_size: i64) i64 {
     const buf = @as([*]u8, @ptrFromInt(@as(usize, @intCast(buf_ptr))));
-    const handle = kernel32.GetStdHandle(windows.STD_INPUT_HANDLE) orelse return 0;
-    var count: windows.DWORD = 0;
-    const max_read: u32 = @intCast(@min(@as(u64, @intCast(buf_size)), 256));
-    if (kernel32.ReadFile(handle, buf, max_read, &count, null) == 0) return 0;
-    if (count > 0 and buf[count - 1] == '\n') count -= 1;
-    if (count > 0 and buf[count - 1] == '\r') count -= 1;
-    buf[count] = 0;
-    return @intCast(count);
+    const handle = kernel32.GetStdHandle(windows.STD_INPUT_HANDLE) orelse return -1;
+    const max_read: usize = @intCast(@min(@as(u64, @intCast(buf_size)), 256));
+    var len: usize = 0;
+    var saw_any = false;
+    while (len + 1 < max_read) {
+        var ch: [1]u8 = undefined;
+        var got: windows.DWORD = 0;
+        if (kernel32.ReadFile(handle, &ch, 1, &got, null) == 0 or got == 0) {
+            if (!saw_any) return -1;
+            break;
+        }
+        saw_any = true;
+        if (ch[0] == '\n') break;
+        if (ch[0] != '\r') {
+            buf[len] = ch[0];
+            len += 1;
+        }
+    }
+    buf[len] = 0;
+    return @intCast(len);
 }
 
 pub export fn bpc_str_equal(a_ptr: i64, b_ptr: i64) i64 {
