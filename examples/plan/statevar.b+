@@ -1,0 +1,29 @@
+state Idle {
+    var visits = 0
+    on ping -> Self {
+        visits += 1
+        print("ping")
+        print_i64(visits)
+    }
+    on activate [visits < 3] -> Active {
+        visits += 1
+        print("activate")
+        print_i64(visits)
+    }
+    entry { print("idle") }
+}
+
+state Active {
+    var limit: i64 = 42
+    on deactivate -> Idle {
+        print_i64(limit)
+        limit += 1
+    }
+    entry { print("active") }
+}
+
+fire ping
+fire activate
+fire deactivate
+fire activate
+fire deactivate
