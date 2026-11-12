@@ -1,0 +1,11 @@
+boot
+retry
+1
+retry state
+boot
+retry
+2
+retry state
+boot
+ready
+stable

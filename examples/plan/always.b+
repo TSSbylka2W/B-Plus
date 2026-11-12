@@ -1,0 +1,26 @@
+state Boot {
+    var attempts = 0
+    entry { print("boot") }
+    always [attempts < 2] -> Retry {
+        attempts += 1
+        print("retry")
+        print_i64(attempts)
+    }
+    on go -> Ready
+}
+
+state Retry {
+    entry { print("retry state") }
+    always -> Boot
+}
+
+state Ready {
+    entry { print("ready") }
+    always -> Stable
+}
+
+state Stable {
+    entry { print("stable") }
+}
+
+fire go

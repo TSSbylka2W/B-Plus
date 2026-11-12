@@ -1,0 +1,12 @@
+state Idle {
+    entry { print("idle") }
+    always -> Done
+}
+
+state Done {
+    entry { print("done") }
+}
+
+entry main {
+    print("start")
+}

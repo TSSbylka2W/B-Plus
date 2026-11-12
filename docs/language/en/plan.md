@@ -100,14 +100,30 @@ fire bump
 always -> <TargetState>
 ```
 
-`always` fires immediately on entering the state, without waiting for an
-event. An explicit `on` handler has priority over `always`.
+`always` is checked right after `entry` of the new state (and after every
+transition into it), without waiting for an event. If the guard passes, the
+transition runs and the check repeats for the new state; otherwise the machine
+stays in the state and waits for an event.
 
 ```b+
-state Init {
-    always -> Menu
+state Boot {
+    var attempts = 0
+    always [attempts < 2] -> Retry {
+        attempts += 1
+    }
+    on go -> Ready
+}
+
+state Retry {
+    always -> Boot
 }
 ```
+
+An `always` chain runs until it settles. A cycle must have a guard, otherwise
+the program loops forever; a guarded cycle re-checks the condition on every
+iteration.
+
+`fire` never triggers `always`: events are handled only by `on` transitions.
 
 ## Entry and exit
 
@@ -173,7 +189,8 @@ entry main {
 }
 ```
 
-`entry` runs once at startup.
+`entry` runs once at startup. In a PLAN program `entry main` runs before the
+state machine starts: its body first, then `entry` of the initial state.
 
 ```b+
 export entry Plugin_Init {
