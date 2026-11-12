@@ -179,7 +179,7 @@
 | Проблема | Влияние | План |
 |----------|---------|------|
 | Linux-бинарь не запускался локально (нет WSL) | среднее | CI-job `linux` |
-| PLAN-диспетчер не полноценный | высокое | P3 |
+| PLAN-диспетчер не полноценный | высокое | закрыто: P3 (event loop, guard-цепочки, `always`, stdin) |
 | Текстовый `bir_bplus_frontend` | среднее | P2: перевести на verified pipeline |
 | Нет отладочной информации (PDB/DWARF) | низкое | позже |
 | `.eh_frame` игнорируется | низкое | осознанно |
@@ -256,7 +256,7 @@ ALL CHECKS PASSED
 - [ ] удалить текстовый `bir_bplus_frontend` после полного покрытия
   (пока остаётся fallback для `mir`/`bpl` и аварийного пути).
 
-### P3 — PLAN (в работе)
+### P3 — PLAN (закрыт)
 
 - [x] базовый entry-dispatch через verified pipeline (`lock.b+` → `locked`);
 - [x] E2E для PLAN entry;
