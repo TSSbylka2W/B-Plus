@@ -1,0 +1,31 @@
+state Idle {
+    var n = 0
+    on go [n == 2] -> Two
+    on go [n == 1] -> One
+    on go -> Idle {
+        print("fallback")
+        n += 1
+    }
+    on reset -> Idle {
+        print("reset")
+        n = 2
+    }
+    entry { print("idle") }
+}
+
+state One {
+    entry { print("one") }
+    on go -> Idle
+}
+
+state Two {
+    entry { print("two") }
+    on go -> Idle
+}
+
+fire go
+fire go
+fire go
+fire reset
+fire go
+fire go

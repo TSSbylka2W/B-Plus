@@ -19,6 +19,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   transition, with guarded chains and cycle back-edges (`always.b+`).
 - PLAN programs may declare `entry main`; its body runs before the machine
   starts (`prelude.b+`).
+- Multiple guarded `on` handlers for the same event are tried in declaration
+  order; the first passing guard wins (`guards_chain.b+`).
 
 ### Changed
 

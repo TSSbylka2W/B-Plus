@@ -39,8 +39,10 @@ A condition in square brackets is checked before the transition:
 on open [key == 1] -> Opened
 ```
 
-If it is false, the state does not change and the transition body does not
-run. Guards are compiled into a function returning `bool`.
+If it is false, that handler is skipped and the next `on` for the same event is
+tried. Handlers are tried in declaration order; the first one whose guard passes
+(or the first without a guard) wins. Guards are compiled into a function
+returning `bool`.
 
 ```b+
 state Door {

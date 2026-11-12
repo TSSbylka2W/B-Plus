@@ -488,9 +488,7 @@ fn emitEventDispatch(
     var dispatch_block = block_id;
 
     for (ctx.states, 0..) |*state, source| {
-        const transition_index = findTransitionIndex(state, event_name) orelse continue;
-        const transition = &state.transitions.items[transition_index];
-        const target = resolveTarget(ctx.states, source, transition) orelse continue;
+        if (findTransitionIndex(state, event_name) == null) continue;
 
         const match_name = try std.fmt.allocPrint(module.allocator, "event_match_{d}", .{ctx.block_seq.*});
         ctx.block_seq.* += 1;
@@ -511,17 +509,54 @@ fn emitEventDispatch(
         });
         try emitCondBranch(module, ctx.main_id, dispatch_block, same_state, match_block, next_block, ctx.void_ty);
 
-        try emitTransitionActions(
-            ctx,
-            match_block,
-            source,
-            transition_index,
-            transition,
-            target,
-            done_block,
-            done_block,
-            true,
-        );
+        // Handlers for one event are tried in declaration order: guarded ones
+        // fall through to the next handler, and the first unguarded one always
+        // wins.
+        var chain_block = match_block;
+        var unconditional = false;
+        for (state.transitions.items, 0..) |*transition, transition_index| {
+            if (transition.is_always) continue;
+            const name = transition.event_name orelse continue;
+            if (!std.mem.eql(u8, name, event_name)) continue;
+            const target = resolveTarget(ctx.states, source, transition) orelse continue;
+
+            if (hasBody(transition.guard)) {
+                const fail_name = try std.fmt.allocPrint(module.allocator, "event_guard_next_{d}", .{ctx.block_seq.*});
+                ctx.block_seq.* += 1;
+                const fail_block = try module.addBlock(ctx.main_id, fail_name);
+                try emitTransitionActions(
+                    ctx,
+                    chain_block,
+                    source,
+                    transition_index,
+                    transition,
+                    target,
+                    done_block,
+                    fail_block,
+                    true,
+                );
+                chain_block = fail_block;
+                continue;
+            }
+
+            try emitTransitionActions(
+                ctx,
+                chain_block,
+                source,
+                transition_index,
+                transition,
+                target,
+                done_block,
+                done_block,
+                true,
+            );
+            unconditional = true;
+            break;
+        }
+
+        if (!unconditional) {
+            try emitBranch(module, ctx.main_id, chain_block, next_block, ctx.void_ty);
+        }
 
         dispatch_block = next_block;
     }
