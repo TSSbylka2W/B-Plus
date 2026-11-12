@@ -15,6 +15,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   `bpc_read_line`, matched against known events, EOF terminates the loop.
 - E2E cases `statevar` and `stdin_events` (with stdin fixture support in the
   runner).
+- PLAN `always` transitions run at runtime: after `entry` and after every
+  transition, with guarded chains and cycle back-edges (`always.b+`).
+- PLAN programs may declare `entry main`; its body runs before the machine
+  starts (`prelude.b+`).
 
 ### Changed
 
