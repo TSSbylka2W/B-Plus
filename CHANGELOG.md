@@ -7,6 +7,24 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- PLAN state variables persist across transitions: `main` allocates hidden
+  `*T` slots passed to entry/exit/guard/transition hooks.
+- PLAN `fire stdin`: events are read line by line from stdin via
+  `bpc_read_line`, matched against known events, EOF terminates the loop.
+- E2E cases `statevar` and `stdin_events` (with stdin fixture support in the
+  runner).
+
+### Changed
+
+- `__plan_event_dispatch` is no longer a stub: the legacy MIR path reads a
+  numeric event id via `read_i64`.
+- `bpc_read_line` returns the line length without the newline, or `-1` on EOF
+  (byte-wise reads in both Windows and Linux runtimes).
+- `bpc run` inherits stdio so programs can read stdin.
+- `bpc run` accepts redirected or piped stdin for interactive programs.
+
 ## [0.1.0] - 2026-11-08
 
 ### Added

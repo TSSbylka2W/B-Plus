@@ -205,13 +205,18 @@ pub export fn bplus_malloc(size: i64) callconv(.Win64) i64 {
 pub export fn bplus_free(_: i64) callconv(.Win64) void {}
 
 pub export fn bpc_read_line(buf_ptr: i64, buf_size: i64) callconv(.Win64) i64 {
-    if (buf_ptr == 0 or buf_size <= 0) return 0;
+    if (buf_ptr == 0 or buf_size <= 0) return -1;
     const buf: [*]u8 = @ptrFromInt(@as(usize, @bitCast(buf_ptr)));
     const cap: usize = @intCast(buf_size);
     var len: usize = 0;
+    var saw_any = false;
     while (len + 1 < cap) {
         const n = sys3(SYS_read, 0, @intFromPtr(buf + len), 1);
-        if (n == 0 or n > 1) break;
+        if (n == 0 or n > 1) {
+            if (!saw_any) return -1;
+            break;
+        }
+        saw_any = true;
         if (buf[len] == '\n') break;
         if (buf[len] != '\r') len += 1;
     }

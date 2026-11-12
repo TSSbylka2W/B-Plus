@@ -125,11 +125,7 @@ pub fn lowerStateMachine(allocator: std.mem.Allocator, mod: *const bir.Module, s
         }
 
         const event_val = allocVreg(&next_vreg);
-        const buf_val = allocVreg(&next_vreg);
-        const size_val = allocVreg(&next_vreg);
-        try block.instrs.append(.{ .mov = .{ .dst = .{ .vreg = buf_val }, .src = .{ .imm = 0 } } });
-        try block.instrs.append(.{ .mov = .{ .dst = .{ .vreg = size_val }, .src = .{ .imm = 0 } } });
-        try block.instrs.append(.{ .event_dispatch = .{ .dst = .{ .vreg = event_val }, .buf = .{ .vreg = buf_val }, .size = .{ .vreg = size_val } } });
+        try block.instrs.append(.{ .event_dispatch = .{ .dst = .{ .vreg = event_val }, .buf = .{ .imm = 0 }, .size = .{ .imm = 0 } } });
 
         for (sm.transitions.items, 0..) |t, ti| {
             const block_idx: u32 = @as(u32, @intCast(2 + ti));
