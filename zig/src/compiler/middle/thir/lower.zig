@@ -66,6 +66,7 @@ pub const LowerContext = struct {
     hir_bodies: *const HirBodyStore,
 
     def_to_value: std.AutoHashMap(HirDefId, thir.ValueId),
+    state_vars: std.AutoHashMap(HirDefId, ids.TypeId),
 
     func: ?*thir.ThirFunction = null,
 
@@ -96,6 +97,17 @@ pub const LowerContext = struct {
         const arena_ptr = backing.create(std.heap.ArenaAllocator) catch unreachable;
         arena_ptr.* = std.heap.ArenaAllocator.init(backing);
         const allocator = arena_ptr.allocator();
+        var state_vars = std.AutoHashMap(HirDefId, ids.TypeId).init(allocator);
+        for (items.items) |item| {
+            switch (item.kind) {
+                .state_item => |st| {
+                    for (st.fields) |f| {
+                        state_vars.put(f.def_id, f.ty) catch unreachable;
+                    }
+                },
+                else => {},
+            }
+        }
         return .{
             .backing = backing,
             .arena = arena_ptr,
@@ -108,6 +120,7 @@ pub const LowerContext = struct {
             .items = items,
             .hir_bodies = hir_bodies,
             .def_to_value = std.AutoHashMap(HirDefId, thir.ValueId).init(allocator),
+            .state_vars = state_vars,
             .current_stmts = std.ArrayList(thir.ThirStmt).init(allocator),
             .blocks = std.ArrayList(thir.BasicBlock).init(allocator),
             .block_labels = std.ArrayList([]const u8).init(allocator),
@@ -277,6 +290,12 @@ pub const LowerContext = struct {
 
     fn lowerPath(self: *LowerContext, path: HirExpr.HirExprKind.PathExpr) !thir.ValueId {
         if (self.def_to_value.get(path.def)) |var_vid| {
+            if (self.state_vars.get(path.def)) |state_ty| {
+                const state_val = try self.allocValue(state_ty, .local_reg);
+                const deref_proj = try self.allocator.dupe(thir.Place.Projection, &.{.{ .deref = {} }});
+                try self.setExpr(state_val, .{ .span = .{}, .ty = state_ty, .kind = .{ .load = .{ .place = .{ .local = var_vid, .projections = deref_proj } } } });
+                return state_val;
+            }
             const var_ty = self.values.items[var_vid.index].ty;
             const result = try self.allocValue(var_ty, .local_reg);
             try self.setExpr(result, .{ .span = .{}, .ty = var_ty, .kind = .{ .load = .{ .place = .{ .local = var_vid, .projections = &.{} } } } });
@@ -394,6 +413,10 @@ pub const LowerContext = struct {
         switch (expr.kind) {
             .path => |p| {
                 const vid = self.def_to_value.get(p.def) orelse return null;
+                if (self.state_vars.contains(p.def)) {
+                    const deref_proj = try self.allocator.dupe(thir.Place.Projection, &.{.{ .deref = {} }});
+                    return thir.Place{ .local = vid, .projections = deref_proj };
+                }
                 return thir.Place{ .local = vid, .projections = &.{} };
             },
             .index => |idx| {

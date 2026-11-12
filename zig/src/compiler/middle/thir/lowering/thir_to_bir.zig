@@ -131,7 +131,11 @@ pub const ThirToBir = struct {
         return switch (hir_ty) {
             .builtin => |b| self.builtinToBir(b.kind),
             .named => self.module.types.pointerType(0, .generic) catch 0,
-            .pointer => self.module.types.pointerType(0, .generic) catch 0,
+            .pointer => |p| blk: {
+                const elem = self.typeToBir(p.pointee);
+                const non_void = elem != (self.module.types.voidType() catch 0);
+                break :blk self.module.types.pointerType(if (non_void) elem else 0, .generic) catch 0;
+            },
             .slice => self.module.types.pointerType(0, .generic) catch 0,
             .array => |a| {
                 const elem = self.typeToBir(a.element);
@@ -223,6 +227,7 @@ pub const ThirToBir = struct {
             const thir_vid = ThirValueId.new(@intCast(i));
             const bir_val = self.module.getFunction(func_id).param_values[i];
             try value_map.put(thir_vid, .{ .value = bir_val, .kind = .ssa });
+            try value_ty_map.put(thir_vid, self.typeToBir(func.params[i].ty));
         }
 
         var builder = Builder{
@@ -538,7 +543,10 @@ const Builder = struct {
         const rhs = try self.lowerValueExpr(bin.rhs);
         if (lhs == BIR_NO_VALUE or rhs == BIR_NO_VALUE) return BIR_NO_VALUE;
 
-        const bir_ty = self.resolveBirType(ty, bin.lhs);
+        const bir_ty = switch (bin.op) {
+            .eq, .ne, .lt, .le, .gt, .ge, .and_, .or_ => self.mod.types.scalarType(.i1) catch 0,
+            else => self.resolveBirType(ty, bin.lhs),
+        };
         const bir_op = switch (bin.op) {
             .add => Op.add,
             .sub => Op.sub,
