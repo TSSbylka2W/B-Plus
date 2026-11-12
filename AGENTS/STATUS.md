@@ -285,6 +285,9 @@ ALL CHECKS PASSED
   (`examples/plan/always.b+`);
 - [x] `entry main` вместе с PLAN: тело пользовательского `main` вызывается
   перед запуском машины (`examples/plan/prelude.b+`);
+- [x] порядок обработчиков события: несколько `on` с guard пробуются в
+  порядке объявления, первый прошедший выигрывает
+  (`examples/plan/guards_chain.b+`);
 - [x] удалена заглушка `__plan_event_dispatch` (`xor eax, eax; ret`):
   legacy-диспетчер читает числовой id события через `read_i64`.
 
