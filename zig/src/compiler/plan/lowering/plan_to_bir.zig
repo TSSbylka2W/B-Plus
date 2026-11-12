@@ -15,10 +15,30 @@ fn planFnName(allocator: std.mem.Allocator, state_name: []const u8, suffix: []co
     return std.fmt.allocPrint(allocator, "__plan_state_{s}_{s}", .{ state_name, suffix });
 }
 
+const HirItemKind = hir_arena_mod.HirItem.HirItemKind;
+
+fn addPointerType(arena: *hir_arena_mod.HirArena, pointee: ids.TypeId) ids.TypeId {
+    return arena.addType(.{ .pointer = .{ .mutable = true, .pointee = pointee } });
+}
+
+fn buildStateParams(arena: *hir_arena_mod.HirArena, state: HirItemKind.StateItem) ![]const HirItemKind.Param {
+    const params = try arena.allocator().alloc(HirItemKind.Param, state.fields.len);
+    for (state.fields, 0..) |field, i| {
+        params[i] = .{
+            .name = field.name,
+            .def_id = field.def_id,
+            .ty = addPointerType(arena, field.ty),
+            .span = .{ .file_id = 0, .start = 0, .end = 0 },
+        };
+    }
+    return params;
+}
+
 fn appendPlanFunctionTyped(
     arena: *hir_arena_mod.HirArena,
     span: hir_arena_mod.HirArena.SourceSpan,
     name: []const u8,
+    params: []const HirItemKind.Param,
     body: ids.BodyId,
     ret_ty: ids.TypeId,
 ) !void {
@@ -29,7 +49,7 @@ fn appendPlanFunctionTyped(
             .name = .new(0),
             .name_bytes = owned_name,
             .def_id = .new(0),
-            .params = &.{},
+            .params = params,
             .return_type = ret_ty,
             .body = body,
             .visibility = .public,
@@ -41,9 +61,10 @@ fn appendPlanFunction(
     arena: *hir_arena_mod.HirArena,
     span: hir_arena_mod.HirArena.SourceSpan,
     name: []const u8,
+    params: []const HirItemKind.Param,
     body: ids.BodyId,
 ) !void {
-    try appendPlanFunctionTyped(arena, span, name, body, .{ .index = std.math.maxInt(u32) });
+    try appendPlanFunctionTyped(arena, span, name, params, body, .{ .index = std.math.maxInt(u32) });
 }
 
 fn findOrAddBoolType(arena: *hir_arena_mod.HirArena) ids.TypeId {
@@ -78,24 +99,26 @@ pub fn addEntryFunctions(arena: *hir_arena_mod.HirArena, program: *const ast.Pro
         const state_def = &program.plan.states.items[state_idx];
         state_idx += 1;
 
+        const params = try buildStateParams(arena, state);
+
         if (state.entry) |body| {
             const name = try planFnName(arena.allocator(), state_def.name, "entry");
-            try appendPlanFunction(arena, item.span, name, body);
+            try appendPlanFunction(arena, item.span, name, params, body);
         }
         if (state.exit) |body| {
             const name = try planFnName(arena.allocator(), state_def.name, "exit");
-            try appendPlanFunction(arena, item.span, name, body);
+            try appendPlanFunction(arena, item.span, name, params, body);
         }
 
         const bool_ty = findOrAddBoolType(arena);
         for (state.transitions, 0..) |transition, transition_idx| {
             if (transition.guard_body) |body| {
                 const name = try planGuardFnName(arena.allocator(), state_def.name, transition_idx);
-                try appendPlanFunctionTyped(arena, item.span, name, body, bool_ty);
+                try appendPlanFunctionTyped(arena, item.span, name, params, body, bool_ty);
             }
             if (transition.body) |body| {
                 const name = try planTransitionFnName(arena.allocator(), state_def.name, transition_idx);
-                try appendPlanFunction(arena, item.span, name, body);
+                try appendPlanFunction(arena, item.span, name, params, body);
             }
         }
     }
@@ -142,15 +165,17 @@ fn emitVoidCall(
     func_id: bir_mod.FunctionId,
     block_id: bir_mod.BlockId,
     name: []const u8,
+    args: []const bir_mod.ValueId,
     void_ty: bir_mod.TypeId,
 ) !void {
     const owned = try module.allocator.dupe(u8, name);
+    const owned_args = try module.allocator.dupe(bir_mod.ValueId, args);
     _ = try module.addInst(func_id, block_id, .{
         .op = .call,
         .ty = void_ty,
         .result = bir_mod.NO_VALUE,
         .operands = &.{},
-        .data = .{ .named_call = .{ .name = owned, .args = &.{} } },
+        .data = .{ .named_call = .{ .name = owned, .args = owned_args } },
     });
 }
 
@@ -159,15 +184,17 @@ fn emitResultCall(
     func_id: bir_mod.FunctionId,
     block_id: bir_mod.BlockId,
     name: []const u8,
+    args: []const bir_mod.ValueId,
     ret_ty: bir_mod.TypeId,
 ) !bir_mod.ValueId {
     const owned = try module.allocator.dupe(u8, name);
+    const owned_args = try module.allocator.dupe(bir_mod.ValueId, args);
     return module.addInst(func_id, block_id, .{
         .op = .call,
         .ty = ret_ty,
         .result = bir_mod.NO_VALUE,
         .operands = &.{},
-        .data = .{ .named_call = .{ .name = owned, .args = &.{} } },
+        .data = .{ .named_call = .{ .name = owned, .args = owned_args } },
     });
 }
 
@@ -177,13 +204,14 @@ fn emitStateHook(
     block_id: bir_mod.BlockId,
     state: *const ast.StateDefNode,
     suffix: []const u8,
+    args: []const bir_mod.ValueId,
     void_ty: bir_mod.TypeId,
 ) !void {
     const body = if (std.mem.eql(u8, suffix, "entry")) state.enter_body else state.exit_body;
     if (!hasBody(body)) return;
     const name = try planFnName(module.allocator, state.name, suffix);
     defer module.allocator.free(name);
-    try emitVoidCall(module, func_id, block_id, name, void_ty);
+    try emitVoidCall(module, func_id, block_id, name, args, void_ty);
 }
 
 fn emitTransitionBody(
@@ -193,12 +221,13 @@ fn emitTransitionBody(
     state: *const ast.StateDefNode,
     transition_index: usize,
     transition: *const ast.TransitionNode,
+    args: []const bir_mod.ValueId,
     void_ty: bir_mod.TypeId,
 ) !void {
     if (!hasBody(transition.body)) return;
     const name = try planTransitionFnName(module.allocator, state.name, transition_index);
     defer module.allocator.free(name);
-    try emitVoidCall(module, func_id, block_id, name, void_ty);
+    try emitVoidCall(module, func_id, block_id, name, args, void_ty);
 }
 
 fn emitBranch(
@@ -293,6 +322,8 @@ fn emitTransitionActions(
     target: usize,
     done_block: bir_mod.BlockId,
     state_slot: bir_mod.ValueId,
+    source_args: []const bir_mod.ValueId,
+    target_args: []const bir_mod.ValueId,
     void_ty: bir_mod.TypeId,
     i32_ty: bir_mod.TypeId,
     bool_ty: bir_mod.TypeId,
@@ -302,7 +333,7 @@ fn emitTransitionActions(
 
     if (hasBody(transition.guard)) {
         const guard_name = try planGuardFnName(module.allocator, states[source].name, transition_index);
-        const cond = try emitResultCall(module, main_id, block_id, guard_name, bool_ty);
+        const cond = try emitResultCall(module, main_id, block_id, guard_name, source_args, bool_ty);
 
         const body_name = try std.fmt.allocPrint(module.allocator, "guard_body_{d}", .{block_seq.*});
         block_seq.* += 1;
@@ -313,18 +344,44 @@ fn emitTransitionActions(
     }
 
     if (target != source) {
-        try emitStateHook(module, main_id, action_block, &states[source], "exit", void_ty);
+        try emitStateHook(module, main_id, action_block, &states[source], "exit", source_args, void_ty);
     }
-    try emitTransitionBody(module, main_id, action_block, &states[source], transition_index, transition, void_ty);
+    try emitTransitionBody(module, main_id, action_block, &states[source], transition_index, transition, source_args, void_ty);
 
     const target_value = try emitConstInt(module, main_id, action_block, i32_ty, @intCast(target));
     try emitStore(module, main_id, action_block, i32_ty, state_slot, target_value);
 
     if (target != source) {
-        try emitStateHook(module, main_id, action_block, &states[target], "entry", void_ty);
+        try emitStateHook(module, main_id, action_block, &states[target], "entry", target_args, void_ty);
     }
 
     try emitBranch(module, main_id, action_block, done_block, void_ty);
+}
+
+fn stateArgs(offsets: []const usize, slots: []const bir_mod.ValueId, idx: usize) []const bir_mod.ValueId {
+    if (idx + 1 >= offsets.len) return &.{};
+    return slots[offsets[idx]..offsets[idx + 1]];
+}
+
+fn astTypeToBir(module: *bir_mod.Module, type_name: ?[]const u8) !bir_mod.TypeId {
+    const raw = type_name orelse return module.types.scalarType(.i64);
+    const name = std.mem.trim(u8, raw, " \t\r\n");
+    if (std.mem.eql(u8, name, "bool")) return module.types.scalarType(.i1);
+    if (std.mem.eql(u8, name, "u8")) return module.types.scalarType(.u8);
+    if (std.mem.eql(u8, name, "u32")) return module.types.scalarType(.u32);
+    if (std.mem.eql(u8, name, "u64")) return module.types.scalarType(.u64);
+    if (std.mem.eql(u8, name, "i32")) return module.types.scalarType(.i32);
+    if (std.mem.eql(u8, name, "f64")) return module.types.scalarType(.f64);
+    return module.types.scalarType(.i64);
+}
+
+fn parseStateVarDefault(default_text: ?[]const u8) i64 {
+    const text = default_text orelse return 0;
+    const t = std.mem.trim(u8, text, " \t\r\n");
+    if (t.len == 0) return 0;
+    if (std.mem.eql(u8, t, "true")) return 1;
+    if (std.mem.eql(u8, t, "false")) return 0;
+    return std.fmt.parseInt(i64, t, 10) catch 0;
 }
 
 pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.ProgramNode) !void {
@@ -350,7 +407,32 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
     const initial_value = try emitConstInt(bir_module, main_id, entry_block, i32_ty, @intCast(initialStateIndex(program)));
     try emitStore(bir_module, main_id, entry_block, i32_ty, state_slot, initial_value);
 
-    try emitStateHook(bir_module, main_id, entry_block, &states[initialStateIndex(program)], "entry", void_ty);
+    var slot_offsets = try bir_module.allocator.alloc(usize, states.len + 1);
+    defer bir_module.allocator.free(slot_offsets);
+    var all_slots = std.ArrayList(bir_mod.ValueId).init(bir_module.allocator);
+    defer all_slots.deinit();
+
+    for (states, 0..) |*state, state_idx| {
+        slot_offsets[state_idx] = all_slots.items.len;
+        for (state.variables.items) |*variable| {
+            const slot_ty = try astTypeToBir(bir_module, variable.type_name);
+            const slot = try bir_module.addInst(main_id, entry_block, .{
+                .op = .alloca,
+                .ty = slot_ty,
+                .result = bir_mod.NO_VALUE,
+                .operands = &.{},
+                .data = .none,
+            });
+            const default_value = try emitConstInt(bir_module, main_id, entry_block, slot_ty, parseStateVarDefault(variable.default_value));
+            try emitStore(bir_module, main_id, entry_block, slot_ty, slot, default_value);
+            try all_slots.append(slot);
+        }
+    }
+    slot_offsets[states.len] = all_slots.items.len;
+    const slots = all_slots.items;
+
+    const initial_state = initialStateIndex(program);
+    try emitStateHook(bir_module, main_id, entry_block, &states[initial_state], "entry", stateArgs(slot_offsets, slots, initial_state), void_ty);
 
     var block_seq: usize = 0;
     for (program.plan.fire_events.items) |event_name| {
@@ -403,6 +485,8 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
                 target,
                 done_block,
                 state_slot,
+                stateArgs(slot_offsets, slots, source),
+                stateArgs(slot_offsets, slots, target),
                 void_ty,
                 i32_ty,
                 bool_ty,

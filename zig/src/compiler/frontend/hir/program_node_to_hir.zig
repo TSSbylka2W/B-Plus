@@ -228,7 +228,7 @@ pub const ProgramNodeToHir = struct {
         try self.lowerFunction(entry);
     }
 
-    fn lowerRawBody(self: *ProgramNodeToHir, def_id: DefId, body_str: []const u8) ConvertError!?BodyId {
+    fn lowerRawBody(self: *ProgramNodeToHir, def_id: DefId, body_str: []const u8, vars: []const StateVarBinding) ConvertError!?BodyId {
         if (std.mem.trim(u8, body_str, " \t\r\n").len == 0) return null;
         var bb = BodyBuilder{
             .allocator = self.allocator,
@@ -242,6 +242,9 @@ pub const ProgramNodeToHir = struct {
         };
         defer bb.def_scope.deinit();
         defer bb.func_return_types.deinit();
+        for (vars) |v| {
+            bb.def_scope.put(v.name, v.def_id) catch return error.OutOfMemory;
+        }
         const lines = [_][]const u8{body_str};
         const expr = try self.lowerBodyStr(&bb, &lines);
         const body = HirBody{ .owner = OwnerId.new(def_id.index), .entry = expr, .local_count = @intCast(bb.local_count) };
@@ -252,13 +255,20 @@ pub const ProgramNodeToHir = struct {
         const def_id = try self.getOrCreateDef(state.name);
         const sym_id = self.allocSym();
 
+        var var_bindings = std.ArrayList(StateVarBinding).init(self.allocator);
+        defer var_bindings.deinit();
+
         var fields = std.ArrayList(HirItemKind.StateVar).init(self.hir.allocator());
         for (state.variables.items) |*v| {
+            const v_def = self.allocDef();
+            const v_ty = self.typeNameToId(v.type_name orelse "i64");
             try fields.append(.{
                 .name = self.allocSym(),
-                .ty = self.typeNameToId(v.type_name),
+                .def_id = v_def,
+                .ty = v_ty,
                 .default = null,
             });
+            try var_bindings.append(.{ .name = v.name, .def_id = v_def, .ty = v_ty });
         }
 
         var transitions = std.ArrayList(HirItemKind.Transition).init(self.hir.allocator());
@@ -281,17 +291,20 @@ pub const ProgramNodeToHir = struct {
                     };
                     defer gb.def_scope.deinit();
                     defer gb.func_return_types.deinit();
+                    for (var_bindings.items) |vb| {
+                        gb.def_scope.put(vb.name, vb.def_id) catch return error.OutOfMemory;
+                    }
                     guard_expr = try self.lowerExprStr(&gb, guard_text);
 
                     const ret_text = try std.fmt.allocPrint(self.allocator, "return {s}", .{guard_text});
                     defer self.allocator.free(ret_text);
-                    guard_body = try self.lowerRawBody(def_id, ret_text);
+                    guard_body = try self.lowerRawBody(def_id, ret_text, var_bindings.items);
                 }
             }
 
             var transition_body: ?BodyId = null;
             if (t.body) |body_str| {
-                transition_body = try self.lowerRawBody(def_id, body_str);
+                transition_body = try self.lowerRawBody(def_id, body_str, var_bindings.items);
             }
 
             try transitions.append(.{
@@ -308,8 +321,8 @@ pub const ProgramNodeToHir = struct {
             });
         }
 
-        const entry_body = if (state.enter_body) |body_str| try self.lowerRawBody(def_id, body_str) else null;
-        const exit_body = if (state.exit_body) |body_str| try self.lowerRawBody(def_id, body_str) else null;
+        const entry_body = if (state.enter_body) |body_str| try self.lowerRawBody(def_id, body_str, var_bindings.items) else null;
+        const exit_body = if (state.exit_body) |body_str| try self.lowerRawBody(def_id, body_str, var_bindings.items) else null;
 
         const item = HirItem{
             .span = .{ .file_id = 0, .start = 0, .end = 0 },
@@ -1209,6 +1222,12 @@ pub const ProgramNodeToHir = struct {
             .kind = .missing,
         });
     }
+};
+
+const StateVarBinding = struct {
+    name: []const u8,
+    def_id: DefId,
+    ty: TypeId,
 };
 
 const BodyBuilder = struct {

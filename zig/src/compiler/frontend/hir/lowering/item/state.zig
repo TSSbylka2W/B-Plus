@@ -11,6 +11,7 @@ pub fn lowerStateItem(self: *HirLowering, state: ast.StateDefNode) LowerError!It
     for (state.variables.items) |_| {
         fields.append(.{
             .name = .INVALID,
+            .def_id = .INVALID,
             .ty = .INVALID,
             .default = null,
         }) catch return error.OutOfMemory;
