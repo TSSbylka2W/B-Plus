@@ -280,6 +280,11 @@ ALL CHECKS PASSED
   в `entry`/`exit`/guard/transition-хуки (`examples/plan/statevar.b+`);
 - [x] stdin → события: `fire stdin` читает строки через `bpc_read_line` и
   сопоставляет их с известными событиями (`examples/plan/stdin_events.b+`);
+- [x] `always` на рантайм-уровне: проверяется сразу после `entry` и после
+  каждого перехода, цепочки с guard'ами, циклы через обратное ребро
+  (`examples/plan/always.b+`);
+- [x] `entry main` вместе с PLAN: тело пользовательского `main` вызывается
+  перед запуском машины (`examples/plan/prelude.b+`);
 - [x] удалена заглушка `__plan_event_dispatch` (`xor eax, eax; ret`):
   legacy-диспетчер читает числовой id события через `read_i64`.
 

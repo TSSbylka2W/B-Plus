@@ -154,6 +154,10 @@ fn findTransitionIndex(state: *const ast.StateDefNode, event_name: []const u8) ?
         const name = t.event_name orelse continue;
         if (std.mem.eql(u8, name, event_name)) return i;
     }
+    return null;
+}
+
+fn findAlwaysIndex(state: *const ast.StateDefNode) ?usize {
     for (state.transitions.items, 0..) |t, i| {
         if (t.is_always) return i;
     }
@@ -311,51 +315,114 @@ fn emitStore(
     });
 }
 
-fn emitTransitionActions(
+const DispatchContext = struct {
     module: *bir_mod.Module,
     main_id: bir_mod.FunctionId,
-    block_id: bir_mod.BlockId,
     states: []const ast.StateDefNode,
+    state_slot: bir_mod.ValueId,
+    slot_offsets: []const usize,
+    slots: []const bir_mod.ValueId,
+    void_ty: bir_mod.TypeId,
+    i32_ty: bir_mod.TypeId,
+    bool_ty: bir_mod.TypeId,
+    block_seq: *usize,
+
+    fn argsFor(self: *const DispatchContext, idx: usize) []const bir_mod.ValueId {
+        return stateArgs(self.slot_offsets, self.slots, idx);
+    }
+};
+
+fn emitTransitionActions(
+    ctx: *const DispatchContext,
+    block_id: bir_mod.BlockId,
     source: usize,
     transition_index: usize,
     transition: *const ast.TransitionNode,
     target: usize,
     done_block: bir_mod.BlockId,
-    state_slot: bir_mod.ValueId,
-    source_args: []const bir_mod.ValueId,
-    target_args: []const bir_mod.ValueId,
-    void_ty: bir_mod.TypeId,
-    i32_ty: bir_mod.TypeId,
-    bool_ty: bir_mod.TypeId,
-    block_seq: *usize,
-) !void {
+    guard_fail_block: bir_mod.BlockId,
+    settle_after: bool,
+) anyerror!void {
+    const module = ctx.module;
+    const main_id = ctx.main_id;
     var action_block = block_id;
 
     if (hasBody(transition.guard)) {
-        const guard_name = try planGuardFnName(module.allocator, states[source].name, transition_index);
-        const cond = try emitResultCall(module, main_id, block_id, guard_name, source_args, bool_ty);
+        const guard_name = try planGuardFnName(module.allocator, ctx.states[source].name, transition_index);
+        const cond = try emitResultCall(module, main_id, block_id, guard_name, ctx.argsFor(source), ctx.bool_ty);
 
-        const body_name = try std.fmt.allocPrint(module.allocator, "guard_body_{d}", .{block_seq.*});
-        block_seq.* += 1;
+        const body_name = try std.fmt.allocPrint(module.allocator, "guard_body_{d}", .{ctx.block_seq.*});
+        ctx.block_seq.* += 1;
         const guard_body_block = try module.addBlock(main_id, body_name);
 
-        try emitCondBranch(module, main_id, block_id, cond, guard_body_block, done_block, void_ty);
+        try emitCondBranch(module, main_id, block_id, cond, guard_body_block, guard_fail_block, ctx.void_ty);
         action_block = guard_body_block;
     }
 
     if (target != source) {
-        try emitStateHook(module, main_id, action_block, &states[source], "exit", source_args, void_ty);
+        try emitStateHook(module, main_id, action_block, &ctx.states[source], "exit", ctx.argsFor(source), ctx.void_ty);
     }
-    try emitTransitionBody(module, main_id, action_block, &states[source], transition_index, transition, source_args, void_ty);
+    try emitTransitionBody(module, main_id, action_block, &ctx.states[source], transition_index, transition, ctx.argsFor(source), ctx.void_ty);
 
-    const target_value = try emitConstInt(module, main_id, action_block, i32_ty, @intCast(target));
-    try emitStore(module, main_id, action_block, i32_ty, state_slot, target_value);
+    const target_value = try emitConstInt(module, main_id, action_block, ctx.i32_ty, @intCast(target));
+    try emitStore(module, main_id, action_block, ctx.i32_ty, ctx.state_slot, target_value);
 
     if (target != source) {
-        try emitStateHook(module, main_id, action_block, &states[target], "entry", target_args, void_ty);
+        try emitStateHook(module, main_id, action_block, &ctx.states[target], "entry", ctx.argsFor(target), ctx.void_ty);
     }
 
-    try emitBranch(module, main_id, action_block, done_block, void_ty);
+    if (settle_after) {
+        const visited = try module.allocator.alloc(?bir_mod.BlockId, ctx.states.len);
+        defer module.allocator.free(visited);
+        @memset(visited, null);
+        try emitSettleChain(ctx, action_block, target, done_block, visited);
+        return;
+    }
+
+    try emitBranch(module, main_id, action_block, done_block, ctx.void_ty);
+}
+
+/// Emits the settlement chain for `always` transitions: after entering
+/// `entered`, check its unconditional transition, run it when the guard passes,
+/// and repeat for the new state. Cycles branch back to an already emitted check
+/// block, so the guard is re-evaluated instead of unrolling forever.
+fn emitSettleChain(
+    ctx: *const DispatchContext,
+    block_id: bir_mod.BlockId,
+    entered: usize,
+    done_block: bir_mod.BlockId,
+    visited: []?bir_mod.BlockId,
+) anyerror!void {
+    const module = ctx.module;
+    const main_id = ctx.main_id;
+
+    if (visited[entered]) |check_block| {
+        try emitBranch(module, main_id, block_id, check_block, ctx.void_ty);
+        return;
+    }
+
+    const transition_index = findAlwaysIndex(&ctx.states[entered]) orelse {
+        try emitBranch(module, main_id, block_id, done_block, ctx.void_ty);
+        return;
+    };
+    const transition = &ctx.states[entered].transitions.items[transition_index];
+    const target = resolveTarget(ctx.states, entered, transition) orelse {
+        try emitBranch(module, main_id, block_id, done_block, ctx.void_ty);
+        return;
+    };
+
+    const check_name = try std.fmt.allocPrint(module.allocator, "always_check_{d}", .{ctx.block_seq.*});
+    ctx.block_seq.* += 1;
+    const check_block = try module.addBlock(main_id, check_name);
+    visited[entered] = check_block;
+    try emitBranch(module, main_id, block_id, check_block, ctx.void_ty);
+
+    const cont_name = try std.fmt.allocPrint(module.allocator, "always_next_{d}", .{ctx.block_seq.*});
+    ctx.block_seq.* += 1;
+    const cont_block = try module.addBlock(main_id, cont_name);
+
+    try emitTransitionActions(ctx, check_block, entered, transition_index, transition, target, cont_block, done_block, false);
+    try emitSettleChain(ctx, cont_block, target, done_block, visited);
 }
 
 fn stateArgs(offsets: []const usize, slots: []const bir_mod.ValueId, idx: usize) []const bir_mod.ValueId {
@@ -408,23 +475,6 @@ fn emitConstString(
     });
 }
 
-const DispatchContext = struct {
-    module: *bir_mod.Module,
-    main_id: bir_mod.FunctionId,
-    states: []const ast.StateDefNode,
-    state_slot: bir_mod.ValueId,
-    slot_offsets: []const usize,
-    slots: []const bir_mod.ValueId,
-    void_ty: bir_mod.TypeId,
-    i32_ty: bir_mod.TypeId,
-    bool_ty: bir_mod.TypeId,
-    block_seq: *usize,
-
-    fn argsFor(self: *const DispatchContext, idx: usize) []const bir_mod.ValueId {
-        return stateArgs(self.slot_offsets, self.slots, idx);
-    }
-};
-
 /// Emits the compile-time dispatch chain for one event: for every state that
 /// handles `event_name`, compare the runtime state slot and jump to the
 /// matching transition. All paths converge on `done_block`.
@@ -462,22 +512,15 @@ fn emitEventDispatch(
         try emitCondBranch(module, ctx.main_id, dispatch_block, same_state, match_block, next_block, ctx.void_ty);
 
         try emitTransitionActions(
-            module,
-            ctx.main_id,
+            ctx,
             match_block,
-            ctx.states,
             source,
             transition_index,
             transition,
             target,
             done_block,
-            ctx.state_slot,
-            ctx.argsFor(source),
-            ctx.argsFor(target),
-            ctx.void_ty,
-            ctx.i32_ty,
-            ctx.bool_ty,
-            ctx.block_seq,
+            done_block,
+            true,
         );
 
         dispatch_block = next_block;
@@ -515,7 +558,6 @@ fn collectEventNames(
 /// the loop.
 fn emitStdinLoop(
     ctx: *const DispatchContext,
-    entry_block: bir_mod.BlockId,
     current_block: bir_mod.BlockId,
 ) !bir_mod.BlockId {
     const module = ctx.module;
@@ -525,14 +567,14 @@ fn emitStdinLoop(
     const i64_ty = try module.types.scalarType(.i64);
     const buf_ty = try module.types.arrayType(u8_ty, 256);
 
-    const buf = try module.addInst(ctx.main_id, entry_block, .{
+    const buf = try module.addInst(ctx.main_id, current_block, .{
         .op = .alloca,
         .ty = buf_ty,
         .result = bir_mod.NO_VALUE,
         .operands = &.{},
         .data = .none,
     });
-    const buf_size = try emitConstInt(module, ctx.main_id, entry_block, i64_ty, 256);
+    const buf_size = try emitConstInt(module, ctx.main_id, current_block, i64_ty, 256);
 
     const loop_name = try std.fmt.allocPrint(allocator, "stdin_loop_{d}", .{ctx.block_seq.*});
     ctx.block_seq.* += 1;
@@ -601,11 +643,26 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
     const void_ty = try bir_module.types.voidType();
     const bool_ty = try bir_module.types.scalarType(.i1);
     const i32_ty = try bir_module.types.scalarType(.i32);
+
+    // A user `entry main` body becomes a prelude called from the generated
+    // runtime main, so PLAN programs can both initialize state and run.
+    var user_main_name: ?[]const u8 = null;
+    for (bir_module.functions.items) |*func| {
+        if (!std.mem.eql(u8, func.name, "main")) continue;
+        user_main_name = try bir_module.allocator.dupe(u8, "__plan_user_main");
+        func.name = user_main_name.?;
+        break;
+    }
+
     const main_id = try bir_module.addFunction("main", void_ty, .entry);
     bir_module.entry_point = main_id;
 
     const entry_block = try bir_module.addBlock(main_id, "entry");
     var current_block = entry_block;
+
+    if (user_main_name) |name| {
+        try emitVoidCall(bir_module, main_id, entry_block, name, &.{}, void_ty);
+    }
 
     const state_slot = try bir_module.addInst(main_id, entry_block, .{
         .op = .alloca,
@@ -658,9 +715,20 @@ pub fn createRuntimeMain(bir_module: *bir_mod.Module, program: *const ast.Progra
         .block_seq = &block_seq,
     };
 
+    {
+        const settled_name = try std.fmt.allocPrint(bir_module.allocator, "initial_settled_{d}", .{block_seq});
+        block_seq += 1;
+        const settled_block = try bir_module.addBlock(main_id, settled_name);
+        const visited = try bir_module.allocator.alloc(?bir_mod.BlockId, states.len);
+        defer bir_module.allocator.free(visited);
+        @memset(visited, null);
+        try emitSettleChain(&dispatch_ctx, current_block, initial_state, settled_block, visited);
+        current_block = settled_block;
+    }
+
     for (program.plan.fire_events.items) |event_name| {
         if (std.mem.eql(u8, event_name, "stdin")) {
-            current_block = try emitStdinLoop(&dispatch_ctx, entry_block, current_block);
+            current_block = try emitStdinLoop(&dispatch_ctx, current_block);
             continue;
         }
         if (!hasEventCandidates(states, event_name)) continue;
