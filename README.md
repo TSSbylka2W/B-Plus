@@ -1,4 +1,4 @@
-﻿# B+ 0.2.0 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
+﻿# B+ 0.2.1 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 > English version: second half of this file.
 
@@ -16,12 +16,12 @@
 - [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
 
-### Что нового в 0.2.0
+### Что нового в 0.2.1
 
 - Проверка границ массивов `[N]T`: `panic: index out of bounds`, код выхода `134`
 - Литералы структур: `var p = Point { x: 10, y: 20 }` (любой порядок полей, zero-fill)
-- Комментарии `//` в любой строке тела функции, включая строчные
-- Версия `0.2.0` в `bpc --version`
+- Комментарии `//` и `--` в любой строке тела функции, включая строчные
+- Версия `0.2.1` в `bpc --version`
 - E2E: 17 кейсов, покрывающих METAL и PLAN, Windows и ELF-образы
 
 - Новая архитектура: Frontend → HIR → BIR → MIR → Targets
@@ -582,17 +582,17 @@ SOFTWARE.
 
 ---
 
-# B+ 0.2.0 — the B+ language compiler (Frontend → HIR → THIR → BIR → MIR → Targets)
+# B+ 0.2.1 — the B+ language compiler (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 **B+** compiles `.b+` files directly to x64 machine code and packages them into Windows PE executables (.exe/.dll).
 No assemblers, linkers, or LLVM — the entire code generator and optimizer are written from scratch in Zig.
 
-### What's new in 0.2.0
+### What's new in 0.2.1
 
 - Array bounds checks `[N]T`: `panic: index out of bounds`, exit code `134`
 - Struct literals: `var p = Point { x: 10, y: 20 }` (any field order, zero-fill)
-- `//` comments on any body line, including trailing comments
-- Version `0.2.0` via `bpc --version`
+- `//` and `--` comments on any body line, including trailing comments
+- Version `0.2.1` via `bpc --version`
 - E2E: 17 cases covering METAL and PLAN, Windows and ELF images
 
 - **Frontend → HIR → BIR → MIR → Targets architecture** — full compiler migration to a

@@ -10,6 +10,7 @@ struct Triple {
 }
 
 fn main() {
+    -- Both comment styles work inside function bodies.
     // Type is inferred from the literal.
     var p = Point { x: 10, y: 20 }
     print_i64(p.x + p.y)

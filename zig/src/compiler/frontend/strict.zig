@@ -802,6 +802,10 @@ fn tokenize(allocator: std.mem.Allocator, source: []const u8) ![]Tok {
             while (index < source.len and source[index] != '\n') index += 1;
             continue;
         }
+        if (byte == '-' and index + 1 < source.len and source[index + 1] == '-') {
+            while (index < source.len and source[index] != '\n') index += 1;
+            continue;
+        }
         if (byte == '/' and index + 1 < source.len and source[index + 1] == '*') {
             index += 2;
             while (index + 1 < source.len and !(source[index] == '*' and source[index + 1] == '/')) index += 1;

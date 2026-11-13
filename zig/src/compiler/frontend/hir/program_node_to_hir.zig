@@ -1448,7 +1448,7 @@ const StructLiteralParts = struct { name: []const u8, body: []const u8 };
 
 /// Removes `// ...` comments from a statement, ignoring `//` inside strings.
 fn stripLineComments(allocator: Allocator, text: []const u8) ConvertError![]const u8 {
-    if (std.mem.indexOf(u8, text, "//") == null) return text;
+    if (std.mem.indexOf(u8, text, "//") == null and std.mem.indexOf(u8, text, "--") == null) return text;
     var out = std.ArrayList(u8).init(allocator);
     var in_str = false;
     var i: usize = 0;
@@ -1461,6 +1461,10 @@ fn stripLineComments(allocator: Allocator, text: []const u8) ConvertError![]cons
             continue;
         }
         if (!in_str and c == '/' and i + 1 < text.len and text[i + 1] == '/') {
+            while (i < text.len and text[i] != '\n') : (i += 1) {}
+            continue;
+        }
+        if (!in_str and c == '-' and i + 1 < text.len and text[i + 1] == '-') {
             while (i < text.len and text[i] != '\n') : (i += 1) {}
             continue;
         }
