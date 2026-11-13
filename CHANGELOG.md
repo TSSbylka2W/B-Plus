@@ -21,6 +21,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   starts (`prelude.b+`).
 - Multiple guarded `on` handlers for the same event are tried in declaration
   order; the first passing guard wins (`guards_chain.b+`).
+- Bounds checks for fixed-size arrays `[N]T`: every access verifies
+  `0 <= index < N`. Out-of-range accesses print
+  `panic: index out of bounds` and exit with code `134`.
+- Runtime helper `bpc_bounds_check` in both the Windows and Linux runtimes.
+- E2E case `bounds` (`examples/bounds.b+`).
 
 ### Changed
 
@@ -30,6 +35,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   (byte-wise reads in both Windows and Linux runtimes).
 - `bpc run` inherits stdio so programs can read stdin.
 - `bpc run` accepts redirected or piped stdin for interactive programs.
+
+### Fixed
+
+- x64 codegen for `unreachable_op` / `trap`: `UD2` is now emitted without an
+  operand, so the x64 verifier no longer rejects the block with
+  `ExtraOperands`.
 
 ### Removed
 

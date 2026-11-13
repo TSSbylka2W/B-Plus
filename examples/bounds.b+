@@ -1,0 +1,12 @@
+fn main() {
+    var xs: [4]i64 = [10, 20, 30, 40]
+    var total: i64 = 0
+    var i: i64 = 0
+    while i < 4 {
+        total += xs[i]
+        i += 1
+    }
+    print_i64(total)
+    xs[2] = 99
+    print_i64(xs[2])
+}

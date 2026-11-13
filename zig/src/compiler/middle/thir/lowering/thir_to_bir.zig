@@ -734,6 +734,18 @@ const Builder = struct {
         return self.emitOp(.@"const", i64_ty, &.{}, .{ .const_data = .{ .int = @intCast(value) } });
     }
 
+    /// Emit a runtime bounds check for a fixed-size array access.
+    /// The call itself is a no-op for valid indices; out-of-range accesses
+    /// print a panic message and terminate the process. Keeping the check as
+    /// a plain call avoids splitting blocks during lowering (which would
+    /// invalidate SSA/dominance assumptions of later passes).
+    fn emitBoundsCheck(self: *Builder, index: BIRValueId, len: u32) LowerError!void {
+        const void_ty = try self.mod.types.voidType();
+        const len_val = try self.emitConstI64(len);
+        const args = try self.alloc.dupe(BIRValueId, &.{ index, len_val });
+        _ = try self.emitOp(.call, void_ty, &.{}, .{ .named_call = .{ .name = "bpc_bounds_check", .args = args } });
+    }
+
     fn lowerPlace(self: *Builder, place: ThirPlace) LowerError!BIRValueId {
         if (!place.local.isValid()) return BIR_NO_VALUE;
 
@@ -769,6 +781,9 @@ const Builder = struct {
                     };
                     const idx = try self.lowerValueExpr(index_vid);
                     if (idx == BIR_NO_VALUE) return BIR_NO_VALUE;
+                    if (self.mod.types.get(current_ty).kind == .array) {
+                        try self.emitBoundsCheck(idx, self.mod.types.get(current_ty).kind.array.len);
+                    }
                     const scale = try self.emitConstI64(self.mod.types.sizeOf(elem_ty));
                     const i64_ty = try self.mod.types.scalarType(.i64);
                     const off = try self.emitOp(.mul, i64_ty, &.{ idx, scale }, .{ .none = {} });

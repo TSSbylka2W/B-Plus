@@ -31,7 +31,7 @@
 - Фиксированная база `0x140000000`, ASLR off.
 - Внешний `lld-link` и переменная `BPC_USE_LLD` удалены.
 - Рантайм `minrt.c` встроен в `bpc`.
-- E2E: **10 passed, 0 failed**.
+- E2E: **16 passed, 0 failed**.
 
 ### Linux (ELF)
 
@@ -41,7 +41,7 @@
 - Статический образ: без `PT_INTERP`, без `DT_NEEDED`, без libc.
 - `bpc run <file> --target linux` собирает образ.
 - `bpc` собирается и для Linux (`zig build -Dtarget=x86_64-linux-gnu`).
-- E2E образов: **10 passed, 0 failed** (структурная проверка на Windows).
+- E2E образов: **16 passed, 0 failed** (структурная проверка на Windows).
 - CI-job `linux` собирает компилятор, запускает unit-тесты, `doctor`,
   strict и E2E нативно. В этой локальной среде WSL нет, поэтому Linux-бинарь
   здесь только кросс-собран, а не запущен.
@@ -56,6 +56,21 @@
   функции, массивы, структуры/enum, комментарии, диагностика,
   METAL.
 - `tests/README.md`, `examples/README.md`.
+
+## Цикл 2026-11-13: проверка границ массивов
+
+1. Каждый доступ к массиву фиксированной длины `[N]T` проходит проверку
+   `0 <= i < N`; при выходе за границы программа печатает
+   `panic: index out of bounds` и завершается с кодом `134`.
+2. Проверка реализована одним вызовом рантайма `bpc_bounds_check(i, N)`
+   из `lowerPlace` (проекция `.index` с типом-массивом), без расщепления
+   базовых блоков — это сохраняет корректность SSA/доминаторов.
+3. `bpc_bounds_check` добавлен в `minrt.c` и `linuxrt.zig`; встроенные
+   `minrt.obj`/`linuxrt.obj` перегенерированы.
+4. Исправлен кодоген `unreachable_op`: `selectTrap` теперь эмитит `UD2`
+   без операндов (раньше x64-верификатор падал с `ExtraOperands`).
+5. Добавлен `examples/bounds.b+` и E2E-кейс `bounds`; `build.ps1 check` —
+   `ALL CHECKS PASSED`, Strict 51/51, E2E 16/16 на Windows и Linux-образах.
 
 ## Цикл 2026-11-08: поставка и переносимость
 
