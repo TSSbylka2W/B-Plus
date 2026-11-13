@@ -1,4 +1,4 @@
-﻿# B+ 0.2.1 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
+﻿# B+ 0.2.2 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 > English version: second half of this file.
 
@@ -15,6 +15,16 @@
 - [docs/ROADMAP.md](docs/ROADMAP.md) — дорожная карта до продакшена;
 - [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
+
+### Что нового в 0.2.2
+
+- Исправлена раскладка стека: spill-слоты больше не перекрывают массивы
+  (`[N]i64`), корректная сортировка вставками на малых массивах
+- Переписан регалокатор без splitting по vreg; loop-carried значения больше
+  не рематериализуются как константы
+- Short-circuit для `&&` и `||`
+- Бенчмарки против Rust/C++: `benchmarks/` + `benchmarks/rust/`
+- Версия `0.2.2` в `bpc --version`
 
 ### Что нового в 0.2.1
 
@@ -582,10 +592,20 @@ SOFTWARE.
 
 ---
 
-# B+ 0.2.1 — the B+ language compiler (Frontend → HIR → THIR → BIR → MIR → Targets)
+# B+ 0.2.2 — the B+ language compiler (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 **B+** compiles `.b+` files directly to x64 machine code and packages them into Windows PE executables (.exe/.dll).
 No assemblers, linkers, or LLVM — the entire code generator and optimizer are written from scratch in Zig.
+
+### What's new in 0.2.2
+
+- Fixed stack-slot layout: spill slots no longer overlap `[N]i64` arrays,
+  insertion sort on small arrays now produces correct results
+- Register allocator rewritten without per-vreg splitting; loop-carried values
+  are no longer rematerialised as constants
+- Short-circuit evaluation for `&&` and `||`
+- Benchmarks against Rust/C++: `benchmarks/` + `benchmarks/rust/`
+- Version `0.2.2` via `bpc --version`
 
 ### What's new in 0.2.1
 
