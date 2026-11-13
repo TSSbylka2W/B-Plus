@@ -1,8 +1,8 @@
-﻿# B+ v4.6.4-beta — Compiled `.plan` / `.metal` Language (Frontend → HIR → BIR → MIR → Targets)
+﻿# B+ 0.2.0 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
 
-> [English version ↓](#b-v461-beta--compiled-plan--metal-language-frontend--hir--bir--mir--targets)
+> English version: second half of this file.
 
-**B+** компилирует `.plan` / `.metal` файлы напрямую в машинный код x64 и упаковывает в Windows PE (.exe/.dll).
+**B+** компилирует `.b+` файлы напрямую в машинный код x64 и упаковывает в Windows PE (.exe/.dll).
 Никаких ассемблеров, линкеров, LLVM — весь кодогенератор и оптимизатор написаны с нуля на Zig.
 
 ## Документация
@@ -16,7 +16,13 @@
 - [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
 
-### Что нового в v4.6.4-beta
+### Что нового в 0.2.0
+
+- Проверка границ массивов `[N]T`: `panic: index out of bounds`, код выхода `134`
+- Литералы структур: `var p = Point { x: 10, y: 20 }` (любой порядок полей, zero-fill)
+- Комментарии `//` в любой строке тела функции, включая строчные
+- Версия `0.2.0` в `bpc --version`
+- E2E: 17 кейсов, покрывающих METAL и PLAN, Windows и ELF-образы
 
 - Новая архитектура: Frontend → HIR → BIR → MIR → Targets
 - Разделение слоёв: frontend / middle(BIR) / backend(MIR) / targets
@@ -576,12 +582,18 @@ SOFTWARE.
 
 ---
 
-# B+ v4.6.4-beta — Compiled `.b+` Language (Frontend → HIR → BIR → MIR → Targets)
+# B+ 0.2.0 — the B+ language compiler (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 **B+** compiles `.b+` files directly to x64 machine code and packages them into Windows PE executables (.exe/.dll).
 No assemblers, linkers, or LLVM — the entire code generator and optimizer are written from scratch in Zig.
 
-### What's new in v4.6.4-beta
+### What's new in 0.2.0
+
+- Array bounds checks `[N]T`: `panic: index out of bounds`, exit code `134`
+- Struct literals: `var p = Point { x: 10, y: 20 }` (any field order, zero-fill)
+- `//` comments on any body line, including trailing comments
+- Version `0.2.0` via `bpc --version`
+- E2E: 17 cases covering METAL and PLAN, Windows and ELF images
 
 - **Frontend → HIR → BIR → MIR → Targets architecture** — full compiler migration to a
   multi-level architecture inspired by LLVM/rustc with strictly one-way dependency flow.
@@ -998,7 +1010,7 @@ BIR (SSA)  ──── MIR (Machine IR)  ──── x64 Machine Code
 
 ### E2E Tests
 
-25 codegen E2E tests (BIR → MIR → x64 → execute):
+17 end-to-end tests (parser → HIR → THIR → BIR → MIR → x64 → execute or ELF image check), plus the codegen tests below:
 
 - Integer arithmetic: add, sub, mul, div, neg, not, and/or/xor
 - Branching: if/else, phi nodes
