@@ -371,6 +371,29 @@ fn defineVarsFromStatement(
     }
 }
 
+fn stripLineComments(allocator: Allocator, text: []const u8) ![]const u8 {
+    if (std.mem.indexOf(u8, text, "//") == null) return text;
+    var out = std.ArrayList(u8).init(allocator);
+    var in_str = false;
+    var i: usize = 0;
+    while (i < text.len) {
+        const c = text[i];
+        if (c == '"') {
+            in_str = !in_str;
+            try out.append(c);
+            i += 1;
+            continue;
+        }
+        if (!in_str and c == '/' and i + 1 < text.len and text[i + 1] == '/') {
+            while (i < text.len and text[i] != '\n') : (i += 1) {}
+            continue;
+        }
+        try out.append(c);
+        i += 1;
+    }
+    return try out.toOwnedSlice();
+}
+
 fn validateFuncBody(
     allocator: Allocator,
     func: ast.EntryDecl,
@@ -391,7 +414,8 @@ fn validateFuncBody(
     }
 
     var return_count: usize = 0;
-    for (func.body_lines.items) |line| {
+    for (func.body_lines.items) |raw_line| {
+        const line = try stripLineComments(allocator, raw_line);
         const trimmed = std.mem.trim(u8, line, " \t\r\n");
         if (trimmed.len == 0) continue;
 
@@ -508,7 +532,8 @@ fn validateBody(
     defer loop_levels.deinit();
 
     var lines = std.mem.splitScalar(u8, body, '\n');
-    while (lines.next()) |line| {
+    while (lines.next()) |raw_line| {
+        const line = try stripLineComments(allocator, raw_line);
         var stmts = std.mem.splitScalar(u8, line, ';');
         while (stmts.next()) |stmt| {
             const trimmed = std.mem.trim(u8, stmt, " \t\r\n");
@@ -636,6 +661,11 @@ fn validateVarRefs(
     src: []const u8,
 ) !void {
     var i: usize = 0;
+    // Brace depth and, when inside a `Name { ... }` struct literal, the depth
+    // of the brace that opened it. Field names in such a literal (`x:` in
+    // `Point { x: 1 }`) are not variables and must not be resolved.
+    var brace_depth: i32 = 0;
+    var struct_literal_depth: i32 = -1;
     while (i < line.len) {
         while (i < line.len and (line[i] == ' ' or line[i] == '\t' or line[i] == '\r' or line[i] == '\n')) : (i += 1) {}
         if (i >= line.len) break;
@@ -659,6 +689,23 @@ fn validateVarRefs(
             const ident = line[start..i];
 
             const after_ident = std.mem.trimLeft(u8, line[i..], " \t");
+
+            // `Name { ... }` starts a struct literal if `Name` is a known type.
+            if (after_ident.len > 0 and after_ident[0] == '{' and
+                (defined_structs.get(ident) != null or isType(ident)))
+            {
+                struct_literal_depth = brace_depth;
+                i += 1;
+                continue;
+            }
+
+            // A field name inside a struct literal, e.g. `x` in `Point { x: 1 }`.
+            if (struct_literal_depth >= 0 and brace_depth > struct_literal_depth and
+                after_ident.len > 0 and after_ident[0] == ':')
+            {
+                i += 1;
+                continue;
+            }
 
             if (after_ident.len > 0 and after_ident[0] == '(') continue;
 
@@ -726,6 +773,14 @@ fn validateVarRefs(
                 return SemaError.UndefinedVariable;
             }
         } else {
+            if (line[i] == '{') {
+                brace_depth += 1;
+            } else if (line[i] == '}') {
+                if (brace_depth > 0) brace_depth -= 1;
+                if (struct_literal_depth >= 0 and brace_depth <= struct_literal_depth) {
+                    struct_literal_depth = -1;
+                }
+            }
             i += 1;
         }
     }
@@ -865,8 +920,36 @@ fn extractVarName(rest: []const u8) []const u8 {
 
 fn extractVarType(rest: []const u8) ?[]const u8 {
     const trimmed = std.mem.trim(u8, rest, " \t\r\n");
-    const colon_idx = std.mem.indexOfScalar(u8, trimmed, ':') orelse return null;
-    const after_colon = std.mem.trim(u8, trimmed[colon_idx + 1 ..], " \t\r\n");
+    // Only a colon at the top level (before '=') introduces a type
+    // annotation. Colons inside struct literals (`Point { x: 1 }`) or
+    // other nested syntax must be ignored.
+    var depth: i32 = 0;
+    var colon_idx: ?usize = null;
+    for (trimmed, 0..) |c, i| {
+        if (c == '(' or c == '[' or c == '{') {
+            depth += 1;
+            continue;
+        }
+        if (c == ')' or c == ']' or c == '}') {
+            if (depth > 0) depth -= 1;
+            continue;
+        }
+        if (depth != 0) continue;
+        if (c == '=') {
+            const prev_is_operator = i > 0 and
+                (trimmed[i - 1] == '=' or trimmed[i - 1] == '<' or
+                    trimmed[i - 1] == '>' or trimmed[i - 1] == '!');
+            const next_is_eq = i + 1 < trimmed.len and trimmed[i + 1] == '=';
+            if (prev_is_operator or next_is_eq) continue;
+            break;
+        }
+        if (c == ':') {
+            colon_idx = i;
+            break;
+        }
+    }
+    const ci = colon_idx orelse return null;
+    const after_colon = std.mem.trim(u8, trimmed[ci + 1 ..], " \t\r\n");
     var end: usize = 0;
     while (end < after_colon.len and std.ascii.isAlphanumeric(after_colon[end])) : (end += 1) {}
     if (end == 0) return null;

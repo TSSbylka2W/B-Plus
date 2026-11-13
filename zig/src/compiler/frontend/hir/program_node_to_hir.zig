@@ -452,8 +452,29 @@ pub const ProgramNodeToHir = struct {
         });
     }
 
+    /// Desugar `var p = Point { x: 1, y: 2 }` into per-field assignments.
+    /// Structs are laid out as arrays of i64 slots, so this reuses the normal
+    /// field write path. Missing fields are zero-filled.
+    fn lowerStructLiteral(self: *ProgramNodeToHir, bb: *BodyBuilder, var_name: []const u8, lit: StructLiteralParts, stmts: *std.ArrayList(StmtId)) ConvertError!void {
+        const sd = self.program.metal.struct_defs.get(lit.name) orelse return;
+        const parts = try splitTopLevel(self.hir.allocator(), lit.body, ',');
+        for (sd.fields.items) |f| {
+            var value_text: []const u8 = "0";
+            for (parts) |part| {
+                const colon = std.mem.indexOfScalar(u8, part, ':') orelse continue;
+                const field_name = std.mem.trim(u8, part[0..colon], " \t\r\n");
+                if (std.mem.eql(u8, field_name, f.name)) {
+                    value_text = std.mem.trim(u8, part[colon + 1 ..], " \t\r\n");
+                    break;
+                }
+            }
+            const field_line = try std.fmt.allocPrint(self.hir.allocator(), "{s}.{s} = {s}", .{ var_name, f.name, value_text });
+            try self.lowerStmtLine(bb, field_line, stmts);
+        }
+    }
+
     fn lowerStmtLine(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
-        const t = std.mem.trim(u8, line, " \t\r\n");
+        const t = std.mem.trim(u8, try stripLineComments(self.hir.allocator(), line), " \t\r\n");
         if (t.len == 0) return;
 
         if (std.mem.startsWith(u8, t, "match ") or std.mem.startsWith(u8, t, "match(")) {
@@ -497,11 +518,19 @@ pub const ProgramNodeToHir = struct {
             var init_expr: ?ExprId = null;
             var init_text: []const u8 = "";
             var array_literal: ?[]const u8 = null;
+            var struct_literal: ?StructLiteralParts = null;
             const has_array_annotation = self.arrayLength(var_ty) != null;
             if (findAssignOp(rest)) |eq| {
                 const expr_str = std.mem.trim(u8, rest[eq + 1 ..], " \t\r\n");
                 init_text = expr_str;
-                if (has_array_annotation and expr_str.len > 1 and
+                if (parseStructLiteral(expr_str)) |sl| {
+                    if (self.program.metal.struct_defs.get(sl.name) != null) {
+                        struct_literal = sl;
+                        var_ty = self.typeNameToId(sl.name);
+                    } else {
+                        init_expr = try self.lowerExprStr(bb, expr_str);
+                    }
+                } else if (has_array_annotation and expr_str.len > 1 and
                     expr_str[0] == '[' and expr_str[expr_str.len - 1] == ']')
                 {
                     array_literal = expr_str;
@@ -517,6 +546,11 @@ pub const ProgramNodeToHir = struct {
                 const elem_ty = if (items.len > 0) self.inferTypeFromText(items[0]) else self.typeNameToId("i64");
                 var_ty = self.hir.addType(.{ .array = .{ .element = elem_ty, .length = items.len } });
                 array_literal = init_text;
+                init_expr = null;
+            }
+            if (struct_literal) |sl| {
+                if (var_ty == null) var_ty = self.typeNameToId(sl.name);
+                try self.struct_of_def.put(p_def, sl.name);
                 init_expr = null;
             }
 
@@ -542,7 +576,9 @@ pub const ProgramNodeToHir = struct {
                 } },
             }));
 
-            if (init_expr == null) {
+            if (struct_literal) |sl| {
+                try self.lowerStructLiteral(bb, name, sl, stmts);
+            } else if (init_expr == null) {
                 if (self.arrayLength(var_ty)) |length| {
                     const items: []const []const u8 = if (array_literal) |lit|
                         try splitTopLevel(self.hir.allocator(), lit[1 .. lit.len - 1], ',')
@@ -1250,8 +1286,35 @@ fn extractName(rest: []const u8) []const u8 {
 
 fn extractVarType(rest: []const u8) ?[]const u8 {
     const t = std.mem.trim(u8, rest, " \t\r\n");
-    const colon_idx = std.mem.indexOfScalar(u8, t, ':') orelse return null;
-    const after_colon = std.mem.trim(u8, t[colon_idx + 1 ..], " \t\r\n");
+    // Ignore colons inside struct literals or other nested syntax: a type
+    // annotation only appears before the top-level '='.
+    var depth: i32 = 0;
+    var colon_idx: ?usize = null;
+    for (t, 0..) |c, i| {
+        if (c == '(' or c == '[' or c == '{') {
+            depth += 1;
+            continue;
+        }
+        if (c == ')' or c == ']' or c == '}') {
+            if (depth > 0) depth -= 1;
+            continue;
+        }
+        if (depth != 0) continue;
+        if (c == '=') {
+            const prev_is_operator = i > 0 and
+                (t[i - 1] == '=' or t[i - 1] == '<' or
+                    t[i - 1] == '>' or t[i - 1] == '!');
+            const next_is_eq = i + 1 < t.len and t[i + 1] == '=';
+            if (prev_is_operator or next_is_eq) continue;
+            break;
+        }
+        if (c == ':') {
+            colon_idx = i;
+            break;
+        }
+    }
+    const ci = colon_idx orelse return null;
+    const after_colon = std.mem.trim(u8, t[ci + 1 ..], " \t\r\n");
     if (after_colon.len > 0 and after_colon[0] == '[') {
         const close = std.mem.indexOfScalar(u8, after_colon, ']') orelse return null;
         var end = close + 1;
@@ -1380,6 +1443,44 @@ fn findBraceBlock(text: []const u8) ?BraceBlock {
 const BinParts = struct { left: []const u8, right: []const u8 };
 
 const IndexParts = struct { object: []const u8, index: []const u8 };
+
+const StructLiteralParts = struct { name: []const u8, body: []const u8 };
+
+/// Removes `// ...` comments from a statement, ignoring `//` inside strings.
+fn stripLineComments(allocator: Allocator, text: []const u8) ConvertError![]const u8 {
+    if (std.mem.indexOf(u8, text, "//") == null) return text;
+    var out = std.ArrayList(u8).init(allocator);
+    var in_str = false;
+    var i: usize = 0;
+    while (i < text.len) {
+        const c = text[i];
+        if (c == '"') {
+            in_str = !in_str;
+            try out.append(c);
+            i += 1;
+            continue;
+        }
+        if (!in_str and c == '/' and i + 1 < text.len and text[i + 1] == '/') {
+            while (i < text.len and text[i] != '\n') : (i += 1) {}
+            continue;
+        }
+        try out.append(c);
+        i += 1;
+    }
+    return try out.toOwnedSlice();
+}
+
+/// Recognises `Name { field: value, ... }` and returns the struct name and
+/// the text inside the braces. Returns null for anything else.
+fn parseStructLiteral(text: []const u8) ?StructLiteralParts {
+    const t = std.mem.trim(u8, text, " \t\r\n");
+    const open = std.mem.indexOfScalar(u8, t, '{') orelse return null;
+    const name = std.mem.trim(u8, t[0..open], " \t\r\n");
+    if (!isSimpleName(name)) return null;
+    const close = findMatchingBrace(t, open) orelse return null;
+    if (std.mem.trim(u8, t[close + 1 ..], " \t\r\n").len != 0) return null;
+    return .{ .name = name, .body = t[open + 1 .. close] };
+}
 
 fn findMatchingBrace(text: []const u8, open: usize) ?usize {
     if (open >= text.len or text[open] != '{') return null;
