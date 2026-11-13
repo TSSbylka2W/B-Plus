@@ -33,7 +33,8 @@
 ## P2 — детали
 
 - [x] переключить `.b+` на путь AST → HIR → THIR → BIR;
-- [ ] удалить `bir_bplus_frontend` (остался fallback для `mir`/`bpl`);
+- [x] удалить `bir_bplus_frontend`: `.b+` компилируется только через verified
+  pipeline, fallback и legacy-путь удалены;
 - [x] реализовать приоритеты/ассоциативность из AST, struct + member access, указатели, касты, короткое замыкание;
 - [x] массивы фиксированной длины `[N]T`: литерал, чтение/запись по индексу, zero-fill;
 - [x] `let`/`let mut`, варианты enum как константы, `match` по целым и enum;

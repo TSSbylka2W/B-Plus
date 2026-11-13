@@ -131,9 +131,9 @@ bpc doctor
 1. читается `.b+`, снимается UTF-8 BOM;
 2. парсинг в AST;
 3. sema: имена, встроенные функции, типы;
-4. `bir_bplus_frontend` → BIR;
-5. `bir/lowering/cpu.zig` → MIR;
-6. MIR-верификатор;
+4. верифицированный пайплайн: HIR → THIR → BIR;
+5. BIR → MIR (`bir/lowering/cpu.zig`);
+6. верификаторы HIR/THIR/BIR и MIR-верификатор;
 7. x64 backend → машинный код + fixups;
 8. COFF или ELF эмиттер;
 9. встроенный линкер + встроенный рантайм;
