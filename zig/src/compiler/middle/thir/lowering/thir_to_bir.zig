@@ -545,7 +545,17 @@ const Builder = struct {
 
         const bir_ty = switch (bin.op) {
             .eq, .ne, .lt, .le, .gt, .ge, .and_, .or_ => self.mod.types.scalarType(.i1) catch 0,
-            else => self.resolveBirType(ty, bin.lhs),
+            else => blk: {
+                if (ty.isValid()) break :blk self.lowerer.typeToBir(ty);
+                const void_ty = self.mod.types.voidType() catch 0;
+                if (self.value_ty_map.get(bin.lhs)) |t| {
+                    if (t != void_ty) break :blk t;
+                }
+                // The THIR type may be invalid (e.g. `p.x + p.y` where the
+                // member type is not annotated); use the type of the value we
+                // just lowered for the left operand.
+                break :blk self.birValueType(lhs) orelse (self.mod.types.scalarType(.i64) catch 0);
+            },
         };
         const bir_op = switch (bin.op) {
             .add => Op.add,
