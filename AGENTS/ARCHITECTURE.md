@@ -14,11 +14,9 @@
    ▼
 [sema + Rust strictness]  ──► имена, типы, владение, исчерпываемость
    │
-   ├──────────────► старый текстовый путь: AST → BIR (bir_bplus_frontend)
-   │                                   BIR → MIR (bir/lowering/cpu.zig)
-   │
-   └──────────────► верифицированный путь: HIR → THIR → BIR → MIR
-                                        (middle/pipeline + verifier)
+   ▼
+[верифицированный путь]  AST → HIR → THIR → BIR → MIR
+                         (middle/pipeline + verifier)
    │
    ▼
 [MIR]  машинно-независимое представление: vreg'и, блоки, вызовы, память
@@ -99,13 +97,12 @@ bpc-cli → human | agent (JSON Lines) | json
 - `bpc bpl` / `bpc mir` / `bpc check` — дампы IR и проверка без кодогена.
 - `bpc doctor` — самодиагностика компилятора.
 
-## Два пути компиляции
+## Путь компиляции
 
-1. **B+ frontend path** (`bir_bplus_frontend` → `bir/lowering/cpu.zig` → MIR).
-   Используется для `.b+` в режимах `run`/`dll`. Проще, но текстовый.
-2. **Verified pipeline** (`ver_pipeline.runFullVerifiedPipeline`).
-   AST → HIR → THIR → BIR → MIR с верификацией на каждом шаге.
-   Цель P2 — перевести весь `.b+` на этот путь и удалить текстовый frontend.
+`.b+` компилируется только через **verified pipeline**
+(`ver_pipeline.runFullVerifiedPipeline`): AST → HIR → THIR → BIR → MIR с
+верификацией на каждом шаге. Текстовый `bir_bplus_frontend` удалён — сбой
+любой стадии это ошибка компиляции, а не повод переключиться на legacy-путь.
 
 ## Рантаймы
 

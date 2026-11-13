@@ -180,7 +180,6 @@
 |----------|---------|------|
 | Linux-бинарь не запускался локально (нет WSL) | среднее | CI-job `linux` |
 | PLAN-диспетчер не полноценный | высокое | закрыто: P3 (event loop, guard-цепочки, `always`, stdin) |
-| Текстовый `bir_bplus_frontend` | среднее | P2: перевести на verified pipeline |
 | Нет отладочной информации (PDB/DWARF) | низкое | позже |
 | `.eh_frame` игнорируется | низкое | осознанно |
 | Нет потоков/TLS | среднее | позже |
@@ -253,8 +252,9 @@ ALL CHECKS PASSED
 - [x] перевести `.b+` на `runFullVerifiedPipeline` (`run`, `dll`);
 - [x] покрыть HIR/THIR/BIR/MIR/x64 верификаторами;
 - [x] сохранить зелёный E2E на обеих платформах;
-- [ ] удалить текстовый `bir_bplus_frontend` после полного покрытия
-  (пока остаётся fallback для `mir`/`bpl` и аварийного пути).
+- [x] удалить текстовый `bir_bplus_frontend`: `.b+` компилируется только через
+  `runFullVerifiedPipeline`, ошибки пайплайна завершают компиляцию, а не
+  переключаются на legacy-путь.
 
 ### P3 — PLAN (закрыт)
 
@@ -336,10 +336,10 @@ ALL CHECKS PASSED
 
 ## Единый пайплайн (2026-11-07)
 
-- `bpc run` и `bpc dll` для `.b+` сначала запускают
-  `runFullVerifiedPipeline`: HIR → THIR → BIR → MIR → x64.
-- Текстовый `bir_bplus_frontend` остался только аварийным fallback и для
-  команд `bpc mir` / `bpc bpl`.
+- `bpc run` и `bpc dll` для `.b+` запускают `runFullVerifiedPipeline`:
+  HIR → THIR → BIR → MIR → x64; других путей для `.b+` нет.
+- Текстовый `bir_bplus_frontend` удалён; `bpc mir` / `bpc bpl` тоже работают
+  через верифицированный пайплайн.
 - PLAN entry-dispatch проходит через `plan_to_bir` в общем пайплайне:
   `examples/plan/lock.b+` печатает `locked` на Windows и в ELF-образе.
 - PLAN-переходы резолвятся по `fire`-событиям в `plan_to_bir`: для каждого
@@ -366,8 +366,8 @@ ALL CHECKS PASSED
 - Верификатор machine IR учитывает `idiv.remainder` как определение vreg.
 - Приоритет бинарных операторов в HIR исправлен (`||` → `&&` → сравнения →
   `+/-` → `*/%`), поэтому `i % 15 == 0` разбирается как `(i % 15) == 0`.
-- Fallback на текстовый `bir_bplus_frontend` больше не молчит: при сбое
-  верифицированного пайплайна в stderr печатается предупреждение.
+- Fallback на текстовый `bir_bplus_frontend` удалён вместе с самим
+  frontend'ом: сбой верифицированного пайплайна — это ошибка компиляции.
 
 ## Два GitLab-проекта
 

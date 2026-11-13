@@ -89,7 +89,7 @@ C:\B-Plus\AGENTS\
 
 - карта пайплайна;
 - frontend: лексер, AST, sema;
-- BIR: структуры и текстовый frontend;
+- BIR: структуры, верифицированный пайплайн и lowering;
 - MIR: структуры и пассы;
 - x64 backend: isel, regalloc, frame, encoder;
 - эмиттеры COFF и ELF;
