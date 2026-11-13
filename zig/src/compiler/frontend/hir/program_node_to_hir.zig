@@ -473,6 +473,28 @@ pub const ProgramNodeToHir = struct {
         }
     }
 
+    /// Zero-fills array elements `[from, length)` using a compile-time-sized
+    /// loop with a hidden induction variable.
+    fn emitArrayZeroFill(
+        self: *ProgramNodeToHir,
+        bb: *BodyBuilder,
+        name: []const u8,
+        from: u64,
+        length: u64,
+        def_index: u32,
+        stmts: *std.ArrayList(StmtId),
+    ) ConvertError!void {
+        const idx_name = try std.fmt.allocPrint(self.hir.allocator(), "__bpc_fill_{d}", .{def_index});
+        const decl = try std.fmt.allocPrint(self.hir.allocator(), "var {s}: i64 = {d}", .{ idx_name, from });
+        try self.lowerStmtLine(bb, decl, stmts);
+        const loop = try std.fmt.allocPrint(
+            self.hir.allocator(),
+            "while {s} < {d} {{ {s}[{s}] = 0; {s} += 1; }}",
+            .{ idx_name, length, name, idx_name, idx_name },
+        );
+        try self.lowerStmtLine(bb, loop, stmts);
+    }
+
     fn lowerStmtLine(self: *ProgramNodeToHir, bb: *BodyBuilder, line: []const u8, stmts: *std.ArrayList(StmtId)) ConvertError!void {
         const t = std.mem.trim(u8, try stripLineComments(self.hir.allocator(), line), " \t\r\n");
         if (t.len == 0) return;
@@ -584,11 +606,18 @@ pub const ProgramNodeToHir = struct {
                         try splitTopLevel(self.hir.allocator(), lit[1 .. lit.len - 1], ',')
                     else
                         &[_][]const u8{};
+                    // Explicit elements are emitted one by one; the remainder
+                    // is zero-filled with a loop instead of one store per
+                    // element. Large arrays (e.g. [50000]i64) used to explode
+                    // into hundreds of thousands of BIR instructions, which
+                    // made optimisation passes take minutes.
                     var i: u64 = 0;
-                    while (i < length) : (i += 1) {
-                        const value_text = if (i < items.len) items[i] else "0";
-                        const elem_line = try std.fmt.allocPrint(self.hir.allocator(), "{s}[{d}] = {s}", .{ name, i, value_text });
+                    while (i < items.len and i < length) : (i += 1) {
+                        const elem_line = try std.fmt.allocPrint(self.hir.allocator(), "{s}[{d}] = {s}", .{ name, i, items[i] });
                         try self.lowerStmtLine(bb, elem_line, stmts);
+                    }
+                    if (i < length) {
+                        try self.emitArrayZeroFill(bb, name, i, length, p_def.index, stmts);
                     }
                 }
             }
@@ -996,11 +1025,7 @@ pub const ProgramNodeToHir = struct {
             }
         }
 
-        if (std.ascii.isDigit(t[0]) or (t.len > 1 and t[0] == '-' and std.ascii.isDigit(t[1]))) {
-            const val = if (std.mem.indexOfScalar(u8, t, '.') != null)
-                HirLiteral{ .float = std.fmt.parseFloat(f64, t) catch 0.0 }
-            else
-                HirLiteral{ .int = std.fmt.parseInt(i64, t, 10) catch 0 };
+        if (parseNumericLiteral(t)) |val| {
             return self.hir.addExpr(.{
                 .span = .{ .file_id = 0, .start = 0, .end = 0 },
                 .ty = TypeId.INVALID,
@@ -1011,20 +1036,6 @@ pub const ProgramNodeToHir = struct {
         if (t[0] == '(') {
             if (findParenEnd(t, 0)) |end| {
                 if (end == t.len - 1) return self.lowerExprStr(bb, t[1..end]);
-            }
-        }
-
-        if (t[t.len - 1] == ']') {
-            if (findIndexParts(t)) |parts| {
-                if (parts.object.len > 0 and parts.index.len > 0) {
-                    const object = try self.lowerExprStr(bb, parts.object);
-                    const index = try self.lowerExprStr(bb, parts.index);
-                    return self.hir.addExpr(.{
-                        .span = .{ .file_id = 0, .start = 0, .end = 0 },
-                        .ty = TypeId.INVALID,
-                        .kind = .{ .index = .{ .object = object, .index = index } },
-                    });
-                }
             }
         }
 
@@ -1046,6 +1057,23 @@ pub const ProgramNodeToHir = struct {
                     .ty = TypeId.INVALID,
                     .kind = .{ .binary = .{ .op = pair[1], .left = left, .right = right } },
                 });
+            }
+        }
+
+        // Indexing is checked after binary operators so that `a * b + xs[i]`
+        // is parsed as `(a * b) + xs[i]` rather than as an index expression
+        // on the object `a * b + xs`.
+        if (t[t.len - 1] == ']') {
+            if (findIndexParts(t)) |parts| {
+                if (parts.object.len > 0 and parts.index.len > 0) {
+                    const object = try self.lowerExprStr(bb, parts.object);
+                    const index = try self.lowerExprStr(bb, parts.index);
+                    return self.hir.addExpr(.{
+                        .span = .{ .file_id = 0, .start = 0, .end = 0 },
+                        .ty = TypeId.INVALID,
+                        .kind = .{ .index = .{ .object = object, .index = index } },
+                    });
+                }
             }
         }
 
@@ -1446,6 +1474,26 @@ const IndexParts = struct { object: []const u8, index: []const u8 };
 
 const StructLiteralParts = struct { name: []const u8, body: []const u8 };
 
+/// Parses a complete numeric literal. Returns null when the text contains
+/// anything else (e.g. `3 * x + 1`), so expressions starting with a digit are
+/// not silently turned into a single literal.
+fn parseNumericLiteral(text: []const u8) ?HirLiteral {
+    const t = std.mem.trim(u8, text, " \t\r\n");
+    if (t.len == 0) return null;
+    var start: usize = 0;
+    if (t[0] == '-' or t[0] == '+') start = 1;
+    if (start >= t.len or !std.ascii.isDigit(t[start])) return null;
+    for (t[start..]) |c| {
+        if (!std.ascii.isDigit(c) and c != '.') return null;
+    }
+    if (std.mem.indexOfScalar(u8, t, '.') != null) {
+        const v = std.fmt.parseFloat(f64, t) catch return null;
+        return .{ .float = v };
+    }
+    const v = std.fmt.parseInt(i64, t, 10) catch return null;
+    return .{ .int = v };
+}
+
 /// Removes `// ...` comments from a statement, ignoring `//` inside strings.
 fn stripLineComments(allocator: Allocator, text: []const u8) ConvertError![]const u8 {
     if (std.mem.indexOf(u8, text, "//") == null and std.mem.indexOf(u8, text, "--") == null) return text;
@@ -1554,6 +1602,10 @@ fn findBinOp(expr: []const u8, op: []const u8) ?BinParts {
         i -= 1;
         if (expr[i] == ')') depth += 1;
         if (expr[i] == '(') depth -= 1;
+        if (expr[i] == ']') depth += 1;
+        if (expr[i] == '[') depth -= 1;
+        if (expr[i] == '}') depth += 1;
+        if (expr[i] == '{') depth -= 1;
         if (depth != 0) continue;
         if (i + op.len > expr.len) continue;
         if (!std.mem.eql(u8, expr[i .. i + op.len], op)) continue;

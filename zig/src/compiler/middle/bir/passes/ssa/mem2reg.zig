@@ -1,4 +1,4 @@
-const std = @import("std");
+﻿const std = @import("std");
 const Allocator = std.mem.Allocator;
 const bir = @import("../../bir.zig");
 const bir_cfg = @import("../../analysis/cfg/cfg.zig");
@@ -11,6 +11,7 @@ const Module = bir.Module;
 const PreservedAnalyses = bir.PreservedAnalyses;
 
 const VersionLog = struct { alloca: ValueId, old_version: ValueId };
+const PromoteState = struct { keep_alloca: bool };
 
 pub const Mem2RegPass = bir.Pass{
     .name = "mem2reg",
@@ -124,12 +125,18 @@ fn promoteAlloca(
     var push_log = std.ArrayList(VersionLog).init(module.allocator);
     defer push_log.deinit();
 
-    try renameBlock(module, func, func_id, cfg, dom_tree, &phi_for_block, &version_for, &push_log, cfg.entry, alloca_val);
+    var state = PromoteState{ .keep_alloca = false };
+    const visited = try module.allocator.alloc(bool, func.blocks.items.len);
+    defer module.allocator.free(visited);
+    @memset(visited, false);
+
+    try renameBlock(module, func, func_id, cfg, dom_tree, &phi_for_block, &version_for, &push_log, cfg.entry, alloca_val, &state, visited);
 
     var i: usize = func.blocks.items.len;
     while (i > 0) {
         i -= 1;
         const bid = @as(BlockId, @intCast(i));
+        if (state.keep_alloca) break;
         const block = func.getBlock(bid);
         var j: usize = block.instrs.items.len;
         while (j > 0) {
@@ -186,8 +193,12 @@ fn renameBlock(
     push_log: *std.ArrayList(VersionLog),
     bid: BlockId,
     alloca_val: ValueId,
+    state: *PromoteState,
+    visited: []bool,
 ) !void {
     if (bid >= func.blocks.items.len) return;
+    if (visited[bid]) return;
+    visited[bid] = true;
 
     const saved_len = push_log.items.len;
 
@@ -222,27 +233,34 @@ fn renameBlock(
     }
 
     const current_version = version_for.get(alloca_val) orelse alloca_val;
-    const succs = func.blocks.items[bid].succs.items;
-    for (succs) |succ| {
-        if (phi_for_block.get(succ)) |phi_val| {
-            const succ_block = func.getBlock(succ);
-            for (succ_block.instrs.items) |*inst| {
-                if (inst.op == .phi and inst.result == phi_val) {
-                    const old_inc = inst.data.phi_incoming;
-                    const new_inc = try func.allocator.alloc(bir.PhiIncoming, old_inc.len + 1);
-                    for (old_inc, 0..) |inc, i| {
-                        new_inc[i] = inc;
+    // Every predecessor must contribute an incoming value. If the variable was
+    // not defined along this path yet, fall back to the alloca itself and keep
+    // the alloca alive so the value stays defined (reading an uninitialized
+    // local is undefined behaviour anyway).
+    if (current_version == alloca_val) state.keep_alloca = true;
+    {
+        const succs = func.blocks.items[bid].succs.items;
+        for (succs) |succ| {
+            if (phi_for_block.get(succ)) |phi_val| {
+                const succ_block = func.getBlock(succ);
+                for (succ_block.instrs.items) |*inst| {
+                    if (inst.op == .phi and inst.result == phi_val) {
+                        const old_inc = inst.data.phi_incoming;
+                        const new_inc = try func.allocator.alloc(bir.PhiIncoming, old_inc.len + 1);
+                        for (old_inc, 0..) |inc, i| {
+                            new_inc[i] = inc;
+                        }
+                        if (old_inc.len > 0) func.allocator.free(old_inc);
+                        new_inc[old_inc.len] = .{ .value = current_version, .block = bid };
+                        inst.data.phi_incoming = new_inc;
                     }
-                    if (old_inc.len > 0) func.allocator.free(old_inc);
-                    new_inc[old_inc.len] = .{ .value = current_version, .block = bid };
-                    inst.data.phi_incoming = new_inc;
                 }
             }
         }
     }
 
     for (dom_tree.children[bid]) |child| {
-        try renameBlock(module, func, func_id, cfg, dom_tree, phi_for_block, version_for, push_log, child, alloca_val);
+        try renameBlock(module, func, func_id, cfg, dom_tree, phi_for_block, version_for, push_log, child, alloca_val, state, visited);
     }
 
     while (push_log.items.len > saved_len) {
@@ -337,3 +355,5 @@ fn replaceAllUses(func: *bir.Function, old_val: ValueId, new_val: ValueId) void 
 
     old_vi.uses.clearRetainingCapacity();
 }
+
+

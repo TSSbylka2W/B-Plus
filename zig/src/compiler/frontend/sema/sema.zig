@@ -986,6 +986,40 @@ fn isOperator(ident: []const u8) bool {
     return false;
 }
 
+/// True only when the whole text is a numeric literal. Expressions such as
+/// `3 * x + 1` must not be classified as literals just because they start
+/// with a digit.
+fn isNumericLiteralText(t: []const u8) bool {
+    if (t.len == 0) return false;
+    var i: usize = 0;
+    if (t[0] == '-' or t[0] == '+') i = 1;
+    if (i >= t.len) return false;
+
+    var is_hex = false;
+    if (t.len >= i + 2 and t[i] == '0' and (t[i + 1] == 'x' or t[i + 1] == 'X')) {
+        is_hex = true;
+        i += 2;
+        if (i >= t.len) return false;
+    }
+
+    var digits: usize = 0;
+    var dots: usize = 0;
+    while (i < t.len) : (i += 1) {
+        const c = t[i];
+        if (is_hex) {
+            if (!std.ascii.isHex(c)) return false;
+        } else if (std.ascii.isDigit(c)) {
+            digits += 1;
+        } else if (c == '.') {
+            dots += 1;
+            if (dots > 1) return false;
+        } else {
+            return false;
+        }
+    }
+    return is_hex or digits > 0;
+}
+
 fn inferTypeFromLiteral(text: []const u8) ast.TypeId {
     const trimmed = std.mem.trim(u8, text, " \t\r\n");
     if (trimmed.len == 0) return .unknown;
@@ -995,7 +1029,7 @@ fn inferTypeFromLiteral(text: []const u8) ast.TypeId {
 
     if (trimmed[0] == '"') return .string_type;
 
-    if (std.ascii.isDigit(trimmed[0]) or (trimmed[0] == '-' and trimmed.len > 1 and std.ascii.isDigit(trimmed[1]))) {
+    if (isNumericLiteralText(trimmed)) {
         if (std.mem.indexOfScalar(u8, trimmed, '.') != null) return .f64_type;
         if (std.mem.indexOfScalar(u8, trimmed, 'x') != null) return .u64_type;
         return .i64_type;

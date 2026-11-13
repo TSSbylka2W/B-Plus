@@ -29,3 +29,5 @@ test_tmp/
 .bpc_*
 .out.txt
 .hello.obj
+
+benchmarks/build/

@@ -38,7 +38,13 @@ pub const PassManager = struct {
     }
 
     pub fn run(self: *const PassManager, ctx: *PassContext) !void {
+        const dbg = blk: {
+            const v = std.process.getEnvVarOwned(ctx.allocator, "BPC_PASS_DEBUG") catch break :blk false;
+            defer ctx.allocator.free(v);
+            break :blk v.len > 0;
+        };
         for (self.passes.items) |pass| {
+            if (dbg) std.debug.print("[pass] {s}\n", .{pass.name});
             const preserved = try pass.run(ctx);
             ctx.analysis.invalidatePreserved(preserved);
         }

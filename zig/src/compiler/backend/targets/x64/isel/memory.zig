@@ -1,4 +1,4 @@
-const mir = @import("../../../mir/mir.zig");
+﻿const mir = @import("../../../mir/mir.zig");
 const enc = @import("../encoder.zig");
 const OpCode = enc.OpCode;
 const Operand = enc.Operand;
@@ -30,9 +30,9 @@ pub fn selectAlloca(ctx: *Ctx, a: mir.AllocaInst, alloca_offsets: OffsetMap) !vo
 
 pub fn selectLea(ctx: *Ctx, l: mir.LeaInst) !void {
     const dst_spilled = regalloc.isSpilled(ctx.ra, l.dst);
-    const base_reg = resolveReg(ctx.ra, l.base);
+    const base_reg = try resolveLeaReg(ctx, l.base, -1);
     const index_reg: i16 = if (l.index == .vreg or l.index == .phys)
-        resolveReg(ctx.ra, l.index)
+        try resolveLeaReg(ctx, l.index, base_reg)
     else
         -1;
     const addr_op = Operand{
@@ -48,6 +48,20 @@ pub fn selectLea(ctx: *Ctx, l: mir.LeaInst) !void {
         const dst = resolveReg(ctx.ra, l.dst);
         try append2(ctx, .LEA_R64_MEM, Operand.r(dst), addr_op);
     }
+}
+
+/// Resolves an operand used as a LEA base/index, materialising a spilled value
+/// into a scratch register. A different scratch is used for each operand so a
+/// spilled base and a spilled index can coexist.
+fn resolveLeaReg(ctx: *Ctx, op: mir.MOperand, taken: i16) !i16 {
+    switch (op) {
+        .vreg, .phys => {},
+        else => return -1,
+    }
+    if (!regalloc.isSpilled(ctx.ra, op)) return resolveReg(ctx.ra, op);
+    const scratch: i16 = if (taken == regalloc.SCRATCH_REG) regalloc.SCRATCH_REG_2 else regalloc.SCRATCH_REG;
+    try spill.loadSpilledOp(ctx, op, scratch);
+    return scratch;
 }
 
 pub fn selectLoad(ctx: *Ctx, l: mir.LoadInst) !void {
@@ -150,3 +164,4 @@ pub fn selectStore(ctx: *Ctx, s: mir.StoreInst) !void {
         }
     }
 }
+

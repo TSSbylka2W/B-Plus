@@ -70,6 +70,25 @@ pub const IselResult = struct {
 pub fn iselFunction(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !IselResult {
     const ra = try regalloc.allocRegs(mfunc, allocator);
 
+    // Slots below `rbp` are laid out exactly like `FrameManager.computeLayout`:
+    //   [ callee-saved pushes ][ spill slots ][ allocas ]
+    // The register allocator hands out spill offsets starting at -8, so they have
+    // to be shifted below the push area, otherwise they overlap the allocas of
+    // small arrays (see the [N]i64 sorted-output bug).
+    var used_callee_saved = std.ArrayList(i16).init(allocator);
+    defer used_callee_saved.deinit();
+    regalloc.getUsedCalleeSaved(&ra, &used_callee_saved);
+
+    const push_count: i32 = 1 + @as(i32, @intCast(used_callee_saved.items.len));
+    const push_area: i32 = push_count * 8;
+    const spill_area: i32 = @intCast(ra.spill_frame_size);
+
+    var spill_it = ra.spills.valueIterator();
+    while (spill_it.next()) |off| {
+        // Allocator slot 0 is -8; frame slot 0 sits right below the pushes.
+        off.* = off.* + 8 - push_area;
+    }
+
     var alloca_offsets = OffsetMap.init(allocator);
     errdefer alloca_offsets.deinit();
     var local_size: u32 = 0;
@@ -78,7 +97,7 @@ pub fn iselFunction(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !
             if (inst == .alloca) {
                 const aligned = (inst.alloca.size + 15) & ~@as(u32, 15);
                 local_size += aligned;
-                const off: i32 = -@as(i32, @intCast(local_size));
+                const off: i32 = -@as(i32, @intCast(local_size)) - push_area - spill_area;
                 try alloca_offsets.put(switch (inst.alloca.dst) {
                     .vreg => |v| v,
                     else => 0,
