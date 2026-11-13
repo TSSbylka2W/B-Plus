@@ -329,7 +329,6 @@ zig/src/compiler/middle/bir/bir_cfg.zig
 zig/src/compiler/middle/bir/bir_analysis.zig
 zig/src/compiler/middle/bir/bir_backend.zig
 zig/src/compiler/middle/bir/bir_frontend.zig
-zig/src/compiler/middle/bir/bir_bplus_frontend.zig       текстовый frontend B+ (BIR)
 zig/src/compiler/middle/bir/bir_hlsl.zig
 zig/src/compiler/middle/bir/core/block.zig
 zig/src/compiler/middle/bir/core/function.zig

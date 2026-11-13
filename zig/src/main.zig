@@ -18,8 +18,6 @@ const bir_dominators = @import("compiler/middle/bir/analysis/dominator/dominator
 const bir_loops = @import("compiler/middle/bir/analysis/loops/loops.zig");
 const bir_hlsl = @import("compiler/middle/bir/bir_hlsl.zig");
 
-const bir_bplus_frontend = @import("compiler/middle/bir/bir_bplus_frontend.zig");
-const bir_cpu = @import("compiler/middle/bir/lowering/cpu.zig");
 const bir_lower_dump = @import("compiler/middle/bir/lowering/lower.zig");
 const mir = @import("compiler/backend/mir/mir.zig");
 const machine = @import("compiler/backend/machine/machine.zig");
@@ -480,31 +478,17 @@ pub fn main() !void {
         var type_engine = type_sys.TypeEngine.init(allocator);
         defer type_engine.deinit();
 
-        var verified_result: ?ver_pipeline.FullVerifiedResult = ver_pipeline.runFullVerifiedPipeline(allocator, &program, &sema_result_main, &type_engine) catch |err| blk: {
-            std.debug.print("warning: verified pipeline failed ({s}); falling back to legacy frontend\n", .{@errorName(err)});
-            break :blk null;
+        var verified_result = ver_pipeline.runFullVerifiedPipeline(allocator, &program, &sema_result_main, &type_engine) catch |err| {
+            std.log.err("verified pipeline failed: {}", .{err});
+            std.process.exit(1);
         };
-        if (settings.debug_ir) {
-            std.debug.print("bplus path: verified={s}\n", .{if (verified_result != null) "ok" else "failed"});
+        defer {
+            verified_result.verified_machine.deinit();
+            verified_result.verified_mir.deinit();
+            verified_result.verified_bir.deinit();
         }
-        defer if (verified_result) |*result| {
-            result.verified_machine.deinit();
-            result.verified_mir.deinit();
-            result.verified_bir.deinit();
-        };
 
-        var legacy_bir: ?bir.Module = null;
-        defer if (legacy_bir) |*module| module.deinit();
-
-        const mfuncs: []mir.MFunction = blk: {
-            if (verified_result) |*result| {
-                const functions = result.verified_mir.getModule().functions.items;
-                if (functions.len > 0) break :blk functions;
-            }
-            const module = try bir_bplus_frontend.lowerProgram(allocator, &program);
-            legacy_bir = module;
-            break :blk try bir_cpu.lowerModuleToMir(allocator, &legacy_bir.?);
-        };
+        const mfuncs: []mir.MFunction = verified_result.verified_mir.getModule().functions.items;
 
         var obj_list: std.ArrayList(u8) = undefined;
         defer obj_list.deinit();

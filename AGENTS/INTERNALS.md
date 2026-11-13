@@ -18,14 +18,12 @@
     │
     ├──────────────────────────────┐
     ▼                              ▼
-┌──────────────────────┐   ┌──────────────────────────────┐
-│ bir_bplus_frontend   │   │ middle/pipeline              │
-│ (текстовый путь)     │   │ AST → HIR → THIR → BIR → MIR │
-│ AST → BIR            │   │ + верификаторы на каждом шаге│
-└──────────────────────┘   └──────────────────────────────┘
-    │                              │
-    └──────────────┬───────────────┘
-                   ▼
+┌──────────────────────────────────────────────────────────────┐
+│ middle/pipeline                                              │
+│ AST → HIR → THIR → BIR → MIR                                 │
+│ + верификаторы на каждом шаге                                │
+└──────────────────────────────────────────────────────────────┘
+                   │
               BIR (SSA-ish IR)
                    │  middle/bir/lowering/cpu.zig
                    ▼
@@ -105,20 +103,13 @@ BIR-функция состоит из блоков, блок — из инст�
 имеют тип. Инструкции: арифметика, сравнения, вызовы, загрузка/запись,
 ветвления, возврат, конвертации.
 
-### 3.2 Текстовый frontend для B+
+### 3.2 Верифицированный frontend
 
-`middle/bir/bir_bplus_frontend.zig`
+`middle/pipeline`
 
-- `lowerProgram` — обходит `ProgramNode`.
-- `lowerFunction` — тело обычной функции.
-- `lowerStateMachine`, `lowerStateEntry`, `lowerStateExit` — PLAN-состояния.
-- `lowerStmt`, `lowerExpr`, `lowerIf`, `lowerWhile`, `lowerFor`,
-  `lowerBreak`, `lowerContinue`, `lowerCallExpr`, `lowerBodyStr`.
-
-Важная деталь: **типы возврата функций собираются pre-pass'ом** в
-`func_return_types` до понижения тел. Иначе рекурсивные и forward-вызовы
-получают `void`, и MIR падает с `UndefinedVReg`. Это уже исправлено — не
-ломать.
+- `runVerifiedPipeline` — AST → HIR → THIR → BIR с верификацией на каждом шаге.
+- `runFullVerifiedPipeline` — плюс BIR → MIR и machine IR.
+- Отдельного текстового frontend'а нет: `.b+` всегда идёт через этот путь.
 
 ### 3.3 BIR → MIR
 
@@ -325,10 +316,7 @@ verified pipeline.
 - `CheckReporter` — отчёт по стадиям.
 
 `compiler/verifier/verified_*.zig` — обёртки, гарантирующие, что дальше
-передаётся проверенная структура.
-
-Цель P2 — перевести `.b+` полностью на этот путь и удалить текстовый
-`bir_bplus_frontend`.
+передаётся проверенная структура. Это единственный путь компиляции `.b+`.
 
 ## 11. Пример: что происходит с `hello.b+`
 
@@ -367,7 +355,7 @@ fn main() {
 |--------|-------|
 | Новый синтаксис | `frontend/syntax/*`, `frontend/parser/*`, `frontend/ast.zig` |
 | Новая встроенная функция | `frontend/sema/sema.zig`, `runtime/minrt.c`, `runtime/linuxrt.zig` |
-| Ошибка lowering'а | `middle/bir/bir_bplus_frontend.zig`, `middle/bir/lowering/cpu.zig` |
+| Ошибка lowering'а | `middle/pipeline/*`, `middle/bir/lowering/cpu.zig` |
 | Ошибка кодогена | `backend/targets/x64/isel/*`, `encoder/*` |
 | Ошибка COFF | `backend/object/coff/coff.zig`, `linker/native.zig` |
 | Ошибка ELF | `backend/object/elf/elf.zig`, `linker/elf_native.zig` |

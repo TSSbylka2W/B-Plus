@@ -31,6 +31,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - `bpc run` inherits stdio so programs can read stdin.
 - `bpc run` accepts redirected or piped stdin for interactive programs.
 
+### Removed
+
+- Textual `bir_bplus_frontend` and its fallback. `.b+` is compiled only through
+  the verified pipeline; a pipeline failure is now a compile error instead of a
+  silent switch to the legacy path.
+
 ## [0.1.0] - 2026-11-08
 
 ### Added
