@@ -16,3 +16,4 @@ basics|examples/basics.b+|tests/e2e/expected/basics.txt
 arrays|examples/arrays.b+|tests/e2e/expected/arrays.txt
 bounds|examples/bounds.b+|tests/e2e/expected/bounds.txt
 types_lite|examples/types_lite.b+|tests/e2e/expected/types_lite.txt
+struct_literals|examples/struct_literals.b+|tests/e2e/expected/struct_literals.txt

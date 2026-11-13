@@ -1,9 +1,8 @@
 # Structs and enums
 
-> Status: ⚠️ partially implemented. Struct fields with `i64` elements, enum
-> variants as integer constants, and `match` work end to end. Struct
-> literals, nested fields, and structs with non-`i64` fields are not
-> supported.
+> Status: ⚠️ partially implemented. Struct fields with `i64` elements, struct
+> literals, enum variants as integer constants, and `match` work end to end.
+> Nested fields and structs with non-`i64` fields are not supported.
 
 ## Structs
 
@@ -30,11 +29,20 @@ fn main() {
 A struct lives on the stack as a set of 8-byte slots; field `k` is at offset
 `k * 8`. A declaration without an initializer is zero-filled.
 
-Struct literals are not supported yet:
+Struct literal:
 
 ```b+
 var p = Point { x: 10, y: 20 }
 ```
+
+Fields may be listed in any order; omitted fields are zero-filled:
+
+```b+
+var q: Point = Point { y: 7, x: 3 }
+```
+
+If the type is omitted it is inferred from the literal. Literals are allowed
+in a `var`/`let` declaration and are lowered to per-field assignments.
 
 ## Enums
 
@@ -80,7 +88,7 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 | parse `enum` | ✅ |
 | field access `p.x` (fields `i64`) | ✅ |
 | field write `p.x = v` | ✅ |
-| struct literal | ⛔ |
+| struct literal | ✅ |
 | nested structs and fields | ⛔ |
 | enum variants as constants | ✅ |
 | `match` over integers and enums | ✅ |
@@ -102,3 +110,4 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 - [Control flow](control-flow.md)
 - [Roadmap](../../ROADMAP.md)
 - Example: `examples/types_lite.b+`
+- Example: `examples/struct_literals.b+`
