@@ -9,6 +9,7 @@ const ctx_mod = @import("context.zig");
 const Ctx = ctx_mod.Ctx;
 const append2 = ctx_mod.append2;
 const append1 = ctx_mod.append1;
+const append0 = ctx_mod.append0;
 const append3 = ctx_mod.append3;
 const resolveReg = ctx_mod.resolveReg;
 const resolveOp = ctx_mod.resolveOp;
@@ -27,7 +28,7 @@ pub fn selectJcc(ctx: *Ctx, j: mir.JccInst, allocator: std.mem.Allocator) !void 
 }
 
 pub fn selectTrap(ctx: *Ctx) !void {
-    try append1(ctx, .UD2, Operand.imm(0));
+    try append0(ctx, .UD2);
 }
 
 pub fn selectCall(ctx: *Ctx, c: mir.CallInst) !void {

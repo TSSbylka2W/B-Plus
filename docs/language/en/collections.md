@@ -1,8 +1,8 @@
 # Arrays and slices
 
 > Status: ⚠️ partially implemented. Fixed-length arrays `[N]T` with scalar
-> elements work end to end: literals, reads and writes by index. Slices
-> `[]T` and bounds checks are not implemented yet.
+> elements work end to end: literals, reads and writes by index, bounds
+> checks. Slices `[]T` are not implemented yet.
 
 ## Syntax
 
@@ -54,13 +54,16 @@ fn main() {
 - reads `xs[i]` in expressions;
 - writes `xs[i] = v`;
 - zero-fill when there is no initializer;
-- indexing with an integer expression, including inside a loop.
+- indexing with an integer expression, including inside a loop;
+- bounds checks on every `[N]T` access: the index must satisfy
+  `0 <= i < N`, otherwise the program prints
+  `panic: index out of bounds` and exits with code `134`.
 
 ## Limitations
 
 - only fixed-length arrays; slices `[]T` are not supported;
-- no bounds checks: out-of-range access reads or corrupts neighboring
-  memory without a diagnostic;
+- the bounds check is a runtime call, so each array access pays for one
+  extra call (it will be inlined into generated code later);
 - literals are only allowed in a `var` declaration, not in an expression;
 - literal elements must be scalars; nested literals such as
   `[[1, 2], [3, 4]]` are not supported;

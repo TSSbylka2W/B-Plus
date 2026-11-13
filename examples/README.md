@@ -7,6 +7,7 @@
 | `fizzbuzz.b+` | METAL | работает (E2E) |
 | `basics.b+` | METAL | работает (E2E): `+=`, `for in`, escapes |
 | `arrays.b+` | METAL | работает (E2E): `[N]i64`, литерал, `xs[i]` |
+| `bounds.b+` | METAL | работает (E2E): проверка границ, паника `134` |
 | `types_lite.b+` | METAL | работает (E2E): `let`, enum, struct, `match` |
 | `plan/lock.b+` | PLAN | работает (E2E): переходы, `exit` |
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |

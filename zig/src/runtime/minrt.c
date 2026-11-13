@@ -159,6 +159,14 @@ __declspec(dllexport) void bplus_exit(long long code) {
     ExitProcess((UINT)code);
 }
 
+/* Array bounds check. Returns for a valid index, otherwise reports a panic
+ * and terminates the process with a dedicated exit code. */
+__declspec(dllexport) void bpc_bounds_check(long long index, long long len) {
+    if (index >= 0 && index < len) return;
+    print_str((long long)(size_t)"panic: index out of bounds");
+    ExitProcess(134);
+}
+
 static int launched_by_bpc(void) {
     char buf[2];
     DWORD n = GetEnvironmentVariableA("BPC_RUN", buf, 2);
