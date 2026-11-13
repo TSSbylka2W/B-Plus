@@ -80,7 +80,7 @@
 - проверяет имена;
 - регистрирует встроенные функции (`print`, `print_i64`, `print_f64`,
   `print_str`, `read_i64`, `bplus_exit`, `bplus_malloc`, `bplus_free`,
-  `bpc_read_line`, `bpc_str_equal`);
+  `bpc_read_line`, `bpc_str_equal`, `bpc_bounds_check`);
 - проверяет типы аргументов и возврата;
 - результат — `SemaResult`.
 

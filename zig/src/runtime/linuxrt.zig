@@ -186,6 +186,14 @@ pub export fn bplus_exit(code: i64) callconv(.Win64) noreturn {
     exitNow(@intCast(@as(u64, @bitCast(code)) & 0xff));
 }
 
+/// Array bounds check. Returns for a valid index, otherwise reports a panic
+/// and terminates the process with a dedicated exit code.
+pub export fn bpc_bounds_check(index: i64, len: i64) callconv(.Win64) void {
+    if (index >= 0 and index < len) return;
+    print_str(@bitCast(@as(usize, @intFromPtr("panic: index out of bounds"))));
+    exitNow(134);
+}
+
 pub export fn bplus_malloc(size: i64) callconv(.Win64) i64 {
     if (size <= 0) return 0;
     const len: usize = @intCast(size);
