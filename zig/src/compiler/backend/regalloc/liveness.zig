@@ -591,6 +591,36 @@ pub fn computeLiveIntervals(
         }
     }
 
+    // A value can only be rematerialised when it is defined exactly once, by a
+    // constant `mov`. Loop-carried values (phi nodes) receive several writes in
+    // the lowered MIR; treating such a value as a constant would silently drop
+    // every store and make the loop counter reset on each iteration.
+    {
+        var write_counts = std.AutoHashMap(u32, u32).init(allocator);
+        defer write_counts.deinit();
+        var nonconst = std.AutoHashMap(u32, void).init(allocator);
+        defer nonconst.deinit();
+        for (mfunc.blocks.items) |*block| {
+            for (block.instrs.items) |inst| {
+                const dv = mir.MInstUtils.dstVReg(inst) orelse continue;
+                const wc = try write_counts.getOrPut(dv);
+                if (!wc.found_existing) wc.value_ptr.* = 0;
+                wc.value_ptr.* += 1;
+                if (inst != .mov or inst.mov.src != .imm) try nonconst.put(dv, {});
+            }
+        }
+        var stale = std.ArrayList(u32).init(allocator);
+        defer stale.deinit();
+        var rc = remat_candidates.iterator();
+        while (rc.next()) |kv| {
+            const v = kv.key_ptr.*;
+            if (nonconst.contains(v) or (write_counts.get(v) orelse 0) != 1) {
+                try stale.append(v);
+            }
+        }
+        for (stale.items) |v| _ = remat_candidates.remove(v);
+    }
+
     var it = intervals.iterator();
     var idx: usize = 0;
     while (it.next()) |kv| {

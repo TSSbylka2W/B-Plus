@@ -69,7 +69,7 @@ pub fn allocRegs(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !Reg
     defer allocator.free(sorted);
 
     try allocator_mod.applyConstraints(sorted, &constraints, &regs);
-    try allocator_mod.linearScanSplitting(sorted, call_positions.items, &use_points, &hints, &regs, &spills, &remat, &remat_candidates, allocator);
+    try allocator_mod.linearScanSplitting(sorted, call_positions.items, &use_points, &hints, &regs, &spills, &remat, &remat_candidates, &constraints, allocator);
 
     var max_spill: u32 = 0;
     var it = spills.valueIterator();

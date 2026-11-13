@@ -5,6 +5,34 @@ All notable changes to B+ are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-11-13
+
+### Added
+
+- Short-circuit evaluation for `&&` and `||` with new BIR blocks and phis.
+- Verified benchmarks against Rust/C++: `fib`, `loop_sum`, `sieve`, `collatz`,
+  `sort`, `matmul` (`benchmarks/`, `benchmarks/rust/`).
+
+### Fixed
+
+- Stack-slot layout: spill slots and alloca regions no longer overlap. Spill
+  offsets now start below the callee-saved push area, allocas start below the
+  spill area, matching `FrameManager.computeLayout`.
+- Register allocator no longer splits live ranges per vreg (split maps were
+  global and silently corrupted values); it now spills a victim with a later
+  end or the current interval.
+- Loop-carried values are no longer rematerialised as constants: only values
+  defined exactly once by `mov dst, imm` qualify, so loop counters advance.
+- mem2reg keeps allocas that still have non-promotable uses and falls back to
+  the alloca for phi incomings.
+- Correct parsing of `c * 31 + xs[i]` (indexing binds after binary operators,
+  `findBinOp` respects `[]`/`{}` nesting).
+- Zero-initialisation of `[N]T` arrays is emitted as a loop instead of
+  unrolled stores.
+- `selectLea` supports spilled base/index registers via scratch registers.
+- Bounds checks are a single `bpc_bounds_check(i, N)` call without splitting
+  blocks (CFG splitting broke SSA).
+
 ## [0.2.1] - 2026-11-13
 
 ### Added
@@ -91,6 +119,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - `build.ps1` works on Windows and Linux and adds `release` and `package`.
 
 [Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.1...main
+[0.2.2]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.1...v0.2.2
 [0.2.1]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.0...v0.2.1
 [0.2.0]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/vibecodersru/B-Plus/-/tags/v0.1.0

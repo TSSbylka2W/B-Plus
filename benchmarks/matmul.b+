@@ -1,0 +1,36 @@
+// 64x64 integer matrix multiplication on flat arrays
+fn main() {
+    let n: i64 = 64;
+    var a: [4096]i64;
+    var b: [4096]i64;
+    var c: [4096]i64;
+
+    var i: i64 = 0;
+    while i < n * n {
+        a[i] = i % 7;
+        b[i] = i % 5;
+        i += 1;
+    }
+
+    i = 0;
+    while i < n {
+        var k: i64 = 0;
+        while k < n {
+            var j: i64 = 0;
+            while j < n {
+                c[i * n + j] += a[i * n + k] * b[k * n + j];
+                j += 1;
+            }
+            k += 1;
+        }
+        i += 1;
+    }
+
+    var checksum: i64 = 0;
+    i = 0;
+    while i < n * n {
+        checksum += c[i];
+        i += 1;
+    }
+    print_i64(checksum);
+}

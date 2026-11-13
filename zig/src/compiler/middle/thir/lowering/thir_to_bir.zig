@@ -539,6 +539,9 @@ const Builder = struct {
     }
 
     fn lowerBinary(self: *Builder, bin: ThirExpr.BinaryExpr, ty: type_sys.TypeId) LowerError!BIRValueId {
+        if (bin.op == .and_ or bin.op == .or_) {
+            return self.lowerLogical(bin, bin.op == .and_);
+        }
         const lhs = try self.lowerValueExpr(bin.lhs);
         const rhs = try self.lowerValueExpr(bin.rhs);
         if (lhs == BIR_NO_VALUE or rhs == BIR_NO_VALUE) return BIR_NO_VALUE;
@@ -578,6 +581,36 @@ const Builder = struct {
             .shr => Op.shr,
         };
         return self.emitOp(bir_op, bir_ty, &.{ lhs, rhs }, .{ .none = {} });
+    }
+
+    /// Lowers `&&`/`||` with real short-circuit semantics: the right operand is
+    /// only evaluated when the left one does not decide the result.
+    fn lowerLogical(self: *Builder, bin: ThirExpr.BinaryExpr, is_and: bool) LowerError!BIRValueId {
+        const i1_ty = self.mod.types.scalarType(.i1) catch 0;
+        const lhs = try self.lowerValueExpr(bin.lhs);
+        if (lhs == BIR_NO_VALUE) return BIR_NO_VALUE;
+
+        const rhs_blk = try self.newBlock(if (is_and) "and_rhs" else "or_rhs");
+        const short_blk = try self.newBlock("logical_short");
+        const merge_blk = try self.newBlock("logical_merge");
+
+        try self.emitCondBr(lhs, rhs_blk, short_blk);
+
+        self.blk = rhs_blk;
+        const rhs = try self.lowerValueExpr(bin.rhs);
+        if (rhs == BIR_NO_VALUE) return BIR_NO_VALUE;
+        const rhs_end = self.blk;
+        if (!self.terminated()) try self.emitBrBir(merge_blk);
+
+        self.blk = short_blk;
+        const short_val = try self.emitOp(.@"const", i1_ty, &.{}, .{ .const_data = .{ .bool = !is_and } });
+        try self.emitBrBir(merge_blk);
+
+        self.blk = merge_blk;
+        return self.emitPhi(i1_ty, &.{
+            .{ .value = rhs, .block = rhs_end },
+            .{ .value = short_val, .block = short_blk },
+        });
     }
 
     fn lowerUnary(self: *Builder, un: ThirExpr.UnaryExpr, ty: type_sys.TypeId) LowerError!BIRValueId {
@@ -753,7 +786,8 @@ const Builder = struct {
         const void_ty = try self.mod.types.voidType();
         const len_val = try self.emitConstI64(len);
         const args = try self.alloc.dupe(BIRValueId, &.{ index, len_val });
-        _ = try self.emitOp(.call, void_ty, &.{}, .{ .named_call = .{ .name = "bpc_bounds_check", .args = args } });
+        const name = try self.alloc.dupe(u8, "bpc_bounds_check");
+        _ = try self.emitOp(.call, void_ty, &.{}, .{ .named_call = .{ .name = name, .args = args } });
     }
 
     fn lowerPlace(self: *Builder, place: ThirPlace) LowerError!BIRValueId {

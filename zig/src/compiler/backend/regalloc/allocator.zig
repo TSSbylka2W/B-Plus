@@ -59,8 +59,14 @@ pub fn linearScanSplitting(
     spills: *std.AutoHashMap(u32, i32),
     remat: *std.AutoHashMap(u32, Remat),
     remat_candidates: *const std.AutoHashMap(u32, Remat),
+    constraints: *const std.ArrayList(ConstrainedReg),
     allocator: std.mem.Allocator,
 ) !void {
+    _ = use_points;
+    var reserved = std.AutoHashMap(i16, void).init(allocator);
+    defer reserved.deinit();
+    for (constraints.items) |c| try reserved.put(c.required_reg, {});
+
     var worklist = std.ArrayList(LiveInterval).init(allocator);
     defer worklist.deinit();
     for (initial) |iv| try worklist.append(iv);
@@ -84,7 +90,6 @@ pub fn linearScanSplitting(
 
         if (interval.start > interval.end) continue;
         if (interval.vreg == 0) continue;
-        if (regs.contains(interval.vreg)) continue;
 
         const active = switch (interval.reg_class) {
             .gpr64 => &active_gpr,
@@ -97,7 +102,9 @@ pub fn linearScanSplitting(
             .flags => &free_gpr,
         };
 
-        try rebuildFreeSplit(active, free_regs, regs, interval.start, interval.reg_class);
+        if (regs.contains(interval.vreg)) continue;
+
+        try rebuildFreeSplit(active, free_regs, regs, interval.start, interval.reg_class, &reserved);
 
         const pool_info = interval.reg_class.info();
         const callee_saved = pool_info.callee_saved;
@@ -109,10 +116,12 @@ pub fn linearScanSplitting(
         if (hints.get(interval.vreg)) |src_vreg| {
             if (regs.get(src_vreg)) |hinted_reg| {
                 var dominated = false;
-                for (free_regs.items) |fr| {
-                    if (fr == hinted_reg) {
-                        dominated = true;
-                        break;
+                if (!reserved.contains(hinted_reg)) {
+                    for (free_regs.items) |fr| {
+                        if (fr == hinted_reg) {
+                            dominated = true;
+                            break;
+                        }
                     }
                 }
                 if (dominated) {
@@ -137,45 +146,34 @@ pub fn linearScanSplitting(
         }
 
         if (!allocated) {
-            const victim_idx = findBestSpillCandidate(active, use_points, interval.start);
-            const victim = active.items[victim_idx];
-            const victim_reg = regs.get(victim.vreg) orelse continue;
-
-            const split_point = chooseSplitPoint(victim, interval.start, use_points);
-
-            if (split_point < victim.end) {
-                _ = regs.remove(victim.vreg);
-
-                try worklist.append(.{
-                    .vreg = victim.vreg,
-                    .start = split_point,
-                    .end = victim.end,
-                    .reg_class = victim.reg_class,
-                    .spill_weight = victim.spill_weight,
-                });
-
-                try regs.put(interval.vreg, victim_reg);
-                active.items[victim_idx] = .{
-                    .vreg = victim.vreg,
-                    .start = victim.start,
-                    .end = split_point,
-                    .reg_class = victim.reg_class,
-                    .spill_weight = victim.spill_weight,
-                };
-                try insertSortedByEnd(active, interval);
-            } else {
-                _ = regs.remove(victim.vreg);
-
-                if (remat_candidates.get(victim.vreg)) |r| {
-                    try remat.put(victim.vreg, r);
+            var spilled_current = true;            if (findBestSpillCandidate(active, regs, &reserved)) |victim_idx| {
+                const victim = active.items[victim_idx];
+                // Only evict when the victim lives longer than the interval we
+                // are trying to allocate; otherwise spilling the current value
+                // is the better trade-off.
+                if (victim.end > interval.end) {
+                    if (regs.get(victim.vreg)) |victim_reg| {
+                        _ = regs.remove(victim.vreg);
+                        if (remat_candidates.get(victim.vreg)) |r| {
+                            try remat.put(victim.vreg, r);
+                        } else {
+                            next_spill_off -= 8;
+                            try spills.put(victim.vreg, next_spill_off);
+                        }
+                        _ = active.orderedRemove(victim_idx);
+                        try regs.put(interval.vreg, victim_reg);
+                        try insertSortedByEnd(active, interval);
+                        spilled_current = false;
+                    }
+                }
+            }
+            if (spilled_current) {
+                if (remat_candidates.get(interval.vreg)) |r| {
+                    try remat.put(interval.vreg, r);
                 } else {
                     next_spill_off -= 8;
-                    try spills.put(victim.vreg, next_spill_off);
+                    try spills.put(interval.vreg, next_spill_off);
                 }
-
-                try regs.put(interval.vreg, victim_reg);
-                _ = active.orderedRemove(victim_idx);
-                try insertSortedByEnd(active, interval);
             }
         }
     }
@@ -202,31 +200,19 @@ pub fn linearScanSplitting(
     }
 }
 
-fn chooseSplitPoint(
-    victim: LiveInterval,
-    current_start: usize,
-    use_points: *const std.AutoHashMap(u32, std.ArrayList(usize)),
-) usize {
-    const next_use = liveness.findNextUse(use_points, victim.vreg, current_start);
-    if (next_use) |nu| {
-        if (nu > victim.start) return nu;
-    }
-    return victim.end;
-}
-
 fn findBestSpillCandidate(
     active: *const std.ArrayList(LiveInterval),
-    use_points: *const std.AutoHashMap(u32, std.ArrayList(usize)),
-    current_start: usize,
-) usize {
-    _ = use_points;
-    _ = current_start;
-    var best_idx: usize = 0;
-    var best_weight: f64 = std.math.inf(f64);
+    regs: *const std.AutoHashMap(u32, i16),
+    reserved: *const std.AutoHashMap(i16, void),
+) ?usize {
+    var best_idx: ?usize = null;
+    var best_end: usize = 0;
 
     for (active.items, 0..) |act, i| {
-        if (act.spill_weight < best_weight) {
-            best_weight = act.spill_weight;
+        const reg = regs.get(act.vreg) orelse continue;
+        if (reserved.contains(reg)) continue;
+        if (best_idx == null or act.end > best_end) {
+            best_end = act.end;
             best_idx = i;
         }
     }
@@ -239,27 +225,30 @@ fn rebuildFreeSplit(
     regs: *const std.AutoHashMap(u32, i16),
     current_start: usize,
     reg_class: RegClass,
+    reserved: *const std.AutoHashMap(i16, void),
 ) !void {
     free_regs.clearRetainingCapacity();
     const pool = reg_class.info().available;
-    for (pool) |r| try free_regs.append(r);
+    for (pool) |r| {
+        if (!reserved.contains(r)) try free_regs.append(r);
+    }
 
     var i: usize = 0;
     while (i < active.items.len) {
-        if (active.items[i].end >= current_start) {
-            const vreg = active.items[i].vreg;
-            if (regs.get(vreg)) |r| {
-                for (free_regs.items, 0..) |fr, j| {
-                    if (fr == r) {
-                        _ = free_regs.orderedRemove(j);
-                        break;
-                    }
+        if (active.items[i].end < current_start) {
+            _ = active.orderedRemove(i);
+            continue;
+        }
+        const vreg = active.items[i].vreg;
+        if (regs.get(vreg)) |r| {
+            for (free_regs.items, 0..) |fr, j| {
+                if (fr == r) {
+                    _ = free_regs.orderedRemove(j);
+                    break;
                 }
             }
-            i += 1;
-        } else {
-            _ = active.orderedRemove(i);
         }
+        i += 1;
     }
 }
 

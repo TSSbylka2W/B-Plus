@@ -1,4 +1,4 @@
-const std = @import("std");
+﻿const std = @import("std");
 const Allocator = std.mem.Allocator;
 const bir = @import("../bir.zig");
 const bir_cfg = @import("../analysis/cfg/cfg.zig");
@@ -1347,3 +1347,4 @@ pub const StandardPasses = struct {
         return pm;
     }
 };
+
