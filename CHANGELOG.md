@@ -5,6 +5,13 @@ All notable changes to B+ are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-13
+
+### Added
+
+- `--` line comments are accepted on any line inside function bodies,
+  including trailing comments, matching the documented comment syntax.
+
 ## [0.2.0] - 2026-11-13
 
 ### Added
@@ -83,6 +90,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - E2E runner detects the host platform and validates both PE and ELF images.
 - `build.ps1` works on Windows and Linux and adds `release` and `package`.
 
-[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.0...main
+[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.1...main
+[0.2.1]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.0...v0.2.1
 [0.2.0]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.1.0...v0.2.0
 [0.1.0]: https://gitlab.com/vibecodersru/B-Plus/-/tags/v0.1.0
