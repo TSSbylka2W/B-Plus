@@ -794,8 +794,20 @@ pub fn emit(code: *std.ArrayList(u8), op: OpCode, operands: []const Operand) !vo
 
         .SSE_MOVD_LD => try emitSseOp(code, 0x66, 0x6E, operands[0].reg, operands[1]),
         .SSE_MOVD_ST => try emitSseOp(code, 0x66, 0x7E, operands[1].reg, operands[0]),
-        .SSE_MOVQ_LD => try emitSseOp(code, 0xF3, 0x7E, operands[0].reg, operands[1]),
-        .SSE_MOVQ_ST => try emitSseOp(code, 0x66, 0xD6, operands[1].reg, operands[0]),
+        // `MOVQ xmm, r64` is `66 REX.W 0F 6E /r` (the lddqu-style `F3 0F 7E`
+        // encoding only exists for xmm<->xmm/m64), and `MOVQ r64, xmm` is
+        // `66 REX.W 0F 7E /r`.  Encoding either one without REX.W silently
+        // turns into a 32-bit MOVD/xmm move and corrupts every f64 constant.
+        .SSE_MOVQ_LD => if (operands.len >= 2 and !operands[1].is_xmm) blk: {
+            try code.append(0x66);
+            try emitModrmSibDisp(code, 0x48, 0x6E, operands[0].reg, operands[1], 0x0F);
+            break :blk;
+        } else try emitSseOp(code, 0xF3, 0x7E, operands[0].reg, operands[1]),
+        .SSE_MOVQ_ST => if (operands.len >= 2 and operands[1].is_xmm and !operands[0].is_xmm) blk: {
+            try code.append(0x66);
+            try emitModrmSibDisp(code, 0x48, 0x7E, operands[1].reg, operands[0], 0x0F);
+            break :blk;
+        } else try emitSseOp(code, 0x66, 0xD6, operands[1].reg, operands[0]),
         .SSE_MOVSD_LD => try emitSseOp(code, 0xF2, 0x10, operands[0].reg, operands[1]),
         .SSE_MOVSD_ST => try emitSseOp(code, 0xF2, 0x11, operands[1].reg, operands[0]),
         .SSE_XORPS => try emitSseOp(code, 0, 0x57, operands[0].reg, operands[1]),

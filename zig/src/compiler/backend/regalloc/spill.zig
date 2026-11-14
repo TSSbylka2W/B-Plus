@@ -35,6 +35,17 @@ pub fn isRemat(ra: *const RegAllocResult, op: mir.MOperand) bool {
     };
 }
 
+/// True when `op` has a real spill slot (so [rbp+off] memory form is legal for it).
+/// Rematerialized values have no slot: they must be materialized into a register.
+pub fn hasSpillSlot(ra: *const RegAllocResult, op: mir.MOperand) bool {
+    const vreg = switch (op) {
+        .vreg => |v| v,
+        else => return false,
+    };
+    if (ra.remat.contains(vreg)) return false;
+    return ra.spills.contains(vreg);
+}
+
 pub fn spilledMemOp(ra: *const RegAllocResult, op: mir.MOperand) x64.Operand {
     const vreg = switch (op) {
         .vreg => |v| v,
