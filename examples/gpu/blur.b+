@@ -1,0 +1,26 @@
+pipeline Blur {
+    resource scene {
+        type = input
+        format = "rgba8"
+    }
+    resource bright {
+        type = transient
+        format = "rgba16f"
+    }
+    resource out {
+        type = output
+        format = "rgba8"
+    }
+    pass bright_pass {
+        shader = "bright.hlsl"
+        read = scene
+        write = bright
+        dispatch(8, 8, 1)
+    }
+    pass blur_pass {
+        shader = "blur.hlsl"
+        read = bright
+        write = out
+        dispatch(16, 16, 1)
+    }
+}
