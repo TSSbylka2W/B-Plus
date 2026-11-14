@@ -7,23 +7,27 @@
 | Параметр | Значение |
 |----------|----------|
 | Репозиторий | GitLab `vibecodersru/B-Plus` (project id `88630394`) |
-| Рабочая копия | `C:\B-Plus` (или свежий `git clone`) |
+| Рабочая копия | `C:\Users\Local\Desktop\B-Plus` (или свежий `git clone`) |
 | Рабочая ветка | `main` |
-| Базовая точка | тег `v0.2.2` |
-| `main` | зелёный `build.ps1 check` (52/52 strict, 17+17 E2E) |
+| Базовая точка | `main` @ `4be0891` (тегов нет: релизы живут в `releases/`) |
+| `main` | зелёный `build.ps1 check` (53/53 strict, 17+17 E2E) |
 | Локальный git | есть; пуш в оба GitLab-проекта |
 
 ## Релиз 0.2.2 (2026-11-14)
 
 - `git clone` → `zig build` → `build.ps1 check` проходит на чистом клоне:
-  doctor OK, Strict 52/52, E2E 17/17 (Windows) и 17/17 (ELF-образы).
+  doctor OK, Strict 53/53, E2E 17/17 (Windows) и 17/17 (ELF-образы).
 - Релизные архивы лежат в репозитории: `releases/0.2.2/` —
   `bpc-0.2.2-windows-x64.zip` (~2.8 MB), `bpc-0.2.2-linux-x64.zip` (~3 MB)
   и `SHA256SUMS.txt`. Оба архива собраны `ReleaseSafe` из зелёного коммита.
   GitLab Release не создаётся: артефакты живут в `releases/`.
+- История всех версий — `releases/HISTORY.md`; в каждой папке версии
+  `NOTES.md` и `TEST-REPORT.md` (для 0.2.1/0.2.0/0.1.0 архивов нет).
 - `tools/bootstrap.ps1` умеет ставить Zig с PyPI-зеркала (`-Source pypi`,
   проверка sha256), если `ziglang.org` недоступен.
-- `.gitlab-ci.yml`: verify-linux / verify-windows / package-* / release.
+- `.gitlab-ci.yml`: verify-linux / verify-windows / package-linux /
+  package-windows / toolchain-zig (вручную). Джобы `release` нет — релиз
+  собирается в `releases/`.
   Ограничение: запуск CI требует подтверждения личности аккаунта GitLab
   (`Identity verification is required in order to run CI jobs`).
 - Документация приведена в соответствие с кодом: убраны упоминания
@@ -87,7 +91,7 @@
 5. Комментарии `//` и `--` работают в любой строке тела функции, включая
    строчные; строковые литералы не затрагиваются.
 6. Добавлен `examples/struct_literals.b+` и E2E-кейс `struct_literals`;
-   `build.ps1 check` — `ALL CHECKS PASSED`, Strict 52/52, E2E 17/17.
+   `build.ps1 check` — `ALL CHECKS PASSED`, Strict 53/53, E2E 17/17.
 7. Версия компилятора поднята до `0.2.2`.
 
 ## Цикл 2026-11-13: проверка границ массивов

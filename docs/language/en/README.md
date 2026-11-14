@@ -54,7 +54,7 @@ produce correct code yet. Do not rely on it in working programs.
 
 ## Links
 
-- [Documentation index](../README.md)
-- [Roadmap](../ROADMAP.md)
-- [Project status](../../AGENTS/STATUS.md)
-- [Error codes](../../AGENTS/ERROR_CODES.md)
+- [Documentation index](../../README.md)
+- [Roadmap](../../ROADMAP.md)
+- [Project status](../../../AGENTS/STATUS.md)
+- [Error codes](../../../AGENTS/ERROR_CODES.md)

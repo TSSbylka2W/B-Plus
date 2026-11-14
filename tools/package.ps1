@@ -62,6 +62,16 @@ foreach ($dir in @("docs", "AGENTS")) {
     Copy-Item (Join-Path $root $dir) (Join-Path $stage $dir) -Recurse
 }
 
+$releasesSource = Join-Path $root "releases"
+$releasesDest = Join-Path $stage "releases"
+New-Item -ItemType Directory -Force -Path $releasesDest | Out-Null
+Get-ChildItem -LiteralPath $releasesSource -Recurse -File -Filter *.md | ForEach-Object {
+    $relative = $_.FullName.Substring($releasesSource.Length).TrimStart('\', '/')
+    $destination = Join-Path $releasesDest $relative
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+    Copy-Item $_.FullName $destination
+}
+
 $examplesSource = Join-Path $root "examples"
 $examplesDest = Join-Path $stage "examples"
 New-Item -ItemType Directory -Force -Path $examplesDest | Out-Null
