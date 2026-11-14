@@ -271,14 +271,16 @@ powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Source pypi
 
 ### `release.ps1`
 
-Публикация релиза: `dist\bpc-<version>-<platform>-x64.zip` → generic package
-registry, тег `v<version>`, GitLab Release с ссылками на архивы. Версия берётся
-из `zig/src/compiler/version.zig`, описание — из `CHANGELOG.md`.
+Опциональная публикация в GitLab (по умолчанию **не используется**): архивы из
+`dist\` → generic package registry, тег `v<version>`, GitLab Release со ссылками.
+Версия берётся из `zig/src/compiler/version.zig`, описание — из `CHANGELOG.md`.
+
+Обычный путь: архивы кладутся в `releases/<version>/` и коммитятся.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 package
+Copy-Item dist\bpc-*-x64.zip releases\<version>\
 powershell -ExecutionPolicy Bypass -File tools\release.ps1 -DryRun
-powershell -ExecutionPolicy Bypass -File tools\release.ps1
 ```
 
 ## Коды возврата

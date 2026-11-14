@@ -71,8 +71,8 @@
 - [x] дистрибутив `build.ps1 package`: `bpc` + `examples/` + `docs/` +
   `AGENTS/` + `README` + `LICENSE` + `CHANGELOG`;
 - [x] semver `0.1.0` и `bpc --version`;
-- [x] zip-релиз в GitLab и проверка на чистой машине;
-- [x] GitLab CI (`.gitlab-ci.yml`): verify-linux, verify-windows, package, release;
+- [x] zip-архивы релиза в репозитории (`releases/<version>/`) и проверка на чистой машине;
+- [x] GitLab CI (`.gitlab-ci.yml`): verify-linux, verify-windows, package;
 - [ ] включить пайплайны в аккаунте (GitLab требует identity verification);
 - [ ] веса `@hot` для раскладки ветвлений в PLAN-диспетчере (подсказка
   производительности, не семантика);
