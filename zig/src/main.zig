@@ -495,7 +495,7 @@ pub fn main() !void {
 
         const mfuncs: []mir.MFunction = verified_result.verified_mir.getModule().functions.items;
 
-        var obj_list: std.ArrayList(u8) = undefined;
+        var obj_list = std.ArrayList(u8).init(allocator);
         defer obj_list.deinit();
         if (platform == .linux) {
             obj_list = (try elf.emitElf(mfuncs)).bytes;

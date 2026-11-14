@@ -7,6 +7,12 @@ const LiveInterval = liveness.LiveInterval;
 const IntervalList = liveness.IntervalList;
 const CfgInfo = liveness.CfgInfo;
 
+fn isDebugEnvSet(name: []const u8) bool {
+    const val = std.process.getEnvVarOwned(std.heap.page_allocator, name) catch return false;
+    defer std.heap.page_allocator.free(val);
+    return val.len > 0;
+}
+
 pub const Remat = union(enum) {
     imm64: i64,
     zero: void,
@@ -116,7 +122,12 @@ pub fn linearScanSplitting(
         if (hints.get(interval.vreg)) |src_vreg| {
             if (regs.get(src_vreg)) |hinted_reg| {
                 var dominated = false;
-                if (!reserved.contains(hinted_reg)) {
+                if (!reserved.contains(hinted_reg) and
+                    // A hinted register must still be legal for this interval:
+                    // values live across a call cannot use caller-saved regs,
+                    // otherwise the call silently clobbers them.
+                    (!call_spans or containsReg(callee_saved, hinted_reg)))
+                {
                     for (free_regs.items) |fr| {
                         if (fr == hinted_reg) {
                             dominated = true;
@@ -137,8 +148,8 @@ pub fn linearScanSplitting(
             if (findAvailReg(free_regs, pool)) |reg| {
                 removeReg(free_regs, reg);
                 try regs.put(interval.vreg, reg);
-                if (interval.reg_class == .xmm) {
-                    std.log.info("regalloc: vreg={d} assigned xmm={d}", .{ interval.vreg, reg });
+                if (isDebugEnvSet("BPC_RA_DEBUG")) {
+                    std.debug.print("RA   vreg {d} -> r{d} span {d}..{d} call_spans={} cls={s}\n", .{ interval.vreg, reg, interval.start, interval.end, call_spans, @tagName(interval.reg_class) });
                 }
                 try insertSortedByEnd(active, interval);
                 allocated = true;
@@ -153,17 +164,23 @@ pub fn linearScanSplitting(
                 // is the better trade-off.
                 if (victim.end > interval.end) {
                     if (regs.get(victim.vreg)) |victim_reg| {
-                        _ = regs.remove(victim.vreg);
-                        if (remat_candidates.get(victim.vreg)) |r| {
-                            try remat.put(victim.vreg, r);
-                        } else {
-                            next_spill_off -= 8;
-                            try spills.put(victim.vreg, next_spill_off);
+                        // The victim's register is only reusable if it is legal
+                        // for the current interval (caller-saved regs may not be
+                        // handed to a value that stays live across a call).
+                        const legal = !call_spans or containsReg(callee_saved, victim_reg);
+                        if (legal) {
+                            _ = regs.remove(victim.vreg);
+                            if (remat_candidates.get(victim.vreg)) |r| {
+                                try remat.put(victim.vreg, r);
+                            } else {
+                                next_spill_off -= 8;
+                                try spills.put(victim.vreg, next_spill_off);
+                            }
+                            _ = active.orderedRemove(victim_idx);
+                            try regs.put(interval.vreg, victim_reg);
+                            try insertSortedByEnd(active, interval);
+                            spilled_current = false;
                         }
-                        _ = active.orderedRemove(victim_idx);
-                        try regs.put(interval.vreg, victim_reg);
-                        try insertSortedByEnd(active, interval);
-                        spilled_current = false;
                     }
                 }
             }
@@ -252,8 +269,14 @@ fn rebuildFreeSplit(
     }
 }
 
-fn findAvailReg(free_regs: *const std.ArrayList(i16), preferred: []const i16) ?i16 {
-    for (preferred) |r| {
+fn containsReg(list: []const i16, reg: i16) bool {
+    for (list) |r| {
+        if (r == reg) return true;
+    }
+    return false;
+}
+
+fn findAvailReg(free_regs: *const std.ArrayList(i16), preferred: []const i16) ?i16 {    for (preferred) |r| {
         for (free_regs.items) |fr| {
             if (fr == r) return r;
         }

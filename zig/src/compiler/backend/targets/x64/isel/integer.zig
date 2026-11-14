@@ -104,8 +104,13 @@ pub fn selectAdd(ctx: *Ctx, a: mir.AddInst) !void {
 
     if (dst_spilled and src_spilled) {
         try spill.loadSpilledOp(ctx, a.dst, ctx.scratch);
-        const src_mem = regalloc.spilledMemOp(ctx.ra, a.src);
-        try append2(ctx, .ADD_R64_MEM, Operand.r(ctx.scratch), src_mem);
+        if (regalloc.hasSpillSlot(ctx.ra, a.src)) {
+            const src_mem = regalloc.spilledMemOp(ctx.ra, a.src);
+            try append2(ctx, .ADD_R64_MEM, Operand.r(ctx.scratch), src_mem);
+        } else {
+            try spill.loadSpilledOp(ctx, a.src, regalloc.SCRATCH_REG_2);
+            try append2(ctx, .ADD_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2));
+        }
         try spill.storeSpilledOp(ctx, a.dst, ctx.scratch);
     } else if (dst_spilled) {
         try spill.loadSpilledOp(ctx, a.dst, ctx.scratch);
@@ -140,8 +145,13 @@ pub fn selectSub(ctx: *Ctx, s: mir.SubInst) !void {
 
     if (dst_spilled and src_spilled) {
         try spill.loadSpilledOp(ctx, s.dst, ctx.scratch);
-        const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
-        try append2(ctx, .SUB_R64_MEM, Operand.r(ctx.scratch), src_mem);
+        if (regalloc.hasSpillSlot(ctx.ra, s.src)) {
+            const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
+            try append2(ctx, .SUB_R64_MEM, Operand.r(ctx.scratch), src_mem);
+        } else {
+            try spill.loadSpilledOp(ctx, s.src, regalloc.SCRATCH_REG_2);
+            try append2(ctx, .SUB_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2));
+        }
         try spill.storeSpilledOp(ctx, s.dst, ctx.scratch);
     } else if (dst_spilled) {
         try spill.loadSpilledOp(ctx, s.dst, ctx.scratch);
@@ -176,8 +186,13 @@ pub fn selectIMul(ctx: *Ctx, m: mir.IMulInst) !void {
 
     if (dst_spilled and src_spilled) {
         try spill.loadSpilledOp(ctx, m.dst, ctx.scratch);
-        const src_mem = regalloc.spilledMemOp(ctx.ra, m.src);
-        try append2(ctx, .IMUL_R64_R64, Operand.r(ctx.scratch), src_mem);
+        if (regalloc.hasSpillSlot(ctx.ra, m.src)) {
+            const src_mem = regalloc.spilledMemOp(ctx.ra, m.src);
+            try append2(ctx, .IMUL_R64_R64, Operand.r(ctx.scratch), src_mem);
+        } else {
+            try spill.loadSpilledOp(ctx, m.src, regalloc.SCRATCH_REG_2);
+            try append2(ctx, .IMUL_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2));
+        }
         try spill.storeSpilledOp(ctx, m.dst, ctx.scratch);
     } else if (dst_spilled) {
         try spill.loadSpilledOp(ctx, m.dst, ctx.scratch);
@@ -448,81 +463,79 @@ pub fn selectTestFlags(ctx: *Ctx, tf: mir.TestFlagsInst) !void {
     }
 }
 
-pub fn selectCmp(ctx: *Ctx, c: mir.CmpInst) !void {
-    const a_spilled = regalloc.isSpilled(ctx.ra, c.a);
-    const b_spilled = regalloc.isSpilled(ctx.ra, c.b);
+/// Emit `cmp lhs, rhs` (AT&T order in the encoder: operands are [reg, src]).
+/// Handles spilled and rematerialized operands without ever emitting a memory
+/// form for a value that has no spill slot (remat values live nowhere).
+fn emitCmpOperands(ctx: *Ctx, a: mir.MOperand, b: mir.MOperand) !void {
+    const a_spilled = regalloc.isSpilled(ctx.ra, a);
+    const b_spilled = regalloc.isSpilled(ctx.ra, b);
 
     if (a_spilled and b_spilled) {
-        try spill.loadSpilledOp(ctx, c.a, ctx.scratch);
-        const b_mem = regalloc.spilledMemOp(ctx.ra, c.b);
-        try append2(ctx, .CMP_R64_MEM, Operand.r(ctx.scratch), b_mem);
-    } else if (a_spilled) {
-        const av = try resolveOpOrSpill(ctx, c.a);
-        const bv = try resolveOpOrSpill(ctx, c.b);
-        if (bv.reg >= 0) {
-            try append2(ctx, .CMP_R64_R64, av, bv);
+        try spill.loadSpilledOp(ctx, a, ctx.scratch);
+        if (regalloc.hasSpillSlot(ctx.ra, b)) {
+            try append2(ctx, .CMP_R64_MEM, Operand.r(ctx.scratch), regalloc.spilledMemOp(ctx.ra, b));
         } else {
-            try append2(ctx, .CMP_R64_IMM32, av, bv);
+            // b has no slot (rematerializable): materialize it into the second scratch.
+            try spill.loadSpilledOp(ctx, b, regalloc.SCRATCH_REG_2);
+            try append2(ctx, .CMP_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2));
         }
-    } else if (b_spilled) {
-        const av = try resolveOpOrSpill(ctx, c.a);
-        const b_mem = regalloc.spilledMemOp(ctx.ra, c.b);
-        try append2(ctx, .CMP_R64_MEM, av, b_mem);
-    } else {
-        const av = try resolveOpOrSpill(ctx, c.a);
-        const bv = try resolveOpOrSpill(ctx, c.b);
-        if (bv.reg >= 0) {
-            try append2(ctx, .CMP_R64_R64, av, bv);
-        } else {
-            try append2(ctx, .CMP_R64_IMM32, av, bv);
-        }
-    }
-}
-
-pub fn selectCmpFlags(ctx: *Ctx, cf: mir.CmpFlagsInst) !void {
-    const a_spilled = regalloc.isSpilled(ctx.ra, cf.a);
-    const b_spilled = regalloc.isSpilled(ctx.ra, cf.b);
-
-    if (a_spilled and b_spilled) {
-        try spill.loadSpilledOp(ctx, cf.a, ctx.scratch);
-        const b_mem = regalloc.spilledMemOp(ctx.ra, cf.b);
-        try append2(ctx, .CMP_R64_MEM, Operand.r(ctx.scratch), b_mem);
         return;
     }
 
     if (a_spilled) {
-        const av = try resolveOpOrSpill(ctx, cf.a);
-        const bv = try resolveOpOrSpill(ctx, cf.b);
-        if (bv.reg >= 0) {
-            try append2(ctx, .CMP_R64_R64, av, bv);
+        try spill.loadSpilledOp(ctx, a, ctx.scratch);
+        if (regalloc.hasSpillSlot(ctx.ra, b)) {
+            try append2(ctx, .CMP_R64_MEM, Operand.r(ctx.scratch), regalloc.spilledMemOp(ctx.ra, b));
         } else {
-            try append2(ctx, .CMP_R64_IMM32, av, bv);
+            const bv = try resolveOpOrSpill(ctx, b);
+            if (bv.reg >= 0) {
+                try append2(ctx, .CMP_R64_R64, Operand.r(ctx.scratch), bv);
+            } else {
+                try append2(ctx, .CMP_R64_IMM32, Operand.r(ctx.scratch), bv);
+            }
         }
         return;
     }
 
     if (b_spilled) {
-        const av = try resolveOpOrSpill(ctx, cf.a);
-        const b_mem = regalloc.spilledMemOp(ctx.ra, cf.b);
-        try append2(ctx, .CMP_R64_MEM, av, b_mem);
+        const av = try resolveOpOrSpill(ctx, a);
+        if (regalloc.hasSpillSlot(ctx.ra, b)) {
+            try append2(ctx, .CMP_R64_MEM, av, regalloc.spilledMemOp(ctx.ra, b));
+        } else {
+            try spill.loadSpilledOp(ctx, b, regalloc.SCRATCH_REG_2);
+            if (av.reg >= 0) {
+                try append2(ctx, .CMP_R64_R64, av, Operand.r(regalloc.SCRATCH_REG_2));
+            } else {
+                try append2(ctx, .MOV_R64_IMM64, Operand.r(ctx.scratch), av);
+                try append2(ctx, .CMP_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2));
+            }
+        }
         return;
     }
 
-    const a_val = try resolveOpOrSpill(ctx, cf.a);
-    const b_val = try resolveOpOrSpill(ctx, cf.b);
-
-    if (b_val.reg >= 0) {
-        if (a_val.reg >= 0) {
-            try append2(ctx, .CMP_R64_R64, a_val, b_val);
+    const av = try resolveOpOrSpill(ctx, a);
+    const bv = try resolveOpOrSpill(ctx, b);
+    if (bv.reg >= 0) {
+        if (av.reg >= 0) {
+            try append2(ctx, .CMP_R64_R64, av, bv);
         } else {
-            try append2(ctx, .CMP_R64_IMM32, b_val, a_val);
+            try append2(ctx, .CMP_R64_IMM32, bv, av);
         }
     } else {
-        if (a_val.reg >= 0) {
-            try append2(ctx, .CMP_R64_IMM32, a_val, b_val);
+        if (av.reg >= 0) {
+            try append2(ctx, .CMP_R64_IMM32, av, bv);
         } else {
-            try append2(ctx, .MOV_R64_IMM64, Operand.r(ctx.scratch), a_val);
-            try append2(ctx, .CMP_R64_IMM32, Operand.r(ctx.scratch), b_val);
+            try append2(ctx, .MOV_R64_IMM64, Operand.r(ctx.scratch), av);
+            try append2(ctx, .CMP_R64_IMM32, Operand.r(ctx.scratch), bv);
         }
     }
 }
+
+pub fn selectCmp(ctx: *Ctx, c: mir.CmpInst) !void {
+    try emitCmpOperands(ctx, c.a, c.b);
+}
+
+pub fn selectCmpFlags(ctx: *Ctx, cf: mir.CmpFlagsInst) !void {
+    try emitCmpOperands(ctx, cf.a, cf.b);
+}
+

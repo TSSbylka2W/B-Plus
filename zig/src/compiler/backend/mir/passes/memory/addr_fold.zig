@@ -94,12 +94,16 @@ fn foldBlock(block: *mir.MBlock, allocator: std.mem.Allocator) !void {
 
                 const src_imm: ?i32 = blk: {
                     if (m.src == .imm) {
-                        break :blk @intCast(m.src.imm);
+                        // Immediates hold raw 64-bit payloads: `3.5` is stored as
+                        // its IEEE-754 bit pattern, which does not fit in i32.
+                        // Folding such a value as a displacement would panic, so
+                        // only fold integers that fit.
+                        break :blk std.math.cast(i32, m.src.imm);
                     }
                     if (vregOf(m.src)) |sv| {
                         if (origin.get(sv)) |o| {
                             if (o == .known_imm) {
-                                break :blk @intCast(o.known_imm);
+                                break :blk std.math.cast(i32, o.known_imm);
                             }
                         }
                     }
@@ -173,7 +177,10 @@ fn foldBlock(block: *mir.MBlock, allocator: std.mem.Allocator) !void {
                             },
                             .copy => {},
                             .addr => {},
-                            .known_imm => unreachable,
+                            // A constant too wide for an i32 displacement (for
+                            // example an f64 bit pattern): it cannot be folded
+                            // into the addressing mode, so just forget it.
+                            .known_imm => {},
                         }
                     }
 

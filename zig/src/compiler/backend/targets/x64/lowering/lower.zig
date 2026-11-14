@@ -85,8 +85,9 @@ pub fn iselFunction(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !
 
     var spill_it = ra.spills.valueIterator();
     while (spill_it.next()) |off| {
-        // Allocator slot 0 is -8; frame slot 0 sits right below the pushes.
-        off.* = off.* + 8 - push_area;
+        // Allocator slot 0 is -8; frame slot 0 sits right below the pushes
+        // (the push area itself is [rbp-8 .. rbp-push_area]).
+        off.* = off.* - push_area;
     }
 
     var alloca_offsets = OffsetMap.init(allocator);
@@ -140,6 +141,13 @@ pub fn encodeFunction(
     fm.local_size = local_size;
     fm.spill_count = if (ra.spill_frame_size > 0) @max(ra.spill_frame_size / 8, 1) else 0;
 
+    if (isX64DumpEnabled()) {
+        const layout = fm.computeLayout();
+        std.debug.print("[FRAME] {s}: push_area={d} spill_area={d} local_area={d} total={d} local_size={d} callee_saved={d}\n", .{
+            mfunc.name, layout.push_area, layout.spill_area, layout.local_area, layout.total_frame, local_size, used_callee_saved.items.len,
+        });
+    }
+
     try fm.emitPrologue(code);
 
     const win64_int_arg_regs = [_]i16{ 1, 2, 8, 9 };
@@ -152,7 +160,28 @@ pub fn encodeFunction(
             else => continue,
         };
         const dtype = mfunc.getVRegType(vreg) orelse .i64;
-        const dst = ra.regs.get(vreg) orelse continue;
+        const dst = ra.regs.get(vreg) orelse {
+            // The parameter was spilled: it never reaches a register, so the
+            // incoming ABI register must be written to its spill slot directly.
+            // Without this the callee reads uninitialised stack memory.
+            if (dtype.isFloat()) {
+                if (float_arg_idx < win64_float_arg_regs.len) {
+                    const src_xmm = win64_float_arg_regs[float_arg_idx];
+                    float_arg_idx += 1;
+                    _ = src_xmm;
+                }
+            } else {
+                if (int_arg_idx < win64_int_arg_regs.len) {
+                    const src_gpr = win64_int_arg_regs[int_arg_idx];
+                    int_arg_idx += 1;
+                    if (regalloc.hasSpillSlot(ra, p)) {
+                        const slot = regalloc.spilledMemOp(ra, p);
+                        try x64.emit(code, .MOV_MEM_R64, &.{ slot, .{ .reg = src_gpr } });
+                    }
+                }
+            }
+            continue;
+        };
         if (dtype.isFloat()) {
             if (float_arg_idx < win64_float_arg_regs.len) {
                 const src_xmm = win64_float_arg_regs[float_arg_idx];

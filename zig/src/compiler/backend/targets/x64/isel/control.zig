@@ -269,8 +269,13 @@ pub fn selectSelect(ctx: *Ctx, s: mir.SelectInst) !void {
             try append3(ctx, .CMOV_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2), .{ .imm64 = @intFromEnum(s.cc) });
         } else if (src_spilled) {
             try spill.loadSpilledOp(ctx, s.dst, ctx.scratch);
-            const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
-            try append3(ctx, .CMOV_R64_MEM, Operand.r(ctx.scratch), src_mem, .{ .imm64 = @intFromEnum(s.cc) });
+            if (regalloc.hasSpillSlot(ctx.ra, s.src)) {
+                const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
+                try append3(ctx, .CMOV_R64_MEM, Operand.r(ctx.scratch), src_mem, .{ .imm64 = @intFromEnum(s.cc) });
+            } else {
+                try spill.loadSpilledOp(ctx, s.src, regalloc.SCRATCH_REG_2);
+                try append3(ctx, .CMOV_R64_R64, Operand.r(ctx.scratch), Operand.r(regalloc.SCRATCH_REG_2), .{ .imm64 = @intFromEnum(s.cc) });
+            }
         } else {
             try spill.loadSpilledOp(ctx, s.dst, ctx.scratch);
             const src_reg = resolveReg(ctx.ra, s.src);
@@ -279,8 +284,13 @@ pub fn selectSelect(ctx: *Ctx, s: mir.SelectInst) !void {
         try spill.storeSpilledOp(ctx, s.dst, ctx.scratch);
     } else if (src_spilled) {
         const dst_reg = resolveReg(ctx.ra, s.dst);
-        const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
-        try append3(ctx, .CMOV_R64_MEM, Operand.r(dst_reg), src_mem, .{ .imm64 = @intFromEnum(s.cc) });
+        if (regalloc.hasSpillSlot(ctx.ra, s.src)) {
+            const src_mem = regalloc.spilledMemOp(ctx.ra, s.src);
+            try append3(ctx, .CMOV_R64_MEM, Operand.r(dst_reg), src_mem, .{ .imm64 = @intFromEnum(s.cc) });
+        } else {
+            try spill.loadSpilledOp(ctx, s.src, regalloc.SCRATCH_REG_2);
+            try append3(ctx, .CMOV_R64_R64, Operand.r(dst_reg), Operand.r(regalloc.SCRATCH_REG_2), .{ .imm64 = @intFromEnum(s.cc) });
+        }
     } else if (src_is_imm) {
         const dst_reg = resolveReg(ctx.ra, s.dst);
         try append2(ctx, .MOV_R64_IMM64, Operand.r(ctx.scratch), .{ .imm64 = @bitCast(s.src.imm) });

@@ -63,14 +63,24 @@ pub const FrameManager = struct {
         const push_area = push_count * 8;
         const xmm_spill_area = @as(u32, @intCast(self.callee_saved_xmms.items.len)) * 16;
         const spill_area = @as(u32, @intCast(self.spill_count)) * 8;
-        const raw_local = self.local_size + spill_area;
-        const local_area = (raw_local + 15) & ~@as(u32, 15);
+        const local_area = (self.local_size + 15) & ~@as(u32, 15);
 
-        const combined = push_area + xmm_spill_area + local_area;
-        const pad: u32 = (16 - (combined % 16)) % 16;
-        const total_frame = xmm_spill_area + local_area + pad;
+        // Everything the function addresses through `rbp` lives below the push
+        // area: [ pushes ][ xmm saves ][ spill slots ][ allocas ].  The pushes of
+        // the callee-saved registers already move `rsp` down, but the `push rbp`
+        // sits *above* `rbp` and therefore does not help: without the extra 8
+        // bytes the last alloca ends up below `rsp` and every subsequent call
+        // overwrites it with the return address.
+        const pushed_after_rbp: u32 = @as(u32, @intCast(self.callee_saved_gprs.items.len));
+        const needed = xmm_spill_area + spill_area + local_area + 8;
+        var total_frame = (needed + 15) & ~@as(u32, 15);
 
-        std.debug.assert((push_area + total_frame) % 16 == 0);
+        // `rsp` must be 16-byte aligned at call sites.  After `push rbp` it is
+        // 16-byte aligned, so each saved GPR flips the parity by 8.
+        if ((pushed_after_rbp % 2) == 1) total_frame += 8;
+
+        std.debug.assert((pushed_after_rbp * 8 + total_frame) % 16 == 0);
+        std.debug.assert(total_frame >= needed);
 
         return .{
             .push_area = push_area,
@@ -95,7 +105,9 @@ pub const FrameManager = struct {
 
     pub fn xmmSpillOffset(self: *const FrameManager, index: u32) i32 {
         const layout = self.computeLayout();
-        return -@as(i32, @intCast(layout.push_area + index * 16));
+        // Each xmm save is 16 bytes wide and must live entirely *below* the
+        // pushed GPRs, so slot `i` starts at the bottom of its own 16-byte cell.
+        return -@as(i32, @intCast(layout.push_area + (index + 1) * 16));
     }
 
     fn xmmSaveRspOffset(_: FrameLayout, index: u32) i32 {
@@ -203,20 +215,26 @@ pub const FrameManager = struct {
         };
     }
 
+    /// Probe stack pages for a large frame.
+    ///
+    /// The final probe must be *read-only*: after the last `sub rsp, N` the
+    /// bottom of the frame is a live local (e.g. the first element of the
+    /// largest array), so writing a value there would corrupt program data.
+    /// Reading into the scratch register both touches the guard page and
+    /// leaves memory untouched (same trick as gcc's `orq $0, (%rsp)`).
     fn emitChkstk(code: *std.ArrayList(u8), frame_size: u32) !void {
         const probe_pages = (frame_size + 0xFFF) / 0x1000;
         var remaining = frame_size;
         var i: u32 = 0;
         while (i + 1 < probe_pages) : (i += 1) {
             try x64.emit(code, .SUB_R64_IMM32, &.{ enc.Operand.r(4), enc.Operand.immU32(0x1000) });
-
-            try x64.emit(code, .MOV_MEM_R64, &.{ enc.Operand.mem(4, 0), enc.Operand.r(0) });
+            try x64.emit(code, .MOV_R64_MEM, &.{ enc.Operand.r(11), enc.Operand.mem(4, 0) });
             remaining -|= 0x1000;
         }
 
         if (remaining > 0) {
             try x64.emit(code, .SUB_R64_IMM32, &.{ enc.Operand.r(4), enc.Operand.immU32(remaining) });
-            try x64.emit(code, .MOV_MEM_R64, &.{ enc.Operand.mem(4, 0), enc.Operand.r(0) });
+            try x64.emit(code, .MOV_R64_MEM, &.{ enc.Operand.r(11), enc.Operand.mem(4, 0) });
         }
     }
 };

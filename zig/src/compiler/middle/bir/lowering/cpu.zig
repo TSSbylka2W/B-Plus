@@ -244,7 +244,6 @@ pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTabl
                             const dt = birTypeToDataType(types, inst.ty);
                             if (dt != .i64) {
                                 try mfunc.putVReg(result, dt);
-                                std.log.info("putVReg vreg={d} dt={s}", .{ result, @tagName(dt) });
                             }
                         },
                     }
@@ -263,38 +262,43 @@ pub fn lowerToMir(allocator: std.mem.Allocator, types: *const bir.types.TypeTabl
                         .dst = .{ .vreg = result },
                         .incoming = mir_incoming,
                     } });
+                    // A phi must carry the type of the value it produces.
+                    // Without this an `f64` accumulator loop variable is
+                    // treated as an integer vreg and ends up in a GPR.
+                    if (result != NO_VALUE) {
+                        try mfunc.putVReg(result, birTypeToDataType(types, inst.ty));
+                    }
                 },
 
-                .add => {
+                .add, .sub, .mul, .div => {
                     if (result == NO_VALUE or inst.operands.len < 2) continue;
                     const lhs = inst.operands[0];
                     const rhs = inst.operands[1];
+                    const dt = birTypeToDataType(types, inst.ty);
+                    if (dt.isFloat()) {
+                        // Float arithmetic must not go through the integer
+                        // pipeline: IMUL/IDIV on an IEEE-754 bit pattern is
+                        // meaningless. Emit the SSE form instead.
+                        const float_inst: mir.MInst = switch (inst.op) {
+                            .add => .{ .fadd = .{ .dst = .{ .vreg = result }, .a = .{ .vreg = lhs }, .b = .{ .vreg = rhs } } },
+                            .sub => .{ .fsub = .{ .dst = .{ .vreg = result }, .a = .{ .vreg = lhs }, .b = .{ .vreg = rhs } } },
+                            .mul => .{ .fmul = .{ .dst = .{ .vreg = result }, .a = .{ .vreg = lhs }, .b = .{ .vreg = rhs } } },
+                            else => .{ .fdiv = .{ .dst = .{ .vreg = result }, .a = .{ .vreg = lhs }, .b = .{ .vreg = rhs } } },
+                        };
+                        try mblock.instrs.append(float_inst);
+                        try mfunc.putVReg(result, dt);
+                        continue;
+                    }
                     try mblock.instrs.append(.{ .mov = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = lhs } } });
-                    try mblock.instrs.append(.{ .add = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } });
-                },
-
-                .sub => {
-                    if (result == NO_VALUE or inst.operands.len < 2) continue;
-                    const lhs = inst.operands[0];
-                    const rhs = inst.operands[1];
-                    try mblock.instrs.append(.{ .mov = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = lhs } } });
-                    try mblock.instrs.append(.{ .sub = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } });
-                },
-
-                .mul => {
-                    if (result == NO_VALUE or inst.operands.len < 2) continue;
-                    const lhs = inst.operands[0];
-                    const rhs = inst.operands[1];
-                    try mblock.instrs.append(.{ .mov = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = lhs } } });
-                    try mblock.instrs.append(.{ .imul = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } });
-                },
-
-                .div => {
-                    if (result == NO_VALUE or inst.operands.len < 2) continue;
-                    const lhs = inst.operands[0];
-                    const rhs = inst.operands[1];
-                    const rem = allocValue(&next_vreg);
-                    try mblock.instrs.append(.{ .idiv = .{ .dividend = .{ .vreg = lhs }, .divisor = .{ .vreg = rhs }, .quotient = .{ .vreg = result }, .remainder = .{ .vreg = rem } } });
+                    switch (inst.op) {
+                        .add => try mblock.instrs.append(.{ .add = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } }),
+                        .sub => try mblock.instrs.append(.{ .sub = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } }),
+                        .mul => try mblock.instrs.append(.{ .imul = .{ .dst = .{ .vreg = result }, .src = .{ .vreg = rhs } } }),
+                        else => {
+                            const rem = allocValue(&next_vreg);
+                            try mblock.instrs.append(.{ .idiv = .{ .dividend = .{ .vreg = lhs }, .divisor = .{ .vreg = rhs }, .quotient = .{ .vreg = result }, .remainder = .{ .vreg = rem } } });
+                        },
+                    }
                 },
 
                 .mod => {
