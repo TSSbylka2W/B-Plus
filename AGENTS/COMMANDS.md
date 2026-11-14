@@ -259,6 +259,28 @@ powershell -ExecutionPolicy Bypass -File tools\check_dependencies.ps1 -Path exam
 powershell -ExecutionPolicy Bypass -File tools\check_dependencies.ps1 -Path examples\hello
 ```
 
+### `bootstrap.ps1`
+
+Ставит Zig 0.14.1 в `.toolchain/zig`. По умолчанию сначала пробует
+`ziglang.org`, при недоступности — колесо `ziglang` с PyPI (проверка sha256).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Source pypi
+```
+
+### `release.ps1`
+
+Публикация релиза: `dist\bpc-<version>-<platform>-x64.zip` → generic package
+registry, тег `v<version>`, GitLab Release с ссылками на архивы. Версия берётся
+из `zig/src/compiler/version.zig`, описание — из `CHANGELOG.md`.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 package
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File tools\release.ps1
+```
+
 ## Коды возврата
 
 | Код | Значение |
