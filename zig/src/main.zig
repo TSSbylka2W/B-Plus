@@ -219,6 +219,7 @@ pub fn main() !void {
                 try stderr.writeAll("pipeline description expected\n");
                 std.process.exit(1);
             };
+            requirePipelineSource(command, pipeline.passes.len, pipeline.resources.len);
             var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
             try verifyLoweredBIR(&module);
             const output = try bir_hlsl.generateHlsl(arena_alloc, &module);
@@ -241,6 +242,7 @@ pub fn main() !void {
 
         const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
+        requirePipelineSource(command, pipeline.passes.len, pipeline.resources.len);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
 
@@ -256,6 +258,7 @@ pub fn main() !void {
 
         const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
+        requirePipelineSource(command, pipeline.passes.len, pipeline.resources.len);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
         try verifyLoweredBIR(&module);
@@ -277,6 +280,7 @@ pub fn main() !void {
 
         const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
+        requirePipelineSource(command, pipeline.passes.len, pipeline.resources.len);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
         try verifyLoweredBIR(&module);
@@ -308,6 +312,7 @@ pub fn main() !void {
 
         const pipeline_gen_m = @import("compiler/backend/mir/pipeline_gen.zig");
         const pipeline = try pipeline_gen_m.parsePipeline(arena_alloc, src);
+        requirePipelineSource(command, pipeline.passes.len, pipeline.resources.len);
 
         var module = try bir_lower.lowerPipeline(arena_alloc, &pipeline);
         try verifyLoweredBIR(&module);
@@ -718,6 +723,16 @@ fn verifyLoweredBIR(module: *bir.Module) !void {
 fn parseMaxErrors(value: []const u8) ?usize {
     if (std.mem.eql(u8, value, "all")) return std.math.maxInt(usize);
     return std.fmt.parseInt(usize, value, 10) catch null;
+}
+
+fn requirePipelineSource(command: []const u8, passes: usize, resources: usize) void {
+    if (passes == 0 and resources == 0) {
+        std.debug.print(
+            "error: '{s}' expects a pipeline source (pipeline <Name> {{ resource ... pass ... }}), not a program\n",
+            .{command},
+        );
+        std.process.exit(1);
+    }
 }
 
 fn parseCheckOptions(args: []const []const u8, usage: []const u8) CheckOptions {
