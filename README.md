@@ -134,7 +134,8 @@ hello.b+
 8. [Сборка из исходников](#8-сборка-из-исходников)
 9. [Структура проекта](#9-структура-проекта)
 10. [Лицензия](#10-лицензия)
-11. [Контакты](#11-контакты)
+11. [Бенчмарки](#11-бенчмарки)
+12. [Контакты](#12-контакты)
 
 ---
 
@@ -544,7 +545,59 @@ SOFTWARE.
 
 ---
 
-## 11. Контакты
+## 11. Бенчмарки
+
+Полный отчёт с таблицами по каждому тесту (среднее / минимум / максимум и разброс)
+лежит в [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). Здесь — сводка.
+
+Среднее время в миллисекундах, меньше — лучше. Замеряется вся жизнь процесса,
+включая старт и печать. 1 прогревочный прогон отбрасывается, затем 5 замеров.
+
+| Тест | B+ | C | C++ | Zig | Rust | Python |
+|------|-----:|-----:|-----:|-----:|-----:|-------:|
+| `collatz` | 2 615.3 | 157.3 | 154.3 | 415.4 | 140.5 | 27 582.5 |
+| `fib` | 28.2 | 17.3 | 15.8 | 14.1 | 16.2 | 632.0 |
+| `loop_sum` | 229.4 | 28.8 | 30.1 | 29.2 | 30.1 | 4 764.7 |
+| `matmul` | 9.6 | 7.5 | 7.2 | 5.6 | 12.4 | 148.2 |
+| `sieve` | 6.9 | 8.0 | 7.3 | 5.9 | 8.4 | 49.2 |
+| `sort` | 39.4 | 10.0 | 9.2 | 7.5 | 9.4 | 1 131.5 |
+
+Относительно C (`1.00x` — как C, `10.00x` — в десять раз медленнее):
+
+| Тест | B+ | C++ | Zig | Rust | Python |
+|------|-----:|-----:|-----:|-----:|-------:|
+| `collatz` | 16.62x | 0.98x | 2.64x | 0.89x | 175.32x |
+| `fib` | 1.63x | 0.91x | 0.82x | 0.93x | 36.44x |
+| `loop_sum` | 7.98x | 1.05x | 1.02x | 1.05x | 165.72x |
+| `matmul` | 1.28x | 0.96x | 0.75x | 1.65x | 19.74x |
+| `sieve` | 0.86x | 0.92x | 0.74x | 1.05x | 6.15x |
+| `sort` | 3.95x | 0.92x | 0.75x | 0.94x | 113.28x |
+
+Все шесть языков на каждом тесте печатают один и тот же контрольный результат,
+так что сравнение честное: прогон сверяет вывод и помечает расхождение флагом `!`.
+
+Железо и тулчейны: Intel Xeon E5-2696 v4 (22 ядра / 44 потока), 31.8 ГБ, Windows
+10 19045. C и C++ собраны `zig cc -O3` / `zig c++ -O3 -std=c++17` (gcc, clang и MSVC
+на машине нет), Zig — `-O ReleaseFast`, Rust — `rustc -O`, Python — CPython 3.12.8
+(без PyPy).
+
+Честные оговорки:
+
+- У B+ в 0.2.2 нет оптимизатора: нет инлайнинга, нет преобразований циклов, нет
+  свёртки констант между инструкциями. У C, C++, Zig и Rust за спиной LLVM -O3,
+  и большая часть отрыва — именно это.
+- B+ проверяет границы каждого обращения к массиву через вызов рантайма
+  `bpc_bounds_check`. Это сделано намеренно и входит в измеренную стоимость.
+- Строка `sieve` — единственная, где B+ быстрее C. Тест короткий (6–8 мс),
+  разброс по замерам доходит до 37%, так что разница в пределах шума: считать
+  это «B+ быстрее C» нельзя.
+- На `matmul` у Rust разброс 227%: один из замеров сильно выбился, минимум 7.8 мс
+  ближе к остальным языкам, чем среднее 12.4 мс.
+- Отчёт перегенерируется командой `powershell -ExecutionPolicy Bypass -File benchmarks\compare.ps1`.
+
+---
+
+## 12. Контакты
 
 - **GitHub**: [github.com/bylka2W](https://github.com/bylka2W)
 - **Репозиторий**: [github.com/bylka2W/B-Plus](https://github.com/bylka2W/B-Plus)
@@ -662,7 +715,9 @@ B+ combines the simplicity of high-level languages with the control of systems p
 8. [Building from Source](#8-building-from-source)
 9. [Project Structure](#9-project-structure)
 10. [License](#10-license)
-11. [Contact](#11-contact)
+11. [Benchmarks](#11-benchmarks)
+12. [Contact](#12-contact)
+13. [Repository sync](#13-repository-sync)
 
 ---
 
@@ -1040,7 +1095,60 @@ SOFTWARE.
 
 ---
 
-## 11. Contact
+## 11. Benchmarks
+
+The full report with a separate table per test (average / min / max and the spread)
+lives in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md). The summary:
+
+Average time in milliseconds, lower is better. The whole process lifetime is
+measured, startup and printing included. One warm-up run is discarded, then five
+runs are measured.
+
+| Test | B+ | C | C++ | Zig | Rust | Python |
+|------|-----:|-----:|-----:|-----:|-----:|-------:|
+| `collatz` | 2,615.3 | 157.3 | 154.3 | 415.4 | 140.5 | 27,582.5 |
+| `fib` | 28.2 | 17.3 | 15.8 | 14.1 | 16.2 | 632.0 |
+| `loop_sum` | 229.4 | 28.8 | 30.1 | 29.2 | 30.1 | 4,764.7 |
+| `matmul` | 9.6 | 7.5 | 7.2 | 5.6 | 12.4 | 148.2 |
+| `sieve` | 6.9 | 8.0 | 7.3 | 5.9 | 8.4 | 49.2 |
+| `sort` | 39.4 | 10.0 | 9.2 | 7.5 | 9.4 | 1,131.5 |
+
+Relative to C (`1.00x` = as fast as C, `10.00x` = ten times slower):
+
+| Test | B+ | C++ | Zig | Rust | Python |
+|------|-----:|-----:|-----:|-----:|-------:|
+| `collatz` | 16.62x | 0.98x | 2.64x | 0.89x | 175.32x |
+| `fib` | 1.63x | 0.91x | 0.82x | 0.93x | 36.44x |
+| `loop_sum` | 7.98x | 1.05x | 1.02x | 1.05x | 165.72x |
+| `matmul` | 1.28x | 0.96x | 0.75x | 1.65x | 19.74x |
+| `sieve` | 0.86x | 0.92x | 0.74x | 1.05x | 6.15x |
+| `sort` | 3.95x | 0.92x | 0.75x | 0.94x | 113.28x |
+
+All six languages print the same checksum for every test, so the comparison is
+fair: the runner compares the printed output and flags any disagreement with `!`.
+
+Hardware and toolchains: Intel Xeon E5-2696 v4 (22 cores / 44 threads), 31.8 GB,
+Windows 10 19045. C and C++ are built with `zig cc -O3` / `zig c++ -O3 -std=c++17`
+(there is no gcc, clang or MSVC on the machine), Zig with `-O ReleaseFast`, Rust
+with `rustc -O`, Python with CPython 3.12.8 (no PyPy).
+
+Honest caveats:
+
+- B+ 0.2.2 has no optimizer: no inlining, no loop transformations, no constant
+  folding across instructions. C, C++, Zig and Rust all sit on LLVM -O3, and most
+  of the gap is exactly that.
+- B+ bounds-checks every array access through a runtime call (`bpc_bounds_check`).
+  That is deliberate and is part of the measured cost.
+- `sieve` is the one row where B+ beats C. The test is short (6–8 ms) and the
+  spread reaches 37%, so the difference is inside the noise: it must not be read
+  as "B+ is faster than C".
+- On `matmul` the Rust spread is 227%: one run was a clear outlier, and the 7.8 ms
+  minimum is closer to the other languages than the 12.4 ms average.
+- Regenerate the report with `powershell -ExecutionPolicy Bypass -File benchmarks\compare.ps1`.
+
+---
+
+## 12. Contact
 
 - **GitHub**: [github.com/bylka2W](https://github.com/bylka2W)
 - **Repository**: [github.com/bylka2W/B-Plus](https://github.com/bylka2W/B-Plus)
@@ -1051,7 +1159,7 @@ SOFTWARE.
 
 ---
 
-## 12. Repository sync
+## 13. Repository sync
 
 The same tree is mirrored to both GitLab projects:
 

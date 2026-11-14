@@ -1,15 +1,18 @@
 param(
     [string]$Filter = "",
     [int]$Runs = 5,
+    [int]$Warmup = 1,
     [switch]$NoPython,
     [switch]$NoRust,
     [string]$OutFile = ""
 )
-function Fmt1([double]$v) { return [string]::Format([cultureinfo]::InvariantCulture, "{0:N1}", $v) }
-function Fmt2([double]$v) { return [string]::Format([cultureinfo]::InvariantCulture, "{0:N2}", $v) }
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+
+function Fmt([double]$v, [string]$spec) {
+    return [string]::Format([cultureinfo]::InvariantCulture, "{0:$spec}", $v)
+}
 
 $root = Split-Path -Parent $PSScriptRoot
 $bench = $PSScriptRoot
@@ -44,26 +47,34 @@ if (-not $NoPython) {
 
 $rustc = $null
 if (-not $NoRust) {
+    $cargoBin = Join-Path $env:USERPROFILE ".cargo/bin/rustc.exe"
     $onPath = Get-Command rustc -ErrorAction SilentlyContinue
     if ($onPath) { $rustc = $onPath.Source }
-    elseif (Test-Path (Join-Path $env:USERPROFILE ".cargo/bin/rustc.exe")) {
-        $rustc = Join-Path $env:USERPROFILE ".cargo/bin/rustc.exe"
-    }
+    elseif (Test-Path $cargoBin) { $rustc = $cargoBin }
 }
 
-function Invoke-Timed([string]$exe, [string[]]$argv, [int]$runs) {
-    $samples = @()
+# Times one program: `warmup` discarded runs, then `runs` measured ones.
+# Returns avg/min/max in milliseconds plus the program output.
+function Invoke-Timed([string]$exe, [string[]]$argv, [int]$runs, [int]$warmup) {
     $output = ""
+    for ($i = 0; $i -lt $warmup; $i++) {
+        $output = (& $exe @argv 2>&1 | Out-String).Trim()
+    }
+    $samples = @()
     for ($i = 0; $i -lt $runs; $i++) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $output = (& $exe @argv 2>&1 | Out-String).Trim()
         $sw.Stop()
         $samples += $sw.Elapsed.TotalMilliseconds
     }
-    $sorted = $samples | Sort-Object
-    $best = $sorted[0]
-    $median = $sorted[[int][math]::Floor($sorted.Count / 2)]
-    return [pscustomobject]@{ Best = $best; Median = $median; Output = $output; Code = $LASTEXITCODE }
+    $m = $samples | Measure-Object -Average -Minimum -Maximum
+    return [pscustomobject]@{
+        Avg = $m.Average
+        Min = $m.Minimum
+        Max = $m.Maximum
+        Output = $output
+        Code = $LASTEXITCODE
+    }
 }
 
 function Build-All([string]$name) {
@@ -100,7 +111,9 @@ function Build-All([string]$name) {
     if (Test-Path $zigSrc) {
         Write-Host "[build] $name (Zig)"
         $exe = Join-Path $build "$name-zig.exe"
-        & $zig build-exe $zigSrc -O ReleaseFast "-femit-bin=$exe" --cache-dir (Join-Path $build "zig-cache") --global-cache-dir (Join-Path $build "zig-global-cache")
+        & $zig build-exe $zigSrc -O ReleaseFast "-femit-bin=$exe" `
+            --cache-dir (Join-Path $build "zig-cache") `
+            --global-cache-dir (Join-Path $build "zig-global-cache")
         if ($LASTEXITCODE -ne 0) { throw "zig build-exe failed for $name" }
         $exes["zig"] = @{ Exe = $exe; Argv = @() }
     }
@@ -133,25 +146,35 @@ if ($Filter) { $names = $names | Where-Object { $_ -like "*$Filter*" } }
 if (-not $names) { throw "no benchmarks matched '$Filter'" }
 
 $results = [ordered]@{}
+$mismatches = @()
+
 foreach ($name in $names) {
+    Write-Host ""
+    Write-Host "== $name"
     $exes = Build-All $name
     $results[$name] = [ordered]@{}
     $reference = $null
     foreach ($lang in $langs) {
         if (-not $exes.ContainsKey($lang)) { continue }
         $entry = $exes[$lang]
-        $t = Invoke-Timed $entry.Exe $entry.Argv $Runs
+        $t = Invoke-Timed $entry.Exe $entry.Argv $Runs $Warmup
         if ($t.Code -ne 0) { throw "$lang failed for $name (exit $($t.Code))" }
-        if ($null -eq $reference) { $reference = $t.Output }
+        if ($null -eq $reference) {
+            $reference = $t.Output
+            $ref_lang = $lang
+        }
         $match = ($t.Output -eq $reference)
+        if (-not $match) { $mismatches += "$name/$lang" }
         $results[$name][$lang] = [pscustomobject]@{
-            Best = [math]::Round($t.Best, 2)
-            Median = [math]::Round($t.Median, 2)
+            Avg = $t.Avg
+            Min = $t.Min
+            Max = $t.Max
             Output = $t.Output
             Match = $match
         }
-        Write-Host ("  {0,-7} {1,9} ms   out={2}{3}" -f $labels[$lang], $t.Best, $t.Output, $(if ($match) { "" } else { "  MISMATCH" }))
-    }
+        Write-Host ("  {0,-7} avg {1,9} ms  min {2,9}  max {3,9}  out={4}{5}" -f `
+            $labels[$lang], (Fmt $t.Avg "N1"), (Fmt $t.Min "N1"), (Fmt $t.Max "N1"), $t.Output, `
+            $(if ($match) { "" } else { "  MISMATCH vs $($labels[$ref_lang])" }))    }
 }
 
 # ---------------------------------------------------------------- report
@@ -164,72 +187,120 @@ $pyVer = if ($python) { (& $python --version 2>&1) } else { "not installed" }
 $rsVer = if ($rustc) { (& $rustc --version 2>&1) } else { "not installed" }
 
 $sb = [System.Text.StringBuilder]::new()
-[void]$sb.AppendLine("# B+ benchmark results")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))  ")
-[void]$sb.AppendLine("Best of $Runs run(s); wall-clock per whole process, process startup included; no flags beyond `-O`/`ReleaseFast`.")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("## Environment")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("| Item | Value |")
-[void]$sb.AppendLine("|------|-------|")
-[void]$sb.AppendLine("| CPU | $($cpu.Name.Trim()) |")
-[void]$sb.AppendLine("| Cores / threads | $($cpu.NumberOfCores) / $($cpu.NumberOfLogicalProcessors) |")
-[void]$sb.AppendLine("| RAM | $ramGb GB |")
-[void]$sb.AppendLine("| OS | $($os.Caption) $($os.Version) |")
-[void]$sb.AppendLine("| B+ | ``$bpcVer`` |")
-[void]$sb.AppendLine("| Zig | ``$zigVer`` (C and C++ built with ``zig cc`` / ``zig c++``, same LLVM backend) |")
-[void]$sb.AppendLine("| Rust | ``$rsVer`` |")
-[void]$sb.AppendLine("| Python | ``$pyVer`` |")
-[void]$sb.AppendLine()
+function W([string]$s) { [void]$sb.AppendLine($s) }
 
-[void]$sb.AppendLine("## Time (ms, lower is better)")
-[void]$sb.AppendLine()
+W "# B+ benchmark results"
+W ""
+W "Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))  "
+W "Compiler: ``$bpcVer``  "
+W "$Warmup warm-up run(s) discarded, $Runs measured run(s) per cell.  "
+W "Wall-clock of the whole process (startup and printing included), milliseconds."
+W ""
+W "## Environment"
+W ""
+W "| Item | Value |"
+W "|------|-------|"
+W "| CPU | $($cpu.Name.Trim()) |"
+W "| Cores / threads | $($cpu.NumberOfCores) / $($cpu.NumberOfLogicalProcessors) |"
+W "| RAM | $ramGb GB |"
+W "| OS | $($os.Caption) $($os.Version) |"
+W "| B+ | ``$bpcVer`` (no optimization flags: 0.2.2 has none) |"
+W "| C | ``zig cc -O3`` / ``$zigVer`` |"
+W "| C++ | ``zig c++ -O3 -std=c++17`` / ``$zigVer`` |"
+W "| Zig | ``$zigVer``, ``-O ReleaseFast`` |"
+W "| Rust | ``$rsVer``, ``-O`` |"
+W "| Python | ``$pyVer``, CPython |"
+W ""
+W "C and C++ use the bundled Zig toolchain (LLVM) because no gcc/clang/MSVC is"
+W "installed on the machine. Both are still compiled with full ``-O3``, so they are"
+W "not handicapped; the numbers are simply LLVM -O3. Python is CPython without"
+W "PyPy, that is the honest baseline for the language."
+W ""
+W "## Summary"
+W ""
+W "Average time in milliseconds, lower is better. ``-`` means the language has no"
+W "implementation of that benchmark."
+W ""
 $header = "| Benchmark |"
 $sep = "|-----------|"
-foreach ($lang in $langs) { if ($labels.ContainsKey($lang)) { $header += " $($labels[$lang]) |"; $sep += "------:|" } }
-[void]$sb.AppendLine($header)
-[void]$sb.AppendLine($sep)
-
+foreach ($lang in $langs) { $header += " $($labels[$lang]) |"; $sep += "------:|" }
+W $header
+W $sep
 foreach ($name in $names) {
     $row = "| ``$name`` |"
     foreach ($lang in $langs) {
         if (-not $results[$name].Contains($lang)) { $row += " - |"; continue }
-        $cell = Fmt1 $results[$name][$lang].Best
+        $cell = Fmt $results[$name][$lang].Avg "N1"
         if (-not $results[$name][$lang].Match) { $cell += " (!)" }
         $row += " $cell |"
     }
-    [void]$sb.AppendLine($row)
+    W $row
 }
-
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("``(!)`` - output differs from the first language in the row order (B+). That means the benchmark is not comparable and needs a fix, not a faster time.")
-[void]$sb.AppendLine()
-
-[void]$sb.AppendLine("## Relative to C")
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("| Benchmark | C | B+ | C++ | Zig | Rust | Python |")
-[void]$sb.AppendLine("|-----------|---:|----:|----:|----:|-----:|-------:|")
+W ""
+W "## Relative to C"
+W ""
+W "``Nx`` = average time divided by the C average (``1.00x`` = as fast as C,"
+W "``10.00x`` = ten times slower). ``-`` means no implementation or no C baseline."
+W ""
+W "| Benchmark | B+ | C++ | Zig | Rust | Python |"
+W "|-----------|---:|----:|----:|-----:|-------:|"
 foreach ($name in $names) {
     if (-not $results[$name].Contains("c")) { continue }
-    $base = $results[$name]["c"].Best
+    $base = $results[$name]["c"].Avg
     $cells = @()
     foreach ($lang in $langs) {
+        if ($lang -eq "c") { continue }
         if ($results[$name].Contains($lang)) {
-            $cells += ((Fmt2 ($results[$name][$lang].Best / $base)) + "x")
+            $cells += ((Fmt ($results[$name][$lang].Avg / $base) "N2") + "x")
         } else { $cells += "-" }
     }
-    [void]$sb.AppendLine("| ``$name`` | $($cells -join ' | ') |")
+    W "| ``$name`` | $($cells -join ' | ') |"
 }
-[void]$sb.AppendLine()
-[void]$sb.AppendLine("``Nx`` = time relative to C (1.00x = same as C, 2.00x = twice slower).")
-[void]$sb.AppendLine()
+W ""
+foreach ($name in $names) {
+    W "## ``$name``"
+    W ""
+    $out = ""
+    foreach ($lang in $langs) {
+        if ($results[$name].Contains($lang)) { $out = $results[$name][$lang].Output; break }
+    }
+    W "Output (all languages): ``$out``"
+    W ""
+    W "| Language | Average (ms) | Min (ms) | Max (ms) | Spread |"
+    W "|----------|-------------:|---------:|---------:|-------:|"
+    foreach ($lang in $langs) {
+        if (-not $results[$name].Contains($lang)) { continue }
+        $r = $results[$name][$lang]
+        $spread = if ($r.Min -gt 0) { (Fmt (($r.Max - $r.Min) / $r.Min * 100.0) "N1") + "%" } else { "-" }
+        $flag = if (-not $r.Match) { " (!)" } else { "" }
+        W ("| {0}{1} | {2} | {3} | {4} | {5} |" -f $labels[$lang], $flag, (Fmt $r.Avg "N1"), (Fmt $r.Min "N1"), (Fmt $r.Max "N1"), $spread)
+    }
+    W ""
+}
+W "## Notes and caveats"
+W ""
+W "- ``Spread`` is ``(max - min) / min`` over the measured runs. Large spreads mean"
+W "  the machine was noisy during that measurement, not that the language is"
+W "  unstable; re-run before trusting a difference smaller than the spread."
+W "- Every benchmark prints a single integer checksum. The runner compares the"
+W "  printed output of all languages and flags ``(!)`` when they disagree. A row"
+W "  with ``(!)`` is not a valid comparison and must be fixed first."
+W "- B+ bounds-checks every array access through a runtime call"
+W "  (``bpc_bounds_check``). That is deliberate and is part of the measured cost."
+W "- B+ has no optimizer in 0.2.2: no inlining, no loop transformations, no"
+W "  constant folding across statements. C, C++, Zig and Rust above all have"
+W "  LLVM -O3; the gap is mostly that, plus the bounds checks."
+W "- Registry and console output are not part of the timed region of interest, but"
+W "  they are inside the measured process lifetime; that matters only for the"
+W "  fastest cells (``fib``), where startup dominates."
 
 $md = $sb.ToString()
-if ($OutFile) {
-    $path = if ([IO.Path]::IsPathRooted($OutFile)) { $OutFile } else { Join-Path $root $OutFile }
-    [IO.File]::WriteAllText($path, $md, (New-Object Text.UTF8Encoding($false)))
-    Write-Host "written: $path"
-}
+$target = if ($OutFile) { $OutFile } else { Join-Path $bench "RESULTS.md" }
+$path = if ([IO.Path]::IsPathRooted($target)) { $target } else { Join-Path $root $target }
+[IO.File]::WriteAllText($path, $md, (New-Object Text.UTF8Encoding($false)))
 Write-Host ""
-Write-Host $md
+Write-Host "written: $path"
+if ($mismatches.Count -gt 0) {
+    Write-Host "MISMATCHES: $($mismatches -join ', ')"
+    exit 2
+}

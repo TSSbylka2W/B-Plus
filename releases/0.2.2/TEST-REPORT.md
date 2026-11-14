@@ -1,7 +1,7 @@
 # Тесты B+ 0.2.2
 
 - Дата прогона: 2026-11-14
-- Коммит: `main` (`4be0891` для кода; доки обновлены отдельным коммитом)
+- Коммит: `main`, код `9a3d074`; архивы `releases/0.2.2/` пересобраны после него
 - Окружение: Windows, Zig 0.14.1 (`.toolchain/zig`), PowerShell 5.1
 - Команда: `powershell -ExecutionPolicy Bypass -File build.ps1 check`
 
