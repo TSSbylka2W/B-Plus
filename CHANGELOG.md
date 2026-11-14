@@ -13,8 +13,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 ### Added
 
 - Short-circuit evaluation for `&&` and `||` with new BIR blocks and phis.
-- Verified benchmarks against Rust/C++: `fib`, `loop_sum`, `sieve`, `collatz`,
-  `sort`, `matmul` (`benchmarks/`, `benchmarks/rust/`).
+- Benchmarks for six tasks (`fib`, `loop_sum`, `sieve`, `collatz`, `sort`,
+  `matmul`) in six languages: B+, C, C++, Zig, Rust and Python
+  (`benchmarks/`, `benchmarks/compare.ps1`). The runner times every language,
+  verifies that they print the same checksum and writes
+  [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 - GitLab CI pipeline (`.gitlab-ci.yml`): `verify-linux`, `verify-windows`,
   `package-linux`, `package-windows` and a manual `toolchain-zig` helper.
 - `tools/bootstrap.ps1` falls back to the `ziglang` PyPI wheel (sha256-checked)
@@ -50,6 +53,23 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 - `selectLea` supports spilled base/index registers via scratch registers.
 - Bounds checks are a single `bpc_bounds_check(i, N)` call without splitting
   blocks (CFG splitting broke SSA).
+- Stack frame size: `total_frame` did not cover the lowest alloca, so it sat
+  below `rsp` and the return address of every call overwrote local arrays
+  (visible as wrong `matmul`/`sort` results). The frame now covers the xmm
+  save area, the spill area, the local area and grows by a further 8 bytes with
+  parity compensation for the pushed GPRs.
+- `emitChkstk` probes now read `[rsp]` instead of writing it; the write
+  clobbered the first element of the local array.
+- xmm spill slots start below the push area, so they no longer overlap it.
+- SSE encoding: `MOVQ xmm,r64` is `66 REX.W 0F 6E` and `MOVQ r64,xmm` is
+  `66 REX.W 0F 7E`; the old encodings degraded to 32-bit MOVD moves and
+  corrupted every `f64` value loaded from a register.
+- `f64` `add/sub/mul/div` are routed to `fadd/fsub/fmul/fdiv` instead of being
+  performed on the raw bit pattern with integer instructions; `phi` nodes
+  record their result type so `f64` accumulators are allocated to xmm registers.
+- `addr_fold` no longer panics on immediates that do not fit `i32`.
+- Removed the unconditional register-allocator debug logging; allocation traces
+  are only printed with `BPC_RA_DEBUG` set.
 
 ## [0.2.1] - 2026-11-13
 
