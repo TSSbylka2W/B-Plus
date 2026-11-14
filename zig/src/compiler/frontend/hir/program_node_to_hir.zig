@@ -658,7 +658,7 @@ pub const ProgramNodeToHir = struct {
         if (findCompoundOp(t)) |cp| {
             const lhs = std.mem.trim(u8, t[0..cp.idx], " \t\r\n");
             const rhs = std.mem.trim(u8, t[cp.idx + 2 ..], " \t\r\n");
-            if (lhs.len > 0 and rhs.len > 0 and isSimpleName(lhs) and bb.def_scope.get(lhs) != null) {
+            if (lhs.len > 0 and rhs.len > 0) {
                 const target = try self.lowerExprStr(bb, lhs);
                 const left = try self.lowerExprStr(bb, lhs);
                 const right = try self.lowerExprStr(bb, rhs);

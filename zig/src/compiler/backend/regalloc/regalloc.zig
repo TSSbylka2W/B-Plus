@@ -13,9 +13,16 @@ pub const regForOp = @import("spill.zig").regForOp;
 pub const isSpilled = @import("spill.zig").isSpilled;
 pub const isRemat = @import("spill.zig").isRemat;
 pub const spilledMemOp = @import("spill.zig").spilledMemOp;
+pub const hasSpillSlot = @import("spill.zig").hasSpillSlot;
 pub const loadSpilledOp = @import("spill.zig").loadSpilledOp;
 pub const storeSpilledOp = @import("spill.zig").storeSpilledOp;
 pub const getUsedCalleeSaved = @import("spill.zig").getUsedCalleeSaved;
+
+fn isDebugEnvSet(name: []const u8) bool {
+    const val = std.process.getEnvVarOwned(std.heap.page_allocator, name) catch return false;
+    defer std.heap.page_allocator.free(val);
+    return val.len > 0;
+}
 
 pub fn allocRegs(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !RegAllocResult {
     const liveness = @import("liveness.zig");
@@ -76,6 +83,35 @@ pub fn allocRegs(mfunc: *const mir.MFunction, allocator: std.mem.Allocator) !Reg
     while (it.next()) |off| {
         const abs_off = @as(u32, @intCast(-off.*));
         if (abs_off > max_spill) max_spill = abs_off;
+    }
+
+    if (isDebugEnvSet("BPC_RA_DEBUG")) {
+        const gpr_callee = RegClass.gpr64.info().callee_saved;
+        for (sorted) |iv| {
+            if (iv.reg_class != .gpr64) continue;
+            const r = regs.get(iv.vreg) orelse continue;
+            if (!liveness.spansCall(iv, call_positions.items)) continue;
+            var legal = false;
+            for (gpr_callee) |cs| {
+                if (cs == r) legal = true;
+            }
+            if (!legal) {
+                std.debug.print("RA BUG: vreg {d} spans call but sits in caller-saved r{d} (interval {d}..{d})\n", .{ iv.vreg, r, iv.start, iv.end });
+            }
+        }
+
+        // Spill-slot collision check: two live values must never share a slot.
+        var slots = std.AutoHashMap(i32, u32).init(allocator);
+        defer slots.deinit();
+        var sit = spills.iterator();
+        while (sit.next()) |kv| {
+            const gop = try slots.getOrPut(kv.value_ptr.*);
+            if (gop.found_existing) {
+                std.debug.print("RA SLOT COLLISION: slot {d} shared by vregs {d} and {d}\n", .{ kv.value_ptr.*, gop.value_ptr.*, kv.key_ptr.* });
+            } else {
+                gop.value_ptr.* = kv.key_ptr.*;
+            }
+        }
     }
 
     return .{
