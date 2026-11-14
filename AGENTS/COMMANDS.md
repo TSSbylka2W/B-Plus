@@ -228,12 +228,9 @@ hello|examples/hello.b+|tests/e2e/expected/hello.txt
 
 | Переменная | Значение | Назначение |
 |------------|----------|------------|
-| `BPC_USE_LLD` | `1` | Аварийный внешний линкер `lld-link` (только отладка) |
-| `BPC_LLD` | путь | Явный путь к `lld-link.exe` |
 | `BPC_ZIG` | путь | Явный путь к `zig.exe` |
 | `BPC_RUN` | любое | Рантайм не делает паузу «Press any key» |
-
-`BPC_USE_LLD` не должен использоваться в продакшене и CI.
+| `GITLAB_TOKEN` | токен | Токен для `push.ps1` / `tools/sync.ps1` |
 
 ## Утилиты в `tools\`
 
