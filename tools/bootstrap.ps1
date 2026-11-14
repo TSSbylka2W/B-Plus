@@ -17,7 +17,12 @@ if (Test-Path -LiteralPath $zigExe) {
 
 function Install-FromArchive([string]$archive, [string]$workDir, [string]$label) {
     $extract = Join-Path $workDir "extract"
-    Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+    $expandable = $archive
+    if ([IO.Path]::GetExtension($archive) -ne ".zip") {
+        $expandable = Join-Path $workDir "archive.zip"
+        Copy-Item -LiteralPath $archive -Destination $expandable -Force
+    }
+    Expand-Archive -LiteralPath $expandable -DestinationPath $extract -Force
 
     $inner = Get-ChildItem -LiteralPath $extract -Directory | Select-Object -First 1
     $source = $inner.FullName

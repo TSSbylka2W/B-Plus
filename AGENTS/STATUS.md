@@ -17,9 +17,10 @@
 
 - `git clone` → `zig build` → `build.ps1 check` проходит на чистом клоне:
   doctor OK, Strict 52/52, E2E 17/17 (Windows) и 17/17 (ELF-образы).
-- Релизный архив: `build.ps1 package` → `dist/bpc-0.2.2-windows-x64.zip`
-  (bpc + examples + docs + AGENTS + README/LICENSE/CHANGELOG).
-- Тег `v0.2.2` и GitLab Release с приложенными архивами.
+- Релизные архивы лежат в репозитории: `releases/0.2.2/` —
+  `bpc-0.2.2-windows-x64.zip` (~2.8 MB), `bpc-0.2.2-linux-x64.zip` (~3 MB)
+  и `SHA256SUMS.txt`. Оба архива собраны `ReleaseSafe` из зелёного коммита.
+  GitLab Release не создаётся: артефакты живут в `releases/`.
 - `tools/bootstrap.ps1` умеет ставить Zig с PyPI-зеркала (`-Source pypi`,
   проверка sha256), если `ziglang.org` недоступен.
 - `.gitlab-ci.yml`: verify-linux / verify-windows / package-* / release.
