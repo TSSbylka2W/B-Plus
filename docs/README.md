@@ -69,7 +69,7 @@
 |-----|-----|
 | [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `arrays`, `bounds`, `types_lite`, `struct_literals`, `plan/*` (включая `statevar`, `stdin_events`, `always`, `guards_chain`, `prelude`), `gpu/blur` |
 | [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (17 кейсов: Windows PE и ELF-образы) |
-| [`../benchmarks/`](../benchmarks/run.ps1) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` + `benchmarks/rust/` |
+| [`../benchmarks/`](../benchmarks/RESULTS.md) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` на B+, C, C++, Zig, Rust и Python + [`compare.ps1`](../benchmarks/compare.ps1) и [`RESULTS.md`](../benchmarks/RESULTS.md) |
 
 ## Релизы
 

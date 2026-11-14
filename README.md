@@ -19,12 +19,14 @@
 
 ### Что нового
 
-Актуальная версия — **0.2.2**. Кратко: исправлена раскладка стека и регаллокатор,
-добавлен short-circuit для `&&` и `||`, появились бенчмарки против Rust.
+Актуальная версия — **0.2.2**. Кратко: исправлены размер стекового фрейма,
+кодировка SSE `MOVQ` и арифметика `f64`, добавлен short-circuit для `&&` и `||`,
+появились бенчмарки против C, C++, Zig, Rust и Python.
 
 - Заметки о релизе и отчёт о тестах: [`releases/0.2.2/`](releases/0.2.2/NOTES.md)
 - История всех версий: [`releases/HISTORY.md`](releases/HISTORY.md)
 - Архивы `bpc` для Windows и Linux: [`releases/`](releases/README.md)
+- Бенчмарки: [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md)
 
 ---
 
