@@ -297,7 +297,7 @@ bpc check hello.b+    — проверить программу, не компи
 
 #### `bpc doctor`
 
-Health-check компилятора: наличие встроенного рантайма (`minrt.obj`), наличие линкера (`lld-link`), прогон встроенной программы через полный верифицируемый pipeline.
+Health-check компилятора: наличие встроенных рантаймов (`minrt.obj`, `linuxrt.obj`), наличие собственного PE/ELF-линкера, прогон встроенной программы через полный верифицируемый pipeline.
 
 ```bash
 bpc doctor            — проверка здоровья компилятора
@@ -483,11 +483,15 @@ BIR (SSA)  ──── MIR (Machine IR)  ──── x64 Machine Code
 
 ## 8. Сборка из исходников
 
-Требуется:
+Требуется только [Zig](https://ziglang.org/) **0.14.1** (проверенная версия).
+Ассемблер, внешний линкер, LLVM, MSVC и Windows SDK не нужны: PE/ELF пишутся
+собственным кодом компилятора.
 
-- [Zig](https://ziglang.org/) **0.14.1** (проверенная версия);
-- LLVM с `lld-link.exe` в `PATH` **или** переменная окружения `BPC_LLD`
-  с полным путём к нему (подойдёт LLVM или `lld-link` из состава Visual Studio).
+Если `ziglang.org` недоступен, тулчейн можно поставить с PyPI-зеркала:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Source pypi
+```
 
 ```bash
 cd zig
@@ -512,7 +516,7 @@ cd zig
 zig build test
 ```
 
-Проверка окружения (рантайм, линкер, все слои компилятора):
+Проверка окружения (рантаймы, PE/ELF-линкер, все слои компилятора):
 
 ```bash
 zig\zig-out\bin\bpc.exe doctor

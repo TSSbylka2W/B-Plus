@@ -123,7 +123,6 @@ bpc-cli → human | agent (JSON Lines) | json
 - Undefined-символы превращает в импорт; для прямых вызовов делает thunk
   `jmp [rip+slot]`.
 - Пишет PE32+ с фиксированной базой (ASLR off).
-- `BPC_USE_LLD=1` — аварийный переход на внешний `lld-link` (только отладка).
 
 ### Linux: `linker/elf_native.zig`
 

@@ -12,6 +12,20 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Short-circuit evaluation for `&&` and `||` with new BIR blocks and phis.
 - Verified benchmarks against Rust/C++: `fib`, `loop_sum`, `sieve`, `collatz`,
   `sort`, `matmul` (`benchmarks/`, `benchmarks/rust/`).
+- GitLab CI pipeline (`.gitlab-ci.yml`): `verify-linux`, `verify-windows`,
+  `package-linux`, `package-windows` and a `release` job that publishes both
+  archives on a tag.
+- `tools/bootstrap.ps1` falls back to the `ziglang` PyPI wheel (sha256-checked)
+  when `ziglang.org` is unreachable, so a clean machine can still bootstrap.
+- Release archives `dist/bpc-0.2.2-<platform>-x64.zip` and GitLab Release
+  `v0.2.2` with attached `bpc-windows-x64.zip` / `bpc-linux-x64.zip`.
+
+### Changed
+
+- Documentation matches the current code: `lld-link`, `BPC_USE_LLD`,
+  `BPC_LLD` and `linker/windows.zig` references removed from README and
+  `AGENTS/` (the built-in COFF→PE writer is the only Windows path).
+- `AGENTS/STATUS.md` re-encoded from broken double-UTF-8 to proper UTF-8.
 
 ### Fixed
 

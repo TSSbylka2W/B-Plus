@@ -116,10 +116,9 @@ C:\B-Plus\
 
 ```
 zig/src/main.zig                            CLI bpc: run/dll/test/hlsl/ir/cfg/dom/loops/bpl/mir/link/check/doctor
-zig/src/linker/linker.zig                   диспетчер линковки (target + BPC_USE_LLD)
+zig/src/linker/linker.zig                   диспетчер линковки (target)
 zig/src/linker/native.zig                   свой COFF→PE32+ линкер (Windows)
 zig/src/linker/elf_native.zig               свой ELF64 ET_REL→ET_EXEC линкер (Linux)
-zig/src/linker/windows.zig                  поиск zig/lld-link, fallback-линковка
 ```
 
 ### Runtime
