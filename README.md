@@ -1,4 +1,4 @@
-﻿# B+ 0.2.2 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
+# B+ 0.2.2 — компилятор языка B+ (Frontend → HIR → THIR → BIR → MIR → Targets)
 
 > English version: second half of this file.
 
@@ -17,55 +17,14 @@
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
 - [releases/](releases/README.md) — готовые архивы `bpc` для Windows и Linux в репозитории.
 
-### Что нового в 0.2.2
+### Что нового
 
-- Исправлена раскладка стека: spill-слоты больше не перекрывают массивы
-  (`[N]i64`), корректная сортировка вставками на малых массивах
-- Переписан регалокатор без splitting по vreg; loop-carried значения больше
-  не рематериализуются как константы
-- Short-circuit для `&&` и `||`
-- Бенчмарки против Rust/C++: `benchmarks/` + `benchmarks/rust/`
-- Версия `0.2.2` в `bpc --version`
+Актуальная версия — **0.2.2**. Кратко: исправлена раскладка стека и регаллокатор,
+добавлен short-circuit для `&&` и `||`, появились бенчмарки против Rust.
 
-### Что нового в 0.2.1
-
-- Проверка границ массивов `[N]T`: `panic: index out of bounds`, код выхода `134`
-- Литералы структур: `var p = Point { x: 10, y: 20 }` (любой порядок полей, zero-fill)
-- Комментарии `//` и `--` в любой строке тела функции, включая строчные
-- Версия `0.2.1` в `bpc --version`
-- E2E: 17 кейсов, покрывающих METAL и PLAN, Windows и ELF-образы
-
-- Новая архитектура: Frontend → HIR → BIR → MIR → Targets
-- Разделение слоёв: frontend / middle(BIR) / backend(MIR) / targets
-- Новый BIR Core: типизированные Module, Function, Block, Value, Instruction, TypeSystem
-- BIR Optimizer и Analysis: PassManager, CFG, AnalysisManager
-- Новый MIR Core: MFunction, MBlock, MInst, Operand, Opcode, Phi
-- Target Backend: common + x64 (ISel, encoder, frame manager, regalloc)
-- Рефакторинг MIR: CMP/SETCC, 4-operand IDiv, новый Ret, CondCode для FCmp
-- Исправлены critical edge, Phi lowering и проблемы vreg
-- Полный pipeline: BIR → MIR → x64 → executable
-- Парсер теперь syntax-only: убран Dialect из парсера, валидация домена перенесена на этап HIR
-- AST реорганизован: `ProgramNode { common, plan, metal }` — общие конструкции, план и метал отдельно
-- Единый файл `.b+` для обоих доменов (ранее `.plan` / `.metal` отдельно)
-- Слой Frontend: парсер не знает о доменах, принимает весь синтаксис, валидация на HIR
-- Слой Middle (BIR): верификатор разбит на 7 модулей (verify/cfg, verify/ssa, verify/phi, verify/function, verify/types, verify/memory, verify/instructions), CFG строится из терминаторов на лету
-- Слой Backend (MIR): CMP_FLAGS+SETCC, 4-operand IDiv, Ret как union, CondCode для FCmp
-- Слой Targets: common + x64 (ISel, encoder, frame manager, regalloc)
-- BIR Verifier: модульная система верификации из 7 модулей (CFG, SSA, phi, функции, типы, память, инструкции)
-- Структурированная диагностика: коды ошибок, контекст инструкций, список ошибок для интеграции с тулами
-- CFG bounds checking: некорректные адреса переходов ловятся вместо panic
-- SSA verification: тесты на use-before-def и нарушение доминантности
-- Исправлены E2E тесты верификатора: правильный порядок инструкций (терминатор последний), phi incoming через alloc.dupe
-- Исправлен buildCFG: проверка границ перед доступом к блокам по индексу
-- **HIR Unification**: удалён `middle/hir/` (дублирующий tree-based HIR). `StateItem`, `KernelItem`, `HirAttr`, `DispatchSize` перенесены в единый `frontend/hir/item.zig`. Pipeline: `AST → Unified HIR → TIR → BIR → MIR → x64`
-- **THIR (Typed HIR)** — новый слой между HIR и BIR. Статически типизированная IR: `ValueDef` (ty, storage, expr), `ThirExpr` (18 вариантов), `ThirStmt` (9 вариантов), `Terminator` (6 вариантов), `CastKind` (16 вариантов). Pipeline расширен: `AST → Unified HIR → THIR → BIR → MIR → x64`
-- **HIR → THIR lowering**: `LowerContext` с привязкой `ValueId → ExprId`, `classifyCast()` для определения kind кастов, трансляция state/event declarations
-- **THIR → BIR lowering**: модель `ValueBinding` (ssa/stack_slot/address) для корректного SSA. Indirection `ValueId → ExprId → Expr` вместо прямого индекса. `emitPhi`, `param_map`, проекции Place с отслеживанием типов
-- **Memory/ownership**: исправлен контракт владения `MFunction` — backend мутирует переданные mfuncs, защита от shallow-copy deinit и use-after-free при `emitModule`
-- **Тесты**: `test-thir`, `test-thir-to-bir`, `test-backend`, `test-cpu`, `test-fuzz`; новый `src/compiler/test_exports.zig` — единый экспорт compiler modules, исправлены Zig module boundaries
-- **Backend validation**: MIR verification, x64 IR verification, register/operand/instruction validation
-- **`bpc check`**: прогон программы через все верифицируемые слои (Parser → HIR → THIR → BIR → MIR → x64) без кодогенерации; `PASS`/`FAIL` по слоям
-- **`bpc doctor`**: health-check компилятора — рантайм, линкер, полный верифицируемый pipeline на встроенной программе, итог `Compiler stability: OK`
+- Заметки о релизе и отчёт о тестах: [`releases/0.2.2/`](releases/0.2.2/NOTES.md)
+- История всех версий: [`releases/HISTORY.md`](releases/HISTORY.md)
+- Архивы `bpc` для Windows и Linux: [`releases/`](releases/README.md)
 
 ---
 
@@ -603,70 +562,14 @@ SOFTWARE.
 **B+** compiles `.b+` files directly to x64 machine code and packages them into Windows PE executables (.exe/.dll).
 No assemblers, linkers, or LLVM — the entire code generator and optimizer are written from scratch in Zig.
 
-### What's new in 0.2.2
+### What's new
 
-- Fixed stack-slot layout: spill slots no longer overlap `[N]i64` arrays,
-  insertion sort on small arrays now produces correct results
-- Register allocator rewritten without per-vreg splitting; loop-carried values
-  are no longer rematerialised as constants
-- Short-circuit evaluation for `&&` and `||`
-- Benchmarks against Rust/C++: `benchmarks/` + `benchmarks/rust/`
-- Version `0.2.2` via `bpc --version`
+The current release is **0.2.2**: fixed stack-slot layout and register
+allocation, short-circuit `&&`/`||`, and benchmarks against Rust.
 
-### What's new in 0.2.1
-
-- Array bounds checks `[N]T`: `panic: index out of bounds`, exit code `134`
-- Struct literals: `var p = Point { x: 10, y: 20 }` (any field order, zero-fill)
-- `//` and `--` comments on any body line, including trailing comments
-- Version `0.2.1` via `bpc --version`
-- E2E: 17 cases covering METAL and PLAN, Windows and ELF images
-
-- **Frontend → HIR → BIR → MIR → Targets architecture** — full compiler migration to a
-  multi-level architecture inspired by LLVM/rustc with strictly one-way dependency flow.
-- **frontend / middle / backend split** — compiler source moved from flat `compiler/parser/`
-  and `compiler/backend/bir/` into `compiler/frontend/`, `compiler/middle/bir/`,
-  `compiler/backend/mir/`, `compiler/backend/targets/`.
-- **BIR core module** — new `bir/core/` with typed `Module`, `Function`, `Block`, `Value`,
-  `Instruction` and a `TypeSystem`.
-- **BIR optimizer framework** — `bir/optimizer/` with `PassManager` and `PassResult` for
-  building optimization pipelines.
-- **BIR analysis** — `bir/analysis/` with `AnalysisManager` and `cfg.zig` (CFG construction).
-- **MIR core module** — `mir/core/` with typed `MFunction`, `MBlock`, `MInst`, `MOperand`,
-  `MOpcode`, `PhiInst`, `PhiIncoming`.
-- **Targets abstraction** — `targets/common/` (shared target) and `targets/x64/` with
-  instruction selection (`isel/`), encoder, frame manager, register allocator.
-- **Critical edge fix** — fixed `testCriticalEdgePhi` hang: epilogue now emitted after each
-  block ending with `ret`, preventing infinite loop when critical edge splitting places
-  blocks after a return block.
-- **MIR instruction model refactoring** — CMP_FLAGS + SETCC: `CmpInst` no longer writes a
-  destination (FLAGS-only); new `SetCCInst` materializes the comparison result into a vreg.
-  `IDivInst` is now 4-operand (dividend, divisor, quotient, remainder). `RetInst` is a
-  union (void/value). `FCmpInst` uses `CondCode` enum instead of raw `u8`.
-- **Safe defaults for unregistered vregs** — all `orelse unreachable` in x64 ISel replaced
-  with safe defaults (`.gpr` / `.i64`), preventing panics when vreg registration is
-  missing.
-- **9/9 BIR → MIR → x64 → execute E2E tests pass** (was 7/8).
-- **BIR Verifier overhaul** — modular verification system with 7 specialized verifier modules
-  (CFG correctness, SSA form, phi nodes, function invariants, type checking, memory safety,
-  instruction validity).
-- **HIR Unification**: removed `middle/hir/` (duplicate tree-based HIR). `StateItem`,
-  `KernelItem`, `HirAttr`, `DispatchSize` moved into unified `frontend/hir/item.zig`.
-  Pipeline: `AST → Unified HIR → TIR → BIR → MIR → x64`
-- **Structured diagnostics** — error codes, per-instruction context, structured error lists
-  for tooling integration.
-- **CFG bounds checking** — out-of-range branch targets are now caught and reported instead
-  of panicking.
-- **SSA verification** — tests for use-before-def detection and dominance violation detection.
-- **Verifier E2E test fixes** — correct instruction ordering (terminator must be last), phi
-  incoming slices use `alloc.dupe`, return values use phi.
-- **buildCFG bounds check** — CFG construction validates block indices before access.
-- **Parser is now syntax-only** — `Dialect` removed from parser; domain validation moved to HIR lowering stage.
-- **AST restructured** — `ProgramNode { common, plan, metal }` separating shared constructs from domain-specific ones.
-- **Unified `.b+` extension** for both domains (previously separate `.plan` / `.metal`).
-- **Frontend layer** — parser is domain-agnostic, accepts all syntax, validation happens at HIR.
-- **Middle layer (BIR)** — verifier split into 7 modules under `verify/` directory (cfg, ssa, phi, function, types, memory, instructions); CFG built on-demand from terminators.
-- **Backend layer (MIR)** — CMP_FLAGS+SETCC, 4-operand IDiv, Ret as union, CondCode for FCmp.
-- **Targets layer** — common + x64 (ISel, encoder, frame manager, regalloc).
+- Release notes and test report: [`releases/0.2.2/`](releases/0.2.2/NOTES.md)
+- Full version history: [`releases/HISTORY.md`](releases/HISTORY.md)
+- `bpc` archives for Windows and Linux: [`releases/`](releases/README.md)
 
 ---
 

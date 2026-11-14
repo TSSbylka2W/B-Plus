@@ -71,6 +71,15 @@
 | [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (17 кейсов: Windows PE и ELF-образы) |
 | [`../benchmarks/`](../benchmarks/run.ps1) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` + `benchmarks/rust/` |
 
+## Релизы
+
+| Где | Что |
+|-----|-----|
+| [`../releases/`](../releases/README.md) | архивы `bpc` для Windows и Linux, по папке на версию |
+| [`../releases/HISTORY.md`](../releases/HISTORY.md) | история всех версий: что менялось и когда |
+| [`../releases/0.2.2/`](../releases/0.2.2/NOTES.md) | заметки текущего релиза и отчёт о тестах |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | канонический changelog на английском |
+
 ## Правило поддержки
 
 Каждый новый документ добавляется в этот индекс и в
