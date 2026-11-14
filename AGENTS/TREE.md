@@ -36,9 +36,12 @@ C:\B-Plus\
 │   ├── src/extension.ts
 │   └── syntaxes/bplus.tmLanguage.json
 ├── benchmarks/
-│   ├── run.ps1                   бенчмарки fib/loop_sum/sieve/collatz/sort/matmul
+│   ├── compare.ps1               раннер: собирает и замеряет все шесть языков,
+│   │                             сверяет вывод, пишет RESULTS.md
+│   ├── RESULTS.md                таблицы average/min/max по каждому тесту
 │   ├── *.b+                      B+-версии бенчмарков
-│   └── rust/                     те же бенчмарки на Rust для сравнения
+│   ├── c/  cpp/  zig/  rust/  python/   те же задачи на пяти языках
+│   └── run.ps1                   старый раннер B+ против Rust
 ├── docs/
 │   ├── README.md                 индекс документации
 │   ├── LANGUAGE.md               краткая спека и границы языка
