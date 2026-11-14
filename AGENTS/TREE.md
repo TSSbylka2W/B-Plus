@@ -1,6 +1,6 @@
 # Полное дерево проекта
 
-Корень: `C:\B-Plus` (GitLab: `vibecodersru/B-Plus`, ветка `prod/p0-build`).
+Корень: `C:\Users\Local\Desktop\B-Plus` (GitLab: `vibecodersru/B-Plus`, ветка `main`).
 
 ```
 C:\B-Plus\
@@ -35,6 +35,10 @@ C:\B-Plus\
 │   ├── tsconfig.json
 │   ├── src/extension.ts
 │   └── syntaxes/bplus.tmLanguage.json
+├── benchmarks/
+│   ├── run.ps1                   бенчмарки fib/loop_sum/sieve/collatz/sort/matmul
+│   ├── *.b+                      B+-версии бенчмарков
+│   └── rust/                     те же бенчмарки на Rust для сравнения
 ├── docs/
 │   ├── README.md                 индекс документации
 │   ├── LANGUAGE.md               краткая спека и границы языка
@@ -63,6 +67,11 @@ C:\B-Plus\
 │   ├── plan/guard.b+             PLAN: guard'ы [expr]
 │   ├── plan/body.b+              PLAN: тело перехода и Self { ... }
 │   └── README.md
+├── releases/                     готовые архивы bpc, папка на версию
+│   ├── README.md                 индекс релизов и проверка архива
+│   ├── HISTORY.md                история всех версий
+│   ├── 0.2.2/                    NOTES.md, TEST-REPORT.md, 2 zip, SHA256SUMS.txt
+│   └── 0.2.1/, 0.2.0/, 0.1.0/    NOTES.md + TEST-REPORT.md (архивов нет)
 ├── tests/
 │   ├── README.md
 │   └── e2e/
@@ -70,6 +79,8 @@ C:\B-Plus\
 │       ├── run.ps1               раннер: host/windows/linux
 │       └── expected/             hello.txt, fib.txt, fizzbuzz.txt, basics.txt, lock.txt, counter.txt, guard.txt, body.txt
 ├── tools/
+│   ├── bootstrap.ps1             установка Zig 0.14.1 (ziglang.org или PyPI)
+│   ├── release.ps1               опциональная публикация в GitLab (не используется)
 │   ├── dump_elf.ps1              дамп ELF-объекта: секции/символы/релокации
 │   ├── dump_exe_elf.ps1          дамп ELF-исполняемого: e_entry/PT_LOAD
 │   └── check_dependencies.ps1    проверка автономности PE и ELF
@@ -77,8 +88,10 @@ C:\B-Plus\
 │   ├── build.zig                 сборка bpc + minrt.obj/linuxrt.obj + тесты
 │   ├── src/                      исходники компилятора (см. ниже)
 │   └── zig-out/bin/bpc.exe       результат сборки
-├── build.ps1                     build | test | doctor | e2e | check | run
+├── .gitlab-ci.yml                CI: verify-linux/windows, package-*, toolchain-zig
+├── build.ps1                     build | test | doctor | e2e | check | run | package
 ├── bpc.bat                       запуск bpc без PowerShell
+├── CHANGELOG.md                  канонический changelog (Keep a Changelog)
 ├── README.md
 ├── LICENSE
 └── .gitignore

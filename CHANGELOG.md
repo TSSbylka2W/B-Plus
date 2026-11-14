@@ -5,6 +5,9 @@ All notable changes to B+ are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Release archives and per-version notes live in [`releases/`](releases/README.md);
+the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
+
 ## [0.2.2] - 2026-11-13
 
 ### Added
@@ -13,12 +16,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Verified benchmarks against Rust/C++: `fib`, `loop_sum`, `sieve`, `collatz`,
   `sort`, `matmul` (`benchmarks/`, `benchmarks/rust/`).
 - GitLab CI pipeline (`.gitlab-ci.yml`): `verify-linux`, `verify-windows`,
-  `package-linux`, `package-windows` and a `release` job that publishes both
-  archives on a tag.
+  `package-linux`, `package-windows` and a manual `toolchain-zig` helper.
 - `tools/bootstrap.ps1` falls back to the `ziglang` PyPI wheel (sha256-checked)
   when `ziglang.org` is unreachable, so a clean machine can still bootstrap.
 - Release archives committed to `releases/0.2.2/`:
   `bpc-0.2.2-windows-x64.zip`, `bpc-0.2.2-linux-x64.zip` and `SHA256SUMS.txt`.
+- `releases/HISTORY.md` with the full version history, plus per-version
+  `NOTES.md` and `TEST-REPORT.md` for 0.2.2, 0.2.1, 0.2.0 and 0.1.0.
 
 ### Changed
 
@@ -132,8 +136,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - E2E runner detects the host platform and validates both PE and ELF images.
 - `build.ps1` works on Windows and Linux and adds `release` and `package`.
 
-[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.1...main
-[0.2.2]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.1...v0.2.2
-[0.2.1]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.2.0...v0.2.1
-[0.2.0]: https://gitlab.com/vibecodersru/B-Plus/-/compare/v0.1.0...v0.2.0
-[0.1.0]: https://gitlab.com/vibecodersru/B-Plus/-/tags/v0.1.0
+[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/commits/main
+[0.2.2]: releases/0.2.2/NOTES.md
+[0.2.1]: releases/0.2.1/NOTES.md
+[0.2.0]: releases/0.2.0/NOTES.md
+[0.1.0]: releases/0.1.0/NOTES.md
