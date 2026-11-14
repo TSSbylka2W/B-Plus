@@ -267,7 +267,8 @@ bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
 
 Тот же BIR можно посмотреть командами `bpc ir`, `bpc cfg`, `bpc dom`,
-`bpc loops`.
+`bpc loops`. Эти команды (как и `bpc hlsl`) работают с GPU-pipeline описанием
+`pipeline Name { resource ... pass ... }` — пример: `examples/gpu/blur.b+`.
 
 #### `bpc run <input.b+>`
 
@@ -829,7 +830,8 @@ bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
 
 The same BIR can be inspected with `bpc ir`, `bpc cfg`, `bpc dom`, and
-`bpc loops`.
+`bpc loops`. Like `bpc hlsl`, these commands read a GPU pipeline description
+`pipeline Name { resource ... pass ... }` — see `examples/gpu/blur.b+`.
 
 #### `bpc run <input.b+>`
 

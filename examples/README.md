@@ -14,6 +14,12 @@
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |
 | `plan/guard.b+` | PLAN | работает (E2E): guard'ы `[expr]` |
 | `plan/body.b+` | PLAN | работает (E2E): тело перехода и `Self { ... }` |
+| `plan/statevar.b+` | PLAN | работает (E2E): переменные состояния между переходами |
+| `plan/stdin_events.b+` | PLAN | работает (E2E): `fire stdin` |
+| `plan/always.b+` | PLAN | работает (E2E): `always` после `entry` и переходов |
+| `plan/guards_chain.b+` | PLAN | работает (E2E): несколько `on` с guard по порядку |
+| `plan/prelude.b+` | PLAN | работает (E2E): код до объявления состояний |
+| `gpu/blur.b+` | GPU | pipeline: `bpc hlsl`, `bpc ir/cfg/dom/loops` |
 
 Сборка и запуск:
 

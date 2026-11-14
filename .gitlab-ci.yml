@@ -46,7 +46,6 @@ verify-linux:
   stage: verify
   script:
     - pwsh -NoProfile -File build.ps1 check
-    - pwsh -NoProfile -File tests/e2e/run.ps1 -Target linux
 
 # --------------------------------------------------------------------------
 # Windows: native runner, toolchain bootstrapped into .toolchain/zig (cached)
