@@ -67,8 +67,9 @@
 
 | Где | Что |
 |-----|-----|
-| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `plan/lock`, `plan/counter`, `plan/guard`, `plan/body` |
-| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` |
+| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `arrays`, `bounds`, `types_lite`, `struct_literals`, `plan/*` (включая `statevar`, `stdin_events`, `always`, `guards_chain`, `prelude`) |
+| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (17 кейсов: Windows PE и ELF-образы) |
+| [`../benchmarks/`](../benchmarks/run.ps1) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` + `benchmarks/rust/` |
 
 ## Правило поддержки
 
