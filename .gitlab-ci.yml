@@ -1,4 +1,4 @@
-# GitLab CI for B+ — mirrors .github/workflows/ci.yml
+# GitLab CI for B+ вЂ” mirrors .github/workflows/ci.yml
 #
 # Jobs:
 #   verify-linux    build + unit tests + doctor + strict + E2E (structural for
@@ -12,7 +12,6 @@ stages:
   - toolchain
   - verify
   - package
-  - release
 
 variables:
   ZIG_VERSION: "0.14.1"
@@ -91,25 +90,6 @@ package-windows:
   script:
     - powershell -ExecutionPolicy Bypass -File build.ps1 package
     - powershell -NoProfile -Command "Copy-Item (Get-ChildItem dist -Filter *.zip | Select-Object -First 1) dist/bpc-windows-x64.zip"
-
-release:
-  stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
-  needs: [package-linux, package-windows]
-  rules:
-    - if: '$CI_COMMIT_TAG'
-  script:
-    - echo "Publishing release $CI_COMMIT_TAG"
-  release:
-    tag_name: $CI_COMMIT_TAG
-    name: "B+ $CI_COMMIT_TAG"
-    description: "B+ compiler $CI_COMMIT_TAG — see CHANGELOG.md for details."
-    assets:
-      links:
-        - name: "bpc (Windows x64)"
-          url: "$CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_TAG/raw/dist/bpc-windows-x64.zip?job=package-windows"
-        - name: "bpc (Linux x64)"
-          url: "$CI_PROJECT_URL/-/jobs/artifacts/$CI_COMMIT_TAG/raw/dist/bpc-linux-x64.zip?job=package-linux"
 
 # --------------------------------------------------------------------------
 # Manual helper: publish the pinned Zig toolchain as an artifact

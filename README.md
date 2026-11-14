@@ -15,7 +15,7 @@
 - [docs/ROADMAP.md](docs/ROADMAP.md) — дорожная карта до продакшена;
 - [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
-- [GitLab Releases](https://gitlab.com/vibecodersru/B-Plus/-/releases) — готовые архивы `bpc` для Windows и Linux.
+- [releases/](releases/README.md) — готовые архивы `bpc` для Windows и Linux в репозитории.
 
 ### Что нового в 0.2.2
 

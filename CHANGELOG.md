@@ -17,8 +17,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   archives on a tag.
 - `tools/bootstrap.ps1` falls back to the `ziglang` PyPI wheel (sha256-checked)
   when `ziglang.org` is unreachable, so a clean machine can still bootstrap.
-- Release archives `dist/bpc-0.2.2-<platform>-x64.zip` and GitLab Release
-  `v0.2.2` with attached `bpc-windows-x64.zip` / `bpc-linux-x64.zip`.
+- Release archives committed to `releases/0.2.2/`:
+  `bpc-0.2.2-windows-x64.zip`, `bpc-0.2.2-linux-x64.zip` and `SHA256SUMS.txt`.
 
 ### Changed
 
