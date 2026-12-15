@@ -1,0 +1,179 @@
+use crate::error::VmError;
+use crate::exec::Vm;
+use bpc_hir::{BuiltinFunction, FunctionId, GlobalId};
+use bpc_mir::{MirConst, MirFunction, MirVReg};
+use bpc_parser::ast::{BinaryOp, UnaryOp};
+use bpc_typecheck::{IntKind, Ty};
+
+impl Vm<'_> {
+    pub fn constant(&mut self, value: &MirConst) -> Result<u64, VmError> {
+        match value {
+            MirConst::Int(value) => Ok(*value),
+            MirConst::Float(text) => text
+                .parse::<f64>()
+                .map(f64::to_bits)
+                .map_err(|_| VmError::new(format!("invalid float literal `{text}`"))),
+            MirConst::String(text)
+            | MirConst::Char(text)
+            | MirConst::Byte(text)
+            | MirConst::ByteString(text) => {
+                let decoded = crate::text::decode(text);
+                self.intern(decoded.as_bytes())
+            }
+            MirConst::Null => Ok(0),
+        }
+    }
+
+    fn intern(&mut self, bytes: &[u8]) -> Result<u64, VmError> {
+        let key = String::from_utf8_lossy(bytes).into_owned();
+        if let Some((_, address)) = self.strings.iter().find(|(text, _)| *text == key) {
+            return Ok(*address);
+        }
+        let address = self.memory.alloc_bytes(bytes.len().saturating_add(1));
+        self.memory.write_bytes(address, bytes)?;
+        self.memory.write_bytes(
+            address.saturating_add(u64::try_from(bytes.len()).unwrap_or(0)),
+            &[0],
+        )?;
+        self.strings.push((key, address));
+        Ok(address)
+    }
+
+    pub fn builtin(&mut self, id: FunctionId, args: &[u64]) -> Result<Option<u64>, VmError> {
+        let Some((_, kind)) = self
+            .program
+            .builtins
+            .iter()
+            .find(|(builtin, _)| *builtin == id)
+        else {
+            return Ok(None);
+        };
+        match kind {
+            BuiltinFunction::Print => {
+                let address = args.first().copied().unwrap_or(0);
+                let bytes = self.memory.c_string(address)?;
+                self.output.extend_from_slice(&bytes);
+                if bytes.last() != Some(&b'\n') {
+                    self.output.push(b'\n');
+                }
+            }
+            BuiltinFunction::PrintI64 => {
+                let value = args.first().copied().unwrap_or(0);
+                let text = value.cast_signed().to_string();
+                self.output.extend_from_slice(text.as_bytes());
+                self.output.push(b'\n');
+            }
+        }
+        Ok(Some(0))
+    }
+
+    pub fn global(&self, id: GlobalId) -> Result<u64, VmError> {
+        self.globals
+            .iter()
+            .find(|(global, _)| *global == id)
+            .map(|(_, address)| *address)
+            .ok_or_else(|| VmError::new("unknown global"))
+    }
+}
+
+pub fn reg(regs: &[u64], reg: MirVReg) -> Result<u64, VmError> {
+    regs.get(reg.index())
+        .copied()
+        .ok_or_else(|| VmError::new("vreg is out of range"))
+}
+
+pub fn set(regs: &mut [u64], reg: MirVReg, value: u64) -> Result<(), VmError> {
+    let Some(slot) = regs.get_mut(reg.index()) else {
+        return Err(VmError::new("vreg is out of range"));
+    };
+    *slot = value;
+    Ok(())
+}
+
+pub fn reg_type(function: &MirFunction, reg: MirVReg) -> Ty {
+    function
+        .vregs
+        .get(reg.index())
+        .map_or(Ty::Any, |info| info.ty.clone())
+}
+
+pub fn binary(op: BinaryOp, left: u64, right: u64) -> Result<u64, VmError> {
+    let signed_left = left.cast_signed();
+    let signed_right = right.cast_signed();
+    let value = match op {
+        BinaryOp::Add => left.wrapping_add(right),
+        BinaryOp::Subtract => left.wrapping_sub(right),
+        BinaryOp::Multiply => left.wrapping_mul(right),
+        BinaryOp::Divide => {
+            if right == 0 {
+                return Err(VmError::new("division by zero"));
+            }
+            signed_left.wrapping_div(signed_right).cast_unsigned()
+        }
+        BinaryOp::Remainder => {
+            if right == 0 {
+                return Err(VmError::new("division by zero"));
+            }
+            signed_left.wrapping_rem(signed_right).cast_unsigned()
+        }
+        BinaryOp::BitAnd => left & right,
+        BinaryOp::BitOr => left | right,
+        BinaryOp::BitXor => left ^ right,
+        BinaryOp::ShiftLeft => left.wrapping_shl((right & 63) as u32),
+        BinaryOp::ShiftRight => signed_left
+            .wrapping_shr((right & 63) as u32)
+            .cast_unsigned(),
+        BinaryOp::Equal => u64::from(left == right),
+        BinaryOp::NotEqual => u64::from(left != right),
+        BinaryOp::Less => u64::from(signed_left < signed_right),
+        BinaryOp::LessEqual => u64::from(signed_left <= signed_right),
+        BinaryOp::Greater => u64::from(signed_left > signed_right),
+        BinaryOp::GreaterEqual => u64::from(signed_left >= signed_right),
+        BinaryOp::LogicalAnd => u64::from(left != 0 && right != 0),
+        BinaryOp::LogicalOr => u64::from(left != 0 || right != 0),
+    };
+    Ok(value)
+}
+
+pub fn unary(op: UnaryOp, value: u64) -> u64 {
+    match op {
+        UnaryOp::Negate => value.cast_signed().wrapping_neg().cast_unsigned(),
+        UnaryOp::Not => u64::from(value == 0),
+        UnaryOp::BitNot => !value,
+        UnaryOp::Reference | UnaryOp::Dereference => value,
+    }
+}
+
+pub fn cast(value: u64, source: &Ty, target: &Ty) -> u64 {
+    let source_bits = int_bits(source);
+    let target_bits = int_bits(target);
+    let signed = matches!(
+        source,
+        Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
+    );
+    let narrowed = match (source_bits, target_bits) {
+        (Some(source_bits), Some(target_bits)) if target_bits < source_bits => {
+            let mask = (1_u64 << target_bits).wrapping_sub(1);
+            value & mask
+        }
+        _ => value,
+    };
+    if signed && target_bits.is_some_and(|bits| bits < 64) {
+        let bits = target_bits.unwrap_or(64);
+        let shift = 64 - bits;
+        (((narrowed << shift).cast_signed()) >> shift).cast_unsigned()
+    } else {
+        narrowed
+    }
+}
+
+fn int_bits(ty: &Ty) -> Option<u32> {
+    match ty {
+        Ty::Int(IntKind::I8 | IntKind::U8) => Some(8),
+        Ty::Int(IntKind::I16 | IntKind::U16) => Some(16),
+        Ty::Int(IntKind::I32 | IntKind::U32) => Some(32),
+        Ty::Int(IntKind::I64 | IntKind::U64) => Some(64),
+        Ty::Bool => Some(1),
+        _ => None,
+    }
+}

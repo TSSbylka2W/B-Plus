@@ -11,6 +11,8 @@ members = [
     "crates/bpc-hir",
     "crates/bpc-bir",
     "crates/bpc-mir",
+    "crates/bpc-vm",
+    "crates/bpc-cli",
 ]
 
 [workspace.package]
