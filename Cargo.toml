@@ -8,6 +8,7 @@ members = [
     "crates/bpc-resolver",
     "crates/bpc-typecheck",
     "crates/bpc-strict",
+    "crates/bpc-hir",
 ]
 
 [workspace.package]
