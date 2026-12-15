@@ -35,6 +35,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bpc-mir"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-bir",
+ "bpc-diagnostics",
+ "bpc-hir",
+ "bpc-parser",
+ "bpc-resolver",
+ "bpc-typecheck",
+]
+
+[[package]]
 name = "bpc-parser"
 version = "1.0.0-dev"
 dependencies = [
