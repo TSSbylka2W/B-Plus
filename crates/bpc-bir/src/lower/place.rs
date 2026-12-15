@@ -1,0 +1,51 @@
+use super::Lowerer;
+use crate::ir::{Place, PlaceRoot, Projection};
+use bpc_hir::{HirExpr, HirExprKind};
+
+impl Lowerer<'_> {
+    pub fn lower_place(&mut self, expr: &HirExpr) -> Place {
+        match &expr.kind {
+            HirExprKind::Local(local) => Place {
+                root: PlaceRoot::Reg(self.local_reg(*local)),
+                path: Vec::new(),
+            },
+            HirExprKind::Global(global) => Place {
+                root: PlaceRoot::Global(*global),
+                path: Vec::new(),
+            },
+            HirExprKind::Field { object, index, .. } => {
+                let mut place = self.lower_place(object);
+                let field = (*index).unwrap_or_else(|| {
+                    self.error(
+                        "E0603",
+                        "field has no resolved layout index".to_owned(),
+                        expr.span,
+                        "check that the field belongs to a declared struct",
+                    );
+                    0
+                });
+                place.path.push(Projection::Field(field));
+                place
+            }
+            HirExprKind::Index { object, index } => {
+                let mut place = self.lower_place(object);
+                let lowered = self.lower_expr(index);
+                place.path.push(Projection::Index(lowered));
+                place
+            }
+            _ => {
+                self.error(
+                    "E0601",
+                    "assignment target is not a place".to_owned(),
+                    expr.span,
+                    "assign to a variable, field or index",
+                );
+                let reg = self.lower_expr(expr);
+                Place {
+                    root: PlaceRoot::Reg(reg),
+                    path: Vec::new(),
+                }
+            }
+        }
+    }
+}
