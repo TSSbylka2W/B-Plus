@@ -35,7 +35,7 @@ impl Checker<'_> {
             ExprKind::Literal(literal) => Self::literal_type(literal, expected),
             ExprKind::Identifier(name) => self.infer_identifier(name),
             ExprKind::Binary { op, left, right } => self.infer_binary(*op, left, right, expected),
-            ExprKind::Unary { op, operand } => self.infer_unary(*op, operand),
+            ExprKind::Unary { op, operand } => self.infer_unary(*op, operand, expected),
             ExprKind::Call { callee, args } => self.infer_call(callee, args),
             ExprKind::Member { object, name } => self.infer_member(object, name, expr.span),
             ExprKind::Index { object, index } => self.infer_index(object, index, expr.span),
