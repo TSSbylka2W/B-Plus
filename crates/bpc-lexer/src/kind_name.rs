@@ -1,10 +1,7 @@
-#![allow(clippy::match_same_arms)]
-
 use crate::token_kind::TokenKind;
 
 impl TokenKind {
     #[must_use]
-    #[allow(clippy::too_many_lines)]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Eof => "EOF",
@@ -15,11 +12,17 @@ impl TokenKind {
             Self::CharLiteral => "char literal",
             Self::ByteLiteral => "byte literal",
             Self::ByteStringLiteral => "byte string literal",
-            Self::TrueLiteral => "true",
-            Self::FalseLiteral => "false",
-            Self::NullLiteral => "null",
+            Self::TrueLiteral | Self::KwTrue => "true",
+            Self::FalseLiteral | Self::KwFalse => "false",
+            Self::NullLiteral | Self::KwNull => "null",
             Self::Identifier => "identifier",
-            Self::Underscore => "_",
+            Self::Underscore | Self::UnderscoreTok => "_",
+            other => other.keyword_name(),
+        }
+    }
+
+    const fn keyword_name(self) -> &'static str {
+        match self {
             Self::KwFn => "fn",
             Self::KwLet => "let",
             Self::KwVar => "var",
@@ -51,9 +54,6 @@ impl TokenKind {
             Self::KwSelf => "self",
             Self::KwThis => "this",
             Self::KwSuper => "super",
-            Self::KwTrue => "true",
-            Self::KwFalse => "false",
-            Self::KwNull => "null",
             Self::KwVoid => "void",
             Self::KwBool => "bool",
             Self::KwI8 => "i8",
@@ -91,6 +91,12 @@ impl TokenKind {
             Self::KwYield => "yield",
             Self::KwAtomic => "atomic",
             Self::KwVolatile => "volatile",
+            other => other.keyword_tail_name(),
+        }
+    }
+
+    const fn keyword_tail_name(self) -> &'static str {
+        match self {
             Self::KwState => "state",
             Self::KwEntry => "entry",
             Self::KwOn => "on",
@@ -114,16 +120,22 @@ impl TokenKind {
             Self::KwUse => "use",
             Self::KwMetal => "metal",
             Self::KwCxx => "cxx",
+            other => other.symbol_name(),
+        }
+    }
+
+    const fn symbol_name(self) -> &'static str {
+        match self {
             Self::LParen => "(",
             Self::RParen => ")",
             Self::LBrace => "{",
             Self::RBrace => "}",
             Self::LBracket => "[",
             Self::RBracket => "]",
-            Self::LAngleAr => "<<",
-            Self::LAngle => "<",
-            Self::RAngle => ">",
-            Self::RAngleQ => ">=",
+            Self::LAngleAr | Self::Shl => "<<",
+            Self::LAngle | Self::Less => "<",
+            Self::RAngle | Self::Greater => ">",
+            Self::RAngleQ | Self::GreaterEq => ">=",
             Self::Comma => ",",
             Self::Semicolon => ";",
             Self::Colon => ":",
@@ -137,9 +149,8 @@ impl TokenKind {
             Self::At => "@",
             Self::Hash => "#",
             Self::Dollar => "$",
-            Self::UnderscoreTok => "_",
             Self::Question => "?",
-            Self::ExclMark => "!",
+            Self::ExclMark | Self::Bang => "!",
             Self::Plus => "+",
             Self::Minus => "-",
             Self::Star => "*",
@@ -149,14 +160,10 @@ impl TokenKind {
             Self::Amp => "&",
             Self::Pipe => "|",
             Self::Tilde => "~",
-            Self::Bang => "!",
             Self::Eq => "=",
             Self::EqEq => "==",
             Self::BangEq => "!=",
-            Self::Less => "<",
-            Self::Greater => ">",
             Self::LessEq => "<=",
-            Self::GreaterEq => ">=",
             Self::PlusEq => "+=",
             Self::MinusEq => "-=",
             Self::StarEq => "*=",
@@ -165,13 +172,18 @@ impl TokenKind {
             Self::CaretEq => "^=",
             Self::AmpEq => "&=",
             Self::PipeEq => "|=",
-            Self::Shl => "<<",
             Self::Shr => ">>",
             Self::ShlEq => "<<=",
             Self::ShrEq => ">>=",
             Self::AmpAmp => "&&",
             Self::PipePipe => "||",
             Self::PlusPlus => "++",
+            other => other.trivia_name(),
+        }
+    }
+
+    const fn trivia_name(self) -> &'static str {
+        match self {
             Self::Newline => "\\n",
             Self::Whitespace => " ",
             Self::Tab => "\\t",
@@ -179,6 +191,7 @@ impl TokenKind {
             Self::BlockComment => "/*...*/",
             Self::DocCommentSingle => "///...",
             Self::DocCommentMulti => "/**...*/",
+            _ => "",
         }
     }
 }
