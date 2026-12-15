@@ -1,5 +1,7 @@
 use crate::compile_elf;
+use crate::compile_pe;
 use crate::elf::{BASE, CODE_OFFSET};
+use crate::pe::SECTION_RVA;
 use crate::x64::{Assembler, Reg};
 
 fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
@@ -37,11 +39,19 @@ fn compile(source: &str) -> Vec<u8> {
     }
 }
 
+fn compile_windows(source: &str) -> Vec<u8> {
+    let program = lower(source, "test.b+");
+    match compile_pe(&program) {
+        Ok(image) => image,
+        Err(error) => panic!("backend failed: {error}"),
+    }
+}
+
 fn read<const N: usize>(bytes: &[u8], offset: usize) -> [u8; N] {
     bytes
         .get(offset..offset.saturating_add(N))
         .and_then(|slice| <[u8; N]>::try_from(slice).ok())
-        .unwrap_or_else(|| panic!("missing ELF bytes at offset {offset}"))
+        .unwrap_or_else(|| panic!("missing bytes at offset {offset}"))
 }
 
 #[test]
@@ -88,4 +98,31 @@ fn compile_elf_supports_arithmetic_and_calls() {
     let image = compile(source);
     assert_eq!(&image[..4], b"\x7FELF");
     assert!(image.len() > CODE_OFFSET);
+}
+
+#[test]
+fn emits_pe_header_for_hello() {
+    let image = compile_windows("fn main() { print(\"Hello, B+\") }");
+    assert_eq!(&image[..2], b"MZ");
+    assert_eq!(u32::from_le_bytes(read::<4>(&image, 0x3C)), 0x40);
+    assert_eq!(&image[0x40..0x44], b"PE\0\0");
+    assert_eq!(u16::from_le_bytes(read::<2>(&image, 0x44)), 0x8664);
+    assert_eq!(u16::from_le_bytes(read::<2>(&image, 0x54)), 240);
+    assert_eq!(u16::from_le_bytes(read::<2>(&image, 0x58)), 0x20B);
+    assert_eq!(u16::from_le_bytes(read::<2>(&image, 0x9C)), 3);
+    let entry = u32::from_le_bytes(read::<4>(&image, 0x68));
+    assert!(entry >= SECTION_RVA);
+    let import = u32::from_le_bytes(read::<4>(&image, 0xD0));
+    let iat = u32::from_le_bytes(read::<4>(&image, 0x128));
+    assert!(import >= SECTION_RVA);
+    assert!(iat >= SECTION_RVA);
+}
+
+#[test]
+fn compile_pe_supports_arithmetic_and_calls() {
+    let source = "fn add(a: i64, b: i64) -> i64 { return a + b; }\n\
+                  fn main() { print_i64(add(19, 23)); }";
+    let image = compile_windows(source);
+    assert_eq!(&image[..2], b"MZ");
+    assert!(image.len() > 0x200);
 }

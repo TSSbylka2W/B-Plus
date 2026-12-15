@@ -4,6 +4,7 @@ pub struct Code {
     pub bytes: Vec<u8>,
     pub labels: Vec<usize>,
     pub abs64: Vec<(usize, usize)>,
+    pub abs32: Vec<(usize, usize)>,
 }
 
 #[derive(Default)]
@@ -12,6 +13,7 @@ pub struct Assembler {
     pub(super) labels: Vec<Option<usize>>,
     pub(super) rel32: Vec<(usize, usize)>,
     pub(super) abs64: Vec<(usize, usize)>,
+    pub(super) abs32: Vec<(usize, usize)>,
 }
 
 fn low3(value: usize) -> u8 {
@@ -143,6 +145,20 @@ impl Assembler {
         self.memory(dest.code(), mem);
     }
 
+    pub fn lea_rip(&mut self, dest: Reg, label: usize) {
+        self.rex(dest.code(), 0, 0);
+        self.byte(0x8D);
+        self.modrm(0, dest.code(), 5);
+        self.rel32.push((self.bytes.len(), label));
+        self.imm32(0);
+    }
+
+    pub fn address32(&mut self, label: usize) {
+        let position = self.bytes.len();
+        self.bytes.extend_from_slice(&0_u32.to_le_bytes());
+        self.abs32.push((position, label));
+    }
+
     pub fn finish(mut self) -> Code {
         for (position, label) in std::mem::take(&mut self.rel32) {
             let target = self.labels.get(label).copied().flatten().unwrap_or(0);
@@ -158,6 +174,7 @@ impl Assembler {
             bytes: self.bytes,
             labels,
             abs64: self.abs64,
+            abs32: self.abs32,
         }
     }
 }
