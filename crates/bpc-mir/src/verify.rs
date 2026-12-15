@@ -93,7 +93,10 @@ impl Verifier<'_> {
         match instr {
             MirInstr::Const { dest, .. }
             | MirInstr::FuncAddr { dest, .. }
-            | MirInstr::Opaque { dest, .. } => self.check_vreg(function, *dest, vreg_count),
+            | MirInstr::Opaque { dest, .. }
+            | MirInstr::ReadEvent { dest, .. } => {
+                self.check_vreg(function, *dest, vreg_count);
+            }
             MirInstr::Copy { dest, source } => {
                 self.check_vreg(function, *dest, vreg_count);
                 self.check_vreg(function, *source, vreg_count);

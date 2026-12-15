@@ -45,6 +45,28 @@ fn normalize(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
+fn run_with_input(source: &str, input: &[u8]) -> String {
+    let mir = lower_source(source, "test.b+");
+    match crate::run_program_with_input(&mir, input) {
+        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Err(error) => panic!("vm failed: {error}"),
+    }
+}
+
+#[test]
+fn evaluates_stdin_events() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/plan/stdin_events.b+");
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let output = run_with_input(&source, b"open\nclose\nopen\n");
+    assert_eq!(
+        output,
+        "idle\nopening\nopened\nclosing\nidle\nopening\nopened\n"
+    );
+}
+
 #[test]
 fn evaluates_arithmetic_and_calls() {
     let output = run(
@@ -114,7 +136,7 @@ fn evaluates_every_example() {
         let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
             continue;
         };
-        if stem == "stdin_events" || stem == "blur" {
+        if stem == "blur" {
             continue;
         }
         let expected_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -129,7 +151,11 @@ fn evaluates_every_example() {
         checked += 1;
         let file = path.to_string_lossy();
         let mir = lower_source(&source, &file);
-        match crate::run_program(&mir) {
+        let input_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/e2e/input")
+            .join(format!("{stem}.txt"));
+        let input = std::fs::read(input_path).unwrap_or_default();
+        match crate::run_program_with_input(&mir, &input) {
             Ok(output) => {
                 let actual = normalize(&String::from_utf8_lossy(&output.stdout));
                 let expected = normalize(&expected);

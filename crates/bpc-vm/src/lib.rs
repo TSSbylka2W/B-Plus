@@ -7,7 +7,7 @@ mod text;
 mod value;
 
 pub use error::VmError;
-pub use exec::{VmOutput, run_program};
+pub use exec::{VmOutput, run_program, run_program_with_input, uses_stdin};
 
 #[cfg(test)]
 mod vm_tests;

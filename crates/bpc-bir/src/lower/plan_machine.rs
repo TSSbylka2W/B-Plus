@@ -9,6 +9,7 @@ pub struct PlanIndex<'a> {
     pub hir: &'a HirProgram,
     pub state_maps: Vec<Vec<RegId>>,
     pub fire_maps: Vec<Vec<RegId>>,
+    pub stdin_events: Vec<String>,
     pub state_reg: RegId,
 }
 
@@ -31,6 +32,14 @@ impl Lowerer<'_> {
             dispatch.push(self.new_block());
         }
         let fire_dispatch = (0..fires).map(|_| self.new_block()).collect::<Vec<_>>();
+        let mut stdin_loops = Vec::with_capacity(fires);
+        for fire in &plan.hir.fires {
+            if fire.event == "stdin" {
+                stdin_loops.push(Some(self.alloc_stdin_loop(plan)));
+            } else {
+                stdin_loops.push(None);
+            }
+        }
         for (index, target_row) in fire_targets.iter().enumerate() {
             self.fill_fire_dispatch(
                 plan,
@@ -38,6 +47,7 @@ impl Lowerer<'_> {
                 fire_dispatch[index],
                 target_row,
                 index,
+                stdin_loops[index].as_ref().map(|machine| machine.read),
             );
         }
         for phase in 0..=fires {
@@ -58,6 +68,9 @@ impl Lowerer<'_> {
             } else {
                 end
             };
+            if let Some(machine) = &stdin_loops[fire] {
+                self.fill_stdin_loop(plan, machine, fail);
+            }
             for (state, block) in target_row.iter().enumerate() {
                 self.fill_fire(plan, fire, state, *block, dispatch[fire + 1], fail);
             }
@@ -70,7 +83,7 @@ impl Lowerer<'_> {
         (0..count).map(|_| self.new_block()).collect()
     }
 
-    fn fill_dispatch(&mut self, state_reg: RegId, targets: &[BlockId]) {
+    pub fn fill_dispatch(&mut self, state_reg: RegId, targets: &[BlockId]) {
         for (index, target) in targets.iter().enumerate() {
             if index + 1 == targets.len() {
                 self.emit_goto(*target);
@@ -142,6 +155,7 @@ impl Lowerer<'_> {
         block: BlockId,
         targets: &[BlockId],
         fire: usize,
+        stdin: Option<BlockId>,
     ) {
         self.current = Some(block);
         if let Some(fire_item) = plan.hir.fires.get(fire) {
@@ -152,10 +166,14 @@ impl Lowerer<'_> {
                 let _ = self.lower_expr(arg);
             }
         }
+        if let Some(read) = stdin {
+            self.emit_goto(read);
+            return;
+        }
         self.fill_dispatch(state_reg, targets);
     }
 
-    fn emit_candidates(
+    pub fn emit_candidates(
         &mut self,
         plan: &PlanIndex<'_>,
         state: usize,
