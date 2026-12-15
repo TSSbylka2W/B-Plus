@@ -26,6 +26,7 @@ pub enum UnaryOp {
     Not,
     BitNot,
     Reference,
+    MutableReference,
     Dereference,
 }
 
