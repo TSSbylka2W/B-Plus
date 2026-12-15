@@ -160,6 +160,10 @@ pub enum BirInstr {
         name: String,
         def: Option<DefId>,
     },
+    ReadEvent {
+        dest: RegId,
+        events: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

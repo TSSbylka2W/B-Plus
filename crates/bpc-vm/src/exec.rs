@@ -2,15 +2,30 @@ use crate::error::VmError;
 use crate::memory::Memory;
 use crate::value::{binary, cast, reg, reg_type, set, unary};
 use bpc_hir::FunctionId;
-use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator};
+use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VmOutput {
     pub stdout: Vec<u8>,
 }
 
+pub fn uses_stdin(program: &MirProgram) -> bool {
+    program.functions.iter().any(|function| {
+        function.blocks.iter().any(|block| {
+            block
+                .instrs
+                .iter()
+                .any(|instr| matches!(instr, MirInstr::ReadEvent { .. }))
+        })
+    })
+}
+
 pub fn run_program(program: &MirProgram) -> Result<VmOutput, VmError> {
-    let mut vm = Vm::new(program);
+    run_program_with_input(program, &[])
+}
+
+pub fn run_program_with_input(program: &MirProgram, input: &[u8]) -> Result<VmOutput, VmError> {
+    let mut vm = Vm::new(program, input);
     vm.setup_globals();
     let entry = program
         .functions
@@ -33,18 +48,22 @@ pub struct Vm<'a> {
     pub output: Vec<u8>,
     pub globals: Vec<(bpc_hir::GlobalId, u64)>,
     pub strings: Vec<(String, u64)>,
+    pub input: &'a [u8],
+    pub input_pos: usize,
     stack_top: u64,
     steps: u64,
 }
 
 impl<'a> Vm<'a> {
-    fn new(program: &'a MirProgram) -> Self {
+    fn new(program: &'a MirProgram, input: &'a [u8]) -> Self {
         Self {
             program,
             memory: Memory::new(),
             output: Vec::new(),
             globals: Vec::new(),
             strings: Vec::new(),
+            input,
+            input_pos: 0,
             stack_top: 0,
             steps: 0,
         }
@@ -144,6 +163,34 @@ impl<'a> Vm<'a> {
         Ok(Frame { base, offsets })
     }
 
+    fn call_instr(
+        &mut self,
+        regs: &mut [u64],
+        dest: Option<MirVReg>,
+        callee: MirVReg,
+        args: &[MirVReg],
+        sret: Option<MirVReg>,
+    ) -> Result<(), VmError> {
+        let callee = reg(regs, callee)?;
+        let mut values = Vec::with_capacity(args.len());
+        for arg in args {
+            values.push(reg(regs, *arg)?);
+        }
+        let sret = sret.map(|item| reg(regs, item)).transpose()?;
+        let id = FunctionId::new(usize::try_from(callee).unwrap_or(usize::MAX));
+        if let Some(result) = self.builtin(id, &values)? {
+            if let Some(dest) = dest {
+                set(regs, dest, result)?;
+            }
+        } else {
+            let result = self.call(id, &values, sret)?;
+            if let (Some(dest), Some(value)) = (dest, result) {
+                set(regs, dest, value)?;
+            }
+        }
+        Ok(())
+    }
+
     fn execute(
         &mut self,
         function: &MirFunction,
@@ -195,26 +242,7 @@ impl<'a> Vm<'a> {
                 callee,
                 args,
                 sret,
-            } => {
-                let callee = reg(regs, *callee)?;
-                let mut values = Vec::with_capacity(args.len());
-                for arg in args {
-                    values.push(reg(regs, *arg)?);
-                }
-                let sret = sret.map(|item| reg(regs, item)).transpose()?;
-                let id = FunctionId::new(usize::try_from(callee).unwrap_or(usize::MAX));
-                if let Some(result) = self.builtin(id, &values)? {
-                    if let Some(dest) = dest {
-                        set(regs, *dest, result)?;
-                    }
-                } else {
-                    let result = self.call(id, &values, sret)?;
-                    if let (Some(dest), Some(value)) = (dest, result) {
-                        set(regs, *dest, value)?;
-                    }
-                }
-                Ok(())
-            }
+            } => self.call_instr(regs, *dest, *callee, args, *sret),
             MirInstr::SlotAddr { dest, slot } => {
                 let offset = frame.offsets.get(slot.index()).copied().unwrap_or(0);
                 set(regs, *dest, frame.base.saturating_add(offset))
@@ -247,6 +275,10 @@ impl<'a> Vm<'a> {
                 let address = reg(regs, *address)?;
                 let value = reg(regs, *value)?;
                 self.memory.store(address, value)
+            }
+            MirInstr::ReadEvent { dest, events } => {
+                let value = self.read_event(events)?;
+                set(regs, *dest, value)
             }
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
         }

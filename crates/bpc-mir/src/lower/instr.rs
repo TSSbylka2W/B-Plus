@@ -90,6 +90,13 @@ impl Lowerer<'_> {
             BirInstr::Store { place, value } => self.lower_store_place(place, *value),
             BirInstr::LoadGlobal { dest, global } => self.lower_load_global(*global, *dest),
             BirInstr::StoreGlobal { global, value } => self.lower_store_global(*global, *value),
+            BirInstr::ReadEvent { dest, events } => {
+                let dest = self.reg_vreg(*dest);
+                self.emit(MirInstr::ReadEvent {
+                    dest,
+                    events: events.clone(),
+                });
+            }
             BirInstr::Opaque { dest, name, def } => {
                 let dest = self.reg_vreg(*dest);
                 self.emit(MirInstr::Opaque {

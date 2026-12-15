@@ -130,6 +130,10 @@ pub enum MirInstr {
         name: String,
         def: Option<DefId>,
     },
+    ReadEvent {
+        dest: MirVReg,
+        events: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

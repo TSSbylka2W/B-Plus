@@ -1,5 +1,6 @@
 use super::Lowerer;
 use super::plan_machine::PlanIndex;
+use super::plan_stdin::stdin_event_names;
 use crate::ids::RegId;
 use crate::ir::{BirConst, BirFunction, BirInstr, BirProgram, BirTerminator};
 use bpc_hir::{FunctionId, HirBlock, HirFunctionKind, HirLocal, HirProgram};
@@ -61,10 +62,12 @@ impl Lowerer<'_> {
         self.emit_blocks(&first_state.entries);
         let initial_settle = self.new_block();
         self.emit_goto(initial_settle);
+        let stdin_events = stdin_event_names(hir);
         let plan = PlanIndex {
             hir,
             state_maps,
             fire_maps,
+            stdin_events,
             state_reg,
         };
         self.emit_machine(&plan, initial_settle);
