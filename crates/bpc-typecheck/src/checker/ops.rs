@@ -165,6 +165,10 @@ impl Checker<'_> {
                 let inner = self.check_expr(operand, None);
                 Ty::Ref(Box::new(inner))
             }
+            UnaryOp::MutableReference => {
+                let inner = self.check_expr(operand, None);
+                Ty::MutRef(Box::new(inner))
+            }
             UnaryOp::Dereference => {
                 let ty = self.check_expr(operand, None);
                 match ty {

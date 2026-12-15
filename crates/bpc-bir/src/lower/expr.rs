@@ -2,7 +2,7 @@ use super::Lowerer;
 use crate::ids::RegId;
 use crate::ir::{BirInstr, BirTerminator, Place, PlaceRoot, Projection};
 use bpc_hir::{HirExpr, HirExprKind, HirFieldInit};
-use bpc_parser::ast::{AssignOp, BinaryOp};
+use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
 
 impl Lowerer<'_> {
     pub fn lower_expr(&mut self, expr: &HirExpr) -> RegId {
@@ -38,12 +38,20 @@ impl Lowerer<'_> {
                 self.lower_binary(*op, left, right, dest);
             }
             HirExprKind::Unary { op, operand } => {
-                let operand = self.lower_expr(operand);
-                self.emit(BirInstr::Unary {
-                    dest,
-                    op: *op,
-                    operand,
-                });
+                if matches!(op, UnaryOp::Reference | UnaryOp::MutableReference) {
+                    let place = self.lower_place(operand);
+                    self.emit(BirInstr::AddressOf { dest, place });
+                } else if matches!(op, UnaryOp::Dereference) {
+                    let place = self.lower_place(expr);
+                    self.emit(BirInstr::Load { dest, place });
+                } else {
+                    let operand = self.lower_expr(operand);
+                    self.emit(BirInstr::Unary {
+                        dest,
+                        op: *op,
+                        operand,
+                    });
+                }
             }
             HirExprKind::Call { callee, args } => {
                 let callee = self.lower_expr(callee);

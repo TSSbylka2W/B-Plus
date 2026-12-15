@@ -10,6 +10,7 @@
 | `bounds.b+` | METAL | работает (E2E): проверка границ, паника `134` |
 | `types_lite.b+` | METAL | работает (E2E): `let`, enum, struct, `match` |
 | `struct_literals.b+` | METAL | работает (E2E): литералы структур, порядок полей |
+| `references.b+` | METAL | работает (E2E): `&mut`, `*p`, ссылки на поля |
 | `plan/lock.b+` | PLAN | работает (E2E): переходы, `exit` |
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |
 | `plan/guard.b+` | PLAN | работает (E2E): guard'ы `[expr]` |

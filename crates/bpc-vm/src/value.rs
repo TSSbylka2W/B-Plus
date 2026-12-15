@@ -172,7 +172,7 @@ pub fn unary(op: UnaryOp, value: u64) -> u64 {
         UnaryOp::Negate => value.cast_signed().wrapping_neg().cast_unsigned(),
         UnaryOp::Not => u64::from(value == 0),
         UnaryOp::BitNot => !value,
-        UnaryOp::Reference | UnaryOp::Dereference => value,
+        UnaryOp::Reference | UnaryOp::MutableReference | UnaryOp::Dereference => value,
     }
 }
 

@@ -69,12 +69,8 @@ impl Lowerer<'_> {
         match storage {
             Storage::Reg(vreg) => vreg,
             Storage::Slot(slot) => {
-                self.error(
-                    "E0701",
-                    "aggregate storage used as a scalar value".to_owned(),
-                    ByteSpan::saturating_new(0, 0),
-                );
-                self.slot_address(slot)
+                let address = self.slot_address(slot);
+                self.load_word(address)
             }
         }
     }
@@ -140,7 +136,7 @@ impl Lowerer<'_> {
         }
     }
 
-    fn place_address(&mut self, place: &Place) -> Option<(MirVReg, Ty)> {
+    pub fn place_address(&mut self, place: &Place) -> Option<(MirVReg, Ty)> {
         let (mut address, mut ty) = match place.root {
             PlaceRoot::Reg(reg) => {
                 let ty = self.reg_type(reg);
@@ -157,6 +153,14 @@ impl Lowerer<'_> {
                     }
                     Storage::Reg(vreg) => (vreg, ty),
                 }
+            }
+            PlaceRoot::Deref(reg) => {
+                let ty = self.reg_type(reg);
+                let inner = match ty {
+                    Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
+                    _ => Ty::Any,
+                };
+                (self.reg_vreg(reg), inner)
             }
             PlaceRoot::Global(global) => {
                 let ty = self.global_types.get(&global).cloned().unwrap_or(Ty::Any);

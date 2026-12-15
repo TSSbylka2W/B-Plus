@@ -56,6 +56,40 @@ fn parses_struct_enum_match_and_literals() {
 }
 
 #[test]
+fn parses_reference_types_and_address_of() {
+    use crate::ast::{TypeExpr, UnaryOp};
+    let source = "fn bump(p: &mut i64) -> i64 { return *p }\nfn peek(q: ref i64) -> i64 { return *q }\nfn main() { var x: i64 = 1; bump(&mut x) }";
+    let program = parse_ok(source);
+    let ItemKind::Function(bump) = &program.items()[0].kind else {
+        panic!("expected bump");
+    };
+    assert_eq!(
+        bump.params[0].ty,
+        TypeExpr::MutableReference(Box::new(TypeExpr::Named("i64".to_owned())))
+    );
+    let ItemKind::Function(peek) = &program.items()[1].kind else {
+        panic!("expected peek");
+    };
+    assert_eq!(
+        peek.params[0].ty,
+        TypeExpr::Reference(Box::new(TypeExpr::Named("i64".to_owned())))
+    );
+    let ItemKind::Function(main) = &program.items()[2].kind else {
+        panic!("expected main");
+    };
+    let StmtKind::Expr(call) = &main.body.statements[1].kind else {
+        panic!("expected call statement");
+    };
+    let ExprKind::Call { args, .. } = &call.kind else {
+        panic!("expected call");
+    };
+    let ExprKind::Unary { op, .. } = &args[0].kind else {
+        panic!("expected unary argument");
+    };
+    assert_eq!(*op, UnaryOp::MutableReference);
+}
+
+#[test]
 fn parses_plan_state_machine() {
     let source = "state Locked {\n var attempts = 0\n entry { print(\"locked\") }\n on open [attempts < 2] -> Opened { attempts += 1 }\n always -> Locked\n}\nentry main { print(\"start\") }\nfire open\n";
     let program = parse_ok(source);

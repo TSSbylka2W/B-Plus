@@ -8,6 +8,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 Release archives and per-version notes live in [`releases/`](releases/README.md);
 the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
+## [Unreleased]
+
+### Added
+
+- Rust workspace rewrite of the compiler: `bpc-lexer`, `bpc-parser`,
+  `bpc-resolver`, `bpc-typecheck`, `bpc-strict`, `bpc-hir`, `bpc-bir`,
+  `bpc-mir`, `bpc-vm`, `bpc-backend` and the `bpc` CLI.
+- Native x64 backends for Windows PE and Linux ELF64 with a static runtime,
+  plus `bpc run <file> [--target windows|linux] [-o <output>]`.
+- Real reference semantics: `&T` / `&mut T` (`ref T` / `ref mut T`) types,
+  `&expr` / `&mut expr` address-of, `*p` reads and writes, and addresses of
+  struct fields and array elements; writing through `&T` is rejected (E0315)
+  and `&x` cannot be passed where `&mut T` is expected (E0306).
+- Native `fire stdin` event support on both PE and ELF targets.
+- `examples/references.b+` E2E case (18 cases per target).
+
 ## [0.2.2] - 2026-11-13
 
 ### Added

@@ -110,6 +110,11 @@ impl Parser {
             return self.parse_postfix();
         };
         self.advance();
+        let op = if matches!(op, UnaryOp::Reference) && self.eat(TokenKind::KwMut).is_some() {
+            UnaryOp::MutableReference
+        } else {
+            op
+        };
         let operand = self.parse_unary()?;
         Ok(Expr::new(
             ExprKind::Unary {

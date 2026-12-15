@@ -105,6 +105,20 @@ fn reports_field_and_index_errors() {
 }
 
 #[test]
+fn reports_reference_errors() {
+    assert_eq!(
+        check_error_codes(
+            "fn bump(p: &mut i64) { *p += 1; } fn main() { var x: i64 = 1; bump(&x); }"
+        ),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn bump(p: &i64) { *p += 1; } fn main() { var x: i64 = 1; }"),
+        vec!["E0315".to_owned()]
+    );
+}
+
+#[test]
 fn reports_return_and_control_errors() {
     assert_eq!(
         check_error_codes("fn f() -> i64 { return \"x\"; } fn main() {}"),
