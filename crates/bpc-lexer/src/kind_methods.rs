@@ -1,5 +1,3 @@
-#![allow(clippy::match_same_arms)]
-
 use crate::token_kind::TokenKind;
 
 impl TokenKind {
