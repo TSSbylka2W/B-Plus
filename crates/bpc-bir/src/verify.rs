@@ -155,7 +155,7 @@ impl Verifier<'_> {
                     self.check_reg(function, block, *value, reg_count);
                 }
             }
-            BirInstr::Load { dest, place } => {
+            BirInstr::Load { dest, place } | BirInstr::AddressOf { dest, place } => {
                 self.check_reg(function, block, *dest, reg_count);
                 self.check_place(function, block, place, reg_count);
             }
@@ -176,7 +176,7 @@ impl Verifier<'_> {
         place: &Place,
         reg_count: usize,
     ) {
-        if let crate::ir::PlaceRoot::Reg(reg) = place.root {
+        if let crate::ir::PlaceRoot::Reg(reg) | crate::ir::PlaceRoot::Deref(reg) = place.root {
             self.check_reg(function, block, reg, reg_count);
         }
         for projection in &place.path {

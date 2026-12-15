@@ -80,6 +80,7 @@ pub struct Lowerer<'a> {
     pub current: Option<MirBlockId>,
     pub return_type: Ty,
     pub sret: Option<MirVReg>,
+    pub addressed: Vec<bool>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -98,6 +99,7 @@ impl<'a> Lowerer<'a> {
             current: None,
             return_type: Ty::Void,
             sret: None,
+            addressed: Vec::new(),
         }
     }
 
@@ -110,8 +112,20 @@ impl<'a> Lowerer<'a> {
         self.current = None;
         self.return_type = function.return_type.clone();
         self.sret = None;
-        for reg in &function.regs {
-            let storage = if self.layouts.is_aggregate(&reg.ty) {
+        self.addressed = vec![false; function.regs.len()];
+        for block in &function.blocks {
+            for instr in &block.instrs {
+                if let bpc_bir::BirInstr::AddressOf { place, .. } = instr
+                    && let bpc_bir::PlaceRoot::Reg(reg) = place.root
+                    && let Some(slot) = self.addressed.get_mut(reg.index())
+                {
+                    *slot = true;
+                }
+            }
+        }
+        for (index, reg) in function.regs.iter().enumerate() {
+            let promoted = self.addressed.get(index).copied().unwrap_or(false);
+            let storage = if self.layouts.is_aggregate(&reg.ty) || promoted {
                 Storage::Slot(self.alloc_slot(self.layouts.words_of(&reg.ty)))
             } else {
                 Storage::Reg(self.alloc_vreg(reg.ty.clone()))
@@ -123,12 +137,14 @@ impl<'a> Lowerer<'a> {
         }
         let mut params = Vec::with_capacity(function.params.len());
         for param in &function.params {
+            let ty = self.reg_type(*param);
             match self.storage(*param) {
                 Storage::Reg(vreg) => params.push(vreg),
-                Storage::Slot(_) => {
+                Storage::Slot(_) if self.layouts.is_aggregate(&ty) => {
                     let pointer = self.alloc_vreg(Ty::Int(bpc_typecheck::IntKind::U64));
                     params.push(pointer);
                 }
+                Storage::Slot(_) => params.push(self.alloc_vreg(ty)),
             }
         }
         for _ in 0..function.blocks.len() {
@@ -136,12 +152,21 @@ impl<'a> Lowerer<'a> {
         }
         let entry = MirBlockId::new(function.entry.index());
         self.current = Some(entry);
-        for (param, pointer) in function.params.iter().zip(params.iter().copied()) {
-            if let Storage::Slot(_) = self.storage(*param) {
-                let ty = self.reg_type(*param);
-                let words = self.layouts.words_of(&ty);
-                let dest = self.storage(*param);
-                self.copy_from_address(dest, pointer, words);
+        for (param, lowered) in function.params.iter().zip(params.iter().copied()) {
+            let ty = self.reg_type(*param);
+            match self.storage(*param) {
+                Storage::Slot(slot) if self.layouts.is_aggregate(&ty) => {
+                    let words = self.layouts.words_of(&ty);
+                    self.copy_from_address(Storage::Slot(slot), lowered, words);
+                }
+                Storage::Slot(slot) => {
+                    let address = self.slot_address(slot);
+                    self.emit(MirInstr::Store {
+                        address,
+                        value: lowered,
+                    });
+                }
+                Storage::Reg(_) => {}
             }
         }
         for (index, block) in function.blocks.iter().enumerate() {
@@ -247,13 +272,12 @@ impl<'a> Lowerer<'a> {
     pub fn reg_vreg(&mut self, reg: bpc_bir::RegId) -> MirVReg {
         match self.storage(reg) {
             Storage::Reg(vreg) => vreg,
-            Storage::Slot(_) => {
-                self.error(
-                    "E0701",
-                    format!("aggregate register {} used as a scalar", reg.index()),
-                    ByteSpan::saturating_new(0, 0),
-                );
-                self.alloc_vreg(Ty::Any)
+            Storage::Slot(slot) => {
+                let address = self.slot_address(slot);
+                let ty = self.reg_type(reg);
+                let dest = self.alloc_vreg(ty);
+                self.emit(MirInstr::Load { dest, address });
+                dest
             }
         }
     }

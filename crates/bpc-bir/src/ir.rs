@@ -63,6 +63,7 @@ pub struct Place {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlaceRoot {
     Reg(RegId),
+    Deref(RegId),
     Global(GlobalId),
 }
 
@@ -140,6 +141,10 @@ pub enum BirInstr {
         fields: Vec<(u32, RegId)>,
     },
     Load {
+        dest: RegId,
+        place: Place,
+    },
+    AddressOf {
         dest: RegId,
         place: Place,
     },

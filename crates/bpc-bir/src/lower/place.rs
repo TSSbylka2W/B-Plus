@@ -1,6 +1,7 @@
 use super::Lowerer;
 use crate::ir::{Place, PlaceRoot, Projection};
 use bpc_hir::{HirExpr, HirExprKind};
+use bpc_parser::ast::UnaryOp;
 
 impl Lowerer<'_> {
     pub fn lower_place(&mut self, expr: &HirExpr) -> Place {
@@ -33,6 +34,13 @@ impl Lowerer<'_> {
                 place.path.push(Projection::Index(lowered));
                 place
             }
+            HirExprKind::Unary {
+                op: UnaryOp::Dereference,
+                operand,
+            } => Place {
+                root: PlaceRoot::Deref(self.lower_expr(operand)),
+                path: Vec::new(),
+            },
             _ => {
                 self.error(
                     "E0601",

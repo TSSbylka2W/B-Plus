@@ -88,7 +88,7 @@ impl Emitter<'_> {
                 self.asm.movzx8(Reg::Rax, Reg::Rax);
             }
             UnaryOp::BitNot => self.asm.not(Reg::Rax),
-            UnaryOp::Reference | UnaryOp::Dereference => {}
+            UnaryOp::Reference | UnaryOp::MutableReference | UnaryOp::Dereference => {}
         }
     }
 

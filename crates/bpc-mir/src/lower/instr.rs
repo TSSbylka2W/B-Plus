@@ -1,7 +1,8 @@
 use super::{Lowerer, Storage};
+use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirInstr};
 use bpc_bir::{BirConst, BirInstr, RegId};
-use bpc_parser::ast::{AssignOp, BinaryOp};
+use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
 
 impl Lowerer<'_> {
@@ -19,26 +20,8 @@ impl Lowerer<'_> {
                 op,
                 left,
                 right,
-            } => {
-                let dest = self.reg_vreg(*dest);
-                let left = self.reg_vreg(*left);
-                let right = self.reg_vreg(*right);
-                self.emit(MirInstr::Binary {
-                    dest,
-                    op: *op,
-                    left,
-                    right,
-                });
-            }
-            BirInstr::Unary { dest, op, operand } => {
-                let dest = self.reg_vreg(*dest);
-                let operand = self.reg_vreg(*operand);
-                self.emit(MirInstr::Unary {
-                    dest,
-                    op: *op,
-                    operand,
-                });
-            }
+            } => self.lower_binary(*dest, *op, *left, *right),
+            BirInstr::Unary { dest, op, operand } => self.lower_unary(*dest, *op, *operand),
             BirInstr::AssignOp {
                 dest,
                 op,
@@ -49,37 +32,13 @@ impl Lowerer<'_> {
                 dest,
                 operand,
                 target,
-            } => {
-                let dest = self.reg_vreg(*dest);
-                let operand = self.reg_vreg(*operand);
-                self.emit(MirInstr::Cast {
-                    dest,
-                    operand,
-                    target: target.clone(),
-                });
-            }
-            BirInstr::FunctionRef { dest, function } => {
-                let dest = self.reg_vreg(*dest);
-                self.emit(MirInstr::FuncAddr {
-                    dest,
-                    function: *function,
-                });
-            }
-            BirInstr::Call { dest, callee, args } => {
-                self.lower_call(*dest, *callee, args);
-            }
+            } => self.lower_cast(*dest, *operand, target),
+            BirInstr::FunctionRef { dest, function } => self.lower_function_ref(*dest, *function),
+            BirInstr::Call { dest, callee, args } => self.lower_call(*dest, *callee, args),
             BirInstr::EnumVariant { dest, variant, .. } => {
-                let dest = self.reg_vreg(*dest);
-                self.emit(MirInstr::Const {
-                    dest,
-                    value: MirConst::Int(u64::from(*variant)),
-                });
+                self.lower_enum_variant(*dest, *variant);
             }
-            BirInstr::EnumTag { dest, value } => {
-                let dest = self.reg_vreg(*dest);
-                let source = self.reg_vreg(*value);
-                self.emit(MirInstr::Copy { dest, source });
-            }
+            BirInstr::EnumTag { dest, value } => self.lower_enum_tag(*dest, *value),
             BirInstr::Array { dest, elements } => self.lower_array(*dest, elements),
             BirInstr::Struct {
                 dest,
@@ -87,22 +46,107 @@ impl Lowerer<'_> {
                 fields,
             } => self.lower_struct(*dest, *struct_id, fields),
             BirInstr::Load { dest, place } => self.lower_load_place(place, *dest),
+            BirInstr::AddressOf { dest, place } => self.lower_address_of(*dest, place),
             BirInstr::Store { place, value } => self.lower_store_place(place, *value),
             BirInstr::LoadGlobal { dest, global } => self.lower_load_global(*global, *dest),
             BirInstr::StoreGlobal { global, value } => self.lower_store_global(*global, *value),
-            BirInstr::ReadEvent { dest, events } => {
-                let dest = self.reg_vreg(*dest);
-                self.emit(MirInstr::ReadEvent {
-                    dest,
-                    events: events.clone(),
-                });
-            }
-            BirInstr::Opaque { dest, name, def } => {
-                let dest = self.reg_vreg(*dest);
-                self.emit(MirInstr::Opaque {
-                    dest,
-                    name: name.clone(),
-                    def: *def,
+            BirInstr::ReadEvent { dest, events } => self.lower_read_event(*dest, events),
+            BirInstr::Opaque { dest, name, def } => self.lower_opaque(*dest, name, *def),
+        }
+    }
+
+    fn lower_binary(&mut self, dest: RegId, op: BinaryOp, left: RegId, right: RegId) {
+        let left = self.reg_vreg(left);
+        let right = self.reg_vreg(right);
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Binary {
+                dest,
+                op,
+                left,
+                right,
+            });
+        });
+    }
+
+    fn lower_unary(&mut self, dest: RegId, op: UnaryOp, operand: RegId) {
+        let operand = self.reg_vreg(operand);
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Unary { dest, op, operand });
+        });
+    }
+
+    fn lower_cast(&mut self, dest: RegId, operand: RegId, target: &Ty) {
+        let operand = self.reg_vreg(operand);
+        let target = target.clone();
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Cast {
+                dest,
+                operand,
+                target,
+            });
+        });
+    }
+
+    fn lower_function_ref(&mut self, dest: RegId, function: bpc_hir::FunctionId) {
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::FuncAddr { dest, function });
+        });
+    }
+
+    fn lower_enum_variant(&mut self, dest: RegId, variant: u32) {
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Const {
+                dest,
+                value: MirConst::Int(u64::from(variant)),
+            });
+        });
+    }
+
+    fn lower_enum_tag(&mut self, dest: RegId, value: RegId) {
+        let source = self.reg_vreg(value);
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Copy { dest, source });
+        });
+    }
+
+    fn lower_address_of(&mut self, dest: RegId, place: &bpc_bir::Place) {
+        let Some((address, _)) = self.place_address(place) else {
+            return;
+        };
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Copy {
+                dest,
+                source: address,
+            });
+        });
+    }
+
+    fn lower_read_event(&mut self, dest: RegId, events: &[String]) {
+        let events = events.to_vec();
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::ReadEvent { dest, events });
+        });
+    }
+
+    fn lower_opaque(&mut self, dest: RegId, name: &str, def: Option<bpc_resolver::DefId>) {
+        let name = name.to_owned();
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Opaque { dest, name, def });
+        });
+    }
+
+    fn emit_into(&mut self, dest: RegId, build: impl FnOnce(&mut Self, MirVReg)) {
+        let storage = self.storage(dest);
+        match storage {
+            Storage::Reg(vreg) => build(self, vreg),
+            Storage::Slot(slot) => {
+                let ty = self.reg_type(dest);
+                let temp = self.alloc_vreg(ty);
+                build(self, temp);
+                let address = self.slot_address(slot);
+                self.emit(MirInstr::Store {
+                    address,
+                    value: temp,
                 });
             }
         }
@@ -119,10 +163,11 @@ impl Lowerer<'_> {
             BirConst::ByteString(value) => MirConst::ByteString(value.clone()),
             BirConst::Null => MirConst::Null,
         };
-        let dest = self.reg_vreg(dest);
-        self.emit(MirInstr::Const {
-            dest,
-            value: lowered,
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Const {
+                dest,
+                value: lowered,
+            });
         });
     }
 
@@ -137,14 +182,15 @@ impl Lowerer<'_> {
         let Some(binary) = assign_binary(op) else {
             return;
         };
-        let dest = self.reg_vreg(dest);
         let left = self.reg_vreg(left);
         let right = self.reg_vreg(right);
-        self.emit(MirInstr::Binary {
-            dest,
-            op: binary,
-            left,
-            right,
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Binary {
+                dest,
+                op: binary,
+                left,
+                right,
+            });
         });
     }
 
@@ -152,22 +198,38 @@ impl Lowerer<'_> {
         let callee_vreg = self.reg_vreg(callee);
         let mut lowered_args = Vec::with_capacity(args.len());
         for arg in args {
-            let vreg = match self.storage(*arg) {
-                Storage::Reg(vreg) => vreg,
-                Storage::Slot(slot) => self.slot_address(slot),
+            let ty = self.reg_type(*arg);
+            let vreg = if self.layouts.is_aggregate(&ty) {
+                match self.storage(*arg) {
+                    Storage::Reg(vreg) => vreg,
+                    Storage::Slot(slot) => self.slot_address(slot),
+                }
+            } else {
+                self.reg_vreg(*arg)
             };
             lowered_args.push(vreg);
         }
-        let dest_storage = self.storage(dest);
-        let (dest_vreg, sret) = match dest_storage {
-            Storage::Reg(vreg) => (Some(vreg), None),
-            Storage::Slot(slot) => (None, Some(self.slot_address(slot))),
-        };
-        self.emit(MirInstr::Call {
-            dest: dest_vreg,
-            callee: callee_vreg,
-            args: lowered_args,
-            sret,
+        let dest_ty = self.reg_type(dest);
+        if self.layouts.is_aggregate(&dest_ty) {
+            let sret = match self.storage(dest) {
+                Storage::Reg(vreg) => Some(vreg),
+                Storage::Slot(slot) => Some(self.slot_address(slot)),
+            };
+            self.emit(MirInstr::Call {
+                dest: None,
+                callee: callee_vreg,
+                args: lowered_args,
+                sret,
+            });
+            return;
+        }
+        self.emit_into(dest, |lower, dest| {
+            lower.emit(MirInstr::Call {
+                dest: Some(dest),
+                callee: callee_vreg,
+                args: lowered_args,
+                sret: None,
+            });
         });
     }
 
