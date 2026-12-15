@@ -2,6 +2,8 @@ mod expr;
 mod flow;
 mod match_lower;
 mod place;
+mod plan;
+mod plan_machine;
 mod stmt;
 
 use crate::error::BirError;
@@ -37,8 +39,10 @@ pub fn lower_program(hir: &HirProgram, file: &str) -> Result<BirProgram, BirErro
             functions.push(lowerer.lower_function(function));
         }
     }
+    let mut program = BirProgram { globals, functions };
+    plan::append_plan_function(&mut lowerer, hir, &mut program);
     if lowerer.errors.is_empty() {
-        Ok(BirProgram { globals, functions })
+        Ok(program)
     } else {
         Err(BirError::new(lowerer.errors))
     }

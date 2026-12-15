@@ -1,0 +1,148 @@
+use bpc_parser::parse_program;
+use bpc_resolver::resolve_program;
+use bpc_typecheck::check_program;
+
+fn lower_source(source: &str, file: &str) -> bpc_mir::MirProgram {
+    let parsed = match parse_program(source, file) {
+        Ok(program) => program,
+        Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
+    };
+    let resolution = match resolve_program(&parsed, file) {
+        Ok(resolution) => resolution,
+        Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
+    };
+    let checked = match check_program(&parsed, &resolution, file) {
+        Ok(checked) => checked,
+        Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
+    };
+    let hir = match bpc_hir::lower_program(&parsed, &resolution, &checked, file) {
+        Ok(hir) => hir,
+        Err(error) => panic!("hir failed: {:?}", error.diagnostics()),
+    };
+    let bir = match bpc_bir::lower_program(&hir, file) {
+        Ok(bir) => bir,
+        Err(error) => panic!("bir failed: {:?}", error.diagnostics()),
+    };
+    let mir = match bpc_mir::lower_program(&hir, &bir, file) {
+        Ok(mir) => mir,
+        Err(error) => panic!("mir failed: {:?}", error.diagnostics()),
+    };
+    if let Err(error) = bpc_mir::verify_program(&mir, file) {
+        panic!("verify failed: {:?}", error.diagnostics());
+    }
+    mir
+}
+
+fn run(source: &str) -> String {
+    let mir = lower_source(source, "test.b+");
+    match crate::run_program(&mir) {
+        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
+        Err(error) => panic!("vm failed: {error}"),
+    }
+}
+
+fn normalize(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+#[test]
+fn evaluates_arithmetic_and_calls() {
+    let output = run(
+        "fn add(a: i64, b: i64) -> i64 { return a + b }\nfn main() { print_i64(add(2, 3)) print_i64(7 / 2) print_i64(7 % 2) }",
+    );
+    assert_eq!(output, "5\n3\n1\n");
+}
+
+#[test]
+fn evaluates_loops_and_branches() {
+    let output = run(
+        "fn main() {\n var total: i64 = 0\n for i in 0..5 { if i == 3 { continue } total += i }\n var j: i64 = 0\n while j < 3 { total += j j += 1 }\n print_i64(total)\n}",
+    );
+    assert_eq!(output, "10\n");
+}
+
+#[test]
+fn evaluates_structs_arrays_and_casts() {
+    let output = run(
+        "struct Point { x: i64 y: i64 }\nfn make(x: i64) -> Point { var p = Point { y: 2, x: x } p.x = 5 return p }\nfn main() {\n let p = make(1)\n let arr = [1, 2, 3]\n let mut total = arr[1] + 1\n total += p.y\n print_i64(total)\n print_i64(arr[0])\n}",
+    );
+    assert_eq!(output, "5\n1\n");
+}
+
+#[test]
+fn evaluates_enums_and_match() {
+    let output = run(
+        "enum Color { Red, Green, Blue }\nfn score(c: Color) -> i64 { match c { Color.Red => { return 10 } Color.Green => { return 20 } Color.Blue => { return 30 } } }\nfn main() { print_i64(score(Color.Red)) print_i64(score(Color.Blue)) }",
+    );
+    assert_eq!(output, "10\n30\n");
+}
+
+#[test]
+fn evaluates_plan_state_machine() {
+    let source = "state Locked {\n on open -> Opened\n entry { print(\"locked\") }\n exit { print(\"unlock\") }\n}\nstate Opened {\n on close -> Locked\n entry { print(\"opened\") }\n exit { print(\"closing\") }\n}\nfire open\nfire close\n";
+    assert_eq!(run(source), "locked\nunlock\nopened\nclosing\nlocked\n");
+}
+
+#[test]
+fn evaluates_always_transitions_and_guards() {
+    let source = "state Boot {\n var attempts = 0\n entry { print(\"boot\") }\n always [attempts < 2] -> Retry { attempts += 1 print(\"retry\") print_i64(attempts) }\n on go -> Ready\n}\nstate Retry {\n entry { print(\"retry state\") }\n always -> Boot\n}\nstate Ready {\n entry { print(\"ready\") }\n always -> Stable\n}\nstate Stable {\n entry { print(\"stable\") }\n}\nfire go\n";
+    let expected =
+        "boot\nretry\n1\nretry state\nboot\nretry\n2\nretry state\nboot\nready\nstable\n";
+    assert_eq!(run(source), expected);
+}
+
+#[test]
+fn evaluates_every_example() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let Ok(entries) = std::fs::read_dir(&root) else {
+        return;
+    };
+    let mut pending: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+    pending.sort();
+    let mut checked = 0_usize;
+    let mut failures = Vec::new();
+    while let Some(path) = pending.pop() {
+        if path.is_dir() {
+            if let Ok(children) = std::fs::read_dir(&path) {
+                pending.extend(children.flatten().map(|entry| entry.path()));
+            }
+            continue;
+        }
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
+            continue;
+        };
+        if stem == "stdin_events" || stem == "blur" {
+            continue;
+        }
+        let expected_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/e2e/expected")
+            .join(format!("{stem}.txt"));
+        let Ok(expected) = std::fs::read_to_string(&expected_path) else {
+            continue;
+        };
+        let Ok(source) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        checked += 1;
+        let file = path.to_string_lossy();
+        let mir = lower_source(&source, &file);
+        match crate::run_program(&mir) {
+            Ok(output) => {
+                let actual = normalize(&String::from_utf8_lossy(&output.stdout));
+                let expected = normalize(&expected);
+                if actual.trim() != expected.trim() {
+                    failures.push(format!(
+                        "{}:\n--- expected ---\n{expected}--- actual ---\n{actual}",
+                        path.display()
+                    ));
+                }
+            }
+            Err(error) => failures.push(format!("{}: {error}", path.display())),
+        }
+    }
+    assert!(checked > 0, "no example files found");
+    assert!(failures.is_empty(), "vm failures: {failures:#?}");
+}
