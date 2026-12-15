@@ -1,4 +1,5 @@
 .toolchain/
+target/
 .gitlab/token
 zig-out/
 dist/
