@@ -7,6 +7,16 @@ name = "bpc-diagnostics"
 version = "1.0.0-dev"
 
 [[package]]
+name = "bpc-hir"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-diagnostics",
+ "bpc-parser",
+ "bpc-resolver",
+ "bpc-typecheck",
+]
+
+[[package]]
 name = "bpc-lexer"
 version = "1.0.0-dev"
 dependencies = [
