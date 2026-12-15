@@ -32,3 +32,12 @@ dependencies = [
 [[package]]
 name = "bpc-source"
 version = "1.0.0-dev"
+
+[[package]]
+name = "bpc-typecheck"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-diagnostics",
+ "bpc-parser",
+ "bpc-resolver",
+]
