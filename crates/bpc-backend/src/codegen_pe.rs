@@ -1,6 +1,7 @@
 use crate::abi;
 use crate::emit::Emitter;
 use crate::error::BackendError;
+use crate::event;
 use crate::imports::{self, Imports};
 use crate::layout::Layout;
 use crate::pe::{self, Import};
@@ -30,6 +31,15 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
         win_runtime::emit(&mut asm, *kind, helper, &mut layout);
     }
     win_runtime::emit_helper(&mut asm, &imports, helper);
+    win_runtime::emit_read_byte(&mut asm, &imports, layout.read_byte());
+    event::emit(
+        &mut asm,
+        layout.read_event(),
+        layout.read_line(),
+        layout.read_byte(),
+        layout.line_buffer(),
+        Reg::Rcx,
+    );
     layout.bind_data(&mut asm, program);
     let padding = 0_usize.wrapping_sub(asm.len()) & 7;
     asm.data(&vec![0; padding]);
@@ -94,6 +104,21 @@ fn patch(code: &mut Code) -> Result<(), BackendError> {
             .bytes
             .get_mut(position..end)
             .ok_or_else(|| BackendError::new("fixup out of range"))?;
+        slot.copy_from_slice(&value.to_le_bytes());
+    }
+    let pointers = std::mem::take(&mut code.abs64);
+    for (position, label) in pointers {
+        let offset = label_offset(code, label)?;
+        let value = pe::BASE
+            .checked_add(u64::from(rva(offset)?))
+            .ok_or_else(|| BackendError::new("pointer overflow"))?;
+        let end = position
+            .checked_add(8)
+            .ok_or_else(|| BackendError::new("pointer overflow"))?;
+        let slot = code
+            .bytes
+            .get_mut(position..end)
+            .ok_or_else(|| BackendError::new("pointer out of range"))?;
         slot.copy_from_slice(&value.to_le_bytes());
     }
     Ok(())
