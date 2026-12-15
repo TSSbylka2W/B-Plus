@@ -74,7 +74,7 @@ impl<'source> Lexer<'source> {
     fn scan_comment(&mut self, first: u8, start: u32) -> Option<Token> {
         let second = self.cursor.peek_ahead(1);
         let (kind, skip) = match (first, second) {
-            (b'/', Some(b'/')) => (TokenKind::LineComment, false),
+            (b'/', Some(b'/')) | (b'-', Some(b'-')) => (TokenKind::LineComment, false),
             (b'/', Some(b'*')) => (TokenKind::BlockComment, false),
             (b'@', Some(b'/')) => (TokenKind::DocCommentSingle, true),
             (b'@', Some(b'*')) => (TokenKind::DocCommentMulti, true),

@@ -1,0 +1,33 @@
+pub mod expr;
+pub mod item;
+pub mod op;
+pub mod pattern;
+pub mod stmt;
+pub mod ty;
+
+pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm};
+pub use item::{
+    EntryItem, EnumItem, FieldDef, FireItem, FunctionItem, Item, ItemKind, Param, PipelineItem,
+    PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
+};
+pub use op::{AssignOp, BinaryOp, UnaryOp};
+pub use pattern::Pattern;
+pub use stmt::{Block, ForCStmt, ForRangeStmt, LetStmt, Stmt, StmtKind};
+pub use ty::TypeExpr;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Program {
+    items: Vec<Item>,
+}
+
+impl Program {
+    #[must_use]
+    pub const fn new(items: Vec<Item>) -> Self {
+        Self { items }
+    }
+
+    #[must_use]
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+}
