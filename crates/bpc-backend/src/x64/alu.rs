@@ -154,6 +154,13 @@ impl Assembler {
         self.byte(0xFF);
         self.modrm(3, 2, reg.code());
     }
+
+    pub fn call_import(&mut self, label: usize) {
+        self.byte(0xFF);
+        self.byte(0x15);
+        self.rel32.push((self.bytes.len(), label));
+        self.imm32(0);
+    }
 }
 
 fn low(reg: Reg) -> u8 {

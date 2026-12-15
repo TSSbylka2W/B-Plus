@@ -1,15 +1,15 @@
+use crate::abi::Abi;
 use crate::error::BackendError;
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirTerminator};
-
-pub const PARAM_REGS: [Reg; 6] = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx, Reg::R8, Reg::R9];
 
 pub struct Emitter<'a> {
     pub(super) asm: &'a mut Assembler,
     pub(super) layout: &'a mut Layout,
     function: &'a MirFunction,
     pub(super) slots: Vec<i32>,
+    pub(super) abi: Abi,
     frame: i32,
 }
 
@@ -18,6 +18,7 @@ impl<'a> Emitter<'a> {
         asm: &'a mut Assembler,
         layout: &'a mut Layout,
         function: &'a MirFunction,
+        abi: Abi,
     ) -> Result<Self, BackendError> {
         let mut cursor = function
             .vregs
@@ -39,6 +40,7 @@ impl<'a> Emitter<'a> {
             layout,
             function,
             slots,
+            abi,
             frame,
         })
     }
@@ -74,12 +76,12 @@ impl<'a> Emitter<'a> {
         }
         let params = self.function.params.clone();
         for (index, param) in params.iter().enumerate() {
-            if let Some(register) = PARAM_REGS.get(index) {
+            if let Some(register) = self.abi.param_regs.get(index) {
                 self.store_from(*param, *register)?;
             }
         }
         if let Some(sret) = self.function.sret
-            && let Some(register) = PARAM_REGS.get(params.len())
+            && let Some(register) = self.abi.param_regs.get(params.len())
         {
             self.store_from(sret, *register)?;
         }

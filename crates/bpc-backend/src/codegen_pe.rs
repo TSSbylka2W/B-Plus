@@ -1,0 +1,114 @@
+use crate::abi;
+use crate::emit::Emitter;
+use crate::error::BackendError;
+use crate::imports::{self, Imports};
+use crate::layout::Layout;
+use crate::pe::{self, Import};
+use crate::win_runtime;
+use crate::x64::{AluOp, Assembler, Code, Reg};
+use bpc_mir::MirProgram;
+
+pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
+    let mut asm = Assembler::new();
+    let mut layout = Layout::new(program, &mut asm);
+    let imports = Imports::new(&mut asm);
+    let helper = asm.label();
+    emit_start(&mut asm, &layout, program, &imports)?;
+    for function in &program.functions {
+        let label = layout
+            .code_label(function.id)
+            .ok_or_else(|| BackendError::new("missing function label"))?;
+        asm.bind(label);
+        let mut emitter = Emitter::new(&mut asm, &mut layout, function, abi::WIN64)?;
+        emitter.emit()?;
+    }
+    for (id, kind) in &program.builtins {
+        let label = layout
+            .builtin_label(*id)
+            .ok_or_else(|| BackendError::new("missing builtin label"))?;
+        asm.bind(label);
+        win_runtime::emit(&mut asm, *kind, helper, &mut layout);
+    }
+    win_runtime::emit_helper(&mut asm, &imports, helper);
+    layout.bind_data(&mut asm, program);
+    let padding = 0_usize.wrapping_sub(asm.len()) & 7;
+    asm.data(&vec![0; padding]);
+    imports.emit(&mut asm);
+    let start = layout.start();
+    let mut code = asm.finish();
+    patch(&mut code)?;
+    let entry = label_offset(&code, start)?;
+    let descriptor = label_offset(&code, imports.descriptor)?;
+    let iat = label_offset(&code, imports.get_std_handle)?;
+    let import = Import {
+        rva: rva(descriptor)?,
+        size: imports::DESCRIPTOR_SIZE,
+    };
+    let table = Import {
+        rva: rva(iat)?,
+        size: imports::IAT_SIZE,
+    };
+    pe::image(&code.bytes, entry, import, table)
+        .ok_or_else(|| BackendError::new("image layout overflow"))
+}
+
+fn emit_start(
+    asm: &mut Assembler,
+    layout: &Layout,
+    program: &MirProgram,
+    imports: &Imports,
+) -> Result<(), BackendError> {
+    let entry = program
+        .functions
+        .iter()
+        .find(|function| function.name == "__bpc_main")
+        .or_else(|| {
+            program
+                .functions
+                .iter()
+                .find(|function| function.name == "main")
+        })
+        .ok_or_else(|| BackendError::new("program has no entry function"))?;
+    let label = layout
+        .code_label(entry.id)
+        .ok_or_else(|| BackendError::new("missing entry function label"))?;
+    asm.bind(layout.start());
+    asm.alu_imm32(AluOp::And, Reg::Rsp, -16);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.call_label(label);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.call_import(imports.exit_process);
+    Ok(())
+}
+
+fn patch(code: &mut Code) -> Result<(), BackendError> {
+    let fixups = std::mem::take(&mut code.abs32);
+    for (position, label) in fixups {
+        let offset = label_offset(code, label)?;
+        let value = rva(offset)?;
+        let end = position
+            .checked_add(4)
+            .ok_or_else(|| BackendError::new("fixup overflow"))?;
+        let slot = code
+            .bytes
+            .get_mut(position..end)
+            .ok_or_else(|| BackendError::new("fixup out of range"))?;
+        slot.copy_from_slice(&value.to_le_bytes());
+    }
+    Ok(())
+}
+
+fn label_offset(code: &Code, label: usize) -> Result<usize, BackendError> {
+    code.labels
+        .get(label)
+        .copied()
+        .ok_or_else(|| BackendError::new("unknown label"))
+}
+
+fn rva(offset: usize) -> Result<u32, BackendError> {
+    let offset = u32::try_from(offset).map_err(|_| BackendError::new("image offset overflow"))?;
+    pe::SECTION_RVA
+        .checked_add(offset)
+        .ok_or_else(|| BackendError::new("section address overflow"))
+}

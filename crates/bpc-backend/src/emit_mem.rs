@@ -1,4 +1,4 @@
-use crate::emit::{Emitter, PARAM_REGS};
+use crate::emit::Emitter;
 use crate::error::BackendError;
 use crate::x64::{AluOp, Mem, Reg};
 use bpc_mir::{MirSlotId, MirVReg};
@@ -33,7 +33,7 @@ impl Emitter<'_> {
             .layout
             .code_label(function)
             .ok_or_else(|| BackendError::new("unknown function reference"))?;
-        self.asm.mov_imm_label(Reg::Rax, label);
+        self.asm.lea_rip(Reg::Rax, label);
         self.store(dest)
     }
 
@@ -46,7 +46,7 @@ impl Emitter<'_> {
             .layout
             .global_label(global)
             .ok_or_else(|| BackendError::new("unknown global"))?;
-        self.asm.mov_imm_label(Reg::Rax, label);
+        self.asm.lea_rip(Reg::Rax, label);
         self.store(dest)
     }
 
@@ -72,25 +72,35 @@ impl Emitter<'_> {
         sret: Option<MirVReg>,
     ) -> Result<(), BackendError> {
         let extra = usize::from(sret.is_some());
-        if args.len().saturating_add(extra) > PARAM_REGS.len() {
+        if args.len().saturating_add(extra) > self.abi.param_regs.len() {
             return Err(BackendError::new(
-                "native backend supports at most six call arguments",
+                "native backend supports too many call arguments",
             ));
         }
+        if self.abi.shadow {
+            self.asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+        }
         for (index, arg) in args.iter().enumerate() {
-            let register = PARAM_REGS
+            let register = self
+                .abi
+                .param_regs
                 .get(index)
                 .ok_or_else(|| BackendError::new("too many call arguments"))?;
             self.load_into(*arg, *register)?;
         }
         if let Some(sret) = sret {
-            let register = PARAM_REGS
+            let register = self
+                .abi
+                .param_regs
                 .get(args.len())
                 .ok_or_else(|| BackendError::new("too many call arguments"))?;
             self.load_into(sret, *register)?;
         }
         self.load_into(callee, Reg::R11)?;
         self.asm.call_reg(Reg::R11);
+        if self.abi.shadow {
+            self.asm.alu_imm32(AluOp::Add, Reg::Rsp, 32);
+        }
         if let Some(dest) = dest {
             self.store(dest)?;
         }
