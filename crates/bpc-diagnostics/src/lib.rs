@@ -18,3 +18,6 @@ pub use render::{render_human, render_json_lines};
 pub use severity::Severity;
 pub use span::{ByteSpan, SourceSpan, SpanError};
 pub use stage::Stage;
+
+#[cfg(test)]
+mod diagnostic_tests;
