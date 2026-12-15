@@ -1,0 +1,137 @@
+use crate::imports::Imports;
+use crate::layout::Layout;
+use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+use bpc_hir::BuiltinFunction;
+
+const EXIT_FRAME: i32 = 64;
+const NUMBER_FRAME: i32 = 128;
+const HELPER_FRAME: i32 = 96;
+
+pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, helper: usize, layout: &mut Layout) {
+    match kind {
+        BuiltinFunction::Print => print(asm, helper, layout),
+        BuiltinFunction::PrintI64 => print_i64(asm, helper, layout),
+    }
+}
+
+pub fn emit_helper(asm: &mut Assembler, imports: &Imports, helper: usize) {
+    asm.bind(helper);
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, HELPER_FRAME);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rcx);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rdx);
+    asm.mov_imm64(Reg::Rcx, u64::MAX - 10);
+    asm.call_import(imports.get_std_handle);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    asm.mov_reg(Reg::Rcx, Reg::Rax);
+    asm.mov_reg_mem(Reg::Rdx, Mem::new(Reg::Rbp, -8));
+    asm.mov_reg_mem(Reg::R8, Mem::new(Reg::Rbp, -16));
+    asm.lea(Reg::R9, Mem::new(Reg::Rbp, -32));
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.mov_mem_reg(Mem::new(Reg::Rsp, 32), Reg::Rax);
+    asm.call_import(imports.write_file);
+    asm.leave();
+    asm.ret();
+}
+
+fn print(asm: &mut Assembler, helper: usize, layout: &mut Layout) {
+    let newline = layout.string_label(asm, b"\n");
+    let scan = asm.label();
+    let found = asm.label();
+    let append = asm.label();
+    let done = asm.label();
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, EXIT_FRAME);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rcx);
+    asm.mov_reg(Reg::Rax, Reg::Rcx);
+    asm.bind(scan);
+    asm.movzx8_mem(Reg::R10, Mem::new(Reg::Rax, 0));
+    asm.test(Reg::R10, Reg::R10);
+    asm.jump_if(Cond::Equal, found);
+    asm.inc(Reg::Rax);
+    asm.jump(scan);
+    asm.bind(found);
+    asm.mov_reg(Reg::Rdx, Reg::Rax);
+    asm.mov_reg_mem(Reg::R11, Mem::new(Reg::Rbp, -8));
+    asm.alu_reg(AluOp::Subtract, Reg::Rdx, Reg::R11);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rdx);
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, -8));
+    asm.call_label(helper);
+    asm.mov_reg_mem(Reg::Rdx, Mem::new(Reg::Rbp, -16));
+    asm.test(Reg::Rdx, Reg::Rdx);
+    asm.jump_if(Cond::Equal, append);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -8));
+    asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rdx);
+    asm.movzx8_mem(Reg::R10, Mem::new(Reg::Rax, -1));
+    asm.alu_imm32(AluOp::Compare, Reg::R10, i32::from(b'\n'));
+    asm.jump_if(Cond::Equal, done);
+    asm.bind(append);
+    asm.lea_rip(Reg::Rcx, newline);
+    asm.mov_imm64(Reg::Rdx, 1);
+    asm.call_label(helper);
+    asm.bind(done);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.leave();
+    asm.ret();
+}
+
+fn print_i64(asm: &mut Assembler, helper: usize, layout: &mut Layout) {
+    let newline = layout.string_label(asm, b"\n");
+    let positive = asm.label();
+    let digits = asm.label();
+    let digits_done = asm.label();
+    let write_out = asm.label();
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, NUMBER_FRAME);
+    asm.mov_reg(Reg::R8, Reg::Rcx);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rax);
+    asm.test(Reg::R8, Reg::R8);
+    asm.jump_if(Cond::NotSign, positive);
+    asm.neg(Reg::R8);
+    asm.mov_imm64(Reg::Rax, 1);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rax);
+    asm.bind(positive);
+    asm.lea(Reg::R10, Mem::new(Reg::Rbp, -48));
+    asm.mov_imm64(Reg::R11, 0);
+    asm.test(Reg::R8, Reg::R8);
+    asm.jump_if(Cond::NotEqual, digits);
+    asm.mov_imm64(Reg::Rax, u64::from(b'0'));
+    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rax);
+    asm.dec(Reg::R10);
+    asm.inc(Reg::R11);
+    asm.jump(digits_done);
+    asm.bind(digits);
+    asm.mov_reg(Reg::Rax, Reg::R8);
+    asm.cqo();
+    asm.mov_imm64(Reg::Rcx, 10);
+    asm.idiv(Reg::Rcx);
+    asm.alu_imm32(AluOp::Add, Reg::Rdx, i32::from(b'0'));
+    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rdx);
+    asm.dec(Reg::R10);
+    asm.inc(Reg::R11);
+    asm.mov_reg(Reg::R8, Reg::Rax);
+    asm.test(Reg::R8, Reg::R8);
+    asm.jump_if(Cond::NotEqual, digits);
+    asm.bind(digits_done);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -16));
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, write_out);
+    asm.mov_imm64(Reg::Rax, u64::from(b'-'));
+    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rax);
+    asm.dec(Reg::R10);
+    asm.inc(Reg::R11);
+    asm.bind(write_out);
+    asm.lea(Reg::Rcx, Mem::new(Reg::R10, 1));
+    asm.mov_reg(Reg::Rdx, Reg::R11);
+    asm.call_label(helper);
+    asm.lea_rip(Reg::Rcx, newline);
+    asm.mov_imm64(Reg::Rdx, 1);
+    asm.call_label(helper);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.leave();
+    asm.ret();
+}

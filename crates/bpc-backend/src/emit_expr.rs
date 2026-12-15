@@ -28,7 +28,7 @@ impl Emitter<'_> {
             | MirConst::ByteString(text) => {
                 let decoded = text::decode(text);
                 let label = self.layout.string_label(self.asm, decoded.as_bytes());
-                self.asm.mov_imm_label(Reg::Rax, label);
+                self.asm.lea_rip(Reg::Rax, label);
             }
         }
         self.store(dest)
