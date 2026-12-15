@@ -30,7 +30,17 @@ impl Lexer<'_> {
             b',' => TokenKind::Comma,
             b'.' => self.dot_kind(),
             b':' => self.two_char(next, b':', TokenKind::ColonColon, TokenKind::Colon),
-            b'=' => self.two_char(next, b'=', TokenKind::EqEq, TokenKind::Eq),
+            b'=' => match next {
+                Some(b'=') => {
+                    self.bump();
+                    TokenKind::EqEq
+                }
+                Some(b'>') => {
+                    self.bump();
+                    TokenKind::FatArrow
+                }
+                _ => TokenKind::Eq,
+            },
             b'!' => self.two_char(next, b'=', TokenKind::BangEq, TokenKind::Bang),
             b'<' => self.angle_kind(false),
             b'>' => self.angle_kind(true),

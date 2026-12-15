@@ -1,0 +1,183 @@
+mod expr;
+mod expr_primary;
+mod item;
+mod pattern;
+mod stmt;
+mod ty;
+
+use crate::ast::Program;
+use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+use bpc_lexer::{Lexer, Token, TokenKind};
+
+pub type ParseResult<T> = Result<T, ()>;
+
+pub struct Parser {
+    source: String,
+    file: String,
+    tokens: Vec<Token>,
+    position: usize,
+    errors: Vec<Diagnostic>,
+    allow_struct_literal: bool,
+}
+
+impl Parser {
+    #[must_use]
+    pub fn new(source: String, file: String) -> Self {
+        let tokens: Vec<Token> = Lexer::new(&source, 0)
+            .lex()
+            .into_iter()
+            .filter(|token| !token.kind().is_trivia())
+            .collect();
+        Self {
+            source,
+            file,
+            tokens,
+            position: 0,
+            errors: Vec::new(),
+            allow_struct_literal: true,
+        }
+    }
+
+    pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {
+        let mut items = Vec::new();
+        while !self.at(TokenKind::Eof) {
+            match self.parse_item() {
+                Ok(item) => items.push(item),
+                Err(()) => self.recover_to_item(),
+            }
+        }
+        if self.errors.is_empty() {
+            Ok(Program::new(items))
+        } else {
+            Err(self.errors)
+        }
+    }
+
+    pub(crate) fn peek(&self) -> Token {
+        self.peek_at(0)
+    }
+
+    pub(crate) fn peek_at(&self, offset: usize) -> Token {
+        let index = self.position.saturating_add(offset);
+        self.tokens
+            .get(index)
+            .copied()
+            .or_else(|| self.tokens.last().copied())
+            .unwrap_or_else(|| Token::new(TokenKind::Eof, 0, 0))
+    }
+
+    pub(crate) fn kind(&self) -> TokenKind {
+        self.peek().kind()
+    }
+
+    pub(crate) fn kind_at(&self, offset: usize) -> TokenKind {
+        self.peek_at(offset).kind()
+    }
+
+    pub(crate) fn at(&self, kind: TokenKind) -> bool {
+        self.kind() == kind
+    }
+
+    pub(crate) fn at_any(&self, kinds: &[TokenKind]) -> bool {
+        kinds.contains(&self.kind())
+    }
+
+    pub(crate) fn advance(&mut self) -> Token {
+        let token = self.peek();
+        if self.position < self.tokens.len().saturating_sub(1) {
+            self.position += 1;
+        }
+        token
+    }
+
+    pub(crate) fn eat(&mut self, kind: TokenKind) -> Option<Token> {
+        if self.at(kind) {
+            Some(self.advance())
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn expect(&mut self, kind: TokenKind, help: &str) -> ParseResult<Token> {
+        if self.at(kind) {
+            return Ok(self.advance());
+        }
+        let found = self.kind();
+        let expected = kind.name();
+        let found_name = found.name();
+        let span = self.peek().span();
+        let message = format!("expected {expected}, found {found_name}");
+        self.error(span, message, help);
+        Err(())
+    }
+
+    pub(crate) fn expect_name(&mut self, help: &str) -> ParseResult<(String, ByteSpan)> {
+        if self.at(TokenKind::Identifier) {
+            let token = self.advance();
+            return Ok((self.text(token).to_owned(), token.span()));
+        }
+        let span = self.peek().span();
+        let found = self.kind().name();
+        self.error(span, format!("expected identifier, found {found}"), help);
+        Err(())
+    }
+
+    pub(crate) fn text(&self, token: Token) -> &str {
+        token.text(&self.source)
+    }
+
+    pub(crate) fn previous_end(&self) -> u32 {
+        self.position
+            .checked_sub(1)
+            .and_then(|index| self.tokens.get(index))
+            .map_or(0, |token| token.end())
+    }
+
+    pub(crate) fn span(&self, start: u32) -> ByteSpan {
+        ByteSpan::saturating_new(start, self.previous_end().max(start))
+    }
+
+    pub(crate) fn error(&mut self, span: ByteSpan, message: String, help: &str) {
+        let created = Diagnostic::try_new("E0001", Severity::Error, Stage::Parser, message);
+        if let Ok(diagnostic) = created {
+            self.errors.push(
+                diagnostic
+                    .with_file(self.file.clone())
+                    .with_span(span)
+                    .with_help(help),
+            );
+        }
+    }
+
+    pub(crate) fn error_at(&mut self, token: Token, message: String, help: &str) {
+        self.error(token.span(), message, help);
+    }
+
+    pub(crate) fn with_struct_literal<T>(
+        &mut self,
+        allowed: bool,
+        action: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        let previous = self.allow_struct_literal;
+        self.allow_struct_literal = allowed;
+        let result = action(self);
+        self.allow_struct_literal = previous;
+        result
+    }
+
+    fn recover_to_item(&mut self) {
+        while !self.at(TokenKind::Eof) {
+            if self.at(TokenKind::KwFn)
+                || self.at(TokenKind::KwStruct)
+                || self.at(TokenKind::KwEnum)
+                || self.at(TokenKind::KwState)
+                || self.at(TokenKind::KwEntry)
+                || self.at(TokenKind::KwFire)
+                || self.at(TokenKind::KwPipeline)
+            {
+                return;
+            }
+            self.advance();
+        }
+    }
+}

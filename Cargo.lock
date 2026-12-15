@@ -14,5 +14,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bpc-parser"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-diagnostics",
+ "bpc-lexer",
+]
+
+[[package]]
 name = "bpc-source"
 version = "1.0.0-dev"

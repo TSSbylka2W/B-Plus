@@ -57,7 +57,7 @@ fn lexes_cyrillic_keywords() {
 
 #[test]
 fn lexes_operators_and_ranges() {
-    let source = "a <<= 2; b >>= 1; c == d != e <= f >= g; 1..=9; x...;";
+    let source = "a <<= 2; b >>= 1; c == d != e <= f >= g; 1..=9; x...; match x { _ => 1 }";
     let kinds = kinds(source);
     for expected in [
         TokenKind::ShlEq,
@@ -68,6 +68,7 @@ fn lexes_operators_and_ranges() {
         TokenKind::GreaterEq,
         TokenKind::DotDotEq,
         TokenKind::DotDotDot,
+        TokenKind::FatArrow,
     ] {
         assert!(kinds.contains(&expected), "missing {expected:?}");
     }
@@ -75,7 +76,7 @@ fn lexes_operators_and_ranges() {
 
 #[test]
 fn lexes_literals_and_comments() {
-    let source = "0xFF 0b1010 0o77 1_000 3.14 1e10 2.5f64 \"hi\\n\" 'a' b'x' b\"bytes\" // line\n/* block /* nested */ */ @/ doc\n@* doc */ \"\"\"multi\"\"\"";
+    let source = "0xFF 0b1010 0o77 1_000 3.14 1e10 2.5f64 \"hi\\n\" 'a' b'x' b\"bytes\" // line\n-- dash\n/* block /* nested */ */ @/ doc\n@* doc */ \"\"\"multi\"\"\"";
     let kinds = kinds(source);
     for expected in [
         TokenKind::IntLiteral,
@@ -97,6 +98,13 @@ fn lexes_literals_and_comments() {
             .filter(|kind| **kind == TokenKind::IntLiteral)
             .count(),
         4
+    );
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|kind| **kind == TokenKind::LineComment)
+            .count(),
+        2
     );
     assert!(kinds.contains(&TokenKind::StringLiteral));
     assert!(kinds.contains(&TokenKind::DocCommentMulti));
