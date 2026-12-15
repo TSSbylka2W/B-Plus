@@ -1,0 +1,202 @@
+mod expr;
+
+use crate::error::StrictError;
+use crate::literal::{int_kind, integer_limit, parse_integer};
+use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+use bpc_parser::ast::{
+    EntryItem, FireItem, FunctionItem, ItemKind, PipelineItem, Program, StateItem, StateMember,
+    Stmt, StmtKind, TypeExpr,
+};
+use bpc_resolver::Resolution;
+use bpc_typecheck::CheckedProgram;
+
+pub fn check_strict(
+    program: &Program,
+    resolution: &Resolution,
+    checked: &CheckedProgram,
+    file: &str,
+) -> Result<(), StrictError> {
+    let mut analyzer = Checker::new(program, resolution, checked, file);
+    analyzer.run();
+    analyzer.finish()
+}
+
+pub struct Checker<'a> {
+    pub(crate) program: &'a Program,
+    pub(crate) resolution: &'a Resolution,
+    pub(crate) checked: &'a CheckedProgram,
+    pub(crate) file: String,
+    pub(crate) errors: Vec<Diagnostic>,
+}
+
+impl<'a> Checker<'a> {
+    fn new(
+        program: &'a Program,
+        resolution: &'a Resolution,
+        checked: &'a CheckedProgram,
+        file: &str,
+    ) -> Self {
+        Self {
+            program,
+            resolution,
+            checked,
+            file: file.to_owned(),
+            errors: Vec::new(),
+        }
+    }
+
+    fn finish(self) -> Result<(), StrictError> {
+        if self.errors.is_empty() {
+            Ok(())
+        } else {
+            Err(StrictError::new(self.errors))
+        }
+    }
+
+    fn run(&mut self) {
+        let program = self.program;
+        for item in program.items() {
+            match &item.kind {
+                ItemKind::Function(function) => self.check_function(function),
+                ItemKind::Entry(entry) => self.check_entry(entry),
+                ItemKind::Fire(fire) => self.check_fire(fire),
+                ItemKind::State(state) => self.check_state(state),
+                ItemKind::Pipeline(pipeline) => self.check_pipeline(pipeline),
+                ItemKind::Global(statement) => {
+                    self.check_stmt(statement);
+                }
+                ItemKind::Struct(_) | ItemKind::Enum(_) => {}
+            }
+        }
+    }
+
+    fn check_function(&mut self, function: &FunctionItem) {
+        let diverges = self.check_block(&function.body);
+        if !is_void(&function.return_type) && !diverges {
+            self.error(
+                "E0406",
+                format!(
+                    "function `{}` may finish without returning a value",
+                    function.name
+                ),
+                function.body.span,
+                "return a value on every control-flow path",
+            );
+        }
+    }
+
+    fn check_entry(&mut self, entry: &EntryItem) {
+        self.check_block(&entry.body);
+    }
+
+    fn check_fire(&mut self, fire: &FireItem) {
+        for arg in &fire.args {
+            self.check_expr(arg);
+        }
+    }
+
+    fn check_state(&mut self, state: &StateItem) {
+        for member in &state.members {
+            match member {
+                StateMember::Var(statement) => {
+                    self.check_stmt(statement);
+                }
+                StateMember::Entry(block) | StateMember::Exit(block) => {
+                    self.check_block(block);
+                }
+                StateMember::Transition(transition) => {
+                    if let Some(guard) = &transition.guard {
+                        self.check_expr(guard);
+                    }
+                    if let Some(body) = &transition.body {
+                        self.check_block(body);
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_pipeline(&mut self, pipeline: &PipelineItem) {
+        for resource in &pipeline.resources {
+            for statement in &resource.statements {
+                self.check_stmt(statement);
+            }
+        }
+        for pass in &pipeline.passes {
+            for statement in &pass.statements {
+                self.check_stmt(statement);
+            }
+        }
+    }
+
+    pub(crate) fn check_stmt(&mut self, statement: &Stmt) -> bool {
+        match &statement.kind {
+            StmtKind::Let(let_stmt) => {
+                if let Some(init) = &let_stmt.init {
+                    self.check_expr(init);
+                }
+                false
+            }
+            StmtKind::Expr(expr) => self.check_expr(expr),
+            StmtKind::ForRange(for_range) => {
+                self.check_expr(&for_range.start);
+                self.check_expr(&for_range.end);
+                self.check_block(&for_range.body);
+                false
+            }
+            StmtKind::ForC(for_c) => {
+                self.check_stmt(&for_c.init);
+                self.check_expr(&for_c.condition);
+                self.check_stmt(&for_c.step);
+                self.check_block(&for_c.body);
+                false
+            }
+            StmtKind::While { condition, body } => {
+                self.check_expr(condition);
+                self.check_block(body);
+                false
+            }
+            StmtKind::Loop(body) => {
+                self.check_block(body);
+                false
+            }
+        }
+    }
+
+    pub(crate) fn check_int_literal(&mut self, span: ByteSpan, text: &str, negative: bool) {
+        let Some(ty) = self.checked.ty_of(span).cloned() else {
+            return;
+        };
+        let Some(kind) = int_kind(&ty) else {
+            return;
+        };
+        let Some(value) = parse_integer(text) else {
+            return;
+        };
+        if value > integer_limit(kind, negative) {
+            let kind_name = kind.name();
+            self.error(
+                "E0404",
+                format!("integer literal `{text}` does not fit in `{kind_name}`"),
+                span,
+                "use a wider integer type or a smaller literal",
+            );
+        }
+    }
+
+    pub(crate) fn error(&mut self, code: &str, message: String, span: ByteSpan, help: &str) {
+        let created = Diagnostic::try_new(code, Severity::Error, Stage::Frontend, message);
+        if let Ok(diagnostic) = created {
+            self.errors.push(
+                diagnostic
+                    .with_file(self.file.clone())
+                    .with_span(span)
+                    .with_help(help),
+            );
+        }
+    }
+}
+
+fn is_void(ty: &TypeExpr) -> bool {
+    matches!(ty, TypeExpr::Named(name) if name == "void")
+}
