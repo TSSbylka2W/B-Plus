@@ -1,0 +1,121 @@
+use crate::emit::{Emitter, PARAM_REGS};
+use crate::error::BackendError;
+use crate::x64::{AluOp, Mem, Reg};
+use bpc_mir::{MirSlotId, MirVReg};
+
+impl Emitter<'_> {
+    pub(super) fn load_into(&mut self, reg: MirVReg, dest: Reg) -> Result<(), BackendError> {
+        let mem = vreg_mem(reg)?;
+        self.asm.mov_reg_mem(dest, mem);
+        Ok(())
+    }
+
+    pub(super) fn load(&mut self, reg: MirVReg) -> Result<(), BackendError> {
+        self.load_into(reg, Reg::Rax)
+    }
+
+    pub(super) fn store(&mut self, reg: MirVReg) -> Result<(), BackendError> {
+        self.store_from(reg, Reg::Rax)
+    }
+
+    pub(super) fn store_from(&mut self, reg: MirVReg, source: Reg) -> Result<(), BackendError> {
+        let mem = vreg_mem(reg)?;
+        self.asm.mov_mem_reg(mem, source);
+        Ok(())
+    }
+
+    pub(super) fn emit_func_addr(
+        &mut self,
+        dest: MirVReg,
+        function: bpc_hir::FunctionId,
+    ) -> Result<(), BackendError> {
+        let label = self
+            .layout
+            .code_label(function)
+            .ok_or_else(|| BackendError::new("unknown function reference"))?;
+        self.asm.mov_imm_label(Reg::Rax, label);
+        self.store(dest)
+    }
+
+    pub(super) fn emit_global_addr(
+        &mut self,
+        dest: MirVReg,
+        global: bpc_hir::GlobalId,
+    ) -> Result<(), BackendError> {
+        let label = self
+            .layout
+            .global_label(global)
+            .ok_or_else(|| BackendError::new("unknown global"))?;
+        self.asm.mov_imm_label(Reg::Rax, label);
+        self.store(dest)
+    }
+
+    pub(super) fn emit_slot_addr(
+        &mut self,
+        dest: MirVReg,
+        slot: MirSlotId,
+    ) -> Result<(), BackendError> {
+        let disp = self
+            .slots
+            .get(slot.index())
+            .copied()
+            .ok_or_else(|| BackendError::new("unknown MIR slot"))?;
+        self.asm.lea(Reg::Rax, Mem::new(Reg::Rbp, disp));
+        self.store(dest)
+    }
+
+    pub(super) fn emit_call(
+        &mut self,
+        dest: Option<MirVReg>,
+        callee: MirVReg,
+        args: &[MirVReg],
+        sret: Option<MirVReg>,
+    ) -> Result<(), BackendError> {
+        let extra = usize::from(sret.is_some());
+        if args.len().saturating_add(extra) > PARAM_REGS.len() {
+            return Err(BackendError::new(
+                "native backend supports at most six call arguments",
+            ));
+        }
+        for (index, arg) in args.iter().enumerate() {
+            let register = PARAM_REGS
+                .get(index)
+                .ok_or_else(|| BackendError::new("too many call arguments"))?;
+            self.load_into(*arg, *register)?;
+        }
+        if let Some(sret) = sret {
+            let register = PARAM_REGS
+                .get(args.len())
+                .ok_or_else(|| BackendError::new("too many call arguments"))?;
+            self.load_into(sret, *register)?;
+        }
+        self.load_into(callee, Reg::R11)?;
+        self.asm.call_reg(Reg::R11);
+        if let Some(dest) = dest {
+            self.store(dest)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn add_constant(&mut self, bytes: i64) {
+        if let Ok(value) = i32::try_from(bytes) {
+            self.asm.alu_imm32(AluOp::Add, Reg::Rax, value);
+        } else {
+            self.asm.mov_imm64(Reg::Rcx, bytes.cast_unsigned());
+            self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx);
+        }
+    }
+}
+
+fn vreg_mem(reg: MirVReg) -> Result<Mem, BackendError> {
+    let offset = reg
+        .index()
+        .checked_add(1)
+        .and_then(|value| value.checked_mul(8))
+        .ok_or_else(|| BackendError::new("vreg frame offset overflow"))?;
+    i32::try_from(offset)
+        .ok()
+        .and_then(i32::checked_neg)
+        .map(|disp| Mem::new(Reg::Rbp, disp))
+        .ok_or_else(|| BackendError::new("frame offset overflow"))
+}
