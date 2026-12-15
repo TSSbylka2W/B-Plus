@@ -117,10 +117,14 @@ impl Checker<'_> {
         );
     }
 
-    pub(crate) fn infer_unary(&mut self, op: UnaryOp, operand: &Expr) -> Ty {
+    pub(crate) fn infer_unary(&mut self, op: UnaryOp, operand: &Expr, expected: Option<&Ty>) -> Ty {
         match op {
             UnaryOp::Negate => {
-                let ty = self.check_expr(operand, None);
+                let numeric_expected = match expected {
+                    Some(ty) if ty.is_numeric() => Some(ty),
+                    _ => None,
+                };
+                let ty = self.check_expr(operand, numeric_expected);
                 if !ty.is_numeric() && !matches!(ty, Ty::Any) {
                     let name = self.ty_name(&ty);
                     self.error(
