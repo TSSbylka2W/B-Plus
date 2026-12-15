@@ -1,6 +1,7 @@
 use crate::elf;
 use crate::emit::Emitter;
 use crate::error::BackendError;
+use crate::event;
 use crate::layout::Layout;
 use crate::runtime;
 use crate::x64::{Assembler, Code, Reg};
@@ -25,6 +26,15 @@ pub fn compile_elf(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
         asm.bind(label);
         runtime::emit(&mut asm, *kind, &mut layout);
     }
+    runtime::emit_read_byte(&mut asm, layout.read_byte());
+    event::emit(
+        &mut asm,
+        layout.read_event(),
+        layout.read_line(),
+        layout.read_byte(),
+        layout.line_buffer(),
+        Reg::Rdi,
+    );
     layout.bind_data(&mut asm, program);
     let start = layout.start();
     let mut code = asm.finish();

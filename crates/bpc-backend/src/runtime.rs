@@ -113,3 +113,24 @@ fn print_i64(asm: &mut Assembler, layout: &mut Layout) {
     asm.leave();
     asm.ret();
 }
+
+pub fn emit_read_byte(asm: &mut Assembler, label: usize) {
+    let zero = asm.label();
+    let ok = asm.label();
+    asm.bind(label);
+    asm.mov_reg(Reg::Rsi, Reg::Rdi);
+    asm.mov_imm64(Reg::Rdi, 0);
+    asm.mov_imm64(Reg::Rdx, 1);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.syscall();
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, zero);
+    asm.jump_if(Cond::NotSign, ok);
+    asm.jump(zero);
+    asm.bind(ok);
+    asm.mov_imm64(Reg::Rax, 1);
+    asm.ret();
+    asm.bind(zero);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.ret();
+}

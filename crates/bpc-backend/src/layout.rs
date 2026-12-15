@@ -1,3 +1,4 @@
+use crate::event::LINE_SIZE;
 use crate::x64::Assembler;
 use bpc_hir::{FunctionId, GlobalId};
 use bpc_mir::MirProgram;
@@ -7,7 +8,12 @@ pub struct Layout {
     builtins: Vec<Option<usize>>,
     globals: Vec<usize>,
     strings: Vec<(Vec<u8>, usize)>,
+    events: Vec<(Vec<usize>, usize)>,
     start: usize,
+    read_event: usize,
+    read_line: usize,
+    read_byte: usize,
+    line: usize,
 }
 
 impl Layout {
@@ -38,12 +44,33 @@ impl Layout {
             builtins,
             globals,
             strings: Vec::new(),
+            events: Vec::new(),
             start,
+            read_event: asm.label(),
+            read_line: asm.label(),
+            read_byte: asm.label(),
+            line: asm.label(),
         }
     }
 
     pub fn start(&self) -> usize {
         self.start
+    }
+
+    pub fn read_event(&self) -> usize {
+        self.read_event
+    }
+
+    pub fn read_line(&self) -> usize {
+        self.read_line
+    }
+
+    pub fn read_byte(&self) -> usize {
+        self.read_byte
+    }
+
+    pub fn line_buffer(&self) -> usize {
+        self.line
     }
 
     pub fn code_label(&self, id: FunctionId) -> Option<usize> {
@@ -60,6 +87,20 @@ impl Layout {
 
     pub fn global_label(&self, id: GlobalId) -> Option<usize> {
         self.globals.get(id.index()).copied()
+    }
+
+    pub fn event_table(&mut self, asm: &mut Assembler, events: &[String]) -> (usize, u64) {
+        let labels: Vec<usize> = events
+            .iter()
+            .map(|text| self.string_label(asm, text.as_bytes()))
+            .collect();
+        let count = u64::try_from(labels.len()).unwrap_or(0);
+        if let Some((_, label)) = self.events.iter().find(|(known, _)| *known == labels) {
+            return (*label, count);
+        }
+        let label = asm.label();
+        self.events.push((labels, label));
+        (label, count)
     }
 
     pub fn string_label(&mut self, asm: &mut Assembler, bytes: &[u8]) -> usize {
@@ -82,5 +123,13 @@ impl Layout {
             let words = usize::try_from(global.words).unwrap_or(0);
             asm.data(&vec![0; words.saturating_mul(8)]);
         }
+        for (labels, label) in &self.events {
+            asm.bind(*label);
+            for target in labels {
+                asm.pointer64(*target);
+            }
+        }
+        asm.bind(self.line);
+        asm.data(&[0; LINE_SIZE]);
     }
 }

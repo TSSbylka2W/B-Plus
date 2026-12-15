@@ -159,6 +159,12 @@ impl Assembler {
         self.abs32.push((position, label));
     }
 
+    pub fn pointer64(&mut self, label: usize) {
+        let position = self.bytes.len();
+        self.bytes.extend_from_slice(&0_u64.to_le_bytes());
+        self.abs64.push((position, label));
+    }
+
     pub fn finish(mut self) -> Code {
         for (position, label) in std::mem::take(&mut self.rel32) {
             let target = self.labels.get(label).copied().flatten().unwrap_or(0);
