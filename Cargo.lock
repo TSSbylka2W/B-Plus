@@ -29,6 +29,7 @@ dependencies = [
 name = "bpc-cli"
 version = "1.0.0-dev"
 dependencies = [
+ "bpc-backend",
  "bpc-bir",
  "bpc-diagnostics",
  "bpc-hir",
@@ -36,7 +37,6 @@ dependencies = [
  "bpc-parser",
  "bpc-resolver",
  "bpc-typecheck",
- "bpc-vm",
 ]
 
 [[package]]

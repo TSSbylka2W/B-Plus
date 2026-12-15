@@ -1,50 +1,51 @@
-use crate::args::{self, Command};
+use crate::args::{self, Command, Target};
 use crate::error::CliError;
+use crate::native;
 use crate::pipeline;
-use std::io::{Read, Write};
+use std::io::Write;
 
 pub const HELP: &str = "bpc - the B+ compiler
 
 Usage:
-  bpc run <file>      compile and run a B+ program
+  bpc run <file> [--target windows|linux] [-o <output>]
+                      build a B+ program and run it when the target matches
   bpc check <file>    parse, check and lower a B+ program
   bpc --version       print the compiler version
   bpc --help          print this help
 ";
 
-pub fn dispatch<I>(args: I) -> Result<(), CliError>
+pub fn dispatch<I>(args: I) -> Result<u8, CliError>
 where
     I: IntoIterator<Item = String>,
 {
     match args::parse(args).map_err(CliError::usage)? {
-        Command::Help => write_stdout(HELP.as_bytes()),
+        Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
-            write_stdout(concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").as_bytes())
+            write_stdout(concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()).map(|()| 0)
         }
         Command::Check(path) => {
             let _program = pipeline::lower_file(&path)?;
-            write_stdout(b"ok\n")
+            write_stdout(b"ok\n").map(|()| 0)
         }
-        Command::Run(path) => {
+        Command::Run {
+            path,
+            target,
+            output,
+        } => {
             let program = pipeline::lower_file(&path)?;
-            let input = if bpc_vm::uses_stdin(&program) {
-                read_stdin()?
-            } else {
-                Vec::new()
-            };
-            let output = bpc_vm::run_program_with_input(&program, &input)
-                .map_err(|error| CliError::Runtime(error.to_string()))?;
-            write_stdout(&output.stdout)
+            let target = target.unwrap_or_else(Target::host);
+            let bytes = native::image(&program, target)?;
+            if let Some(output) = output {
+                native::write_image(&bytes, &output)?;
+            }
+            if !target.is_host() {
+                return Err(CliError::Runtime(format!(
+                    "cannot run {target:?} image on this host"
+                )));
+            }
+            native::run_image(&bytes, target)
         }
     }
-}
-
-fn read_stdin() -> Result<Vec<u8>, CliError> {
-    let mut input = Vec::new();
-    std::io::stdin()
-        .read_to_end(&mut input)
-        .map_err(|error| CliError::io(format!("cannot read stdin: {error}")))?;
-    Ok(input)
 }
 
 fn write_stdout(bytes: &[u8]) -> Result<(), CliError> {
