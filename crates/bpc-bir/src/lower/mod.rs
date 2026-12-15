@@ -4,6 +4,7 @@ mod match_lower;
 mod place;
 mod plan;
 mod plan_machine;
+mod plan_stdin;
 mod stmt;
 
 use crate::error::BirError;

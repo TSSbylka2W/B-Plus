@@ -109,6 +109,7 @@ impl Verifier<'_> {
             | BirInstr::FunctionRef { dest, .. }
             | BirInstr::EnumVariant { dest, .. }
             | BirInstr::Opaque { dest, .. }
+            | BirInstr::ReadEvent { dest, .. }
             | BirInstr::LoadGlobal { dest, .. } => {
                 self.check_reg(function, block, *dest, reg_count);
             }

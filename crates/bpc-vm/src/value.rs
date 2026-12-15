@@ -39,6 +39,38 @@ impl Vm<'_> {
         Ok(address)
     }
 
+    pub fn read_event(&mut self, events: &[String]) -> Result<u64, VmError> {
+        loop {
+            let Some(line) = self.next_line() else {
+                return Ok(0);
+            };
+            if line.is_empty() {
+                continue;
+            }
+            if let Some(index) = events.iter().position(|event| *event == line) {
+                return Ok(u64::try_from(index.saturating_add(1)).unwrap_or(0));
+            }
+        }
+    }
+
+    fn next_line(&mut self) -> Option<String> {
+        let input = self.input;
+        if self.input_pos >= input.len() {
+            return None;
+        }
+        let start = self.input_pos;
+        let mut end = start;
+        while end < input.len() && input[end] != b'\n' {
+            end = end.saturating_add(1);
+        }
+        self.input_pos = end.saturating_add(1);
+        let mut line = &input[start..end];
+        if line.last() == Some(&b'\r') {
+            line = &line[..line.len().saturating_sub(1)];
+        }
+        Some(String::from_utf8_lossy(line).trim().to_owned())
+    }
+
     pub fn builtin(&mut self, id: FunctionId, args: &[u64]) -> Result<Option<u64>, VmError> {
         let Some((_, kind)) = self
             .program
