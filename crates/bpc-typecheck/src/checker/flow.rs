@@ -1,0 +1,134 @@
+use super::Checker;
+use crate::ty::Ty;
+use bpc_diagnostics::ByteSpan;
+use bpc_parser::ast::{AssignOp, Expr, ExprKind, TypeExpr, UnaryOp};
+
+impl Checker<'_> {
+    pub(crate) fn infer_assign(&mut self, target: &Expr, op: AssignOp, value: &Expr) -> Ty {
+        let target_ty = self.check_assign_target(target);
+        if op == AssignOp::Assign {
+            self.check_expr_with(
+                value,
+                Some(&target_ty),
+                "E0301",
+                "assign a value matching the target type",
+            );
+            return Ty::Void;
+        }
+        self.check_expr_with(
+            value,
+            Some(&target_ty),
+            "E0302",
+            "compound assignment requires matching operand types",
+        );
+        let valid = match op {
+            AssignOp::Assign => true,
+            AssignOp::AddAssign
+            | AssignOp::SubtractAssign
+            | AssignOp::MultiplyAssign
+            | AssignOp::DivideAssign
+            | AssignOp::RemainderAssign => target_ty.is_numeric(),
+            AssignOp::BitAndAssign
+            | AssignOp::BitOrAssign
+            | AssignOp::BitXorAssign
+            | AssignOp::ShiftLeftAssign
+            | AssignOp::ShiftRightAssign => target_ty.is_integer(),
+        };
+        if !valid && !matches!(target_ty, Ty::Any) {
+            let name = self.ty_name(&target_ty);
+            self.error(
+                "E0302",
+                format!("compound assignment is not supported for type `{name}`"),
+                target.span,
+                "use a numeric or integer target for compound assignment",
+            );
+        }
+        Ty::Void
+    }
+
+    fn check_assign_target(&mut self, target: &Expr) -> Ty {
+        self.check_mutable_root(target);
+        self.check_expr(target, None)
+    }
+
+    fn check_mutable_root(&mut self, expr: &Expr) {
+        match &expr.kind {
+            ExprKind::Identifier(name) => {
+                if let Some(binding) = self.lookup(name)
+                    && !binding.mutable
+                {
+                    self.error(
+                        "E0315",
+                        format!("cannot assign to immutable binding `{name}`"),
+                        expr.span,
+                        "declare the binding with `var` or `let mut`",
+                    );
+                }
+            }
+            ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
+                self.check_mutable_root(object);
+            }
+            ExprKind::Unary {
+                op: UnaryOp::Dereference,
+                operand,
+            } => {
+                let operand_ty = self.check_expr(operand, None);
+                if matches!(operand_ty, Ty::Ref(_)) {
+                    self.error(
+                        "E0315",
+                        "cannot assign through an immutable reference".to_owned(),
+                        expr.span,
+                        "use a mutable reference for assignment",
+                    );
+                }
+            }
+            _ => {
+                self.error(
+                    "E0315",
+                    "expression is not a valid assignment target".to_owned(),
+                    expr.span,
+                    "assign to a variable, field or array element",
+                );
+            }
+        }
+    }
+
+    pub(crate) fn infer_return(&mut self, value: Option<&Expr>, span: ByteSpan) -> Ty {
+        let return_ty = self.return_ty.clone();
+        if let Some(value) = value {
+            self.check_expr_with(
+                value,
+                Some(&return_ty),
+                "E0307",
+                "return a value matching the function return type",
+            );
+        } else if !matches!(return_ty, Ty::Void | Ty::Any) {
+            let name = self.ty_name(&return_ty);
+            self.error(
+                "E0307",
+                format!("function must return a value of type `{name}`"),
+                span,
+                "return a value of the declared type",
+            );
+        }
+        Ty::Never
+    }
+
+    pub(crate) fn infer_cast(&mut self, operand: &Expr, target: &TypeExpr) -> Ty {
+        let operand_ty = self.check_expr(operand, None);
+        let target_ty = self.resolve_type(target);
+        let valid = (operand_ty.is_scalar() || matches!(operand_ty, Ty::Any))
+            && (target_ty.is_scalar() || matches!(target_ty, Ty::Any));
+        if !valid {
+            let from = self.ty_name(&operand_ty);
+            let to = self.ty_name(&target_ty);
+            self.error(
+                "E0303",
+                format!("cannot cast value of type `{from}` to `{to}`"),
+                operand.span,
+                "cast between scalar types",
+            );
+        }
+        target_ty
+    }
+}

@@ -6,6 +6,7 @@ members = [
     "crates/bpc-lexer",
     "crates/bpc-parser",
     "crates/bpc-resolver",
+    "crates/bpc-typecheck",
 ]
 
 [workspace.package]
