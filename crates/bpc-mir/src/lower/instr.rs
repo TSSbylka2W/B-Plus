@@ -204,6 +204,8 @@ impl Lowerer<'_> {
         };
         let def = item.def;
         let base = self.slot_address(slot);
+        let total = self.layouts.words_of(&Ty::Named(def));
+        self.zero_at(base, total);
         for (index, value) in fields {
             let Some(layout) = self.layouts.field(def, *index).cloned() else {
                 continue;

@@ -1,6 +1,6 @@
 use super::{Lowerer, Storage};
 use crate::ids::{MirSlotId, MirVReg};
-use crate::ir::MirInstr;
+use crate::ir::{MirConst, MirInstr};
 use bpc_bir::{Place, PlaceRoot, Projection, RegId};
 use bpc_diagnostics::ByteSpan;
 use bpc_hir::GlobalId;
@@ -37,6 +37,22 @@ impl Lowerer<'_> {
             scale,
         });
         dest
+    }
+
+    pub fn zero_at(&mut self, address: MirVReg, words: u32) {
+        if words == 0 {
+            return;
+        }
+        let zero = self.alloc_vreg(Ty::Int(IntKind::U64));
+        self.emit(MirInstr::Const {
+            dest: zero,
+            value: MirConst::Int(0),
+        });
+        for word in 0..words {
+            let offset = i64::from(word) * 8;
+            let dest = self.offset_address(address, offset);
+            self.store_word(dest, zero);
+        }
     }
 
     fn load_word(&mut self, address: MirVReg) -> MirVReg {
