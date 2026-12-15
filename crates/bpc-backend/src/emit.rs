@@ -163,9 +163,14 @@ impl<'a> Emitter<'a> {
             MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
                 "native backend does not support opaque operation `{name}`"
             ))),
-            MirInstr::ReadEvent { .. } => Err(BackendError::new(
-                "native backend does not support stdin events",
-            )),
+            MirInstr::ReadEvent { dest, events } => {
+                let (table, count) = self.layout.event_table(self.asm, events);
+                self.asm.lea_rip(Reg::R10, table);
+                self.asm.mov_imm64(Reg::R11, count);
+                let read_event = self.layout.read_event();
+                self.asm.call_label(read_event);
+                self.store(*dest)
+            }
         }
     }
 

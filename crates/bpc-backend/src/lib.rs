@@ -8,6 +8,7 @@ mod emit;
 mod emit_expr;
 mod emit_mem;
 mod error;
+mod event;
 mod imports;
 mod layout;
 mod pe;
