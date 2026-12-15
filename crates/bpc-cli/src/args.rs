@@ -1,6 +1,41 @@
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Target {
+    Windows,
+    Linux,
+}
+
+impl Target {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "windows" | "win" => Ok(Self::Windows),
+            "linux" => Ok(Self::Linux),
+            other => Err(format!(
+                "unknown target `{other}` (expected `windows` or `linux`)"
+            )),
+        }
+    }
+
+    pub const fn is_host(self) -> bool {
+        (cfg!(windows) && matches!(self, Self::Windows))
+            || (cfg!(unix) && matches!(self, Self::Linux))
+    }
+
+    pub const fn host() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Linux
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Command {
-    Run(String),
+    Run {
+        path: String,
+        target: Option<Target>,
+        output: Option<String>,
+    },
     Check(String),
     Help,
     Version,
@@ -15,13 +50,51 @@ where
         return Ok(Command::Help);
     };
     match first.as_str() {
-        "run" => path_command(&mut iter, Command::Run),
+        "run" => run_command(&mut iter),
         "check" => path_command(&mut iter, Command::Check),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
         other if other.starts_with('-') => Err(format!("unknown option `{other}`")),
-        other => reject_extra(&mut iter, Command::Run(other.to_owned())),
+        other => run_command(&mut std::iter::once(other.to_owned()).chain(iter)),
     }
+}
+
+fn run_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut target: Option<Target> = None;
+    let mut output: Option<String> = None;
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--target" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--target`".to_owned())?;
+                target = Some(Target::parse(&value)?);
+            }
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--output`".to_owned())?;
+                output = Some(value);
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => {
+                if path.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                }
+                path = Some(other.to_owned());
+            }
+        }
+    }
+    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    Ok(Command::Run {
+        path,
+        target,
+        output,
+    })
 }
 
 fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>

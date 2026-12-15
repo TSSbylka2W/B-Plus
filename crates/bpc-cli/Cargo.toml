@@ -10,6 +10,7 @@ name = "bpc"
 path = "src/main.rs"
 
 [dependencies]
+bpc-backend = { path = "../bpc-backend" }
 bpc-bir = { path = "../bpc-bir" }
 bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-hir = { path = "../bpc-hir" }
@@ -17,7 +18,6 @@ bpc-mir = { path = "../bpc-mir" }
 bpc-parser = { path = "../bpc-parser" }
 bpc-resolver = { path = "../bpc-resolver" }
 bpc-typecheck = { path = "../bpc-typecheck" }
-bpc-vm = { path = "../bpc-vm" }
 
 [lints]
 workspace = true
