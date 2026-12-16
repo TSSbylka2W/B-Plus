@@ -29,7 +29,7 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
             .builtin_label(*id)
             .ok_or_else(|| BackendError::new("missing builtin label"))?;
         asm.bind(label);
-        win_runtime::emit(&mut asm, *kind, helper, &mut layout);
+        win_runtime::emit(&mut asm, *kind, helper, &mut layout, &imports);
     }
     win_runtime::emit_helper(&mut asm, &imports, helper);
     win_runtime::emit_read_byte(&mut asm, &imports, layout.read_byte());
@@ -88,9 +88,11 @@ fn emit_start(
         .ok_or_else(|| BackendError::new("missing entry function label"))?;
     asm.bind(layout.start());
     asm.alu_imm32(AluOp::And, Reg::Rsp, -16);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 544);
+    asm.mov_imm64(Reg::Rcx, 0x0202);
+    asm.lea(Reg::Rdx, crate::x64::Mem::new(Reg::Rsp, 32));
+    asm.call_import(imports.wsa_startup);
     asm.call_label(label);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
     asm.mov_imm64(Reg::Rcx, 0);
     asm.call_import(imports.exit_process);
     Ok(())

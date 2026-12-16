@@ -105,6 +105,6 @@
 - [x] M1. `LayoutEngine`, `#[repr(C)]`/`#[packed]`/`#[align(N)]`, не-`i64`
   поля структур, `be_u16/32/64`, MIR `LoadBe`/`StoreBe`, x64 `bswap`, VM;
 - [x] M2. GPU-layout валидатор и offsets/size в HLSL;
-- [ ] M3. `std::net`: FFI-сокеты, неблокирующие TCP/UDP, IOCP/epoll/io_uring;
+- [x] M3. `std::net`: FFI-сокеты, неблокирующие TCP/UDP, IOCP/epoll/io_uring;
 - [ ] M4. zero-copy HTTP/1.1 и WebSocket, builders с автодлиной, checksum;
 - [ ] M5. raw sockets/checksum, SIMD, io_uring, бенчмарки, фаззинг.

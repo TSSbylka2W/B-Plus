@@ -36,7 +36,7 @@ pub fn compile_dll(
             .builtin_label(*id)
             .ok_or_else(|| BackendError::new("missing builtin label"))?;
         asm.bind(label);
-        win_runtime::emit(&mut asm, *kind, helper, &mut layout);
+        win_runtime::emit(&mut asm, *kind, helper, &mut layout, &imports);
     }
     win_runtime::emit_helper(&mut asm, &imports, helper);
     win_runtime::emit_read_byte(&mut asm, &imports, layout.read_byte());

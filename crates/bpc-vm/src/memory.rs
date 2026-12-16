@@ -144,6 +144,18 @@ impl Memory {
         Ok(())
     }
 
+    pub fn read_bytes(&mut self, address: u64, count: usize) -> Result<Vec<u8>, VmError> {
+        let base = self.offset(address, count)?;
+        let end = base
+            .checked_add(count)
+            .ok_or_else(|| VmError::new("address overflow"))?;
+        let slice = self
+            .bytes
+            .get(base..end)
+            .ok_or_else(|| VmError::new("address range is out of bounds"))?;
+        Ok(slice.to_vec())
+    }
+
     pub fn c_string(&self, address: u64) -> Result<Vec<u8>, VmError> {
         let base =
             usize::try_from(address).map_err(|_| VmError::new("string address is invalid"))?;

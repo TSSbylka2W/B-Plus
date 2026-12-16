@@ -13,7 +13,22 @@ pub const ZERO_SPAN: ByteSpan = ByteSpan::saturating_new(0, 0);
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{ItemKind, Program, StmtKind};
 
-const BUILTIN_FUNCTIONS: &[&str] = &["print", "print_i64", "len"];
+const BUILTIN_FUNCTIONS: &[&str] = &[
+    "print",
+    "print_i64",
+    "len",
+    "net_tcp_listen",
+    "net_tcp_accept",
+    "net_tcp_connect",
+    "net_send",
+    "net_recv",
+    "net_close",
+    "net_udp_bind",
+    "net_local_port",
+    "net_udp_send_to",
+    "net_udp_recv_from",
+    "net_set_nonblocking",
+];
 const BUILTIN_TYPES: &[&str] = &[
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "be_u16", "be_u32", "be_u64", "f32",
     "f64", "bool", "string", "void", "any",
