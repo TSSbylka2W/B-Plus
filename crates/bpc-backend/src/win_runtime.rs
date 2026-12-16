@@ -50,6 +50,12 @@ pub fn emit(
         BuiltinFunction::CCall => crate::win_ffi::c_call(asm),
         BuiltinFunction::ThreadSpawn => crate::win_thread::spawn(asm, imports),
         BuiltinFunction::ThreadJoin => crate::win_thread::join(asm, imports),
+        BuiltinFunction::FuncAddr => crate::win_atomics::func_addr(asm),
+        BuiltinFunction::AtomicLoad => crate::win_atomics::atomic_load(asm),
+        BuiltinFunction::AtomicStore => crate::win_atomics::atomic_store(asm),
+        BuiltinFunction::AtomicAdd => crate::win_atomics::atomic_add(asm),
+        BuiltinFunction::AtomicCas => crate::win_atomics::atomic_cas(asm),
+        BuiltinFunction::AtomicFence => crate::win_atomics::atomic_fence(asm),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

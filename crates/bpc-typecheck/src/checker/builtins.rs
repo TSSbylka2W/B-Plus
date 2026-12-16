@@ -142,6 +142,24 @@ impl Checker<'_> {
             i64_ty.clone(),
         );
         self.bind_fn("thread_spawn", vec![any, i64_ty.clone()], i64_ty.clone());
-        self.bind_fn("thread_join", vec![i64_ty.clone()], i64_ty);
+        self.bind_fn("thread_join", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("func_addr", vec![Ty::Any], i64_ty.clone());
+        self.bind_fn("atomic_load", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "atomic_store",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "atomic_add",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "atomic_cas",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty,
+        );
+        self.bind_fn("atomic_fence", Vec::new(), Ty::Void);
     }
 }
