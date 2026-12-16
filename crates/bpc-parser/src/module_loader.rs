@@ -1,4 +1,4 @@
-use crate::ast::{ImportItem, Item, ItemKind, Program};
+use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
 use crate::parse_program;
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use std::collections::BTreeSet;
@@ -6,25 +6,44 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub fn load_program(source: &str, file: &str) -> Result<Program, Vec<Diagnostic>> {
+    load(source, file, false)
+}
+
+pub fn load_program_with_tests(source: &str, file: &str) -> Result<Program, Vec<Diagnostic>> {
+    load(source, file, true)
+}
+
+fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagnostic>> {
     let mut loader = Loader {
         loaded: BTreeSet::new(),
         items: Vec::new(),
+        tests: Vec::new(),
         errors: Vec::new(),
     };
     let root = PathBuf::from(file);
     let root_key = fs::canonicalize(&root).unwrap_or(root);
     loader.loaded.insert(root_key);
     loader.load(source, file);
-    if loader.errors.is_empty() {
-        Ok(Program::new(loader.items))
-    } else {
-        Err(loader.errors)
+    if !loader.errors.is_empty() {
+        return Err(loader.errors);
+    }
+    match crate::mono::monomorphize(loader.items, loader.tests, file) {
+        Ok((items, tests)) => {
+            let program = Program::new(crate::defer::desugar(items));
+            Ok(if with_tests {
+                program.with_tests(crate::defer::desugar_tests(tests))
+            } else {
+                program
+            })
+        }
+        Err(errors) => Err(errors),
     }
 }
 
 struct Loader {
     loaded: BTreeSet<PathBuf>,
     items: Vec<Item>,
+    tests: Vec<TestItem>,
     errors: Vec<Diagnostic>,
 }
 
@@ -37,6 +56,7 @@ impl Loader {
                 return;
             }
         };
+        self.tests.extend(program.tests().iter().cloned());
         for item in program.items().iter().cloned() {
             if let ItemKind::Import(import) = &item.kind {
                 self.load_import(import, item.span, file);

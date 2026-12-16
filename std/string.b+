@@ -1,0 +1,36 @@
+fn str_empty() -> string {
+    let buffer: i64 = mem_alloc(1)
+    mem_write_u8(buffer, 0, 0)
+    return buffer as string
+}
+
+fn str_append(left: string, right: string) -> string {
+    return str_concat(left, right)
+}
+
+fn str_equals(left: string, right: string) -> bool {
+    return strcmp(left, right) == 0
+}
+
+fn str_at(text: string, index: i64) -> u8 {
+    return mem_read_u8(text as i64, index) as u8
+}
+
+fn str_repeat(text: string, count: i64) -> string {
+    var result: string = str_empty()
+    for i in 0..count {
+        result = str_concat(result, text)
+    }
+    return result
+}
+
+fn str_reverse(text: string) -> string {
+    let length: i64 = strlen(text)
+    let result: i64 = mem_alloc(length + 1)
+    for i in 0..length {
+        let source: i64 = mem_read_u8(text as i64, length - 1 - i)
+        mem_write_u8(result, i, source)
+    }
+    mem_write_u8(result, length, 0)
+    return result as string
+}

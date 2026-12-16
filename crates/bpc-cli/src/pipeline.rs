@@ -54,6 +54,16 @@ fn lower_checked(
     Ok(mir)
 }
 
+pub fn lower_parsed(program: &Program, file: &str) -> Result<MirProgram, Vec<Diagnostic>> {
+    let resolution =
+        bpc_resolver::resolve_program(program, file).map_err(|error| error.into_diagnostics())?;
+    let checked = bpc_typecheck::check_program(program, &resolution, file)
+        .map_err(|error| error.into_diagnostics())?;
+    bpc_strict::check_strict(program, &resolution, &checked, file)
+        .map_err(|error| error.into_diagnostics())?;
+    lower_checked(program, &resolution, &checked, file)
+}
+
 pub fn lower_hir_source(source: &str, file: &str) -> Result<HirProgram, Vec<Diagnostic>> {
     let (parsed, resolution, checked) = frontend(source, file)?;
     bpc_hir::lower_program(&parsed, &resolution, &checked, file)

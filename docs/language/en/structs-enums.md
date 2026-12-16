@@ -44,6 +44,10 @@ var q: Point = Point { y: 7, x: 3 }
 If the type is omitted it is inferred from the literal. Literals are allowed
 in a `var`/`let` declaration and are lowered to per-field assignments.
 
+Structs may be generic: `struct Box<T> { value: T }`. Use `Box<i64>` in
+annotations and `Box::<i64> { value: 7 }` for literals; monomorphization creates
+a separate struct per type argument set. Example: `examples/generics.b+`.
+
 ## Enums
 
 ```b+

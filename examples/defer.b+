@@ -1,0 +1,30 @@
+fn early(flag: bool) -> i64 {
+    defer {
+        print("cleanup early")
+    }
+    if flag {
+        return 10
+    }
+    return 20
+}
+
+fn nested(limit: i64) -> i64 {
+    defer {
+        print("first deferred")
+    }
+    defer {
+        print("second deferred")
+    }
+    for i in 0..limit {
+        if i == 2 {
+            return i
+        }
+    }
+    return 99
+}
+
+fn main() {
+    print_i64(early(true))
+    print_i64(early(false))
+    print_i64(nested(5))
+}

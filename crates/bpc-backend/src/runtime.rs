@@ -56,6 +56,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::AtomicAdd => crate::atomic_runtime::atomic_add(asm),
         BuiltinFunction::AtomicCas => crate::atomic_runtime::atomic_cas(asm),
         BuiltinFunction::AtomicFence => crate::atomic_runtime::atomic_fence(asm),
+        BuiltinFunction::Assert => assert(asm),
     }
 }
 
@@ -243,6 +244,18 @@ pub fn emit_alloc(asm: &mut Assembler, label: usize, state: usize) {
     asm.bind(fail);
     asm.mov_imm64(Reg::Rax, 0);
     asm.leave();
+    asm.ret();
+}
+
+fn assert(asm: &mut Assembler) {
+    let ok = asm.label();
+    asm.test(Reg::Rdi, Reg::Rdi);
+    asm.jump_if(Cond::NotEqual, ok);
+    asm.mov_imm64(Reg::Rax, 60);
+    asm.mov_imm64(Reg::Rdi, 1);
+    asm.syscall();
+    asm.bind(ok);
+    asm.mov_imm64(Reg::Rax, 0);
     asm.ret();
 }
 

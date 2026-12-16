@@ -1,4 +1,4 @@
-use super::expr_primary::can_start_expr;
+use super::names::can_start_expr;
 use super::{ParseResult, Parser};
 use crate::ast::{AssignOp, BinaryOp, Expr, ExprKind, UnaryOp};
 use bpc_lexer::TokenKind;

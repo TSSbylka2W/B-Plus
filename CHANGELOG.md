@@ -12,6 +12,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Generics (monomorphized `fn f<T>`, `struct S<T>`, turbofish `f::<i64>(...)`, nested instantiations, `sizeof(T)`), `defer { ... }` with reverse order on every return, inline `test "..." { ... }` blocks with `bpc test <file.b+>` and builtin `assert(cond)`, generic `std/vec.b+` and `std/string.b+`, examples `generics.b+`, `defer.b+`, `inline_tests.b+`, E2E coverage.
 - Callbacks and atomics: `func_addr(fn)` yields a callable code address for C callbacks (`qsort` via `ucrtbase.dll`), and `atomic_load`/`atomic_store`/`atomic_add`/`atomic_cas`/`atomic_fence` use hardware `lock`/`mfence` instructions on Windows and Linux x64 (single-threaded equivalents in the VM); examples `callbacks.b+` and `atomics.b+`, E2E coverage.
 - FFI builtins `dll_open`, `dll_sym`, `c_call` (Windows x64: `LoadLibraryA`/`GetProcAddress`, up to 6 Win64 arguments) and isolated threads `thread_spawn`/`thread_join` (`CreateThread`/`WaitForSingleObject`), examples `ffi.b+` and `threads.b+`, E2E coverage.
 - MIR optimizer enabled in `lower_checked`: local constant propagation/folding (binary, unary, casts with truncation), algebraic simplification, constant branch folding, unreachable block removal and dead pure-instruction elimination; unit tests in `bpc-mir`.

@@ -51,6 +51,12 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         }
         BuiltinFunction::AtomicAdd => atomic_add(vm, args)?,
         BuiltinFunction::AtomicCas => atomic_cas(vm, args)?,
+        BuiltinFunction::Assert => {
+            if arg(args, 0)? == 0 {
+                return Err(VmError::new("assertion failed"));
+            }
+            0
+        }
         BuiltinFunction::DllOpen
         | BuiltinFunction::DllSym
         | BuiltinFunction::CCall
