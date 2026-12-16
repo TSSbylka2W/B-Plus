@@ -19,6 +19,7 @@ Usage:
   bpc dom <file>      print the MIR dominator sets and tree
   bpc loops <file>    print natural loops of the MIR
   bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
+  bpc fix <file> [-w] apply safe diagnostic fixes (print it, or rewrite with -w)
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
   bpc dll <file> [-o <output.dll>] [-exports a,b]
                       compile to a Windows DLL with an export table
@@ -91,6 +92,7 @@ where
                 write_stdout(formatted.as_bytes()).map(|()| 0)
             }
         }
+        Command::Fix { path, write } => fix_source_file(&path, write).map(|()| 0),
         Command::Explain { code, json } => {
             let entry = crate::explain::lookup(&code).map_err(CliError::usage)?;
             let format = if json {
@@ -125,6 +127,18 @@ where
             native::run_image(&bytes, target)
         }
     }
+}
+
+fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {
+    let (original, fixed) = crate::fixer::fix_file(path)?;
+    if !write {
+        return write_stdout(fixed.as_bytes());
+    }
+    if fixed != original {
+        std::fs::write(path, fixed.as_bytes())
+            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+    }
+    Ok(())
 }
 
 fn build_dll(path: &str, output: Option<&str>, exports: Vec<String>) -> Result<(), CliError> {

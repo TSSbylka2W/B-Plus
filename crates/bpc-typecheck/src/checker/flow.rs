@@ -57,11 +57,13 @@ impl Checker<'_> {
                 if let Some(binding) = self.lookup(name)
                     && !binding.mutable
                 {
-                    self.error(
+                    let fix = binding.mutable_fix_at.and_then(super::make_mutable_fix);
+                    self.error_with_fix(
                         "E0315",
                         format!("cannot assign to immutable binding `{name}`"),
                         expr.span,
                         "declare the binding with `var` or `let mut`",
+                        fix,
                     );
                 }
             }
