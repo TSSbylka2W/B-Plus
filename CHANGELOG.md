@@ -12,6 +12,13 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Zero-copy foundation M4: new `bpc-proto` crate with zero-copy HTTP/1.1
+  request/response parsers borrowing header and body slices, fixed-buffer
+  request/response builders with automatic `Content-Length` and optional
+  `X-Checksum` headers, CRC32C/FNV1a32/FNV1a64/Internet checksums, and
+  WebSocket frame parser/builder with masking and 7/16/64-bit lengths;
+  unit tests for checksum vectors and protocol framing plus loopback TCP
+  round-trip tests over `bpc-sys`.
 - Zero-copy foundation M3: new `bpc-sys` crate with safe `TcpListener`,
   `TcpStream`, `UdpSocket` and `EventLoop` wrappers over raw Windows
   `ws2_32`/`kernel32` and Linux libc FFI, IOCP/epoll event loops, non-blocking
