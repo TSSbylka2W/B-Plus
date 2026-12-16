@@ -61,6 +61,12 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   with a `DllMain` returning `TRUE`, imports, and a sorted export directory;
   exports come from `export fn` declarations and `-exports`, default output is
   `<input>.dll`, and unknown export names fail with a backend error.
+- `bpc hlsl <file> [-o <output.hlsl>]`: generates HLSL from pipeline
+  descriptions with `Texture2D`/`RWTexture2D`/`StructuredBuffer`/
+  `RWStructuredBuffer` resources, separate `tN`/`uN` registers, per-pass
+  `#include`, `[numthreads]` and `SV_DispatchThreadID` bodies; validates
+  resource types, read-only writes and `dispatch` arguments, prints to stdout
+  without `-o`.
 
 ## [0.2.2] - 2026-11-13
 

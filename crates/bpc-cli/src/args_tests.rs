@@ -107,3 +107,24 @@ fn parses_dll_options() {
     assert!(parse(args(&["dll", "a.b+", "-o"])).is_err());
     assert!(parse(args(&["dll", "a.b+", "--bogus"])).is_err());
 }
+
+#[test]
+fn parses_hlsl_options() {
+    assert_eq!(
+        parse(args(&["hlsl", "a.b+"])),
+        Ok(Command::Hlsl {
+            path: "a.b+".to_owned(),
+            output: None
+        })
+    );
+    assert_eq!(
+        parse(args(&["hlsl", "a.b+", "-o", "out.hlsl"])),
+        Ok(Command::Hlsl {
+            path: "a.b+".to_owned(),
+            output: Some("out.hlsl".to_owned())
+        })
+    );
+    assert!(parse(args(&["hlsl"])).is_err());
+    assert!(parse(args(&["hlsl", "a.b+", "-o"])).is_err());
+    assert!(parse(args(&["hlsl", "a.b+", "--bogus"])).is_err());
+}
