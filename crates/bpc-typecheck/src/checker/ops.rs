@@ -48,7 +48,9 @@ impl Checker<'_> {
                     "E0302",
                     "ordering requires operands of the same type",
                 );
-                if !left_ty.is_numeric() && !matches!(left_ty, Ty::String | Ty::Any) {
+                if !left_ty.is_numeric()
+                    && !matches!(left_ty, Ty::String | Ty::Any | Ty::Ptr(_) | Ty::Null)
+                {
                     self.binary_error(op, &left_ty, &right_ty, span);
                 }
                 Ty::Bool

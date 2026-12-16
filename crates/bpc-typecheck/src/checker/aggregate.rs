@@ -168,7 +168,7 @@ impl Checker<'_> {
 fn peel_refs(mut ty: Ty) -> Ty {
     loop {
         let next = match ty {
-            Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
+            Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => *inner,
             other => return other,
         };
         ty = next;

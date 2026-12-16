@@ -56,7 +56,7 @@ impl Lowerer<'_> {
             PlaceRoot::Deref(reg) => {
                 let ty = self.reg_type(reg);
                 let inner = match ty {
-                    Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
+                    Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => *inner,
                     _ => Ty::Any,
                 };
                 Some((self.reg_vreg(reg), inner))

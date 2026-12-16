@@ -91,7 +91,14 @@ impl LayoutEngine {
             Ty::Int(kind) => (kind.size(), kind.size()),
             Ty::F32 => (4, 4),
             Ty::Bool => (1, 1),
-            Ty::F64 | Ty::String | Ty::Ref(_) | Ty::MutRef(_) | Ty::Fn { .. } | Ty::Any => (8, 8),
+            Ty::F64
+            | Ty::String
+            | Ty::Ref(_)
+            | Ty::MutRef(_)
+            | Ty::Ptr(_)
+            | Ty::Null
+            | Ty::Fn { .. }
+            | Ty::Any => (8, 8),
             Ty::Void | Ty::Never => (0, 1),
             Ty::Array {
                 length: None,

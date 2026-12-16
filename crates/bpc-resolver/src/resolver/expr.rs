@@ -230,7 +230,8 @@ impl Resolver<'_> {
             TypeExpr::Named(name) => self.resolve_named_type(name, span),
             TypeExpr::Array { element, .. }
             | TypeExpr::Reference(element)
-            | TypeExpr::MutableReference(element) => self.resolve_type(element, span),
+            | TypeExpr::MutableReference(element)
+            | TypeExpr::Pointer(element) => self.resolve_type(element, span),
         }
     }
 

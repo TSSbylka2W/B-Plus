@@ -23,6 +23,11 @@ impl Parser {
     pub(crate) fn parse_type(&mut self) -> ParseResult<TypeExpr> {
         match self.kind() {
             TokenKind::LBracket => self.parse_array_type(),
+            TokenKind::Star => {
+                self.advance();
+                let inner = Box::new(self.parse_type()?);
+                Ok(TypeExpr::Pointer(inner))
+            }
             TokenKind::Amp | TokenKind::KwRef => {
                 self.advance();
                 let mutable = self.eat(TokenKind::KwMut).is_some();

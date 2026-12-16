@@ -54,6 +54,12 @@ fn run_with_input(source: &str, input: &[u8]) -> String {
 }
 
 #[test]
+fn evaluates_raw_pointers() {
+    let source = "struct Pair {\n a: i64,\n b: i64,\n}\nfn store(p: *i64, v: i64) {\n *p = v\n}\nfn bump(p: *Pair) {\n p.a += 1\n}\nfn main() {\n var x: i64 = 5\n let p: *i64 = (&mut x) as *i64\n store(p, 12)\n print_i64(x)\n let n: *i64 = null\n print_bool(p != null)\n print_bool(n == null)\n print_bool((p as i64) != 0)\n print_i64(sizeof(p))\n var pair = Pair { a: 1, b: 2 }\n let pp: *Pair = (&mut pair) as *Pair\n bump(pp)\n print_i64(pair.a)\n print_i64((*pp).b)\n let bad: *i32 = 7 as *i32\n print_bool(bad == null)\n}\n";
+    assert_eq!(run(source), "12\ntrue\ntrue\ntrue\n8\n2\n2\nfalse\n");
+}
+
+#[test]
 fn evaluates_read_i64_from_input() {
     let source = "fn main() {\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n}\n";
     let output = run_with_input(source, b"1234\n-56\n12abc\n\nxyz\n789");

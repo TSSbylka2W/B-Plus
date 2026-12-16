@@ -222,7 +222,7 @@ impl<'a> Checker<'a> {
             Literal::Char(_) => Ty::Int(IntKind::I32),
             Literal::Byte(_) => Ty::Int(IntKind::U8),
             Literal::Bool(_) => Ty::Bool,
-            Literal::Null => Ty::Any,
+            Literal::Null => Ty::Null,
         }
     }
 
