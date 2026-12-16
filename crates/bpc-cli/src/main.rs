@@ -10,6 +10,7 @@ mod explain_catalog;
 mod explain_middle;
 mod formatter;
 mod graph;
+mod hlsl;
 mod native;
 mod pipeline;
 mod render;
@@ -20,6 +21,8 @@ mod args_tests;
 mod explain_tests;
 #[cfg(test)]
 mod formatter_tests;
+#[cfg(test)]
+mod hlsl_tests;
 
 use std::process::ExitCode;
 

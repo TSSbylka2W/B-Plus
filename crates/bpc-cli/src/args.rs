@@ -58,6 +58,10 @@ pub enum Command {
         output: Option<String>,
         exports: Vec<String>,
     },
+    Hlsl {
+        path: String,
+        output: Option<String>,
+    },
     Help,
     Version,
 }
@@ -83,6 +87,7 @@ where
         "fmt" => fmt_command(&mut iter),
         "explain" => explain_command(&mut iter),
         "dll" => dll_command(&mut iter),
+        "hlsl" => hlsl_command(&mut iter),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -226,6 +231,33 @@ where
         output,
         exports,
     })
+}
+
+fn hlsl_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut output: Option<String> = None;
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
+                output = Some(value);
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => {
+                if path.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                }
+                path = Some(other.to_owned());
+            }
+        }
+    }
+    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    Ok(Command::Hlsl { path, output })
 }
 
 fn push_exports(exports: &mut Vec<String>, value: &str) {
