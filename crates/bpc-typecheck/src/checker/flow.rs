@@ -1,4 +1,5 @@
 use super::Checker;
+use super::borrow::type_may_hold_ref;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{AssignOp, Expr, ExprKind, TypeExpr, UnaryOp};
@@ -6,6 +7,7 @@ use bpc_parser::ast::{AssignOp, Expr, ExprKind, TypeExpr, UnaryOp};
 impl Checker<'_> {
     pub(crate) fn infer_assign(&mut self, target: &Expr, op: AssignOp, value: &Expr) -> Ty {
         let target_ty = self.check_assign_target(target);
+        self.check_assign_borrow(target);
         if op == AssignOp::Assign {
             self.check_expr_with(
                 value,
@@ -13,6 +15,14 @@ impl Checker<'_> {
                 "E0301",
                 "assign a value matching the target type",
             );
+            if let ExprKind::Identifier(name) = &target.kind {
+                let origins = if type_may_hold_ref(&target_ty) {
+                    self.expr_origins(value.span)
+                } else {
+                    std::collections::BTreeSet::new()
+                };
+                self.update_binding_origins(name, origins);
+            }
             return Ty::Void;
         }
         self.check_expr_with(
@@ -115,6 +125,7 @@ impl Checker<'_> {
                 "E0307",
                 "return a value matching the function return type",
             );
+            self.check_return_origins(Some(value));
         } else if !matches!(return_ty, Ty::Void | Ty::Any) {
             let name = self.ty_name(&return_ty);
             self.error(

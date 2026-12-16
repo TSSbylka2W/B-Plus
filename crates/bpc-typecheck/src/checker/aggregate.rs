@@ -52,20 +52,16 @@ impl Checker<'_> {
     }
 
     pub(crate) fn infer_index(&mut self, object: &Expr, index: &Expr, span: ByteSpan) -> Ty {
-        let object_ty = peel_refs(self.check_expr(object, None));
+        let object_ty = peel_refs_only(self.check_expr(object, None));
         let index_ty = self.check_expr(index, None);
         match object_ty {
             Ty::Array { length, element } => {
-                if !index_ty.is_integer() && !matches!(index_ty, Ty::Any) {
-                    let name = self.ty_name(&index_ty);
-                    self.error(
-                        "E0309",
-                        format!("array index must be an integer, found `{name}`"),
-                        index.span,
-                        "use an integer expression as the index",
-                    );
-                }
+                self.check_index_kind(&index_ty, index, "array");
                 self.check_const_index(index, length);
+                *element
+            }
+            Ty::Ptr(element) => {
+                self.check_index_kind(&index_ty, index, "pointer");
                 *element
             }
             Ty::Any => Ty::Any,
@@ -146,6 +142,18 @@ impl Checker<'_> {
         Ty::Named(def_id)
     }
 
+    fn check_index_kind(&mut self, index_ty: &Ty, index: &Expr, target: &str) {
+        if !index_ty.is_integer() && !matches!(index_ty, Ty::Any) {
+            let name = self.ty_name(index_ty);
+            self.error(
+                "E0309",
+                format!("{target} index must be an integer, found `{name}`"),
+                index.span,
+                "use an integer expression as the index",
+            );
+        }
+    }
+
     fn check_const_index(&mut self, index: &Expr, length: Option<u64>) {
         let Some(bound) = length else {
             return;
@@ -169,6 +177,16 @@ fn peel_refs(mut ty: Ty) -> Ty {
     loop {
         let next = match ty {
             Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => *inner,
+            other => return other,
+        };
+        ty = next;
+    }
+}
+
+fn peel_refs_only(mut ty: Ty) -> Ty {
+    loop {
+        let next = match ty {
+            Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
             other => return other,
         };
         ty = next;

@@ -8,14 +8,24 @@ impl Checker<'_> {
     pub(crate) fn check_block(&mut self, block: &Block) -> Ty {
         self.push_scope();
         let mut result = Ty::Void;
+        let mut last_expr = None;
         for statement in &block.statements {
             result = self.check_stmt(statement);
+            last_expr = match &statement.kind {
+                StmtKind::Expr(expr) => Some(expr),
+                _ => None,
+            };
         }
+        self.check_block_result_escape(last_expr);
         self.pop_scope();
+        if let Some(expr) = last_expr {
+            self.copy_origins(expr.span, block.span);
+        }
         result
     }
 
     pub(crate) fn check_stmt(&mut self, statement: &Stmt) -> Ty {
+        self.clear_temp_borrows();
         match &statement.kind {
             StmtKind::Let(let_stmt) => {
                 let annotated = let_stmt.ty.as_ref().map(|ty| self.resolve_type(ty));
@@ -24,13 +34,11 @@ impl Checker<'_> {
                     .as_ref()
                     .map(|init| self.check_expr(init, annotated.as_ref()));
                 let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
-                self.bind_let(
-                    &let_stmt.name,
-                    ty,
-                    let_stmt.mutable,
-                    let_stmt.keyword,
-                    let_stmt.keyword_span,
-                );
+                let origins = let_stmt
+                    .init
+                    .as_ref()
+                    .map_or_default(|init| self.expr_origins(init.span));
+                self.bind_let_at(let_stmt, ty, statement.span, origins);
                 Ty::Void
             }
             StmtKind::Expr(expr) => self.check_expr(expr, None),

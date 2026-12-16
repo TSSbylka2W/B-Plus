@@ -1,7 +1,9 @@
 use super::Checker;
+use super::borrow::type_may_hold_ref;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Block, Expr, ExprKind, MatchArm, SizeofOperand};
+use bpc_parser::ast::{Expr, ExprKind, SizeofOperand};
+use std::collections::BTreeSet;
 
 impl Checker<'_> {
     pub(crate) fn check_expr(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
@@ -47,24 +49,92 @@ impl Checker<'_> {
         actual
     }
 
+    fn with_origins(&mut self, span: ByteSpan, ty: Ty, origins: BTreeSet<u32>) -> Ty {
+        if type_may_hold_ref(&ty) {
+            self.set_origins(span, origins);
+        }
+        ty
+    }
+
+    fn origins_from(&self, spans: &[ByteSpan]) -> BTreeSet<u32> {
+        let mut origins = BTreeSet::new();
+        for span in spans {
+            origins.extend(self.expr_origins(*span));
+        }
+        origins
+    }
+
+    fn origin_from_one(&mut self, span: ByteSpan, ty: Ty, source: ByteSpan) -> Ty {
+        let origins = self.expr_origins(source);
+        self.with_origins(span, ty, origins)
+    }
+
     pub(crate) fn infer_expr(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
         match &expr.kind {
             ExprKind::Literal(literal) => Self::literal_type(literal, expected),
-            ExprKind::Identifier(name) => self.infer_identifier(name),
+            ExprKind::Identifier(name) => {
+                let ty = self.infer_identifier(name);
+                if name == "Self" {
+                    return ty;
+                }
+                self.check_read_conflict(name, expr.span);
+                let origins = self.lookup(name).map_or_default(|binding| binding.origins);
+                self.with_origins(expr.span, ty, origins)
+            }
             ExprKind::Binary { op, left, right } => self.infer_binary(*op, left, right, expected),
-            ExprKind::Unary { op, operand } => self.infer_unary(*op, operand, expected),
-            ExprKind::Call { callee, args } => self.infer_call(callee, args),
-            ExprKind::Member { object, name } => self.infer_member(object, name, expr.span),
-            ExprKind::Index { object, index } => self.infer_index(object, index, expr.span),
-            ExprKind::Array(elements) => self.infer_array(elements, expected),
-            ExprKind::StructLiteral { name, fields } => self.infer_struct_literal(name, fields),
+            ExprKind::Unary { op, operand } => {
+                self.infer_unary_expr(*op, operand, expected, expr.span)
+            }
+            ExprKind::Call { callee, args } => {
+                let ty = self.infer_call(callee, args);
+                let spans: Vec<ByteSpan> = args.iter().map(|arg| arg.span).collect();
+                let origins = self.origins_from(&spans);
+                self.with_origins(expr.span, ty, origins)
+            }
+            ExprKind::Member { object, name } => {
+                let ty = self.infer_member(object, name, expr.span);
+                self.origin_from_one(expr.span, ty, object.span)
+            }
+            ExprKind::Index { object, index } => {
+                let ty = self.infer_index(object, index, expr.span);
+                self.origin_from_one(expr.span, ty, object.span)
+            }
+            ExprKind::Array(elements) => {
+                let ty = self.infer_array(elements, expected);
+                let spans: Vec<ByteSpan> = elements.iter().map(|element| element.span).collect();
+                let origins = self.origins_from(&spans);
+                self.with_origins(expr.span, ty, origins)
+            }
+            ExprKind::StructLiteral { name, fields } => {
+                let ty = self.infer_struct_literal(name, fields);
+                let spans: Vec<ByteSpan> = fields.iter().map(|field| field.value.span).collect();
+                let origins = self.origins_from(&spans);
+                self.with_origins(expr.span, ty, origins)
+            }
             ExprKind::If {
                 condition,
                 then_branch,
                 else_branch,
-            } => self.infer_if(condition, then_branch, else_branch.as_deref()),
-            ExprKind::Match { scrutinee, arms } => self.infer_match(scrutinee, arms),
-            ExprKind::Block(block) => self.check_block(block),
+            } => {
+                let ty = self.infer_if(condition, then_branch, else_branch.as_deref());
+                let mut spans = vec![then_branch.span];
+                if let Some(branch) = else_branch {
+                    spans.push(branch.span);
+                }
+                let origins = self.origins_from(&spans);
+                self.with_origins(expr.span, ty, origins)
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let ty = self.infer_match(scrutinee, arms);
+                let spans: Vec<ByteSpan> = arms.iter().map(|arm| arm.body.span).collect();
+                let origins = self.origins_from(&spans);
+                self.with_origins(expr.span, ty, origins)
+            }
+            ExprKind::Block(block) => {
+                let ty = self.check_block(block);
+                self.copy_origins(block.span, expr.span);
+                ty
+            }
             ExprKind::Range { start, end, .. } => {
                 if let Some(start) = start {
                     self.check_expr(start, None);
@@ -87,8 +157,15 @@ impl Checker<'_> {
                 }
                 Ty::Never
             }
-            ExprKind::Try(inner) | ExprKind::Paren(inner) => self.check_expr(inner, expected),
-            ExprKind::Cast { operand, target } => self.infer_cast(operand, target),
+            ExprKind::Try(inner) | ExprKind::Paren(inner) => {
+                let ty = self.check_expr(inner, expected);
+                self.copy_origins(inner.span, expr.span);
+                ty
+            }
+            ExprKind::Cast { operand, target } => {
+                let ty = self.infer_cast(operand, target);
+                self.origin_from_one(expr.span, ty, operand.span)
+            }
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
     }
@@ -122,86 +199,6 @@ impl Checker<'_> {
             return Ty::Any;
         }
         self.lookup_ty(name).unwrap_or(Ty::Any)
-    }
-
-    fn infer_if(
-        &mut self,
-        condition: &Expr,
-        then_branch: &Block,
-        else_branch: Option<&Expr>,
-    ) -> Ty {
-        let bool_ty = Ty::Bool;
-        self.check_expr_with(
-            condition,
-            Some(&bool_ty),
-            "E0313",
-            "use a boolean expression as the condition",
-        );
-        let then_ty = self.check_block(then_branch);
-        let Some(else_expr) = else_branch else {
-            return Ty::Void;
-        };
-        let else_span = else_expr.span;
-        let else_ty = self.check_expr(else_expr, None);
-        self.unify_branch(
-            then_ty,
-            else_ty,
-            else_span,
-            "E0301",
-            "make both branches of the if expression have the same type",
-        )
-    }
-
-    fn infer_match(&mut self, scrutinee: &Expr, arms: &[MatchArm]) -> Ty {
-        let scrutinee_ty = self.check_expr(scrutinee, None);
-        let mut result: Option<Ty> = None;
-        let bool_ty = Ty::Bool;
-        for arm in arms {
-            self.push_scope();
-            self.check_pattern(&arm.pattern, &scrutinee_ty, arm.body.span);
-            if let Some(guard) = &arm.guard {
-                self.check_expr_with(
-                    guard,
-                    Some(&bool_ty),
-                    "E0313",
-                    "use a boolean expression as the match guard",
-                );
-            }
-            let arm_ty = self.check_expr(&arm.body, None);
-            self.pop_scope();
-            result = Some(match result {
-                None => arm_ty,
-                Some(current) => self.unify_branch(
-                    current,
-                    arm_ty,
-                    arm.body.span,
-                    "E0314",
-                    "make all match arms return the same type",
-                ),
-            });
-        }
-        result.unwrap_or(Ty::Void)
-    }
-
-    pub(crate) fn unify_branch(
-        &mut self,
-        first: Ty,
-        second: Ty,
-        span: ByteSpan,
-        code: &str,
-        help: &str,
-    ) -> Ty {
-        if matches!(first, Ty::Never) {
-            return second;
-        }
-        if matches!(second, Ty::Never) {
-            return first;
-        }
-        if first.compatible_with(&second) {
-            return first;
-        }
-        self.mismatch(code, &first, &second, span, help);
-        first
     }
 }
 

@@ -34,7 +34,7 @@ impl Lowerer<'_> {
             ExprKind::Call { callee, args } => self.lower_call(callee, args),
             ExprKind::Member { object, name } => self.lower_member(object, name, expr.span),
             ExprKind::Index { object, index } => {
-                let (_, object) = self.auto_deref(object);
+                let (_, object) = self.auto_deref_refs(object);
                 HirExprKind::Index {
                     object: Box::new(object),
                     index: Box::new(self.lower_expr(index)),
@@ -236,10 +236,22 @@ impl Lowerer<'_> {
     }
 
     fn auto_deref(&mut self, object: &Expr) -> (Ty, HirExpr) {
+        self.auto_deref_mode(object, true)
+    }
+
+    fn auto_deref_refs(&mut self, object: &Expr) -> (Ty, HirExpr) {
+        self.auto_deref_mode(object, false)
+    }
+
+    fn auto_deref_mode(&mut self, object: &Expr, peel_ptr: bool) -> (Ty, HirExpr) {
         let mut ty = self.ty_of_expr(object);
         let mut lowered = self.lower_expr(object);
-        while let Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) = ty {
-            let inner_ty = *inner;
+        loop {
+            let inner_ty = match ty {
+                Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
+                Ty::Ptr(inner) if peel_ptr => *inner,
+                other => return (other, lowered),
+            };
             lowered = HirExpr::new(
                 HirExprKind::Unary {
                     op: UnaryOp::Dereference,
@@ -250,7 +262,6 @@ impl Lowerer<'_> {
             );
             ty = inner_ty;
         }
-        (ty, lowered)
     }
 
     fn field_index(&self, object_ty: &Ty, name: &str) -> Option<u32> {
