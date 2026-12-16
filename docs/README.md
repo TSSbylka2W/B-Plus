@@ -67,8 +67,8 @@
 
 | Где | Что |
 |-----|-----|
-| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `arrays`, `slices`, `bounds`, `bounds_fail`, `types_lite`, `struct_literals`, `references`, `floats`, `plan/*` (включая `statevar`, `stdin_events`, `always`, `guards_chain`, `prelude`), `gpu/blur` |
-| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (21 кейс: Windows PE и ELF-образы) |
+| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `arrays`, `slices`, `imports`, `bounds`, `bounds_fail`, `types_lite`, `struct_literals`, `references`, `floats`, `plan/*` (включая `statevar`, `stdin_events`, `always`, `guards_chain`, `prelude`), `gpu/blur` |
+| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (22 кейса: Windows PE и ELF-образы) |
 | [`../benchmarks/`](../benchmarks/RESULTS.md) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` на B+, C, C++, Zig, Rust и Python + [`compare.ps1`](../benchmarks/compare.ps1) и [`RESULTS.md`](../benchmarks/RESULTS.md) |
 
 ## Релизы

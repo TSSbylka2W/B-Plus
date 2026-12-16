@@ -21,7 +21,7 @@ where
 }
 
 fn parse_source(source: &str, file: &str) -> Result<Program, Vec<Diagnostic>> {
-    bpc_parser::parse_program(source, file).map_err(|error| error.into_diagnostics())
+    bpc_parser::load_program(source, file)
 }
 
 pub fn frontend(

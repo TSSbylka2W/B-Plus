@@ -18,7 +18,13 @@ pub enum ItemKind {
     Entry(EntryItem),
     Fire(FireItem),
     Pipeline(PipelineItem),
+    Import(ImportItem),
     Global(Stmt),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImportItem {
+    pub path: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
