@@ -1,10 +1,10 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 176;
-const KERNEL32_COUNT: usize = 9;
+pub const IAT_SIZE: u32 = 184;
+const KERNEL32_COUNT: usize = 10;
 
-const NAMES: [&[u8]; 22] = [
+const NAMES: [&[u8]; 23] = [
     b"GetStdHandle",
     b"WriteFile",
     b"ReadFile",
@@ -14,6 +14,7 @@ const NAMES: [&[u8]; 22] = [
     b"GetFileSizeEx",
     b"DeleteFileA",
     b"VirtualAlloc",
+    b"SetConsoleOutputCP",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -39,6 +40,7 @@ pub struct Imports {
     pub get_file_size: usize,
     pub delete_file: usize,
     pub virtual_alloc: usize,
+    pub set_console_output_cp: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -57,7 +59,7 @@ pub struct Imports {
     pub descriptor: usize,
     dll: usize,
     ws_dll: usize,
-    names: [usize; 22],
+    names: [usize; 23],
 }
 
 impl Imports {
@@ -72,6 +74,7 @@ impl Imports {
             get_file_size: asm.label(),
             delete_file: asm.label(),
             virtual_alloc: asm.label(),
+            set_console_output_cp: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -94,7 +97,7 @@ impl Imports {
         }
     }
 
-    fn slots(&self) -> [usize; 22] {
+    fn slots(&self) -> [usize; 23] {
         [
             self.get_std_handle,
             self.write_file,
@@ -105,6 +108,7 @@ impl Imports {
             self.get_file_size,
             self.delete_file,
             self.virtual_alloc,
+            self.set_console_output_cp,
             self.wsa_startup,
             self.socket,
             self.bind,
