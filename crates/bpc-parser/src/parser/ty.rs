@@ -61,7 +61,75 @@ impl Parser {
             name.push_str("::");
             name.push_str(&segment);
         }
+        if self.at(TokenKind::Less) {
+            let args = self.parse_generic_args()?;
+            name.push('<');
+            name.push_str(&args.join(","));
+            name.push('>');
+        }
         Ok(TypeExpr::Named(name))
+    }
+
+    pub(crate) fn parse_type_params(&mut self) -> ParseResult<Vec<String>> {
+        let mut params = Vec::new();
+        if self.eat(TokenKind::Less).is_none() {
+            return Ok(params);
+        }
+        while !self.at(TokenKind::Greater) {
+            let (name, _) = self.expect_name("type parameter needs a name")?;
+            params.push(name);
+            if self.eat(TokenKind::Comma).is_none() {
+                break;
+            }
+        }
+        self.expect_greater("expected > after type parameters")?;
+        Ok(params)
+    }
+
+    pub(crate) fn parse_turbofish(&mut self, name: &mut String) -> ParseResult<()> {
+        if !(self.at(TokenKind::ColonColon) && self.kind_at(1) == TokenKind::Less) {
+            return Ok(());
+        }
+        self.advance();
+        self.advance();
+        let args = self.parse_generic_list()?;
+        name.push_str("::<");
+        name.push_str(&args.join(","));
+        name.push('>');
+        Ok(())
+    }
+
+    fn parse_generic_args(&mut self) -> ParseResult<Vec<String>> {
+        self.expect(TokenKind::Less, "expected < to start type arguments")?;
+        self.parse_generic_list()
+    }
+
+    fn parse_generic_list(&mut self) -> ParseResult<Vec<String>> {
+        let mut args = Vec::new();
+        loop {
+            let ty = self.parse_type()?;
+            args.push(ty.render());
+            if self.eat(TokenKind::Comma).is_none() {
+                break;
+            }
+        }
+        self.expect_greater("expected > after type arguments")?;
+        Ok(args)
+    }
+
+    fn expect_greater(&mut self, help: &str) -> ParseResult<()> {
+        if self.at(TokenKind::Greater) {
+            self.advance();
+            return Ok(());
+        }
+        if self.at(TokenKind::Shr) {
+            let token = self.peek();
+            self.tokens[self.position] =
+                bpc_lexer::Token::new(TokenKind::Greater, token.start() + 1, token.end());
+            return Ok(());
+        }
+        self.expect(TokenKind::Greater, help)?;
+        Ok(())
     }
 
     fn parse_array_type(&mut self) -> ParseResult<TypeExpr> {

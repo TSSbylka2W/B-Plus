@@ -36,3 +36,6 @@ ffi|examples/ffi.b+|tests/e2e/expected/ffi.txt||0|windows
 threads|examples/threads.b+|tests/e2e/expected/threads.txt||0|windows
 callbacks|examples/callbacks.b+|tests/e2e/expected/callbacks.txt||0|windows
 atomics|examples/atomics.b+|tests/e2e/expected/atomics.txt||0|windows
+generics|examples/generics.b+|tests/e2e/expected/generics.txt
+defer|examples/defer.b+|tests/e2e/expected/defer.txt
+inline_tests|examples/inline_tests.b+|tests/e2e/expected/inline_tests.txt

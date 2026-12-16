@@ -36,6 +36,7 @@ pub struct Param {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionItem {
     pub name: String,
+    pub type_params: Vec<String>,
     pub exported: bool,
     pub params: Vec<Param>,
     pub return_type: TypeExpr,
@@ -60,6 +61,7 @@ pub struct FieldDef {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StructItem {
     pub name: String,
+    pub type_params: Vec<String>,
     pub attributes: Vec<Attribute>,
     pub fields: Vec<FieldDef>,
 }

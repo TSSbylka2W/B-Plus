@@ -160,6 +160,6 @@ fn castable(ty: &Ty) -> bool {
     ty.is_scalar()
         || matches!(
             ty,
-            Ty::Any | Ty::Ptr(_) | Ty::Null | Ty::Ref(_) | Ty::MutRef(_)
+            Ty::Any | Ty::String | Ty::Ptr(_) | Ty::Null | Ty::Ref(_) | Ty::MutRef(_)
         )
 }

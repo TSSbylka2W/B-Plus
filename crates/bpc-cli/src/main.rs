@@ -18,6 +18,7 @@ mod hlsl_util;
 mod native;
 mod pipeline;
 mod render;
+mod tester;
 
 #[cfg(test)]
 mod args_tests;

@@ -11,6 +11,7 @@ Usage:
                       build a B+ program and run it when the target matches
   bpc check <file>    parse, check and lower a B+ program
   bpc strict <file>   run the strict checker on a B+ program
+  bpc test <file>     compile and run inline test blocks from a B+ program
   bpc ir <file>       print the lowered MIR for a B+ program
   bpc hir <file>      print the lowered HIR for a B+ program
   bpc bir <file>      print the lowered BIR for a B+ program
@@ -51,6 +52,7 @@ where
             })?;
             write_stdout(b"ok\n").map(|()| 0)
         }
+        Command::Test(path) => crate::tester::run(&path),
         Command::Doctor => {
             let text = crate::doctor::run()?;
             write_stdout(text.as_bytes()).map(|()| 0)

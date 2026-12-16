@@ -1,0 +1,10 @@
+42
+7
+6
+25
+25
+100
+abcd
+true
+dcba
+xyxyxy

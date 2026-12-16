@@ -145,6 +145,66 @@ extern fn bplus_exit(code: i64);
 (возвращает старое значение), `atomic_fence()` работают с `i64`-ячейкой по
 адресу на Windows и Linux x64 (`lock`/`mfence`). Пример: `examples/atomics.b+`.
 
+## Обобщения (generics)
+
+Функции и структуры могут иметь параметры типа; применяется мономорфизация:
+для каждого набора типов создаётся отдельная функция/структура.
+
+```b+
+struct Box<T> {
+    value: T
+}
+
+fn identity<T>(x: T) -> T {
+    return x
+}
+
+fn main() {
+    print_i64(identity::<i64>(42))
+    let boxed: Box<i64> = Box::<i64> { value: 7 }
+    print_i64(boxed.value)
+}
+```
+
+Тип структуры в аннотациях пишется как `Box<i64>` (без `::`), в литерале —
+`Box::<i64> { ... }`, в вызове функции — `identity::<i64>(...)`. Поддерживаются
+несколько параметров, вложенные обобщения (`Wrap<Wrap<i64>>`) и `sizeof(T)`.
+Ограничений типов (traits/where) нет. Пример: `examples/generics.b+`.
+
+## defer
+
+`defer { ... }` выполняет блок при каждом выходе из функции, включая ранние
+`return`; несколько `defer` выполняются в обратном порядке. Пример:
+`examples/defer.b+`.
+
+```b+
+fn load(flag: bool) -> i64 {
+    defer {
+        print("cleanup")
+    }
+    if flag {
+        return 1
+    }
+    return 0
+}
+```
+
+## Встроенные тесты
+
+Блоки `test "имя" { ... }` на верхнем уровне файла (и импортируемых модулей)
+исключаются из обычной сборки; `bpc test <файл.b+>` собирает их в отдельную
+программу, запускает по порядку и печатает `test <имя> ... ok`. Встроенный
+`assert(condition)` завершает процесс с кодом 1 при ложном условии; при
+провале `bpc test` возвращает ошибку. Пример: `examples/inline_tests.b+`.
+
+## std
+
+`std/vec.b+` — обобщённый `Vec<T>` (`vec_new`, `vec_len`, `vec_get`, `vec_set`,
+`vec_push`, `vec_pop`, `vec_clear`, `vec_free`) поверх `mem_alloc`/`mem_copy`.
+`std/string.b+` — строковые помощники (`str_empty`, `str_append`, `str_equals`,
+`str_at`, `str_repeat`, `str_reverse`). Подключаются через `import "../std/vec.b+"`.
+Строки можно явно приводить к `i64` и обратно (`s as i64`, `ptr as string`).
+
 ## Точка входа
 
 ```b+
@@ -166,7 +226,9 @@ entry main {
 | встроенные `print` / `print_i64` | ✅ |
 | неявный возврат последнего выражения | ⛔ |
 | замыкания | ⛔ |
-| обобщения (generics) | ⛔ |
+| обобщения (generics) | ✅ (без трейтов) |
+| `defer` | ✅ |
+| встроенные `test` и `bpc test` | ✅ |
 
 ## Смотрите также
 

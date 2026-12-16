@@ -1,11 +1,16 @@
 #![forbid(unsafe_code)]
 
 pub mod ast;
+mod defer;
 mod module_loader;
+mod mono;
+mod mono_expr;
+mod mono_names;
+mod mono_walk;
 mod parser;
 pub mod parser_entry;
 
-pub use module_loader::load_program;
+pub use module_loader::{load_program, load_program_with_tests};
 pub use parser_entry::{ParseError, parse_program};
 
 #[cfg(test)]

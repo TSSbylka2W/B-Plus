@@ -56,6 +56,7 @@ pub fn emit(
         BuiltinFunction::AtomicAdd => crate::win_atomics::atomic_add(asm),
         BuiltinFunction::AtomicCas => crate::win_atomics::atomic_cas(asm),
         BuiltinFunction::AtomicFence => crate::win_atomics::atomic_fence(asm),
+        BuiltinFunction::Assert => crate::win_assert::assert(asm, imports),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

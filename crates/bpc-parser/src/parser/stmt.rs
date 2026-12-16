@@ -1,5 +1,7 @@
 use super::{ParseResult, Parser};
-use crate::ast::{Block, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind};
+use crate::ast::{
+    Block, Expr, ExprKind, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind,
+};
 use bpc_lexer::TokenKind;
 
 impl Parser {
@@ -36,6 +38,22 @@ impl Parser {
             TokenKind::KwLoop => {
                 self.advance();
                 StmtKind::Loop(self.parse_block()?)
+            }
+            TokenKind::KwDefer if self.kind_at(1) == TokenKind::LBrace => {
+                let keyword = self.advance();
+                let block = self.parse_block()?;
+                let block_span = block.span;
+                let callee = Expr::new(ExprKind::Identifier("defer".to_owned()), keyword.span());
+                let arg = Expr::new(ExprKind::Block(block), block_span);
+                let _ = self.eat(TokenKind::Semicolon);
+                let call = Expr::new(
+                    ExprKind::Call {
+                        callee: Box::new(callee),
+                        args: vec![arg],
+                    },
+                    self.span(start),
+                );
+                StmtKind::Expr(call)
             }
             _ => {
                 let expression = self.parse_expr()?;

@@ -1,7 +1,7 @@
 use super::{ParseResult, Parser};
 use crate::ast::{
-    EntryItem, EnumItem, FireItem, FunctionItem, ImportItem, Item, ItemKind, Param, PipelineItem,
-    PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
+    EntryItem, EnumItem, FireItem, FunctionItem, Item, ItemKind, Param, PipelineItem, PipelinePass,
+    PipelineResource, StateItem, StateMember, StructItem, Transition,
 };
 use bpc_lexer::TokenKind;
 
@@ -57,25 +57,10 @@ impl Parser {
         })
     }
 
-    fn parse_import(&mut self) -> ParseResult<ImportItem> {
-        self.expect(TokenKind::KwImport, "expected import")?;
-        let token = self.expect(
-            TokenKind::StringLiteral,
-            "import needs a quoted path, for example import \"lib.b+\"",
-        )?;
-        let path = {
-            let text = self.text(token);
-            text.strip_prefix('"')
-                .and_then(|inner| inner.strip_suffix('"'))
-                .unwrap_or(text)
-                .to_owned()
-        };
-        let _ = self.eat(TokenKind::Semicolon);
-        Ok(ImportItem { path })
-    }
     fn parse_function(&mut self) -> ParseResult<FunctionItem> {
         self.expect(TokenKind::KwFn, "expected fn")?;
         let (name, _) = self.expect_name("function needs a name")?;
+        let type_params = self.parse_type_params()?;
         self.expect(TokenKind::LParen, "expected ( after function name")?;
         let mut params = Vec::new();
         while !self.at(TokenKind::RParen) {
@@ -99,6 +84,7 @@ impl Parser {
         let body = self.parse_block()?;
         Ok(FunctionItem {
             name,
+            type_params,
             exported: false,
             params,
             return_type,
@@ -109,6 +95,7 @@ impl Parser {
     fn parse_struct(&mut self) -> ParseResult<StructItem> {
         self.expect(TokenKind::KwStruct, "expected struct")?;
         let (name, _) = self.expect_name("struct needs a name")?;
+        let type_params = self.parse_type_params()?;
         self.expect(TokenKind::LBrace, "expected { after struct name")?;
         let mut fields = Vec::new();
         while !self.at(TokenKind::RBrace) {
@@ -132,6 +119,7 @@ impl Parser {
         self.expect(TokenKind::RBrace, "expected } after struct fields")?;
         Ok(StructItem {
             name,
+            type_params,
             attributes: Vec::new(),
             fields,
         })

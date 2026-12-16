@@ -195,7 +195,7 @@ bpc dll   <входной.b+>              — скомпилировать в D
 bpc hlsl  <входной.b+>              — сгенерировать HLSL шейдер
 bpc mir   <входной.b+>              — сгенерировать COFF .obj
 bpc bpl   <входной.b+>              — понизить B+ до BIR и вывести
-bpc test  <тест.bpt>                — запустить тест
+bpc test  <входной.b+>              — запустить встроенные test-блоки
 ```
 
 #### `bpc dll <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]`
@@ -840,7 +840,7 @@ bpc dll   <input.b+>              — compile to DLL
 bpc hlsl  <input.b+>              — generate HLSL shader code
 bpc mir   <input.b+>              — generate COFF .obj
 bpc bpl   <input.b+>              — lower B+ to BIR and dump
-bpc test  <test.bpt>              — run test
+bpc test  <input.b+>              — run inline test blocks
 ```
 
 #### `bpc hlsl <input.b+> [-o <output.hlsl>]`

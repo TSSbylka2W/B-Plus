@@ -1,65 +1,7 @@
+use super::names::{can_start_expr, is_name_keyword};
 use super::{ParseResult, Parser};
 use crate::ast::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
 use bpc_lexer::TokenKind;
-
-const NAME_KEYWORDS: &[TokenKind] = &[
-    TokenKind::KwPrint,
-    TokenKind::KwRun,
-    TokenKind::KwFree,
-    TokenKind::KwBody,
-    TokenKind::KwStep,
-    TokenKind::KwPublish,
-    TokenKind::KwEnter,
-    TokenKind::KwExit,
-    TokenKind::KwPanic,
-    TokenKind::KwSizeof,
-    TokenKind::KwAlignof,
-    TokenKind::KwTypeof,
-    TokenKind::KwThis,
-    TokenKind::KwSuper,
-    TokenKind::KwMachine,
-    TokenKind::KwKernel,
-    TokenKind::KwType,
-];
-
-fn is_name_keyword(kind: TokenKind) -> bool {
-    NAME_KEYWORDS.contains(&kind)
-}
-
-pub(super) fn can_start_expr(kind: TokenKind) -> bool {
-    is_name_keyword(kind)
-        || matches!(
-            kind,
-            TokenKind::IntLiteral
-                | TokenKind::FloatLiteral
-                | TokenKind::StringLiteral
-                | TokenKind::CharLiteral
-                | TokenKind::ByteLiteral
-                | TokenKind::ByteStringLiteral
-                | TokenKind::KwTrue
-                | TokenKind::KwFalse
-                | TokenKind::KwNull
-                | TokenKind::Identifier
-                | TokenKind::KwSelf
-                | TokenKind::LParen
-                | TokenKind::LBracket
-                | TokenKind::LBrace
-                | TokenKind::KwIf
-                | TokenKind::KwMatch
-                | TokenKind::KwReturn
-                | TokenKind::KwBreak
-                | TokenKind::KwContinue
-                | TokenKind::Minus
-                | TokenKind::Bang
-                | TokenKind::Tilde
-                | TokenKind::Amp
-                | TokenKind::Star
-                | TokenKind::KwNot
-                | TokenKind::KwRef
-                | TokenKind::KwDeref
-                | TokenKind::KwTry
-        )
-}
 
 impl Parser {
     pub(crate) fn parse_primary(&mut self) -> ParseResult<Expr> {
@@ -186,7 +128,7 @@ impl Parser {
     }
 
     fn parse_name_expression(&mut self) -> ParseResult<Expr> {
-        let (name, span) = if self.at(TokenKind::KwSelf) {
+        let (mut name, span) = if self.at(TokenKind::KwSelf) {
             let token = self.advance();
             ("Self".to_owned(), token.span())
         } else if self.at(TokenKind::Identifier) || is_name_keyword(self.kind()) {
@@ -195,6 +137,7 @@ impl Parser {
         } else {
             self.expect_name("expected name")?
         };
+        self.parse_turbofish(&mut name)?;
         let start = span.start();
         if name == "Self" || self.kind() != TokenKind::LBrace || !self.allow_struct_literal {
             return Ok(Expr::new(ExprKind::Identifier(name), span));

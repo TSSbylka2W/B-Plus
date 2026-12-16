@@ -1,12 +1,15 @@
 mod attr;
 mod expr;
 mod expr_primary;
+mod import_item;
 mod item;
+mod names;
 mod pattern;
 mod stmt;
+mod test_item;
 mod ty;
 
-use crate::ast::Program;
+use crate::ast::{Program, TestItem};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
 use bpc_lexer::{Lexer, Token, TokenKind};
 
@@ -19,6 +22,7 @@ pub struct Parser {
     position: usize,
     errors: Vec<Diagnostic>,
     allow_struct_literal: bool,
+    tests: Vec<TestItem>,
 }
 
 impl Parser {
@@ -36,19 +40,30 @@ impl Parser {
             position: 0,
             errors: Vec::new(),
             allow_struct_literal: true,
+            tests: Vec::new(),
         }
     }
 
     pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {
         let mut items = Vec::new();
         while !self.at(TokenKind::Eof) {
+            if self.at(TokenKind::Identifier)
+                && self.text(self.peek()) == "test"
+                && self.kind_at(1) == TokenKind::StringLiteral
+            {
+                match self.parse_test() {
+                    Ok(test) => self.tests.push(test),
+                    Err(()) => self.recover_to_item(),
+                }
+                continue;
+            }
             match self.parse_item() {
                 Ok(item) => items.push(item),
                 Err(()) => self.recover_to_item(),
             }
         }
         if self.errors.is_empty() {
-            Ok(Program::new(items))
+            Ok(Program::new(items).with_tests(self.tests))
         } else {
             Err(self.errors)
         }

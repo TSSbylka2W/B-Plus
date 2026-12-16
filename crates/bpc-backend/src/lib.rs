@@ -25,6 +25,7 @@ mod runtime;
 mod stdlib_runtime;
 mod string_runtime;
 mod text;
+mod win_assert;
 mod win_atomics;
 mod win_ffi;
 mod win_file;

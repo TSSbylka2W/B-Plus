@@ -128,7 +128,8 @@ impl Vm<'_> {
             | BuiltinFunction::AtomicStore
             | BuiltinFunction::AtomicAdd
             | BuiltinFunction::AtomicCas
-            | BuiltinFunction::AtomicFence => {
+            | BuiltinFunction::AtomicFence
+            | BuiltinFunction::Assert => {
                 return crate::stdlib::builtin(self, *kind, args).map(Some);
             }
             BuiltinFunction::NetTcpListen
