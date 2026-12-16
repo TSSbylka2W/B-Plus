@@ -14,10 +14,12 @@ Usage:
   bpc ir <file>       print the lowered MIR for a B+ program
   bpc hir <file>      print the lowered HIR for a B+ program
   bpc bir <file>      print the lowered BIR for a B+ program
+  bpc bpl <file>      alias for bpc bir (B+ to BIR lowering dump)
   bpc cfg <file>      print the MIR control-flow graph
   bpc dom <file>      print the MIR dominator sets and tree
   bpc loops <file>    print natural loops of the MIR
   bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
+  bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
   bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
@@ -84,6 +86,15 @@ where
             } else {
                 write_stdout(formatted.as_bytes()).map(|()| 0)
             }
+        }
+        Command::Explain { code, json } => {
+            let entry = crate::explain::lookup(&code).map_err(CliError::usage)?;
+            let format = if json {
+                crate::explain::Format::Json
+            } else {
+                crate::explain::Format::Human
+            };
+            write_stdout(crate::explain::render(entry, format).as_bytes()).map(|()| 0)
         }
         Command::Run {
             path,

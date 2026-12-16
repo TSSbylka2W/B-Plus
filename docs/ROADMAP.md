@@ -86,4 +86,7 @@
 - [x] `bpc fmt` (`-w`/`--write`): token-based formatter with four-space
   indentation, operator spacing, `{}`/`else`/`for` layout, preserved comments
   and syntax validation; idempotent on all examples;
+- [x] `bpc explain <code> [--format=human|json|agent]` и `bpc bpl` (алиас
+  `bpc bir`): каталог актуальных кодов ошибок Rust-компилятора
+  (`E0001`, `E0101`–`E0702`) с человекочитаемым и JSON-выводом;
 - [ ] расширенная диагностика (подсказки, исправления).
