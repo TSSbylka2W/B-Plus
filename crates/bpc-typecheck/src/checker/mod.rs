@@ -1,6 +1,11 @@
 mod aggregate;
+mod bind;
+mod borrow;
+mod borrow_lifetime;
+mod borrow_scan;
 mod builtins;
 mod expr;
+mod expr_control;
 mod flow;
 mod gpu;
 mod items;
@@ -13,7 +18,7 @@ use crate::error::TypeCheckError;
 use crate::layout::LayoutEngine;
 use crate::ty::{IntKind, Ty, ty_display};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
-use bpc_parser::ast::{LetKeyword, Literal, Program, TypeExpr};
+use bpc_parser::ast::{Literal, Program, TypeExpr};
 use bpc_resolver::{DefId, DefKind, Resolution};
 use std::collections::{BTreeMap, HashMap};
 
@@ -32,6 +37,8 @@ pub struct Binding {
     pub(crate) ty: Ty,
     pub(crate) mutable: bool,
     pub(crate) mutable_fix_at: Option<u32>,
+    pub(crate) id: u32,
+    pub(crate) origins: std::collections::BTreeSet<u32>,
 }
 
 pub struct Checker<'a> {
@@ -46,6 +53,9 @@ pub struct Checker<'a> {
     pub(crate) env: Vec<BTreeMap<String, Binding>>,
     pub(crate) return_ty: Ty,
     pub(crate) loop_depth: usize,
+    pub(crate) borrow: borrow::BorrowState,
+    pub(crate) borrow_scopes: Vec<Vec<u32>>,
+    pub(crate) declaring_global: bool,
 }
 
 impl<'a> Checker<'a> {
@@ -62,6 +72,9 @@ impl<'a> Checker<'a> {
             env: Vec::new(),
             return_ty: Ty::Void,
             loop_depth: 0,
+            borrow: borrow::BorrowState::default(),
+            borrow_scopes: Vec::new(),
+            declaring_global: false,
         }
     }
 
@@ -92,42 +105,13 @@ impl<'a> Checker<'a> {
 
     pub(crate) fn push_scope(&mut self) {
         self.env.push(BTreeMap::new());
+        self.borrow_scopes.push(Vec::new());
     }
 
     pub(crate) fn pop_scope(&mut self) {
         self.env.pop();
-    }
-
-    pub(crate) fn bind(&mut self, name: &str, ty: Ty, mutable: bool) {
-        self.bind_with_mut_fix(name, ty, mutable, None);
-    }
-
-    pub(crate) fn bind_let(
-        &mut self,
-        name: &str,
-        ty: Ty,
-        mutable: bool,
-        keyword: LetKeyword,
-        keyword_span: ByteSpan,
-    ) {
-        let fix_at = if !mutable && keyword == LetKeyword::Let {
-            Some(keyword_span.end())
-        } else {
-            None
-        };
-        self.bind_with_mut_fix(name, ty, mutable, fix_at);
-    }
-
-    fn bind_with_mut_fix(&mut self, name: &str, ty: Ty, mutable: bool, fix_at: Option<u32>) {
-        if let Some(scope) = self.env.last_mut() {
-            scope.insert(
-                name.to_owned(),
-                Binding {
-                    ty,
-                    mutable,
-                    mutable_fix_at: fix_at,
-                },
-            );
+        if let Some(popped) = self.borrow_scopes.pop() {
+            self.check_scope_end(&popped);
         }
     }
 

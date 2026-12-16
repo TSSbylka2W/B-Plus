@@ -235,3 +235,26 @@ fn checks_every_example_file() {
     assert!(checked > 0, "no example files found");
     assert!(failures.is_empty(), "type check failures: {failures:#?}");
 }
+
+#[test]
+fn reports_borrow_and_lifetime_errors() {
+    let returned = check_error_codes("fn f() -> &i64 { var x: i64 = 1; return &x } fn main() {}");
+    assert!(returned.iter().any(|code| code == "E0334"));
+    let conflict = check_error_codes(
+        "fn take(a: &mut i64, b: &mut i64) {} fn main() { var x: i64 = 1; take(&mut x, &mut x); }",
+    );
+    assert!(conflict.iter().any(|code| code == "E0333"));
+    let shared =
+        check_error_codes("fn main() { var x: i64 = 1; let r: &i64 = &x; x = 2; print_i64(*r); }");
+    assert!(shared.iter().any(|code| code == "E0333"));
+    let dangling = check_error_codes(
+        "var G: i64 = 1; fn main() { let mut r: &i64 = &G; if true { var inner: i64 = 2; r = &inner; } }",
+    );
+    assert!(dangling.iter().any(|code| code == "E0334"));
+    check(
+        "fn bump(p: &mut i64) { *p += 1; } fn main() { var x: i64 = 1; bump(&mut x); bump(&mut x); let r: &i64 = &x; print_i64(*r); }",
+    );
+    check(
+        "fn main() { var arr: [2]i64 = [1, 2]; let r: &mut [2]i64 = &mut arr; r[0] = 9; print_i64(arr[0]); }",
+    );
+}

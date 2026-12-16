@@ -12,22 +12,15 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Borrow checker for safe references: E0333 on conflicting `&T`/`&mut T` borrows, reads/writes/assignments through borrowed owners and double mutable borrows; E0334 when returning a reference to a local or letting a reference outlive its owner; borrows end at last use, reference parameters/globals may be returned; tests plus `examples/borrow.b+`.
+- Pointer indexing `p[i]`: read/write at `i * sizeof(T)` without bounds checks in HIR/BIR/MIR/VM/x64, `examples/pointers.b+`.
 - Raw pointers `*T`: parser, typechecker, `null` typed only for pointers, casts between pointers/refs/integers, `*p` deref, auto-deref for `p.field`, layout/sizeof = 8, VM/native tests and `examples/pointers.b+`.
 - `read_i64()` stdin builtin: line with optional `-` and digits (`0` on EOF/error).
 - Windows PE startup sets the console output code page to UTF-8 (`SetConsoleOutputCP(65001)`), so Cyrillic text renders correctly.
 - Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.b+`.
 - Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`, `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus `examples/memory_strings.b+` E2E coverage.
-- File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`,
-  `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
-  `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes
-  with a bump allocator for `read_file` results and `examples/file_io.b+` E2E.
-- Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe machine-applicable
-  fixes attached to parser errors for missing closing `)`, `]`, `}`,
-  strict-checker errors `E0402`/`E0403`/`E0405` (unreachable/duplicate match
-  arm and unreachable statement removal) and `E0315` (inserting `mut` into a
-  `let` binding); deterministic multi-round application with overlap and UTF-8
-  range validation in `bpc-diagnostics::apply`, `fix [safe]` lines in CLI
-  error output, and unit tests for fix application and each fix producer.
+- File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`, `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`, `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes, `examples/file_io.b+`.
+- Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe fixes for parser errors (missing `)`/`]`/`}`), strict errors `E0402`/`E0403`/`E0405` and `E0315`, multi-round application, `fix [safe]` output, tests.
 - Standard library lite: builtins `print_bool`, `strlen`, `strcmp`,
   `abs_i64`, `min_i64`, `max_i64` implemented in the resolver, HIR,
   typechecker, VM and native x64 runtimes (Windows and Linux), with static

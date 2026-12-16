@@ -51,6 +51,7 @@ impl Checker<'_> {
 
     pub(crate) fn collect_globals(&mut self) {
         let program = self.program;
+        self.declaring_global = true;
         for item in program.items() {
             if let ItemKind::Global(statement) = &item.kind
                 && let StmtKind::Let(let_stmt) = &statement.kind
@@ -61,15 +62,14 @@ impl Checker<'_> {
                     .as_ref()
                     .map(|init| self.check_expr(init, annotated.as_ref()));
                 let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
-                self.bind_let(
-                    &let_stmt.name,
-                    ty,
-                    let_stmt.mutable,
-                    let_stmt.keyword,
-                    let_stmt.keyword_span,
-                );
+                let origins = let_stmt
+                    .init
+                    .as_ref()
+                    .map_or_default(|init| self.expr_origins(init.span));
+                self.bind_let_at(let_stmt, ty, statement.span, origins);
             }
         }
+        self.declaring_global = false;
     }
 
     pub(crate) fn check_fires(&mut self) {
@@ -97,6 +97,7 @@ impl Checker<'_> {
     }
 
     fn check_function(&mut self, function: &FunctionItem) {
+        self.begin_function_borrow(&function.body);
         self.push_scope();
         for param in &function.params {
             let ty = self.resolve_type(&param.ty);

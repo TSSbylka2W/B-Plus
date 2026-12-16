@@ -35,19 +35,26 @@ impl Lowerer<'_> {
         address: MirVReg,
         index_reg: RegId,
     ) -> Option<(MirVReg, Ty)> {
-        let Ty::Array { length, element } = ty else {
-            self.error(
-                "E0701",
-                "index projection applied to a non-array value".to_owned(),
-                ByteSpan::saturating_new(0, 0),
-            );
-            return None;
+        let (element, array_length) = match ty {
+            Ty::Array { length, element } => ((**element).clone(), Some(*length)),
+            Ty::Ptr(element) => ((**element).clone(), None),
+            _ => {
+                self.error(
+                    "E0701",
+                    "index projection applied to a non-array value".to_owned(),
+                    ByteSpan::saturating_new(0, 0),
+                );
+                return None;
+            }
         };
-        let element = (**element).clone();
         let scale = u32::try_from(self.layouts.size_of(&element)).unwrap_or(u32::MAX);
         let index = self.reg_vreg(index_reg);
+        let Some(length) = array_length else {
+            let address = self.indexed_address(address, index, scale);
+            return Some((address, element));
+        };
         let (base, bound) = if let Some(bound) = length {
-            (address, self.const_value(*bound))
+            (address, self.const_value(bound))
         } else {
             let pointer = self.load_word(address);
             let length_address = self.offset_address(address, 8);

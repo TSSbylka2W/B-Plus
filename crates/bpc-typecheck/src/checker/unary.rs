@@ -1,9 +1,34 @@
 use super::Checker;
+use super::borrow::type_may_hold_ref;
 use crate::const_eval::{eval_int, fits_int};
 use crate::ty::Ty;
 use bpc_parser::ast::{Expr, ExprKind, Literal, UnaryOp};
 
 impl Checker<'_> {
+    pub(super) fn infer_unary_expr(
+        &mut self,
+        op: UnaryOp,
+        operand: &Expr,
+        expected: Option<&Ty>,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> Ty {
+        if matches!(op, UnaryOp::Reference | UnaryOp::MutableReference) {
+            let ty = self.infer_unary(op, operand, expected);
+            let roots = self.place_roots(operand);
+            self.register_borrow_creation(op == UnaryOp::MutableReference, &roots, span);
+            if type_may_hold_ref(&ty) {
+                self.set_origins(span, roots);
+            }
+            return ty;
+        }
+        let ty = self.infer_unary(op, operand, expected);
+        if op == UnaryOp::Dereference && type_may_hold_ref(&ty) {
+            let origins = self.expr_origins(operand.span);
+            self.set_origins(span, origins);
+        }
+        ty
+    }
+
     pub(super) fn infer_unary(&mut self, op: UnaryOp, operand: &Expr, expected: Option<&Ty>) -> Ty {
         match op {
             UnaryOp::Negate => {

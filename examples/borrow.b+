@@ -1,0 +1,32 @@
+var GLOBAL: i64 = 100
+
+fn add(p: &mut i64, n: i64) {
+    *p += n
+}
+
+fn read(p: &i64) -> i64 {
+    return *p
+}
+
+fn pass(p: &i64) -> &i64 {
+    return p
+}
+
+fn main() {
+    var x: i64 = 5
+    add(&mut x, 7)
+    add(&mut x, 1)
+    let r: &i64 = &x
+    print_i64(*r)
+    print_i64(read(pass(r)))
+    var y: i64 = 10
+    let m: &mut i64 = &mut y
+    add(m, 5)
+    print_i64(y)
+    let g: &i64 = &GLOBAL
+    print_i64(*g)
+    var arr: [2]i64 = [1, 2]
+    let a: &mut [2]i64 = &mut arr
+    a[1] = 8
+    print_i64(arr[1])
+}

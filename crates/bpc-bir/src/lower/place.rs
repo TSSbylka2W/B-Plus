@@ -29,8 +29,15 @@ impl Lowerer<'_> {
                 place
             }
             HirExprKind::Index { object, index } => {
-                let mut place = self.lower_place(object);
                 let lowered = self.lower_expr(index);
+                if matches!(object.ty, bpc_typecheck::Ty::Ptr(_)) {
+                    let pointer = self.lower_expr(object);
+                    return Place {
+                        root: PlaceRoot::Reg(pointer),
+                        path: vec![Projection::Index(lowered)],
+                    };
+                }
+                let mut place = self.lower_place(object);
                 place.path.push(Projection::Index(lowered));
                 place
             }
