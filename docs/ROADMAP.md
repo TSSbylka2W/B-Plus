@@ -83,5 +83,7 @@
 - [x] `import "path"` и модули: относительные пути, вложенные импорты,
   дедупликация/циклы по каноническому пути, `E0104` для ненайденного файла;
 - [ ] stdlib-lite;
-- [ ] `bpc fmt`;
+- [x] `bpc fmt` (`-w`/`--write`): token-based formatter with four-space
+  indentation, operator spacing, `{}`/`else`/`for` layout, preserved comments
+  and syntax validation; idempotent on all examples;
 - [ ] расширенная диагностика (подсказки, исправления).

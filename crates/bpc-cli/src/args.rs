@@ -45,6 +45,10 @@ pub enum Command {
     Cfg(String),
     Dom(String),
     Loops(String),
+    Fmt {
+        path: String,
+        write: bool,
+    },
     Help,
     Version,
 }
@@ -67,6 +71,7 @@ where
         "cfg" => path_command(&mut iter, Command::Cfg),
         "dom" => path_command(&mut iter, Command::Dom),
         "loops" => path_command(&mut iter, Command::Loops),
+        "fmt" => fmt_command(&mut iter),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -111,6 +116,28 @@ where
         target,
         output,
     })
+}
+
+fn fmt_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut write = false;
+    for arg in iter {
+        match arg.as_str() {
+            "-w" | "--write" => write = true,
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => {
+                if path.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                }
+                path = Some(other.to_owned());
+            }
+        }
+    }
+    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    Ok(Command::Fmt { path, write })
 }
 
 fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>
@@ -169,5 +196,24 @@ mod tests {
             parse(vec!["bir".to_owned(), "a.b+".to_owned()]),
             Ok(Command::Bir("a.b+".to_owned()))
         );
+        assert_eq!(
+            parse(vec!["fmt".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Fmt {
+                path: "a.b+".to_owned(),
+                write: false
+            })
+        );
+        assert_eq!(
+            parse(vec![
+                "fmt".to_owned(),
+                "--write".to_owned(),
+                "a.b+".to_owned()
+            ]),
+            Ok(Command::Fmt {
+                path: "a.b+".to_owned(),
+                write: true
+            })
+        );
+        assert!(parse(vec!["fmt".to_owned()]).is_err());
     }
 }

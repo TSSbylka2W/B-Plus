@@ -5,10 +5,14 @@ mod commands;
 mod doctor;
 mod dump;
 mod error;
+mod formatter;
 mod graph;
 mod native;
 mod pipeline;
 mod render;
+
+#[cfg(test)]
+mod formatter_tests;
 
 use std::process::ExitCode;
 

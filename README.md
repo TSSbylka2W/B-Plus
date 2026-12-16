@@ -185,6 +185,7 @@ bpc bir   <входной.b+>              — вывести BIR
 bpc cfg   <входной.b+>              — вывести граф потока управления MIR
 bpc dom   <входной.b+>              — вывести дерево доминирования MIR
 bpc loops <входной.b+>              — вывести иерархию циклов MIR
+bpc fmt   <входной.b+> [-w]         — отформатировать исходник B+ (или перезаписать с -w)
 bpc doctor                          — самопроверка компилятора и бэкендов
 bpc --version                       — версия компилятора
 bpc dll   <входной.b+>              — скомпилировать в DLL
@@ -262,6 +263,19 @@ bpc check hello.b+    — проверить программу, не компи
 ```
 
 Код возврата: `0` — все слои проверены, `1` — ошибка (указывается слой).
+
+#### `bpc fmt <input.b+> [-w|--write]`
+
+Форматирует исходник B+ по токенам: четыре пробела на уровень отступа, пробелы
+вокруг операторов, пустые блоки `{}`, `} else {` и заголовки `for` в одну
+строку; комментарии сохраняются. Перед форматированием проверяется синтаксис.
+По умолчанию результат печатается в stdout, с `-w`/`--write` файл
+перезаписывается на месте. Форматирование идемпотентно.
+
+```bash
+bpc fmt hello.b+          — вывести отформатированный код
+bpc fmt -w hello.b+       — перезаписать файл
+```
 
 #### `bpc doctor`
 
@@ -771,6 +785,7 @@ bpc bir   <input.b+>              — dump BIR
 bpc cfg   <input.b+>              — dump MIR control flow graph
 bpc dom   <input.b+>              — dump MIR dominator tree
 bpc loops <input.b+>              — dump MIR loop hierarchy
+bpc fmt   <input.b+> [-w]         — format B+ source (or rewrite with -w)
 bpc doctor                        — compiler and backend self-check
 bpc --version                     — print compiler version
 bpc dll   <input.b+>              — compile to DLL
@@ -800,6 +815,19 @@ bpc hlsl pipeline.b+ -o pipeline.hlsl
 The same MIR can be inspected with `bpc ir`, `bpc cfg`, `bpc dom`, and
 `bpc loops`; `bpc hir` and `bpc bir` dump the intermediate representations,
 and `bpc strict` runs the strict checker.
+
+#### `bpc fmt <input.b+> [-w|--write]`
+
+Formats B+ source token by token: four spaces per indent level, spaces around
+operators, empty blocks `{}`, `} else {` chains and one-line `for` headers;
+comments are preserved. Syntax is validated before formatting. The result is
+printed to stdout by default; `-w`/`--write` rewrites the file in place.
+Formatting is idempotent.
+
+```bash
+bpc fmt hello.b+          — print formatted source
+bpc fmt -w hello.b+       — rewrite the file
+```
 
 #### `bpc run <input.b+>`
 

@@ -46,6 +46,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   nested imports and skip duplicate/cyclic loads by canonical path; a missing
   file reports `E0104` at the import statement, all loaded items join the
   program for resolution and lowering (E2E case `imports`, 22 cases per target).
+- `bpc fmt <file> [-w|--write]`: token-based B+ formatter with four-space
+  indentation, operator spacing, empty `{}` blocks, `} else {` chains,
+  one-line `for` headers and preserved comments; validates syntax before
+  formatting, prints to stdout by default, rewrites with `-w`, and is
+  idempotent on all examples.
 
 ## [0.2.2] - 2026-11-13
 
