@@ -12,6 +12,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- MIR optimizer enabled in `lower_checked`: local constant propagation/folding (binary, unary, casts with truncation), algebraic simplification, constant branch folding, unreachable block removal and dead pure-instruction elimination; unit tests in `bpc-mir`.
 - Borrow checker for safe references: E0333 on conflicting `&T`/`&mut T` borrows, reads/writes/assignments through borrowed owners and double mutable borrows; E0334 when returning a reference to a local or letting a reference outlive its owner; borrows end at last use, reference parameters/globals may be returned; tests plus `examples/borrow.b+`.
 - Pointer indexing `p[i]`: read/write at `i * sizeof(T)` without bounds checks in HIR/BIR/MIR/VM/x64, `examples/pointers.b+`.
 - Raw pointers `*T`: parser, typechecker, `null` typed only for pointers, casts between pointers/refs/integers, `*p` deref, auto-deref for `p.field`, layout/sizeof = 8, VM/native tests and `examples/pointers.b+`.
