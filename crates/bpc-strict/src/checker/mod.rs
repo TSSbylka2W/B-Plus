@@ -65,7 +65,7 @@ impl<'a> Checker<'a> {
                 ItemKind::Global(statement) => {
                     self.check_stmt(statement);
                 }
-                ItemKind::Struct(_) | ItemKind::Enum(_) => {}
+                ItemKind::Struct(_) | ItemKind::Enum(_) | ItemKind::Import(_) => {}
             }
         }
     }

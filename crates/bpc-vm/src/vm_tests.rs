@@ -1,11 +1,11 @@
-use bpc_parser::parse_program;
+use bpc_parser::load_program;
 use bpc_resolver::resolve_program;
 use bpc_typecheck::check_program;
 
 fn lower_source(source: &str, file: &str) -> bpc_mir::MirProgram {
-    let parsed = match parse_program(source, file) {
+    let parsed = match load_program(source, file) {
         Ok(program) => program,
-        Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
+        Err(diagnostics) => panic!("parse failed: {diagnostics:?}"),
     };
     let resolution = match resolve_program(&parsed, file) {
         Ok(resolution) => resolution,

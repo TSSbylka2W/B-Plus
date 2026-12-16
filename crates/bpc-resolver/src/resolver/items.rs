@@ -61,7 +61,7 @@ impl Resolver<'_> {
                 }
             }
             ItemKind::Struct(item_struct) => self.resolve_struct(item_struct, item.span),
-            ItemKind::Enum(_) => {}
+            ItemKind::Enum(_) | ItemKind::Import(_) => {}
             ItemKind::State(state) => {
                 if let Some(id) = def_id {
                     self.resolve_state(state, id, item.span);

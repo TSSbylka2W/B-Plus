@@ -1,6 +1,6 @@
 use crate::{DefKind, Resolution, resolve_program};
 use bpc_parser::ast::Program;
-use bpc_parser::parse_program;
+use bpc_parser::{load_program, parse_program};
 
 fn parse(source: &str) -> Program {
     match parse_program(source, "test.b+") {
@@ -224,14 +224,10 @@ fn resolves_every_example_file() {
             continue;
         };
         checked += 1;
-        let parsed = match parse_program(&source, &path.to_string_lossy()) {
+        let parsed = match load_program(&source, &path.to_string_lossy()) {
             Ok(program) => program,
-            Err(error) => {
-                failures.push(format!(
-                    "{} parse: {:?}",
-                    path.display(),
-                    error.diagnostics()
-                ));
+            Err(diagnostics) => {
+                failures.push(format!("{} parse: {diagnostics:?}", path.display()));
                 continue;
             }
         };

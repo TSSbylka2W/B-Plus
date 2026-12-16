@@ -1,7 +1,7 @@
 use super::{ParseResult, Parser};
 use crate::ast::{
-    EntryItem, EnumItem, Expr, FireItem, FunctionItem, Item, ItemKind, Param, PipelineItem,
-    PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
+    EntryItem, EnumItem, Expr, FireItem, FunctionItem, ImportItem, Item, ItemKind, Param,
+    PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
 };
 use bpc_lexer::TokenKind;
 
@@ -18,6 +18,7 @@ impl Parser {
             TokenKind::KwEntry => ItemKind::Entry(self.parse_entry()?),
             TokenKind::KwFire => ItemKind::Fire(self.parse_fire()?),
             TokenKind::KwPipeline => ItemKind::Pipeline(self.parse_pipeline()?),
+            TokenKind::KwImport => ItemKind::Import(self.parse_import()?),
             TokenKind::KwLet | TokenKind::KwVar | TokenKind::KwConst => {
                 ItemKind::Global(self.parse_stmt()?)
             }
@@ -26,7 +27,7 @@ impl Parser {
                 self.error_at(
                     token,
                     format!("expected item, found {}", token.kind().name()),
-                    "items are fn, struct, enum, state, entry, fire, pipeline or global var",
+                    "items are fn, struct, enum, state, entry, fire, pipeline, import or global var",
                 );
                 return Err(());
             }
@@ -35,6 +36,23 @@ impl Parser {
             kind,
             span: self.span(start),
         })
+    }
+
+    fn parse_import(&mut self) -> ParseResult<ImportItem> {
+        self.expect(TokenKind::KwImport, "expected import")?;
+        let token = self.expect(
+            TokenKind::StringLiteral,
+            "import needs a quoted path, for example import \"lib.b+\"",
+        )?;
+        let path = {
+            let text = self.text(token);
+            text.strip_prefix('"')
+                .and_then(|inner| inner.strip_suffix('"'))
+                .unwrap_or(text)
+                .to_owned()
+        };
+        let _ = self.eat(TokenKind::Semicolon);
+        Ok(ImportItem { path })
     }
 
     fn parse_function(&mut self) -> ParseResult<FunctionItem> {

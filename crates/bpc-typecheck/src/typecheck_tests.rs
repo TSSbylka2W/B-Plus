@@ -1,6 +1,6 @@
 use crate::{CheckedProgram, check_program};
 use bpc_parser::ast::Program;
-use bpc_parser::parse_program;
+use bpc_parser::{load_program, parse_program};
 use bpc_resolver::{Resolution, resolve_program};
 
 fn parse(source: &str) -> Program {
@@ -206,14 +206,10 @@ fn checks_every_example_file() {
         };
         checked += 1;
         let file = path.to_string_lossy();
-        let parsed = match parse_program(&source, &file) {
+        let parsed = match load_program(&source, &file) {
             Ok(program) => program,
-            Err(error) => {
-                failures.push(format!(
-                    "{} parse: {:?}",
-                    path.display(),
-                    error.diagnostics()
-                ));
+            Err(diagnostics) => {
+                failures.push(format!("{} parse: {diagnostics:?}", path.display()));
                 continue;
             }
         };

@@ -41,6 +41,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   bounds checks, passing and returning through functions; `len` folds to
   `N` for `[N]T` and reads the length word for slices; aggregate locals are
   zero-initialized on entry (E2E case `slices`, 21 cases per target).
+- Modules via `import "path"`: top-level imports with quoted paths and an
+  optional semicolon load files relative to the importing file, support
+  nested imports and skip duplicate/cyclic loads by canonical path; a missing
+  file reports `E0104` at the import statement, all loaded items join the
+  program for resolution and lowering (E2E case `imports`, 22 cases per target).
 
 ## [0.2.2] - 2026-11-13
 

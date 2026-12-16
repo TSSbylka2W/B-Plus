@@ -102,6 +102,23 @@ fn parses_plan_state_machine() {
 }
 
 #[test]
+fn parses_import_items() {
+    let program = parse_ok("import \"lib/math.b+\";\nimport \"other.b+\"\nfn main() {}");
+    assert_eq!(program.items().len(), 3);
+    match &program.items()[0].kind {
+        ItemKind::Import(import) => assert_eq!(import.path, "lib/math.b+"),
+        other => panic!("unexpected item: {other:?}"),
+    }
+    match &program.items()[1].kind {
+        ItemKind::Import(import) => assert_eq!(import.path, "other.b+"),
+        other => panic!("unexpected item: {other:?}"),
+    }
+    let error =
+        parse_program("import missing\nfn main() {}", "test.b+").expect_err("path must be quoted");
+    assert_eq!(error.diagnostics()[0].id(), "E0001");
+}
+
+#[test]
 fn reports_diagnostic_with_help() {
     let error = parse_program("fn main( { }", "bad.b+").expect_err("must fail");
     let first = error.diagnostics().first().expect("diagnostic");
