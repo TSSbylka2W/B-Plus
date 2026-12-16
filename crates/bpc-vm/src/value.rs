@@ -107,6 +107,7 @@ impl Vm<'_> {
             | BuiltinFunction::AbsI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
+            | BuiltinFunction::ReadI64
             | BuiltinFunction::MemAlloc
             | BuiltinFunction::MemFree
             | BuiltinFunction::MemCopy

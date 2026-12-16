@@ -13,6 +13,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::AbsI64 => crate::stdlib_runtime::abs_i64(asm),
         BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
+        BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
         BuiltinFunction::NetTcpListen => crate::net_runtime::tcp_listen(asm),
         BuiltinFunction::NetTcpAccept => crate::net_runtime::tcp_accept(asm),
         BuiltinFunction::NetTcpConnect => crate::net_runtime::tcp_connect(asm),
