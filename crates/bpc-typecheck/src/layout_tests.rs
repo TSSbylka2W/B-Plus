@@ -83,16 +83,34 @@ fn computes_packed_layout_with_unaligned_fields() {
 }
 
 #[test]
-fn keeps_native_slots_and_rejects_non_i64_fields() {
-    let layout = layout_of("struct Pair { a: i64, b: i64 }\nfn main() {}\n", "Pair");
-    assert_eq!(layout.size, 16);
-    assert_eq!(layout.align, 8);
-    assert_eq!(layout.fields[0].offset, 0);
-    assert_eq!(layout.fields[1].offset, 8);
-    assert_eq!(
-        check_error_codes("struct Bad { x: u32 }\nfn main() {}"),
-        vec!["E0323".to_owned()]
+fn lays_out_plain_structs_with_natural_field_types() {
+    let pair = layout_of("struct Pair { a: i64, b: i64 }\nfn main() {}\n", "Pair");
+    assert_eq!(pair.size, 16);
+    assert_eq!(pair.align, 8);
+    assert_eq!(pair.fields[0].offset, 0);
+    assert_eq!(pair.fields[1].offset, 8);
+    let mixed = layout_of(
+        "struct Mixed { flag: bool, tag: u16, value: i32, score: f64, byte: u8 }\nfn main() {}\n",
+        "Mixed",
     );
+    assert_eq!(mixed.size, 24);
+    assert_eq!(mixed.align, 8);
+    let offsets: Vec<u64> = mixed.fields.iter().map(|field| field.offset).collect();
+    assert_eq!(offsets, vec![0, 2, 4, 8, 16]);
+    let sizes: Vec<u64> = mixed.fields.iter().map(|field| field.size).collect();
+    assert_eq!(sizes, vec![1, 2, 4, 8, 1]);
+    let dense = layout_of("struct Dense { a: u8, b: u8 }\nfn main() {}\n", "Dense");
+    assert_eq!(dense.size, 2);
+    assert_eq!(dense.align, 1);
+    let nested = layout_of(
+        "struct Inner { a: i32, b: i16 }\nstruct Outer { tag: u8, inner: Inner, items: [3]u16 }\nfn main() {}\n",
+        "Outer",
+    );
+    assert_eq!(nested.size, 20);
+    assert_eq!(nested.align, 4);
+    let offsets: Vec<u64> = nested.fields.iter().map(|field| field.offset).collect();
+    assert_eq!(offsets, vec![0, 4, 12]);
+    check_ok("struct UsesRef { next: &mut i64, values: [4]i32 }\nfn main() {}\n");
 }
 
 #[test]

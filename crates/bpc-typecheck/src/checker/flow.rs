@@ -66,8 +66,19 @@ impl Checker<'_> {
                 }
             }
             ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
-                self.check_mutable_root(object);
+                let object_ty = self.check_expr(object, None);
+                match object_ty {
+                    Ty::Ref(_) => self.error(
+                        "E0315",
+                        "cannot assign through an immutable reference".to_owned(),
+                        expr.span,
+                        "use a mutable reference for assignment",
+                    ),
+                    Ty::MutRef(_) => {}
+                    _ => self.check_mutable_root(object),
+                }
             }
+            ExprKind::Paren(inner) => self.check_mutable_root(inner),
             ExprKind::Unary {
                 op: UnaryOp::Dereference,
                 operand,

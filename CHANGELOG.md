@@ -12,6 +12,14 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Struct fields of any scalar/nested/array/reference type with natural layout
+  (plus `#[packed]`/`#[align]`), auto-deref for field/index access through
+  `&`/`&mut`, write-through-`&T` rejection, f32 memory conversion in native/VM,
+  and compile-time diagnostics `E0328` (constant array index out of bounds),
+  `E0329` (constant division by zero), `E0330` (duplicate struct field, along
+  with resolver `E0102`/`E0202`); `bpc-strict` checks (`E0401`–`E0406`) now run
+  automatically in the normal compiler pipeline; new example
+  `examples/mixed_structs.b+` with E2E case.
 - Zero-copy foundation M5: SIMD-accelerated Internet checksum (SSE2/AVX2 with
   runtime feature detection and scalar fallback) and CRC32C (SSE4.2) in
   `bpc-sys::simd`, integrated into `bpc-proto`; zero-copy IPv4/UDP/TCP packet
