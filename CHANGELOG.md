@@ -12,6 +12,13 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Zero-copy foundation M2: GPU-layout validator for structured pipeline
+  resources (`element = StructName`) checking `#[repr(C)]` natural offsets,
+  non-overlapping fields, array stride and 16-byte element size, rejecting
+  `#[packed]` (E0325), big-endian fields (E0326) and invalid GPU layouts
+  (E0327); HLSL generator emits struct definitions with `LayoutEngine`
+  offsets/size comments and typed `StructuredBuffer<T>`/`RWStructuredBuffer<T>`
+  declarations.
 - Zero-copy foundation M1: deterministic `LayoutEngine` shared by typecheck,
   HIR, MIR, x64 PE/ELF backends, VM and CLI; struct attributes `#[repr(C)]`,
   `#[packed]` and `#[align(N)]` with exact offsets/sizes/alignment and
