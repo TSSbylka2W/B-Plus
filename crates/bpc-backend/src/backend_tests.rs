@@ -127,6 +127,29 @@ fn compile_pe_supports_arithmetic_and_calls() {
 }
 
 #[test]
+fn compile_file_io_builtins_for_both_targets() {
+    let source = "fn main() {\n\
+        let p: string = \"x.tmp\"\n\
+        let ok: bool = file_exists(p)\n\
+        let n: i64 = file_size(p)\n\
+        let w: i64 = write_file(p, \"abc\")\n\
+        let a: i64 = append_file(p, \"def\")\n\
+        let t: string = read_file(p)\n\
+        let fd: i64 = file_open(p, 0)\n\
+        var buf: [3]u8\n\
+        let r: i64 = file_read(fd, &mut buf[0], 3)\n\
+        let c: i64 = file_close(fd)\n\
+        let d: i64 = file_remove(p)\n\
+        print_bool(ok)\n\
+        print_i64(n + w + a + strlen(t) + r + c + d)\n\
+    }";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7fELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+}
+
+#[test]
 fn dll_image_has_sorted_exports() {
     let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
                   export fn zeta() -> i64 { return 9 }\nfn main() {}";
