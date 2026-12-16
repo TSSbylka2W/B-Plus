@@ -33,10 +33,30 @@ impl Reg {
 pub struct Mem {
     pub base: Reg,
     pub disp: i32,
+    pub index: Option<Reg>,
 }
 
 impl Mem {
     pub const fn new(base: Reg, disp: i32) -> Self {
-        Self { base, disp }
+        Self {
+            base,
+            disp,
+            index: None,
+        }
+    }
+
+    pub const fn with_index(base: Reg, index: Reg, disp: i32) -> Self {
+        Self {
+            base,
+            disp,
+            index: Some(index),
+        }
+    }
+
+    pub const fn index_code(self) -> usize {
+        match self.index {
+            Some(index) => index.code(),
+            None => 0,
+        }
     }
 }

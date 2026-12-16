@@ -14,9 +14,15 @@ impl Emitter<'_> {
         let ty = self.vreg_ty(left);
         let known = self.known_const(right);
         self.load(left)?;
-        if !matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
-            || !self.emit_const_division(op, known)
+        let mut handled = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
+            && self.emit_const_division(op, known);
+        if !handled
+            && let Some(value) = known
+            && let Ok(immediate) = i32::try_from(value)
         {
+            handled = self.emit_binary_imm(op, immediate, &ty);
+        }
+        if !handled {
             self.load_into(right, Reg::Rcx)?;
             self.emit_binary(op, &ty)?;
         }

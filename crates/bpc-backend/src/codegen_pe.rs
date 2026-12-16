@@ -21,7 +21,13 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
             .code_label(function.id)
             .ok_or_else(|| BackendError::new("missing function label"))?;
         asm.bind(label);
-        let mut emitter = Emitter::new(&mut asm, &mut layout, function, abi::WIN64)?;
+        let mut emitter = Emitter::new(
+            &mut asm,
+            &mut layout,
+            function,
+            abi::WIN64,
+            &program.builtins,
+        )?;
         emitter.emit()?;
     }
     for (id, kind) in &program.builtins {

@@ -80,9 +80,12 @@ impl Assembler {
         self.modrm(3, dest.code(), source.code());
     }
 
-    fn sse_mem_prefix(&mut self, mandatory: u8, reg: usize, base: Reg) {
+    fn sse_mem_prefix(&mut self, mandatory: u8, reg: usize, index: usize, base: Reg) {
         self.byte(mandatory);
-        let rex = 0x40 | (u8::from(reg >= 8) << 2) | u8::from(base.code() >= 8);
+        let rex = 0x40
+            | (u8::from(reg >= 8) << 2)
+            | (u8::from(index >= 8) << 1)
+            | u8::from(base.code() >= 8);
         if rex != 0x40 {
             self.byte(rex);
         }
@@ -96,10 +99,19 @@ impl Assembler {
     }
 
     pub fn movdqu_xmm_mem(&mut self, dest: Xmm, mem: Mem) {
-        self.sse_mem_prefix(0xF3, dest.code(), mem.base);
+        self.sse_mem_prefix(0xF3, dest.code(), mem.index_code(), mem.base);
         self.byte(0x0F);
         self.byte(0x6F);
         self.memory(dest.code(), mem);
+    }
+
+    pub fn movdqu_xmm_rip(&mut self, dest: Xmm, label: usize) {
+        self.sse_mem_prefix(0xF3, dest.code(), 0, Reg::Rax);
+        self.byte(0x0F);
+        self.byte(0x6F);
+        self.modrm(0, dest.code(), 5);
+        self.rel32.push((self.bytes.len(), label));
+        self.imm32(0);
     }
 
     pub fn pcmpeqb_xmm(&mut self, dest: Xmm, source: Xmm) {
