@@ -23,3 +23,5 @@ slices|examples/slices.b+|tests/e2e/expected/slices.txt
 endian|examples/endian.b+|tests/e2e/expected/endian.txt
 imports|examples/imports.b+|tests/e2e/expected/imports.txt
 bounds_fail|examples/bounds_fail.b+|tests/e2e/expected/bounds_fail.txt||134
+echo_tcp|examples/net/echo_tcp.b+|tests/e2e/expected/echo_tcp.txt
+echo_udp|examples/net/echo_udp.b+|tests/e2e/expected/echo_udp.txt

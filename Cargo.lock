@@ -105,6 +105,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "bpc-sys"
+version = "1.0.0-dev"
+
+[[package]]
 name = "bpc-typecheck"
 version = "1.0.0-dev"
 dependencies = [
@@ -122,5 +126,6 @@ dependencies = [
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-sys",
  "bpc-typecheck",
 ]

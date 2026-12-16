@@ -79,6 +79,17 @@ pub enum BuiltinFunction {
     Print,
     PrintI64,
     Len,
+    NetTcpListen,
+    NetTcpAccept,
+    NetTcpConnect,
+    NetSend,
+    NetRecv,
+    NetClose,
+    NetUdpBind,
+    NetLocalPort,
+    NetUdpSendTo,
+    NetUdpRecvFrom,
+    NetSetNonblocking,
 }
 
 impl BuiltinFunction {
@@ -87,6 +98,17 @@ impl BuiltinFunction {
             "print" => Some(Self::Print),
             "print_i64" => Some(Self::PrintI64),
             "len" => Some(Self::Len),
+            "net_tcp_listen" => Some(Self::NetTcpListen),
+            "net_tcp_accept" => Some(Self::NetTcpAccept),
+            "net_tcp_connect" => Some(Self::NetTcpConnect),
+            "net_send" => Some(Self::NetSend),
+            "net_recv" => Some(Self::NetRecv),
+            "net_close" => Some(Self::NetClose),
+            "net_udp_bind" => Some(Self::NetUdpBind),
+            "net_local_port" => Some(Self::NetLocalPort),
+            "net_udp_send_to" => Some(Self::NetUdpSendTo),
+            "net_udp_recv_from" => Some(Self::NetUdpRecvFrom),
+            "net_set_nonblocking" => Some(Self::NetSetNonblocking),
             _ => None,
         }
     }
@@ -96,6 +118,17 @@ impl BuiltinFunction {
             Self::Print => "print",
             Self::PrintI64 => "print_i64",
             Self::Len => "len",
+            Self::NetTcpListen => "net_tcp_listen",
+            Self::NetTcpAccept => "net_tcp_accept",
+            Self::NetTcpConnect => "net_tcp_connect",
+            Self::NetSend => "net_send",
+            Self::NetRecv => "net_recv",
+            Self::NetClose => "net_close",
+            Self::NetUdpBind => "net_udp_bind",
+            Self::NetLocalPort => "net_local_port",
+            Self::NetUdpSendTo => "net_udp_send_to",
+            Self::NetUdpRecvFrom => "net_udp_recv_from",
+            Self::NetSetNonblocking => "net_set_nonblocking",
         }
     }
 }

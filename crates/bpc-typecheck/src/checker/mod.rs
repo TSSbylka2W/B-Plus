@@ -1,4 +1,5 @@
 mod aggregate;
+mod builtins;
 mod expr;
 mod flow;
 mod gpu;
@@ -85,24 +86,6 @@ impl<'a> Checker<'a> {
         } else {
             Err(TypeCheckError::new(self.errors))
         }
-    }
-
-    fn declare_builtins(&mut self) {
-        let print = Ty::Fn {
-            params: vec![Ty::String],
-            ret: Box::new(Ty::Void),
-        };
-        self.bind("print", print, false);
-        let print_i64 = Ty::Fn {
-            params: vec![Ty::Int(IntKind::I64)],
-            ret: Box::new(Ty::Void),
-        };
-        self.bind("print_i64", print_i64, false);
-        let len = Ty::Fn {
-            params: vec![Ty::Any],
-            ret: Box::new(Ty::Int(IntKind::I64)),
-        };
-        self.bind("len", len, false);
     }
 
     pub(crate) fn push_scope(&mut self) {

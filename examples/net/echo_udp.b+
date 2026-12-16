@@ -1,0 +1,18 @@
+fn main() {
+    var payload: [4]u8 = [112, 105, 110, 103]
+    var incoming: [4]u8
+    var sender: i64 = net_udp_bind(0)
+    var receiver: i64 = net_udp_bind(0)
+    var port: i64 = net_local_port(receiver)
+    var sent: i64 = net_udp_send_to(sender, &mut payload[0], 4, port)
+    var received: i64 = net_udp_recv_from(receiver, &mut incoming[0], 4)
+    print_i64(sent)
+    print_i64(received)
+    for i in 0..4 {
+        print_i64(incoming[i] as i64)
+    }
+    print_i64(net_set_nonblocking(receiver, 1))
+    print_i64(net_udp_recv_from(receiver, &mut incoming[0], 4))
+    print_i64(net_close(sender))
+    print_i64(net_close(receiver))
+}

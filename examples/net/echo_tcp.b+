@@ -1,0 +1,26 @@
+fn main() {
+    var payload: [5]u8 = [104, 101, 108, 108, 111]
+    var incoming: [5]u8
+    var listener: i64 = net_tcp_listen(0)
+    var port: i64 = net_local_port(listener)
+    var client: i64 = net_tcp_connect(port)
+    var server: i64 = net_tcp_accept(listener)
+    var sent: i64 = net_send(client, &mut payload[0], 5)
+    var received: i64 = net_recv(server, &mut incoming[0], 5)
+    print_i64(sent)
+    print_i64(received)
+    for i in 0..5 {
+        print_i64(incoming[i] as i64)
+    }
+    var echoed: i64 = net_send(server, &mut incoming[0], 5)
+    var back: i64 = net_recv(client, &mut payload[0], 5)
+    print_i64(echoed)
+    print_i64(back)
+    for i in 0..5 {
+        print_i64(payload[i] as i64)
+    }
+    print_i64(net_close(client))
+    print_i64(net_close(server))
+    print_i64(net_close(listener))
+    print_i64(net_close(listener))
+}

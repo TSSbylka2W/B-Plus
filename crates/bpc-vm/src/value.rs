@@ -101,6 +101,19 @@ impl Vm<'_> {
                 let value = self.memory.load(address.saturating_add(8))?;
                 return Ok(Some(value));
             }
+            BuiltinFunction::NetTcpListen
+            | BuiltinFunction::NetTcpAccept
+            | BuiltinFunction::NetTcpConnect
+            | BuiltinFunction::NetSend
+            | BuiltinFunction::NetRecv
+            | BuiltinFunction::NetClose
+            | BuiltinFunction::NetUdpBind
+            | BuiltinFunction::NetLocalPort
+            | BuiltinFunction::NetUdpSendTo
+            | BuiltinFunction::NetUdpRecvFrom
+            | BuiltinFunction::NetSetNonblocking => {
+                return crate::net::builtin(self, *kind, args).map(Some);
+            }
         }
         Ok(Some(0))
     }

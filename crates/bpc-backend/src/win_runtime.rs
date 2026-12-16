@@ -7,11 +7,18 @@ const EXIT_FRAME: i32 = 64;
 const NUMBER_FRAME: i32 = 128;
 const HELPER_FRAME: i32 = 96;
 
-pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, helper: usize, layout: &mut Layout) {
+pub fn emit(
+    asm: &mut Assembler,
+    kind: BuiltinFunction,
+    helper: usize,
+    layout: &mut Layout,
+    imports: &Imports,
+) {
     match kind {
         BuiltinFunction::Print => print(asm, helper, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, helper, layout),
         BuiltinFunction::Len => len(asm),
+        _ => crate::win_net::emit(asm, imports, kind),
     }
 }
 

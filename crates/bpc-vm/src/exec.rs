@@ -53,6 +53,7 @@ pub struct Vm<'a> {
     pub strings: Vec<(String, u64)>,
     pub input: &'a [u8],
     pub input_pos: usize,
+    pub(crate) net: crate::net::NetState,
     stack_top: u64,
     steps: u64,
 }
@@ -67,6 +68,7 @@ impl<'a> Vm<'a> {
             strings: Vec::new(),
             input,
             input_pos: 0,
+            net: crate::net::NetState::new(),
             stack_top: 0,
             steps: 0,
         }
