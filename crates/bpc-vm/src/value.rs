@@ -101,6 +101,14 @@ impl Vm<'_> {
                 let value = self.memory.load(address.saturating_add(8))?;
                 return Ok(Some(value));
             }
+            BuiltinFunction::PrintBool
+            | BuiltinFunction::Strlen
+            | BuiltinFunction::Strcmp
+            | BuiltinFunction::AbsI64
+            | BuiltinFunction::MinI64
+            | BuiltinFunction::MaxI64 => {
+                return crate::stdlib::builtin(self, *kind, args).map(Some);
+            }
             BuiltinFunction::NetTcpListen
             | BuiltinFunction::NetTcpAccept
             | BuiltinFunction::NetTcpConnect

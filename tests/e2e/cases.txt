@@ -18,6 +18,7 @@ bounds|examples/bounds.b+|tests/e2e/expected/bounds.txt
 types_lite|examples/types_lite.b+|tests/e2e/expected/types_lite.txt
 struct_literals|examples/struct_literals.b+|tests/e2e/expected/struct_literals.txt
 mixed_structs|examples/mixed_structs.b+|tests/e2e/expected/mixed_structs.txt
+stdlib|examples/stdlib.b+|tests/e2e/expected/stdlib.txt
 references|examples/references.b+|tests/e2e/expected/references.txt
 floats|examples/floats.b+|tests/e2e/expected/floats.txt
 slices|examples/slices.b+|tests/e2e/expected/slices.txt

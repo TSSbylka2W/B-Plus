@@ -1,0 +1,18 @@
+fn main() {
+    print_bool(true)
+    print_bool(1 < 2)
+    print_bool(false)
+    print_i64(strlen("hello"))
+    print_i64(strlen(""))
+    print_i64(strlen("B+ language"))
+    print_i64(strcmp("abc", "abc"))
+    print_i64(strcmp("abc", "abd"))
+    print_i64(strcmp("abd", "abc"))
+    print_i64(strcmp("ab", "abc"))
+    print_i64(abs_i64(-42))
+    print_i64(abs_i64(42))
+    print_i64(min_i64(7, 3))
+    print_i64(max_i64(7, 3))
+    print_i64(min_i64(-5, -9))
+    print_i64(max_i64(-5, -9))
+}

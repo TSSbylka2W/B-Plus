@@ -17,7 +17,13 @@ pub fn emit(
     match kind {
         BuiltinFunction::Print => print(asm, helper, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, helper, layout),
+        BuiltinFunction::PrintBool => crate::win_stdlib::print_bool(asm, helper, layout),
         BuiltinFunction::Len => len(asm),
+        BuiltinFunction::Strlen => crate::win_stdlib::strlen(asm),
+        BuiltinFunction::Strcmp => crate::win_stdlib::strcmp(asm),
+        BuiltinFunction::AbsI64 => crate::win_stdlib::abs_i64(asm),
+        BuiltinFunction::MinI64 => crate::win_stdlib::min_i64(asm),
+        BuiltinFunction::MaxI64 => crate::win_stdlib::max_i64(asm),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

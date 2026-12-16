@@ -88,7 +88,8 @@
   дедупликация/циклы по каноническому пути, `E0104` для ненайденного файла;
 - [x] compile-time checks: constant arithmetic overflow (`E0331`) and
   out-of-range constant shift amounts (`E0332`) for all integer widths;
-- [ ] stdlib-lite;
+- [x] stdlib-lite: `print_bool`, `strlen`, `strcmp`, `abs_i64`, `min_i64`,
+  `max_i64` на всех бэкендах и в VM, с проверкой типов на этапе компиляции;
 - [x] `bpc fmt` (`-w`/`--write`): token-based formatter with four-space
   indentation, operator spacing, `{}`/`else`/`for` layout, preserved comments
   and syntax validation; idempotent on all examples;

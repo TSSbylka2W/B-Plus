@@ -15,7 +15,21 @@ impl Checker<'_> {
         let any = Ty::Any;
         self.bind_fn("print", vec![Ty::String], Ty::Void);
         self.bind_fn("print_i64", vec![i64_ty.clone()], Ty::Void);
+        self.bind_fn("print_bool", vec![Ty::Bool], Ty::Void);
         self.bind_fn("len", vec![any.clone()], i64_ty.clone());
+        self.bind_fn("strlen", vec![Ty::String], i64_ty.clone());
+        self.bind_fn("strcmp", vec![Ty::String, Ty::String], i64_ty.clone());
+        self.bind_fn("abs_i64", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "min_i64",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "max_i64",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
         self.bind_fn("net_tcp_listen", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("net_tcp_accept", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("net_tcp_connect", vec![i64_ty.clone()], i64_ty.clone());

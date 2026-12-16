@@ -18,11 +18,13 @@ mod net_runtime;
 mod net_udp;
 mod pe;
 mod runtime;
+mod stdlib_runtime;
 mod text;
 mod win_net;
 mod win_net_io;
 mod win_net_udp;
 mod win_runtime;
+mod win_stdlib;
 pub mod x64;
 
 pub use codegen::compile_elf;
