@@ -5,12 +5,17 @@ mod commands;
 mod doctor;
 mod dump;
 mod error;
+mod explain;
+mod explain_catalog;
+mod explain_middle;
 mod formatter;
 mod graph;
 mod native;
 mod pipeline;
 mod render;
 
+#[cfg(test)]
+mod explain_tests;
 #[cfg(test)]
 mod formatter_tests;
 

@@ -49,6 +49,10 @@ pub enum Command {
         path: String,
         write: bool,
     },
+    Explain {
+        code: String,
+        json: bool,
+    },
     Help,
     Version,
 }
@@ -67,11 +71,12 @@ where
         "strict" => path_command(&mut iter, Command::Strict),
         "ir" => path_command(&mut iter, Command::Ir),
         "hir" => path_command(&mut iter, Command::Hir),
-        "bir" => path_command(&mut iter, Command::Bir),
+        "bir" | "bpl" => path_command(&mut iter, Command::Bir),
         "cfg" => path_command(&mut iter, Command::Cfg),
         "dom" => path_command(&mut iter, Command::Dom),
         "loops" => path_command(&mut iter, Command::Loops),
         "fmt" => fmt_command(&mut iter),
+        "explain" => explain_command(&mut iter),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -138,6 +143,36 @@ where
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
     Ok(Command::Fmt { path, write })
+}
+
+fn explain_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut code: Option<String> = None;
+    let mut json = false;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = arg.strip_prefix("--format=") {
+            json = explain_json(value)?;
+        } else if arg == "--format" {
+            let value = iter
+                .next()
+                .ok_or_else(|| "missing value for `--format`".to_owned())?;
+            json = explain_json(&value)?;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else if code.is_some() {
+            return Err(format!("unexpected argument `{arg}`"));
+        } else {
+            code = Some(arg);
+        }
+    }
+    let code = code.ok_or_else(|| "missing error code (expected E0000)".to_owned())?;
+    Ok(Command::Explain { code, json })
+}
+
+fn explain_json(value: &str) -> Result<bool, String> {
+    crate::explain::parse_format(value).map(|format| format == crate::explain::Format::Json)
 }
 
 fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>
@@ -215,5 +250,36 @@ mod tests {
             })
         );
         assert!(parse(vec!["fmt".to_owned()]).is_err());
+        assert_eq!(
+            parse(vec!["bpl".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Bir("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["explain".to_owned(), "E0301".to_owned()]),
+            Ok(Command::Explain {
+                code: "E0301".to_owned(),
+                json: false
+            })
+        );
+        assert_eq!(
+            parse(vec![
+                "explain".to_owned(),
+                "301".to_owned(),
+                "--format=json".to_owned()
+            ]),
+            Ok(Command::Explain {
+                code: "301".to_owned(),
+                json: true
+            })
+        );
+        assert!(parse(vec!["explain".to_owned()]).is_err());
+        assert!(
+            parse(vec![
+                "explain".to_owned(),
+                "E0301".to_owned(),
+                "--format=xml".to_owned()
+            ])
+            .is_err()
+        );
     }
 }
