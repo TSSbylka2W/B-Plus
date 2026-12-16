@@ -12,8 +12,8 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
-- Compile-time `sizeof`/`alignof` for types and expressions over `LayoutEngine`
-  (structs, enums, arrays, scalars, refs, `#[packed]`/`#[align]`), `examples/sizeof.b+`.
+- `read_i64()` stdin builtin: line with optional `-` and digits (`0` on EOF/error).
+- Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.b+`.
 - Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`,
   `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus
   `examples/memory_strings.b+` E2E coverage.

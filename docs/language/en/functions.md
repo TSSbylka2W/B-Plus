@@ -61,6 +61,7 @@ Runtime builtins:
 | `abs_i64(x)` | absolute value of an integer |
 | `min_i64(a, b)` | minimum of two integers |
 | `max_i64(a, b)` | maximum of two integers |
+| `read_i64()` | read a line from stdin and parse an integer (sign and digits up to the first non-digit; `0` on EOF or error) |
 | `file_open(path, mode)` | open a file: `mode` 0 — read, 1 — write (create/truncate), 2 — append; returns `fd` or `-1` |
 | `file_read(fd, buf, len)` | read up to `len` bytes into a buffer; returns bytes read or `-1` |
 | `file_write(fd, buf, len)` | write `len` bytes from a buffer; returns bytes written or `-1` |

@@ -54,6 +54,13 @@ fn run_with_input(source: &str, input: &[u8]) -> String {
 }
 
 #[test]
+fn evaluates_read_i64_from_input() {
+    let source = "fn main() {\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n print_i64(read_i64())\n}\n";
+    let output = run_with_input(source, b"1234\n-56\n12abc\n\nxyz\n789");
+    assert_eq!(output, "1234\n-56\n12\n0\n0\n789\n");
+}
+
+#[test]
 fn evaluates_stdin_events() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples/plan/stdin_events.b+");
