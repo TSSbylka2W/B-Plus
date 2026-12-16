@@ -2,7 +2,8 @@
 
 METAL is the domain for functions, variables, structs, pointers, and control
 flow. Unlike PLAN, there is no state machine: execution starts at `main` and
-runs top to bottom.
+runs top to bottom. The GPU side (`pipeline`, HLSL generation) also belongs to
+METAL; there is no separate GPU domain.
 
 ## Minimal program
 
