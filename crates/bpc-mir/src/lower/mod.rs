@@ -1,6 +1,7 @@
 mod instr;
 mod layout;
 mod memory;
+mod slice;
 
 use crate::error::MirError;
 use crate::ids::{MirBlockId, MirSlotId, MirVReg};
@@ -152,6 +153,7 @@ impl<'a> Lowerer<'a> {
         }
         let entry = MirBlockId::new(function.entry.index());
         self.current = Some(entry);
+        self.zero_slots();
         for (param, lowered) in function.params.iter().zip(params.iter().copied()) {
             let ty = self.reg_type(*param);
             match self.storage(*param) {

@@ -13,7 +13,7 @@
 | Операторы и приоритеты | [operators.md](operators.md) | ✅ |
 | `if`, `while`, `for`, `break`, `continue` | [control-flow.md](control-flow.md) | ✅ |
 | Функции, параметры, `return`, `extern fn` | [functions.md](functions.md) | ✅ |
-| Массивы и срезы | [collections.md](collections.md) | 🟡 |
+| Массивы и срезы | [collections.md](collections.md) | ✅ |
 | Структуры и перечисления | [structs-enums.md](structs-enums.md) | 🟡 |
 | Комментарии | [comments.md](comments.md) | ✅ |
 | Ошибки и диагностика | [diagnostics.md](diagnostics.md) | ✅ |

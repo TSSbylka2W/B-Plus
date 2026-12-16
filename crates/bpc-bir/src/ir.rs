@@ -135,6 +135,11 @@ pub enum BirInstr {
         dest: RegId,
         elements: Vec<RegId>,
     },
+    Slice {
+        dest: RegId,
+        place: Place,
+        length: u64,
+    },
     Struct {
         dest: RegId,
         struct_id: StructId,

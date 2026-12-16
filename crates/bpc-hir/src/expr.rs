@@ -72,6 +72,7 @@ pub enum HirExprKind {
         object: Box<HirExpr>,
         index: Box<HirExpr>,
     },
+    Slice(Box<HirExpr>),
     Array(Vec<HirExpr>),
     Struct {
         struct_id: StructId,

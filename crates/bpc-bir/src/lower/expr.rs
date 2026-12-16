@@ -62,6 +62,7 @@ impl Lowerer<'_> {
                 self.lower_field_read(object, *index, expr.span, dest);
             }
             HirExprKind::Index { object, index } => self.lower_index_read(object, index, dest),
+            HirExprKind::Slice(source) => self.lower_slice(source, dest),
             HirExprKind::Array(elements) => self.lower_array(elements, dest),
             HirExprKind::Struct { struct_id, fields } => {
                 self.lower_struct(*struct_id, fields, dest);
@@ -132,6 +133,38 @@ impl Lowerer<'_> {
             path: vec![Projection::Index(index)],
         };
         self.emit(BirInstr::Load { dest, place });
+    }
+
+    fn lower_slice(&mut self, source: &HirExpr, dest: RegId) {
+        let length = match &source.ty {
+            bpc_typecheck::Ty::Array {
+                length: Some(length),
+                ..
+            } => *length,
+            _ => 0,
+        };
+        let place = match &source.kind {
+            HirExprKind::Local(_)
+            | HirExprKind::Global(_)
+            | HirExprKind::Field { .. }
+            | HirExprKind::Index { .. }
+            | HirExprKind::Unary {
+                op: bpc_parser::ast::UnaryOp::Dereference,
+                ..
+            } => self.lower_place(source),
+            _ => {
+                let reg = self.lower_expr(source);
+                Place {
+                    root: PlaceRoot::Reg(reg),
+                    path: Vec::new(),
+                }
+            }
+        };
+        self.emit(BirInstr::Slice {
+            dest,
+            place,
+            length,
+        });
     }
 
     fn lower_array(&mut self, elements: &[HirExpr], dest: RegId) {

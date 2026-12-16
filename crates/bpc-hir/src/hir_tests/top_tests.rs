@@ -193,5 +193,5 @@ fn lowers_function_local_through_let_chain() {
         HirStmtKind::Expr(expr)
             if matches!(expr.kind, HirExprKind::Return(Some(_)))
     ));
-    assert!(matches!(program.functions[3].name.as_str(), "main"));
+    assert!(matches!(program.functions[4].name.as_str(), "main"));
 }

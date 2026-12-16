@@ -90,6 +90,22 @@ impl Ty {
         }
         self == actual
     }
+
+    pub fn coerces_from_array(&self, actual: &Self) -> bool {
+        matches!(
+            (self, actual),
+            (
+                Self::Array {
+                    length: None,
+                    element: expected,
+                },
+                Self::Array {
+                    length: Some(_),
+                    element: actual_element,
+                },
+            ) if expected.compatible_with(actual_element)
+        )
+    }
 }
 
 pub fn ty_display(ty: &Ty, resolution: &Resolution) -> String {
