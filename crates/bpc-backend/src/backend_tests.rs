@@ -150,6 +150,29 @@ fn compile_file_io_builtins_for_both_targets() {
 }
 
 #[test]
+fn compile_memory_and_string_builtins_for_both_targets() {
+    let source = "fn main() {\n\
+        let p: i64 = mem_alloc(32)\n\
+        let s: i64 = mem_set(p, 65, 8)\n\
+        let c: i64 = mem_copy(p, p, 8)\n\
+        let a: i64 = mem_read_u8(p, 0)\n\
+        let b: i64 = mem_write_u8(p, 1, 66)\n\
+        let d: i64 = mem_write_i64(p, 8, 7)\n\
+        let e: i64 = mem_read_i64(p, 8)\n\
+        let f: i64 = mem_free(p)\n\
+        let joined: string = str_concat(\"ab\", \"cd\")\n\
+        let text: string = i64_to_string(-42)\n\
+        print_bool(joined == \"\")\n\
+        print(text)\n\
+        print_i64(a + b + c + d + e + f + s + strlen(joined))\n\
+    }";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7fELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+}
+
+#[test]
 fn dll_image_has_sorted_exports() {
     let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
                   export fn zeta() -> i64 { return 9 }\nfn main() {}";
