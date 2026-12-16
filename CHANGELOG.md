@@ -67,6 +67,12 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   `#include`, `[numthreads]` and `SV_DispatchThreadID` bodies; validates
   resource types, read-only writes and `dispatch` arguments, prints to stdout
   without `-o`.
+- Zero-copy foundation plan (`docs/ZERO_COPY.md`): `LayoutEngine` as the single
+  layout source of truth for typecheck/HIR/MIR/backend/HLSL, attributes
+  `#[repr(C)]`, `#[packed]`, `#[align(N)]`, big-endian `be_u16`/`be_u32`/
+  `be_u64` via MIR `LoadBe`/`StoreBe` and `bswap`, GPU layout validation, and
+  staged milestones M1–M5 for `std::net`, zero-copy HTTP/WebSocket, raw
+  sockets, SIMD and io_uring.
 
 ## [0.2.2] - 2026-11-13
 
