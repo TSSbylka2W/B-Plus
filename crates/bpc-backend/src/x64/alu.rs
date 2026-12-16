@@ -29,6 +29,12 @@ impl Assembler {
         self.modrm(3, 6, reg.code());
     }
 
+    pub fn mul(&mut self, reg: Reg) {
+        self.rex(0, 0, reg.code());
+        self.byte(0xF7);
+        self.modrm(3, 4, reg.code());
+    }
+
     pub fn idiv(&mut self, reg: Reg) {
         self.rex(0, 0, reg.code());
         self.byte(0xF7);
