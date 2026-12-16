@@ -1,0 +1,87 @@
+use crate::emit::Emitter;
+use crate::magic::{self, Division};
+use crate::x64::{AluOp, Reg, Shift};
+use bpc_parser::ast::BinaryOp;
+
+impl Emitter<'_> {
+    pub(super) fn emit_binary_instr(
+        &mut self,
+        dest: bpc_mir::MirVReg,
+        op: BinaryOp,
+        left: bpc_mir::MirVReg,
+        right: bpc_mir::MirVReg,
+    ) -> Result<(), crate::error::BackendError> {
+        let ty = self.vreg_ty(left);
+        let known = self.known_const(right);
+        self.load(left)?;
+        if !matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
+            || !self.emit_const_division(op, known)
+        {
+            self.load_into(right, Reg::Rcx)?;
+            self.emit_binary(op, &ty)?;
+        }
+        self.set_const(dest, None);
+        self.store(dest)
+    }
+
+    pub(super) fn emit_const_division(&mut self, op: BinaryOp, divisor: Option<i64>) -> bool {
+        let Some(value) = divisor else {
+            return false;
+        };
+        let Some(division) = magic::plan(value) else {
+            return false;
+        };
+        let remainder = op == BinaryOp::Remainder;
+        match division {
+            Division::One => {
+                if remainder {
+                    self.asm.mov_imm64(Reg::Rax, 0);
+                }
+            }
+            Division::Shift(shift) => {
+                if remainder {
+                    self.asm.mov_reg(Reg::R8, Reg::Rax);
+                }
+                self.asm.mov_reg(Reg::Rdx, Reg::Rax);
+                self.asm.mov_imm64(Reg::Rcx, 63);
+                self.asm.shift_cl(Shift::RightArithmetic, Reg::Rdx);
+                let mask = (1u64 << shift) - 1;
+                self.asm.mov_imm64(Reg::R10, mask);
+                self.asm.alu_reg(AluOp::And, Reg::Rdx, Reg::R10);
+                self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rdx);
+                self.asm.mov_imm64(Reg::Rcx, u64::from(shift));
+                self.asm.shift_cl(Shift::RightArithmetic, Reg::Rax);
+                if remainder {
+                    self.asm.mov_imm64(Reg::Rcx, value.cast_unsigned());
+                    self.asm.imul(Reg::Rax, Reg::Rcx);
+                    self.asm.alu_reg(AluOp::Subtract, Reg::R8, Reg::Rax);
+                    self.asm.mov_reg(Reg::Rax, Reg::R8);
+                }
+            }
+            Division::Magic { magic, shift } => {
+                self.asm.mov_reg(Reg::R8, Reg::Rax);
+                self.asm.mov_reg(Reg::R9, Reg::Rax);
+                self.asm.mov_imm64(Reg::Rcx, 63);
+                self.asm.shift_cl(Shift::RightArithmetic, Reg::R9);
+                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R9);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R9);
+                self.asm.mov_imm64(Reg::Rcx, magic);
+                self.asm.mul(Reg::Rcx);
+                self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+                if shift > 0 {
+                    self.asm.mov_imm64(Reg::Rcx, u64::from(shift));
+                    self.asm.shift_cl(Shift::RightLogical, Reg::Rax);
+                }
+                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R9);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R9);
+                if remainder {
+                    self.asm.mov_imm64(Reg::Rcx, value.cast_unsigned());
+                    self.asm.imul(Reg::Rax, Reg::Rcx);
+                    self.asm.alu_reg(AluOp::Subtract, Reg::R8, Reg::Rax);
+                    self.asm.mov_reg(Reg::Rax, Reg::R8);
+                }
+            }
+        }
+        true
+    }
+}

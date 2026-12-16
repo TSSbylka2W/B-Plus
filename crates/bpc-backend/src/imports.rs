@@ -1,10 +1,10 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 216;
+pub const IAT_SIZE: u32 = 224;
 const KERNEL32_COUNT: usize = 14;
 
-const NAMES: [&[u8]; 27] = [
+const NAMES: [&[u8]; 28] = [
     b"GetStdHandle",
     b"WriteFile",
     b"ReadFile",
@@ -32,6 +32,7 @@ const NAMES: [&[u8]; 27] = [
     b"closesocket",
     b"ioctlsocket",
     b"getsockname",
+    b"setsockopt",
 ];
 
 pub struct Imports {
@@ -62,12 +63,13 @@ pub struct Imports {
     pub closesocket: usize,
     pub ioctlsocket: usize,
     pub getsockname: usize,
+    pub setsockopt: usize,
     ilt: usize,
     ws_ilt: usize,
     pub descriptor: usize,
     dll: usize,
     ws_dll: usize,
-    names: [usize; 27],
+    names: [usize; 28],
 }
 
 impl Imports {
@@ -100,6 +102,7 @@ impl Imports {
             closesocket: asm.label(),
             ioctlsocket: asm.label(),
             getsockname: asm.label(),
+            setsockopt: asm.label(),
             ilt: asm.label(),
             ws_ilt: asm.label(),
             descriptor: asm.label(),
@@ -109,7 +112,7 @@ impl Imports {
         }
     }
 
-    fn slots(&self) -> [usize; 27] {
+    fn slots(&self) -> [usize; 28] {
         [
             self.get_std_handle,
             self.write_file,
@@ -138,6 +141,7 @@ impl Imports {
             self.closesocket,
             self.ioctlsocket,
             self.getsockname,
+            self.setsockopt,
         ]
     }
 

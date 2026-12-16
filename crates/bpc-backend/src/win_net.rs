@@ -61,6 +61,16 @@ pub fn build_sockaddr(asm: &mut Assembler, port_reg: Reg) {
     asm.mov_mem_reg16(Mem::new(Reg::Rbp, -14), Reg::Rax);
 }
 
+fn set_tcp_nodelay(asm: &mut Assembler, imports: &Imports, fd_slot: i32) {
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, -32), 1);
+    asm.mov_mem_imm32(Mem::new(Reg::Rsp, 32), 4);
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, fd_slot));
+    asm.mov_imm64(Reg::Rdx, 6);
+    asm.mov_imm64(Reg::R8, 1);
+    asm.lea(Reg::R9, Mem::new(Reg::Rbp, -32));
+    asm.call_import(imports.setsockopt);
+}
+
 pub fn emit(asm: &mut Assembler, imports: &Imports, kind: BuiltinFunction) {
     match kind {
         BuiltinFunction::NetTcpListen => tcp_listen(asm, imports),
@@ -119,6 +129,7 @@ fn tcp_connect(asm: &mut Assembler, imports: &Imports) {
     asm.mov_imm64(Reg::R8, 16);
     asm.call_import(imports.connect);
     check_int_error(asm, fail_label);
+    set_tcp_nodelay(asm, imports, -24);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
     epilogue(asm);
     fail(asm, fail_label);
@@ -131,6 +142,9 @@ fn tcp_accept(asm: &mut Assembler, imports: &Imports) {
     asm.mov_imm64(Reg::R8, 0);
     asm.call_import(imports.accept);
     check_socket_error(asm, fail_label);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    set_tcp_nodelay(asm, imports, -24);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
     epilogue(asm);
     fail(asm, fail_label);
 }
