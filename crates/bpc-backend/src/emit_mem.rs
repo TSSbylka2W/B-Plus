@@ -5,6 +5,12 @@ use bpc_mir::{MirSlotId, MirVReg};
 
 impl Emitter<'_> {
     pub(super) fn load_into(&mut self, reg: MirVReg, dest: Reg) -> Result<(), BackendError> {
+        if let Some(source) = self.alloc_regs.get(reg.index()).copied().flatten() {
+            if source != dest {
+                self.asm.mov_reg(dest, source);
+            }
+            return Ok(());
+        }
         let mem = vreg_mem(reg)?;
         self.asm.mov_reg_mem(dest, mem);
         Ok(())
@@ -19,6 +25,12 @@ impl Emitter<'_> {
     }
 
     pub(super) fn store_from(&mut self, reg: MirVReg, source: Reg) -> Result<(), BackendError> {
+        if let Some(dest) = self.alloc_regs.get(reg.index()).copied().flatten() {
+            if dest != source {
+                self.asm.mov_reg(dest, source);
+            }
+            return Ok(());
+        }
         let mem = vreg_mem(reg)?;
         self.asm.mov_mem_reg(mem, source);
         Ok(())

@@ -44,6 +44,15 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::NetUdpSendTo => udp_send_to(vm, args)?,
         BuiltinFunction::NetUdpRecvFrom => udp_recv_from(vm, args)?,
         BuiltinFunction::NetSetNonblocking => set_nonblocking(vm, args)?,
+        BuiltinFunction::NetIocpCreate
+        | BuiltinFunction::NetIocpAssociate
+        | BuiltinFunction::NetIocpRecv
+        | BuiltinFunction::NetIocpSend
+        | BuiltinFunction::NetIocpWait => {
+            return Err(VmError::new(
+                "IOCP completion ports are unavailable in the VM",
+            ));
+        }
         _ => return Err(VmError::new("non-network builtin reached network runtime")),
     };
     Ok(value.cast_unsigned())

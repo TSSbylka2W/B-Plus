@@ -43,6 +43,9 @@ pub fn emit(
         BuiltinFunction::MemWriteU8 => crate::win_memory::mem_write_u8(asm),
         BuiltinFunction::MemReadI64 => crate::win_memory::mem_read_i64(asm),
         BuiltinFunction::MemWriteI64 => crate::win_memory::mem_write_i64(asm),
+        BuiltinFunction::MemFindHeaderEnd => {
+            crate::simd_runtime::find_header_end(asm, Reg::Rcx, Reg::Rdx);
+        }
         BuiltinFunction::StrConcat => crate::win_string::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::win_string::i64_to_string(asm, layout),
         BuiltinFunction::DllOpen => crate::win_ffi::dll_open(asm, imports),
@@ -50,6 +53,11 @@ pub fn emit(
         BuiltinFunction::CCall => crate::win_ffi::c_call(asm),
         BuiltinFunction::ThreadSpawn => crate::win_thread::spawn(asm, imports),
         BuiltinFunction::ThreadJoin => crate::win_thread::join(asm, imports),
+        BuiltinFunction::NetIocpCreate => crate::win_iocp::create(asm, imports),
+        BuiltinFunction::NetIocpAssociate => crate::win_iocp::associate(asm, imports),
+        BuiltinFunction::NetIocpRecv => crate::win_iocp::recv(asm, imports),
+        BuiltinFunction::NetIocpSend => crate::win_iocp::send(asm, imports),
+        BuiltinFunction::NetIocpWait => crate::win_iocp::wait(asm, imports),
         BuiltinFunction::FuncAddr => crate::win_atomics::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::win_atomics::atomic_load(asm),
         BuiltinFunction::AtomicStore => crate::win_atomics::atomic_store(asm),
