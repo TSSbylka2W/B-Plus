@@ -64,7 +64,37 @@ impl Checker<'_> {
             vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
-        self.bind_fn("net_set_nonblocking", vec![i64_ty.clone(), any], i64_ty);
+        self.bind_fn(
+            "net_set_nonblocking",
+            vec![i64_ty.clone(), any],
+            i64_ty.clone(),
+        );
+        self.bind_fn("net_iocp_create", Vec::new(), i64_ty.clone());
+        self.bind_fn(
+            "net_iocp_associate",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "net_iocp_recv",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "net_iocp_send",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "net_iocp_wait",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_find_header_end",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty,
+        );
     }
 
     fn declare_io_builtins(&mut self) {

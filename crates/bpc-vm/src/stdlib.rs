@@ -39,6 +39,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemWriteU8 => mem_write_u8(vm, args)?,
         BuiltinFunction::MemReadI64 => mem_read_i64(vm, args)?,
         BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
+        BuiltinFunction::MemFindHeaderEnd => find_header_end(vm, args)?,
         BuiltinFunction::StrConcat => str_concat(vm, args)?,
         BuiltinFunction::I64ToString => i64_to_string(vm, args)?,
         BuiltinFunction::FuncAddr => arg(args, 0)?,
@@ -195,6 +196,20 @@ fn mem_write_i64(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     let value = arg(args, 2)?;
     vm.memory.write_bytes(address, &value.to_le_bytes())?;
     Ok(0)
+}
+
+fn find_header_end(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let Some(len) = non_negative_len(args, 1)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let bytes = vm.memory.read_bytes(arg(args, 0)?, len)?;
+    let found = bytes
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .map_or((-1_i64).cast_unsigned(), |index| {
+            u64::try_from(index).unwrap_or(u64::MAX)
+        });
+    Ok(found)
 }
 
 fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {

@@ -78,6 +78,20 @@ impl Assembler {
         self.modrm(3, usize::from(shift.digit()), reg.code());
     }
 
+    pub fn shift_imm8(&mut self, shift: Shift, reg: Reg, count: u8) {
+        self.rex(0, 0, reg.code());
+        self.byte(0xC1);
+        self.modrm(3, usize::from(shift.digit()), reg.code());
+        self.byte(count);
+    }
+
+    pub fn test_imm32(&mut self, reg: Reg, value: i32) {
+        self.rex(0, 0, reg.code());
+        self.byte(0xF7);
+        self.modrm(3, 0, reg.code());
+        self.imm32(value);
+    }
+
     pub fn cqo(&mut self) {
         self.bytes.extend_from_slice(&[0x48, 0x99]);
     }

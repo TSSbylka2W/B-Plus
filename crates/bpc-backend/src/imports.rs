@@ -1,10 +1,11 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 224;
-const KERNEL32_COUNT: usize = 14;
+pub const IAT_SIZE: u32 = 272;
+const KERNEL32_COUNT: usize = 17;
+const TOTAL: usize = 34;
 
-const NAMES: [&[u8]; 28] = [
+const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
     b"WriteFile",
     b"ReadFile",
@@ -19,6 +20,9 @@ const NAMES: [&[u8]; 28] = [
     b"GetProcAddress",
     b"CreateThread",
     b"WaitForSingleObject",
+    b"CreateIoCompletionPort",
+    b"GetQueuedCompletionStatus",
+    b"GetLastError",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -33,6 +37,9 @@ const NAMES: [&[u8]; 28] = [
     b"ioctlsocket",
     b"getsockname",
     b"setsockopt",
+    b"WSARecv",
+    b"WSASend",
+    b"WSAGetLastError",
 ];
 
 pub struct Imports {
@@ -50,6 +57,9 @@ pub struct Imports {
     pub get_proc_address: usize,
     pub create_thread: usize,
     pub wait_for_single_object: usize,
+    pub create_iocp: usize,
+    pub get_queued_completion: usize,
+    pub get_last_error: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -64,12 +74,15 @@ pub struct Imports {
     pub ioctlsocket: usize,
     pub getsockname: usize,
     pub setsockopt: usize,
+    pub wsarecv: usize,
+    pub wsasend: usize,
+    pub wsa_get_last_error: usize,
     ilt: usize,
     ws_ilt: usize,
     pub descriptor: usize,
     dll: usize,
     ws_dll: usize,
-    names: [usize; 28],
+    names: [usize; TOTAL],
 }
 
 impl Imports {
@@ -89,6 +102,9 @@ impl Imports {
             get_proc_address: asm.label(),
             create_thread: asm.label(),
             wait_for_single_object: asm.label(),
+            create_iocp: asm.label(),
+            get_queued_completion: asm.label(),
+            get_last_error: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -103,6 +119,9 @@ impl Imports {
             ioctlsocket: asm.label(),
             getsockname: asm.label(),
             setsockopt: asm.label(),
+            wsarecv: asm.label(),
+            wsasend: asm.label(),
+            wsa_get_last_error: asm.label(),
             ilt: asm.label(),
             ws_ilt: asm.label(),
             descriptor: asm.label(),
@@ -112,7 +131,7 @@ impl Imports {
         }
     }
 
-    fn slots(&self) -> [usize; 28] {
+    fn slots(&self) -> [usize; TOTAL] {
         [
             self.get_std_handle,
             self.write_file,
@@ -128,6 +147,9 @@ impl Imports {
             self.get_proc_address,
             self.create_thread,
             self.wait_for_single_object,
+            self.create_iocp,
+            self.get_queued_completion,
+            self.get_last_error,
             self.wsa_startup,
             self.socket,
             self.bind,
@@ -142,6 +164,9 @@ impl Imports {
             self.ioctlsocket,
             self.getsockname,
             self.setsockopt,
+            self.wsarecv,
+            self.wsasend,
+            self.wsa_get_last_error,
         ]
     }
 

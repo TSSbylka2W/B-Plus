@@ -12,7 +12,10 @@ pub struct Emitter<'a> {
     pub(super) slots: Vec<i32>,
     pub(super) abi: Abi,
     pub(super) consts: Vec<Option<i64>>,
+    pub(super) alloc_regs: Vec<Option<Reg>>,
+    saved_regs: Vec<Reg>,
     frame: i32,
+    frame_base: i32,
 }
 
 impl<'a> Emitter<'a> {
@@ -35,12 +38,13 @@ impl<'a> Emitter<'a> {
                 .checked_add(bytes)
                 .ok_or_else(|| BackendError::new("frame is too large"))?;
             cursor = align_up(end, align).ok_or_else(|| BackendError::new("frame is too large"))?;
-            slots.push(negative(cursor)?);
+            slots.push(crate::emit_regs::negative(cursor)?);
         }
-        let frame_size =
+        let frame_base =
             align_up(cursor, 16).ok_or_else(|| BackendError::new("frame is too large"))?;
-        let frame =
-            i32::try_from(frame_size).map_err(|_| BackendError::new("frame is too large"))?;
+        let allocation = crate::regalloc::allocate(function);
+        let (frame, frame_base) =
+            crate::emit_regs::frame_sizes(frame_base, allocation.saved.len())?;
         let consts = vec![None; function.vregs.len()];
         Ok(Self {
             asm,
@@ -49,7 +53,10 @@ impl<'a> Emitter<'a> {
             slots,
             abi,
             consts,
+            alloc_regs: allocation.regs,
+            saved_regs: allocation.saved,
             frame,
+            frame_base,
         })
     }
 
@@ -72,6 +79,7 @@ impl<'a> Emitter<'a> {
             self.terminator(block, &labels, epilogue)?;
         }
         self.asm.bind(epilogue);
+        crate::emit_regs::restore(self.asm, self.frame_base, &self.saved_regs)?;
         self.asm.leave();
         self.asm.ret();
         Ok(())
@@ -90,6 +98,7 @@ impl<'a> Emitter<'a> {
         if self.frame > 0 {
             self.asm.alu_imm32(AluOp::Subtract, Reg::Rsp, self.frame);
         }
+        crate::emit_regs::save(self.asm, self.frame_base, &self.saved_regs)?;
         let params = self.function.params.clone();
         for (index, param) in params.iter().enumerate() {
             if let Some(register) = self.abi.param_regs.get(index) {
@@ -296,11 +305,4 @@ fn align_up(value: usize, align: usize) -> Option<usize> {
     }
     let mask = align - 1;
     value.checked_add(mask).map(|sum| sum & !mask)
-}
-
-fn negative(value: usize) -> Result<i32, BackendError> {
-    i32::try_from(value)
-        .ok()
-        .and_then(i32::checked_neg)
-        .ok_or_else(|| BackendError::new("frame offset overflow"))
 }

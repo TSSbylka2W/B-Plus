@@ -43,12 +43,20 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MemWriteU8 => crate::memory_runtime::mem_write_u8(asm),
         BuiltinFunction::MemReadI64 => crate::memory_runtime::mem_read_i64(asm),
         BuiltinFunction::MemWriteI64 => crate::memory_runtime::mem_write_i64(asm),
+        BuiltinFunction::MemFindHeaderEnd => {
+            crate::simd_runtime::find_header_end(asm, Reg::Rdi, Reg::Rsi);
+        }
         BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
         BuiltinFunction::DllOpen
         | BuiltinFunction::DllSym
         | BuiltinFunction::CCall
-        | BuiltinFunction::ThreadSpawn => unsupported(asm),
+        | BuiltinFunction::ThreadSpawn
+        | BuiltinFunction::NetIocpCreate
+        | BuiltinFunction::NetIocpAssociate
+        | BuiltinFunction::NetIocpRecv
+        | BuiltinFunction::NetIocpSend
+        | BuiltinFunction::NetIocpWait => unsupported(asm),
         BuiltinFunction::ThreadJoin => zero(asm),
         BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
