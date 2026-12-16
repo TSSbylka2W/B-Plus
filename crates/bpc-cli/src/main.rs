@@ -15,6 +15,8 @@ mod pipeline;
 mod render;
 
 #[cfg(test)]
+mod args_tests;
+#[cfg(test)]
 mod explain_tests;
 #[cfg(test)]
 mod formatter_tests;

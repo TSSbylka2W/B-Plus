@@ -89,4 +89,7 @@
 - [x] `bpc explain <code> [--format=human|json|agent]` и `bpc bpl` (алиас
   `bpc bir`): каталог актуальных кодов ошибок Rust-компилятора
   (`E0001`, `E0101`–`E0702`) с человекочитаемым и JSON-выводом;
+- [x] `bpc dll <file> [-o <output.dll>] [-exports a,b]`: PE32+ DLL с
+  `DllMain`, импортами и отсортированной таблицей экспорта (`export fn` и
+  `-exports`);
 - [ ] расширенная диагностика (подсказки, исправления).
