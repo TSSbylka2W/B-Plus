@@ -1,5 +1,5 @@
 use crate::error::SysError;
-use crate::{EventLoop, TcpListener, TcpStream, UdpSocket};
+use crate::{EventLoop, RawSocket, TcpListener, TcpStream, UdpSocket};
 
 fn expect<T>(result: Result<T, SysError>) -> T {
     match result {
@@ -57,4 +57,82 @@ fn completion_port_round_trips_tokens() {
     expect(event_loop.post(7));
     assert_eq!(expect(event_loop.wait(1000)), Some(7));
     assert_eq!(expect(event_loop.wait(0)), None);
+}
+
+#[test]
+fn simd_internet_checksum_matches_scalar_across_lengths() {
+    let mut data = vec![0_u8; 4096];
+    let mut state = 0x1234_5678_u32;
+    for byte in &mut data {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        *byte = u8::try_from(state >> 24).unwrap_or(0);
+    }
+    for length in 0..=data.len() {
+        let slice = &data[..length];
+        assert_eq!(
+            crate::simd::internet_checksum(slice),
+            crate::simd::internet_checksum_scalar(slice),
+            "checksum length {length}"
+        );
+        assert_eq!(
+            crate::simd::internet_sum(slice),
+            crate::simd::internet_sum_scalar(slice),
+            "sum length {length}"
+        );
+    }
+    assert_eq!(
+        crate::simd::internet_checksum(b"\x00\x01\xF2\x03\xF4\xF5\xF6\xF7"),
+        0x220D
+    );
+}
+
+#[test]
+fn crc32c_hardware_matches_scalar_across_lengths() {
+    assert_eq!(crate::simd::crc32c(b"123456789"), 0xE306_9283);
+    assert_eq!(crate::simd::crc32c(b""), 0);
+    let mut data = [0_u8; 1023];
+    for (index, byte) in data.iter_mut().enumerate() {
+        *byte = u8::try_from(index % 251).unwrap_or(0);
+    }
+    for length in 0..=data.len() {
+        let slice = &data[..length];
+        assert_eq!(
+            crate::simd::crc32c(slice),
+            crate::simd::crc32c_scalar(slice),
+            "crc length {length}"
+        );
+    }
+    let features = crate::simd::cpu_features();
+    #[cfg(target_arch = "x86_64")]
+    assert!(features.sse2);
+    #[cfg(not(target_arch = "x86_64"))]
+    assert!(!features.sse2);
+}
+
+#[test]
+fn raw_socket_creation_handles_missing_privileges() {
+    let Ok(socket) = RawSocket::new(1) else {
+        return;
+    };
+    assert_ne!(socket.raw(), 0);
+    expect(socket.set_nonblocking(true));
+    expect(socket.set_nonblocking(false));
+}
+
+#[test]
+fn preferred_backend_matches_platform() {
+    let backend = crate::preferred_backend();
+    #[cfg(windows)]
+    assert_eq!(backend, crate::EventBackend::Iocp);
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        backend,
+        if crate::io_uring_supported() {
+            crate::EventBackend::IoUring
+        } else {
+            crate::EventBackend::Epoll
+        }
+    );
+    #[cfg(not(any(windows, target_os = "linux")))]
+    assert_eq!(backend, crate::EventBackend::Epoll);
 }

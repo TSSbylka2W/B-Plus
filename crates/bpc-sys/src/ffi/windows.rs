@@ -1,6 +1,6 @@
 use super::{
-    AF_INET, BACKLOG, IPPROTO_TCP, IPPROTO_UDP, SOCK_DGRAM, SOCK_STREAM, SOCKET_ERROR, checked_len,
-    len_i32, loopback_addr, port_from_addr,
+    AF_INET, BACKLOG, IPPROTO_TCP, IPPROTO_UDP, SOCK_DGRAM, SOCK_RAW, SOCK_STREAM, SOCKET_ERROR,
+    checked_len, len_i32, loopback_addr, port_from_addr,
 };
 use crate::error::SysError;
 use std::ptr::null_mut;
@@ -116,6 +116,16 @@ pub fn create(stream: bool) -> Result<usize, SysError> {
     let protocol = if stream { IPPROTO_TCP } else { IPPROTO_UDP };
     // SAFETY: socket takes only integer arguments and returns a fresh handle or INVALID_SOCKET.
     let handle = unsafe { raw_socket(AF_INET, ty, protocol) };
+    if handle == INVALID_SOCKET {
+        Err(SysError::new("socket", wsa_error()))
+    } else {
+        Ok(handle)
+    }
+}
+
+pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
+    // SAFETY: socket takes only integer arguments and returns a fresh handle or INVALID_SOCKET.
+    let handle = unsafe { raw_socket(AF_INET, SOCK_RAW, i32::from(protocol)) };
     if handle == INVALID_SOCKET {
         Err(SysError::new("socket", wsa_error()))
     } else {

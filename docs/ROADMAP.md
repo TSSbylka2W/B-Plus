@@ -107,4 +107,4 @@
 - [x] M2. GPU-layout валидатор и offsets/size в HLSL;
 - [x] M3. `std::net`: FFI-сокеты, неблокирующие TCP/UDP, IOCP/epoll/io_uring;
 - [x] M4. zero-copy HTTP/1.1 и WebSocket, builders с автодлиной, checksum;
-- [ ] M5. raw sockets/checksum, SIMD, io_uring, бенчмарки, фаззинг.
+- [x] M5. raw sockets/checksum, SIMD, io_uring, бенчмарки, фаззинг.

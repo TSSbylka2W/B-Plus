@@ -12,6 +12,15 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Zero-copy foundation M5: SIMD-accelerated Internet checksum (SSE2/AVX2 with
+  runtime feature detection and scalar fallback) and CRC32C (SSE4.2) in
+  `bpc-sys::simd`, integrated into `bpc-proto`; zero-copy IPv4/UDP/TCP packet
+  header parsers with IPv4/UDP/TCP checksum calculation over pseudo-headers;
+  `RawSocket` wrapper over raw FFI with a privilege-less test skip; Linux
+  io_uring probe (`IoUring`, `EventBackend`) with epoll fallback; native
+  benchmark `cargo bench -p bpc-proto` via `benchmarks/zero_copy.ps1`;
+  deterministic mutation fuzz test in `cargo test` and cargo-fuzz targets in
+  `fuzz/`.
 - Zero-copy foundation M4: new `bpc-proto` crate with zero-copy HTTP/1.1
   request/response parsers borrowing header and body slices, fixed-buffer
   request/response builders with automatic `Content-Length` and optional

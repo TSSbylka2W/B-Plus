@@ -2,6 +2,7 @@
 
 pub mod checksum;
 pub mod http;
+pub mod packet;
 pub mod websocket;
 
 use std::fmt;
