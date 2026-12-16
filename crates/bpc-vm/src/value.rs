@@ -122,7 +122,13 @@ impl Vm<'_> {
             | BuiltinFunction::DllSym
             | BuiltinFunction::CCall
             | BuiltinFunction::ThreadSpawn
-            | BuiltinFunction::ThreadJoin => {
+            | BuiltinFunction::ThreadJoin
+            | BuiltinFunction::FuncAddr
+            | BuiltinFunction::AtomicLoad
+            | BuiltinFunction::AtomicStore
+            | BuiltinFunction::AtomicAdd
+            | BuiltinFunction::AtomicCas
+            | BuiltinFunction::AtomicFence => {
                 return crate::stdlib::builtin(self, *kind, args).map(Some);
             }
             BuiltinFunction::NetTcpListen

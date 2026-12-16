@@ -45,4 +45,10 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "c_call",
     "thread_spawn",
     "thread_join",
+    "func_addr",
+    "atomic_load",
+    "atomic_store",
+    "atomic_add",
+    "atomic_cas",
+    "atomic_fence",
 ];

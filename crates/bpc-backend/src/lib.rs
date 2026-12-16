@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod abi;
+mod atomic_runtime;
 mod codegen;
 mod codegen_dll;
 mod codegen_pe;
@@ -24,6 +25,7 @@ mod runtime;
 mod stdlib_runtime;
 mod string_runtime;
 mod text;
+mod win_atomics;
 mod win_ffi;
 mod win_file;
 mod win_memory;

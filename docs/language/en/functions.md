@@ -123,6 +123,14 @@ Isolated threads (Windows x64): `thread_spawn(func, arg)` runs
 failure); `thread_join(handle)` waits and returns the result. Thread memory
 is not shared with the caller. Example: `examples/threads.b+`.
 
+Callbacks and atomics: `func_addr(fn)` returns the code address of a B+
+function for passing to C (for example a `qsort` comparator,
+`examples/callbacks.b+`). `atomic_load(addr)`, `atomic_store(addr, value)`,
+`atomic_add(addr, value)` (returns the old value), `atomic_cas(addr,
+expected, desired)` (returns the old value), and `atomic_fence()` operate on
+an `i64` cell at an address on Windows and Linux x64 (`lock`/`mfence`).
+Example: `examples/atomics.b+`.
+
 ## Entry point
 
 ```b+
