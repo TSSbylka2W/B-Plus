@@ -71,6 +71,16 @@ Runtime builtins:
 | `read_file(path)` | read the whole file into a string (empty string on error) |
 | `write_file(path, text)` | overwrite a file with text; returns bytes written or `-1` |
 | `append_file(path, text)` | append text to a file; returns bytes written or `-1` |
+| `mem_alloc(size)` | allocate `size` bytes in the runtime heap; returns the address or `0` |
+| `mem_free(ptr)` | release a block (no-op in the bump allocator, always `0`) |
+| `mem_copy(dst, src, len)` | copy `len` bytes; returns bytes copied or `-1` |
+| `mem_set(dst, value, len)` | fill `len` bytes with `value`; returns bytes filled or `-1` |
+| `mem_read_u8(addr, offset)` | read a byte at `addr + offset` |
+| `mem_write_u8(addr, offset, value)` | write a byte; returns `0` or `-1` |
+| `mem_read_i64(addr, offset)` | read an `i64` (little-endian) |
+| `mem_write_i64(addr, offset, value)` | write an `i64`; returns `0` or `-1` |
+| `str_concat(a, b)` | concatenate two strings into a new string in the runtime heap |
+| `i64_to_string(x)` | format an integer as a decimal string (in the runtime heap) |
 
 Strings are NUL-terminated byte sequences. The empty string is written as
 `""`; multiline strings start with `"""`.
@@ -80,6 +90,12 @@ The low-level `file_open`/`file_read`/`file_write`/`file_close` pair is
 suitable for binary data, while `read_file`/`write_file`/`append_file` handle
 text; `read_file` allocates its result in the runtime heap. See
 `examples/file_io.b+`.
+
+`mem_*` operate on raw addresses in the runtime heap (bump allocator):
+`mem_alloc` returns a block, `mem_free` is kept for compatibility and does not
+release memory, and negative offsets or lengths return `-1`. `str_concat` and
+`i64_to_string` allocate their result in the same heap. See
+`examples/memory_strings.b+`.
 
 ## Extern functions
 

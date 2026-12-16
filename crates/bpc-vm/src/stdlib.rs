@@ -30,6 +30,16 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .cast_signed()
             .max(arg(args, 1)?.cast_signed())
             .cast_unsigned(),
+        BuiltinFunction::MemAlloc => mem_alloc(vm, args)?,
+        BuiltinFunction::MemFree => 0,
+        BuiltinFunction::MemCopy => mem_copy(vm, args)?,
+        BuiltinFunction::MemSet => mem_set(vm, args)?,
+        BuiltinFunction::MemReadU8 => mem_read_u8(vm, args)?,
+        BuiltinFunction::MemWriteU8 => mem_write_u8(vm, args)?,
+        BuiltinFunction::MemReadI64 => mem_read_i64(vm, args)?,
+        BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
+        BuiltinFunction::StrConcat => str_concat(vm, args)?,
+        BuiltinFunction::I64ToString => i64_to_string(vm, args)?,
         _ => {
             return Err(VmError::new(
                 "non-stdlib builtin reached standard library runtime",
@@ -43,6 +53,111 @@ fn arg(args: &[u64], index: usize) -> Result<u64, VmError> {
     args.get(index)
         .copied()
         .ok_or_else(|| VmError::new("missing standard library builtin argument"))
+}
+
+fn mem_alloc(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let size = arg(args, 0)?.cast_signed();
+    if size <= 0 {
+        return Ok(0);
+    }
+    let Ok(count) = usize::try_from(size) else {
+        return Ok(0);
+    };
+    Ok(vm.memory.alloc_bytes(count))
+}
+
+fn non_negative_len(args: &[u64], index: usize) -> Result<Option<usize>, VmError> {
+    let len = arg(args, index)?.cast_signed();
+    if len < 0 {
+        return Ok(None);
+    }
+    Ok(usize::try_from(len).ok())
+}
+
+fn mem_copy(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let dest = arg(args, 0)?;
+    let source = arg(args, 1)?;
+    let Some(count) = non_negative_len(args, 2)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    vm.memory.copy_bytes(dest, source, count)?;
+    arg(args, 2)
+}
+
+fn mem_set(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let dest = arg(args, 0)?;
+    let value = arg(args, 1)?;
+    let Some(count) = non_negative_len(args, 2)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let fill = vec![u8::try_from(value & 0xFF).unwrap_or(0); count];
+    vm.memory.write_bytes(dest, &fill)?;
+    arg(args, 2)
+}
+
+fn mem_offset(args: &[u64], index: usize) -> Result<Option<u64>, VmError> {
+    let offset = arg(args, index)?.cast_signed();
+    if offset < 0 {
+        return Ok(None);
+    }
+    Ok(Some(offset.cast_unsigned()))
+}
+
+fn mem_read_u8(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let Some(offset) = mem_offset(args, 1)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let address = arg(args, 0)?.saturating_add(offset);
+    let bytes = vm.memory.read_bytes(address, 1)?;
+    Ok(u64::from(bytes.first().copied().unwrap_or(0)))
+}
+
+fn mem_write_u8(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let Some(offset) = mem_offset(args, 1)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let address = arg(args, 0)?.saturating_add(offset);
+    let byte = u8::try_from(arg(args, 2)? & 0xFF).unwrap_or(0);
+    vm.memory.write_bytes(address, &[byte])?;
+    Ok(0)
+}
+
+fn mem_read_i64(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let Some(offset) = mem_offset(args, 1)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let address = arg(args, 0)?.saturating_add(offset);
+    vm.memory.load(address)
+}
+
+fn mem_write_i64(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let Some(offset) = mem_offset(args, 1)? else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let address = arg(args, 0)?.saturating_add(offset);
+    let value = arg(args, 2)?;
+    vm.memory.write_bytes(address, &value.to_le_bytes())?;
+    Ok(0)
+}
+
+fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {
+    let address = vm.memory.alloc_bytes(bytes.len().saturating_add(1));
+    vm.memory.write_bytes(address, bytes)?;
+    let end = u64::try_from(bytes.len()).unwrap_or(0);
+    vm.memory.write_bytes(address.saturating_add(end), &[0])?;
+    Ok(address)
+}
+
+fn str_concat(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let mut bytes = vm.memory.c_string(arg(args, 0)?)?;
+    let right = vm.memory.c_string(arg(args, 1)?)?;
+    bytes.extend_from_slice(&right);
+    alloc_string(vm, &bytes)
+}
+
+fn i64_to_string(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let text = arg(args, 0)?.cast_signed().to_string();
+    alloc_string(vm, text.as_bytes())
 }
 
 fn compare_bytes(left: &[u8], right: &[u8]) -> i64 {

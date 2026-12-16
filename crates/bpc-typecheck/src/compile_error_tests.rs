@@ -141,6 +141,25 @@ fn rejects_wrong_builtin_argument_types() {
     check(
         "fn main() { let ok: bool = file_exists(\"a\"); let n: i64 = file_size(\"a\"); let t: string = read_file(\"a\"); let fd: i64 = file_open(\"a\", 0); let w: i64 = write_file(\"a\", t); let a: i64 = append_file(\"a\", t); let r: i64 = file_close(fd); let d: i64 = file_remove(\"a\"); print_bool(ok); print_i64(n + w + a + r + d); }",
     );
+    assert_eq!(
+        check_error_codes("fn main() { let x = mem_alloc(\"a\"); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = mem_copy(1, 2, \"a\"); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = str_concat(\"a\", 1); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = i64_to_string(\"a\"); }"),
+        vec!["E0306".to_owned()]
+    );
+    check(
+        "fn main() { let p: i64 = mem_alloc(16); let f: i64 = mem_free(p); let c: i64 = mem_copy(p, p, 8); let v: i64 = mem_set(p, 1, 8); let a: i64 = mem_read_u8(p, 0); let b: i64 = mem_write_u8(p, 0, 1); let d: i64 = mem_read_i64(p, 0); let e: i64 = mem_write_i64(p, 0, 1); let s: string = str_concat(\"a\", \"b\"); let t: string = i64_to_string(a); print_i64(f + c + v + a + b + d + e); print(s); print(t); }",
+    );
 }
 
 #[test]

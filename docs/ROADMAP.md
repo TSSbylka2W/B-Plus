@@ -107,6 +107,10 @@
   `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
   `append_file`) и bump-аллокатор рантайма на Linux и Windows, в VM и
   нативных бэкендах, с примером `examples/file_io.b+`;
+- [x] память и строки рантайма: `mem_alloc`/`mem_free`/`mem_copy`/`mem_set`/
+  `mem_read_u8`/`mem_write_u8`/`mem_read_i64`/`mem_write_i64`, `str_concat`,
+  `i64_to_string` в VM и нативных бэкендах (Linux и Windows), с примером
+  `examples/memory_strings.b+`;
 - [x] расширенная диагностика (подсказки, исправления): `bpc fix <file> [-w]`
   применяет safe-фиксы из диагностик (пропущенные закрывающие `)`, `]`, `}`,
   недостижимые операторы и ветви `match`, `let mut` для изменяемой

@@ -11,6 +11,12 @@ impl Checker<'_> {
     }
 
     pub(crate) fn declare_builtins(&mut self) {
+        self.declare_core_builtins();
+        self.declare_io_builtins();
+        self.declare_memory_builtins();
+    }
+
+    fn declare_core_builtins(&mut self) {
         let i64_ty = Ty::Int(IntKind::I64);
         let any = Ty::Any;
         self.bind_fn("print", vec![Ty::String], Ty::Void);
@@ -59,8 +65,12 @@ impl Checker<'_> {
         self.bind_fn(
             "net_set_nonblocking",
             vec![i64_ty.clone(), any],
-            i64_ty.clone(),
+            i64_ty,
         );
+    }
+
+    fn declare_io_builtins(&mut self) {
+        let i64_ty = Ty::Int(IntKind::I64);
         self.bind_fn(
             "file_open",
             vec![Ty::String, i64_ty.clone()],
@@ -83,5 +93,43 @@ impl Checker<'_> {
         self.bind_fn("read_file", vec![Ty::String], Ty::String);
         self.bind_fn("write_file", vec![Ty::String, Ty::String], i64_ty.clone());
         self.bind_fn("append_file", vec![Ty::String, Ty::String], i64_ty);
+    }
+
+    fn declare_memory_builtins(&mut self) {
+        let i64_ty = Ty::Int(IntKind::I64);
+        self.bind_fn("mem_alloc", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("mem_free", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "mem_copy",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_set",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_read_u8",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_write_u8",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_read_i64",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "mem_write_i64",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("str_concat", vec![Ty::String, Ty::String], Ty::String);
+        self.bind_fn("i64_to_string", vec![i64_ty], Ty::String);
     }
 }

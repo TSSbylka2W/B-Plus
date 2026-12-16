@@ -243,6 +243,16 @@ fn evaluates_file_io_builtins() {
 }
 
 #[test]
+fn evaluates_memory_and_string_builtins() {
+    let source = "fn main() {\n let base: i64 = mem_alloc(64)\n print_bool(base != 0)\n mem_set(base, 65, 4)\n print_i64(mem_read_u8(base, 0))\n mem_write_u8(base, 10, 66)\n mem_write_i64(base, 16, 123456789)\n let other: i64 = mem_alloc(8)\n mem_copy(other, base, 24)\n print_i64(mem_read_u8(other, 10))\n print_i64(mem_read_i64(other, 16))\n print_i64(mem_free(other))\n let joined: string = str_concat(\"hello\", \" world\")\n print(joined)\n print_i64(strlen(joined))\n print_i64(strcmp(joined, \"hello world\"))\n print(i64_to_string(0))\n print(i64_to_string(-12345))\n print_i64(strcmp(str_concat(i64_to_string(-7), \"!\"), \"-7!\"))\n print_i64(mem_read_u8(base, -1))\n print_i64(mem_copy(other, base, -1))\n print_i64(mem_alloc(0))\n}\n";
+    let output = run(source);
+    assert_eq!(
+        output,
+        "true\n65\n66\n123456789\n0\nhello world\n11\n0\n0\n-12345\n0\n-1\n-1\n0\n"
+    );
+}
+
+#[test]
 fn evaluates_big_endian_and_packed_structs() {
     let source = "#[repr(C)]\nstruct Header {\n magic: be_u32,\n tag: be_u16,\n len: u16,\n}\n#[packed]\nstruct Packed {\n flag: u8,\n value: be_u32,\n}\nfn main() {\n let h = Header { magic: 0x01020304, tag: 0x0506, len: 3 }\n print_i64(h.magic as i64)\n print_i64(h.tag as i64)\n print_i64(h.len as i64)\n let p = Packed { flag: 7, value: 0x11223344 }\n print_i64(p.flag as i64)\n print_i64(p.value as i64)\n}\n";
     assert_eq!(run(source), "16909060\n1286\n3\n7\n287454020\n");

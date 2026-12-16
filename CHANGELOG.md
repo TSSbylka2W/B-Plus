@@ -12,6 +12,10 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Memory and string builtins `mem_alloc`, `mem_free`, `mem_copy`, `mem_set`,
+  `mem_read_u8`, `mem_write_u8`, `mem_read_i64`, `mem_write_i64`, `str_concat`,
+  `i64_to_string` in the resolver, HIR, typechecker, VM, and native x64 runtimes
+  (Linux and Windows), with `examples/memory_strings.b+` E2E coverage.
 - File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`,
   `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
   `append_file` implemented across the resolver, HIR, typechecker, VM, and
