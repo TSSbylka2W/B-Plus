@@ -83,6 +83,12 @@ impl Emitter<'_> {
         args: &[MirVReg],
         sret: Option<MirVReg>,
     ) -> Result<(), BackendError> {
+        if sret.is_none()
+            && let Some(kind) = self.builtin_target(callee)
+            && self.emit_inline_builtin(dest, args, kind)?
+        {
+            return Ok(());
+        }
         let extra = usize::from(sret.is_some());
         if args.len().saturating_add(extra) > self.abi.param_regs.len() {
             return Err(BackendError::new(

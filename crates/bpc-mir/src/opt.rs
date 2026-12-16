@@ -2,6 +2,7 @@ use crate::ids::MirVReg;
 use crate::ir::{MirBlock, MirConst, MirFunction, MirInstr, MirProgram, MirTerminator};
 use crate::opt_cfg::{eliminate_dead_code, remove_unreachable};
 use crate::opt_const::{const_u64, fold_binary, fold_cast, fold_unary};
+use crate::opt_copy::propagate_copies;
 use crate::opt_simplify::simplify_binary;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
@@ -16,6 +17,7 @@ pub fn optimize_program(program: &mut MirProgram) {
 fn optimize_function(function: &mut MirFunction) {
     fold_constants(function);
     remove_unreachable(function);
+    propagate_copies(function);
     eliminate_dead_code(function);
 }
 
@@ -198,7 +200,7 @@ fn forget_dest(consts: &mut HashMap<MirVReg, u64>, instr: &MirInstr) {
     }
 }
 
-fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
+pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
     match instr {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }

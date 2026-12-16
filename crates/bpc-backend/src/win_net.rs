@@ -142,6 +142,9 @@ fn tcp_accept(asm: &mut Assembler, imports: &Imports) {
     asm.mov_imm64(Reg::R8, 0);
     asm.call_import(imports.accept);
     check_socket_error(asm, fail_label);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    set_tcp_nodelay(asm, imports, -24);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
     epilogue(asm);
     fail(asm, fail_label);
 }

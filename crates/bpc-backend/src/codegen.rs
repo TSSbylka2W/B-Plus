@@ -16,7 +16,13 @@ pub fn compile_elf(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
             .code_label(function.id)
             .ok_or_else(|| BackendError::new("missing function label"))?;
         asm.bind(label);
-        let mut emitter = Emitter::new(&mut asm, &mut layout, function, crate::abi::SYSV)?;
+        let mut emitter = Emitter::new(
+            &mut asm,
+            &mut layout,
+            function,
+            crate::abi::SYSV,
+            &program.builtins,
+        )?;
         emitter.emit()?;
     }
     for (id, kind) in &program.builtins {
