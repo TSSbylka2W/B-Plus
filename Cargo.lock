@@ -33,6 +33,7 @@ dependencies = [
  "bpc-bir",
  "bpc-diagnostics",
  "bpc-hir",
+ "bpc-lexer",
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",

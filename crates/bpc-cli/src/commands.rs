@@ -17,6 +17,7 @@ Usage:
   bpc cfg <file>      print the MIR control-flow graph
   bpc dom <file>      print the MIR dominator sets and tree
   bpc loops <file>    print natural loops of the MIR
+  bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
   bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
@@ -73,6 +74,16 @@ where
         Command::Loops(path) => {
             let program = pipeline::lower_file(&path)?;
             write_stdout(crate::graph::loops(&program).as_bytes()).map(|()| 0)
+        }
+        Command::Fmt { path, write } => {
+            let formatted = pipeline::with_source(&path, crate::formatter::format_source)?;
+            if write {
+                std::fs::write(&path, formatted.as_bytes())
+                    .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+                Ok(0)
+            } else {
+                write_stdout(formatted.as_bytes()).map(|()| 0)
+            }
         }
         Command::Run {
             path,
