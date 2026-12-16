@@ -54,6 +54,7 @@ pub struct Vm<'a> {
     pub input: &'a [u8],
     pub input_pos: usize,
     pub(crate) net: crate::net::NetState,
+    pub(crate) files: crate::file_io::FileState,
     stack_top: u64,
     steps: u64,
 }
@@ -69,6 +70,7 @@ impl<'a> Vm<'a> {
             input,
             input_pos: 0,
             net: crate::net::NetState::new(),
+            files: crate::file_io::FileState::new(),
             stack_top: 0,
             steps: 0,
         }

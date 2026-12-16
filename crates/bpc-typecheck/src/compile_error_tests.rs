@@ -126,6 +126,21 @@ fn rejects_wrong_builtin_argument_types() {
     check(
         "fn main() { let a = strlen(\"ok\"); let b = strcmp(\"a\", \"b\"); let c = abs_i64(-1); let d = min_i64(1, 2); let e = max_i64(1, 2); print_bool(a > 0); print_i64(b + c + d + e); }",
     );
+    assert_eq!(
+        check_error_codes("fn main() { let x = file_open(1, 0); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = write_file(\"a\", 1); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = file_exists(1); }"),
+        vec!["E0306".to_owned()]
+    );
+    check(
+        "fn main() { let ok: bool = file_exists(\"a\"); let n: i64 = file_size(\"a\"); let t: string = read_file(\"a\"); let fd: i64 = file_open(\"a\", 0); let w: i64 = write_file(\"a\", t); let a: i64 = append_file(\"a\", t); let r: i64 = file_close(fd); let d: i64 = file_remove(\"a\"); print_bool(ok); print_i64(n + w + a + r + d); }",
+    );
 }
 
 #[test]

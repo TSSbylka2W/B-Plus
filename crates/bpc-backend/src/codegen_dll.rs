@@ -39,6 +39,7 @@ pub fn compile_dll(
         win_runtime::emit(&mut asm, *kind, helper, &mut layout, &imports);
     }
     win_runtime::emit_helper(&mut asm, &imports, helper);
+    win_runtime::emit_alloc(&mut asm, &imports, layout.alloc());
     win_runtime::emit_read_byte(&mut asm, &imports, layout.read_byte());
     let abort_message = layout.string_label(&mut asm, runtime::BOUNDS_MESSAGE);
     let abort_len = u64::try_from(runtime::BOUNDS_MESSAGE.len()).unwrap_or(0);

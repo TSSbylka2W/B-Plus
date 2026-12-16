@@ -229,6 +229,20 @@ fn evaluates_stdlib_builtins() {
 }
 
 #[test]
+fn evaluates_file_io_builtins() {
+    let path = "bpc_vm_file_io_test.tmp";
+    let out = "bpc_vm_file_io_out.tmp";
+    let source = format!(
+        "fn main() {{\n let p: string = \"{path}\"\n let q: string = \"{out}\"\n file_remove(p)\n file_remove(q)\n print_bool(file_exists(p))\n print_i64(write_file(p, \"hello\"))\n print_i64(append_file(p, \" world\"))\n print_i64(file_size(p))\n let text: string = read_file(p)\n print_i64(strlen(text))\n print(text)\n var buf: [5]u8\n let fd: i64 = file_open(p, 0)\n print_i64(file_read(fd, &mut buf[0], 5))\n print_i64(file_close(fd))\n let w: i64 = file_open(q, 1)\n print_i64(file_write(w, &mut buf[0], 5))\n print_i64(file_close(w))\n print_i64(file_size(q))\n print_i64(file_remove(p))\n print_i64(file_remove(q))\n print_bool(file_exists(p))\n print_i64(strlen(read_file(p)))\n}}\n"
+    );
+    let output = run(&source);
+    assert_eq!(
+        output,
+        "false\n5\n6\n11\n11\nhello world\n5\n0\n5\n0\n5\n0\n0\nfalse\n0\n"
+    );
+}
+
+#[test]
 fn evaluates_big_endian_and_packed_structs() {
     let source = "#[repr(C)]\nstruct Header {\n magic: be_u32,\n tag: be_u16,\n len: u16,\n}\n#[packed]\nstruct Packed {\n flag: u8,\n value: be_u32,\n}\nfn main() {\n let h = Header { magic: 0x01020304, tag: 0x0506, len: 3 }\n print_i64(h.magic as i64)\n print_i64(h.tag as i64)\n print_i64(h.len as i64)\n let p = Packed { flag: 7, value: 0x11223344 }\n print_i64(p.flag as i64)\n print_i64(p.value as i64)\n}\n";
     assert_eq!(run(source), "16909060\n1286\n3\n7\n287454020\n");

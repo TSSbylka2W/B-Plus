@@ -4,6 +4,7 @@ mod error;
 mod exec;
 mod exec_mem;
 mod f32_bits;
+mod file_io;
 mod float;
 mod frame;
 mod memory;

@@ -1,13 +1,19 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 136;
+pub const IAT_SIZE: u32 = 176;
+const KERNEL32_COUNT: usize = 9;
 
-const NAMES: [&[u8]; 17] = [
+const NAMES: [&[u8]; 22] = [
     b"GetStdHandle",
     b"WriteFile",
     b"ReadFile",
     b"ExitProcess",
+    b"CreateFileA",
+    b"CloseHandle",
+    b"GetFileSizeEx",
+    b"DeleteFileA",
+    b"VirtualAlloc",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -28,6 +34,11 @@ pub struct Imports {
     pub write_file: usize,
     pub read_file: usize,
     pub exit_process: usize,
+    pub create_file: usize,
+    pub close_handle: usize,
+    pub get_file_size: usize,
+    pub delete_file: usize,
+    pub virtual_alloc: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -46,7 +57,7 @@ pub struct Imports {
     pub descriptor: usize,
     dll: usize,
     ws_dll: usize,
-    names: [usize; 17],
+    names: [usize; 22],
 }
 
 impl Imports {
@@ -56,6 +67,11 @@ impl Imports {
             write_file: asm.label(),
             read_file: asm.label(),
             exit_process: asm.label(),
+            create_file: asm.label(),
+            close_handle: asm.label(),
+            get_file_size: asm.label(),
+            delete_file: asm.label(),
+            virtual_alloc: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -78,12 +94,17 @@ impl Imports {
         }
     }
 
-    fn slots(&self) -> [usize; 17] {
+    fn slots(&self) -> [usize; 22] {
         [
             self.get_std_handle,
             self.write_file,
             self.read_file,
             self.exit_process,
+            self.create_file,
+            self.close_handle,
+            self.get_file_size,
+            self.delete_file,
+            self.virtual_alloc,
             self.wsa_startup,
             self.socket,
             self.bind,
@@ -102,13 +123,13 @@ impl Imports {
 
     pub fn emit(&self, asm: &mut Assembler) {
         asm.bind(self.ilt);
-        for name in &self.names[..4] {
+        for name in &self.names[..KERNEL32_COUNT] {
             asm.address32(*name);
             asm.data(&[0; 4]);
         }
         asm.data(&[0; 8]);
         asm.bind(self.ws_ilt);
-        for name in &self.names[4..] {
+        for name in &self.names[KERNEL32_COUNT..] {
             asm.address32(*name);
             asm.data(&[0; 4]);
         }

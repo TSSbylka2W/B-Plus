@@ -61,9 +61,25 @@ Runtime builtins:
 | `abs_i64(x)` | absolute value of an integer |
 | `min_i64(a, b)` | minimum of two integers |
 | `max_i64(a, b)` | maximum of two integers |
+| `file_open(path, mode)` | open a file: `mode` 0 — read, 1 — write (create/truncate), 2 — append; returns `fd` or `-1` |
+| `file_read(fd, buf, len)` | read up to `len` bytes into a buffer; returns bytes read or `-1` |
+| `file_write(fd, buf, len)` | write `len` bytes from a buffer; returns bytes written or `-1` |
+| `file_close(fd)` | close a descriptor (`0` or `-1`) |
+| `file_size(path)` | file size in bytes or `-1` |
+| `file_exists(path)` | whether the file exists (`bool`) |
+| `file_remove(path)` | remove a file (`0` or `-1`) |
+| `read_file(path)` | read the whole file into a string (empty string on error) |
+| `write_file(path, text)` | overwrite a file with text; returns bytes written or `-1` |
+| `append_file(path, text)` | append text to a file; returns bytes written or `-1` |
 
 Strings are NUL-terminated byte sequences. The empty string is written as
 `""`; multiline strings start with `"""`.
+
+File I/O uses NUL-terminated paths and buffers (for example `&mut buf[0]`).
+The low-level `file_open`/`file_read`/`file_write`/`file_close` pair is
+suitable for binary data, while `read_file`/`write_file`/`append_file` handle
+text; `read_file` allocates its result in the runtime heap. See
+`examples/file_io.b+`.
 
 ## Extern functions
 

@@ -1,0 +1,29 @@
+fn main() {
+    let path: string = "bpc_e2e_file_io.tmp"
+    let out_path: string = "bpc_e2e_file_io_out.tmp"
+    print_i64(file_remove(path))
+    print_bool(file_exists(path))
+    print_i64(write_file(path, "hello"))
+    print_bool(file_exists(path))
+    print_i64(file_size(path))
+    print_i64(append_file(path, " world"))
+    print_i64(file_size(path))
+    let text: string = read_file(path)
+    print_i64(strlen(text))
+    print(text)
+    print_i64(strcmp(text, "hello world"))
+    let fd: i64 = file_open(path, 0)
+    var buf: [5]u8
+    print_i64(file_read(fd, &mut buf[0], 5))
+    print_i64(buf[0] as i64)
+    print_i64(file_close(fd))
+    let out: i64 = file_open(out_path, 1)
+    print_i64(file_write(out, &mut buf[0], 5))
+    print_i64(file_close(out))
+    print_i64(file_size(out_path))
+    print_i64(file_remove(path))
+    print_i64(file_remove(out_path))
+    print_bool(file_exists(path))
+    let missing: string = read_file("bpc_e2e_missing_file.tmp")
+    print_i64(strlen(missing))
+}
