@@ -14,6 +14,7 @@ mod event;
 mod exports;
 mod file_runtime;
 mod imports;
+mod input_runtime;
 mod layout;
 mod memory_runtime;
 mod net_runtime;

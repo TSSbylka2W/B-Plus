@@ -24,6 +24,7 @@ pub fn emit(
         BuiltinFunction::AbsI64 => crate::win_stdlib::abs_i64(asm),
         BuiltinFunction::MinI64 => crate::win_stdlib::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::win_stdlib::max_i64(asm),
+        BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
         BuiltinFunction::FileOpen => crate::win_file::file_open(asm, imports),
         BuiltinFunction::FileRead => crate::win_file::file_read(asm, imports),
         BuiltinFunction::FileWrite => crate::win_file::file_write(asm, imports),

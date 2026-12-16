@@ -30,6 +30,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .cast_signed()
             .max(arg(args, 1)?.cast_signed())
             .cast_unsigned(),
+        BuiltinFunction::ReadI64 => read_i64(vm),
         BuiltinFunction::MemAlloc => mem_alloc(vm, args)?,
         BuiltinFunction::MemFree => 0,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,
@@ -53,6 +54,37 @@ fn arg(args: &[u64], index: usize) -> Result<u64, VmError> {
     args.get(index)
         .copied()
         .ok_or_else(|| VmError::new("missing standard library builtin argument"))
+}
+
+fn read_i64(vm: &mut Vm<'_>) -> u64 {
+    let bytes = vm.input;
+    let start = vm.input_pos.min(bytes.len());
+    let mut end = start;
+    while end < bytes.len() && bytes[end] != b'\n' {
+        end += 1;
+    }
+    let line = &bytes[start..end];
+    let mut index = 0usize;
+    let mut negative = false;
+    if line.first() == Some(&b'-') {
+        negative = true;
+        index = 1;
+    }
+    let mut value: i64 = 0;
+    while let Some(byte) = line.get(index) {
+        if !byte.is_ascii_digit() {
+            break;
+        }
+        value = value
+            .wrapping_mul(10)
+            .wrapping_add(i64::from(byte.saturating_sub(b'0')));
+        index += 1;
+    }
+    if negative {
+        value = value.wrapping_neg();
+    }
+    vm.input_pos = end.saturating_add(1).min(bytes.len());
+    value.cast_unsigned()
 }
 
 fn mem_alloc(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
