@@ -105,6 +105,18 @@ fn reports_field_and_index_errors() {
 }
 
 #[test]
+fn reports_float_operator_errors() {
+    assert_eq!(
+        check_error_codes("fn main() { let a: f64 = 1.5; let b = a % a; }"),
+        vec!["E0302".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { var a: f64 = 1.5; a %= 2.0; }"),
+        vec!["E0302".to_owned()]
+    );
+}
+
+#[test]
 fn reports_reference_errors() {
     assert_eq!(
         check_error_codes(

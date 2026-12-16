@@ -1,0 +1,66 @@
+use super::asm::Assembler;
+use super::ops::FloatOp;
+use super::reg::Reg;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Xmm {
+    X0 = 0,
+    X1 = 1,
+}
+
+impl Xmm {
+    pub const fn code(self) -> usize {
+        self as usize
+    }
+}
+
+impl Assembler {
+    fn sse_prefix(&mut self, mandatory: u8, rex_w: bool, reg: usize, rm: usize) {
+        self.byte(mandatory);
+        if rex_w || reg >= 8 || rm >= 8 {
+            self.byte(0x40 | (u8::from(rex_w) << 3) | u8::from(rm >= 8));
+        }
+    }
+
+    pub fn movq_xmm(&mut self, xmm: Xmm, source: Reg) {
+        self.sse_prefix(0x66, true, xmm.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x6E);
+        self.modrm(3, xmm.code(), source.code());
+    }
+
+    pub fn movq_gp(&mut self, dest: Reg, xmm: Xmm) {
+        self.sse_prefix(0x66, true, xmm.code(), dest.code());
+        self.byte(0x0F);
+        self.byte(0x7E);
+        self.modrm(3, xmm.code(), dest.code());
+    }
+
+    pub fn alu_xmm(&mut self, op: FloatOp, dest: Xmm, source: Xmm) {
+        let (prefix, opcode) = match op {
+            FloatOp::Add => (0xF2, 0x58),
+            FloatOp::Subtract => (0xF2, 0x5C),
+            FloatOp::Multiply => (0xF2, 0x59),
+            FloatOp::Divide => (0xF2, 0x5E),
+            FloatOp::Compare => (0x66, 0x2E),
+        };
+        self.sse_prefix(prefix, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(opcode);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn cvtsi2sd(&mut self, dest: Xmm, source: Reg) {
+        self.sse_prefix(0xF2, true, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x2A);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn cvttsd2si(&mut self, dest: Reg, source: Xmm) {
+        self.sse_prefix(0xF2, true, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x2C);
+        self.modrm(3, dest.code(), source.code());
+    }
+}

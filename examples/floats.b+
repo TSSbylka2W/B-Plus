@@ -1,0 +1,44 @@
+fn average(a: f64, b: f64) -> f64 {
+    return (a + b) / 2.0
+}
+
+fn classify(value: f64) -> i64 {
+    if value > 10.0 {
+        return 2
+    }
+    return 1
+}
+
+fn main() {
+    let x: f64 = 7.5
+    let y: f64 = 2.0
+    print_i64((x / y) as i64)
+    print_i64((x * y) as i64)
+    print_i64((x - y) as i64)
+    print_i64(average(x, y) as i64)
+
+    let radius: f64 = 3.0
+    let area: f64 = 3.14159 * radius * radius
+    print_i64(area as i64)
+    print_i64((area - area) as i64)
+
+    var n: i64 = 7
+    let converted: f64 = n as f64
+    print_i64((converted / 2.0) as i64)
+    print_i64(classify(converted))
+
+    let narrow: f32 = 1.5
+    print_i64((narrow * 4.0) as i64)
+
+    if x > y {
+        print("bigger\n")
+    } else {
+        print("smaller\n")
+    }
+    if -x < 0.0 {
+        print("negative\n")
+    }
+    if y == 2.0 && x != y {
+        print("logic\n")
+    }
+}

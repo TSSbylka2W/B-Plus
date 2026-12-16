@@ -1,8 +1,11 @@
 use crate::error::VmError;
+use crate::float::{float_binary, float_negate};
+use crate::frame::{self, Frame};
 use crate::memory::Memory;
 use crate::value::{binary, cast, reg, reg_type, set, unary};
 use bpc_hir::FunctionId;
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
+use bpc_parser::ast::UnaryOp;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VmOutput {
@@ -90,7 +93,7 @@ impl<'a> Vm<'a> {
             .find(|function| function.id == id)
             .cloned()
             .ok_or_else(|| VmError::new(format!("missing function {}", id.index())))?;
-        let frame = self.allocate_frame(&function)?;
+        let frame = frame::allocate(&mut self.memory, &mut self.stack_top, &function)?;
         let mut regs = vec![0_u64; function.vregs.len()];
         for (param, value) in function.params.iter().zip(args.iter()) {
             if let Some(slot) = regs.get_mut(param.index()) {
@@ -147,22 +150,6 @@ impl<'a> Vm<'a> {
         }
     }
 
-    fn allocate_frame(&mut self, function: &MirFunction) -> Result<Frame, VmError> {
-        let base = self.stack_top;
-        let mut offsets = Vec::with_capacity(function.slots.len());
-        let mut cursor = 0_u64;
-        for slot in &function.slots {
-            offsets.push(cursor);
-            cursor = cursor.saturating_add(u64::from(slot.words.max(1)) * 8);
-        }
-        self.stack_top = self
-            .stack_top
-            .checked_add(cursor)
-            .ok_or_else(|| VmError::new("stack overflow"))?;
-        self.memory.reserve(self.stack_top);
-        Ok(Frame { base, offsets })
-    }
-
     fn call_instr(
         &mut self,
         regs: &mut [u64],
@@ -213,14 +200,24 @@ impl<'a> Vm<'a> {
                 left,
                 right,
             } => {
-                let left = reg(regs, *left)?;
-                let right = reg(regs, *right)?;
-                let value = binary(*op, left, right)?;
+                let left_value = reg(regs, *left)?;
+                let right_value = reg(regs, *right)?;
+                let left_ty = reg_type(function, *left);
+                let value = if left_ty.is_float() {
+                    float_binary(*op, left_value, right_value)?
+                } else {
+                    binary(*op, left_value, right_value)?
+                };
                 set(regs, *dest, value)
             }
             MirInstr::Unary { dest, op, operand } => {
                 let value = reg(regs, *operand)?;
-                let value = unary(*op, value);
+                let ty = reg_type(function, *operand);
+                let value = if ty.is_float() && matches!(op, UnaryOp::Negate) {
+                    float_negate(value)
+                } else {
+                    unary(*op, value)
+                };
                 set(regs, *dest, value)
             }
             MirInstr::Cast {
@@ -283,10 +280,4 @@ impl<'a> Vm<'a> {
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
         }
     }
-}
-
-#[derive(Clone)]
-struct Frame {
-    base: u64,
-    offsets: Vec<u64>,
 }
