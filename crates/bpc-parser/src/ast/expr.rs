@@ -31,6 +31,12 @@ pub struct MatchArm {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SizeofOperand {
+    Type(TypeExpr),
+    Expr(Box<Expr>),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Expr {
     pub kind: ExprKind,
     pub span: ByteSpan,
@@ -90,6 +96,8 @@ pub enum ExprKind {
     Break,
     Continue,
     Try(Box<Expr>),
+    Sizeof(SizeofOperand),
+    Alignof(SizeofOperand),
     Cast {
         operand: Box<Expr>,
         target: TypeExpr,

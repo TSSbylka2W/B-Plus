@@ -115,6 +115,12 @@ impl Checker<'_> {
             ExprKind::Break | ExprKind::Continue => true,
             ExprKind::Try(inner) | ExprKind::Paren(inner) => self.check_expr(inner),
             ExprKind::Cast { operand, .. } => self.check_expr(operand),
+            ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => {
+                if let bpc_parser::ast::SizeofOperand::Expr(inner) = operand {
+                    self.check_expr(inner);
+                }
+                false
+            }
         }
     }
 
