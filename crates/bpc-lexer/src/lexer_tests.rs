@@ -111,6 +111,21 @@ fn lexes_literals_and_comments() {
 }
 
 #[test]
+fn lexes_empty_string_literal() {
+    assert_eq!(
+        kinds("let s = \"\";"),
+        vec![
+            TokenKind::KwLet,
+            TokenKind::Identifier,
+            TokenKind::Eq,
+            TokenKind::StringLiteral,
+            TokenKind::Semicolon,
+            TokenKind::Eof,
+        ]
+    );
+}
+
+#[test]
 fn spans_point_into_source() {
     let source = "let value = 10;";
     let tokens = Lexer::new(source, 5).lex();

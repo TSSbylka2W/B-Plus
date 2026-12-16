@@ -12,6 +12,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Standard library lite: builtins `print_bool`, `strlen`, `strcmp`,
+  `abs_i64`, `min_i64`, `max_i64` implemented in the resolver, HIR,
+  typechecker, VM and native x64 runtimes (Windows and Linux), with static
+  argument type checking, an `examples/stdlib.b+` E2E case, and empty string
+  literals `""` no longer misparsed as triple-quoted strings.
 - Struct fields of any scalar/nested/array/reference type with natural layout
   (plus `#[packed]`/`#[align]`), auto-deref for field/index access through
   `&`/`&mut`, write-through-`&T` rejection, f32 memory conversion in native/VM,

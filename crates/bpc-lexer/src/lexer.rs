@@ -93,7 +93,7 @@ impl<'source> Lexer<'source> {
 
     fn scan_literal(&mut self, first: u8, start: u32) -> Option<Token> {
         if first == b'"' {
-            if self.cursor.peek_ahead(1) == Some(b'"') {
+            if self.cursor.peek_ahead(1) == Some(b'"') && self.cursor.peek_ahead(2) == Some(b'"') {
                 return Some(self.scan_multiline_string(start));
             }
             let literal = scan_string_literal(&mut self.cursor);

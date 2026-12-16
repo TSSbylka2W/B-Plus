@@ -39,7 +39,7 @@ fn lowers_functions_locals_and_builtins() {
     let program = lower_source(
         "fn add(a: i64, b: i64) -> i64 {\n let sum = a + b\n return sum\n}\nfn main() { let x: i32 = 7 print_i64(0) }",
     );
-    assert_eq!(program.functions.len(), 16);
+    assert_eq!(program.functions.len(), 22);
     assert_eq!(
         function(&program, "print").kind,
         HirFunctionKind::Builtin(crate::BuiltinFunction::Print)
@@ -51,6 +51,14 @@ fn lowers_functions_locals_and_builtins() {
     assert_eq!(
         function(&program, "len").kind,
         HirFunctionKind::Builtin(crate::BuiltinFunction::Len)
+    );
+    assert_eq!(
+        function(&program, "strlen").kind,
+        HirFunctionKind::Builtin(crate::BuiltinFunction::Strlen)
+    );
+    assert_eq!(
+        function(&program, "print_bool").kind,
+        HirFunctionKind::Builtin(crate::BuiltinFunction::PrintBool)
     );
     let add = function(&program, "add");
     assert_eq!(add.return_type, Ty::Int(IntKind::I64));

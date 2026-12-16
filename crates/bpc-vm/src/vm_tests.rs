@@ -223,6 +223,12 @@ fn evaluates_f32_fields_and_fractional_casts() {
 }
 
 #[test]
+fn evaluates_stdlib_builtins() {
+    let source = "fn main() {\n print_bool(true)\n print_i64(strlen(\"hello\"))\n print_i64(strcmp(\"abc\", \"abd\"))\n print_i64(abs_i64(-42))\n print_i64(min_i64(7, 3))\n print_i64(max_i64(7, 3))\n}\n";
+    assert_eq!(run(source), "true\n5\n-1\n42\n3\n7\n");
+}
+
+#[test]
 fn evaluates_big_endian_and_packed_structs() {
     let source = "#[repr(C)]\nstruct Header {\n magic: be_u32,\n tag: be_u16,\n len: u16,\n}\n#[packed]\nstruct Packed {\n flag: u8,\n value: be_u32,\n}\nfn main() {\n let h = Header { magic: 0x01020304, tag: 0x0506, len: 3 }\n print_i64(h.magic as i64)\n print_i64(h.tag as i64)\n print_i64(h.len as i64)\n let p = Packed { flag: 7, value: 0x11223344 }\n print_i64(p.flag as i64)\n print_i64(p.value as i64)\n}\n";
     assert_eq!(run(source), "16909060\n1286\n3\n7\n287454020\n");
