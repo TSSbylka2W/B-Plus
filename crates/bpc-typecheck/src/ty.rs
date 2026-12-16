@@ -73,6 +73,10 @@ impl Ty {
         matches!(self, Self::Int(_) | Self::F32 | Self::F64)
     }
 
+    pub const fn is_float(&self) -> bool {
+        matches!(self, Self::F32 | Self::F64)
+    }
+
     pub const fn is_scalar(&self) -> bool {
         matches!(
             self,

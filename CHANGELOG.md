@@ -22,7 +22,10 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   struct fields and array elements; writing through `&T` is rejected (E0315)
   and `&x` cannot be passed where `&mut T` is expected (E0306).
 - Native `fire stdin` event support on both PE and ELF targets.
-- `examples/references.b+` E2E case (18 cases per target).
+- Real `f64`/`f32` arithmetic, comparisons, negation and conversions using
+  SSE2 instructions in the native backends, matching float semantics in the
+  VM; `%` on floats is rejected (E0302).
+- `examples/references.b+` and `examples/floats.b+` E2E cases (19 per target).
 
 ## [0.2.2] - 2026-11-13
 

@@ -26,9 +26,9 @@ impl Checker<'_> {
             AssignOp::AddAssign
             | AssignOp::SubtractAssign
             | AssignOp::MultiplyAssign
-            | AssignOp::DivideAssign
-            | AssignOp::RemainderAssign => target_ty.is_numeric(),
-            AssignOp::BitAndAssign
+            | AssignOp::DivideAssign => target_ty.is_numeric(),
+            AssignOp::RemainderAssign
+            | AssignOp::BitAndAssign
             | AssignOp::BitOrAssign
             | AssignOp::BitXorAssign
             | AssignOp::ShiftLeftAssign
