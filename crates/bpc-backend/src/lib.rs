@@ -14,9 +14,14 @@ mod event;
 mod exports;
 mod imports;
 mod layout;
+mod net_runtime;
+mod net_udp;
 mod pe;
 mod runtime;
 mod text;
+mod win_net;
+mod win_net_io;
+mod win_net_udp;
 mod win_runtime;
 pub mod x64;
 

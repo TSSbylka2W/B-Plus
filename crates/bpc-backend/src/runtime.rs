@@ -7,6 +7,17 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::Print => print(asm, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, layout),
         BuiltinFunction::Len => len(asm),
+        BuiltinFunction::NetTcpListen => crate::net_runtime::tcp_listen(asm),
+        BuiltinFunction::NetTcpAccept => crate::net_runtime::tcp_accept(asm),
+        BuiltinFunction::NetTcpConnect => crate::net_runtime::tcp_connect(asm),
+        BuiltinFunction::NetSend => crate::net_runtime::tcp_send(asm),
+        BuiltinFunction::NetRecv => crate::net_runtime::tcp_recv(asm),
+        BuiltinFunction::NetClose => crate::net_runtime::close(asm),
+        BuiltinFunction::NetUdpBind => crate::net_udp::udp_bind(asm),
+        BuiltinFunction::NetLocalPort => crate::net_runtime::local_port(asm),
+        BuiltinFunction::NetUdpSendTo => crate::net_udp::udp_send_to(asm),
+        BuiltinFunction::NetUdpRecvFrom => crate::net_udp::udp_recv_from(asm),
+        BuiltinFunction::NetSetNonblocking => crate::net_runtime::set_nonblocking(asm),
     }
 }
 

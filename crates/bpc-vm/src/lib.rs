@@ -6,6 +6,7 @@ mod exec_mem;
 mod float;
 mod frame;
 mod memory;
+mod net;
 mod text;
 mod value;
 

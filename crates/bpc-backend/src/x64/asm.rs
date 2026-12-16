@@ -183,6 +183,12 @@ impl Assembler {
         self.memory(dest.code(), mem);
     }
 
+    pub fn movsxd_reg(&mut self, dest: Reg, source: Reg) {
+        self.rex(dest.code(), 0, source.code());
+        self.byte(0x63);
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn mov_mem_reg16(&mut self, mem: Mem, source: Reg) {
         self.byte(0x66);
         self.rex_opt(false, source.code(), 0, mem.base.code());

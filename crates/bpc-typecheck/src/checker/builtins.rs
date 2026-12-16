@@ -1,0 +1,47 @@
+use super::Checker;
+use crate::ty::{IntKind, Ty};
+
+impl Checker<'_> {
+    fn bind_fn(&mut self, name: &str, params: Vec<Ty>, ret: Ty) {
+        let ty = Ty::Fn {
+            params,
+            ret: Box::new(ret),
+        };
+        self.bind(name, ty, false);
+    }
+
+    pub(crate) fn declare_builtins(&mut self) {
+        let i64_ty = Ty::Int(IntKind::I64);
+        let any = Ty::Any;
+        self.bind_fn("print", vec![Ty::String], Ty::Void);
+        self.bind_fn("print_i64", vec![i64_ty.clone()], Ty::Void);
+        self.bind_fn("len", vec![any.clone()], i64_ty.clone());
+        self.bind_fn("net_tcp_listen", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("net_tcp_accept", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("net_tcp_connect", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "net_send",
+            vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "net_recv",
+            vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("net_close", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("net_udp_bind", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("net_local_port", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "net_udp_send_to",
+            vec![i64_ty.clone(), any.clone(), i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "net_udp_recv_from",
+            vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("net_set_nonblocking", vec![i64_ty.clone(), any], i64_ty);
+    }
+}

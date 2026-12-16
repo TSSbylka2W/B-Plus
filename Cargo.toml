@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/bpc-diagnostics",
+    "crates/bpc-sys",
     "crates/bpc-source",
     "crates/bpc-lexer",
     "crates/bpc-parser",

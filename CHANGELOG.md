@@ -12,6 +12,15 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Zero-copy foundation M3: new `bpc-sys` crate with safe `TcpListener`,
+  `TcpStream`, `UdpSocket` and `EventLoop` wrappers over raw Windows
+  `ws2_32`/`kernel32` and Linux libc FFI, IOCP/epoll event loops, non-blocking
+  sockets and `Result`-based errors; 11 network builtins (`net_tcp_listen`,
+  `net_tcp_accept`, `net_tcp_connect`, `net_send`, `net_recv`, `net_close`,
+  `net_udp_bind`, `net_local_port`, `net_udp_send_to`, `net_udp_recv_from`,
+  `net_set_nonblocking`) in the resolver, HIR, typechecker, VM and native
+  Windows PE/Linux ELF backends; loopback TCP/UDP echo E2E cases `echo_tcp`
+  and `echo_udp` (25 cases per target).
 - Zero-copy foundation M2: GPU-layout validator for structured pipeline
   resources (`element = StructName`) checking `#[repr(C)]` natural offsets,
   non-overlapping fields, array stride and 16-byte element size, rejecting

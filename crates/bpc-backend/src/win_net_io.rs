@@ -1,0 +1,53 @@
+use crate::imports::Imports;
+use crate::win_net::{check_int_error, epilogue, fail, normalize_int, prologue};
+use crate::x64::{Assembler, Cond, Mem, Reg};
+
+pub fn send(asm: &mut Assembler, imports: &Imports) {
+    prologue(asm);
+    asm.mov_imm64(Reg::R9, 0);
+    asm.call_import(imports.send);
+    normalize_int(asm);
+    epilogue(asm);
+}
+
+pub fn recv(asm: &mut Assembler, imports: &Imports) {
+    prologue(asm);
+    asm.mov_imm64(Reg::R9, 0);
+    asm.call_import(imports.recv);
+    normalize_int(asm);
+    epilogue(asm);
+}
+
+pub fn close(asm: &mut Assembler, imports: &Imports) {
+    prologue(asm);
+    asm.call_import(imports.closesocket);
+    normalize_int(asm);
+    epilogue(asm);
+}
+
+pub fn local_port(asm: &mut Assembler, imports: &Imports) {
+    let fail_label = asm.label();
+    prologue(asm);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, -24), 16);
+    asm.lea(Reg::Rdx, Mem::new(Reg::Rbp, -16));
+    asm.lea(Reg::R8, Mem::new(Reg::Rbp, -24));
+    asm.call_import(imports.getsockname);
+    check_int_error(asm, fail_label);
+    asm.movzx16_mem(Reg::Rax, Mem::new(Reg::Rbp, -14));
+    asm.rol16_8(Reg::Rax);
+    epilogue(asm);
+    fail(asm, fail_label);
+}
+
+pub fn set_nonblocking(asm: &mut Assembler, imports: &Imports) {
+    prologue(asm);
+    asm.test(Reg::Rdx, Reg::Rdx);
+    asm.setcc(Cond::NotEqual, Reg::Rax);
+    asm.movzx8(Reg::Rax, Reg::Rax);
+    asm.mov_mem_reg32(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    asm.mov_imm64(Reg::Rdx, 0x8004_667E);
+    asm.lea(Reg::R8, Mem::new(Reg::Rbp, -24));
+    asm.call_import(imports.ioctlsocket);
+    normalize_int(asm);
+    epilogue(asm);
+}
