@@ -3,7 +3,7 @@ use bpc_bir::BirProgram;
 use bpc_diagnostics::Diagnostic;
 use bpc_hir::HirProgram;
 use bpc_mir::MirProgram;
-use bpc_parser::ast::Program;
+use bpc_parser::ast::{ItemKind, Program};
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
 use std::fs;
@@ -36,6 +36,20 @@ pub fn frontend(
     Ok((parsed, resolution, checked))
 }
 
+fn lower_checked(
+    parsed: &Program,
+    resolution: &Resolution,
+    checked: &CheckedProgram,
+    file: &str,
+) -> Result<MirProgram, Vec<Diagnostic>> {
+    let hir = bpc_hir::lower_program(parsed, resolution, checked, file)
+        .map_err(|error| error.into_diagnostics())?;
+    let bir = bpc_bir::lower_program(&hir, file).map_err(|error| error.into_diagnostics())?;
+    let mir = bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
+    bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
+    Ok(mir)
+}
+
 pub fn lower_hir_source(source: &str, file: &str) -> Result<HirProgram, Vec<Diagnostic>> {
     let (parsed, resolution, checked) = frontend(source, file)?;
     bpc_hir::lower_program(&parsed, &resolution, &checked, file)
@@ -49,12 +63,26 @@ pub fn lower_bir_source(source: &str, file: &str) -> Result<BirProgram, Vec<Diag
 
 pub fn lower_source(source: &str, file: &str) -> Result<MirProgram, Vec<Diagnostic>> {
     let (parsed, resolution, checked) = frontend(source, file)?;
-    let hir = bpc_hir::lower_program(&parsed, &resolution, &checked, file)
-        .map_err(|error| error.into_diagnostics())?;
-    let bir = bpc_bir::lower_program(&hir, file).map_err(|error| error.into_diagnostics())?;
-    let mir = bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
-    bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
-    Ok(mir)
+    lower_checked(&parsed, &resolution, &checked, file)
+}
+
+pub fn lower_dll_source(
+    source: &str,
+    file: &str,
+) -> Result<(MirProgram, Vec<String>), Vec<Diagnostic>> {
+    let (parsed, resolution, checked) = frontend(source, file)?;
+    let mut exports: Vec<String> = parsed
+        .items()
+        .iter()
+        .filter_map(|item| match &item.kind {
+            ItemKind::Function(function) if function.exported => Some(function.name.clone()),
+            _ => None,
+        })
+        .collect();
+    exports.sort();
+    exports.dedup();
+    let mir = lower_checked(&parsed, &resolution, &checked, file)?;
+    Ok((mir, exports))
 }
 
 pub fn lower_file(path: &str) -> Result<MirProgram, CliError> {

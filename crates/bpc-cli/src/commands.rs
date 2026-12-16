@@ -20,6 +20,8 @@ Usage:
   bpc loops <file>    print natural loops of the MIR
   bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
+  bpc dll <file> [-o <output.dll>] [-exports a,b]
+                      compile to a Windows DLL with an export table
   bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
@@ -96,6 +98,11 @@ where
             };
             write_stdout(crate::explain::render(entry, format).as_bytes()).map(|()| 0)
         }
+        Command::Dll {
+            path,
+            output,
+            exports,
+        } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Run {
             path,
             target,
@@ -115,6 +122,33 @@ where
             native::run_image(&bytes, target)
         }
     }
+}
+
+fn build_dll(path: &str, output: Option<&str>, exports: Vec<String>) -> Result<(), CliError> {
+    let (program, declared) = pipeline::with_source(path, pipeline::lower_dll_source)?;
+    let mut names = declared;
+    names.extend(exports);
+    names.sort();
+    names.dedup();
+    let output = output.map_or_else(|| default_dll_path(path), str::to_owned);
+    let module = module_name(&output);
+    let bytes = bpc_backend::compile_dll(&program, &names, &module)
+        .map_err(|error| CliError::Runtime(format!("backend error: {error}")))?;
+    native::write_image(&bytes, &output)
+}
+
+fn default_dll_path(path: &str) -> String {
+    let mut output = std::path::PathBuf::from(path);
+    output.set_extension("dll");
+    output.to_string_lossy().into_owned()
+}
+
+fn module_name(path: &str) -> String {
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("module.dll")
+        .to_owned()
 }
 
 fn write_stdout(bytes: &[u8]) -> Result<(), CliError> {

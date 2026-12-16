@@ -1,8 +1,7 @@
-use crate::compile_elf;
-use crate::compile_pe;
 use crate::elf::{BASE, CODE_OFFSET};
 use crate::pe::SECTION_RVA;
 use crate::x64::{Assembler, Reg};
+use crate::{compile_dll, compile_elf, compile_pe};
 
 fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
     let parsed = match bpc_parser::parse_program(source, file) {
@@ -125,4 +124,42 @@ fn compile_pe_supports_arithmetic_and_calls() {
     let image = compile_windows(source);
     assert_eq!(&image[..2], b"MZ");
     assert!(image.len() > 0x200);
+}
+
+#[test]
+fn dll_image_has_sorted_exports() {
+    let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
+                  export fn zeta() -> i64 { return 9 }\nfn main() {}";
+    let program = lower(source, "test.b+");
+    let names = vec!["zeta".to_owned(), "add".to_owned()];
+    let image = match compile_dll(&program, &names, "test.dll") {
+        Ok(image) => image,
+        Err(error) => panic!("dll failed: {error}"),
+    };
+    assert_eq!(&image[..2], b"MZ");
+    assert_eq!(u16::from_le_bytes(read::<2>(&image, 0x56)) & 0x2000, 0x2000);
+    let export_rva = u32::from_le_bytes(read::<4>(&image, 0xC8));
+    assert!(export_rva >= SECTION_RVA);
+    let offset = |rva: u32| -> usize {
+        usize::try_from(rva.saturating_sub(SECTION_RVA))
+            .unwrap_or(0)
+            .saturating_add(0x200)
+    };
+    let dir = offset(export_rva);
+    assert_eq!(
+        u32::from_le_bytes(read::<4>(&image, dir.saturating_add(24))),
+        2
+    );
+    let names_rva = u32::from_le_bytes(read::<4>(&image, dir.saturating_add(32)));
+    let first = u32::from_le_bytes(read::<4>(&image, offset(names_rva)));
+    let second = u32::from_le_bytes(read::<4>(&image, offset(names_rva).saturating_add(4)));
+    assert_eq!(
+        &image[offset(first)..offset(first).saturating_add(4)],
+        b"add\0"
+    );
+    assert_eq!(
+        &image[offset(second)..offset(second).saturating_add(5)],
+        b"zeta\0"
+    );
+    assert!(compile_dll(&program, &["missing".to_owned()], "test.dll").is_err());
 }

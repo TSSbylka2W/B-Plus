@@ -9,8 +9,8 @@ impl Parser {
     pub(crate) fn parse_item(&mut self) -> ParseResult<Item> {
         let start = self.peek().start();
         let _ = self.eat(TokenKind::KwPub);
-        let _ = self.eat(TokenKind::KwExport);
-        let kind = match self.kind() {
+        let exported = self.eat(TokenKind::KwExport).is_some();
+        let mut kind = match self.kind() {
             TokenKind::KwFn => ItemKind::Function(self.parse_function()?),
             TokenKind::KwStruct => ItemKind::Struct(self.parse_struct()?),
             TokenKind::KwEnum => ItemKind::Enum(self.parse_enum()?),
@@ -32,6 +32,9 @@ impl Parser {
                 return Err(());
             }
         };
+        if let ItemKind::Function(function) = &mut kind {
+            function.exported = exported;
+        }
         Ok(Item {
             kind,
             span: self.span(start),
@@ -81,6 +84,7 @@ impl Parser {
         let body = self.parse_block()?;
         Ok(FunctionItem {
             name,
+            exported: false,
             params,
             return_type,
             body,

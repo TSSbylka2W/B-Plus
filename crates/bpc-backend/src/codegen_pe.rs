@@ -96,7 +96,7 @@ fn emit_start(
     Ok(())
 }
 
-fn patch(code: &mut Code) -> Result<(), BackendError> {
+pub fn patch(code: &mut Code) -> Result<(), BackendError> {
     let fixups = std::mem::take(&mut code.abs32);
     for (position, label) in fixups {
         let offset = label_offset(code, label)?;
@@ -128,14 +128,14 @@ fn patch(code: &mut Code) -> Result<(), BackendError> {
     Ok(())
 }
 
-fn label_offset(code: &Code, label: usize) -> Result<usize, BackendError> {
+pub fn label_offset(code: &Code, label: usize) -> Result<usize, BackendError> {
     code.labels
         .get(label)
         .copied()
         .ok_or_else(|| BackendError::new("unknown label"))
 }
 
-fn rva(offset: usize) -> Result<u32, BackendError> {
+pub fn rva(offset: usize) -> Result<u32, BackendError> {
     let offset = u32::try_from(offset).map_err(|_| BackendError::new("image offset overflow"))?;
     pe::SECTION_RVA
         .checked_add(offset)

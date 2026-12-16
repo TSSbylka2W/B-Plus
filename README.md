@@ -198,8 +198,10 @@ bpc test  <тест.bpt>                — запустить тест
 
 #### `bpc dll <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]`
 
-Компилирует `.b+` файл в DLL с таблицей экспорта. Все `export entry` или
-перечисленные в `-exports` становятся экспортируемыми функциями.
+Компилирует `.b+` файл в Windows DLL (PE32+) с таблицей экспорта. Функции
+с пометкой `export fn` и перечисленные в `-exports` становятся экспортируемыми
+функциями; имена в таблице сортируются по алфавиту, точка входа — `DllMain`,
+возвращающий `TRUE`. По умолчанию результат пишется в `<input>.dll`.
 
 | Шаг | Описание |
 |-----|----------|
@@ -860,6 +862,19 @@ bpc explain 104 --format=json     — JSON entry
 ```
 
 `bpc bpl <file>` is an alias for `bpc bir <file>`.
+
+#### `bpc dll <input.b+> [-o <output.dll>] [-exports <name1,name2,...>]`
+
+Compiles a `.b+` file into a Windows PE32+ DLL with an export table.
+Functions marked `export fn` and names listed in `-exports` are exported;
+export names are sorted alphabetically and the entry point is a `DllMain`
+returning `TRUE`. The default output is `<input>.dll`. An unknown function
+in `-exports` is reported as an error.
+
+```bash
+bpc dll test.b+ -o test.dll -exports Init,Update
+bpc dll module.b+
+```
 
 #### `bpc run <input.b+>`
 
