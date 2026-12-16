@@ -13,6 +13,7 @@
 - [AGENTS/README.md](AGENTS/README.md) — точка входа для ИИ-агентов;
 - [docs/LANGUAGE.md](docs/LANGUAGE.md) — спека языка;
 - [docs/ROADMAP.md](docs/ROADMAP.md) — дорожная карта до продакшена;
+- [docs/ZERO_COPY.md](docs/ZERO_COPY.md) — план zero-copy фундамента (раскладка, endian, сеть);
 - [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) — устройство компилятора;
 - [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) — все команды.
 - [releases/](releases/README.md) — готовые архивы `bpc` для Windows и Linux в репозитории.

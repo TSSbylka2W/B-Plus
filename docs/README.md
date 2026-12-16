@@ -11,6 +11,7 @@
 | [../AGENTS/README.md](../AGENTS/README.md) | ИИ-агенты | точка входа, порядок чтения, запреты |
 | [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | что сделано, что сломано, что дальше |
 | [ROADMAP.md](ROADMAP.md) | все | вехи P0–P5 и definition of done |
+| [ZERO_COPY.md](ZERO_COPY.md) | все | zero-copy фундамент: раскладка, endian, GPU, `std::net` (M1–M5) |
 | [language/README.md](language/README.md) | все | справочник языка по темам |
 | [LANGUAGE.md](LANGUAGE.md) | все | краткая спека и границы языка |
 
