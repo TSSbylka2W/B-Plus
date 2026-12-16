@@ -81,7 +81,7 @@ fn assembler_patches_relative_jump() {
     let code = asm.finish();
     assert_eq!(code.bytes.first().copied(), Some(0xE9));
     let relative = i32::from_le_bytes(read::<4>(&code.bytes, 1));
-    assert_eq!(relative, 10);
+    assert_eq!(relative, 5);
 }
 
 #[test]

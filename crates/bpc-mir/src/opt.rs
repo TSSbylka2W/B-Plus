@@ -2,7 +2,7 @@ use crate::ids::MirVReg;
 use crate::ir::{MirBlock, MirConst, MirFunction, MirInstr, MirProgram, MirTerminator};
 use crate::opt_cfg::{eliminate_dead_code, remove_unreachable};
 use crate::opt_const::{const_u64, fold_binary, fold_cast, fold_unary};
-use crate::opt_copy::propagate_copies;
+use crate::opt_copy::{coalesce_single_def_copies, propagate_copies};
 use crate::opt_simplify::simplify_binary;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
@@ -18,6 +18,7 @@ fn optimize_function(function: &mut MirFunction) {
     fold_constants(function);
     remove_unreachable(function);
     propagate_copies(function);
+    coalesce_single_def_copies(function);
     eliminate_dead_code(function);
 }
 

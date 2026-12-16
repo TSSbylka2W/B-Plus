@@ -1,21 +1,22 @@
 use crate::imports::Imports;
 use crate::win_net::{check_int_error, epilogue, fail, normalize_int, prologue};
-use crate::x64::{Assembler, Cond, Mem, Reg};
+use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+
+fn fast_int_call(asm: &mut Assembler, import: usize) {
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 40);
+    asm.mov_imm64(Reg::R9, 0);
+    asm.call_import(import);
+    asm.alu_imm32(AluOp::Add, Reg::Rsp, 40);
+    normalize_int(asm);
+    asm.ret();
+}
 
 pub fn send(asm: &mut Assembler, imports: &Imports) {
-    prologue(asm);
-    asm.mov_imm64(Reg::R9, 0);
-    asm.call_import(imports.send);
-    normalize_int(asm);
-    epilogue(asm);
+    fast_int_call(asm, imports.send);
 }
 
 pub fn recv(asm: &mut Assembler, imports: &Imports) {
-    prologue(asm);
-    asm.mov_imm64(Reg::R9, 0);
-    asm.call_import(imports.recv);
-    normalize_int(asm);
-    epilogue(asm);
+    fast_int_call(asm, imports.recv);
 }
 
 pub fn close(asm: &mut Assembler, imports: &Imports) {
