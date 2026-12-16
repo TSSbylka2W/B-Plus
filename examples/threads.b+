@@ -1,0 +1,10 @@
+fn square(x: i64) -> i64 {
+    return x * x
+}
+
+fn main() {
+    let first: i64 = thread_spawn(square, 3)
+    let second: i64 = thread_spawn(square, 4)
+    let total: i64 = thread_join(first) + thread_join(second)
+    print_i64(total)
+}

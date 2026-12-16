@@ -111,6 +111,18 @@ extern fn bplus_exit(code: i64);
 `extern fn` declares a function implemented by the runtime or another
 library.
 
+Dynamic C calls (Windows x64): `dll_open(name)` returns a DLL handle or `0`,
+`dll_sym(handle, name)` returns a function address or `0`, and
+`c_call(func, argv, argc)` calls a function with 0–6 integer or pointer
+arguments (`argv` points to an `i64` array). The result is `i64` in `rax`.
+On Linux and in the VM these functions return `-1` or a VM error.
+Example: `examples/ffi.b+` (`MulDiv(6, 7, 2) == 21`).
+
+Isolated threads (Windows x64): `thread_spawn(func, arg)` runs
+`fn(arg: i64) -> i64` on a new thread and returns a handle (or `0` on
+failure); `thread_join(handle)` waits and returns the result. Thread memory
+is not shared with the caller. Example: `examples/threads.b+`.
+
 ## Entry point
 
 ```b+

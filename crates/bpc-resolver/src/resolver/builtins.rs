@@ -40,4 +40,9 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "mem_write_i64",
     "str_concat",
     "i64_to_string",
+    "dll_open",
+    "dll_sym",
+    "c_call",
+    "thread_spawn",
+    "thread_join",
 ];

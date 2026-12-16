@@ -32,3 +32,5 @@ memory_strings|examples/memory_strings.b+|tests/e2e/expected/memory_strings.txt
 sizeof|examples/sizeof.b+|tests/e2e/expected/sizeof.txt
 pointers|examples/pointers.b+|tests/e2e/expected/pointers.txt
 borrow|examples/borrow.b+|tests/e2e/expected/borrow.txt
+ffi|examples/ffi.b+|tests/e2e/expected/ffi.txt||0|windows
+threads|examples/threads.b+|tests/e2e/expected/threads.txt||0|windows

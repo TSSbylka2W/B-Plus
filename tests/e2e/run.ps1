@@ -108,6 +108,10 @@ foreach ($line in $cases) {
     if ($parts.Count -ge 5 -and $parts[4].Trim() -ne "") {
         $expectedCode = [int]$parts[4].Trim()
     }
+    if ($parts.Count -ge 6 -and $parts[5].Trim() -ne "") {
+        $targets = $parts[5].Split(",") | ForEach-Object { $_.Trim() }
+        if ($targets -notcontains $Target) { continue }
+    }
 
     if (-not (Test-Path $src)) { $failed++; Write-Host "[FAIL] $name - source not found: $src" -ForegroundColor Red; continue }
     if (-not (Test-Path $exp)) { $failed++; Write-Host "[FAIL] $name - expected output not found: $exp" -ForegroundColor Red; continue }

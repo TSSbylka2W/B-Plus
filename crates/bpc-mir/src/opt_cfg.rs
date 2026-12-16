@@ -124,9 +124,9 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::SlotAddr { dest, .. }
         | MirInstr::GlobalAddr { dest, .. }
         | MirInstr::Offset { dest, .. }
-        | MirInstr::Index { dest, .. }
-        | MirInstr::Opaque { dest, .. } => Some(*dest),
-        MirInstr::Store { .. }
+        | MirInstr::Index { dest, .. } => Some(*dest),
+        MirInstr::Opaque { .. }
+        | MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::Zero { .. }
@@ -161,7 +161,11 @@ fn mark_uses(instr: &MirInstr, used: &mut [bool]) {
         | MirInstr::GlobalAddr { .. }
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
-        MirInstr::Copy { source, .. } | MirInstr::MemCopy { source, .. } => {
+        MirInstr::Copy { source, .. } => {
+            mark_use(*source, used);
+        }
+        MirInstr::MemCopy { dest, source, .. } => {
+            mark_use(*dest, used);
             mark_use(*source, used);
         }
         MirInstr::Binary { left, right, .. } => {

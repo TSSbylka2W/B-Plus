@@ -41,6 +41,15 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
         BuiltinFunction::StrConcat => str_concat(vm, args)?,
         BuiltinFunction::I64ToString => i64_to_string(vm, args)?,
+        BuiltinFunction::DllOpen
+        | BuiltinFunction::DllSym
+        | BuiltinFunction::CCall
+        | BuiltinFunction::ThreadSpawn
+        | BuiltinFunction::ThreadJoin => {
+            return Err(VmError::new(
+                "native FFI and threads are unavailable in the VM",
+            ));
+        }
         _ => {
             return Err(VmError::new(
                 "non-stdlib builtin reached standard library runtime",

@@ -45,7 +45,22 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MemWriteI64 => crate::memory_runtime::mem_write_i64(asm),
         BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
+        BuiltinFunction::DllOpen
+        | BuiltinFunction::DllSym
+        | BuiltinFunction::CCall
+        | BuiltinFunction::ThreadSpawn => unsupported(asm),
+        BuiltinFunction::ThreadJoin => zero(asm),
     }
+}
+
+fn unsupported(asm: &mut Assembler) {
+    asm.mov_imm64(Reg::Rax, u64::MAX);
+    asm.ret();
+}
+
+fn zero(asm: &mut Assembler) {
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.ret();
 }
 
 fn len(asm: &mut Assembler) {
