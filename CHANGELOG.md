@@ -51,6 +51,12 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   one-line `for` headers and preserved comments; validates syntax before
   formatting, prints to stdout by default, rewrites with `-w`, and is
   idempotent on all examples.
+- `bpc bpl <file>` as an alias of `bpc bir <file>` and `bpc explain <code>
+  [--format=human|json|agent]`: renders an error-code catalog entry (title,
+  stage, message template, help, example) for the Rust compiler codes
+  `E0001`, `E0101`–`E0702`; accepts `E0301`, `e0301` or `301`, emits JSON
+  (`bpc.explain/1`) for `json`/`agent`, and rejects unknown/malformed codes
+  with exit code 1.
 
 ## [0.2.2] - 2026-11-13
 

@@ -186,6 +186,7 @@ bpc cfg   <входной.b+>              — вывести граф пото�
 bpc dom   <входной.b+>              — вывести дерево доминирования MIR
 bpc loops <входной.b+>              — вывести иерархию циклов MIR
 bpc fmt   <входной.b+> [-w]         — отформатировать исходник B+ (или перезаписать с -w)
+bpc explain <код> [--format=human|json|agent] — объяснить код ошибки
 bpc doctor                          — самопроверка компилятора и бэкендов
 bpc --version                       — версия компилятора
 bpc dll   <входной.b+>              — скомпилировать в DLL
@@ -276,6 +277,21 @@ bpc check hello.b+    — проверить программу, не компи
 bpc fmt hello.b+          — вывести отформатированный код
 bpc fmt -w hello.b+       — перезаписать файл
 ```
+
+#### `bpc explain <код> [--format=human|json|agent]`
+
+Печатает описание кода ошибки из справочника (`AGENTS/ERROR_CODES.md`):
+заголовок, слой, шаблон сообщения, подсказку и пример. Код можно указывать
+как `E0301`, `e0301` или `301`; форматы `json` и `agent` дают одинаковый
+JSON (`"schema":"bpc.explain/1"`). Неизвестный или некорректный код —
+ошибка использования с кодом возврата `1`.
+
+```bash
+bpc explain E0301                 — человекочитаемое описание
+bpc explain 104 --format=json     — JSON-описание
+```
+
+`bpc bpl <file>` — псевдоним `bpc bir <file>`.
 
 #### `bpc doctor`
 
@@ -786,6 +802,7 @@ bpc cfg   <input.b+>              — dump MIR control flow graph
 bpc dom   <input.b+>              — dump MIR dominator tree
 bpc loops <input.b+>              — dump MIR loop hierarchy
 bpc fmt   <input.b+> [-w]         — format B+ source (or rewrite with -w)
+bpc explain <code> [--format=human|json|agent] — explain an error code
 bpc doctor                        — compiler and backend self-check
 bpc --version                     — print compiler version
 bpc dll   <input.b+>              — compile to DLL
@@ -828,6 +845,21 @@ Formatting is idempotent.
 bpc fmt hello.b+          — print formatted source
 bpc fmt -w hello.b+       — rewrite the file
 ```
+
+#### `bpc explain <code> [--format=human|json|agent]`
+
+Prints the catalog entry for an error code (`AGENTS/ERROR_CODES.md` title,
+stage, message template, help and example). Codes may be written as `E0301`,
+`e0301` or `301`; `json` and `agent` emit the same JSON object
+(`"schema":"bpc.explain/1"`). An unknown or malformed code is a usage error
+with exit code `1`.
+
+```bash
+bpc explain E0301                 — human-readable entry
+bpc explain 104 --format=json     — JSON entry
+```
+
+`bpc bpl <file>` is an alias for `bpc bir <file>`.
 
 #### `bpc run <input.b+>`
 
