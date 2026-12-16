@@ -96,6 +96,16 @@ pub enum BuiltinFunction {
     NetUdpSendTo,
     NetUdpRecvFrom,
     NetSetNonblocking,
+    FileOpen,
+    FileRead,
+    FileWrite,
+    FileClose,
+    FileSize,
+    FileExists,
+    FileRemove,
+    ReadFile,
+    WriteFile,
+    AppendFile,
 }
 
 impl BuiltinFunction {
@@ -121,6 +131,16 @@ impl BuiltinFunction {
             "net_udp_send_to" => Some(Self::NetUdpSendTo),
             "net_udp_recv_from" => Some(Self::NetUdpRecvFrom),
             "net_set_nonblocking" => Some(Self::NetSetNonblocking),
+            "file_open" => Some(Self::FileOpen),
+            "file_read" => Some(Self::FileRead),
+            "file_write" => Some(Self::FileWrite),
+            "file_close" => Some(Self::FileClose),
+            "file_size" => Some(Self::FileSize),
+            "file_exists" => Some(Self::FileExists),
+            "file_remove" => Some(Self::FileRemove),
+            "read_file" => Some(Self::ReadFile),
+            "write_file" => Some(Self::WriteFile),
+            "append_file" => Some(Self::AppendFile),
             _ => None,
         }
     }
@@ -147,6 +167,16 @@ impl BuiltinFunction {
             Self::NetUdpSendTo => "net_udp_send_to",
             Self::NetUdpRecvFrom => "net_udp_recv_from",
             Self::NetSetNonblocking => "net_set_nonblocking",
+            Self::FileOpen => "file_open",
+            Self::FileRead => "file_read",
+            Self::FileWrite => "file_write",
+            Self::FileClose => "file_close",
+            Self::FileSize => "file_size",
+            Self::FileExists => "file_exists",
+            Self::FileRemove => "file_remove",
+            Self::ReadFile => "read_file",
+            Self::WriteFile => "write_file",
+            Self::AppendFile => "append_file",
         }
     }
 }

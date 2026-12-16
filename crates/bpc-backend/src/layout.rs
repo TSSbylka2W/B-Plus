@@ -15,6 +15,8 @@ pub struct Layout {
     read_byte: usize,
     line: usize,
     abort: usize,
+    alloc: usize,
+    heap_state: usize,
 }
 
 impl Layout {
@@ -52,6 +54,8 @@ impl Layout {
             read_byte: asm.label(),
             line: asm.label(),
             abort: asm.label(),
+            alloc: asm.label(),
+            heap_state: asm.label(),
         }
     }
 
@@ -77,6 +81,14 @@ impl Layout {
 
     pub fn abort(&self) -> usize {
         self.abort
+    }
+
+    pub fn alloc(&self) -> usize {
+        self.alloc
+    }
+
+    pub fn heap_state(&self) -> usize {
+        self.heap_state
     }
 
     pub fn code_label(&self, id: FunctionId) -> Option<usize> {
@@ -137,5 +149,7 @@ impl Layout {
         }
         asm.bind(self.line);
         asm.data(&[0; LINE_SIZE]);
+        asm.bind(self.heap_state);
+        asm.data(&[0; 16]);
     }
 }

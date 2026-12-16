@@ -24,8 +24,35 @@ pub fn emit(
         BuiltinFunction::AbsI64 => crate::win_stdlib::abs_i64(asm),
         BuiltinFunction::MinI64 => crate::win_stdlib::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::win_stdlib::max_i64(asm),
+        BuiltinFunction::FileOpen => crate::win_file::file_open(asm, imports),
+        BuiltinFunction::FileRead => crate::win_file::file_read(asm, imports),
+        BuiltinFunction::FileWrite => crate::win_file::file_write(asm, imports),
+        BuiltinFunction::FileClose => crate::win_file::file_close(asm, imports),
+        BuiltinFunction::FileSize => crate::win_file::file_size(asm, imports),
+        BuiltinFunction::FileExists => crate::win_file::file_exists(asm, imports),
+        BuiltinFunction::FileRemove => crate::win_file::file_remove(asm, imports),
+        BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
+        BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
+        BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
         _ => crate::win_net::emit(asm, imports, kind),
     }
+}
+
+pub fn emit_alloc(asm: &mut Assembler, imports: &Imports, label: usize) {
+    asm.bind(label);
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.mov_reg(Reg::Rax, Reg::Rcx);
+    asm.alu_imm32(AluOp::Add, Reg::Rax, 4095);
+    asm.alu_imm32(AluOp::And, Reg::Rax, -4096);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.mov_reg(Reg::Rdx, Reg::Rax);
+    asm.mov_imm64(Reg::R8, 0x3000);
+    asm.mov_imm64(Reg::R9, 4);
+    asm.call_import(imports.virtual_alloc);
+    asm.leave();
+    asm.ret();
 }
 
 fn len(asm: &mut Assembler) {

@@ -12,6 +12,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`,
+  `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
+  `append_file` implemented across the resolver, HIR, typechecker, VM, and
+  native x64 runtimes (Linux syscalls and WinAPI imports) with a bump
+  allocator for `read_file` results, plus `examples/file_io.b+` E2E coverage.
 - Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe machine-applicable
   fixes attached to parser errors for missing closing `)`, `]`, `}`,
   strict-checker errors `E0402`/`E0403`/`E0405` (unreachable/duplicate match

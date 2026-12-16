@@ -24,6 +24,16 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::NetUdpSendTo => crate::net_udp::udp_send_to(asm),
         BuiltinFunction::NetUdpRecvFrom => crate::net_udp::udp_recv_from(asm),
         BuiltinFunction::NetSetNonblocking => crate::net_runtime::set_nonblocking(asm),
+        BuiltinFunction::FileOpen => crate::file_runtime::file_open(asm),
+        BuiltinFunction::FileRead => crate::file_runtime::file_read(asm),
+        BuiltinFunction::FileWrite => crate::file_runtime::file_write(asm),
+        BuiltinFunction::FileClose => crate::file_runtime::file_close(asm),
+        BuiltinFunction::FileSize => crate::file_runtime::file_size(asm),
+        BuiltinFunction::FileExists => crate::file_runtime::file_exists(asm),
+        BuiltinFunction::FileRemove => crate::file_runtime::file_remove(asm),
+        BuiltinFunction::ReadFile => crate::file_runtime::read_file(asm, layout),
+        BuiltinFunction::WriteFile => crate::file_runtime::write_file(asm, false),
+        BuiltinFunction::AppendFile => crate::file_runtime::write_file(asm, true),
     }
 }
 
@@ -149,6 +159,59 @@ pub fn emit_abort(asm: &mut Assembler, label: usize, message: usize, len: u64) {
     asm.mov_imm64(Reg::Rdi, 134);
     asm.mov_imm64(Reg::Rax, 60);
     asm.syscall();
+}
+
+pub fn emit_alloc(asm: &mut Assembler, label: usize, state: usize) {
+    let have = asm.label();
+    let mapped = asm.label();
+    let fail = asm.label();
+    asm.bind(label);
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.mov_reg(Reg::Rax, Reg::Rdi);
+    asm.alu_imm32(AluOp::Add, Reg::Rax, 15);
+    asm.alu_imm32(AluOp::And, Reg::Rax, -16);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rax);
+    asm.mov_imm_label(Reg::R11, state);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::R11);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::R11, 0));
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::NotEqual, have);
+    asm.mov_imm64(Reg::Rdi, 0);
+    asm.mov_imm64(Reg::Rsi, 0x0400_0000);
+    asm.mov_imm64(Reg::Rdx, 3);
+    asm.mov_imm64(Reg::R10, 0x22);
+    asm.mov_imm64(Reg::R8, u64::MAX);
+    asm.mov_imm64(Reg::R9, 0);
+    asm.mov_imm64(Reg::Rax, 9);
+    asm.syscall();
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::NotSign, mapped);
+    asm.jump(fail);
+    asm.bind(mapped);
+    asm.mov_reg(Reg::Rcx, Reg::Rax);
+    asm.mov_imm64(Reg::Rdx, 0x0400_0000);
+    asm.alu_reg(AluOp::Add, Reg::Rcx, Reg::Rdx);
+    asm.mov_reg_mem(Reg::R11, Mem::new(Reg::Rbp, -16));
+    asm.mov_mem_reg(Mem::new(Reg::R11, 0), Reg::Rax);
+    asm.mov_mem_reg(Mem::new(Reg::R11, 8), Reg::Rcx);
+    asm.bind(have);
+    asm.mov_reg_mem(Reg::R11, Mem::new(Reg::Rbp, -16));
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::R11, 0));
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, -8));
+    asm.mov_reg(Reg::Rdx, Reg::Rax);
+    asm.alu_reg(AluOp::Add, Reg::Rdx, Reg::Rcx);
+    asm.mov_reg_mem(Reg::R8, Mem::new(Reg::R11, 8));
+    asm.alu_reg(AluOp::Compare, Reg::Rdx, Reg::R8);
+    asm.jump_if(Cond::Above, fail);
+    asm.mov_mem_reg(Mem::new(Reg::R11, 0), Reg::Rdx);
+    asm.leave();
+    asm.ret();
+    asm.bind(fail);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.leave();
+    asm.ret();
 }
 
 pub fn emit_read_byte(asm: &mut Assembler, label: usize) {

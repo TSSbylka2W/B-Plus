@@ -56,6 +56,32 @@ impl Checker<'_> {
             vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
-        self.bind_fn("net_set_nonblocking", vec![i64_ty.clone(), any], i64_ty);
+        self.bind_fn(
+            "net_set_nonblocking",
+            vec![i64_ty.clone(), any],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "file_open",
+            vec![Ty::String, i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "file_read",
+            vec![i64_ty.clone(), Ty::Any, i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "file_write",
+            vec![i64_ty.clone(), Ty::Any, i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("file_close", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("file_size", vec![Ty::String], i64_ty.clone());
+        self.bind_fn("file_exists", vec![Ty::String], Ty::Bool);
+        self.bind_fn("file_remove", vec![Ty::String], i64_ty.clone());
+        self.bind_fn("read_file", vec![Ty::String], Ty::String);
+        self.bind_fn("write_file", vec![Ty::String, Ty::String], i64_ty.clone());
+        self.bind_fn("append_file", vec![Ty::String, Ty::String], i64_ty);
     }
 }

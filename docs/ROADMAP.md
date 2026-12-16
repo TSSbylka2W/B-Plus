@@ -103,6 +103,10 @@
   (`Texture2D`/`RWTexture2D`/`StructuredBuffer`/`RWStructuredBuffer`,
   регистры `tN`/`uN`, `#include`, `[numthreads]`, `SV_DispatchThreadID`,
   проверка ресурсов и аргументов `dispatch`);
+- [x] файловый ввод-вывод (`file_open`/`file_read`/`file_write`/`file_close`,
+  `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
+  `append_file`) и bump-аллокатор рантайма на Linux и Windows, в VM и
+  нативных бэкендах, с примером `examples/file_io.b+`;
 - [x] расширенная диагностика (подсказки, исправления): `bpc fix <file> [-w]`
   применяет safe-фиксы из диагностик (пропущенные закрывающие `)`, `]`, `}`,
   недостижимые операторы и ветви `match`, `let mut` для изменяемой

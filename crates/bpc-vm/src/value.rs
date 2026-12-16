@@ -122,6 +122,18 @@ impl Vm<'_> {
             | BuiltinFunction::NetSetNonblocking => {
                 return crate::net::builtin(self, *kind, args).map(Some);
             }
+            BuiltinFunction::FileOpen
+            | BuiltinFunction::FileRead
+            | BuiltinFunction::FileWrite
+            | BuiltinFunction::FileClose
+            | BuiltinFunction::FileSize
+            | BuiltinFunction::FileExists
+            | BuiltinFunction::FileRemove
+            | BuiltinFunction::ReadFile
+            | BuiltinFunction::WriteFile
+            | BuiltinFunction::AppendFile => {
+                return crate::file_io::builtin(self, *kind, args).map(Some);
+            }
         }
         Ok(Some(0))
     }
