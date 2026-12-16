@@ -29,7 +29,17 @@ impl Checker<'_> {
             }
             if !expected_ty.compatible_with(&actual) {
                 self.types.insert(expr.span, actual.clone());
-                self.mismatch(code, expected_ty, &actual, expr.span, help);
+                if is_implicit_endian(expected_ty, &actual) {
+                    self.mismatch(
+                        "E0324",
+                        expected_ty,
+                        &actual,
+                        expr.span,
+                        "use an explicit cast between big-endian and native integers",
+                    );
+                } else {
+                    self.mismatch(code, expected_ty, &actual, expr.span, help);
+                }
                 return actual;
             }
         }
@@ -167,5 +177,12 @@ impl Checker<'_> {
         }
         self.mismatch(code, &first, &second, span, help);
         first
+    }
+}
+
+fn is_implicit_endian(expected: &Ty, actual: &Ty) -> bool {
+    match (expected, actual) {
+        (Ty::Int(left), Ty::Int(right)) => left.is_big_endian() != right.is_big_endian(),
+        _ => false,
     }
 }

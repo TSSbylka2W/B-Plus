@@ -7,6 +7,7 @@ mod dump;
 mod error;
 mod explain;
 mod explain_catalog;
+mod explain_layout;
 mod explain_middle;
 mod formatter;
 mod graph;

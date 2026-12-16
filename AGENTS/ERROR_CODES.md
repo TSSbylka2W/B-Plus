@@ -305,6 +305,77 @@ fn main() {
 }
 ```
 
+## Раскладка и endian
+
+### E0320 — invalid layout attribute
+
+- **Стадия:** `layout`
+- **Сообщение:** `unknown layout attribute`, `duplicate layout attribute` или `invalid layout attribute argument`
+- **Исправление:** использовать только `#[repr(C)]`, `#[packed]` и `#[align(N)]` с корректным аргументом
+- **Пример:**
+
+```b+
+#[repr(Rust)]
+struct S {
+    x: i64
+}
+```
+
+### E0321 — invalid alignment
+
+- **Стадия:** `layout`
+- **Сообщение:** `invalid alignment {value}` или `#[align({value})] lowers natural alignment {base}`
+- **Исправление:** использовать степень двойки в `1..=4096`, не понижать естественное выравнивание и не сочетать `#[align]` с `#[packed]`
+- **Пример:**
+
+```b+
+#[repr(C)]
+#[align(2)]
+struct S {
+    x: u64
+}
+```
+
+### E0322 — layout overflow or recursion
+
+- **Стадия:** `layout`
+- **Сообщение:** `struct layout size overflows 64-bit size` или `recursive struct layout is not supported`
+- **Исправление:** уменьшить размер полей или разорвать рекурсию ссылкой
+- **Пример:**
+
+```b+
+#[repr(C)]
+struct Huge {
+    data: [18446744073709551615]u8
+}
+```
+
+### E0323 — native struct non-i64 field
+
+- **Стадия:** `layout`
+- **Сообщение:** `native struct fields must have type \`i64\``
+- **Исправление:** добавить `#[repr(C)]` или `#[packed]` для других типов полей
+- **Пример:**
+
+```b+
+struct Bad {
+    x: u32
+}
+```
+
+### E0324 — implicit endian conversion
+
+- **Стадия:** `type`
+- **Сообщение:** `cannot implicitly convert between big-endian and native integers`
+- **Исправление:** выполнить явный каст `x as be_u32` или `x as u32`
+- **Пример:**
+
+```b+
+fn f(x: be_u32) -> u32 {
+    return x
+}
+```
+
 ## Понижение
 
 ### E0401 — lowering failed

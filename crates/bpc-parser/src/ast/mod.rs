@@ -7,8 +7,9 @@ pub mod ty;
 
 pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm};
 pub use item::{
-    EntryItem, EnumItem, FieldDef, FireItem, FunctionItem, ImportItem, Item, ItemKind, Param,
-    PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
+    Attribute, EntryItem, EnumItem, FieldDef, FireItem, FunctionItem, ImportItem, Item, ItemKind,
+    Param, PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem,
+    Transition,
 };
 pub use op::{AssignOp, BinaryOp, UnaryOp};
 pub use pattern::Pattern;

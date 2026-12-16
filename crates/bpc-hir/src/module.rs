@@ -3,7 +3,7 @@ use crate::ids::{EnumId, FunctionId, GlobalId, LocalId, StateId, StructId};
 use crate::stmt::{HirBlock, HirStmt};
 use bpc_diagnostics::ByteSpan;
 use bpc_resolver::DefId;
-use bpc_typecheck::Ty;
+use bpc_typecheck::{LayoutEngine, Ty};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HirProgram {
@@ -15,6 +15,7 @@ pub struct HirProgram {
     pub entries: Vec<HirEntry>,
     pub fires: Vec<HirFire>,
     pub pipelines: Vec<HirPipeline>,
+    pub layouts: LayoutEngine,
 }
 
 impl HirProgram {

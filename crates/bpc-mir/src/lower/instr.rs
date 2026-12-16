@@ -230,16 +230,17 @@ impl Lowerer<'_> {
             Ty::Array { element, .. } => (**element).clone(),
             _ => Ty::Any,
         };
-        let words = self.layouts.words_of(&element_ty);
+        let stride = self.layouts.size_of(&element_ty);
         let base = self.slot_address(slot);
         for (index, element) in elements.iter().enumerate() {
-            let offset = i64::try_from(index)
-                .unwrap_or(i64::MAX)
-                .saturating_mul(i64::from(words) * 8);
+            let offset = u64::try_from(index)
+                .unwrap_or(u64::MAX)
+                .saturating_mul(stride);
+            let offset = i64::try_from(offset).unwrap_or(i64::MAX);
             let address = self.offset_address(base, offset);
             let storage = self.storage(*element);
-            let element_words = self.layouts.words_of(&self.reg_type(*element));
-            self.store_value_at(address, storage, element_words);
+            let element_ty = self.reg_type(*element);
+            self.store_value_at(address, storage, &element_ty);
         }
     }
 
@@ -253,16 +254,16 @@ impl Lowerer<'_> {
         };
         let def = item.def;
         let base = self.slot_address(slot);
-        let total = self.layouts.words_of(&Ty::Named(def));
+        let total = self.layouts.size_of(&Ty::Named(def));
         self.zero_at(base, total);
         for (index, value) in fields {
             let Some(layout) = self.layouts.field(def, *index).cloned() else {
                 continue;
             };
-            let address = self.offset_address(base, i64::from(layout.offset_words) * 8);
+            let offset = i64::try_from(layout.offset).unwrap_or(i64::MAX);
+            let address = self.offset_address(base, offset);
             let storage = self.storage(*value);
-            let words = self.layouts.words_of(&layout.ty);
-            self.store_value_at(address, storage, words);
+            self.store_value_at(address, storage, &layout.ty);
         }
     }
 }

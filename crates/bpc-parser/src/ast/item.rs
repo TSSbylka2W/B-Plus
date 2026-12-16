@@ -43,14 +43,24 @@ pub struct FunctionItem {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Attribute {
+    pub name: String,
+    pub arg: Option<String>,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FieldDef {
     pub name: String,
     pub ty: TypeExpr,
+    pub attributes: Vec<Attribute>,
+    pub span: ByteSpan,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StructItem {
     pub name: String,
+    pub attributes: Vec<Attribute>,
     pub fields: Vec<FieldDef>,
 }
 

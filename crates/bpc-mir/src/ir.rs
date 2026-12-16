@@ -2,7 +2,7 @@ use crate::ids::{MirBlockId, MirSlotId, MirVReg};
 use bpc_hir::{BuiltinFunction, FunctionId, GlobalId};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_resolver::DefId;
-use bpc_typecheck::Ty;
+use bpc_typecheck::{IntKind, Ty};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MirProgram {
@@ -18,7 +18,8 @@ pub struct MirGlobal {
     pub name: String,
     pub ty: Ty,
     pub mutable: bool,
-    pub words: u32,
+    pub bytes: u32,
+    pub align: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -42,7 +43,8 @@ pub struct MirVRegInfo {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MirSlot {
-    pub words: u32,
+    pub bytes: u32,
+    pub align: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -120,10 +122,31 @@ pub enum MirInstr {
     Load {
         dest: MirVReg,
         address: MirVReg,
+        ty: Ty,
     },
     Store {
         address: MirVReg,
         value: MirVReg,
+        ty: Ty,
+    },
+    LoadBe {
+        dest: MirVReg,
+        address: MirVReg,
+        kind: IntKind,
+    },
+    StoreBe {
+        address: MirVReg,
+        value: MirVReg,
+        kind: IntKind,
+    },
+    MemCopy {
+        dest: MirVReg,
+        source: MirVReg,
+        bytes: u64,
+    },
+    Zero {
+        address: MirVReg,
+        bytes: u64,
     },
     BoundsCheck {
         index: MirVReg,

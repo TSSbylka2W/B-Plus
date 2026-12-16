@@ -7,6 +7,7 @@ mod stmt;
 
 use crate::checked::CheckedProgram;
 use crate::error::TypeCheckError;
+use crate::layout::LayoutEngine;
 use crate::ty::{IntKind, Ty, ty_display};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{Literal, Program, TypeExpr};
@@ -37,6 +38,7 @@ pub struct Checker<'a> {
     pub(crate) types: HashMap<ByteSpan, Ty>,
     pub(crate) coerced: HashMap<ByteSpan, Ty>,
     pub(crate) struct_fields: BTreeMap<DefId, BTreeMap<String, Ty>>,
+    pub(crate) layouts: LayoutEngine,
     pub(crate) env: Vec<BTreeMap<String, Binding>>,
     pub(crate) return_ty: Ty,
     pub(crate) loop_depth: usize,
@@ -52,6 +54,7 @@ impl<'a> Checker<'a> {
             types: HashMap::new(),
             coerced: HashMap::new(),
             struct_fields: BTreeMap::new(),
+            layouts: LayoutEngine::default(),
             env: Vec::new(),
             return_ty: Ty::Void,
             loop_depth: 0,
@@ -59,6 +62,9 @@ impl<'a> Checker<'a> {
     }
 
     fn run(&mut self) {
+        let (layouts, errors) = LayoutEngine::build(self.program, self.resolution, &self.file);
+        self.layouts = layouts;
+        self.errors.extend(errors);
         self.collect_struct_layouts();
         self.push_scope();
         self.declare_builtins();
@@ -74,7 +80,7 @@ impl<'a> Checker<'a> {
 
     fn finish(self) -> Result<CheckedProgram, TypeCheckError> {
         if self.errors.is_empty() {
-            Ok(CheckedProgram::new(self.types, self.coerced))
+            Ok(CheckedProgram::new(self.types, self.coerced, self.layouts))
         } else {
             Err(TypeCheckError::new(self.errors))
         }
@@ -134,44 +140,8 @@ impl<'a> Checker<'a> {
         self.lookup(name).map(|binding| binding.ty)
     }
 
-    pub(crate) fn resolve_type(&mut self, ty: &TypeExpr) -> Ty {
-        match ty {
-            TypeExpr::Named(name) => self.resolve_named_type(name),
-            TypeExpr::Array { length, element } => Ty::Array {
-                length: *length,
-                element: Box::new(self.resolve_type(element)),
-            },
-            TypeExpr::Reference(inner) => Ty::Ref(Box::new(self.resolve_type(inner))),
-            TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(self.resolve_type(inner))),
-        }
-    }
-
-    fn resolve_named_type(&self, name: &str) -> Ty {
-        if let Some(kind) = IntKind::from_name(name) {
-            return Ty::Int(kind);
-        }
-        match name {
-            "f32" => Ty::F32,
-            "f64" => Ty::F64,
-            "bool" => Ty::Bool,
-            "string" => Ty::String,
-            "void" => Ty::Void,
-            "any" | "Self" => Ty::Any,
-            _ => self.resolve_user_type(name),
-        }
-    }
-
-    fn resolve_user_type(&self, name: &str) -> Ty {
-        let root = name.split("::").next().map_or(name, |root| root);
-        let resolution = self.resolution;
-        if let Some(def_id) = resolution.lookup_from_root(root)
-            && resolution
-                .def(def_id)
-                .is_some_and(|def| def.kind().is_type())
-        {
-            return Ty::Named(def_id);
-        }
-        Ty::Any
+    pub(crate) fn resolve_type(&self, ty: &TypeExpr) -> Ty {
+        crate::ty::resolve_type(ty, self.resolution)
     }
 
     pub(crate) fn struct_def_id(&self, name: &str) -> Option<DefId> {

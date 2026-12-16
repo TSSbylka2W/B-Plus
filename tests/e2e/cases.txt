@@ -20,5 +20,6 @@ struct_literals|examples/struct_literals.b+|tests/e2e/expected/struct_literals.t
 references|examples/references.b+|tests/e2e/expected/references.txt
 floats|examples/floats.b+|tests/e2e/expected/floats.txt
 slices|examples/slices.b+|tests/e2e/expected/slices.txt
+endian|examples/endian.b+|tests/e2e/expected/endian.txt
 imports|examples/imports.b+|tests/e2e/expected/imports.txt
 bounds_fail|examples/bounds_fail.b+|tests/e2e/expected/bounds_fail.txt||134

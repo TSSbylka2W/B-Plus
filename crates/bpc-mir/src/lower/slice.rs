@@ -44,7 +44,7 @@ impl Lowerer<'_> {
             return None;
         };
         let element = (**element).clone();
-        let scale = self.layouts.words_of(&element) * 8;
+        let scale = u32::try_from(self.layouts.size_of(&element)).unwrap_or(u32::MAX);
         let index = self.reg_vreg(index_reg);
         let (base, bound) = if let Some(bound) = length {
             (address, self.const_value(*bound))

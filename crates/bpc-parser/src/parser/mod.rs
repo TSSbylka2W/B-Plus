@@ -1,3 +1,4 @@
+mod attr;
 mod expr;
 mod expr_primary;
 mod item;

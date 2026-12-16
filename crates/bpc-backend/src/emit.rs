@@ -1,7 +1,7 @@
 use crate::abi::Abi;
 use crate::error::BackendError;
 use crate::layout::Layout;
-use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+use crate::x64::{AluOp, Assembler, Cond, Reg};
 use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirTerminator, MirVReg};
 use bpc_typecheck::Ty;
 
@@ -28,14 +28,18 @@ impl<'a> Emitter<'a> {
             .ok_or_else(|| BackendError::new("frame is too large"))?;
         let mut slots = Vec::with_capacity(function.slots.len());
         for slot in &function.slots {
-            let words = usize::try_from(slot.words).unwrap_or(0);
-            cursor = cursor
-                .checked_add(words.saturating_mul(8))
+            let bytes = usize::try_from(slot.bytes).unwrap_or(0).max(1);
+            let align = usize::try_from(slot.align.max(1)).unwrap_or(1).max(1);
+            let end = cursor
+                .checked_add(bytes)
                 .ok_or_else(|| BackendError::new("frame is too large"))?;
+            cursor = align_up(end, align).ok_or_else(|| BackendError::new("frame is too large"))?;
             slots.push(negative(cursor)?);
         }
-        let frame = i32::try_from(cursor.saturating_add(15) & !15)
-            .map_err(|_| BackendError::new("frame is too large"))?;
+        let frame_size =
+            align_up(cursor, 16).ok_or_else(|| BackendError::new("frame is too large"))?;
+        let frame =
+            i32::try_from(frame_size).map_err(|_| BackendError::new("frame is too large"))?;
         Ok(Self {
             asm,
             layout,
@@ -160,17 +164,24 @@ impl<'a> Emitter<'a> {
                 self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx);
                 self.store(*dest)
             }
-            MirInstr::Load { dest, address } => {
-                self.load(*address)?;
-                self.asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
-                self.store(*dest)
-            }
-            MirInstr::Store { address, value } => {
-                self.load_into(*address, Reg::R10)?;
-                self.load(*value)?;
-                self.asm.mov_mem_reg(Mem::new(Reg::R10, 0), Reg::Rax);
-                Ok(())
-            }
+            MirInstr::Load { dest, address, ty } => self.emit_load_typed(*dest, *address, ty),
+            MirInstr::Store { address, value, ty } => self.emit_store_typed(*address, *value, ty),
+            MirInstr::LoadBe {
+                dest,
+                address,
+                kind,
+            } => self.emit_load_be(*dest, *address, *kind),
+            MirInstr::StoreBe {
+                address,
+                value,
+                kind,
+            } => self.emit_store_be(*address, *value, *kind),
+            MirInstr::MemCopy {
+                dest,
+                source,
+                bytes,
+            } => self.emit_mem_copy(*dest, *source, *bytes),
+            MirInstr::Zero { address, bytes } => self.emit_zero(*address, *bytes),
             MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
                 "native backend does not support opaque operation `{name}`"
             ))),
@@ -231,6 +242,14 @@ fn block_label(labels: &[usize], id: MirBlockId) -> Result<usize, BackendError> 
         .get(id.index())
         .copied()
         .ok_or_else(|| BackendError::new(format!("missing MIR block {}", id.index())))
+}
+
+fn align_up(value: usize, align: usize) -> Option<usize> {
+    if align <= 1 {
+        return Some(value);
+    }
+    let mask = align - 1;
+    value.checked_add(mask).map(|sum| sum & !mask)
 }
 
 fn negative(value: usize) -> Result<i32, BackendError> {

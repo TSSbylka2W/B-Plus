@@ -17,8 +17,13 @@ pub fn allocate(
     let mut offsets = Vec::with_capacity(function.slots.len());
     let mut cursor = 0_u64;
     for slot in &function.slots {
+        let align = u64::from(slot.align.max(1));
+        let remainder = cursor % align;
+        if remainder != 0 {
+            cursor = cursor.saturating_add(align - remainder);
+        }
         offsets.push(cursor);
-        cursor = cursor.saturating_add(u64::from(slot.words.max(1)) * 8);
+        cursor = cursor.saturating_add(u64::from(slot.bytes.max(1)));
     }
     *stack_top = stack_top
         .checked_add(cursor)
