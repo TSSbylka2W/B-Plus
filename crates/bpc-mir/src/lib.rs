@@ -7,6 +7,7 @@ mod lower;
 mod opt;
 mod opt_cfg;
 mod opt_const;
+mod opt_copy;
 mod opt_simplify;
 mod verify;
 

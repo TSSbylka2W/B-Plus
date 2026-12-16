@@ -9,11 +9,31 @@ impl Assembler {
         self.modrm(3, source.code(), dest.code());
     }
 
+    pub fn alu_reg32(&mut self, op: AluOp, dest: Reg, source: Reg) {
+        self.rex_opt(false, source.code(), 0, dest.code());
+        self.byte(op.opcode());
+        self.modrm(3, source.code(), dest.code());
+    }
+
     pub fn alu_imm32(&mut self, op: AluOp, dest: Reg, value: i32) {
         self.rex(0, 0, dest.code());
         self.byte(0x81);
         self.modrm(3, usize::from(op.digit()), dest.code());
         self.imm32(value);
+    }
+
+    pub fn bsf(&mut self, dest: Reg, source: Reg) {
+        self.rex(source.code(), 0, dest.code());
+        self.byte(0x0F);
+        self.byte(0xBC);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn bsf32(&mut self, dest: Reg, source: Reg) {
+        self.rex_opt(false, source.code(), 0, dest.code());
+        self.byte(0x0F);
+        self.byte(0xBC);
+        self.modrm(3, dest.code(), source.code());
     }
 
     pub fn imul(&mut self, dest: Reg, source: Reg) {
@@ -98,6 +118,12 @@ impl Assembler {
 
     pub fn test(&mut self, left: Reg, right: Reg) {
         self.rex(right.code(), 0, left.code());
+        self.byte(0x85);
+        self.modrm(3, right.code(), left.code());
+    }
+
+    pub fn test32(&mut self, left: Reg, right: Reg) {
+        self.rex_opt(false, right.code(), 0, left.code());
         self.byte(0x85);
         self.modrm(3, right.code(), left.code());
     }

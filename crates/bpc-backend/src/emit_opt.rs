@@ -1,0 +1,158 @@
+use crate::emit::Emitter;
+use crate::error::BackendError;
+use crate::x64::{AluOp, Cond, Reg};
+use bpc_mir::{MirFunction, MirInstr, MirTerminator, MirVReg};
+use bpc_parser::ast::BinaryOp;
+use bpc_typecheck::Ty;
+
+#[derive(Clone, Copy)]
+pub struct BranchPlan {
+    pub instr: usize,
+    pub op: BinaryOp,
+    pub left: MirVReg,
+    pub right: MirVReg,
+}
+
+pub fn compare_cond(op: BinaryOp) -> Option<Cond> {
+    match op {
+        BinaryOp::Equal => Some(Cond::Equal),
+        BinaryOp::NotEqual => Some(Cond::NotEqual),
+        BinaryOp::Less => Some(Cond::Less),
+        BinaryOp::LessEqual => Some(Cond::LessEqual),
+        BinaryOp::Greater => Some(Cond::Greater),
+        BinaryOp::GreaterEqual => Some(Cond::GreaterEqual),
+        _ => None,
+    }
+}
+
+pub fn plan(function: &MirFunction) -> Vec<Option<BranchPlan>> {
+    let mut uses = vec![0_usize; function.vregs.len()];
+    for block in &function.blocks {
+        if let Some(terminator) = &block.terminator {
+            count_terminator(terminator, &mut uses);
+        }
+        for instr in &block.instrs {
+            count_uses(instr, &mut uses);
+        }
+    }
+    let mut plans = vec![None; function.blocks.len()];
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        let Some(MirTerminator::Branch { condition, .. }) = &block.terminator else {
+            continue;
+        };
+        let Some(index) = block.instrs.len().checked_sub(1) else {
+            continue;
+        };
+        let Some(MirInstr::Binary {
+            dest,
+            op,
+            left,
+            right,
+        }) = block.instrs.get(index)
+        else {
+            continue;
+        };
+        if *dest != *condition
+            || uses.get(dest.index()).copied().unwrap_or(0) != 1
+            || compare_cond(*op).is_none()
+        {
+            continue;
+        }
+        let ty = function.vregs.get(left.index()).map(|info| &info.ty);
+        if matches!(ty, Some(Ty::F32 | Ty::F64)) {
+            continue;
+        }
+        plans[block_index] = Some(BranchPlan {
+            instr: index,
+            op: *op,
+            left: *left,
+            right: *right,
+        });
+    }
+    plans
+}
+
+pub fn emit_branch_plan(
+    emitter: &mut Emitter<'_>,
+    plan: BranchPlan,
+    then_label: usize,
+    else_label: usize,
+) -> Result<(), BackendError> {
+    let cond = compare_cond(plan.op)
+        .ok_or_else(|| BackendError::new("unsupported fused branch comparison"))?;
+    emitter.load(plan.left)?;
+    if let Some(value) = emitter.known_const(plan.right)
+        && let Ok(immediate) = i32::try_from(value)
+    {
+        emitter.asm.alu_imm32(AluOp::Compare, Reg::Rax, immediate);
+    } else {
+        emitter.load_into(plan.right, Reg::Rcx)?;
+        emitter.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rcx);
+    }
+    emitter.asm.jump_if(cond, then_label);
+    emitter.asm.jump(else_label);
+    Ok(())
+}
+
+fn bump(uses: &mut [usize], reg: MirVReg) {
+    if let Some(slot) = uses.get_mut(reg.index()) {
+        *slot = slot.saturating_add(1);
+    }
+}
+
+fn count_terminator(terminator: &MirTerminator, uses: &mut [usize]) {
+    match terminator {
+        MirTerminator::Branch { condition, .. } => bump(uses, *condition),
+        MirTerminator::Return(Some(value)) => bump(uses, *value),
+        _ => {}
+    }
+}
+
+fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
+    match instr {
+        MirInstr::Copy { source, .. } => bump(uses, *source),
+        MirInstr::Binary { left, right, .. } => {
+            bump(uses, *left);
+            bump(uses, *right);
+        }
+        MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => bump(uses, *operand),
+        MirInstr::Call {
+            callee, args, sret, ..
+        } => {
+            bump(uses, *callee);
+            for arg in args {
+                bump(uses, *arg);
+            }
+            if let Some(value) = sret {
+                bump(uses, *value);
+            }
+        }
+        MirInstr::Offset { base, .. } => bump(uses, *base),
+        MirInstr::Index { base, index, .. } => {
+            bump(uses, *base);
+            bump(uses, *index);
+        }
+        MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+            bump(uses, *address);
+        }
+        MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
+            bump(uses, *address);
+            bump(uses, *value);
+        }
+        MirInstr::MemCopy { dest, source, .. } => {
+            bump(uses, *dest);
+            bump(uses, *source);
+        }
+        MirInstr::Zero { address, .. } => bump(uses, *address),
+        MirInstr::BoundsCheck { index, length } => {
+            bump(uses, *index);
+            bump(uses, *length);
+        }
+        MirInstr::Const { .. }
+        | MirInstr::FuncAddr { .. }
+        | MirInstr::SlotAddr { .. }
+        | MirInstr::GlobalAddr { .. }
+        | MirInstr::Opaque { .. }
+        | MirInstr::ReadEvent { .. } => {}
+    }
+}

@@ -68,6 +68,38 @@ impl Emitter<'_> {
         Ok(())
     }
 
+    pub(super) fn emit_binary_imm(&mut self, op: BinaryOp, value: i32, ty: &Ty) -> bool {
+        if is_float(ty) {
+            return false;
+        }
+        if let Some(cond) = crate::emit_opt::compare_cond(op) {
+            self.asm.alu_imm32(AluOp::Compare, Reg::Rax, value);
+            self.asm.setcc(cond, Reg::Rax);
+            self.asm.movzx8(Reg::Rax, Reg::Rax);
+            return true;
+        }
+        let alu = match op {
+            BinaryOp::Add => AluOp::Add,
+            BinaryOp::Subtract => AluOp::Subtract,
+            BinaryOp::BitAnd => AluOp::And,
+            BinaryOp::BitOr => AluOp::Or,
+            BinaryOp::BitXor => AluOp::Xor,
+            BinaryOp::ShiftLeft => {
+                let count = u8::try_from(value & 63).unwrap_or(0);
+                self.asm.shift_imm8(Shift::Left, Reg::Rax, count);
+                return true;
+            }
+            BinaryOp::ShiftRight => {
+                let count = u8::try_from(value & 63).unwrap_or(0);
+                self.asm.shift_imm8(Shift::RightArithmetic, Reg::Rax, count);
+                return true;
+            }
+            _ => return false,
+        };
+        self.asm.alu_imm32(alu, Reg::Rax, value);
+        true
+    }
+
     fn emit_float_binary(&mut self, op: BinaryOp) -> Result<(), BackendError> {
         let arithmetic = match op {
             BinaryOp::Add => FloatOp::Add,

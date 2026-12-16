@@ -63,6 +63,14 @@ fn assembler_encodes_mov_imm64() {
 }
 
 #[test]
+fn assembler_encodes_bsf() {
+    let mut asm = Assembler::new();
+    asm.bsf(Reg::R9, Reg::R10);
+    let code = asm.finish();
+    assert_eq!(code.bytes, vec![0x4D, 0x0F, 0xBC, 0xCA]);
+}
+
+#[test]
 fn assembler_patches_relative_jump() {
     let mut asm = Assembler::new();
     let target = asm.label();
