@@ -14,8 +14,17 @@ pub struct Stmt {
     pub span: ByteSpan,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LetKeyword {
+    Let,
+    Var,
+    Const,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LetStmt {
+    pub keyword: LetKeyword,
+    pub keyword_span: ByteSpan,
     pub mutable: bool,
     pub name: String,
     pub ty: Option<TypeExpr>,

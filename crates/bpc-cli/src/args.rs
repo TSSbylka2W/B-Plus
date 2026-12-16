@@ -49,6 +49,10 @@ pub enum Command {
         path: String,
         write: bool,
     },
+    Fix {
+        path: String,
+        write: bool,
+    },
     Explain {
         code: String,
         json: bool,
@@ -84,7 +88,8 @@ where
         "cfg" => path_command(&mut iter, Command::Cfg),
         "dom" => path_command(&mut iter, Command::Dom),
         "loops" => path_command(&mut iter, Command::Loops),
-        "fmt" => fmt_command(&mut iter),
+        "fmt" => write_command(&mut iter, |path, write| Command::Fmt { path, write }),
+        "fix" => write_command(&mut iter, |path, write| Command::Fix { path, write }),
         "explain" => explain_command(&mut iter),
         "dll" => dll_command(&mut iter),
         "hlsl" => hlsl_command(&mut iter),
@@ -134,7 +139,7 @@ where
     })
 }
 
-fn fmt_command<I>(iter: &mut I) -> Result<Command, String>
+fn write_command<I>(iter: &mut I, build: fn(String, bool) -> Command) -> Result<Command, String>
 where
     I: Iterator<Item = String>,
 {
@@ -153,7 +158,7 @@ where
         }
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    Ok(Command::Fmt { path, write })
+    Ok(build(path, write))
 }
 
 fn explain_command<I>(iter: &mut I) -> Result<Command, String>

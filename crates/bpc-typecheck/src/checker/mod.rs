@@ -12,8 +12,8 @@ use crate::checked::CheckedProgram;
 use crate::error::TypeCheckError;
 use crate::layout::LayoutEngine;
 use crate::ty::{IntKind, Ty, ty_display};
-use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
-use bpc_parser::ast::{Literal, Program, TypeExpr};
+use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
+use bpc_parser::ast::{LetKeyword, Literal, Program, TypeExpr};
 use bpc_resolver::{DefId, DefKind, Resolution};
 use std::collections::{BTreeMap, HashMap};
 
@@ -31,6 +31,7 @@ pub fn check_program(
 pub struct Binding {
     pub(crate) ty: Ty,
     pub(crate) mutable: bool,
+    pub(crate) mutable_fix_at: Option<u32>,
 }
 
 pub struct Checker<'a> {
@@ -98,8 +99,35 @@ impl<'a> Checker<'a> {
     }
 
     pub(crate) fn bind(&mut self, name: &str, ty: Ty, mutable: bool) {
+        self.bind_with_mut_fix(name, ty, mutable, None);
+    }
+
+    pub(crate) fn bind_let(
+        &mut self,
+        name: &str,
+        ty: Ty,
+        mutable: bool,
+        keyword: LetKeyword,
+        keyword_span: ByteSpan,
+    ) {
+        let fix_at = if !mutable && keyword == LetKeyword::Let {
+            Some(keyword_span.end())
+        } else {
+            None
+        };
+        self.bind_with_mut_fix(name, ty, mutable, fix_at);
+    }
+
+    fn bind_with_mut_fix(&mut self, name: &str, ty: Ty, mutable: bool, fix_at: Option<u32>) {
         if let Some(scope) = self.env.last_mut() {
-            scope.insert(name.to_owned(), Binding { ty, mutable });
+            scope.insert(
+                name.to_owned(),
+                Binding {
+                    ty,
+                    mutable,
+                    mutable_fix_at: fix_at,
+                },
+            );
         }
     }
 
@@ -144,14 +172,28 @@ impl<'a> Checker<'a> {
     }
 
     pub(crate) fn error(&mut self, code: &str, message: String, span: ByteSpan, help: &str) {
+        self.error_with_fix(code, message, span, help, None);
+    }
+
+    pub(crate) fn error_with_fix(
+        &mut self,
+        code: &str,
+        message: String,
+        span: ByteSpan,
+        help: &str,
+        fix: Option<Fix>,
+    ) {
         let created = Diagnostic::try_new(code, Severity::Error, Stage::Frontend, message);
         if let Ok(diagnostic) = created {
-            self.errors.push(
-                diagnostic
-                    .with_file(self.file.clone())
-                    .with_span(span)
-                    .with_help(help),
-            );
+            let diagnostic = diagnostic
+                .with_file(self.file.clone())
+                .with_span(span)
+                .with_help(help);
+            let diagnostic = match fix {
+                Some(fix) => diagnostic.with_fix(fix),
+                None => diagnostic,
+            };
+            self.errors.push(diagnostic);
         }
     }
 
@@ -214,4 +256,9 @@ impl<'a> Checker<'a> {
             BinaryOp::LogicalOr => "||",
         }
     }
+}
+
+pub fn make_mutable_fix(offset: u32) -> Option<Fix> {
+    let edit = Edit::try_new(offset, offset, " mut").ok()?;
+    Fix::try_new("make the binding mutable", FixSafety::Safe, vec![edit]).ok()
 }

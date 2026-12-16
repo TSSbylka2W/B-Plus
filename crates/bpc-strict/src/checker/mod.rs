@@ -2,7 +2,7 @@ mod expr;
 
 use crate::error::StrictError;
 use crate::literal::{int_kind, integer_limit, parse_integer};
-use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
 use bpc_parser::ast::{
     EntryItem, FireItem, FunctionItem, ItemKind, PipelineItem, Program, StateItem, StateMember,
     Stmt, StmtKind, TypeExpr,
@@ -185,15 +185,34 @@ impl<'a> Checker<'a> {
     }
 
     pub(crate) fn error(&mut self, code: &str, message: String, span: ByteSpan, help: &str) {
+        self.error_with_fix(code, message, span, help, None);
+    }
+
+    pub(crate) fn error_with_fix(
+        &mut self,
+        code: &str,
+        message: String,
+        span: ByteSpan,
+        help: &str,
+        fix: Option<Fix>,
+    ) {
         let created = Diagnostic::try_new(code, Severity::Error, Stage::Frontend, message);
         if let Ok(diagnostic) = created {
-            self.errors.push(
-                diagnostic
-                    .with_file(self.file.clone())
-                    .with_span(span)
-                    .with_help(help),
-            );
+            let diagnostic = diagnostic
+                .with_file(self.file.clone())
+                .with_span(span)
+                .with_help(help);
+            let diagnostic = match fix {
+                Some(fix) => diagnostic.with_fix(fix),
+                None => diagnostic,
+            };
+            self.errors.push(diagnostic);
         }
+    }
+
+    pub(crate) fn removal_fix(title: &str, span: ByteSpan) -> Option<Fix> {
+        let edit = Edit::try_new(span.start(), span.end(), "").ok()?;
+        Fix::try_new(title, FixSafety::Safe, vec![edit]).ok()
     }
 }
 

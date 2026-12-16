@@ -32,6 +32,12 @@ fn diagnostic(item: &Diagnostic) -> String {
         text.push_str("\n  help: ");
         text.push_str(help);
     }
+    for fix in item.fixes() {
+        text.push_str("\n  fix [");
+        text.push_str(fix.safety().as_str());
+        text.push_str("]: ");
+        text.push_str(fix.title());
+    }
     text
 }
 
