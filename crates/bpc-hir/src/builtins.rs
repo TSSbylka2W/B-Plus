@@ -41,6 +41,11 @@ pub enum BuiltinFunction {
     MemWriteI64,
     StrConcat,
     I64ToString,
+    DllOpen,
+    DllSym,
+    CCall,
+    ThreadSpawn,
+    ThreadJoin,
 }
 
 impl BuiltinFunction {
@@ -87,6 +92,11 @@ impl BuiltinFunction {
             "mem_write_i64" => Some(Self::MemWriteI64),
             "str_concat" => Some(Self::StrConcat),
             "i64_to_string" => Some(Self::I64ToString),
+            "dll_open" => Some(Self::DllOpen),
+            "dll_sym" => Some(Self::DllSym),
+            "c_call" => Some(Self::CCall),
+            "thread_spawn" => Some(Self::ThreadSpawn),
+            "thread_join" => Some(Self::ThreadJoin),
             _ => None,
         }
     }
@@ -134,6 +144,11 @@ impl BuiltinFunction {
             Self::MemWriteI64 => "mem_write_i64",
             Self::StrConcat => "str_concat",
             Self::I64ToString => "i64_to_string",
+            Self::DllOpen => "dll_open",
+            Self::DllSym => "dll_sym",
+            Self::CCall => "c_call",
+            Self::ThreadSpawn => "thread_spawn",
+            Self::ThreadJoin => "thread_join",
         }
     }
 }

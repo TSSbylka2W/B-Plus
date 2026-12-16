@@ -117,7 +117,12 @@ impl Vm<'_> {
             | BuiltinFunction::MemReadI64
             | BuiltinFunction::MemWriteI64
             | BuiltinFunction::StrConcat
-            | BuiltinFunction::I64ToString => {
+            | BuiltinFunction::I64ToString
+            | BuiltinFunction::DllOpen
+            | BuiltinFunction::DllSym
+            | BuiltinFunction::CCall
+            | BuiltinFunction::ThreadSpawn
+            | BuiltinFunction::ThreadJoin => {
                 return crate::stdlib::builtin(self, *kind, args).map(Some);
             }
             BuiltinFunction::NetTcpListen

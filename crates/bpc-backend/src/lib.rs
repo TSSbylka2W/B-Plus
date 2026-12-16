@@ -24,6 +24,7 @@ mod runtime;
 mod stdlib_runtime;
 mod string_runtime;
 mod text;
+mod win_ffi;
 mod win_file;
 mod win_memory;
 mod win_net;
@@ -32,6 +33,7 @@ mod win_net_udp;
 mod win_runtime;
 mod win_stdlib;
 mod win_string;
+mod win_thread;
 pub mod x64;
 
 pub use codegen::compile_elf;
