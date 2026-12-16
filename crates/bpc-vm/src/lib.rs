@@ -8,6 +8,7 @@ mod float;
 mod frame;
 mod memory;
 mod net;
+mod stdlib;
 mod text;
 mod value;
 

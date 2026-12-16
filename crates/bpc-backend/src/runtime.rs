@@ -6,7 +6,13 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     match kind {
         BuiltinFunction::Print => print(asm, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, layout),
+        BuiltinFunction::PrintBool => crate::stdlib_runtime::print_bool(asm, layout),
         BuiltinFunction::Len => len(asm),
+        BuiltinFunction::Strlen => crate::stdlib_runtime::strlen(asm),
+        BuiltinFunction::Strcmp => crate::stdlib_runtime::strcmp(asm),
+        BuiltinFunction::AbsI64 => crate::stdlib_runtime::abs_i64(asm),
+        BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
+        BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
         BuiltinFunction::NetTcpListen => crate::net_runtime::tcp_listen(asm),
         BuiltinFunction::NetTcpAccept => crate::net_runtime::tcp_accept(asm),
         BuiltinFunction::NetTcpConnect => crate::net_runtime::tcp_connect(asm),

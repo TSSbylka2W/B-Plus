@@ -54,9 +54,16 @@ Runtime builtins:
 |----------|---------|
 | `print("...")` | print a string |
 | `print_i64(x)` | print an integer |
-| `bplus_malloc(size)` | allocate memory |
-| `bplus_free(ptr)` | free memory |
-| `bplus_exit(code)` | terminate |
+| `print_bool(x)` | print `true` or `false` |
+| `len(x)` | length of an array or slice |
+| `strlen(s)` | length of a NUL-terminated string |
+| `strcmp(a, b)` | lexicographic string comparison: `-1`, `0`, or `1` |
+| `abs_i64(x)` | absolute value of an integer |
+| `min_i64(a, b)` | minimum of two integers |
+| `max_i64(a, b)` | maximum of two integers |
+
+Strings are NUL-terminated byte sequences. The empty string is written as
+`""`; multiline strings start with `"""`.
 
 ## Extern functions
 

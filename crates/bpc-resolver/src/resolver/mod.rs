@@ -16,7 +16,13 @@ use bpc_parser::ast::{ItemKind, Program, StmtKind};
 const BUILTIN_FUNCTIONS: &[&str] = &[
     "print",
     "print_i64",
+    "print_bool",
     "len",
+    "strlen",
+    "strcmp",
+    "abs_i64",
+    "min_i64",
+    "max_i64",
     "net_tcp_listen",
     "net_tcp_accept",
     "net_tcp_connect",

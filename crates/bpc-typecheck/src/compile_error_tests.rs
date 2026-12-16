@@ -110,6 +110,25 @@ fn rejects_constant_overflow_and_bad_shifts() {
 }
 
 #[test]
+fn rejects_wrong_builtin_argument_types() {
+    assert_eq!(
+        check_error_codes("fn main() { let x = strlen(1); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { print_bool(1); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = min_i64(1, \"x\"); }"),
+        vec!["E0306".to_owned()]
+    );
+    check(
+        "fn main() { let a = strlen(\"ok\"); let b = strcmp(\"a\", \"b\"); let c = abs_i64(-1); let d = min_i64(1, 2); let e = max_i64(1, 2); print_bool(a > 0); print_i64(b + c + d + e); }",
+    );
+}
+
+#[test]
 fn rejects_duplicate_and_unknown_struct_fields() {
     assert_eq!(
         check_error_codes("struct P { x: i64 } fn main() { let p = P { x: 1, x: 2 }; }"),
