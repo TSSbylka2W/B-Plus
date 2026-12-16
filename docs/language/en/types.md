@@ -24,6 +24,16 @@
 | `*T` | 8 bytes |
 | `void` | 0 |
 
+`*T` is a raw pointer with no lifetime checking. Obtain one with an explicit
+cast: `(&mut x) as *i64`, `(&x) as *Pair`, `7 as *i64` or `p as *i64`; cast
+back with `p as i64`. `null` is compatible only with pointers (`let p: *i64 =
+null`, `p == null`, `p != null`); `==`, `!=`, `<`, `>` work on pointers.
+`*p` reads and writes through the address, `p.field` auto-dereferences a
+pointer to a struct, and `sizeof(p)` / `alignof(p)` return `8`. Pointers can
+be passed to and returned from functions. See `examples/pointers.b+`.
+Precedence: `&mut x as *i64` parses as `&mut (x as *i64)`; write
+`(&mut x) as *i64` to form a pointer.
+
 ## Literals
 
 ```b+

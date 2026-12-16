@@ -88,6 +88,8 @@ pub enum Ty {
     },
     Ref(Box<Self>),
     MutRef(Box<Self>),
+    Ptr(Box<Self>),
+    Null,
     Named(DefId),
     Fn {
         params: Vec<Self>,
@@ -124,6 +126,8 @@ impl Ty {
             | Self::String
             | Self::Ref(_)
             | Self::MutRef(_)
+            | Self::Ptr(_)
+            | Self::Null
             | Self::Named(_)
             | Self::Fn { .. }
             | Self::Any => Some(8),
@@ -145,11 +149,18 @@ impl Ty {
         }
     }
 
+    pub const fn is_pointer(&self) -> bool {
+        matches!(self, Self::Ptr(_) | Self::Null)
+    }
+
     pub fn compatible_with(&self, actual: &Self) -> bool {
         if matches!(self, Self::Any | Self::Never) || matches!(actual, Self::Any | Self::Never) {
             return true;
         }
-        self == actual
+        match (self, actual) {
+            (Self::Null, Self::Null | Self::Ptr(_)) | (Self::Ptr(_), Self::Null) => true,
+            _ => self == actual,
+        }
     }
 
     pub fn coerces_from_array(&self, actual: &Self) -> bool {
@@ -178,6 +189,7 @@ pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
         },
         TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type(inner, resolution))),
         TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(resolve_type(inner, resolution))),
+        TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type(inner, resolution))),
     }
 }
 
@@ -224,6 +236,8 @@ pub fn ty_display(ty: &Ty, resolution: &Resolution) -> String {
         }
         Ty::Ref(inner) => format!("&{}", ty_display(inner, resolution)),
         Ty::MutRef(inner) => format!("&mut {}", ty_display(inner, resolution)),
+        Ty::Ptr(inner) => format!("*{}", ty_display(inner, resolution)),
+        Ty::Null => "null".to_owned(),
         Ty::Named(def_id) => resolution
             .def(*def_id)
             .map_or_else(|| "?".to_owned(), |def| def.name().to_owned()),

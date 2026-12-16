@@ -30,3 +30,4 @@ echo_udp|examples/net/echo_udp.b+|tests/e2e/expected/echo_udp.txt
 file_io|examples/file_io.b+|tests/e2e/expected/file_io.txt
 memory_strings|examples/memory_strings.b+|tests/e2e/expected/memory_strings.txt
 sizeof|examples/sizeof.b+|tests/e2e/expected/sizeof.txt
+pointers|examples/pointers.b+|tests/e2e/expected/pointers.txt
