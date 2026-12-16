@@ -3,6 +3,7 @@
 mod error;
 mod exec;
 mod exec_mem;
+mod f32_bits;
 mod float;
 mod frame;
 mod memory;

@@ -2,6 +2,7 @@
 
 mod checked;
 mod checker;
+mod const_eval;
 mod error;
 mod layout;
 mod ty;
@@ -12,6 +13,8 @@ pub use error::TypeCheckError;
 pub use layout::{FieldLayout, LayoutEngine, StructLayout};
 pub use ty::{IntKind, Ty};
 
+#[cfg(test)]
+mod compile_error_tests;
 #[cfg(test)]
 mod gpu_layout_tests;
 #[cfg(test)]

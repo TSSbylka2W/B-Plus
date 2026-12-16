@@ -350,19 +350,6 @@ struct Huge {
 }
 ```
 
-### E0323 — native struct non-i64 field
-
-- **Стадия:** `layout`
-- **Сообщение:** `native struct fields must have type \`i64\``
-- **Исправление:** добавить `#[repr(C)]` или `#[packed]` для других типов полей
-- **Пример:**
-
-```b+
-struct Bad {
-    x: u32
-}
-```
-
 ### E0324 — implicit endian conversion
 
 - **Стадия:** `type`
@@ -427,6 +414,50 @@ pipeline P {
         type = structured
         element = S
     }
+}
+```
+
+### E0328 — constant array index out of bounds
+
+- **Стадия:** `type`
+- **Сообщение:** `array index {value} is out of bounds for length {length}`
+- **Исправление:** использовать индекс в диапазоне `0..length`
+- **Пример:**
+
+```b+
+fn main() {
+    let xs = [1, 2]
+    let y = xs[2]
+}
+```
+
+### E0329 — constant division by zero
+
+- **Стадия:** `type`
+- **Сообщение:** `constant division by zero in \`/\`` или `constant division by zero in \`%\``
+- **Исправление:** делитель равен нулю на этапе компиляции; заменить его ненулевым
+- **Пример:**
+
+```b+
+fn main() {
+    let x = 10 / 0
+}
+```
+
+### E0330 — duplicate struct field initializer
+
+- **Стадия:** `type`
+- **Сообщение:** `field \`{name}\` is specified more than once`
+- **Исправление:** удалить повторный инициализатор поля
+- **Пример:**
+
+```b+
+struct P {
+    x: i64
+}
+
+fn main() {
+    let p = P { x: 1, x: 2 }
 }
 ```
 

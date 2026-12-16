@@ -33,6 +33,8 @@ pub fn frontend(
         bpc_resolver::resolve_program(&parsed, file).map_err(|error| error.into_diagnostics())?;
     let checked = bpc_typecheck::check_program(&parsed, &resolution, file)
         .map_err(|error| error.into_diagnostics())?;
+    bpc_strict::check_strict(&parsed, &resolution, &checked, file)
+        .map_err(|error| error.into_diagnostics())?;
     Ok((parsed, resolution, checked))
 }
 

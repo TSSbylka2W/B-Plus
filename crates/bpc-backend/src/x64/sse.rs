@@ -57,6 +57,20 @@ impl Assembler {
         self.modrm(3, dest.code(), source.code());
     }
 
+    pub fn cvtss2sd(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_prefix(0xF3, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x5A);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn cvtsd2ss(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_prefix(0xF2, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x5A);
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn cvttsd2si(&mut self, dest: Reg, source: Xmm) {
         self.sse_prefix(0xF2, true, dest.code(), source.code());
         self.byte(0x0F);

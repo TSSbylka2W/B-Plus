@@ -44,7 +44,7 @@ pub fn truncate_float(value: f64) -> u64 {
     if exponent == 0x7ff {
         return i64::MIN.cast_unsigned();
     }
-    if exponent <= 1023 {
+    if exponent < 1023 {
         return 0;
     }
     let shift = exponent - 1023;

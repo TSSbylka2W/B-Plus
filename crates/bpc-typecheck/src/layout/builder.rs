@@ -2,7 +2,7 @@ use super::attrs::{
     StructAttrs, align_up, base_layout, parse_field_attrs, parse_struct_attrs, push_error,
 };
 use super::{FieldLayout, StructLayout};
-use crate::ty::{IntKind, Ty, resolve_type};
+use crate::ty::{Ty, resolve_type};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
 use bpc_parser::ast::{FieldDef, ItemKind, Program, StructItem};
 use bpc_resolver::{DefId, DefKind, Resolution};
@@ -63,13 +63,11 @@ impl<'a> Builder<'a> {
             return None;
         };
         let attrs = parse_struct_attrs(&item.attributes, item_span, self.file, &mut self.errors);
-        let native = !attrs.repr_c && !attrs.packed;
         let mut fields = Vec::with_capacity(item.fields.len());
         let mut cursor = 0_u64;
         let mut natural_align = 1_u64;
         for field in &item.fields {
-            let Some((layout, next)) =
-                self.field_layout(field, &attrs, native, cursor, &mut natural_align)
+            let Some((layout, next)) = self.field_layout(field, &attrs, cursor, &mut natural_align)
             else {
                 self.visiting.remove(&def);
                 return None;
@@ -79,13 +77,11 @@ impl<'a> Builder<'a> {
         }
         let base_align = if attrs.packed {
             1
-        } else if native {
-            natural_align.max(8)
         } else {
             natural_align.max(1)
         };
         let struct_align = self.struct_align(&attrs, base_align, item_span);
-        let size = self.struct_size(&attrs, native, cursor, struct_align, item_span)?;
+        let size = self.struct_size(&attrs, cursor, struct_align, item_span)?;
         let layout = StructLayout {
             def,
             size,
@@ -103,20 +99,11 @@ impl<'a> Builder<'a> {
         &mut self,
         field: &FieldDef,
         attrs: &StructAttrs,
-        native: bool,
         cursor: u64,
         natural_align: &mut u64,
     ) -> Option<(FieldLayout, u64)> {
         let ty = resolve_type(&field.ty, self.resolution);
         let (layout_size, layout_align) = self.type_size(&ty, field.span)?;
-        if native && ty != Ty::Int(IntKind::I64) {
-            self.error(
-                "E0323",
-                "native struct fields must have type `i64`".to_owned(),
-                field.span,
-                "add #[repr(C)] or #[packed] to use other field types",
-            );
-        }
         let field_attrs = parse_field_attrs(&field.attributes, self.file, &mut self.errors);
         if attrs.packed && field_attrs.align.is_some() {
             self.error(
@@ -126,8 +113,8 @@ impl<'a> Builder<'a> {
                 "remove #[align] or the #[packed] attribute",
             );
         }
-        let natural = if native { 8 } else { layout_align.max(1) };
-        let size = if native { 8 } else { layout_size };
+        let natural = layout_align.max(1);
+        let size = layout_size;
         let explicit = field_attrs.align.filter(|_| !attrs.packed);
         if let Some(value) = explicit
             && value < natural
@@ -200,7 +187,6 @@ impl<'a> Builder<'a> {
     fn struct_size(
         &mut self,
         attrs: &StructAttrs,
-        native: bool,
         cursor: u64,
         struct_align: u64,
         span: ByteSpan,
@@ -208,8 +194,7 @@ impl<'a> Builder<'a> {
         if attrs.packed {
             return Some(cursor);
         }
-        let raw = if native { cursor.max(8) } else { cursor };
-        let Some(size) = align_up(raw, struct_align) else {
+        let Some(size) = align_up(cursor, struct_align) else {
             self.overflow(span);
             return None;
         };

@@ -6,6 +6,7 @@ mod gpu;
 mod items;
 mod ops;
 mod stmt;
+mod unary;
 
 use crate::checked::CheckedProgram;
 use crate::error::TypeCheckError;
