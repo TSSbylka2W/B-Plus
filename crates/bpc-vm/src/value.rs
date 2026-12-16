@@ -116,6 +116,7 @@ impl Vm<'_> {
             | BuiltinFunction::MemWriteU8
             | BuiltinFunction::MemReadI64
             | BuiltinFunction::MemWriteI64
+            | BuiltinFunction::MemFindHeaderEnd
             | BuiltinFunction::StrConcat
             | BuiltinFunction::I64ToString
             | BuiltinFunction::DllOpen
@@ -142,7 +143,12 @@ impl Vm<'_> {
             | BuiltinFunction::NetLocalPort
             | BuiltinFunction::NetUdpSendTo
             | BuiltinFunction::NetUdpRecvFrom
-            | BuiltinFunction::NetSetNonblocking => {
+            | BuiltinFunction::NetSetNonblocking
+            | BuiltinFunction::NetIocpCreate
+            | BuiltinFunction::NetIocpAssociate
+            | BuiltinFunction::NetIocpRecv
+            | BuiltinFunction::NetIocpSend
+            | BuiltinFunction::NetIocpWait => {
                 return crate::net::builtin(self, *kind, args).map(Some);
             }
             BuiltinFunction::FileOpen

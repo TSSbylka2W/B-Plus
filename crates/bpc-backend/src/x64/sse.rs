@@ -1,11 +1,13 @@
 use super::asm::Assembler;
 use super::ops::FloatOp;
-use super::reg::Reg;
+use super::reg::{Mem, Reg};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Xmm {
     X0 = 0,
     X1 = 1,
+    X2 = 2,
+    X3 = 3,
 }
 
 impl Xmm {
@@ -75,6 +77,50 @@ impl Assembler {
         self.sse_prefix(0xF2, true, dest.code(), source.code());
         self.byte(0x0F);
         self.byte(0x2C);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    fn sse_mem_prefix(&mut self, mandatory: u8, reg: usize, base: Reg) {
+        self.byte(mandatory);
+        let rex = 0x40 | (u8::from(reg >= 8) << 2) | u8::from(base.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+    }
+
+    fn sse_both(&mut self, opcode: u8, dest: Xmm, source: Xmm) {
+        self.sse_prefix(0x66, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(opcode);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn movdqu_xmm_mem(&mut self, dest: Xmm, mem: Mem) {
+        self.sse_mem_prefix(0xF3, dest.code(), mem.base);
+        self.byte(0x0F);
+        self.byte(0x6F);
+        self.memory(dest.code(), mem);
+    }
+
+    pub fn pcmpeqb_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0x74, dest, source);
+    }
+
+    pub fn por_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0xEB, dest, source);
+    }
+
+    pub fn punpcklqdq(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0x6C, dest, source);
+    }
+
+    pub fn pmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
+        self.byte(0x66);
+        if dest.high() {
+            self.byte(0x44);
+        }
+        self.byte(0x0F);
+        self.byte(0xD7);
         self.modrm(3, dest.code(), source.code());
     }
 }
