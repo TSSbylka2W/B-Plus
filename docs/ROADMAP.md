@@ -86,6 +86,8 @@
 
 - [x] `import "path"` и модули: относительные пути, вложенные импорты,
   дедупликация/циклы по каноническому пути, `E0104` для ненайденного файла;
+- [x] compile-time checks: constant arithmetic overflow (`E0331`) and
+  out-of-range constant shift amounts (`E0332`) for all integer widths;
 - [ ] stdlib-lite;
 - [x] `bpc fmt` (`-w`/`--write`): token-based formatter with four-space
   indentation, operator spacing, `{}`/`else`/`for` layout, preserved comments

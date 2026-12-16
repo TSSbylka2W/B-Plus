@@ -1,6 +1,6 @@
 use super::Checker;
-use crate::const_eval::eval_int;
-use crate::ty::Ty;
+use crate::const_eval::{eval_int, fits_int};
+use crate::ty::{IntKind, Ty};
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{BinaryOp, Expr};
 
@@ -76,12 +76,30 @@ impl Checker<'_> {
                 left_ty
             }
             BinaryOp::ShiftLeft | BinaryOp::ShiftRight => {
-                let left_ty = self.check_expr(left, None);
+                let integer_expected = match expected {
+                    Some(ty) if ty.is_integer() => Some(ty),
+                    _ => None,
+                };
+                let left_ty = self.check_expr(left, integer_expected);
                 let right_ty = self.check_expr(right, None);
                 if (!left_ty.is_integer() && !matches!(left_ty, Ty::Any))
                     || (!right_ty.is_integer() && !matches!(right_ty, Ty::Any))
                 {
                     self.binary_error(op, &left_ty, &right_ty, span);
+                }
+                if let Ty::Int(kind) = &left_ty
+                    && let Some(amount) = eval_int(right)
+                    && (amount < 0 || amount >= i128::from(kind.bits()))
+                {
+                    self.error(
+                        "E0332",
+                        format!(
+                            "shift amount {amount} is out of range for `{}`",
+                            kind.name()
+                        ),
+                        span,
+                        "use a shift amount between 0 and the bit width minus one",
+                    );
                 }
                 left_ty
             }
@@ -120,10 +138,10 @@ impl Checker<'_> {
             );
             return Ty::Any;
         }
-        if matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
+        let divisor_zero = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
             && left_ty.is_integer()
-            && eval_int(right) == Some(0)
-        {
+            && eval_int(right) == Some(0);
+        if divisor_zero {
             let symbol = if op == BinaryOp::Divide { "/" } else { "%" };
             self.error(
                 "E0329",
@@ -132,7 +150,39 @@ impl Checker<'_> {
                 "the divisor is zero at compile time",
             );
         }
+        if !divisor_zero
+            && let Ty::Int(kind) = &left_ty
+            && let (Some(left_value), Some(right_value)) = (eval_int(left), eval_int(right))
+        {
+            self.check_const_arith(op, left_value, right_value, *kind, span);
+        }
         left_ty
+    }
+
+    fn check_const_arith(
+        &mut self,
+        op: BinaryOp,
+        left: i128,
+        right: i128,
+        kind: IntKind,
+        span: ByteSpan,
+    ) {
+        let result = match op {
+            BinaryOp::Add => left.checked_add(right),
+            BinaryOp::Subtract => left.checked_sub(right),
+            BinaryOp::Multiply => left.checked_mul(right),
+            BinaryOp::Divide => left.checked_div(right),
+            BinaryOp::Remainder => left.checked_rem(right),
+            _ => return,
+        };
+        if result.is_none_or(|value| !fits_int(kind, value)) {
+            self.error(
+                "E0331",
+                format!("constant expression overflows `{}`", kind.name()),
+                span,
+                "use a wider integer type or an explicit cast",
+            );
+        }
     }
 
     fn binary_error(&mut self, op: BinaryOp, left: &Ty, right: &Ty, span: ByteSpan) {

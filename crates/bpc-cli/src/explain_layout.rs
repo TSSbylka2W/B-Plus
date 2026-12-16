@@ -81,4 +81,20 @@ pub const LAYOUT: &[Entry] = &[
         help: "remove the duplicate field initializer",
         example: "struct P { x: i64 } fn main() { let p = P { x: 1, x: 2 } }",
     },
+    Entry {
+        id: "E0331",
+        title: "constant expression overflow",
+        stage: "type",
+        message: "constant expression overflows the integer type",
+        help: "use a wider integer type or an explicit cast",
+        example: "fn main() { let x: i8 = 100 + 100 }",
+    },
+    Entry {
+        id: "E0332",
+        title: "constant shift amount out of range",
+        stage: "type",
+        message: "shift amount is negative or at least the type bit width",
+        help: "use a shift amount between 0 and the bit width minus one",
+        example: "fn main() { let x = 1 << 64 }",
+    },
 ];

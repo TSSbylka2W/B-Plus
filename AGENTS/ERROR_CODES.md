@@ -461,6 +461,32 @@ fn main() {
 }
 ```
 
+### E0331 — constant expression overflow
+
+- **Стадия:** `type`
+- **Сообщение:** `constant expression overflows \`{type}\``
+- **Исправление:** использовать более широкий целочисленный тип или явный каст
+- **Пример:**
+
+```b+
+fn main() {
+    let x: i8 = 100 + 100
+}
+```
+
+### E0332 — constant shift amount out of range
+
+- **Стадия:** `type`
+- **Сообщение:** `shift amount {value} is out of range for \`{type}\``
+- **Исправление:** использовать сдвиг в диапазоне `0..bits`
+- **Пример:**
+
+```b+
+fn main() {
+    let x = 1 << 64
+}
+```
+
 ## Понижение
 
 ### E0401 — lowering failed

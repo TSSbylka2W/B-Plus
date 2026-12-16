@@ -1,4 +1,20 @@
+use crate::ty::IntKind;
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind, Literal, UnaryOp};
+
+pub fn int_range(kind: IntKind) -> (i128, i128) {
+    let bits = kind.bits();
+    if kind.is_signed() {
+        let max = (1_i128 << (bits - 1)) - 1;
+        (-max - 1, max)
+    } else {
+        (0, (1_i128 << bits) - 1)
+    }
+}
+
+pub fn fits_int(kind: IntKind, value: i128) -> bool {
+    let (low, high) = int_range(kind);
+    value >= low && value <= high
+}
 
 pub fn eval_int(expr: &Expr) -> Option<i128> {
     match &expr.kind {

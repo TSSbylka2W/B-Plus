@@ -1,6 +1,7 @@
 use super::Checker;
+use crate::const_eval::{eval_int, fits_int};
 use crate::ty::Ty;
-use bpc_parser::ast::{Expr, UnaryOp};
+use bpc_parser::ast::{Expr, ExprKind, Literal, UnaryOp};
 
 impl Checker<'_> {
     pub(super) fn infer_unary(&mut self, op: UnaryOp, operand: &Expr, expected: Option<&Ty>) -> Ty {
@@ -20,6 +21,22 @@ impl Checker<'_> {
                         "negation requires a numeric operand",
                     );
                     return Ty::Any;
+                }
+                let is_literal = matches!(operand.kind, ExprKind::Literal(Literal::Int(_)));
+                if let Ty::Int(kind) = &ty
+                    && !is_literal
+                    && let Some(value) = eval_int(operand)
+                    && fits_int(*kind, value)
+                {
+                    let negated = value.checked_neg();
+                    if negated.is_none_or(|result| !fits_int(*kind, result)) {
+                        self.error(
+                            "E0331",
+                            format!("constant expression overflows `{}`", kind.name()),
+                            operand.span,
+                            "use a wider integer type or an explicit cast",
+                        );
+                    }
                 }
                 ty
             }

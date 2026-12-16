@@ -17,7 +17,10 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   `&`/`&mut`, write-through-`&T` rejection, f32 memory conversion in native/VM,
   and compile-time diagnostics `E0328` (constant array index out of bounds),
   `E0329` (constant division by zero), `E0330` (duplicate struct field, along
-  with resolver `E0102`/`E0202`); `bpc-strict` checks (`E0401`–`E0406`) now run
+  with resolver `E0102`/`E0202`), `E0331` (constant arithmetic overflow for any
+  integer width, including unary negation), `E0332` (constant shift amount out
+  of range for the operand bit width);
+  `bpc-strict` checks (`E0401`-`E0406`) now run
   automatically in the normal compiler pipeline; new example
   `examples/mixed_structs.b+` with E2E case.
 - Zero-copy foundation M5: SIMD-accelerated Internet checksum (SSE2/AVX2 with
