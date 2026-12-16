@@ -1,5 +1,5 @@
 use super::{
-    AF_INET, BACKLOG, IPPROTO_TCP, IPPROTO_UDP, SOCK_DGRAM, SOCK_STREAM, checked_len,
+    AF_INET, BACKLOG, IPPROTO_TCP, IPPROTO_UDP, SOCK_DGRAM, SOCK_RAW, SOCK_STREAM, checked_len,
     loopback_addr, port_from_addr,
 };
 use crate::error::SysError;
@@ -82,6 +82,16 @@ pub fn create(stream: bool) -> Result<usize, SysError> {
     let protocol = if stream { IPPROTO_TCP } else { IPPROTO_UDP };
     // SAFETY: socket takes only integer arguments and returns a new descriptor or -1.
     let fd = unsafe { raw_socket(AF_INET, ty, protocol) };
+    if fd < 0 {
+        Err(SysError::new("socket", last_error()))
+    } else {
+        checked_len(fd, "socket")
+    }
+}
+
+pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
+    // SAFETY: socket takes only integer arguments and returns a new descriptor or -1.
+    let fd = unsafe { raw_socket(AF_INET, SOCK_RAW, i32::from(protocol)) };
     if fd < 0 {
         Err(SysError::new("socket", last_error()))
     } else {
