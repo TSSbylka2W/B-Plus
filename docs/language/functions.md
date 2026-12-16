@@ -138,6 +138,13 @@ extern fn bplus_exit(code: i64);
 результат. Память потока не разделяется с вызывающим кодом. Пример:
 `examples/threads.b+`.
 
+Колбэки и атомики: `func_addr(fn)` возвращает адрес функции B+ для передачи
+в C (например, компаратор `qsort`, `examples/callbacks.b+`).
+`atomic_load(addr)`, `atomic_store(addr, value)`, `atomic_add(addr, value)`
+(возвращает старое значение), `atomic_cas(addr, expected, desired)`
+(возвращает старое значение), `atomic_fence()` работают с `i64`-ячейкой по
+адресу на Windows и Linux x64 (`lock`/`mfence`). Пример: `examples/atomics.b+`.
+
 ## Точка входа
 
 ```b+

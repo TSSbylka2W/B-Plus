@@ -50,6 +50,12 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         | BuiltinFunction::CCall
         | BuiltinFunction::ThreadSpawn => unsupported(asm),
         BuiltinFunction::ThreadJoin => zero(asm),
+        BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
+        BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
+        BuiltinFunction::AtomicStore => crate::atomic_runtime::atomic_store(asm),
+        BuiltinFunction::AtomicAdd => crate::atomic_runtime::atomic_add(asm),
+        BuiltinFunction::AtomicCas => crate::atomic_runtime::atomic_cas(asm),
+        BuiltinFunction::AtomicFence => crate::atomic_runtime::atomic_fence(asm),
     }
 }
 

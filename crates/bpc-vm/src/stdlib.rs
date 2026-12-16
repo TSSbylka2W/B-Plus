@@ -32,7 +32,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .cast_unsigned(),
         BuiltinFunction::ReadI64 => read_i64(vm),
         BuiltinFunction::MemAlloc => mem_alloc(vm, args)?,
-        BuiltinFunction::MemFree => 0,
+        BuiltinFunction::MemFree | BuiltinFunction::AtomicFence => 0,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,
         BuiltinFunction::MemSet => mem_set(vm, args)?,
         BuiltinFunction::MemReadU8 => mem_read_u8(vm, args)?,
@@ -41,6 +41,16 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
         BuiltinFunction::StrConcat => str_concat(vm, args)?,
         BuiltinFunction::I64ToString => i64_to_string(vm, args)?,
+        BuiltinFunction::FuncAddr => arg(args, 0)?,
+        BuiltinFunction::AtomicLoad => vm.memory.load(arg(args, 0)?)?,
+        BuiltinFunction::AtomicStore => {
+            let address = arg(args, 0)?;
+            let value = arg(args, 1)?;
+            vm.memory.write_bytes(address, &value.to_le_bytes())?;
+            value
+        }
+        BuiltinFunction::AtomicAdd => atomic_add(vm, args)?,
+        BuiltinFunction::AtomicCas => atomic_cas(vm, args)?,
         BuiltinFunction::DllOpen
         | BuiltinFunction::DllSym
         | BuiltinFunction::CCall
@@ -199,6 +209,25 @@ fn str_concat(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
 fn i64_to_string(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     let text = arg(args, 0)?.cast_signed().to_string();
     alloc_string(vm, text.as_bytes())
+}
+
+fn atomic_add(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    let previous = vm.memory.load(address)?;
+    let next = previous.wrapping_add(arg(args, 1)?);
+    vm.memory.write_bytes(address, &next.to_le_bytes())?;
+    Ok(previous)
+}
+
+fn atomic_cas(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    let expected = arg(args, 1)?;
+    let previous = vm.memory.load(address)?;
+    if previous == expected {
+        vm.memory
+            .write_bytes(address, &arg(args, 2)?.to_le_bytes())?;
+    }
+    Ok(previous)
 }
 
 fn compare_bytes(left: &[u8], right: &[u8]) -> i64 {

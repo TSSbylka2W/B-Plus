@@ -46,6 +46,12 @@ pub enum BuiltinFunction {
     CCall,
     ThreadSpawn,
     ThreadJoin,
+    FuncAddr,
+    AtomicLoad,
+    AtomicStore,
+    AtomicAdd,
+    AtomicCas,
+    AtomicFence,
 }
 
 impl BuiltinFunction {
@@ -97,6 +103,12 @@ impl BuiltinFunction {
             "c_call" => Some(Self::CCall),
             "thread_spawn" => Some(Self::ThreadSpawn),
             "thread_join" => Some(Self::ThreadJoin),
+            "func_addr" => Some(Self::FuncAddr),
+            "atomic_load" => Some(Self::AtomicLoad),
+            "atomic_store" => Some(Self::AtomicStore),
+            "atomic_add" => Some(Self::AtomicAdd),
+            "atomic_cas" => Some(Self::AtomicCas),
+            "atomic_fence" => Some(Self::AtomicFence),
             _ => None,
         }
     }
@@ -149,6 +161,12 @@ impl BuiltinFunction {
             Self::CCall => "c_call",
             Self::ThreadSpawn => "thread_spawn",
             Self::ThreadJoin => "thread_join",
+            Self::FuncAddr => "func_addr",
+            Self::AtomicLoad => "atomic_load",
+            Self::AtomicStore => "atomic_store",
+            Self::AtomicAdd => "atomic_add",
+            Self::AtomicCas => "atomic_cas",
+            Self::AtomicFence => "atomic_fence",
         }
     }
 }

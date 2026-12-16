@@ -183,7 +183,7 @@ fn evaluates_every_example() {
         let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
             continue;
         };
-        if matches!(stem, "blur" | "ffi" | "threads") {
+        if matches!(stem, "blur" | "ffi" | "threads" | "callbacks" | "atomics") {
             continue;
         }
         let expected_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
