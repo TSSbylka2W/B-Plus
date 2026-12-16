@@ -30,6 +30,9 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   Windows PE and Linux ELF backends and the VM: out-of-range reads or writes
   print `panic: index out of bounds` to stderr and exit with code `134`
   (E2E case `bounds_fail`, 20 cases per target).
+- CLI diagnostics commands: `bpc ir <file>` prints the lowered MIR with
+  functions, vregs, slots, blocks and instructions; `bpc doctor` runs a
+  frontend self-test and emits both PE and ELF images in memory.
 
 ## [0.2.2] - 2026-11-13
 

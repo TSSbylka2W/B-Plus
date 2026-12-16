@@ -168,7 +168,16 @@ fn evaluates_every_example() {
             .join("../../tests/e2e/input")
             .join(format!("{stem}.txt"));
         let input = std::fs::read(input_path).unwrap_or_default();
-        match crate::run_program_with_input(&mir, &input) {
+        let result = crate::run_program_with_input(&mir, &input);
+        if stem == "bounds_fail" {
+            match result {
+                Err(error) if error.to_string().contains("index out of bounds") => {}
+                Ok(_) => failures.push(format!("{}: expected a bounds failure", path.display())),
+                Err(error) => failures.push(format!("{}: {error}", path.display())),
+            }
+            continue;
+        }
+        match result {
             Ok(output) => {
                 let actual = normalize(&String::from_utf8_lossy(&output.stdout));
                 let expected = normalize(&expected);

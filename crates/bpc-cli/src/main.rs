@@ -2,6 +2,8 @@
 
 mod args;
 mod commands;
+mod doctor;
+mod dump;
 mod error;
 mod native;
 mod pipeline;
