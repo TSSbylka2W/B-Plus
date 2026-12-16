@@ -79,6 +79,37 @@ fn rejects_constant_division_by_zero() {
 }
 
 #[test]
+fn rejects_constant_overflow_and_bad_shifts() {
+    assert_eq!(
+        check_error_codes("fn main() { let x: i8 = 100 + 100; }"),
+        vec!["E0331".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x: u8 = 200 + 100; }"),
+        vec!["E0331".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x: i64 = 9223372036854775807 + 1; }"),
+        vec!["E0331".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x: i8 = -(100 + 100); }"),
+        vec!["E0331".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = 1 << 64; }"),
+        vec!["E0332".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x: i8 = 1 << 8; }"),
+        vec!["E0332".to_owned()]
+    );
+    check(
+        "fn main() { let x: i64 = -9223372036854775808; let y: i8 = (100 + 20); let z = 1 << 62; print_i64(x); print_i64(y as i64); print_i64(z); }",
+    );
+}
+
+#[test]
 fn rejects_duplicate_and_unknown_struct_fields() {
     assert_eq!(
         check_error_codes("struct P { x: i64 } fn main() { let p = P { x: 1, x: 2 }; }"),
