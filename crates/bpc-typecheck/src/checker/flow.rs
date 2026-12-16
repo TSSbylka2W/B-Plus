@@ -76,7 +76,7 @@ impl Checker<'_> {
                         expr.span,
                         "use a mutable reference for assignment",
                     ),
-                    Ty::MutRef(_) => {}
+                    Ty::MutRef(_) | Ty::Ptr(_) => {}
                     _ => self.check_mutable_root(object),
                 }
             }
@@ -130,8 +130,7 @@ impl Checker<'_> {
     pub(crate) fn infer_cast(&mut self, operand: &Expr, target: &TypeExpr) -> Ty {
         let operand_ty = self.check_expr(operand, None);
         let target_ty = self.resolve_type(target);
-        let valid = (operand_ty.is_scalar() || matches!(operand_ty, Ty::Any))
-            && (target_ty.is_scalar() || matches!(target_ty, Ty::Any));
+        let valid = castable(&operand_ty) && castable(&target_ty);
         if !valid {
             let from = self.ty_name(&operand_ty);
             let to = self.ty_name(&target_ty);
@@ -139,9 +138,17 @@ impl Checker<'_> {
                 "E0303",
                 format!("cannot cast value of type `{from}` to `{to}`"),
                 operand.span,
-                "cast between scalar types",
+                "cast between scalar, reference and pointer types",
             );
         }
         target_ty
     }
+}
+
+fn castable(ty: &Ty) -> bool {
+    ty.is_scalar()
+        || matches!(
+            ty,
+            Ty::Any | Ty::Ptr(_) | Ty::Null | Ty::Ref(_) | Ty::MutRef(_)
+        )
 }

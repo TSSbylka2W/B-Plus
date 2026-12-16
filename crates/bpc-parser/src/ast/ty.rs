@@ -7,4 +7,5 @@ pub enum TypeExpr {
     },
     Reference(Box<Self>),
     MutableReference(Box<Self>),
+    Pointer(Box<Self>),
 }

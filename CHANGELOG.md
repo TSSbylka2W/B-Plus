@@ -12,6 +12,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Raw pointers `*T`: parser, typechecker, `null` typed only for pointers, casts between pointers/refs/integers, `*p` deref, auto-deref for `p.field`, layout/sizeof = 8, VM/native tests and `examples/pointers.b+`.
 - `read_i64()` stdin builtin: line with optional `-` and digits (`0` on EOF/error).
 - Windows PE startup sets the console output code page to UTF-8 (`SetConsoleOutputCP(65001)`), so Cyrillic text renders correctly.
 - Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.b+`.

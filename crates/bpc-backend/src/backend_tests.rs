@@ -191,6 +191,15 @@ fn compile_read_i64_for_both_targets() {
 }
 
 #[test]
+fn compile_raw_pointers_for_both_targets() {
+    let source = "fn store(p: *i64, v: i64) {\n *p = v\n}\nfn main() {\n var x: i64 = 1\n let p: *i64 = (&mut x) as *i64\n store(p, 5)\n let q: *i64 = null\n print_bool(q == null)\n print_i64(x + sizeof(p))\n}\n";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7fELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+}
+
+#[test]
 fn dll_image_has_sorted_exports() {
     let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
                   export fn zeta() -> i64 { return 9 }\nfn main() {}";

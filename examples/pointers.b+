@@ -1,0 +1,43 @@
+struct Pair {
+    left: i64,
+    right: i64,
+}
+
+fn store(p: *i64, value: i64) {
+    *p = value
+}
+
+fn load(p: *i64) -> i64 {
+    return *p
+}
+
+fn bump_pair(p: *Pair) {
+    p.left += 1
+    p.right += 10
+}
+
+fn main() {
+    var value: i64 = 5
+    let p: *i64 = (&mut value) as *i64
+    store(p, 12)
+    print_i64(load(p))
+    print_i64(value)
+    print_bool(p != null)
+    let empty: *i64 = null
+    print_bool(empty == null)
+    let raw: i64 = p as i64
+    print_bool(raw != 0)
+    let back: *i64 = raw as *i64
+    print_i64(load(back))
+    print_i64(sizeof(p))
+    var pair = Pair { left: 1, right: 2 }
+    let pp: *Pair = (&mut pair) as *Pair
+    bump_pair(pp)
+    print_i64(pair.left)
+    print_i64(pair.right)
+    print_i64(load_i64_pair(pp))
+}
+
+fn load_i64_pair(p: *Pair) -> i64 {
+    return (*p).left + (*p).right
+}

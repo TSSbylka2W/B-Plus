@@ -75,15 +75,15 @@ impl Checker<'_> {
             UnaryOp::Dereference => {
                 let ty = self.check_expr(operand, None);
                 match ty {
-                    Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
-                    Ty::Any => Ty::Any,
+                    Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => *inner,
+                    Ty::Any | Ty::Null => Ty::Any,
                     other => {
                         let name = self.ty_name(&other);
                         self.error(
                             "E0303",
                             format!("cannot dereference value of type `{name}`"),
                             operand.span,
-                            "dereference requires a reference",
+                            "dereference requires a reference or pointer",
                         );
                         Ty::Any
                     }

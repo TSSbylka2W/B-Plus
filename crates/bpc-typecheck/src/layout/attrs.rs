@@ -168,6 +168,8 @@ pub fn base_layout(ty: &Ty) -> (u64, u64) {
         | Ty::String
         | Ty::Ref(_)
         | Ty::MutRef(_)
+        | Ty::Ptr(_)
+        | Ty::Null
         | Ty::Fn { .. }
         | Ty::Any
         | Ty::Named(_) => (8, 8),

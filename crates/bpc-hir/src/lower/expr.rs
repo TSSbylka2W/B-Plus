@@ -238,7 +238,7 @@ impl Lowerer<'_> {
     fn auto_deref(&mut self, object: &Expr) -> (Ty, HirExpr) {
         let mut ty = self.ty_of_expr(object);
         let mut lowered = self.lower_expr(object);
-        while let Ty::Ref(inner) | Ty::MutRef(inner) = ty {
+        while let Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) = ty {
             let inner_ty = *inner;
             lowered = HirExpr::new(
                 HirExprKind::Unary {

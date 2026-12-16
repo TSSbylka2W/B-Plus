@@ -11,6 +11,7 @@ pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
         },
         TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type(inner, resolution))),
         TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(resolve_type(inner, resolution))),
+        TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type(inner, resolution))),
     }
 }
 
