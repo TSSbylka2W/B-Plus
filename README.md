@@ -177,16 +177,20 @@ state Hello {
 
 ```text
 bpc run   <входной.b+>              — скомпилировать и сразу запустить
+bpc check <входной.b+>              — проверить все слои без кодогенерации
+bpc strict <входной.b+>             — строгий чекер
+bpc ir    <входной.b+>              — вывести MIR
+bpc hir   <входной.b+>              — вывести HIR
+bpc bir   <входной.b+>              — вывести BIR
+bpc cfg   <входной.b+>              — вывести граф потока управления MIR
+bpc dom   <входной.b+>              — вывести дерево доминирования MIR
+bpc loops <входной.b+>              — вывести иерархию циклов MIR
+bpc doctor                          — самопроверка компилятора и бэкендов
+bpc --version                       — версия компилятора
 bpc dll   <входной.b+>              — скомпилировать в DLL
 bpc hlsl  <входной.b+>              — сгенерировать HLSL шейдер
 bpc mir   <входной.b+>              — сгенерировать COFF .obj
 bpc bpl   <входной.b+>              — понизить B+ до BIR и вывести
-bpc ir    <входной.b+>              — вывести BIR pipeline
-bpc cfg   <входной.b+>              — вывести граф потока управления
-bpc dom   <входной.b+>              — вывести дерево доминирования
-bpc loops <входной.b+>              — вывести иерархию циклов
-bpc check <входной.b+>              — проверить все слои без кодогенерации
-bpc strict <входной.b+>             — строгий чекер
 bpc test  <тест.bpt>                — запустить тест
 ```
 
@@ -228,9 +232,9 @@ bpc dll module.b+
 bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
 
-Тот же BIR можно посмотреть командами `bpc ir`, `bpc cfg`, `bpc dom`,
-`bpc loops`. Эти команды (как и `bpc hlsl`) работают с GPU-pipeline описанием
-`pipeline Name { resource ... pass ... }` — пример: `examples/gpu/blur.b+`.
+Тот же MIR можно посмотреть командами `bpc ir`, `bpc cfg`, `bpc dom`,
+`bpc loops`; `bpc hir` и `bpc bir` показывают промежуточные представления,
+а `bpc strict` запускает строгий чекер.
 
 #### `bpc run <input.b+>`
 
@@ -251,7 +255,7 @@ bpc run hello.b+      — компилирует и сразу запускае�
 
 #### `bpc check <input.b+>`
 
-Проверяет программу через все верифицируемые слои компилятора (Parser → HIR → THIR → BIR → MIR → x64) без кодогенерации. Выводит `PASS` для каждого слоя.
+Проверяет программу через все верифицируемые слои компилятора (Parser → Resolver → Typecheck → Strict → HIR → BIR → MIR) без кодогенерации и выводит `ok`.
 
 ```bash
 bpc check hello.b+    — проверить программу, не компилируя
@@ -261,7 +265,7 @@ bpc check hello.b+    — проверить программу, не компи
 
 #### `bpc doctor`
 
-Health-check компилятора: наличие встроенных рантаймов (`minrt.obj`, `linuxrt.obj`), наличие собственного PE/ELF-линкера, прогон встроенной программы через полный верифицируемый pipeline.
+Health-check компилятора: прогоняет встроенную программу через фронтенд и проверяет сборку образов PE и ELF.
 
 ```bash
 bpc doctor            — проверка здоровья компилятора
@@ -759,16 +763,20 @@ If `hello.exe` appeared and the program ran — the compiler is installed and wo
 
 ```text
 bpc run   <input.b+>              — compile and run immediately
+bpc check <input.b+>              — verify all layers without codegen
+bpc strict <input.b+>             — strict checker
+bpc ir    <input.b+>              — dump MIR
+bpc hir   <input.b+>              — dump HIR
+bpc bir   <input.b+>              — dump BIR
+bpc cfg   <input.b+>              — dump MIR control flow graph
+bpc dom   <input.b+>              — dump MIR dominator tree
+bpc loops <input.b+>              — dump MIR loop hierarchy
+bpc doctor                        — compiler and backend self-check
+bpc --version                     — print compiler version
 bpc dll   <input.b+>              — compile to DLL
 bpc hlsl  <input.b+>              — generate HLSL shader code
 bpc mir   <input.b+>              — generate COFF .obj
 bpc bpl   <input.b+>              — lower B+ to BIR and dump
-bpc ir    <input.b+>              — dump BIR pipeline
-bpc cfg   <input.b+>              — dump control flow graph
-bpc dom   <input.b+>              — dump dominator tree
-bpc loops <input.b+>              — dump loop hierarchy
-bpc check <input.b+>              — verify all layers without codegen
-bpc strict <input.b+>             — strict checker
 bpc test  <test.bpt>              — run test
 ```
 
@@ -789,9 +797,9 @@ Generates an HLSL skeleton from a `.b+` pipeline description.
 bpc hlsl pipeline.b+ -o pipeline.hlsl
 ```
 
-The same BIR can be inspected with `bpc ir`, `bpc cfg`, `bpc dom`, and
-`bpc loops`. Like `bpc hlsl`, these commands read a GPU pipeline description
-`pipeline Name { resource ... pass ... }` — see `examples/gpu/blur.b+`.
+The same MIR can be inspected with `bpc ir`, `bpc cfg`, `bpc dom`, and
+`bpc loops`; `bpc hir` and `bpc bir` dump the intermediate representations,
+and `bpc strict` runs the strict checker.
 
 #### `bpc run <input.b+>`
 

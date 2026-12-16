@@ -37,8 +37,14 @@ pub enum Command {
         output: Option<String>,
     },
     Check(String),
+    Strict(String),
     Doctor,
     Ir(String),
+    Hir(String),
+    Bir(String),
+    Cfg(String),
+    Dom(String),
+    Loops(String),
     Help,
     Version,
 }
@@ -54,7 +60,13 @@ where
     match first.as_str() {
         "run" => run_command(&mut iter),
         "check" => path_command(&mut iter, Command::Check),
+        "strict" => path_command(&mut iter, Command::Strict),
         "ir" => path_command(&mut iter, Command::Ir),
+        "hir" => path_command(&mut iter, Command::Hir),
+        "bir" => path_command(&mut iter, Command::Bir),
+        "cfg" => path_command(&mut iter, Command::Cfg),
+        "dom" => path_command(&mut iter, Command::Dom),
+        "loops" => path_command(&mut iter, Command::Loops),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -133,5 +145,29 @@ mod tests {
             Ok(Command::Ir("examples/hello.b+".to_owned()))
         );
         assert!(parse(vec!["doctor".to_owned(), "extra".to_owned()]).is_err());
+        assert_eq!(
+            parse(vec!["strict".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Strict("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["cfg".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Cfg("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["dom".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Dom("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["loops".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Loops("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["hir".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Hir("a.b+".to_owned()))
+        );
+        assert_eq!(
+            parse(vec!["bir".to_owned(), "a.b+".to_owned()]),
+            Ok(Command::Bir("a.b+".to_owned()))
+        );
     }
 }

@@ -5,6 +5,7 @@ mod commands;
 mod doctor;
 mod dump;
 mod error;
+mod graph;
 mod native;
 mod pipeline;
 mod render;
