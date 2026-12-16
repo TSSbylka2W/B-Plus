@@ -1,7 +1,7 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
 use crate::text;
-use crate::x64::{AluOp, Cond, Reg, Shift};
+use crate::x64::{AluOp, Cond, FloatOp, Reg, Shift, Xmm};
 use bpc_mir::{MirConst, MirVReg};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::{IntKind, Ty};
@@ -34,7 +34,10 @@ impl Emitter<'_> {
         self.store(dest)
     }
 
-    pub(super) fn emit_binary(&mut self, op: BinaryOp) {
+    pub(super) fn emit_binary(&mut self, op: BinaryOp, ty: &Ty) -> Result<(), BackendError> {
+        if is_float(ty) {
+            return self.emit_float_binary(op);
+        }
         match op {
             BinaryOp::Add => self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx),
             BinaryOp::Subtract => self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rcx),
@@ -62,6 +65,64 @@ impl Emitter<'_> {
             BinaryOp::LogicalAnd => self.emit_logical(AluOp::And),
             BinaryOp::LogicalOr => self.emit_logical(AluOp::Or),
         }
+        Ok(())
+    }
+
+    fn emit_float_binary(&mut self, op: BinaryOp) -> Result<(), BackendError> {
+        let arithmetic = match op {
+            BinaryOp::Add => FloatOp::Add,
+            BinaryOp::Subtract => FloatOp::Subtract,
+            BinaryOp::Multiply => FloatOp::Multiply,
+            BinaryOp::Divide => FloatOp::Divide,
+            BinaryOp::Remainder => {
+                return Err(BackendError::new(
+                    "float remainder is not supported by the native backend",
+                ));
+            }
+            _ => {
+                self.asm.movq_xmm(Xmm::X0, Reg::Rax);
+                self.asm.movq_xmm(Xmm::X1, Reg::Rcx);
+                self.emit_float_compare(op);
+                return Ok(());
+            }
+        };
+        self.asm.movq_xmm(Xmm::X0, Reg::Rax);
+        self.asm.movq_xmm(Xmm::X1, Reg::Rcx);
+        self.asm.alu_xmm(arithmetic, Xmm::X0, Xmm::X1);
+        self.asm.movq_gp(Reg::Rax, Xmm::X0);
+        Ok(())
+    }
+
+    fn emit_float_compare(&mut self, op: BinaryOp) {
+        let (flipped, cond) = match op {
+            BinaryOp::Equal => (false, Cond::Equal),
+            BinaryOp::NotEqual => (false, Cond::NotEqual),
+            BinaryOp::Less => (false, Cond::Below),
+            BinaryOp::LessEqual => (false, Cond::BelowEqual),
+            BinaryOp::Greater => (true, Cond::Below),
+            _ => (true, Cond::BelowEqual),
+        };
+        if flipped {
+            self.asm.alu_xmm(FloatOp::Compare, Xmm::X1, Xmm::X0);
+        } else {
+            self.asm.alu_xmm(FloatOp::Compare, Xmm::X0, Xmm::X1);
+        }
+        self.asm.setcc(cond, Reg::Rax);
+        self.asm.movzx8(Reg::Rax, Reg::Rax);
+        self.asm.setcc(
+            if op == BinaryOp::NotEqual {
+                Cond::Parity
+            } else {
+                Cond::NotParity
+            },
+            Reg::Rcx,
+        );
+        self.asm.movzx8(Reg::Rcx, Reg::Rcx);
+        if op == BinaryOp::NotEqual {
+            self.asm.alu_reg(AluOp::Or, Reg::Rax, Reg::Rcx);
+        } else {
+            self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx);
+        }
     }
 
     fn emit_compare(&mut self, cond: Cond) {
@@ -79,7 +140,12 @@ impl Emitter<'_> {
         self.asm.alu_reg(op, Reg::Rax, Reg::Rcx);
     }
 
-    pub(super) fn emit_unary(&mut self, op: UnaryOp) {
+    pub(super) fn emit_unary(&mut self, op: UnaryOp, ty: &Ty) {
+        if is_float(ty) && matches!(op, UnaryOp::Negate) {
+            self.asm.mov_imm64(Reg::Rcx, 0x8000_0000_0000_0000);
+            self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::Rcx);
+            return;
+        }
         match op {
             UnaryOp::Negate => self.asm.neg(Reg::Rax),
             UnaryOp::Not => {
@@ -92,13 +158,40 @@ impl Emitter<'_> {
         }
     }
 
-    pub(super) fn emit_cast(&mut self, target: &Ty) {
+    pub(super) fn emit_cast(&mut self, source: &Ty, target: &Ty) {
+        if is_float(source) && is_float(target) {
+            return;
+        }
+        if is_float(source) {
+            if matches!(target, Ty::Bool) {
+                self.asm.movq_xmm(Xmm::X0, Reg::Rax);
+                self.asm.mov_imm64(Reg::Rcx, 0);
+                self.asm.movq_xmm(Xmm::X1, Reg::Rcx);
+                self.asm.alu_xmm(FloatOp::Compare, Xmm::X0, Xmm::X1);
+                self.asm.setcc(Cond::NotEqual, Reg::Rax);
+                self.asm.movzx8(Reg::Rax, Reg::Rax);
+                return;
+            }
+            self.asm.movq_xmm(Xmm::X0, Reg::Rax);
+            self.asm.cvttsd2si(Reg::Rax, Xmm::X0);
+            self.truncate_int(target);
+            return;
+        }
+        if is_float(target) {
+            self.asm.cvtsi2sd(Xmm::X0, Reg::Rax);
+            self.asm.movq_gp(Reg::Rax, Xmm::X0);
+            return;
+        }
         if matches!(target, Ty::Bool) {
             self.asm.test(Reg::Rax, Reg::Rax);
             self.asm.setcc(Cond::NotEqual, Reg::Rax);
             self.asm.movzx8(Reg::Rax, Reg::Rax);
             return;
         }
+        self.truncate_int(target);
+    }
+
+    fn truncate_int(&mut self, target: &Ty) {
         let Some(bits) = int_bits(target) else {
             return;
         };
@@ -116,6 +209,10 @@ impl Emitter<'_> {
             self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx);
         }
     }
+}
+
+pub fn is_float(ty: &Ty) -> bool {
+    matches!(ty, Ty::F32 | Ty::F64)
 }
 
 fn int_bits(ty: &Ty) -> Option<u32> {

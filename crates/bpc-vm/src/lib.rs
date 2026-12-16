@@ -2,6 +2,8 @@
 
 mod error;
 mod exec;
+mod float;
+mod frame;
 mod memory;
 mod text;
 mod value;

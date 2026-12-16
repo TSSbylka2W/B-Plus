@@ -71,6 +71,16 @@ impl Checker<'_> {
                 if !left_ty.is_numeric() && !matches!(left_ty, Ty::Any) {
                     self.binary_error(op, &left_ty, &right_ty, span);
                 }
+                if op == BinaryOp::Remainder && left_ty.is_float() {
+                    let name = self.ty_name(&left_ty);
+                    self.error(
+                        "E0302",
+                        format!("operator `%` requires integer operands, found `{name}`"),
+                        span,
+                        "cast the floating-point values to an integer first",
+                    );
+                    return Ty::Any;
+                }
                 left_ty
             }
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {

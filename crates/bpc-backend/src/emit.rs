@@ -2,7 +2,8 @@ use crate::abi::Abi;
 use crate::error::BackendError;
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
-use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirTerminator};
+use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirTerminator, MirVReg};
+use bpc_typecheck::Ty;
 
 pub struct Emitter<'a> {
     pub(super) asm: &'a mut Assembler,
@@ -68,6 +69,13 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    fn vreg_ty(&self, reg: MirVReg) -> Ty {
+        self.function
+            .vregs
+            .get(reg.index())
+            .map_or(Ty::Any, |info| info.ty.clone())
+    }
+
     fn prologue(&mut self) -> Result<(), BackendError> {
         self.asm.push(Reg::Rbp);
         self.asm.mov_reg(Reg::Rbp, Reg::Rsp);
@@ -101,14 +109,16 @@ impl<'a> Emitter<'a> {
                 left,
                 right,
             } => {
+                let ty = self.vreg_ty(*left);
                 self.load(*left)?;
                 self.load_into(*right, Reg::Rcx)?;
-                self.emit_binary(*op);
+                self.emit_binary(*op, &ty)?;
                 self.store(*dest)
             }
             MirInstr::Unary { dest, op, operand } => {
+                let ty = self.vreg_ty(*operand);
                 self.load(*operand)?;
-                self.emit_unary(*op);
+                self.emit_unary(*op, &ty);
                 self.store(*dest)
             }
             MirInstr::Cast {
@@ -116,8 +126,9 @@ impl<'a> Emitter<'a> {
                 operand,
                 target,
             } => {
+                let source = self.vreg_ty(*operand);
                 self.load(*operand)?;
-                self.emit_cast(target);
+                self.emit_cast(&source, target);
                 self.store(*dest)
             }
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),

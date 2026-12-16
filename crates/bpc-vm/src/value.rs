@@ -1,5 +1,6 @@
 use crate::error::VmError;
 use crate::exec::Vm;
+use crate::float::{int_to_float, truncate_float};
 use bpc_hir::{BuiltinFunction, FunctionId, GlobalId};
 use bpc_mir::{MirConst, MirFunction, MirVReg};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
@@ -177,26 +178,46 @@ pub fn unary(op: UnaryOp, value: u64) -> u64 {
 }
 
 pub fn cast(value: u64, source: &Ty, target: &Ty) -> u64 {
-    let source_bits = int_bits(source);
-    let target_bits = int_bits(target);
-    let signed = matches!(
-        source,
-        Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
-    );
-    let narrowed = match (source_bits, target_bits) {
-        (Some(source_bits), Some(target_bits)) if target_bits < source_bits => {
-            let mask = (1_u64 << target_bits).wrapping_sub(1);
-            value & mask
-        }
-        _ => value,
-    };
-    if signed && target_bits.is_some_and(|bits| bits < 64) {
-        let bits = target_bits.unwrap_or(64);
-        let shift = 64 - bits;
-        (((narrowed << shift).cast_signed()) >> shift).cast_unsigned()
-    } else {
-        narrowed
+    if source.is_float() && target.is_float() {
+        return value;
     }
+    if source.is_float() {
+        let float = f64::from_bits(value);
+        if matches!(target, Ty::Bool) {
+            return u64::from(!float.is_nan() && float != 0.0);
+        }
+        return narrow(truncate_float(float), target);
+    }
+    if target.is_float() {
+        return int_to_float(value, is_signed(source)).to_bits();
+    }
+    if matches!(target, Ty::Bool) {
+        return u64::from(value != 0);
+    }
+    narrow(value, target)
+}
+
+fn narrow(value: u64, target: &Ty) -> u64 {
+    let Some(bits) = int_bits(target) else {
+        return value;
+    };
+    if bits >= 64 {
+        return value;
+    }
+    let masked = value & (1_u64 << bits).wrapping_sub(1);
+    if is_signed(target) {
+        let shift = 64 - bits;
+        ((masked << shift).cast_signed() >> shift).cast_unsigned()
+    } else {
+        masked
+    }
+}
+
+fn is_signed(ty: &Ty) -> bool {
+    matches!(
+        ty,
+        Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
+    )
 }
 
 fn int_bits(ty: &Ty) -> Option<u32> {

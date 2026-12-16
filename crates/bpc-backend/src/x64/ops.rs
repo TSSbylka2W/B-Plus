@@ -7,8 +7,11 @@ pub enum Cond {
     Greater,
     GreaterEqual,
     Below,
+    BelowEqual,
     Above,
     NotSign,
+    Parity,
+    NotParity,
 }
 
 impl Cond {
@@ -21,8 +24,11 @@ impl Cond {
             Self::LessEqual => 14,
             Self::Greater => 15,
             Self::Below => 2,
+            Self::BelowEqual => 6,
             Self::Above => 7,
             Self::NotSign => 9,
+            Self::Parity => 10,
+            Self::NotParity => 11,
         }
     }
 }
@@ -59,6 +65,15 @@ impl AluOp {
             Self::Compare => 7,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloatOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Compare,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
