@@ -10,7 +10,13 @@ Usage:
   bpc run <file> [--target windows|linux] [-o <output>]
                       build a B+ program and run it when the target matches
   bpc check <file>    parse, check and lower a B+ program
+  bpc strict <file>   run the strict checker on a B+ program
   bpc ir <file>       print the lowered MIR for a B+ program
+  bpc hir <file>      print the lowered HIR for a B+ program
+  bpc bir <file>      print the lowered BIR for a B+ program
+  bpc cfg <file>      print the MIR control-flow graph
+  bpc dom <file>      print the MIR dominator sets and tree
+  bpc loops <file>    print natural loops of the MIR
   bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
@@ -29,6 +35,14 @@ where
             let _program = pipeline::lower_file(&path)?;
             write_stdout(b"ok\n").map(|()| 0)
         }
+        Command::Strict(path) => {
+            pipeline::with_source(&path, |source, file| {
+                let (program, resolution, checked) = pipeline::frontend(source, file)?;
+                bpc_strict::check_strict(&program, &resolution, &checked, file)
+                    .map_err(|error| error.into_diagnostics())
+            })?;
+            write_stdout(b"ok\n").map(|()| 0)
+        }
         Command::Doctor => {
             let text = crate::doctor::run()?;
             write_stdout(text.as_bytes()).map(|()| 0)
@@ -37,6 +51,28 @@ where
             let program = pipeline::lower_file(&path)?;
             let text = crate::dump::program(&program);
             write_stdout(text.as_bytes()).map(|()| 0)
+        }
+        Command::Hir(path) => {
+            let program = pipeline::with_source(&path, pipeline::lower_hir_source)?;
+            let text = crate::dump::hir(&program);
+            write_stdout(text.as_bytes()).map(|()| 0)
+        }
+        Command::Bir(path) => {
+            let program = pipeline::with_source(&path, pipeline::lower_bir_source)?;
+            let text = crate::dump::bir(&program);
+            write_stdout(text.as_bytes()).map(|()| 0)
+        }
+        Command::Cfg(path) => {
+            let program = pipeline::lower_file(&path)?;
+            write_stdout(crate::graph::cfg(&program).as_bytes()).map(|()| 0)
+        }
+        Command::Dom(path) => {
+            let program = pipeline::lower_file(&path)?;
+            write_stdout(crate::graph::dom(&program).as_bytes()).map(|()| 0)
+        }
+        Command::Loops(path) => {
+            let program = pipeline::lower_file(&path)?;
+            write_stdout(crate::graph::loops(&program).as_bytes()).map(|()| 0)
         }
         Command::Run {
             path,

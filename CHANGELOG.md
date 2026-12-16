@@ -31,8 +31,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   print `panic: index out of bounds` to stderr and exit with code `134`
   (E2E case `bounds_fail`, 20 cases per target).
 - CLI diagnostics commands: `bpc ir <file>` prints the lowered MIR with
-  functions, vregs, slots, blocks and instructions; `bpc doctor` runs a
-  frontend self-test and emits both PE and ELF images in memory.
+  functions, vregs, slots, blocks and instructions; `bpc hir`/`bpc bir`
+  dump the HIR and BIR; `bpc cfg`, `bpc dom` and `bpc loops` print the
+  MIR control-flow graph, dominator sets/tree and natural loops;
+  `bpc strict` runs the strict checker; `bpc doctor` runs a frontend
+  self-test and emits both PE and ELF images in memory.
 - Slices `[]T` and the `len` builtin: `[N]T` coerces implicitly to `[]T`,
   slices are `(pointer, length)` aggregates with reads, writes, dynamic
   bounds checks, passing and returning through functions; `len` folds to
