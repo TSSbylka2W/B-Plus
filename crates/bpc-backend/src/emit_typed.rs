@@ -1,6 +1,6 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
-use crate::x64::{AluOp, Cond, Mem, Reg};
+use crate::x64::{AluOp, Cond, Mem, Reg, Xmm};
 use bpc_mir::MirVReg;
 use bpc_typecheck::{IntKind, Ty};
 
@@ -57,7 +57,13 @@ impl Emitter<'_> {
                 self.asm.rol16_8(dest);
             }
             Ty::Int(IntKind::I32) => self.asm.movsxd_mem(dest, mem),
-            Ty::Int(IntKind::U32) | Ty::F32 => self.asm.mov32_mem(dest, mem),
+            Ty::Int(IntKind::U32) => self.asm.mov32_mem(dest, mem),
+            Ty::F32 => {
+                self.asm.mov32_mem(dest, mem);
+                self.asm.movq_xmm(Xmm::X0, dest);
+                self.asm.cvtss2sd(Xmm::X0, Xmm::X0);
+                self.asm.movq_gp(dest, Xmm::X0);
+            }
             Ty::Int(IntKind::BeU32) => {
                 self.asm.mov32_mem(dest, mem);
                 self.asm.bswap32(dest);
@@ -80,7 +86,13 @@ impl Emitter<'_> {
                 self.asm.rol16_8(source);
                 self.asm.mov_mem_reg16(mem, source);
             }
-            Ty::Int(IntKind::I32 | IntKind::U32) | Ty::F32 => {
+            Ty::Int(IntKind::I32 | IntKind::U32) => {
+                self.asm.mov_mem_reg32(mem, source);
+            }
+            Ty::F32 => {
+                self.asm.movq_xmm(Xmm::X0, source);
+                self.asm.cvtsd2ss(Xmm::X0, Xmm::X0);
+                self.asm.movq_gp(source, Xmm::X0);
                 self.asm.mov_mem_reg32(mem, source);
             }
             Ty::Int(IntKind::BeU32) => {

@@ -1,0 +1,50 @@
+struct Inner {
+    a: i32
+    b: u16
+}
+
+struct Outer {
+    tag: u8
+    inner: Inner
+    data: [4]i32
+    flag: bool
+    ratio: f32
+    scale: f64
+}
+
+var g: Inner = Inner { a: 11, b: 2 }
+
+fn bump(p: &mut Outer) {
+    p.tag = 5
+    p.inner.a = 13
+    p.data[1] = 7
+    p.ratio = 2.25
+}
+
+fn make(v: i32) -> Inner {
+    return Inner { a: v, b: 5 }
+}
+
+fn main() {
+    var o = Outer { tag: 1, inner: make(7), data: [1, 2, 3, 4], flag: true, ratio: 1.5, scale: 2.5 }
+    print_i64(o.tag as i64)
+    print_i64(o.inner.a as i64)
+    print_i64(o.data[3] as i64)
+    print_i64(o.ratio as i64)
+    print_i64(o.scale as i64)
+    bump(&mut o)
+    print_i64(o.tag as i64)
+    print_i64(o.inner.a as i64)
+    print_i64(o.data[1] as i64)
+    print_i64(o.ratio as i64)
+    var arr: [3]Inner = [Inner { a: 1, b: 2 }, Inner { a: 3, b: 4 }, Inner { a: 5, b: 6 }]
+    print_i64((arr[2].a as i64) + (arr[1].b as i64))
+    var r: &mut [3]Inner = &mut arr
+    r[0].a = 9
+    print_i64(arr[0].a as i64)
+    var node: Inner = Inner { a: 21, b: 1 }
+    var ptr: &mut Inner = &mut node
+    ptr.a = 22
+    print_i64(ptr.a as i64)
+    print_i64(g.a as i64)
+}

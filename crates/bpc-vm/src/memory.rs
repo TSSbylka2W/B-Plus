@@ -80,6 +80,10 @@ impl Memory {
                 let shift = (8 - size) * 8;
                 value = ((value << shift).cast_signed() >> shift).cast_unsigned();
             }
+            if matches!(ty, Ty::F32) {
+                let bits = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(0);
+                value = f64::from(f32::from_bits(bits)).to_bits();
+            }
         }
         Ok(value)
     }
@@ -99,6 +103,11 @@ impl Memory {
         if end > self.bytes.len() {
             self.bytes.resize(end, 0);
         }
+        let value = if matches!(ty, Ty::F32) {
+            u64::from(crate::f32_bits::from_f64_bits(value))
+        } else {
+            value
+        };
         if force_be {
             let bytes = value.to_be_bytes();
             self.bytes[base..end].copy_from_slice(&bytes[8 - size..]);

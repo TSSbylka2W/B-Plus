@@ -1,8 +1,10 @@
 use super::Checker;
+use crate::const_eval::eval_int;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, FieldInit};
 use bpc_resolver::DefKind;
+use std::collections::BTreeSet;
 
 impl Checker<'_> {
     pub(crate) fn infer_member(&mut self, object: &Expr, name: &str, span: ByteSpan) -> Ty {
@@ -17,7 +19,7 @@ impl Checker<'_> {
             self.types.insert(object.span, enum_ty.clone());
             return enum_ty;
         }
-        let object_ty = self.check_expr(object, None);
+        let object_ty = peel_refs(self.check_expr(object, None));
         if let Ty::Named(def_id) = &object_ty {
             let field = self
                 .struct_fields
@@ -50,10 +52,10 @@ impl Checker<'_> {
     }
 
     pub(crate) fn infer_index(&mut self, object: &Expr, index: &Expr, span: ByteSpan) -> Ty {
-        let object_ty = self.check_expr(object, None);
+        let object_ty = peel_refs(self.check_expr(object, None));
         let index_ty = self.check_expr(index, None);
         match object_ty {
-            Ty::Array { element, .. } => {
+            Ty::Array { length, element } => {
                 if !index_ty.is_integer() && !matches!(index_ty, Ty::Any) {
                     let name = self.ty_name(&index_ty);
                     self.error(
@@ -63,6 +65,7 @@ impl Checker<'_> {
                         "use an integer expression as the index",
                     );
                 }
+                self.check_const_index(index, length);
                 *element
             }
             Ty::Any => Ty::Any,
@@ -118,13 +121,56 @@ impl Checker<'_> {
             return Ty::Any;
         };
         let layout = self.struct_fields.get(&def_id).cloned().unwrap_or_default();
+        let mut seen = BTreeSet::new();
         for field in fields {
+            if !seen.insert(field.name.as_str()) {
+                self.error(
+                    "E0330",
+                    format!("field `{}` is specified more than once", field.name),
+                    field.value.span,
+                    "remove the duplicate field initializer",
+                );
+            }
             if let Some(field_ty) = layout.get(&field.name) {
                 self.check_expr(&field.value, Some(field_ty));
             } else {
+                self.error(
+                    "E0310",
+                    format!("struct `{name}` has no field `{}`", field.name),
+                    field.value.span,
+                    "use a field declared in the struct",
+                );
                 self.check_expr(&field.value, None);
             }
         }
         Ty::Named(def_id)
+    }
+
+    fn check_const_index(&mut self, index: &Expr, length: Option<u64>) {
+        let Some(bound) = length else {
+            return;
+        };
+        let Some(value) = eval_int(index) else {
+            return;
+        };
+        let limit = i128::from(bound);
+        if value < 0 || value >= limit {
+            self.error(
+                "E0328",
+                format!("array index {value} is out of bounds for length {bound}"),
+                index.span,
+                "use an index in 0..length",
+            );
+        }
+    }
+}
+
+fn peel_refs(mut ty: Ty) -> Ty {
+    loop {
+        let next = match ty {
+            Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
+            other => return other,
+        };
+        ty = next;
     }
 }
