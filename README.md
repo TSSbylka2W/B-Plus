@@ -227,9 +227,20 @@ bpc dll module.b+
 |-----|----------|
 | 1 | Читает файл `.b+` целиком в память |
 | 2 | Разбирает `pipeline Name { resource ... pass ... }` |
-| 3 | Понижает описание в BIR (`bir/lowering/lower.zig`) |
-| 4 | Проверяет BIR верификатором |
-| 5 | Генерирует HLSL (`bir_hlsl.zig`) и пишет файл |
+| 3 | Понижает pipeline в HIR (Parser → Resolver → Typecheck → HIR) |
+| 4 | Проверяет типы ресурсов, ссылки `read`/`write` и аргументы `dispatch` |
+| 5 | Генерирует HLSL и пишет в файл или stdout |
+
+Поддерживаются ресурсы `type = input`, `transient`, `output`, `texture`,
+`texture2d`, `rwtexture`, `rwtexture2d`, `structured`, `rwstructured` с
+типами `Texture2D<float4>`, `RWTexture2D<float4>`, `StructuredBuffer<float4>`,
+`RWStructuredBuffer<float4>` и раздельными регистрами `tN`/`uN`. Каждый pass
+получает необязательный `#include` из `shader`, `[numthreads(x, y, z)]` из
+`dispatch` (по умолчанию `1, 1, 1`) и функцию
+`void <pass>(uint3 tid : SV_DispatchThreadID)` с чтениями через `.Load` и
+записями в `RW*`-ресурсы. Запись в read-only ресурс, неизвестный тип или
+ресурс и неверные аргументы `dispatch` — ошибка. Без `-o` результат
+печатается в stdout.
 
 **Пример:**
 ```bash
@@ -822,9 +833,19 @@ Generates an HLSL skeleton from a `.b+` pipeline description.
 |------|-------------|
 | 1 | Reads the entire `.b+` file |
 | 2 | Parses `pipeline Name { resource ... pass ... }` |
-| 3 | Lowers the pipeline description to BIR (`bir/lowering/lower.zig`) |
-| 4 | Verifies BIR |
-| 5 | Generates HLSL (`bir_hlsl.zig`) and writes the file |
+| 3 | Lowers the pipeline to HIR (Parser → Resolver → Typecheck → HIR) |
+| 4 | Validates resource types, `read`/`write` references and `dispatch` arguments |
+| 5 | Generates HLSL and writes the file or stdout |
+
+Resource types `input`, `transient`, `output`, `texture`, `texture2d`,
+`rwtexture`, `rwtexture2d`, `structured` and `rwstructured` map to
+`Texture2D<float4>`, `RWTexture2D<float4>`, `StructuredBuffer<float4>` and
+`RWStructuredBuffer<float4>` with separate `tN`/`uN` registers. Each pass gets
+an optional `#include` from `shader`, `[numthreads(x, y, z)]` from `dispatch`
+(default `1, 1, 1`) and `void <pass>(uint3 tid : SV_DispatchThreadID)` with
+`.Load` reads and `RW*` stores. Writing to a read-only resource, unknown types
+or resources and invalid `dispatch` arguments are errors. Without `-o` the
+result goes to stdout.
 
 **Example:**
 ```bash

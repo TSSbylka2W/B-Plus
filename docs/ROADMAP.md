@@ -92,4 +92,8 @@
 - [x] `bpc dll <file> [-o <output.dll>] [-exports a,b]`: PE32+ DLL с
   `DllMain`, импортами и отсортированной таблицей экспорта (`export fn` и
   `-exports`);
+- [x] `bpc hlsl <file> [-o <output.hlsl>]`: генерация HLSL из pipeline
+  (`Texture2D`/`RWTexture2D`/`StructuredBuffer`/`RWStructuredBuffer`,
+  регистры `tN`/`uN`, `#include`, `[numthreads]`, `SV_DispatchThreadID`,
+  проверка ресурсов и аргументов `dispatch`);
 - [ ] расширенная диагностика (подсказки, исправления).

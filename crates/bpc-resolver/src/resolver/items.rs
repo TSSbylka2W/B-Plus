@@ -10,7 +10,17 @@ use bpc_parser::ast::{
 use std::collections::BTreeMap;
 
 const PIPELINE_FUNCTIONS: &[&str] = &["dispatch"];
-const PIPELINE_VALUES: &[&str] = &["input", "transient", "output"];
+const PIPELINE_VALUES: &[&str] = &[
+    "input",
+    "transient",
+    "output",
+    "texture",
+    "texture2d",
+    "rwtexture",
+    "rwtexture2d",
+    "structured",
+    "rwstructured",
+];
 
 impl Resolver<'_> {
     pub(super) fn predeclare_events(&mut self) {
@@ -232,7 +242,13 @@ impl Resolver<'_> {
 
     fn resolve_pipeline_statements(&mut self, statements: &[Stmt]) {
         for statement in statements {
-            if let Some(value) = pipeline_property_value(statement) {
+            if let Some((target, value)) = pipeline_property_value(statement) {
+                if target == "type"
+                    && let ExprKind::Identifier(name) = &value.kind
+                    && self.lookup_in_scope(self.current_scope, name).is_none()
+                {
+                    continue;
+                }
                 self.resolve_expr(value);
             } else {
                 self.resolve_stmt(statement);
@@ -247,15 +263,18 @@ impl Resolver<'_> {
     }
 }
 
-fn pipeline_property_value(statement: &Stmt) -> Option<&Expr> {
+fn pipeline_property_value(statement: &Stmt) -> Option<(&str, &Expr)> {
     let StmtKind::Expr(expr) = &statement.kind else {
         return None;
     };
     let ExprKind::Assign { target, op, value } = &expr.kind else {
         return None;
     };
-    if *op != AssignOp::Assign || !matches!(&target.kind, ExprKind::Identifier(_)) {
+    if *op != AssignOp::Assign {
         return None;
     }
-    Some(value)
+    let ExprKind::Identifier(name) = &target.kind else {
+        return None;
+    };
+    Some((name.as_str(), value))
 }

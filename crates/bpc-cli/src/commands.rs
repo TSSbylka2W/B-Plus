@@ -22,6 +22,8 @@ Usage:
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
   bpc dll <file> [-o <output.dll>] [-exports a,b]
                       compile to a Windows DLL with an export table
+  bpc hlsl <file> [-o <output.hlsl>]
+                      generate HLSL from a B+ pipeline
   bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
@@ -103,6 +105,7 @@ where
             output,
             exports,
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
+        Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
         Command::Run {
             path,
             target,
@@ -135,6 +138,18 @@ fn build_dll(path: &str, output: Option<&str>, exports: Vec<String>) -> Result<(
     let bytes = bpc_backend::compile_dll(&program, &names, &module)
         .map_err(|error| CliError::Runtime(format!("backend error: {error}")))?;
     native::write_image(&bytes, &output)
+}
+
+fn build_hlsl(path: &str, output: Option<&str>) -> Result<(), CliError> {
+    let program = pipeline::with_source(path, pipeline::lower_hir_source)?;
+    let text = crate::hlsl::generate(&program)?;
+    output.map_or_else(
+        || write_stdout(text.as_bytes()),
+        |output| {
+            std::fs::write(output, text.as_bytes())
+                .map_err(|error| CliError::io(format!("cannot write `{output}`: {error}")))
+        },
+    )
 }
 
 fn default_dll_path(path: &str) -> String {
