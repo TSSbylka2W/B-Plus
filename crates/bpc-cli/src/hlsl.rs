@@ -1,15 +1,16 @@
 use crate::error::CliError;
+use crate::hlsl_util::{int_value, opaque_name, property, string_value};
 use bpc_hir::{
-    HirExpr, HirExprKind, HirLiteral, HirPipeline, HirPipelinePass, HirProgram, HirStmt,
-    HirStmtKind,
+    HirExpr, HirExprKind, HirPipeline, HirPipelinePass, HirProgram, HirStmt, HirStmtKind,
 };
 use std::fmt::Write as _;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct ResourceSpec {
-    hlsl_type: &'static str,
+    hlsl_type: String,
     register: char,
     structured: bool,
+    value_type: String,
 }
 
 struct Resource {
@@ -24,6 +25,8 @@ pub fn generate(program: &HirProgram) -> Result<String, CliError> {
         ));
     }
     let mut out = String::from("#include \"/Engine/Public/Platform.ush\"\n\n");
+    let definitions = crate::hlsl_gpu::struct_definitions(program)?;
+    out.push_str(&definitions);
     for (index, pipeline) in program.pipelines.iter().enumerate() {
         if index > 0 {
             out.push('\n');
@@ -50,7 +53,8 @@ fn collect_resources(out: &mut String, pipeline: &HirPipeline) -> Result<Vec<Res
     let mut next_u = 0_u32;
     for resource in &pipeline.resources {
         let type_name = resource_type(&resource.statements, &resource.name, pipeline)?;
-        let spec = resource_spec(type_name)?;
+        let element = crate::hlsl_gpu::resource_element(&resource.statements)?;
+        let spec = resource_spec(type_name, element.as_deref())?;
         let index = if spec.register == 't' {
             let assigned = next_t;
             next_t = next_t.saturating_add(1);
@@ -92,28 +96,32 @@ fn resource_type<'a>(
     })
 }
 
-fn resource_spec(name: &str) -> Result<ResourceSpec, CliError> {
+fn resource_spec(name: &str, element: Option<&str>) -> Result<ResourceSpec, CliError> {
+    let texture = |hlsl_type: &str, register: char| {
+        Ok(ResourceSpec {
+            hlsl_type: hlsl_type.to_owned(),
+            register,
+            structured: false,
+            value_type: "float4".to_owned(),
+        })
+    };
     match name {
-        "input" | "texture" | "texture2d" => Ok(ResourceSpec {
-            hlsl_type: "Texture2D<float4>",
-            register: 't',
-            structured: false,
-        }),
-        "transient" | "output" | "rwtexture" | "rwtexture2d" => Ok(ResourceSpec {
-            hlsl_type: "RWTexture2D<float4>",
-            register: 'u',
-            structured: false,
-        }),
-        "structured" => Ok(ResourceSpec {
-            hlsl_type: "StructuredBuffer<float4>",
-            register: 't',
-            structured: true,
-        }),
-        "rwstructured" => Ok(ResourceSpec {
-            hlsl_type: "RWStructuredBuffer<float4>",
-            register: 'u',
-            structured: true,
-        }),
+        "input" | "texture" | "texture2d" => texture("Texture2D<float4>", 't'),
+        "transient" | "output" | "rwtexture" | "rwtexture2d" => texture("RWTexture2D<float4>", 'u'),
+        "structured" | "rwstructured" => {
+            let value_type = element.unwrap_or("float4").to_owned();
+            let (prefix, register) = if name == "structured" {
+                ("StructuredBuffer", 't')
+            } else {
+                ("RWStructuredBuffer", 'u')
+            };
+            Ok(ResourceSpec {
+                hlsl_type: format!("{prefix}<{value_type}>"),
+                register,
+                structured: true,
+                value_type,
+            })
+        }
         other => Err(CliError::Runtime(format!(
             "bpc hlsl: unknown resource type `{other}`"
         ))),
@@ -167,19 +175,27 @@ fn render_pass(
             } else {
                 format!("{}.Load(coord)", resource.name)
             };
-            let _ = writeln!(out, "    float4 value{index} = {load};");
+            let _ = writeln!(
+                out,
+                "    {} value{index} = {load};",
+                resource.spec.value_type
+            );
         }
     }
-    let value = if reads.is_empty() {
-        "float4(0, 0, 0, 0)"
-    } else {
-        "value0"
-    };
     for resource in &writes {
         let slot = if resource.spec.structured {
             "tid.x"
         } else {
             "tid.xy"
+        };
+        let value = if reads.is_empty() {
+            if resource.spec.value_type == "float4" {
+                "float4(0, 0, 0, 0)".to_owned()
+            } else {
+                format!("({})0", resource.spec.value_type)
+            }
+        } else {
+            "value0".to_owned()
         };
         let _ = writeln!(out, "    {}[{slot}] = {value};", resource.name);
     }
@@ -256,44 +272,4 @@ fn dispatch_arg(expr: &HirExpr, pass: &str) -> Result<u128, CliError> {
             "bpc hlsl: dispatch in pass `{pass}` expects integer arguments"
         ))
     })
-}
-
-fn property<'a>(statements: &'a [HirStmt], target: &str) -> Option<&'a HirExpr> {
-    statements
-        .iter()
-        .find_map(|statement| match &statement.kind {
-            HirStmtKind::PropertyAssign {
-                target: name,
-                value,
-            } if name == target => Some(value),
-            _ => None,
-        })
-}
-
-fn opaque_name(expr: &HirExpr) -> Option<&str> {
-    if let HirExprKind::Opaque { name, .. } = &expr.kind {
-        Some(name.as_str())
-    } else {
-        None
-    }
-}
-
-fn string_value(expr: &HirExpr) -> Option<String> {
-    if let HirExprKind::Literal(HirLiteral::String(text)) = &expr.kind {
-        let inner = text
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
-            .unwrap_or(text);
-        Some(inner.to_owned())
-    } else {
-        None
-    }
-}
-
-fn int_value(expr: &HirExpr) -> Option<u128> {
-    if let HirExprKind::Literal(HirLiteral::Int { value, .. }) = &expr.kind {
-        Some(*value)
-    } else {
-        None
-    }
 }

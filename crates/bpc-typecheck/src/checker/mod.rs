@@ -1,6 +1,7 @@
 mod aggregate;
 mod expr;
 mod flow;
+mod gpu;
 mod items;
 mod ops;
 mod stmt;

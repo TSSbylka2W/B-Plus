@@ -1,5 +1,6 @@
 mod attrs;
 mod builder;
+pub mod gpu;
 
 use crate::ty::Ty;
 use bpc_diagnostics::{ByteSpan, Diagnostic};

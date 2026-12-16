@@ -41,4 +41,28 @@ pub const LAYOUT: &[Entry] = &[
         help: "use an explicit cast such as `x as be_u32` or `x as u32`",
         example: "fn f(x: be_u32) -> u32 { return x }",
     },
+    Entry {
+        id: "E0325",
+        title: "packed struct in GPU resource",
+        stage: "layout",
+        message: "packed struct cannot be used in a GPU resource",
+        help: "remove #[packed] and use #[repr(C)] with natural GPU alignment",
+        example: "#[packed] struct S { x: f32 } pipeline P { resource r { type = structured element = S } }",
+    },
+    Entry {
+        id: "E0326",
+        title: "big-endian field in GPU resource",
+        stage: "layout",
+        message: "big-endian type is not allowed in a GPU resource",
+        help: "use a little-endian integer type and convert explicitly in the compute pass",
+        example: "#[repr(C)] struct S { x: be_u32 }",
+    },
+    Entry {
+        id: "E0327",
+        title: "invalid GPU layout",
+        stage: "layout",
+        message: "GPU struct size, alignment or element declaration is invalid",
+        help: "use #[repr(C)] with natural alignment and pad structured elements to a multiple of 16 bytes",
+        example: "#[repr(C)] struct S { x: f32 }",
+    },
 ];

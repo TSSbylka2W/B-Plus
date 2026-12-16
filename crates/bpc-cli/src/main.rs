@@ -12,6 +12,8 @@ mod explain_middle;
 mod formatter;
 mod graph;
 mod hlsl;
+mod hlsl_gpu;
+mod hlsl_util;
 mod native;
 mod pipeline;
 mod render;

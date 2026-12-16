@@ -243,7 +243,7 @@ impl Resolver<'_> {
     fn resolve_pipeline_statements(&mut self, statements: &[Stmt]) {
         for statement in statements {
             if let Some((target, value)) = pipeline_property_value(statement) {
-                if target == "type"
+                if (target == "type" || target == "element")
                     && let ExprKind::Identifier(name) = &value.kind
                     && self.lookup_in_scope(self.current_scope, name).is_none()
                 {

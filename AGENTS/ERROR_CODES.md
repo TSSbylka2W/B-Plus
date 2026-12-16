@@ -376,6 +376,60 @@ fn f(x: be_u32) -> u32 {
 }
 ```
 
+### E0325 — packed struct in GPU resource
+
+- **Стадия:** `layout`
+- **Сообщение:** `packed struct \`{name}\` cannot be used in a GPU resource`
+- **Исправление:** убрать `#[packed]` и использовать `#[repr(C)]` с естественным GPU-выравниванием
+- **Пример:**
+
+```b+
+#[packed]
+struct S {
+    x: f32
+}
+pipeline P {
+    resource r {
+        type = structured
+        element = S
+    }
+}
+```
+
+### E0326 — big-endian field in GPU resource
+
+- **Стадия:** `layout`
+- **Сообщение:** `big-endian type \`{type}\` is not allowed in a GPU resource`
+- **Исправление:** использовать little-endian тип и явно конвертировать в compute pass
+- **Пример:**
+
+```b+
+#[repr(C)]
+struct S {
+    x: be_u32
+}
+```
+
+### E0327 — invalid GPU layout
+
+- **Стадия:** `layout`
+- **Сообщение:** размер/выравнивание GPU-структуры не совпадает с HLSL, элемент не кратен 16 байтам или неверно объявлен `element`
+- **Исправление:** использовать `#[repr(C)]` без `#[align]`, поля с естественным выравниванием и дополнить элемент до кратности 16 байтам
+- **Пример:**
+
+```b+
+#[repr(C)]
+struct S {
+    x: f32
+}
+pipeline P {
+    resource r {
+        type = structured
+        element = S
+    }
+}
+```
+
 ## Понижение
 
 ### E0401 — lowering failed
