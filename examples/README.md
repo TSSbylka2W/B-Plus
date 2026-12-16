@@ -14,6 +14,7 @@
 | `struct_literals.b+` | METAL | работает (E2E): литералы структур, порядок полей |
 | `references.b+` | METAL | работает (E2E): `&mut`, `*p`, ссылки на поля |
 | `floats.b+` | METAL | работает (E2E): `f64`/`f32`, SSE2-арифметика, касты |
+| `imports.b+` | METAL | работает (E2E): `import "imports/lib/math.b+"`, вызов функции из модуля |
 | `plan/lock.b+` | PLAN | работает (E2E): переходы, `exit` |
 | `plan/counter.b+` | PLAN | работает (E2E): `-> Self` |
 | `plan/guard.b+` | PLAN | работает (E2E): guard'ы `[expr]` |

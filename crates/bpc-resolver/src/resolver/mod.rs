@@ -126,7 +126,7 @@ impl<'a> Resolver<'a> {
                     None
                 }
             }
-            ItemKind::Fire(_) => None,
+            ItemKind::Fire(_) | ItemKind::Import(_) => None,
         }
     }
 

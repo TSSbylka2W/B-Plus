@@ -174,6 +174,7 @@ impl Parser {
                 || self.at(TokenKind::KwEntry)
                 || self.at(TokenKind::KwFire)
                 || self.at(TokenKind::KwPipeline)
+                || self.at(TokenKind::KwImport)
             {
                 return;
             }
