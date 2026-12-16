@@ -83,6 +83,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bpc-proto"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-sys",
+]
+
+[[package]]
 name = "bpc-resolver"
 version = "1.0.0-dev"
 dependencies = [
