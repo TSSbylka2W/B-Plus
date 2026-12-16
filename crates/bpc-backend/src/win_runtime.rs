@@ -11,7 +11,13 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, helper: usize, layout: &
     match kind {
         BuiltinFunction::Print => print(asm, helper, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, helper, layout),
+        BuiltinFunction::Len => len(asm),
     }
+}
+
+fn len(asm: &mut Assembler) {
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rcx, 8));
+    asm.ret();
 }
 
 pub fn emit_helper(asm: &mut Assembler, imports: &Imports, helper: usize) {

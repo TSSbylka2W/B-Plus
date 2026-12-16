@@ -55,13 +55,13 @@ impl Lowerer<'_> {
         }
     }
 
-    fn load_word(&mut self, address: MirVReg) -> MirVReg {
+    pub fn load_word(&mut self, address: MirVReg) -> MirVReg {
         let dest = self.alloc_vreg(Ty::Int(IntKind::U64));
         self.emit(MirInstr::Load { dest, address });
         dest
     }
 
-    fn store_word(&mut self, address: MirVReg, value: MirVReg) {
+    pub fn store_word(&mut self, address: MirVReg, value: MirVReg) {
         self.emit(MirInstr::Store { address, value });
     }
 
@@ -71,6 +71,32 @@ impl Lowerer<'_> {
             Storage::Slot(slot) => {
                 let address = self.slot_address(slot);
                 self.load_word(address)
+            }
+        }
+    }
+
+    pub fn zero_slots(&mut self) {
+        let count = self.slots.len();
+        for index in 0..count {
+            let words = self.slots.get(index).map_or(0, |slot| slot.words);
+            let address = self.slot_address(MirSlotId::new(index));
+            self.zero_at(address, words);
+        }
+    }
+
+    pub fn emit_into(&mut self, dest: RegId, build: impl FnOnce(&mut Self, MirVReg)) {
+        let storage = self.storage(dest);
+        match storage {
+            Storage::Reg(vreg) => build(self, vreg),
+            Storage::Slot(slot) => {
+                let ty = self.reg_type(dest);
+                let temp = self.alloc_vreg(ty);
+                build(self, temp);
+                let address = self.slot_address(slot);
+                self.emit(MirInstr::Store {
+                    address,
+                    value: temp,
+                });
             }
         }
     }
@@ -183,25 +209,8 @@ impl Lowerer<'_> {
                     ty = layout.ty;
                 }
                 Projection::Index(index_reg) => {
-                    let Ty::Array { length, element } = &ty else {
-                        self.error(
-                            "E0701",
-                            "index projection applied to a non-array value".to_owned(),
-                            ByteSpan::saturating_new(0, 0),
-                        );
-                        return None;
-                    };
-                    let bound = *length;
-                    let element = (**element).clone();
-                    let scale = self.layouts.words_of(&element) * 8;
-                    let index = self.reg_vreg(*index_reg);
-                    if let Some(bound) = bound {
-                        self.emit(MirInstr::BoundsCheck {
-                            index,
-                            length: bound,
-                        });
-                    }
-                    address = self.indexed_address(address, index, scale);
+                    let (next, element) = self.index_address(&ty, address, *index_reg)?;
+                    address = next;
                     ty = element;
                 }
             }

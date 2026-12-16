@@ -13,7 +13,7 @@ pub const ZERO_SPAN: ByteSpan = ByteSpan::saturating_new(0, 0);
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{ItemKind, Program, StmtKind};
 
-const BUILTIN_FUNCTIONS: &[&str] = &["print", "print_i64"];
+const BUILTIN_FUNCTIONS: &[&str] = &["print", "print_i64", "len"];
 const BUILTIN_TYPES: &[&str] = &[
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "string", "void",
     "any",

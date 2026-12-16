@@ -6,7 +6,13 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     match kind {
         BuiltinFunction::Print => print(asm, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, layout),
+        BuiltinFunction::Len => len(asm),
     }
+}
+
+fn len(asm: &mut Assembler) {
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rdi, 8));
+    asm.ret();
 }
 
 fn write_newline(asm: &mut Assembler, label: usize) {

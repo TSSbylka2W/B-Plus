@@ -171,6 +171,17 @@ fn reports_array_length_and_element_mismatch() {
 }
 
 #[test]
+fn checks_slices_and_len() {
+    check(
+        "fn sum(xs: []i64) -> i64 { return len(xs) + xs[0] }\nfn main() {\n var a: [2]i64 = [1, 2]\n print_i64(sum(a))\n print_i64(len(a))\n}",
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = 1; print_i64(len(x)); }"),
+        vec!["E0306".to_owned()]
+    );
+}
+
+#[test]
 fn checks_every_example_file() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let Ok(entries) = std::fs::read_dir(root) else {

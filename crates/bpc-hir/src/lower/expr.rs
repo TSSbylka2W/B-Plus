@@ -1,5 +1,6 @@
 use super::{Binding, Lowerer};
-use crate::expr::{HirExpr, HirExprKind, HirFieldInit};
+use crate::expr::{HirExpr, HirExprKind, HirFieldInit, HirLiteral};
+use crate::module::{BuiltinFunction, HirFunctionKind};
 use crate::stmt::HirArm;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, FieldInit, MatchArm};
@@ -9,6 +10,10 @@ impl Lowerer<'_> {
     pub fn lower_expr(&mut self, expr: &Expr) -> HirExpr {
         let ty = self.ty_of_expr(expr);
         let kind = self.lower_expr_kind(expr);
+        if let Some(coerced) = self.checked.coerced_type(expr.span).cloned() {
+            let source = Box::new(HirExpr::new(kind, ty, expr.span));
+            return HirExpr::new(HirExprKind::Slice(source), coerced, expr.span);
+        }
         HirExpr::new(kind, ty, expr.span)
     }
 
@@ -27,10 +32,7 @@ impl Lowerer<'_> {
                 op: *op,
                 operand: Box::new(self.lower_expr(operand)),
             },
-            ExprKind::Call { callee, args } => HirExprKind::Call {
-                callee: Box::new(self.lower_expr(callee)),
-                args: args.iter().map(|arg| self.lower_expr(arg)).collect(),
-            },
+            ExprKind::Call { callee, args } => self.lower_call(callee, args),
             ExprKind::Member { object, name } => self.lower_member(object, name, expr.span),
             ExprKind::Index { object, index } => HirExprKind::Index {
                 object: Box::new(self.lower_expr(object)),
@@ -84,6 +86,46 @@ impl Lowerer<'_> {
                 target: self.ty_of_expr(expr),
             },
         }
+    }
+
+    fn lower_call(&mut self, callee: &Expr, args: &[Expr]) -> HirExprKind {
+        if self.is_len_builtin(callee)
+            && args.len() == 1
+            && let Ty::Array {
+                length: Some(length),
+                ..
+            } = self.ty_of_expr(&args[0])
+        {
+            return HirExprKind::Literal(HirLiteral::Int {
+                value: u128::from(length),
+                text: length.to_string(),
+            });
+        }
+        HirExprKind::Call {
+            callee: Box::new(self.lower_expr(callee)),
+            args: args.iter().map(|arg| self.lower_expr(arg)).collect(),
+        }
+    }
+
+    fn is_len_builtin(&self, callee: &Expr) -> bool {
+        let ExprKind::Identifier(name) = &callee.kind else {
+            return false;
+        };
+        if name != "len" || self.lookup_binding(name).is_some() {
+            return false;
+        }
+        let def = self
+            .references
+            .get(&callee.span)
+            .copied()
+            .or_else(|| self.resolution.lookup_from_root(name));
+        let Some(def) = def else {
+            return false;
+        };
+        self.function_ids
+            .get(&def)
+            .and_then(|id| self.functions.get(id.index()))
+            .is_some_and(|function| function.kind == HirFunctionKind::Builtin(BuiltinFunction::Len))
     }
 
     fn lower_identifier(&self, name: &str, span: ByteSpan) -> HirExprKind {

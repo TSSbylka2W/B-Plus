@@ -1,0 +1,27 @@
+fn sum(values: []i64) -> i64 {
+    var total: i64 = 0
+    var i: i64 = 0
+    while i < len(values) {
+        total += values[i]
+        i += 1
+    }
+    return total
+}
+
+fn main() {
+    var xs: [5]i64 = [5, 10, 50, 0, 0]
+    var s: []i64 = xs
+    print_i64(len(xs))
+    print_i64(len(s))
+    print_i64(sum(xs))
+    print_i64(sum(s))
+    s[3] = 99
+    print_i64(xs[3])
+    print_i64(s[3])
+    xs[4] = 40
+    print_i64(s[4])
+    var t = s
+    t[0] = 1
+    print_i64(xs[0])
+    print_i64(sum(xs))
+}

@@ -35,6 +35,7 @@ pub struct Checker<'a> {
     pub(crate) file: String,
     pub(crate) errors: Vec<Diagnostic>,
     pub(crate) types: HashMap<ByteSpan, Ty>,
+    pub(crate) coerced: HashMap<ByteSpan, Ty>,
     pub(crate) struct_fields: BTreeMap<DefId, BTreeMap<String, Ty>>,
     pub(crate) env: Vec<BTreeMap<String, Binding>>,
     pub(crate) return_ty: Ty,
@@ -49,6 +50,7 @@ impl<'a> Checker<'a> {
             file: file.to_owned(),
             errors: Vec::new(),
             types: HashMap::new(),
+            coerced: HashMap::new(),
             struct_fields: BTreeMap::new(),
             env: Vec::new(),
             return_ty: Ty::Void,
@@ -72,7 +74,7 @@ impl<'a> Checker<'a> {
 
     fn finish(self) -> Result<CheckedProgram, TypeCheckError> {
         if self.errors.is_empty() {
-            Ok(CheckedProgram::new(self.types))
+            Ok(CheckedProgram::new(self.types, self.coerced))
         } else {
             Err(TypeCheckError::new(self.errors))
         }
@@ -89,6 +91,11 @@ impl<'a> Checker<'a> {
             ret: Box::new(Ty::Void),
         };
         self.bind("print_i64", print_i64, false);
+        let len = Ty::Fn {
+            params: vec![Ty::Any],
+            ret: Box::new(Ty::Int(IntKind::I64)),
+        };
+        self.bind("len", len, false);
     }
 
     pub(crate) fn push_scope(&mut self) {
