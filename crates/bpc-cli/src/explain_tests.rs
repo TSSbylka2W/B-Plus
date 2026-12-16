@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 fn catalog_ids_are_unique_and_nonempty() {
     let entries = crate::explain_catalog::FRONTEND
         .iter()
+        .chain(crate::explain_layout::LAYOUT)
         .chain(crate::explain_middle::MIDDLE);
     let mut seen = BTreeSet::new();
     for entry in entries {
@@ -33,6 +34,10 @@ fn lookup_accepts_prefixed_and_bare_codes() {
     assert_eq!(
         lookup("E0702").expect("mir code").title,
         "out-of-range MIR id"
+    );
+    assert_eq!(
+        lookup("E0324").expect("layout code").title,
+        "implicit endian conversion"
     );
 }
 

@@ -1,8 +1,7 @@
 use super::{Lowerer, Storage};
 use crate::ids::{MirSlotId, MirVReg};
-use crate::ir::{MirConst, MirInstr};
-use bpc_bir::{Place, PlaceRoot, Projection, RegId};
-use bpc_diagnostics::ByteSpan;
+use crate::ir::MirInstr;
+use bpc_bir::RegId;
 use bpc_hir::GlobalId;
 use bpc_typecheck::{IntKind, Ty};
 
@@ -39,48 +38,80 @@ impl Lowerer<'_> {
         dest
     }
 
-    pub fn zero_at(&mut self, address: MirVReg, words: u32) {
-        if words == 0 {
+    pub fn zero_at(&mut self, address: MirVReg, bytes: u64) {
+        if bytes == 0 {
             return;
         }
-        let zero = self.alloc_vreg(Ty::Int(IntKind::U64));
-        self.emit(MirInstr::Const {
-            dest: zero,
-            value: MirConst::Int(0),
-        });
-        for word in 0..words {
-            let offset = i64::from(word) * 8;
-            let dest = self.offset_address(address, offset);
-            self.store_word(dest, zero);
-        }
+        self.emit(MirInstr::Zero { address, bytes });
     }
 
     pub fn load_word(&mut self, address: MirVReg) -> MirVReg {
-        let dest = self.alloc_vreg(Ty::Int(IntKind::U64));
-        self.emit(MirInstr::Load { dest, address });
-        dest
+        self.load_value(address, &Ty::Int(IntKind::U64))
     }
 
     pub fn store_word(&mut self, address: MirVReg, value: MirVReg) {
-        self.emit(MirInstr::Store { address, value });
+        self.store_value(address, value, &Ty::Int(IntKind::U64));
     }
 
-    pub fn storage_vreg(&mut self, storage: Storage) -> MirVReg {
+    pub fn load_value(&mut self, address: MirVReg, ty: &Ty) -> MirVReg {
+        let dest = self.alloc_vreg(ty.clone());
+        self.emit_load(dest, address, ty);
+        dest
+    }
+
+    fn emit_load(&mut self, dest: MirVReg, address: MirVReg, ty: &Ty) {
+        match ty {
+            Ty::Int(kind) if kind.is_big_endian() => self.emit(MirInstr::LoadBe {
+                dest,
+                address,
+                kind: *kind,
+            }),
+            _ => self.emit(MirInstr::Load {
+                dest,
+                address,
+                ty: ty.clone(),
+            }),
+        }
+    }
+
+    pub fn store_value(&mut self, address: MirVReg, value: MirVReg, ty: &Ty) {
+        match ty {
+            Ty::Int(kind) if kind.is_big_endian() => self.emit(MirInstr::StoreBe {
+                address,
+                value,
+                kind: *kind,
+            }),
+            _ => self.emit(MirInstr::Store {
+                address,
+                value,
+                ty: ty.clone(),
+            }),
+        }
+    }
+
+    pub fn storage_vreg(&mut self, storage: Storage, ty: &Ty) -> MirVReg {
         match storage {
             Storage::Reg(vreg) => vreg,
             Storage::Slot(slot) => {
                 let address = self.slot_address(slot);
-                self.load_word(address)
+                self.load_value(address, ty)
             }
+        }
+    }
+
+    fn storage_address(&mut self, storage: Storage) -> MirVReg {
+        match storage {
+            Storage::Slot(slot) => self.slot_address(slot),
+            Storage::Reg(vreg) => vreg,
         }
     }
 
     pub fn zero_slots(&mut self) {
         let count = self.slots.len();
         for index in 0..count {
-            let words = self.slots.get(index).map_or(0, |slot| slot.words);
+            let bytes = self.slots.get(index).map_or(0, |slot| slot.bytes);
             let address = self.slot_address(MirSlotId::new(index));
-            self.zero_at(address, words);
+            self.zero_at(address, u64::from(bytes));
         }
     }
 
@@ -90,185 +121,91 @@ impl Lowerer<'_> {
             Storage::Reg(vreg) => build(self, vreg),
             Storage::Slot(slot) => {
                 let ty = self.reg_type(dest);
-                let temp = self.alloc_vreg(ty);
+                let temp = self.alloc_vreg(ty.clone());
                 build(self, temp);
                 let address = self.slot_address(slot);
-                self.emit(MirInstr::Store {
-                    address,
-                    value: temp,
-                });
+                self.store_value(address, temp, &ty);
             }
         }
     }
 
-    pub fn copy_from_address(&mut self, dest: Storage, address: MirVReg, words: u32) {
-        match dest {
-            Storage::Reg(vreg) => {
-                self.emit(MirInstr::Load {
-                    dest: vreg,
-                    address,
-                });
-            }
-            Storage::Slot(slot) => {
-                let dest_address = self.slot_address(slot);
-                for word in 0..words {
-                    let offset = i64::from(word) * 8;
-                    let source = self.offset_address(address, offset);
-                    let dest_offset = self.offset_address(dest_address, offset);
-                    let value = self.load_word(source);
-                    self.store_word(dest_offset, value);
-                }
-            }
-        }
-    }
-
-    pub fn store_value_at(&mut self, address: MirVReg, value: Storage, words: u32) {
-        match value {
-            Storage::Reg(vreg) => {
-                self.store_word(address, vreg);
-            }
-            Storage::Slot(slot) => {
-                let source_address = self.slot_address(slot);
-                for word in 0..words {
-                    let offset = i64::from(word) * 8;
-                    let source = self.offset_address(source_address, offset);
-                    let dest = self.offset_address(address, offset);
-                    let value = self.load_word(source);
-                    self.store_word(dest, value);
-                }
-            }
-        }
-    }
-
-    pub fn copy_storage(&mut self, dest: Storage, source: Storage, ty: &Ty) {
-        let words = self.layouts.words_of(ty);
+    pub fn copy_from_address(&mut self, dest: Storage, address: MirVReg, ty: &Ty) {
         if self.layouts.is_aggregate(ty) {
-            let source_address = match source {
-                Storage::Slot(slot) => self.slot_address(slot),
-                Storage::Reg(vreg) => vreg,
-            };
-            self.copy_from_address(dest, source_address, words);
+            let bytes = self.layouts.size_of(ty);
+            match dest {
+                Storage::Slot(slot) => {
+                    let dest = self.slot_address(slot);
+                    self.emit(MirInstr::MemCopy {
+                        dest,
+                        source: address,
+                        bytes,
+                    });
+                }
+                Storage::Reg(vreg) => {
+                    let value = self.load_value(address, ty);
+                    self.emit(MirInstr::Copy {
+                        dest: vreg,
+                        source: value,
+                    });
+                }
+            }
             return;
         }
-        let source = self.storage_vreg(source);
         match dest {
-            Storage::Reg(vreg) => {
-                self.emit(MirInstr::Copy { dest: vreg, source });
-            }
+            Storage::Reg(vreg) => self.emit_load(vreg, address, ty),
             Storage::Slot(slot) => {
-                let address = self.slot_address(slot);
-                self.store_value_at(address, Storage::Reg(source), words);
+                let value = self.load_value(address, ty);
+                let dest = self.slot_address(slot);
+                self.store_value(dest, value, ty);
             }
         }
     }
 
-    pub fn place_address(&mut self, place: &Place) -> Option<(MirVReg, Ty)> {
-        let (mut address, mut ty) = match place.root {
-            PlaceRoot::Reg(reg) => {
-                let ty = self.reg_type(reg);
-                let storage = self.storage(reg);
-                match storage {
-                    Storage::Slot(slot) => (self.slot_address(slot), ty),
-                    Storage::Reg(_) if place.path.is_empty() => {
-                        self.error(
-                            "E0701",
-                            "scalar placeholder has no address".to_owned(),
-                            ByteSpan::saturating_new(0, 0),
-                        );
-                        return None;
-                    }
-                    Storage::Reg(vreg) => (vreg, ty),
-                }
-            }
-            PlaceRoot::Deref(reg) => {
-                let ty = self.reg_type(reg);
-                let inner = match ty {
-                    Ty::Ref(inner) | Ty::MutRef(inner) => *inner,
-                    _ => Ty::Any,
-                };
-                (self.reg_vreg(reg), inner)
-            }
-            PlaceRoot::Global(global) => {
-                let ty = self.global_types.get(&global).cloned().unwrap_or(Ty::Any);
-                (self.global_address(global), ty)
-            }
-        };
-        for projection in &place.path {
-            match projection {
-                Projection::Field(index) => {
-                    let Ty::Named(def) = ty.clone() else {
-                        self.error(
-                            "E0701",
-                            "field projection applied to a non-struct value".to_owned(),
-                            ByteSpan::saturating_new(0, 0),
-                        );
-                        return None;
-                    };
-                    let layout = self.layouts.field(def, *index).cloned()?;
-                    address = self.offset_address(address, i64::from(layout.offset_words) * 8);
-                    ty = layout.ty;
-                }
-                Projection::Index(index_reg) => {
-                    let (next, element) = self.index_address(&ty, address, *index_reg)?;
-                    address = next;
-                    ty = element;
-                }
-            }
-        }
-        Some((address, ty))
-    }
-
-    pub fn lower_load_place(&mut self, place: &Place, dest: RegId) {
-        if let PlaceRoot::Reg(reg) = place.root
-            && place.path.is_empty()
-            && let Storage::Reg(source) = self.storage(reg)
-        {
-            let dest_reg = self.reg_vreg(dest);
-            self.emit(MirInstr::Copy {
-                dest: dest_reg,
+    pub fn store_value_at(&mut self, address: MirVReg, value: Storage, ty: &Ty) {
+        if self.layouts.is_aggregate(ty) {
+            let source = self.storage_address(value);
+            let bytes = self.layouts.size_of(ty);
+            self.emit(MirInstr::MemCopy {
+                dest: address,
                 source,
+                bytes,
             });
             return;
         }
-        let Some((address, ty)) = self.place_address(place) else {
-            return;
-        };
-        let dest_storage = self.storage(dest);
-        let words = self.layouts.words_of(&ty);
-        self.copy_from_address(dest_storage, address, words);
+        let source = self.storage_vreg(value, ty);
+        self.store_value(address, source, ty);
     }
 
-    pub fn lower_store_place(&mut self, place: &Place, value: RegId) {
-        if let PlaceRoot::Reg(reg) = place.root
-            && place.path.is_empty()
-            && let Storage::Reg(dest) = self.storage(reg)
-        {
-            let source = self.storage_vreg(self.storage(value));
-            self.emit(MirInstr::Copy { dest, source });
+    pub fn copy_storage(&mut self, dest: Storage, source: Storage, ty: &Ty) {
+        if self.layouts.is_aggregate(ty) {
+            let source_address = self.storage_address(source);
+            let bytes = self.layouts.size_of(ty);
+            match dest {
+                Storage::Slot(slot) => {
+                    let dest = self.slot_address(slot);
+                    self.emit(MirInstr::MemCopy {
+                        dest,
+                        source: source_address,
+                        bytes,
+                    });
+                }
+                Storage::Reg(vreg) => {
+                    let value = self.load_value(source_address, ty);
+                    self.emit(MirInstr::Copy {
+                        dest: vreg,
+                        source: value,
+                    });
+                }
+            }
             return;
         }
-        let Some((address, _ty)) = self.place_address(place) else {
-            return;
-        };
-        let value_ty = self.reg_type(value);
-        let words = self.layouts.words_of(&value_ty);
-        let storage = self.storage(value);
-        self.store_value_at(address, storage, words);
-    }
-
-    pub fn lower_load_global(&mut self, global: GlobalId, dest: RegId) {
-        let address = self.global_address(global);
-        let ty = self.global_types.get(&global).cloned().unwrap_or(Ty::Any);
-        let words = self.layouts.words_of(&ty);
-        let storage = self.storage(dest);
-        self.copy_from_address(storage, address, words);
-    }
-
-    pub fn lower_store_global(&mut self, global: GlobalId, value: RegId) {
-        let address = self.global_address(global);
-        let ty = self.reg_type(value);
-        let words = self.layouts.words_of(&ty);
-        let storage = self.storage(value);
-        self.store_value_at(address, storage, words);
+        let source = self.storage_vreg(source, ty);
+        match dest {
+            Storage::Reg(vreg) => self.emit(MirInstr::Copy { dest: vreg, source }),
+            Storage::Slot(slot) => {
+                let address = self.slot_address(slot);
+                self.store_value(address, source, ty);
+            }
+        }
     }
 }

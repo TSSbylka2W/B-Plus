@@ -133,7 +133,7 @@ impl Emitter<'_> {
     }
 }
 
-fn vreg_mem(reg: MirVReg) -> Result<Mem, BackendError> {
+pub fn vreg_mem(reg: MirVReg) -> Result<Mem, BackendError> {
     let offset = reg
         .index()
         .checked_add(1)

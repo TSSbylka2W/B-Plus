@@ -74,13 +74,21 @@ impl<'a> Vm<'a> {
 
     fn setup_globals(&mut self) {
         for global in &self.program.globals {
-            let address = self.memory.alloc_words(global.words);
+            let bytes = usize::try_from(global.bytes).unwrap_or(0).max(1);
+            let align = usize::try_from(global.align).unwrap_or(1).max(1);
+            let address = self.memory.alloc_bytes_aligned(bytes, align);
             self.globals.push((global.id, address));
         }
-        self.stack_top = self.memory.end_address();
+        let end = self.memory.end_address();
+        let remainder = end % 16;
+        self.stack_top = if remainder == 0 {
+            end
+        } else {
+            end.saturating_add(16 - remainder)
+        };
     }
 
-    fn call(
+    pub fn call(
         &mut self,
         id: FunctionId,
         args: &[u64],
@@ -148,34 +156,6 @@ impl<'a> Vm<'a> {
                 }
             }
         }
-    }
-
-    fn call_instr(
-        &mut self,
-        regs: &mut [u64],
-        dest: Option<MirVReg>,
-        callee: MirVReg,
-        args: &[MirVReg],
-        sret: Option<MirVReg>,
-    ) -> Result<(), VmError> {
-        let callee = reg(regs, callee)?;
-        let mut values = Vec::with_capacity(args.len());
-        for arg in args {
-            values.push(reg(regs, *arg)?);
-        }
-        let sret = sret.map(|item| reg(regs, item)).transpose()?;
-        let id = FunctionId::new(usize::try_from(callee).unwrap_or(usize::MAX));
-        if let Some(result) = self.builtin(id, &values)? {
-            if let Some(dest) = dest {
-                set(regs, dest, result)?;
-            }
-        } else {
-            let result = self.call(id, &values, sret)?;
-            if let (Some(dest), Some(value)) = (dest, result) {
-                set(regs, dest, value)?;
-            }
-        }
-        Ok(())
     }
 
     fn execute(
@@ -263,16 +243,12 @@ impl<'a> Vm<'a> {
                 let value = base.wrapping_add(index.wrapping_mul(u64::from(*scale)));
                 set(regs, *dest, value)
             }
-            MirInstr::Load { dest, address } => {
-                let address = reg(regs, *address)?;
-                let value = self.memory.load(address)?;
-                set(regs, *dest, value)
-            }
-            MirInstr::Store { address, value } => {
-                let address = reg(regs, *address)?;
-                let value = reg(regs, *value)?;
-                self.memory.store(address, value)
-            }
+            MirInstr::Load { .. }
+            | MirInstr::Store { .. }
+            | MirInstr::LoadBe { .. }
+            | MirInstr::StoreBe { .. }
+            | MirInstr::MemCopy { .. }
+            | MirInstr::Zero { .. } => self.exec_memory(instr, regs),
             MirInstr::ReadEvent { dest, events } => {
                 let value = self.read_event(events)?;
                 set(regs, *dest, value)

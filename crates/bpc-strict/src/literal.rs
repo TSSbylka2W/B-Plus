@@ -43,9 +43,9 @@ pub fn integer_limit(kind: IntKind, negative: bool) -> u128 {
             }
         }
         IntKind::U8 => 255,
-        IntKind::U16 => 65_535,
-        IntKind::U32 => 4_294_967_295,
-        IntKind::U64 => u64::MAX.into(),
+        IntKind::U16 | IntKind::BeU16 => 65_535,
+        IntKind::U32 | IntKind::BeU32 => 4_294_967_295,
+        IntKind::U64 | IntKind::BeU64 => u64::MAX.into(),
     }
 }
 

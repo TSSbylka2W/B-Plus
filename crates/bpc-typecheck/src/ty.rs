@@ -1,3 +1,4 @@
+use bpc_parser::ast::TypeExpr;
 use bpc_resolver::{DefId, Resolution};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -10,6 +11,9 @@ pub enum IntKind {
     U16,
     U32,
     U64,
+    BeU16,
+    BeU32,
+    BeU64,
 }
 
 impl IntKind {
@@ -23,6 +27,9 @@ impl IntKind {
             "u16" => Some(Self::U16),
             "u32" => Some(Self::U32),
             "u64" => Some(Self::U64),
+            "be_u16" => Some(Self::BeU16),
+            "be_u32" => Some(Self::BeU32),
+            "be_u64" => Some(Self::BeU64),
             _ => None,
         }
     }
@@ -37,7 +44,31 @@ impl IntKind {
             Self::U16 => "u16",
             Self::U32 => "u32",
             Self::U64 => "u64",
+            Self::BeU16 => "be_u16",
+            Self::BeU32 => "be_u32",
+            Self::BeU64 => "be_u64",
         }
+    }
+
+    pub const fn bits(self) -> u32 {
+        match self {
+            Self::I8 | Self::U8 => 8,
+            Self::I16 | Self::U16 | Self::BeU16 => 16,
+            Self::I32 | Self::U32 | Self::BeU32 => 32,
+            Self::I64 | Self::U64 | Self::BeU64 => 64,
+        }
+    }
+
+    pub const fn size(self) -> u64 {
+        (self.bits() / 8) as u64
+    }
+
+    pub const fn is_signed(self) -> bool {
+        matches!(self, Self::I8 | Self::I16 | Self::I32 | Self::I64)
+    }
+
+    pub const fn is_big_endian(self) -> bool {
+        matches!(self, Self::BeU16 | Self::BeU32 | Self::BeU64)
     }
 }
 
@@ -84,6 +115,36 @@ impl Ty {
         )
     }
 
+    pub const fn scalar_size(&self) -> Option<u64> {
+        match self {
+            Self::Int(kind) => Some(kind.size()),
+            Self::F32 => Some(4),
+            Self::Bool => Some(1),
+            Self::F64
+            | Self::String
+            | Self::Ref(_)
+            | Self::MutRef(_)
+            | Self::Named(_)
+            | Self::Fn { .. }
+            | Self::Any => Some(8),
+            Self::Void | Self::Never | Self::Array { .. } => None,
+        }
+    }
+
+    pub const fn scalar_is_signed(&self) -> bool {
+        match self {
+            Self::Int(kind) => kind.is_signed(),
+            _ => false,
+        }
+    }
+
+    pub const fn is_big_endian(&self) -> bool {
+        match self {
+            Self::Int(kind) => kind.is_big_endian(),
+            _ => false,
+        }
+    }
+
     pub fn compatible_with(&self, actual: &Self) -> bool {
         if matches!(self, Self::Any | Self::Never) || matches!(actual, Self::Any | Self::Never) {
             return true;
@@ -106,6 +167,45 @@ impl Ty {
             ) if expected.compatible_with(actual_element)
         )
     }
+}
+
+pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
+    match ty {
+        TypeExpr::Named(name) => resolve_named_type(name, resolution),
+        TypeExpr::Array { length, element } => Ty::Array {
+            length: *length,
+            element: Box::new(resolve_type(element, resolution)),
+        },
+        TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type(inner, resolution))),
+        TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(resolve_type(inner, resolution))),
+    }
+}
+
+fn resolve_named_type(name: &str, resolution: &Resolution) -> Ty {
+    if let Some(kind) = IntKind::from_name(name) {
+        return Ty::Int(kind);
+    }
+    match name {
+        "f32" => Ty::F32,
+        "f64" => Ty::F64,
+        "bool" => Ty::Bool,
+        "string" => Ty::String,
+        "void" => Ty::Void,
+        "any" | "Self" => Ty::Any,
+        _ => resolve_user_type(name, resolution),
+    }
+}
+
+fn resolve_user_type(name: &str, resolution: &Resolution) -> Ty {
+    let root = name.split("::").next().map_or(name, |root| root);
+    if let Some(def_id) = resolution.lookup_from_root(root)
+        && resolution
+            .def(def_id)
+            .is_some_and(|def| def.kind().is_type())
+    {
+        return Ty::Named(def_id);
+    }
+    Ty::Any
 }
 
 pub fn ty_display(ty: &Ty, resolution: &Resolution) -> String {

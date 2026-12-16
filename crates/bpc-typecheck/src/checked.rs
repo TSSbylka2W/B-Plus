@@ -1,3 +1,4 @@
+use crate::layout::LayoutEngine;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::Expr;
@@ -7,11 +8,24 @@ use std::collections::HashMap;
 pub struct CheckedProgram {
     types: HashMap<ByteSpan, Ty>,
     coerced: HashMap<ByteSpan, Ty>,
+    layouts: LayoutEngine,
 }
 
 impl CheckedProgram {
-    pub(crate) fn new(types: HashMap<ByteSpan, Ty>, coerced: HashMap<ByteSpan, Ty>) -> Self {
-        Self { types, coerced }
+    pub(crate) fn new(
+        types: HashMap<ByteSpan, Ty>,
+        coerced: HashMap<ByteSpan, Ty>,
+        layouts: LayoutEngine,
+    ) -> Self {
+        Self {
+            types,
+            coerced,
+            layouts,
+        }
+    }
+
+    pub fn layouts(&self) -> &LayoutEngine {
+        &self.layouts
     }
 
     pub fn ty_of(&self, span: ByteSpan) -> Option<&Ty> {

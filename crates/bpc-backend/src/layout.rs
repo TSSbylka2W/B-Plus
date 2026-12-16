@@ -126,8 +126,8 @@ impl Layout {
         }
         for (global, label) in program.globals.iter().zip(self.globals.iter()) {
             asm.bind(*label);
-            let words = usize::try_from(global.words).unwrap_or(0);
-            asm.data(&vec![0; words.saturating_mul(8)]);
+            let bytes = usize::try_from(global.bytes).unwrap_or(0).max(1);
+            asm.data(&vec![0; bytes]);
         }
         for (labels, label) in &self.events {
             asm.bind(*label);

@@ -4,7 +4,7 @@ use crate::text;
 use crate::x64::{AluOp, Cond, FloatOp, Reg, Shift, Xmm};
 use bpc_mir::{MirConst, MirVReg};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
-use bpc_typecheck::{IntKind, Ty};
+use bpc_typecheck::Ty;
 
 impl Emitter<'_> {
     pub(super) fn emit_const(
@@ -217,17 +217,11 @@ pub fn is_float(ty: &Ty) -> bool {
 
 fn int_bits(ty: &Ty) -> Option<u32> {
     match ty {
-        Ty::Int(IntKind::I8 | IntKind::U8) => Some(8),
-        Ty::Int(IntKind::I16 | IntKind::U16) => Some(16),
-        Ty::Int(IntKind::I32 | IntKind::U32) => Some(32),
-        Ty::Int(IntKind::I64 | IntKind::U64) => Some(64),
+        Ty::Int(kind) => Some(kind.bits()),
         _ => None,
     }
 }
 
 fn is_signed(ty: &Ty) -> bool {
-    matches!(
-        ty,
-        Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
-    )
+    matches!(ty, Ty::Int(kind) if kind.is_signed())
 }

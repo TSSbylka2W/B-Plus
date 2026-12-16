@@ -109,6 +109,7 @@ impl<'a> Lowerer<'a> {
                 entries: self.entries,
                 fires: self.fires,
                 pipelines: self.pipelines,
+                layouts: self.checked.layouts().clone(),
             })
         } else {
             Err(HirError::new(self.errors))

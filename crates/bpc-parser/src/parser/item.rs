@@ -1,18 +1,34 @@
 use super::{ParseResult, Parser};
 use crate::ast::{
-    EntryItem, EnumItem, Expr, FireItem, FunctionItem, ImportItem, Item, ItemKind, Param,
-    PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
+    EntryItem, EnumItem, FireItem, FunctionItem, ImportItem, Item, ItemKind, Param, PipelineItem,
+    PipelinePass, PipelineResource, StateItem, StateMember, StructItem, Transition,
 };
 use bpc_lexer::TokenKind;
 
 impl Parser {
     pub(crate) fn parse_item(&mut self) -> ParseResult<Item> {
         let start = self.peek().start();
+        let attributes = self.parse_attributes()?;
         let _ = self.eat(TokenKind::KwPub);
         let exported = self.eat(TokenKind::KwExport).is_some();
+        if !attributes.is_empty() && self.kind() != TokenKind::KwStruct {
+            let span = attributes
+                .first()
+                .map_or_else(|| self.peek().span(), |attribute| attribute.span);
+            self.error(
+                span,
+                "attributes are only supported on structs and fields".to_owned(),
+                "move the attribute to a struct or struct field",
+            );
+            return Err(());
+        }
         let mut kind = match self.kind() {
             TokenKind::KwFn => ItemKind::Function(self.parse_function()?),
-            TokenKind::KwStruct => ItemKind::Struct(self.parse_struct()?),
+            TokenKind::KwStruct => {
+                let mut item = self.parse_struct()?;
+                item.attributes = attributes;
+                ItemKind::Struct(item)
+            }
             TokenKind::KwEnum => ItemKind::Enum(self.parse_enum()?),
             TokenKind::KwState => ItemKind::State(self.parse_state()?),
             TokenKind::KwEntry => ItemKind::Entry(self.parse_entry()?),
@@ -57,7 +73,6 @@ impl Parser {
         let _ = self.eat(TokenKind::Semicolon);
         Ok(ImportItem { path })
     }
-
     fn parse_function(&mut self) -> ParseResult<FunctionItem> {
         self.expect(TokenKind::KwFn, "expected fn")?;
         let (name, _) = self.expect_name("function needs a name")?;
@@ -100,18 +115,26 @@ impl Parser {
             if self.at(TokenKind::Eof) {
                 self.expect(TokenKind::RBrace, "unterminated struct body")?;
             }
+            let field_start = self.peek().start();
+            let attributes = self.parse_attributes()?;
             let (field_name, _) = self.expect_name("field needs a name")?;
             self.expect(TokenKind::Colon, "expected : after field name")?;
             let ty = self.parse_type()?;
             fields.push(crate::ast::FieldDef {
                 name: field_name,
                 ty,
+                attributes,
+                span: self.span(field_start),
             });
             let _ = self.eat(TokenKind::Comma);
             let _ = self.eat(TokenKind::Semicolon);
         }
         self.expect(TokenKind::RBrace, "expected } after struct fields")?;
-        Ok(StructItem { name, fields })
+        Ok(StructItem {
+            name,
+            attributes: Vec::new(),
+            fields,
+        })
     }
 
     fn parse_enum(&mut self) -> ParseResult<EnumItem> {
@@ -273,16 +296,5 @@ impl Parser {
             resources,
             passes,
         })
-    }
-
-    pub(crate) fn parse_arguments(&mut self) -> ParseResult<Vec<Expr>> {
-        let mut args = Vec::new();
-        while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
-            args.push(self.parse_expr()?);
-            if self.eat(TokenKind::Comma).is_none() {
-                break;
-            }
-        }
-        Ok(args)
     }
 }

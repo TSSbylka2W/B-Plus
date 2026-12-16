@@ -1,6 +1,6 @@
 mod instr;
-mod layout;
 mod memory;
+mod place;
 mod slice;
 
 use crate::error::MirError;
@@ -11,8 +11,7 @@ use crate::ir::{
 use bpc_bir::{BirFunction, BirProgram, BirTerminator};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_hir::{BuiltinFunction, FunctionId, GlobalId, HirFunctionKind, HirProgram};
-use bpc_typecheck::Ty;
-use layout::Layouts;
+use bpc_typecheck::{LayoutEngine, Ty};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug)]
@@ -41,7 +40,10 @@ pub fn lower_program(
             name: global.name.clone(),
             ty: global.ty.clone(),
             mutable: global.mutable,
-            words: lowerer.layouts.words_of(&global.ty),
+            bytes: u32::try_from(lowerer.layouts.size_of(&global.ty)).unwrap_or(u32::MAX),
+            align: u32::try_from(lowerer.layouts.align_of(&global.ty))
+                .unwrap_or(1)
+                .max(1),
         })
         .collect();
     let builtins = hir
@@ -70,7 +72,7 @@ pub fn lower_program(
 pub struct Lowerer<'a> {
     pub hir: &'a HirProgram,
     pub file: &'a str,
-    pub layouts: Layouts,
+    pub layouts: &'a LayoutEngine,
     pub errors: Vec<Diagnostic>,
     pub global_types: HashMap<GlobalId, Ty>,
     pub reg_types: Vec<Ty>,
@@ -89,7 +91,7 @@ impl<'a> Lowerer<'a> {
         Self {
             hir,
             file,
-            layouts: Layouts::new(hir),
+            layouts: &hir.layouts,
             errors: Vec::new(),
             global_types: HashMap::new(),
             reg_types: Vec::new(),
@@ -127,7 +129,9 @@ impl<'a> Lowerer<'a> {
         for (index, reg) in function.regs.iter().enumerate() {
             let promoted = self.addressed.get(index).copied().unwrap_or(false);
             let storage = if self.layouts.is_aggregate(&reg.ty) || promoted {
-                Storage::Slot(self.alloc_slot(self.layouts.words_of(&reg.ty)))
+                let bytes = self.layouts.size_of(&reg.ty);
+                let align = self.layouts.align_of(&reg.ty);
+                Storage::Slot(self.alloc_slot(bytes, align))
             } else {
                 Storage::Reg(self.alloc_vreg(reg.ty.clone()))
             };
@@ -158,15 +162,11 @@ impl<'a> Lowerer<'a> {
             let ty = self.reg_type(*param);
             match self.storage(*param) {
                 Storage::Slot(slot) if self.layouts.is_aggregate(&ty) => {
-                    let words = self.layouts.words_of(&ty);
-                    self.copy_from_address(Storage::Slot(slot), lowered, words);
+                    self.copy_from_address(Storage::Slot(slot), lowered, &ty);
                 }
                 Storage::Slot(slot) => {
                     let address = self.slot_address(slot);
-                    self.emit(MirInstr::Store {
-                        address,
-                        value: lowered,
-                    });
+                    self.store_value(address, lowered, &ty);
                 }
                 Storage::Reg(_) => {}
             }
@@ -210,9 +210,8 @@ impl<'a> Lowerer<'a> {
                 Some(value) => {
                     if let Some(sret) = self.sret {
                         let ty = self.reg_type(*value);
-                        let words = self.layouts.words_of(&ty);
                         let storage = self.storage(*value);
-                        self.store_value_at(sret, storage, words);
+                        self.store_value_at(sret, storage, &ty);
                         MirTerminator::Return(None)
                     } else {
                         MirTerminator::Return(Some(self.reg_vreg(*value)))
@@ -235,10 +234,11 @@ impl<'a> Lowerer<'a> {
         id
     }
 
-    pub fn alloc_slot(&mut self, words: u32) -> MirSlotId {
+    pub fn alloc_slot(&mut self, bytes: u64, align: u64) -> MirSlotId {
         let id = MirSlotId::new(self.slots.len());
         self.slots.push(MirSlot {
-            words: words.max(1),
+            bytes: u32::try_from(bytes.max(1)).unwrap_or(u32::MAX),
+            align: u32::try_from(align.max(1)).unwrap_or(1),
         });
         id
     }
@@ -277,9 +277,7 @@ impl<'a> Lowerer<'a> {
             Storage::Slot(slot) => {
                 let address = self.slot_address(slot);
                 let ty = self.reg_type(reg);
-                let dest = self.alloc_vreg(ty);
-                self.emit(MirInstr::Load { dest, address });
-                dest
+                self.load_value(address, &ty)
             }
         }
     }
