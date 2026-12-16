@@ -183,7 +183,7 @@ impl Lowerer<'_> {
                     ty = layout.ty;
                 }
                 Projection::Index(index_reg) => {
-                    let Ty::Array { element, .. } = &ty else {
+                    let Ty::Array { length, element } = &ty else {
                         self.error(
                             "E0701",
                             "index projection applied to a non-array value".to_owned(),
@@ -191,9 +191,16 @@ impl Lowerer<'_> {
                         );
                         return None;
                     };
+                    let bound = *length;
                     let element = (**element).clone();
                     let scale = self.layouts.words_of(&element) * 8;
                     let index = self.reg_vreg(*index_reg);
+                    if let Some(bound) = bound {
+                        self.emit(MirInstr::BoundsCheck {
+                            index,
+                            length: bound,
+                        });
+                    }
                     address = self.indexed_address(address, index, scale);
                     ty = element;
                 }

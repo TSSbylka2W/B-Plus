@@ -104,6 +104,10 @@ foreach ($line in $cases) {
     if ($parts.Count -ge 4 -and $parts[3].Trim() -ne "") {
         $stdinPath = Join-Path $root $parts[3].Trim()
     }
+    $expectedCode = 0
+    if ($parts.Count -ge 5 -and $parts[4].Trim() -ne "") {
+        $expectedCode = [int]$parts[4].Trim()
+    }
 
     if (-not (Test-Path $src)) { $failed++; Write-Host "[FAIL] $name - source not found: $src" -ForegroundColor Red; continue }
     if (-not (Test-Path $exp)) { $failed++; Write-Host "[FAIL] $name - expected output not found: $exp" -ForegroundColor Red; continue }
@@ -134,9 +138,9 @@ foreach ($line in $cases) {
         }
 
         $actual = (($raw | Out-String) -replace "\r\n", "`n").Trim()
-        $expected = ((Get-Content $exp -Raw) -replace "\r\n", "`n").Trim()
+        $expected = ([IO.File]::ReadAllText($exp) -replace "\r\n", "`n").Trim()
 
-        if ($code -eq 0 -and $actual -eq $expected) {
+        if ($code -eq $expectedCode -and $actual -eq $expected) {
             $passed++
             Write-Host "[ OK ] $name ($Target)" -ForegroundColor Green
         } else {

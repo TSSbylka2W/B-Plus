@@ -174,6 +174,7 @@ impl<'a> Emitter<'a> {
             MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
                 "native backend does not support opaque operation `{name}`"
             ))),
+            MirInstr::BoundsCheck { index, length } => self.emit_bounds_check(*index, *length),
             MirInstr::ReadEvent { dest, events } => {
                 let (table, count) = self.layout.event_table(self.asm, events);
                 self.asm.lea_rip(Reg::R10, table);
