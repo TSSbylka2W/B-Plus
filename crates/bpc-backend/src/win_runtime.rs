@@ -136,6 +136,26 @@ fn print_i64(asm: &mut Assembler, helper: usize, layout: &mut Layout) {
     asm.ret();
 }
 
+pub fn emit_abort(asm: &mut Assembler, imports: &Imports, label: usize, message: usize, len: u64) {
+    asm.bind(label);
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 64);
+    asm.mov_imm64(Reg::Rcx, u64::MAX - 11);
+    asm.call_import(imports.get_std_handle);
+    asm.mov_reg(Reg::Rcx, Reg::Rax);
+    asm.lea_rip(Reg::Rdx, message);
+    asm.mov_imm64(Reg::R8, len);
+    asm.lea(Reg::R9, Mem::new(Reg::Rbp, -8));
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.mov_mem_reg(Mem::new(Reg::Rsp, 32), Reg::Rax);
+    asm.call_import(imports.write_file);
+    asm.mov_imm64(Reg::Rcx, 134);
+    asm.call_import(imports.exit_process);
+    asm.leave();
+    asm.ret();
+}
+
 pub fn emit_read_byte(asm: &mut Assembler, imports: &Imports, label: usize) {
     let none = asm.label();
     let ok = asm.label();

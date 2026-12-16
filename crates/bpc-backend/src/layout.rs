@@ -14,6 +14,7 @@ pub struct Layout {
     read_line: usize,
     read_byte: usize,
     line: usize,
+    abort: usize,
 }
 
 impl Layout {
@@ -50,6 +51,7 @@ impl Layout {
             read_line: asm.label(),
             read_byte: asm.label(),
             line: asm.label(),
+            abort: asm.label(),
         }
     }
 
@@ -71,6 +73,10 @@ impl Layout {
 
     pub fn line_buffer(&self) -> usize {
         self.line
+    }
+
+    pub fn abort(&self) -> usize {
+        self.abort
     }
 
     pub fn code_label(&self, id: FunctionId) -> Option<usize> {

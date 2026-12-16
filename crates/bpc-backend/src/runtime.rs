@@ -114,6 +114,20 @@ fn print_i64(asm: &mut Assembler, layout: &mut Layout) {
     asm.ret();
 }
 
+pub const BOUNDS_MESSAGE: &[u8] = b"panic: index out of bounds\n";
+
+pub fn emit_abort(asm: &mut Assembler, label: usize, message: usize, len: u64) {
+    asm.bind(label);
+    asm.mov_imm64(Reg::Rax, 1);
+    asm.mov_imm64(Reg::Rdi, 2);
+    asm.mov_imm_label(Reg::Rsi, message);
+    asm.mov_imm64(Reg::Rdx, len);
+    asm.syscall();
+    asm.mov_imm64(Reg::Rdi, 134);
+    asm.mov_imm64(Reg::Rax, 60);
+    asm.syscall();
+}
+
 pub fn emit_read_byte(asm: &mut Assembler, label: usize) {
     let zero = asm.label();
     let ok = asm.label();

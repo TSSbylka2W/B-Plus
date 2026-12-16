@@ -26,6 +26,10 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   SSE2 instructions in the native backends, matching float semantics in the
   VM; `%` on floats is rejected (E0302).
 - `examples/references.b+` and `examples/floats.b+` E2E cases (19 per target).
+- Restored runtime bounds checks for fixed-size arrays `[N]T` in MIR, the
+  Windows PE and Linux ELF backends and the VM: out-of-range reads or writes
+  print `panic: index out of bounds` to stderr and exit with code `134`
+  (E2E case `bounds_fail`, 20 cases per target).
 
 ## [0.2.2] - 2026-11-13
 

@@ -76,6 +76,19 @@ fn evaluates_arithmetic_and_calls() {
 }
 
 #[test]
+fn reports_out_of_bounds_index() {
+    let mir = lower_source(
+        "fn main() { var xs: [3]i64 = [1, 2, 3] let i: i64 = 3 print_i64(xs[i]) }",
+        "test.b+",
+    );
+    let error = match crate::run_program(&mir) {
+        Ok(_) => String::new(),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.contains("index out of bounds"), "{error}");
+}
+
+#[test]
 fn evaluates_loops_and_branches() {
     let output = run(
         "fn main() {\n var total: i64 = 0\n for i in 0..5 { if i == 3 { continue } total += i }\n var j: i64 = 0\n while j < 3 { total += j j += 1 }\n print_i64(total)\n}",

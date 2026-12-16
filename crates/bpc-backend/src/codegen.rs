@@ -27,6 +27,9 @@ pub fn compile_elf(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
         runtime::emit(&mut asm, *kind, &mut layout);
     }
     runtime::emit_read_byte(&mut asm, layout.read_byte());
+    let abort_message = layout.string_label(&mut asm, runtime::BOUNDS_MESSAGE);
+    let abort_len = u64::try_from(runtime::BOUNDS_MESSAGE.len()).unwrap_or(0);
+    runtime::emit_abort(&mut asm, layout.abort(), abort_message, abort_len);
     event::emit(
         &mut asm,
         layout.read_event(),
