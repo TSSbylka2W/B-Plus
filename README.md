@@ -187,6 +187,7 @@ bpc cfg   <входной.b+>              — вывести граф пото�
 bpc dom   <входной.b+>              — вывести дерево доминирования MIR
 bpc loops <входной.b+>              — вывести иерархию циклов MIR
 bpc fmt   <входной.b+> [-w]         — отформатировать исходник B+ (или перезаписать с -w)
+bpc fix   <входной.b+> [-w]         — применить безопасные исправления диагностик (или перезаписать с -w)
 bpc explain <код> [--format=human|json|agent] — объяснить код ошибки
 bpc doctor                          — самопроверка компилятора и бэкендов
 bpc --version                       — версия компилятора
@@ -290,6 +291,21 @@ bpc check hello.b+    — проверить программу, не компи
 ```bash
 bpc fmt hello.b+          — вывести отформатированный код
 bpc fmt -w hello.b+       — перезаписать файл
+```
+
+#### `bpc fix <input.b+> [-w|--write]`
+
+Применяет безопасные (`safe`) исправления из диагностик frontend'а и повторяет
+проверку, пока находятся новые исправления (до 8 проходов). Поддерживаются:
+вставка пропущенных закрывающих `)`, `]`, `}`, удаление недостижимых
+операторов и ветвей `match`, добавление `mut` к `let`-привязке, в которую
+идёт запись. Конфликтующие правки пропускаются, небезопасные не применяются.
+По умолчанию исправленный исходник печатается в stdout, с `-w`/`--write`
+файл перезаписывается на месте.
+
+```bash
+bpc fix broken.b+          — вывести исправленный код
+bpc fix broken.b+ -w       — перезаписать файл
 ```
 
 #### `bpc explain <код> [--format=human|json|agent]`
@@ -815,8 +831,9 @@ bpc bir   <input.b+>              — dump BIR
 bpc cfg   <input.b+>              — dump MIR control flow graph
 bpc dom   <input.b+>              — dump MIR dominator tree
 bpc loops <input.b+>              — dump MIR loop hierarchy
-bpc fmt   <input.b+> [-w]         — format B+ source (or rewrite with -w)
-bpc explain <code> [--format=human|json|agent] — explain an error code
+bpc fmt   <input.b+> [-w]         - format B+ source (or rewrite with -w)
+bpc fix   <input.b+> [-w]         - apply safe diagnostic fixes (or rewrite with -w)
+bpc explain <code> [--format=human|json|agent] - explain an error code
 bpc doctor                        — compiler and backend self-check
 bpc --version                     — print compiler version
 bpc dll   <input.b+>              — compile to DLL
@@ -868,6 +885,20 @@ Formatting is idempotent.
 ```bash
 bpc fmt hello.b+          — print formatted source
 bpc fmt -w hello.b+       — rewrite the file
+```
+
+#### `bpc fix <input.b+> [-w|--write]`
+
+Applies safe fixes attached to frontend diagnostics and re-runs the pipeline
+until no further safe fixes are found (at most eight rounds). Supported fixes:
+inserting missing closing `)`, `]`, `}`, removing unreachable statements and
+`match` arms, and adding `mut` to an immutable `let` binding that is assigned
+to. Conflicting edits are skipped and unsafe fixes are never applied. The fixed
+source is printed to stdout by default; `-w`/`--write` rewrites the file.
+
+```bash
+bpc fix broken.b+          - print fixed source
+bpc fix broken.b+ -w       - rewrite the file
 ```
 
 #### `bpc explain <code> [--format=human|json|agent]`

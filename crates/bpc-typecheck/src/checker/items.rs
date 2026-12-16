@@ -61,7 +61,13 @@ impl Checker<'_> {
                     .as_ref()
                     .map(|init| self.check_expr(init, annotated.as_ref()));
                 let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
-                self.bind(&let_stmt.name, ty, let_stmt.mutable);
+                self.bind_let(
+                    &let_stmt.name,
+                    ty,
+                    let_stmt.mutable,
+                    let_stmt.keyword,
+                    let_stmt.keyword_span,
+                );
             }
         }
     }
@@ -141,7 +147,13 @@ impl Checker<'_> {
             if let StateMember::Var(statement) = member
                 && let StmtKind::Let(let_stmt) = &statement.kind
             {
-                self.bind(&let_stmt.name, Ty::Any, let_stmt.mutable);
+                self.bind_let(
+                    &let_stmt.name,
+                    Ty::Any,
+                    let_stmt.mutable,
+                    let_stmt.keyword,
+                    let_stmt.keyword_span,
+                );
             }
         }
         for member in &state.members {

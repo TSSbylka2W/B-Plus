@@ -13,7 +13,7 @@ pub use item::{
 };
 pub use op::{AssignOp, BinaryOp, UnaryOp};
 pub use pattern::Pattern;
-pub use stmt::{Block, ForCStmt, ForRangeStmt, LetStmt, Stmt, StmtKind};
+pub use stmt::{Block, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind};
 pub use ty::TypeExpr;
 
 #[derive(Clone, Debug, Eq, PartialEq)]

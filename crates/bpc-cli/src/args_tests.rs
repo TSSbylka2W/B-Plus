@@ -60,6 +60,21 @@ fn parses_fmt_and_explain() {
     );
     assert!(parse(args(&["fmt"])).is_err());
     assert_eq!(
+        parse(args(&["fix", "a.b+"])),
+        Ok(Command::Fix {
+            path: "a.b+".to_owned(),
+            write: false
+        })
+    );
+    assert_eq!(
+        parse(args(&["fix", "--write", "a.b+"])),
+        Ok(Command::Fix {
+            path: "a.b+".to_owned(),
+            write: true
+        })
+    );
+    assert!(parse(args(&["fix"])).is_err());
+    assert_eq!(
         parse(args(&["explain", "E0301"])),
         Ok(Command::Explain {
             code: "E0301".to_owned(),

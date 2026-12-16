@@ -1,5 +1,5 @@
 use super::{ParseResult, Parser};
-use crate::ast::{Block, ForCStmt, ForRangeStmt, LetStmt, Stmt, StmtKind};
+use crate::ast::{Block, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind};
 use bpc_lexer::TokenKind;
 
 impl Parser {
@@ -48,7 +48,8 @@ impl Parser {
 
     fn parse_let(&mut self) -> ParseResult<Stmt> {
         let keyword = self.advance();
-        let mutable = keyword.kind() == TokenKind::KwVar || self.eat(TokenKind::KwMut).is_some();
+        let keyword_kind = let_keyword(keyword.kind());
+        let mutable = keyword_kind == LetKeyword::Var || self.eat(TokenKind::KwMut).is_some();
         let (name, _) = self.expect_name("binding needs a name")?;
         let ty = if self.eat(TokenKind::Colon).is_some() {
             Some(self.parse_type()?)
@@ -63,6 +64,8 @@ impl Parser {
         let _ = self.eat(TokenKind::Semicolon);
         Ok(Stmt::new(
             StmtKind::Let(LetStmt {
+                keyword: keyword_kind,
+                keyword_span: keyword.span(),
                 mutable,
                 name,
                 ty,
@@ -122,8 +125,8 @@ impl Parser {
         let start = self.peek().start();
         if self.at_any(&[TokenKind::KwLet, TokenKind::KwVar, TokenKind::KwConst]) {
             let keyword = self.advance();
-            let mutable =
-                keyword.kind() == TokenKind::KwVar || self.eat(TokenKind::KwMut).is_some();
+            let keyword_kind = let_keyword(keyword.kind());
+            let mutable = keyword_kind == LetKeyword::Var || self.eat(TokenKind::KwMut).is_some();
             let (name, _) = self.expect_name("binding needs a name")?;
             let ty = if self.eat(TokenKind::Colon).is_some() {
                 Some(self.parse_type()?)
@@ -137,6 +140,8 @@ impl Parser {
             };
             return Ok(Stmt::new(
                 StmtKind::Let(LetStmt {
+                    keyword: keyword_kind,
+                    keyword_span: keyword.span(),
                     mutable,
                     name,
                     ty,
@@ -147,5 +152,13 @@ impl Parser {
         }
         let expression = self.parse_expr()?;
         Ok(Stmt::new(StmtKind::Expr(expression), self.span(start)))
+    }
+}
+
+const fn let_keyword(kind: TokenKind) -> LetKeyword {
+    match kind {
+        TokenKind::KwVar => LetKeyword::Var,
+        TokenKind::KwConst => LetKeyword::Const,
+        _ => LetKeyword::Let,
     }
 }

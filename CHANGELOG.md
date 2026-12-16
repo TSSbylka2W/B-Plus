@@ -12,6 +12,13 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe machine-applicable
+  fixes attached to parser errors for missing closing `)`, `]`, `}`,
+  strict-checker errors `E0402`/`E0403`/`E0405` (unreachable/duplicate match
+  arm and unreachable statement removal) and `E0315` (inserting `mut` into a
+  `let` binding); deterministic multi-round application with overlap and UTF-8
+  range validation in `bpc-diagnostics::apply`, `fix [safe]` lines in CLI
+  error output, and unit tests for fix application and each fix producer.
 - Standard library lite: builtins `print_bool`, `strlen`, `strcmp`,
   `abs_i64`, `min_i64`, `max_i64` implemented in the resolver, HIR,
   typechecker, VM and native x64 runtimes (Windows and Linux), with static

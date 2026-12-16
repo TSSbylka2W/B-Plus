@@ -7,7 +7,7 @@ mod stmt;
 mod ty;
 
 use crate::ast::Program;
-use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
 use bpc_lexer::{Lexer, Token, TokenKind};
 
 pub type ParseResult<T> = Result<T, ()>;
@@ -108,7 +108,8 @@ impl Parser {
         let found_name = found.name();
         let span = self.peek().span();
         let message = format!("expected {expected}, found {found_name}");
-        self.error(span, message, help);
+        let fix = missing_delimiter_fix(kind, span);
+        self.error_with_fix(span, message, help, fix);
         Err(())
     }
 
@@ -139,14 +140,27 @@ impl Parser {
     }
 
     pub(crate) fn error(&mut self, span: ByteSpan, message: String, help: &str) {
+        self.error_with_fix(span, message, help, None);
+    }
+
+    pub(crate) fn error_with_fix(
+        &mut self,
+        span: ByteSpan,
+        message: String,
+        help: &str,
+        fix: Option<Fix>,
+    ) {
         let created = Diagnostic::try_new("E0001", Severity::Error, Stage::Parser, message);
         if let Ok(diagnostic) = created {
-            self.errors.push(
-                diagnostic
-                    .with_file(self.file.clone())
-                    .with_span(span)
-                    .with_help(help),
-            );
+            let diagnostic = diagnostic
+                .with_file(self.file.clone())
+                .with_span(span)
+                .with_help(help);
+            let diagnostic = match fix {
+                Some(fix) => diagnostic.with_fix(fix),
+                None => diagnostic,
+            };
+            self.errors.push(diagnostic);
         }
     }
 
@@ -182,4 +196,17 @@ impl Parser {
             self.advance();
         }
     }
+}
+
+fn missing_delimiter_fix(kind: TokenKind, span: ByteSpan) -> Option<Fix> {
+    if !matches!(
+        kind,
+        TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace
+    ) {
+        return None;
+    }
+    let symbol = kind.name();
+    let edit = Edit::try_new(span.start(), span.start(), symbol).ok()?;
+    let title = format!("insert missing `{symbol}`");
+    Fix::try_new(title, FixSafety::Safe, vec![edit]).ok()
 }

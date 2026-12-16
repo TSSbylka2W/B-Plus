@@ -9,6 +9,7 @@ mod explain;
 mod explain_catalog;
 mod explain_layout;
 mod explain_middle;
+mod fixer;
 mod formatter;
 mod graph;
 mod hlsl;
@@ -22,6 +23,8 @@ mod render;
 mod args_tests;
 #[cfg(test)]
 mod explain_tests;
+#[cfg(test)]
+mod fixer_tests;
 #[cfg(test)]
 mod formatter_tests;
 #[cfg(test)]

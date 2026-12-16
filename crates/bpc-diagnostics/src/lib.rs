@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod apply;
 pub mod diagnostic;
 pub mod edit;
 pub mod fix;
@@ -10,6 +11,7 @@ pub mod severity;
 pub mod span;
 pub mod stage;
 
+pub use apply::{ApplyError, apply_edits};
 pub use diagnostic::{Diagnostic, DiagnosticError, RelatedInfo};
 pub use edit::{Edit, EditError};
 pub use fix::{Fix, FixError, FixSafety};

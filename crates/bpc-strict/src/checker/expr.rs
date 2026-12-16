@@ -10,11 +10,13 @@ impl Checker<'_> {
         let mut reported = false;
         for statement in &block.statements {
             if diverges && !reported {
-                self.error(
+                let fix = Self::removal_fix("remove unreachable statement", statement.span);
+                self.error_with_fix(
                     "E0405",
                     "unreachable statement after unconditional exit".to_owned(),
                     statement.span,
                     "remove the statement or move it before the exit",
+                    fix,
                 );
                 reported = true;
             }
@@ -127,19 +129,23 @@ impl Checker<'_> {
         for arm in arms {
             let unguarded = arm.guard.is_none();
             if coverage.wildcard {
-                self.error(
+                let fix = Self::removal_fix("remove unreachable match arm", arm.span);
+                self.error_with_fix(
                     "E0402",
                     "match arm is unreachable after a catch-all pattern".to_owned(),
                     arm.body.span,
                     "remove the arm or move the catch-all pattern last",
+                    fix,
                 );
             }
             if coverage.record(&arm.pattern, unguarded) {
-                self.error(
+                let fix = Self::removal_fix("remove duplicate match arm", arm.span);
+                self.error_with_fix(
                     "E0403",
                     "duplicate match arm pattern".to_owned(),
                     arm.body.span,
                     "remove the arm that repeats an earlier pattern",
+                    fix,
                 );
             }
             if let Some(guard) = &arm.guard {

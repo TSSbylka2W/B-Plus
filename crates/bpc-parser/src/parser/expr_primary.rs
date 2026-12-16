@@ -253,6 +253,7 @@ impl Parser {
             if self.at(TokenKind::Eof) {
                 self.expect(TokenKind::RBrace, "unterminated match")?;
             }
+            let arm_start = self.peek().start();
             let pattern = self.parse_pattern()?;
             let guard = if self.eat(TokenKind::KwIf).is_some() {
                 Some(self.with_struct_literal(false, Self::parse_expr)?)
@@ -265,6 +266,7 @@ impl Parser {
                 pattern,
                 guard,
                 body,
+                span: self.span(arm_start),
             });
             let _ = self.eat(TokenKind::Comma);
         }
