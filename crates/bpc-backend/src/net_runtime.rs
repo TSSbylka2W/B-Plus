@@ -49,6 +49,19 @@ pub fn build_sockaddr(asm: &mut Assembler, port_reg: Reg) {
     asm.mov_mem_reg16(Mem::new(Reg::Rbp, -14), Reg::Rax);
 }
 
+fn set_nodelay(asm: &mut Assembler) {
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, -32), 1);
+    asm.mov_reg(Reg::Rdi, Reg::Rax);
+    asm.mov_imm64(Reg::Rsi, 6);
+    asm.mov_imm64(Reg::Rdx, 1);
+    asm.lea(Reg::R10, Mem::new(Reg::Rbp, -32));
+    asm.mov_imm64(Reg::R8, 4);
+    asm.mov_imm64(Reg::Rax, 54);
+    asm.syscall();
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
+}
+
 fn socket_fd(asm: &mut Assembler, ty: u64, protocol: u64, fail_label: usize) {
     asm.mov_imm64(Reg::Rdi, 2);
     asm.mov_imm64(Reg::Rsi, ty);
@@ -98,18 +111,23 @@ pub fn tcp_connect(asm: &mut Assembler) {
     asm.syscall();
     check_negative(asm, fail_label);
     asm.mov_reg(Reg::Rax, Reg::R8);
+    set_nodelay(asm);
     epilogue(asm);
     fail(asm, fail_label);
 }
 
 pub fn tcp_accept(asm: &mut Assembler) {
+    let fail_label = asm.label();
     prologue(asm);
     asm.mov_imm64(Reg::Rsi, 0);
     asm.mov_imm64(Reg::Rdx, 0);
     asm.mov_imm64(Reg::Rax, 43);
     asm.syscall();
     normalize(asm);
+    check_negative(asm, fail_label);
+    set_nodelay(asm);
     epilogue(asm);
+    fail(asm, fail_label);
 }
 
 pub fn tcp_send(asm: &mut Assembler) {

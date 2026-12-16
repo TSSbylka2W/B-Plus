@@ -2,7 +2,7 @@ use crate::abi::Abi;
 use crate::error::BackendError;
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Reg};
-use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirTerminator, MirVReg};
+use bpc_mir::{MirBlock, MirBlockId, MirConst, MirFunction, MirInstr, MirTerminator, MirVReg};
 use bpc_typecheck::Ty;
 
 pub struct Emitter<'a> {
@@ -11,6 +11,7 @@ pub struct Emitter<'a> {
     function: &'a MirFunction,
     pub(super) slots: Vec<i32>,
     pub(super) abi: Abi,
+    pub(super) consts: Vec<Option<i64>>,
     frame: i32,
 }
 
@@ -40,12 +41,14 @@ impl<'a> Emitter<'a> {
             align_up(cursor, 16).ok_or_else(|| BackendError::new("frame is too large"))?;
         let frame =
             i32::try_from(frame_size).map_err(|_| BackendError::new("frame is too large"))?;
+        let consts = vec![None; function.vregs.len()];
         Ok(Self {
             asm,
             layout,
             function,
             slots,
             abi,
+            consts,
             frame,
         })
     }
@@ -62,6 +65,7 @@ impl<'a> Emitter<'a> {
             if let Some(label) = labels.get(index) {
                 self.asm.bind(*label);
             }
+            self.consts.fill(None);
             for instr in &block.instrs {
                 self.emit_instr(instr)?;
             }
@@ -73,7 +77,7 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
-    fn vreg_ty(&self, reg: MirVReg) -> Ty {
+    pub(super) fn vreg_ty(&self, reg: MirVReg) -> Ty {
         self.function
             .vregs
             .get(reg.index())
@@ -100,11 +104,41 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    pub(super) fn known_const(&self, reg: MirVReg) -> Option<i64> {
+        self.consts.get(reg.index()).copied().flatten()
+    }
+
+    pub(super) fn set_const(&mut self, reg: MirVReg, value: Option<i64>) {
+        if let Some(slot) = self.consts.get_mut(reg.index()) {
+            *slot = value;
+        }
+    }
+
     fn emit_instr(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
+        self.emit_instr_raw(instr)?;
+        if !matches!(instr, MirInstr::Const { .. } | MirInstr::Copy { .. })
+            && let Some(dest) = written_dest(instr)
+        {
+            self.set_const(dest, None);
+        }
+        Ok(())
+    }
+
+    fn emit_instr_raw(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
         match instr {
-            MirInstr::Const { dest, value } => self.emit_const(*dest, value),
+            MirInstr::Const { dest, value } => {
+                self.emit_const(*dest, value)?;
+                let known = match value {
+                    MirConst::Int(number) => Some(number.cast_signed()),
+                    _ => None,
+                };
+                self.set_const(*dest, known);
+                Ok(())
+            }
             MirInstr::Copy { dest, source } => {
                 self.load(*source)?;
+                let known = self.known_const(*source);
+                self.set_const(*dest, known);
                 self.store(*dest)
             }
             MirInstr::Binary {
@@ -112,13 +146,7 @@ impl<'a> Emitter<'a> {
                 op,
                 left,
                 right,
-            } => {
-                let ty = self.vreg_ty(*left);
-                self.load(*left)?;
-                self.load_into(*right, Reg::Rcx)?;
-                self.emit_binary(*op, &ty)?;
-                self.store(*dest)
-            }
+            } => self.emit_binary_instr(*dest, *op, *left, *right),
             MirInstr::Unary { dest, op, operand } => {
                 let ty = self.vreg_ty(*operand);
                 self.load(*operand)?;
@@ -242,6 +270,24 @@ fn block_label(labels: &[usize], id: MirBlockId) -> Result<usize, BackendError> 
         .get(id.index())
         .copied()
         .ok_or_else(|| BackendError::new(format!("missing MIR block {}", id.index())))
+}
+
+fn written_dest(instr: &MirInstr) -> Option<MirVReg> {
+    match instr {
+        MirInstr::Unary { dest, .. }
+        | MirInstr::Cast { dest, .. }
+        | MirInstr::FuncAddr { dest, .. }
+        | MirInstr::SlotAddr { dest, .. }
+        | MirInstr::GlobalAddr { dest, .. }
+        | MirInstr::Offset { dest, .. }
+        | MirInstr::Index { dest, .. }
+        | MirInstr::Load { dest, .. }
+        | MirInstr::LoadBe { dest, .. }
+        | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::Binary { dest, .. } => Some(*dest),
+        MirInstr::Call { dest, .. } => *dest,
+        _ => None,
+    }
 }
 
 fn align_up(value: usize, align: usize) -> Option<usize> {
