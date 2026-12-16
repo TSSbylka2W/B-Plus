@@ -159,3 +159,34 @@ fn parses_every_example_file() {
     assert!(checked > 0, "no example files found");
     assert!(failures.is_empty(), "parse failures: {failures:#?}");
 }
+
+#[test]
+fn parses_layout_attributes_on_structs_and_fields() {
+    let source = "#[repr(C)]\n#[align(16)]\nstruct Packet {\n #[align(4)]\n tag: u16,\n magic: be_u32,\n}\n#[packed]\nstruct Dense { x: u8 }\nfn main() {}\n";
+    let program = parse_ok(source);
+    let ItemKind::Struct(packet) = &program.items()[0].kind else {
+        panic!("expected struct");
+    };
+    assert_eq!(packet.attributes.len(), 2);
+    assert_eq!(packet.attributes[0].name, "repr");
+    assert_eq!(packet.attributes[0].arg.as_deref(), Some("C"));
+    assert_eq!(packet.attributes[1].name, "align");
+    assert_eq!(packet.attributes[1].arg.as_deref(), Some("16"));
+    assert_eq!(packet.fields.len(), 2);
+    assert_eq!(packet.fields[0].attributes.len(), 1);
+    assert_eq!(packet.fields[0].attributes[0].name, "align");
+    assert_eq!(packet.fields[0].attributes[0].arg.as_deref(), Some("4"));
+    assert_eq!(packet.fields[1].attributes.len(), 0);
+    let ItemKind::Struct(dense) = &program.items()[1].kind else {
+        panic!("expected struct");
+    };
+    assert_eq!(dense.attributes.len(), 1);
+    assert_eq!(dense.attributes[0].name, "packed");
+    assert_eq!(dense.attributes[0].arg, None);
+}
+
+#[test]
+fn rejects_attributes_on_non_struct_items() {
+    let error = parse_program("#[repr(C)]\nfn main() {}", "test.b+").expect_err("must fail");
+    assert_eq!(error.diagnostics()[0].id(), "E0001");
+}

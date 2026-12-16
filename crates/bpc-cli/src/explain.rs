@@ -40,6 +40,7 @@ pub fn lookup(raw: &str) -> Result<&'static Entry, String> {
     let id_text = format!("E{id:04}");
     crate::explain_catalog::FRONTEND
         .iter()
+        .chain(crate::explain_layout::LAYOUT)
         .chain(crate::explain_middle::MIDDLE)
         .find(|entry| entry.id == id_text)
         .ok_or_else(|| format!("bpc explain: unknown code {id_text}"))

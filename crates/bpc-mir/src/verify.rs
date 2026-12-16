@@ -94,10 +94,11 @@ impl Verifier<'_> {
             MirInstr::Const { dest, .. }
             | MirInstr::FuncAddr { dest, .. }
             | MirInstr::Opaque { dest, .. }
-            | MirInstr::ReadEvent { dest, .. } => {
+            | MirInstr::ReadEvent { dest, .. }
+            | MirInstr::GlobalAddr { dest, .. } => {
                 self.check_vreg(function, *dest, vreg_count);
             }
-            MirInstr::Copy { dest, source } => {
+            MirInstr::Copy { dest, source } | MirInstr::MemCopy { dest, source, .. } => {
                 self.check_vreg(function, *dest, vreg_count);
                 self.check_vreg(function, *source, vreg_count);
             }
@@ -138,11 +139,9 @@ impl Verifier<'_> {
                     );
                 }
             }
-            MirInstr::GlobalAddr { dest, .. } | MirInstr::Load { dest, .. } => {
+            MirInstr::Load { dest, address, .. } | MirInstr::LoadBe { dest, address, .. } => {
                 self.check_vreg(function, *dest, vreg_count);
-                if let MirInstr::Load { address, .. } = instr {
-                    self.check_vreg(function, *address, vreg_count);
-                }
+                self.check_vreg(function, *address, vreg_count);
             }
             MirInstr::Offset { dest, base, .. } => {
                 self.check_vreg(function, *dest, vreg_count);
@@ -155,9 +154,12 @@ impl Verifier<'_> {
                 self.check_vreg(function, *base, vreg_count);
                 self.check_vreg(function, *index, vreg_count);
             }
-            MirInstr::Store { address, value } => {
+            MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
                 self.check_vreg(function, *address, vreg_count);
                 self.check_vreg(function, *value, vreg_count);
+            }
+            MirInstr::Zero { address, .. } => {
+                self.check_vreg(function, *address, vreg_count);
             }
             MirInstr::BoundsCheck { index, length } => {
                 self.check_vreg(function, *index, vreg_count);

@@ -12,6 +12,13 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Zero-copy foundation M1: deterministic `LayoutEngine` shared by typecheck,
+  HIR, MIR, x64 PE/ELF backends, VM and CLI; struct attributes `#[repr(C)]`,
+  `#[packed]` and `#[align(N)]` with exact offsets/sizes/alignment and
+  diagnostics E0320–E0323; big-endian integer types `be_u16`/`be_u32`/`be_u64`
+  with MIR `LoadBe`/`StoreBe`, x64 `bswap`/`rol ax, 8`, VM `from_be_bytes`/
+  `to_be_bytes`, explicit-cast enforcement (E0324), and E2E case `endian`
+  (23 cases per target).
 - Rust workspace rewrite of the compiler: `bpc-lexer`, `bpc-parser`,
   `bpc-resolver`, `bpc-typecheck`, `bpc-strict`, `bpc-hir`, `bpc-bir`,
   `bpc-mir`, `bpc-vm`, `bpc-backend` and the `bpc` CLI.

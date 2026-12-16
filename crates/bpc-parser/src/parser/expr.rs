@@ -229,3 +229,16 @@ fn binary_op(kind: TokenKind) -> Option<(BinaryOp, u8)> {
     };
     Some(result)
 }
+
+impl Parser {
+    pub(crate) fn parse_arguments(&mut self) -> ParseResult<Vec<Expr>> {
+        let mut args = Vec::new();
+        while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
+            args.push(self.parse_expr()?);
+            if self.eat(TokenKind::Comma).is_none() {
+                break;
+            }
+        }
+        Ok(args)
+    }
+}

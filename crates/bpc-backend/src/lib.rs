@@ -8,6 +8,7 @@ mod elf;
 mod emit;
 mod emit_expr;
 mod emit_mem;
+mod emit_typed;
 mod error;
 mod event;
 mod exports;
