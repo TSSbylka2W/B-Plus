@@ -1,5 +1,5 @@
 use super::{ParseResult, Parser};
-use crate::ast::{Expr, ExprKind, FieldInit, Literal, MatchArm};
+use crate::ast::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
 use bpc_lexer::TokenKind;
 
 const NAME_KEYWORDS: &[TokenKind] = &[
@@ -93,6 +93,8 @@ impl Parser {
                     self.span(start),
                 ))
             }
+            TokenKind::KwSizeof => self.parse_sizeof(false),
+            TokenKind::KwAlignof => self.parse_sizeof(true),
             TokenKind::Identifier | TokenKind::KwSelf => self.parse_name_expression(),
             kind if is_name_keyword(kind) => self.parse_name_expression(),
             TokenKind::LParen => self.parse_parenthesized(),
@@ -129,6 +131,44 @@ impl Parser {
                 Err(())
             }
         }
+    }
+
+    fn parse_sizeof(&mut self, alignment: bool) -> ParseResult<Expr> {
+        let keyword = self.advance();
+        self.expect(TokenKind::LParen, "expected ( after sizeof/alignof")?;
+        let operand = if self.starts_unambiguous_type() {
+            SizeofOperand::Type(self.parse_type()?)
+        } else {
+            SizeofOperand::Expr(Box::new(self.with_struct_literal(true, Self::parse_expr)?))
+        };
+        self.expect(TokenKind::RParen, "expected ) after sizeof/alignof operand")?;
+        let kind = if alignment {
+            ExprKind::Alignof(operand)
+        } else {
+            ExprKind::Sizeof(operand)
+        };
+        Ok(Expr::new(kind, self.span(keyword.start())))
+    }
+
+    fn starts_unambiguous_type(&self) -> bool {
+        matches!(
+            self.kind(),
+            TokenKind::KwI8
+                | TokenKind::KwI16
+                | TokenKind::KwI32
+                | TokenKind::KwI64
+                | TokenKind::KwU8
+                | TokenKind::KwU16
+                | TokenKind::KwU32
+                | TokenKind::KwU64
+                | TokenKind::KwF32
+                | TokenKind::KwF64
+                | TokenKind::KwBool
+                | TokenKind::KwString
+                | TokenKind::KwVoid
+                | TokenKind::KwAny
+                | TokenKind::LBracket
+        )
     }
 
     fn parse_literal(&mut self) -> Expr {

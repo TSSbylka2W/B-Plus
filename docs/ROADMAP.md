@@ -111,6 +111,9 @@
   `mem_read_u8`/`mem_write_u8`/`mem_read_i64`/`mem_write_i64`, `str_concat`,
   `i64_to_string` в VM и нативных бэкендах (Linux и Windows), с примером
   `examples/memory_strings.b+`;
+- [x] compile-time `sizeof`/`alignof` для типов и выражений (структуры,
+  перечисления, массивы, скаляры, ссылки, `#[packed]`/`#[align]`), с примером
+  `examples/sizeof.b+`;
 - [x] расширенная диагностика (подсказки, исправления): `bpc fix <file> [-w]`
   применяет safe-фиксы из диагностик (пропущенные закрывающие `)`, `]`, `}`,
   недостижимые операторы и ветви `match`, `let mut` для изменяемой

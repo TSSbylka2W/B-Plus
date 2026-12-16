@@ -253,6 +253,12 @@ fn evaluates_memory_and_string_builtins() {
 }
 
 #[test]
+fn evaluates_sizeof_and_alignof() {
+    let source = "struct Pair {\n a: i64,\n b: i32,\n}\nfn main() {\n var x: i64 = 0\n print_i64(sizeof(i8))\n print_i64(sizeof(Pair))\n print_i64(sizeof([3]i32))\n print_i64(sizeof(x))\n print_i64(sizeof(&x))\n print_i64(alignof(Pair))\n print_i64(sizeof(Pair { a: 1, b: 2 }))\n}\n";
+    assert_eq!(run(source), "1\n16\n12\n8\n8\n8\n16\n");
+}
+
+#[test]
 fn evaluates_big_endian_and_packed_structs() {
     let source = "#[repr(C)]\nstruct Header {\n magic: be_u32,\n tag: be_u16,\n len: u16,\n}\n#[packed]\nstruct Packed {\n flag: u8,\n value: be_u32,\n}\nfn main() {\n let h = Header { magic: 0x01020304, tag: 0x0506, len: 3 }\n print_i64(h.magic as i64)\n print_i64(h.tag as i64)\n print_i64(h.len as i64)\n let p = Packed { flag: 7, value: 0x11223344 }\n print_i64(p.flag as i64)\n print_i64(p.value as i64)\n}\n";
     assert_eq!(run(source), "16909060\n1286\n3\n7\n287454020\n");

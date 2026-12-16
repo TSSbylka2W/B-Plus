@@ -5,7 +5,7 @@ pub mod pattern;
 pub mod stmt;
 pub mod ty;
 
-pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm};
+pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
 pub use item::{
     Attribute, EntryItem, EnumItem, FieldDef, FireItem, FunctionItem, ImportItem, Item, ItemKind,
     Param, PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem,

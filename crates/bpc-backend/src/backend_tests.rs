@@ -173,6 +173,15 @@ fn compile_memory_and_string_builtins_for_both_targets() {
 }
 
 #[test]
+fn compile_sizeof_and_alignof_for_both_targets() {
+    let source = "struct Pair {\n a: i64,\n b: i32,\n}\nfn main() {\n let x: i64 = sizeof(Pair) + alignof([4]u16) + sizeof(1)\n print_i64(x)\n}\n";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7fELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+}
+
+#[test]
 fn dll_image_has_sorted_exports() {
     let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
                   export fn zeta() -> i64 { return 9 }\nfn main() {}";

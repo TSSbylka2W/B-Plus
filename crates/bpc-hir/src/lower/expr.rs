@@ -2,7 +2,7 @@ use super::{Binding, Lowerer};
 use crate::expr::{HirExpr, HirExprKind, HirLiteral};
 use crate::module::{BuiltinFunction, HirFunctionKind};
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Expr, ExprKind, UnaryOp};
+use bpc_parser::ast::{Expr, ExprKind, SizeofOperand, UnaryOp};
 use bpc_typecheck::Ty;
 
 impl Lowerer<'_> {
@@ -87,7 +87,41 @@ impl Lowerer<'_> {
                 operand: Box::new(self.lower_expr(operand)),
                 target: self.ty_of_expr(expr),
             },
+            ExprKind::Sizeof(operand) => self.lower_sizeof(operand, false),
+            ExprKind::Alignof(operand) => self.lower_sizeof(operand, true),
         }
+    }
+
+    fn lower_sizeof(&self, operand: &SizeofOperand, alignment: bool) -> HirExprKind {
+        let ty = match operand {
+            SizeofOperand::Type(target) => self.resolve_type(target),
+            SizeofOperand::Expr(inner) => self.sizeof_operand_type(inner),
+        };
+        let layouts = self.checked.layouts();
+        let value = if alignment {
+            layouts.align_of(&ty)
+        } else {
+            layouts.size_of(&ty)
+        };
+        HirExprKind::Literal(HirLiteral::Int {
+            value: u128::from(value),
+            text: value.to_string(),
+        })
+    }
+
+    fn sizeof_operand_type(&self, expr: &Expr) -> Ty {
+        if let ExprKind::Identifier(name) = &expr.kind
+            && self.lookup_binding(name).is_none()
+            && let Some(def) = self
+                .references
+                .get(&expr.span)
+                .copied()
+                .or_else(|| self.resolution.lookup_from_root(name))
+            && (self.struct_ids.contains_key(&def) || self.enum_ids.contains_key(&def))
+        {
+            return Ty::Named(def);
+        }
+        self.ty_of_expr(expr)
     }
 
     fn lower_call(&mut self, callee: &Expr, args: &[Expr]) -> HirExprKind {

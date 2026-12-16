@@ -12,15 +12,15 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
-- Memory and string builtins `mem_alloc`, `mem_free`, `mem_copy`, `mem_set`,
-  `mem_read_u8`, `mem_write_u8`, `mem_read_i64`, `mem_write_i64`, `str_concat`,
-  `i64_to_string` in the resolver, HIR, typechecker, VM, and native x64 runtimes
-  (Linux and Windows), with `examples/memory_strings.b+` E2E coverage.
+- Compile-time `sizeof`/`alignof` for types and expressions over `LayoutEngine`
+  (structs, enums, arrays, scalars, refs, `#[packed]`/`#[align]`), `examples/sizeof.b+`.
+- Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`,
+  `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus
+  `examples/memory_strings.b+` E2E coverage.
 - File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`,
   `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
-  `append_file` implemented across the resolver, HIR, typechecker, VM, and
-  native x64 runtimes (Linux syscalls and WinAPI imports) with a bump
-  allocator for `read_file` results, plus `examples/file_io.b+` E2E coverage.
+  `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes
+  with a bump allocator for `read_file` results and `examples/file_io.b+` E2E.
 - Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe machine-applicable
   fixes attached to parser errors for missing closing `)`, `]`, `}`,
   strict-checker errors `E0402`/`E0403`/`E0405` (unreachable/duplicate match
