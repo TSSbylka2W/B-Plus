@@ -5,6 +5,10 @@ use bpc_mir::{MirSlotId, MirVReg};
 
 impl Emitter<'_> {
     pub(super) fn load_into(&mut self, reg: MirVReg, dest: Reg) -> Result<(), BackendError> {
+        if let Some(value) = self.known_const(reg) {
+            self.asm.mov_imm64(dest, value.cast_unsigned());
+            return Ok(());
+        }
         if let Some(source) = self.alloc_regs.get(reg.index()).copied().flatten() {
             if source != dest {
                 self.asm.mov_reg(dest, source);
@@ -95,9 +99,6 @@ impl Emitter<'_> {
                 "native backend supports too many call arguments",
             ));
         }
-        if self.abi.shadow {
-            self.asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
-        }
         for (index, arg) in args.iter().enumerate() {
             let register = self
                 .abi
@@ -114,10 +115,17 @@ impl Emitter<'_> {
                 .ok_or_else(|| BackendError::new("too many call arguments"))?;
             self.load_into(sret, *register)?;
         }
-        self.load_into(callee, Reg::R11)?;
-        self.asm.call_reg(Reg::R11);
-        if self.abi.shadow {
-            self.asm.alu_imm32(AluOp::Add, Reg::Rsp, 32);
+        if let Some(label) = self
+            .func_targets
+            .get(callee.index())
+            .copied()
+            .flatten()
+            .and_then(|function| self.layout.code_label(function))
+        {
+            self.asm.call_label(label);
+        } else {
+            self.load_into(callee, Reg::R11)?;
+            self.asm.call_reg(Reg::R11);
         }
         if let Some(dest) = dest {
             self.store(dest)?;

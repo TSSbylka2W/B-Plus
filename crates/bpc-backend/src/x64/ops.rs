@@ -16,6 +16,24 @@ pub enum Cond {
 }
 
 impl Cond {
+    pub const fn invert(self) -> Option<Self> {
+        match self {
+            Self::Equal => Some(Self::NotEqual),
+            Self::NotEqual => Some(Self::Equal),
+            Self::Less => Some(Self::GreaterEqual),
+            Self::LessEqual => Some(Self::Greater),
+            Self::Greater => Some(Self::LessEqual),
+            Self::GreaterEqual => Some(Self::Less),
+            Self::Below => Some(Self::AboveEqual),
+            Self::BelowEqual => Some(Self::Above),
+            Self::Above => Some(Self::BelowEqual),
+            Self::AboveEqual => Some(Self::Below),
+            Self::Parity => Some(Self::NotParity),
+            Self::NotParity => Some(Self::Parity),
+            Self::NotSign => None,
+        }
+    }
+
     pub const fn code(self) -> u8 {
         match self {
             Self::Equal => 4,
