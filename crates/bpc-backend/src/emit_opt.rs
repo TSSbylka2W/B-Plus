@@ -13,6 +13,42 @@ pub struct BranchPlan {
     pub right: MirVReg,
 }
 
+pub fn dead_func_addrs(function: &MirFunction) -> Vec<Vec<bool>> {
+    let mut uses = vec![0_usize; function.vregs.len()];
+    for block in &function.blocks {
+        if let Some(terminator) = &block.terminator {
+            count_terminator(terminator, &mut uses);
+        }
+        for instr in &block.instrs {
+            count_uses(instr, &mut uses);
+        }
+    }
+    let mut skips = Vec::with_capacity(function.blocks.len());
+    for block in &function.blocks {
+        let mut row = vec![false; block.instrs.len()];
+        for position in 0..block.instrs.len() {
+            let MirInstr::Call { callee, .. } = &block.instrs[position] else {
+                continue;
+            };
+            if uses.get(callee.index()).copied().unwrap_or(0) != 1 {
+                continue;
+            }
+            for earlier in (0..position).rev() {
+                let instr = &block.instrs[earlier];
+                if crate::emit_util::written_dest(instr) != Some(*callee) {
+                    continue;
+                }
+                if matches!(instr, MirInstr::FuncAddr { .. }) {
+                    row[earlier] = true;
+                }
+                break;
+            }
+        }
+        skips.push(row);
+    }
+    skips
+}
+
 pub fn compare_cond(op: BinaryOp) -> Option<Cond> {
     match op {
         BinaryOp::Equal => Some(Cond::Equal),
@@ -77,17 +113,33 @@ pub fn emit_branch_plan(
     plan: BranchPlan,
     then_label: usize,
     else_label: usize,
+    next_label: Option<usize>,
 ) -> Result<(), BackendError> {
     let cond = compare_cond(plan.op)
         .ok_or_else(|| BackendError::new("unsupported fused branch comparison"))?;
     emitter.load(plan.left)?;
-    if let Some(value) = emitter.known_const(plan.right)
-        && let Ok(immediate) = i32::try_from(value)
-    {
-        emitter.asm.alu_imm32(AluOp::Compare, Reg::Rax, immediate);
+    let immediate = emitter
+        .known_const(plan.right)
+        .and_then(|value| i32::try_from(value).ok());
+    if let Some(short) = immediate {
+        if short == 0 && matches!(cond, Cond::Equal | Cond::NotEqual) {
+            emitter.asm.test(Reg::Rax, Reg::Rax);
+        } else {
+            emitter.asm.alu_imm32(AluOp::Compare, Reg::Rax, short);
+        }
     } else {
         emitter.load_into(plan.right, Reg::Rcx)?;
         emitter.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rcx);
+    }
+    if next_label == Some(then_label)
+        && let Some(inverted) = cond.invert()
+    {
+        emitter.asm.jump_if(inverted, else_label);
+        return Ok(());
+    }
+    if next_label == Some(else_label) {
+        emitter.asm.jump_if(cond, then_label);
+        return Ok(());
     }
     emitter.asm.jump_if(cond, then_label);
     emitter.asm.jump(else_label);

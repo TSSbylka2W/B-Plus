@@ -3,6 +3,60 @@ use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt::defined_vreg;
 use std::collections::HashMap;
 
+pub fn coalesce_single_def_copies(function: &mut MirFunction) {
+    let mut defs = vec![0_u32; function.vregs.len()];
+    for param in &function.params {
+        bump_def(&mut defs, *param);
+    }
+    if let Some(sret) = function.sret {
+        bump_def(&mut defs, sret);
+    }
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            if let Some(dest) = defined_vreg(instr) {
+                bump_def(&mut defs, dest);
+            }
+        }
+    }
+    let mut replacements: HashMap<MirVReg, MirVReg> = HashMap::new();
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            if let MirInstr::Copy { dest, source } = instr
+                && dest != source
+                && defs.get(dest.index()).copied() == Some(1)
+                && defs.get(source.index()).copied() == Some(1)
+            {
+                replacements.insert(*dest, *source);
+            }
+        }
+    }
+    if replacements.is_empty() {
+        return;
+    }
+    let mut aliases: HashMap<MirVReg, MirVReg> = HashMap::new();
+    for dest in replacements.keys() {
+        let source = resolve(&replacements, *dest);
+        if source != *dest {
+            aliases.insert(*dest, source);
+        }
+    }
+    for block in &mut function.blocks {
+        block.instrs.retain(
+            |instr| !matches!(instr, MirInstr::Copy { dest, .. } if aliases.contains_key(dest)),
+        );
+        for instr in &mut block.instrs {
+            rewrite_uses(instr, &aliases);
+        }
+        rewrite_terminator(&mut block.terminator, &aliases);
+    }
+}
+
+fn bump_def(defs: &mut [u32], reg: MirVReg) {
+    if let Some(slot) = defs.get_mut(reg.index()) {
+        *slot = slot.saturating_add(1);
+    }
+}
+
 pub fn propagate_copies(function: &mut MirFunction) {
     for block in &mut function.blocks {
         let mut aliases: HashMap<MirVReg, MirVReg> = HashMap::new();

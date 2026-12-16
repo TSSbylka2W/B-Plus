@@ -88,6 +88,20 @@ impl Assembler {
     }
 
     pub fn mov_imm64(&mut self, dest: Reg, value: u64) {
+        if let Ok(short) = u32::try_from(value) {
+            self.rex_opt(false, 0, 0, dest.code());
+            self.byte(0xB8 | low3(dest.code()));
+            self.imm32(short.cast_signed());
+            return;
+        }
+        let signed = value.cast_signed();
+        if let Ok(short) = i32::try_from(signed) {
+            self.rex_opt(true, 0, 0, dest.code());
+            self.byte(0xC7);
+            self.modrm(3, 0, dest.code());
+            self.imm32(short);
+            return;
+        }
         self.rex(0, 0, dest.code());
         self.byte(0xB8 | low3(dest.code()));
         self.bytes.extend_from_slice(&value.to_le_bytes());

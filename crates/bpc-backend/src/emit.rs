@@ -1,9 +1,9 @@
 use crate::abi::Abi;
 use crate::error::BackendError;
 use crate::layout::Layout;
-use crate::x64::{AluOp, Assembler, Cond, Reg};
+use crate::x64::{AluOp, Assembler, Reg};
 use bpc_hir::{BuiltinFunction, FunctionId};
-use bpc_mir::{MirBlock, MirConst, MirFunction, MirInstr, MirTerminator, MirVReg};
+use bpc_mir::{MirConst, MirFunction, MirInstr, MirVReg};
 use bpc_typecheck::Ty;
 
 pub struct Emitter<'a> {
@@ -13,6 +13,7 @@ pub struct Emitter<'a> {
     pub(super) slots: Vec<i32>,
     pub(super) abi: Abi,
     pub(super) consts: Vec<Option<i64>>,
+    static_consts: Vec<Option<i64>>,
     pub(super) func_targets: Vec<Option<FunctionId>>,
     pub(super) builtins: &'a [(FunctionId, BuiltinFunction)],
     pub(super) alloc_regs: Vec<Option<Reg>>,
@@ -50,7 +51,15 @@ impl<'a> Emitter<'a> {
         let allocation = crate::regalloc::allocate(function, abi.shadow);
         let (frame, frame_base) =
             crate::emit_regs::frame_sizes(frame_base, allocation.saved.len())?;
+        let frame = if abi.shadow {
+            frame
+                .checked_add(32)
+                .ok_or_else(|| BackendError::new("frame is too large"))?
+        } else {
+            frame
+        };
         let consts = vec![None; function.vregs.len()];
+        let static_consts = crate::emit_consts::single_def_consts(function);
         let func_targets = vec![None; function.vregs.len()];
         Ok(Self {
             asm,
@@ -59,6 +68,7 @@ impl<'a> Emitter<'a> {
             slots,
             abi,
             consts,
+            static_consts,
             func_targets,
             builtins,
             alloc_regs: allocation.regs,
@@ -73,6 +83,7 @@ impl<'a> Emitter<'a> {
         let labels: Vec<usize> = blocks.iter().map(|_| self.asm.label()).collect();
         let epilogue = self.asm.label();
         let plans = crate::emit_opt::plan(self.function);
+        let func_skips = crate::emit_opt::dead_func_addrs(self.function);
         self.prologue()?;
         let entry = crate::emit_util::block_label(&labels, self.function.entry)
             .map_err(|_| BackendError::new("missing entry block"))?;
@@ -88,9 +99,35 @@ impl<'a> Emitter<'a> {
                 if plan.is_some_and(|value| value.instr == position) {
                     continue;
                 }
+                if func_skips
+                    .get(index)
+                    .and_then(|row| row.get(position))
+                    .copied()
+                    .unwrap_or(false)
+                    && let MirInstr::FuncAddr { dest, function } = instr
+                {
+                    self.set_func_target(*dest, Some(*function));
+                    continue;
+                }
+                if let MirInstr::Const { dest, .. } = instr
+                    && self
+                        .static_consts
+                        .get(dest.index())
+                        .copied()
+                        .flatten()
+                        .is_some()
+                {
+                    continue;
+                }
                 self.emit_instr(instr)?;
             }
-            self.terminator(block, &labels, epilogue, plan)?;
+            self.terminator(
+                block,
+                &labels,
+                epilogue,
+                plan,
+                labels.get(index + 1).copied(),
+            )?;
         }
         self.asm.bind(epilogue);
         crate::emit_regs::restore(self.asm, self.frame_base, &self.saved_regs)?;
@@ -128,7 +165,11 @@ impl<'a> Emitter<'a> {
     }
 
     pub(super) fn known_const(&self, reg: MirVReg) -> Option<i64> {
-        self.consts.get(reg.index()).copied().flatten()
+        self.consts
+            .get(reg.index())
+            .copied()
+            .flatten()
+            .or_else(|| self.static_consts.get(reg.index()).copied().flatten())
     }
 
     pub(super) fn set_const(&mut self, reg: MirVReg, value: Option<i64>) {
@@ -251,49 +292,5 @@ impl<'a> Emitter<'a> {
                 self.store(*dest)
             }
         }
-    }
-
-    fn terminator(
-        &mut self,
-        block: &MirBlock,
-        labels: &[usize],
-        epilogue: usize,
-        plan: Option<crate::emit_opt::BranchPlan>,
-    ) -> Result<(), BackendError> {
-        let Some(terminator) = &block.terminator else {
-            return Err(BackendError::new("MIR block has no terminator"));
-        };
-        match terminator {
-            MirTerminator::Goto(target) => {
-                let target = crate::emit_util::block_label(labels, *target)?;
-                self.asm.jump(target);
-            }
-            MirTerminator::Branch {
-                condition,
-                then_block,
-                else_block,
-            } => {
-                let then_label = crate::emit_util::block_label(labels, *then_block)?;
-                let else_label = crate::emit_util::block_label(labels, *else_block)?;
-                if let Some(plan) = plan {
-                    crate::emit_opt::emit_branch_plan(self, plan, then_label, else_label)?;
-                } else {
-                    self.load(*condition)?;
-                    self.asm.test(Reg::Rax, Reg::Rax);
-                    self.asm.jump_if(Cond::NotEqual, then_label);
-                    self.asm.jump(else_label);
-                }
-            }
-            MirTerminator::Return(value) => {
-                if let Some(value) = value {
-                    self.load(*value)?;
-                } else {
-                    self.asm.mov_imm64(Reg::Rax, 0);
-                }
-                self.asm.jump(epilogue);
-            }
-            MirTerminator::Unreachable => self.asm.ud2(),
-        }
-        Ok(())
     }
 }
