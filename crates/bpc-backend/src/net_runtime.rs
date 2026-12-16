@@ -117,17 +117,13 @@ pub fn tcp_connect(asm: &mut Assembler) {
 }
 
 pub fn tcp_accept(asm: &mut Assembler) {
-    let fail_label = asm.label();
     prologue(asm);
     asm.mov_imm64(Reg::Rsi, 0);
     asm.mov_imm64(Reg::Rdx, 0);
     asm.mov_imm64(Reg::Rax, 43);
     asm.syscall();
     normalize(asm);
-    check_negative(asm, fail_label);
-    set_nodelay(asm);
     epilogue(asm);
-    fail(asm, fail_label);
 }
 
 pub fn tcp_send(asm: &mut Assembler) {
