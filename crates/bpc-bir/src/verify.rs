@@ -155,7 +155,9 @@ impl Verifier<'_> {
                     self.check_reg(function, block, *value, reg_count);
                 }
             }
-            BirInstr::Load { dest, place } | BirInstr::AddressOf { dest, place } => {
+            BirInstr::Slice { dest, place, .. }
+            | BirInstr::Load { dest, place }
+            | BirInstr::AddressOf { dest, place } => {
                 self.check_reg(function, block, *dest, reg_count);
                 self.check_place(function, block, place, reg_count);
             }

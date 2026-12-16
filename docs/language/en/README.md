@@ -13,7 +13,7 @@ documents so each topic can be read on its own.
 | Operators and precedence | [operators.md](operators.md) | ✅ |
 | `if`, `while`, `for`, `break`, `continue` | [control-flow.md](control-flow.md) | ✅ |
 | Functions, parameters, `return`, `extern fn` | [functions.md](functions.md) | ✅ |
-| Arrays and slices | [collections.md](collections.md) | ⛔ |
+| Arrays and slices | [collections.md](collections.md) | ✅ |
 | Structs and enums | [structs-enums.md](structs-enums.md) | ⛔ |
 | Comments | [comments.md](comments.md) | ✅ |
 | Errors and diagnostics | [diagnostics.md](diagnostics.md) | ✅ |

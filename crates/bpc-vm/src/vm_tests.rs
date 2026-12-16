@@ -89,6 +89,27 @@ fn reports_out_of_bounds_index() {
 }
 
 #[test]
+fn reports_out_of_bounds_slice_index() {
+    let mir = lower_source(
+        "fn main() {\n var xs: [3]i64 = [1, 2, 3]\n var s: []i64 = xs\n let i: i64 = 3\n print_i64(s[i])\n}",
+        "test.b+",
+    );
+    let error = match crate::run_program(&mir) {
+        Ok(_) => String::new(),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.contains("index out of bounds"), "{error}");
+}
+
+#[test]
+fn evaluates_slices_and_len() {
+    let output = run(
+        "fn first(s: []i64) -> i64 { return s[0] }\nfn main() {\n var xs: [3]i64 = [4, 5, 6]\n var s: []i64 = xs\n s[1] = 9\n print_i64(len(xs))\n print_i64(len(s))\n print_i64(first(s))\n print_i64(xs[1])\n}",
+    );
+    assert_eq!(output, "3\n3\n4\n9\n");
+}
+
+#[test]
 fn evaluates_loops_and_branches() {
     let output = run(
         "fn main() {\n var total: i64 = 0\n for i in 0..5 { if i == 3 { continue } total += i }\n var j: i64 = 0\n while j < 3 { total += j j += 1 }\n print_i64(total)\n}",

@@ -96,6 +96,11 @@ impl Vm<'_> {
                 self.output.extend_from_slice(text.as_bytes());
                 self.output.push(b'\n');
             }
+            BuiltinFunction::Len => {
+                let address = args.first().copied().unwrap_or(0);
+                let value = self.memory.load(address.saturating_add(8))?;
+                return Ok(Some(value));
+            }
         }
         Ok(Some(0))
     }

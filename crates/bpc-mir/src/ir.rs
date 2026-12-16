@@ -127,7 +127,7 @@ pub enum MirInstr {
     },
     BoundsCheck {
         index: MirVReg,
-        length: u64,
+        length: MirVReg,
     },
     Opaque {
         dest: MirVReg,

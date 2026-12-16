@@ -21,12 +21,19 @@ impl Checker<'_> {
         help: &str,
     ) -> Ty {
         let actual = self.infer_expr(expr, expected);
-        self.types.insert(expr.span, actual.clone());
-        if let Some(expected_ty) = expected
-            && !expected_ty.compatible_with(&actual)
-        {
-            self.mismatch(code, expected_ty, &actual, expr.span, help);
+        if let Some(expected_ty) = expected {
+            if expected_ty.coerces_from_array(&actual) {
+                self.types.insert(expr.span, actual);
+                self.coerced.insert(expr.span, expected_ty.clone());
+                return expected_ty.clone();
+            }
+            if !expected_ty.compatible_with(&actual) {
+                self.types.insert(expr.span, actual.clone());
+                self.mismatch(code, expected_ty, &actual, expr.span, help);
+                return actual;
+            }
         }
+        self.types.insert(expr.span, actual.clone());
         actual
     }
 

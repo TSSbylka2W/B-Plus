@@ -19,4 +19,5 @@ types_lite|examples/types_lite.b+|tests/e2e/expected/types_lite.txt
 struct_literals|examples/struct_literals.b+|tests/e2e/expected/struct_literals.txt
 references|examples/references.b+|tests/e2e/expected/references.txt
 floats|examples/floats.b+|tests/e2e/expected/floats.txt
+slices|examples/slices.b+|tests/e2e/expected/slices.txt
 bounds_fail|examples/bounds_fail.b+|tests/e2e/expected/bounds_fail.txt||134

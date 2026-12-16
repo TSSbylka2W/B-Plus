@@ -6,11 +6,12 @@ use std::collections::HashMap;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CheckedProgram {
     types: HashMap<ByteSpan, Ty>,
+    coerced: HashMap<ByteSpan, Ty>,
 }
 
 impl CheckedProgram {
-    pub(crate) const fn new(types: HashMap<ByteSpan, Ty>) -> Self {
-        Self { types }
+    pub(crate) fn new(types: HashMap<ByteSpan, Ty>, coerced: HashMap<ByteSpan, Ty>) -> Self {
+        Self { types, coerced }
     }
 
     pub fn ty_of(&self, span: ByteSpan) -> Option<&Ty> {
@@ -19,6 +20,10 @@ impl CheckedProgram {
 
     pub fn ty_of_expr(&self, expr: &Expr) -> Option<&Ty> {
         self.types.get(&expr.span)
+    }
+
+    pub fn coerced_type(&self, span: ByteSpan) -> Option<&Ty> {
+        self.coerced.get(&span)
     }
 
     pub fn len(&self) -> usize {

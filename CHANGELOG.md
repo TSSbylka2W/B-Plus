@@ -33,6 +33,11 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 - CLI diagnostics commands: `bpc ir <file>` prints the lowered MIR with
   functions, vregs, slots, blocks and instructions; `bpc doctor` runs a
   frontend self-test and emits both PE and ELF images in memory.
+- Slices `[]T` and the `len` builtin: `[N]T` coerces implicitly to `[]T`,
+  slices are `(pointer, length)` aggregates with reads, writes, dynamic
+  bounds checks, passing and returning through functions; `len` folds to
+  `N` for `[N]T` and reads the length word for slices; aggregate locals are
+  zero-initialized on entry (E2E case `slices`, 21 cases per target).
 
 ## [0.2.2] - 2026-11-13
 

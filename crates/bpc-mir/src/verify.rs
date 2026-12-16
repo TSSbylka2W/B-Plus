@@ -159,8 +159,9 @@ impl Verifier<'_> {
                 self.check_vreg(function, *address, vreg_count);
                 self.check_vreg(function, *value, vreg_count);
             }
-            MirInstr::BoundsCheck { index, .. } => {
+            MirInstr::BoundsCheck { index, length } => {
                 self.check_vreg(function, *index, vreg_count);
+                self.check_vreg(function, *length, vreg_count);
             }
         }
     }

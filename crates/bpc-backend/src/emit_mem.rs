@@ -110,10 +110,10 @@ impl Emitter<'_> {
     pub(super) fn emit_bounds_check(
         &mut self,
         index: MirVReg,
-        length: u64,
+        length: MirVReg,
     ) -> Result<(), BackendError> {
         self.load(index)?;
-        self.asm.mov_imm64(Reg::R10, length);
+        self.load_into(length, Reg::R10)?;
         self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);
         let ok = self.asm.label();
         self.asm.jump_if(Cond::Below, ok);

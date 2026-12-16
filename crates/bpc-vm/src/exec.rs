@@ -283,9 +283,10 @@ impl<'a> Vm<'a> {
     }
 }
 
-fn bounds_check(regs: &[u64], index: MirVReg, length: u64) -> Result<(), VmError> {
+fn bounds_check(regs: &[u64], index: MirVReg, length: MirVReg) -> Result<(), VmError> {
     let value = reg(regs, index)?;
-    if value >= length {
+    let bound = reg(regs, length)?;
+    if value >= bound {
         return Err(VmError::new("index out of bounds"));
     }
     Ok(())

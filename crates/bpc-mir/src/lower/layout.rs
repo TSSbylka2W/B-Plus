@@ -41,10 +41,14 @@ impl Layouts {
     pub fn words_of(&self, ty: &Ty) -> u32 {
         match ty {
             Ty::Array { length, element } => {
-                let count = length
-                    .and_then(|value| u32::try_from(value).ok())
-                    .unwrap_or(1);
-                count.saturating_mul(self.words_of(element)).max(1)
+                let Some(value) = length else {
+                    return 2;
+                };
+                let count = u32::try_from(*value).ok();
+                count
+                    .unwrap_or(1)
+                    .saturating_mul(self.words_of(element))
+                    .max(1)
             }
             Ty::Named(def) => {
                 if self.enums.contains(def) {
@@ -110,9 +114,10 @@ fn words_of_ty(
 ) -> u32 {
     match ty {
         Ty::Array { length, element } => {
-            let count = length
-                .and_then(|value| u32::try_from(value).ok())
-                .unwrap_or(1);
+            let Some(length) = length else {
+                return 2;
+            };
+            let count = u32::try_from(*length).unwrap_or(1);
             count
                 .saturating_mul(words_of_ty(hir, element, cache, visiting))
                 .max(1)

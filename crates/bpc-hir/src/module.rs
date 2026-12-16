@@ -77,6 +77,7 @@ pub struct HirVariant {
 pub enum BuiltinFunction {
     Print,
     PrintI64,
+    Len,
 }
 
 impl BuiltinFunction {
@@ -84,6 +85,7 @@ impl BuiltinFunction {
         match name {
             "print" => Some(Self::Print),
             "print_i64" => Some(Self::PrintI64),
+            "len" => Some(Self::Len),
             _ => None,
         }
     }
@@ -92,6 +94,7 @@ impl BuiltinFunction {
         match self {
             Self::Print => "print",
             Self::PrintI64 => "print_i64",
+            Self::Len => "len",
         }
     }
 }

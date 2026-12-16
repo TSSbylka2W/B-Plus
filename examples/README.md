@@ -7,6 +7,7 @@
 | `fizzbuzz.b+` | METAL | работает (E2E) |
 | `basics.b+` | METAL | работает (E2E): `+=`, `for in`, escapes |
 | `arrays.b+` | METAL | работает (E2E): `[N]i64`, литерал, `xs[i]` |
+| `slices.b+` | METAL | работает (E2E): `[]T`, коэрция `[N]T → []T`, `len` |
 | `bounds.b+` | METAL | работает (E2E): проверка границ, паника `134` |
 | `bounds_fail.b+` | METAL | ожидается паника `134` (E2E): выход за границу `[N]T` |
 | `types_lite.b+` | METAL | работает (E2E): `let`, enum, struct, `match` |

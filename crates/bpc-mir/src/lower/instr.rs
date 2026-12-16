@@ -1,5 +1,4 @@
 use super::{Lowerer, Storage};
-use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirInstr};
 use bpc_bir::{BirConst, BirInstr, RegId};
 use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
@@ -40,6 +39,11 @@ impl Lowerer<'_> {
             }
             BirInstr::EnumTag { dest, value } => self.lower_enum_tag(*dest, *value),
             BirInstr::Array { dest, elements } => self.lower_array(*dest, elements),
+            BirInstr::Slice {
+                dest,
+                place,
+                length,
+            } => self.lower_slice(*dest, place, *length),
             BirInstr::Struct {
                 dest,
                 struct_id,
@@ -133,23 +137,6 @@ impl Lowerer<'_> {
         self.emit_into(dest, |lower, dest| {
             lower.emit(MirInstr::Opaque { dest, name, def });
         });
-    }
-
-    fn emit_into(&mut self, dest: RegId, build: impl FnOnce(&mut Self, MirVReg)) {
-        let storage = self.storage(dest);
-        match storage {
-            Storage::Reg(vreg) => build(self, vreg),
-            Storage::Slot(slot) => {
-                let ty = self.reg_type(dest);
-                let temp = self.alloc_vreg(ty);
-                build(self, temp);
-                let address = self.slot_address(slot);
-                self.emit(MirInstr::Store {
-                    address,
-                    value: temp,
-                });
-            }
-        }
     }
 
     fn lower_const(&mut self, dest: RegId, value: &BirConst) {

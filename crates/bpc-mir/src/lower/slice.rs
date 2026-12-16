@@ -1,0 +1,64 @@
+use super::{Lowerer, Storage};
+use crate::ids::MirVReg;
+use crate::ir::{MirConst, MirInstr};
+use bpc_bir::{Place, RegId};
+use bpc_diagnostics::ByteSpan;
+use bpc_typecheck::{IntKind, Ty};
+
+impl Lowerer<'_> {
+    pub fn lower_slice(&mut self, dest: RegId, place: &Place, length: u64) {
+        let Some((source, _)) = self.place_address(place) else {
+            return;
+        };
+        let Storage::Slot(slot) = self.storage(dest) else {
+            return;
+        };
+        let base = self.slot_address(slot);
+        self.store_word(base, source);
+        let len = self.const_value(length);
+        let length_address = self.offset_address(base, 8);
+        self.store_word(length_address, len);
+    }
+
+    fn const_value(&mut self, value: u64) -> MirVReg {
+        let dest = self.alloc_vreg(Ty::Int(IntKind::U64));
+        self.emit(MirInstr::Const {
+            dest,
+            value: MirConst::Int(value),
+        });
+        dest
+    }
+
+    pub fn index_address(
+        &mut self,
+        ty: &Ty,
+        address: MirVReg,
+        index_reg: RegId,
+    ) -> Option<(MirVReg, Ty)> {
+        let Ty::Array { length, element } = ty else {
+            self.error(
+                "E0701",
+                "index projection applied to a non-array value".to_owned(),
+                ByteSpan::saturating_new(0, 0),
+            );
+            return None;
+        };
+        let element = (**element).clone();
+        let scale = self.layouts.words_of(&element) * 8;
+        let index = self.reg_vreg(index_reg);
+        let (base, bound) = if let Some(bound) = length {
+            (address, self.const_value(*bound))
+        } else {
+            let pointer = self.load_word(address);
+            let length_address = self.offset_address(address, 8);
+            let bound = self.load_word(length_address);
+            (pointer, bound)
+        };
+        self.emit(MirInstr::BoundsCheck {
+            index,
+            length: bound,
+        });
+        let address = self.indexed_address(base, index, scale);
+        Some((address, element))
+    }
+}
