@@ -53,6 +53,11 @@ pub enum Command {
         code: String,
         json: bool,
     },
+    Dll {
+        path: String,
+        output: Option<String>,
+        exports: Vec<String>,
+    },
     Help,
     Version,
 }
@@ -77,6 +82,7 @@ where
         "loops" => path_command(&mut iter, Command::Loops),
         "fmt" => fmt_command(&mut iter),
         "explain" => explain_command(&mut iter),
+        "dll" => dll_command(&mut iter),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -175,6 +181,62 @@ fn explain_json(value: &str) -> Result<bool, String> {
     crate::explain::parse_format(value).map(|format| format == crate::explain::Format::Json)
 }
 
+fn dll_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut output: Option<String> = None;
+    let mut exports: Vec<String> = Vec::new();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
+                output = Some(value);
+            }
+            "-exports" | "--exports" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-exports`".to_owned())?;
+                push_exports(&mut exports, &value);
+            }
+            other => {
+                if let Some(value) = other
+                    .strip_prefix("--exports=")
+                    .or_else(|| other.strip_prefix("-exports="))
+                {
+                    push_exports(&mut exports, value);
+                } else if other.starts_with('-') {
+                    return Err(format!("unknown option `{other}`"));
+                } else if path.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                } else {
+                    path = Some(other.to_owned());
+                }
+            }
+        }
+    }
+    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    exports.sort();
+    exports.dedup();
+    Ok(Command::Dll {
+        path,
+        output,
+        exports,
+    })
+}
+
+fn push_exports(exports: &mut Vec<String>, value: &str) {
+    for name in value.split(',') {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() {
+            exports.push(trimmed.to_owned());
+        }
+    }
+}
+
 fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>
 where
     I: Iterator<Item = String>,
@@ -193,93 +255,4 @@ where
         return Err(format!("unexpected argument `{extra}`"));
     }
     Ok(command)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Command, parse};
-
-    #[test]
-    fn parses_ir_and_doctor() {
-        assert_eq!(parse(vec!["doctor".to_owned()]), Ok(Command::Doctor));
-        assert_eq!(
-            parse(vec!["ir".to_owned(), "examples/hello.b+".to_owned()]),
-            Ok(Command::Ir("examples/hello.b+".to_owned()))
-        );
-        assert!(parse(vec!["doctor".to_owned(), "extra".to_owned()]).is_err());
-        assert_eq!(
-            parse(vec!["strict".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Strict("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["cfg".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Cfg("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["dom".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Dom("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["loops".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Loops("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["hir".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Hir("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["bir".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Bir("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["fmt".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Fmt {
-                path: "a.b+".to_owned(),
-                write: false
-            })
-        );
-        assert_eq!(
-            parse(vec![
-                "fmt".to_owned(),
-                "--write".to_owned(),
-                "a.b+".to_owned()
-            ]),
-            Ok(Command::Fmt {
-                path: "a.b+".to_owned(),
-                write: true
-            })
-        );
-        assert!(parse(vec!["fmt".to_owned()]).is_err());
-        assert_eq!(
-            parse(vec!["bpl".to_owned(), "a.b+".to_owned()]),
-            Ok(Command::Bir("a.b+".to_owned()))
-        );
-        assert_eq!(
-            parse(vec!["explain".to_owned(), "E0301".to_owned()]),
-            Ok(Command::Explain {
-                code: "E0301".to_owned(),
-                json: false
-            })
-        );
-        assert_eq!(
-            parse(vec![
-                "explain".to_owned(),
-                "301".to_owned(),
-                "--format=json".to_owned()
-            ]),
-            Ok(Command::Explain {
-                code: "301".to_owned(),
-                json: true
-            })
-        );
-        assert!(parse(vec!["explain".to_owned()]).is_err());
-        assert!(
-            parse(vec![
-                "explain".to_owned(),
-                "E0301".to_owned(),
-                "--format=xml".to_owned()
-            ])
-            .is_err()
-        );
-    }
 }

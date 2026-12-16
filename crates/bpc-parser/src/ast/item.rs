@@ -36,6 +36,7 @@ pub struct Param {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionItem {
     pub name: String,
+    pub exported: bool,
     pub params: Vec<Param>,
     pub return_type: TypeExpr,
     pub body: Block,

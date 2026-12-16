@@ -57,6 +57,10 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   `E0001`, `E0101`–`E0702`; accepts `E0301`, `e0301` or `301`, emits JSON
   (`bpc.explain/1`) for `json`/`agent`, and rejects unknown/malformed codes
   with exit code 1.
+- `bpc dll <file> [-o <output.dll>] [-exports a,b]`: emits a Windows PE32+ DLL
+  with a `DllMain` returning `TRUE`, imports, and a sorted export directory;
+  exports come from `export fn` declarations and `-exports`, default output is
+  `<input>.dll`, and unknown export names fail with a backend error.
 
 ## [0.2.2] - 2026-11-13
 
