@@ -34,6 +34,16 @@ pub fn emit(
         BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
         BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
         BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
+        BuiltinFunction::MemAlloc => crate::win_memory::mem_alloc(asm, layout.alloc()),
+        BuiltinFunction::MemFree => crate::win_memory::mem_free(asm),
+        BuiltinFunction::MemCopy => crate::win_memory::mem_copy(asm),
+        BuiltinFunction::MemSet => crate::win_memory::mem_set(asm),
+        BuiltinFunction::MemReadU8 => crate::win_memory::mem_read_u8(asm),
+        BuiltinFunction::MemWriteU8 => crate::win_memory::mem_write_u8(asm),
+        BuiltinFunction::MemReadI64 => crate::win_memory::mem_read_i64(asm),
+        BuiltinFunction::MemWriteI64 => crate::win_memory::mem_write_i64(asm),
+        BuiltinFunction::StrConcat => crate::win_string::str_concat(asm, layout),
+        BuiltinFunction::I64ToString => crate::win_string::i64_to_string(asm, layout),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

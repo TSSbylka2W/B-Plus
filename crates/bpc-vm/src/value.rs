@@ -106,7 +106,17 @@ impl Vm<'_> {
             | BuiltinFunction::Strcmp
             | BuiltinFunction::AbsI64
             | BuiltinFunction::MinI64
-            | BuiltinFunction::MaxI64 => {
+            | BuiltinFunction::MaxI64
+            | BuiltinFunction::MemAlloc
+            | BuiltinFunction::MemFree
+            | BuiltinFunction::MemCopy
+            | BuiltinFunction::MemSet
+            | BuiltinFunction::MemReadU8
+            | BuiltinFunction::MemWriteU8
+            | BuiltinFunction::MemReadI64
+            | BuiltinFunction::MemWriteI64
+            | BuiltinFunction::StrConcat
+            | BuiltinFunction::I64ToString => {
                 return crate::stdlib::builtin(self, *kind, args).map(Some);
             }
             BuiltinFunction::NetTcpListen

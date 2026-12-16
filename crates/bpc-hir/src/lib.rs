@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod builtins;
 mod error;
 mod expr;
 mod ids;

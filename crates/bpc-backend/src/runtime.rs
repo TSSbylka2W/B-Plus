@@ -34,6 +34,16 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::ReadFile => crate::file_runtime::read_file(asm, layout),
         BuiltinFunction::WriteFile => crate::file_runtime::write_file(asm, false),
         BuiltinFunction::AppendFile => crate::file_runtime::write_file(asm, true),
+        BuiltinFunction::MemAlloc => crate::memory_runtime::mem_alloc(asm, layout.alloc()),
+        BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
+        BuiltinFunction::MemCopy => crate::memory_runtime::mem_copy(asm),
+        BuiltinFunction::MemSet => crate::memory_runtime::mem_set(asm),
+        BuiltinFunction::MemReadU8 => crate::memory_runtime::mem_read_u8(asm),
+        BuiltinFunction::MemWriteU8 => crate::memory_runtime::mem_write_u8(asm),
+        BuiltinFunction::MemReadI64 => crate::memory_runtime::mem_read_i64(asm),
+        BuiltinFunction::MemWriteI64 => crate::memory_runtime::mem_write_i64(asm),
+        BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
+        BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
     }
 }
 
