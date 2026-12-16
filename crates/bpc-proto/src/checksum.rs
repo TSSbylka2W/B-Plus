@@ -136,9 +136,7 @@ impl Default for Fnv1a64 {
 }
 
 pub fn crc32c(bytes: &[u8]) -> u32 {
-    let mut checksum = Crc32c::new();
-    checksum.update(bytes);
-    checksum.finish()
+    bpc_sys::simd::crc32c(bytes)
 }
 
 pub fn fnv1a32(bytes: &[u8]) -> u32 {
@@ -154,17 +152,9 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
 }
 
 pub fn internet_checksum(bytes: &[u8]) -> u16 {
-    let mut sum = 0_u32;
-    let (chunks, remainder) = bytes.as_chunks::<2>();
-    for &[high, low] in chunks {
-        sum = sum.wrapping_add((u32::from(high) << 8) | u32::from(low));
-    }
-    if let Some(&last) = remainder.first() {
-        sum = sum.wrapping_add(u32::from(last) << 8);
-    }
-    while sum > u32::from(u16::MAX) {
-        let fold = sum & u32::from(u16::MAX);
-        sum = fold + (sum >> 16);
-    }
-    !u16::try_from(sum).unwrap_or(0)
+    bpc_sys::simd::internet_checksum(bytes)
+}
+
+pub fn internet_checksum_scalar(bytes: &[u8]) -> u16 {
+    bpc_sys::simd::internet_checksum_scalar(bytes)
 }
