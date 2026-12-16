@@ -10,6 +10,8 @@ Usage:
   bpc run <file> [--target windows|linux] [-o <output>]
                       build a B+ program and run it when the target matches
   bpc check <file>    parse, check and lower a B+ program
+  bpc ir <file>       print the lowered MIR for a B+ program
+  bpc doctor          run compiler and backend self-checks
   bpc --version       print the compiler version
   bpc --help          print this help
 ";
@@ -26,6 +28,15 @@ where
         Command::Check(path) => {
             let _program = pipeline::lower_file(&path)?;
             write_stdout(b"ok\n").map(|()| 0)
+        }
+        Command::Doctor => {
+            let text = crate::doctor::run()?;
+            write_stdout(text.as_bytes()).map(|()| 0)
+        }
+        Command::Ir(path) => {
+            let program = pipeline::lower_file(&path)?;
+            let text = crate::dump::program(&program);
+            write_stdout(text.as_bytes()).map(|()| 0)
         }
         Command::Run {
             path,

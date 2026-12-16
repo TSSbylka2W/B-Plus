@@ -37,6 +37,8 @@ pub enum Command {
         output: Option<String>,
     },
     Check(String),
+    Doctor,
+    Ir(String),
     Help,
     Version,
 }
@@ -52,6 +54,8 @@ where
     match first.as_str() {
         "run" => run_command(&mut iter),
         "check" => path_command(&mut iter, Command::Check),
+        "ir" => path_command(&mut iter, Command::Ir),
+        "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
         other if other.starts_with('-') => Err(format!("unknown option `{other}`")),
@@ -115,4 +119,19 @@ where
         return Err(format!("unexpected argument `{extra}`"));
     }
     Ok(command)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Command, parse};
+
+    #[test]
+    fn parses_ir_and_doctor() {
+        assert_eq!(parse(vec!["doctor".to_owned()]), Ok(Command::Doctor));
+        assert_eq!(
+            parse(vec!["ir".to_owned(), "examples/hello.b+".to_owned()]),
+            Ok(Command::Ir("examples/hello.b+".to_owned()))
+        );
+        assert!(parse(vec!["doctor".to_owned(), "extra".to_owned()]).is_err());
+    }
 }
