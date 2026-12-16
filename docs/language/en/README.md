@@ -31,8 +31,12 @@ Russian originals: [../README.md](../README.md).
 
 ## Two domains
 
+B+ has exactly two domains in one syntax:
+
 - **PLAN** — state machines: `state`, `on`, `always`, `entry`, `exit`, `fire`.
 - **METAL** — regular code: `fn`, `var`, `if`, `while`, `for`, `extern fn`.
+  GPU/pipeline (`pipeline`, HLSL generation) belongs to METAL, not to a
+  separate domain.
 
 The parser reads the whole file and classifies each declaration by its kind.
 
