@@ -3,7 +3,7 @@ use crate::def::DefKind;
 use crate::ids::DefId;
 use crate::scope::ScopeKind;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Expr, ExprKind, FieldInit, Pattern, TypeExpr};
+use bpc_parser::ast::{Expr, ExprKind, FieldInit, Pattern, SizeofOperand, TypeExpr};
 use std::collections::BTreeSet;
 
 impl Resolver<'_> {
@@ -58,6 +58,10 @@ impl Resolver<'_> {
                 self.resolve_expr(operand);
                 self.resolve_type(target, expr.span);
             }
+            ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => match operand {
+                SizeofOperand::Type(target) => self.resolve_type(target, expr.span),
+                SizeofOperand::Expr(inner) => self.resolve_expr(inner),
+            },
             ExprKind::Block(block) => self.resolve_block(block),
             other => self.resolve_structured_expr(other, expr.span),
         }

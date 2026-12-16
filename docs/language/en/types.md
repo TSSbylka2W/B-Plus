@@ -60,6 +60,14 @@ Without an annotation the type is inferred from the value.
 Explicit casts are not documented as stable yet. Arithmetic runs in 64-bit
 registers; use `i64` and `u64` for portable code.
 
+## Size and alignment
+
+`sizeof(x)` and `alignof(x)` are evaluated at compile time and return `i64`.
+The operand is either a type (`sizeof(Point)`, `sizeof([4]i32)`, `sizeof(i64)`)
+or an expression (`sizeof(value)`, `sizeof(&value)`); struct and enum names
+resolve as types first. Sizes follow the `LayoutEngine` rules (`#[packed]` and
+`#[align]` are honored); references occupy 8 bytes. See `examples/sizeof.b+`.
+
 ## Verified
 
 | Feature | Status |

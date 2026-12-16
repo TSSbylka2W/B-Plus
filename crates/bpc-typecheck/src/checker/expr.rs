@@ -1,7 +1,7 @@
 use super::Checker;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Block, Expr, ExprKind, MatchArm};
+use bpc_parser::ast::{Block, Expr, ExprKind, MatchArm, SizeofOperand};
 
 impl Checker<'_> {
     pub(crate) fn check_expr(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
@@ -89,7 +89,32 @@ impl Checker<'_> {
             }
             ExprKind::Try(inner) | ExprKind::Paren(inner) => self.check_expr(inner, expected),
             ExprKind::Cast { operand, target } => self.infer_cast(operand, target),
+            ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
+    }
+
+    fn infer_sizeof(&mut self, operand: &SizeofOperand) -> Ty {
+        match operand {
+            SizeofOperand::Type(target) => {
+                let _ = self.resolve_type(target);
+            }
+            SizeofOperand::Expr(inner) => {
+                let is_type_name = if let ExprKind::Identifier(name) = &inner.kind {
+                    self.lookup(name).is_none()
+                        && self
+                            .resolution
+                            .lookup_from_root(name)
+                            .and_then(|def| self.resolution.def(def))
+                            .is_some_and(|def| def.kind().is_type())
+                } else {
+                    false
+                };
+                if !is_type_name {
+                    let _ = self.check_expr(inner, None);
+                }
+            }
+        }
+        Ty::Int(crate::ty::IntKind::I64)
     }
 
     fn infer_identifier(&self, name: &str) -> Ty {
