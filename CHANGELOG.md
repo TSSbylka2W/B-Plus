@@ -13,10 +13,9 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 ### Added
 
 - `read_i64()` stdin builtin: line with optional `-` and digits (`0` on EOF/error).
+- Windows PE startup sets the console output code page to UTF-8 (`SetConsoleOutputCP(65001)`), so Cyrillic text renders correctly.
 - Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.b+`.
-- Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`,
-  `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus
-  `examples/memory_strings.b+` E2E coverage.
+- Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`, `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus `examples/memory_strings.b+` E2E coverage.
 - File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`,
   `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`,
   `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes

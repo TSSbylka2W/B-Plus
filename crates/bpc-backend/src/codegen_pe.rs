@@ -90,6 +90,8 @@ fn emit_start(
     asm.bind(layout.start());
     asm.alu_imm32(AluOp::And, Reg::Rsp, -16);
     asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 544);
+    asm.mov_imm64(Reg::Rcx, 65001);
+    asm.call_import(imports.set_console_output_cp);
     asm.mov_imm64(Reg::Rcx, 0x0202);
     asm.lea(Reg::Rdx, crate::x64::Mem::new(Reg::Rsp, 32));
     asm.call_import(imports.wsa_startup);
