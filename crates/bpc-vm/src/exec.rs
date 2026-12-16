@@ -277,7 +277,16 @@ impl<'a> Vm<'a> {
                 let value = self.read_event(events)?;
                 set(regs, *dest, value)
             }
+            MirInstr::BoundsCheck { index, length } => bounds_check(regs, *index, *length),
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
         }
     }
+}
+
+fn bounds_check(regs: &[u64], index: MirVReg, length: u64) -> Result<(), VmError> {
+    let value = reg(regs, index)?;
+    if value >= length {
+        return Err(VmError::new("index out of bounds"));
+    }
+    Ok(())
 }

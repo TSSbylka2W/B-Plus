@@ -5,6 +5,7 @@ use crate::event;
 use crate::imports::{self, Imports};
 use crate::layout::Layout;
 use crate::pe::{self, Import};
+use crate::runtime;
 use crate::win_runtime;
 use crate::x64::{AluOp, Assembler, Code, Reg};
 use bpc_mir::MirProgram;
@@ -32,6 +33,9 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
     }
     win_runtime::emit_helper(&mut asm, &imports, helper);
     win_runtime::emit_read_byte(&mut asm, &imports, layout.read_byte());
+    let abort_message = layout.string_label(&mut asm, runtime::BOUNDS_MESSAGE);
+    let abort_len = u64::try_from(runtime::BOUNDS_MESSAGE.len()).unwrap_or(0);
+    win_runtime::emit_abort(&mut asm, &imports, layout.abort(), abort_message, abort_len);
     event::emit(
         &mut asm,
         layout.read_event(),

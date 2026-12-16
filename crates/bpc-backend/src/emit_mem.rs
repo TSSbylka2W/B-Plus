@@ -1,6 +1,6 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
-use crate::x64::{AluOp, Mem, Reg};
+use crate::x64::{AluOp, Cond, Mem, Reg};
 use bpc_mir::{MirSlotId, MirVReg};
 
 impl Emitter<'_> {
@@ -104,6 +104,22 @@ impl Emitter<'_> {
         if let Some(dest) = dest {
             self.store(dest)?;
         }
+        Ok(())
+    }
+
+    pub(super) fn emit_bounds_check(
+        &mut self,
+        index: MirVReg,
+        length: u64,
+    ) -> Result<(), BackendError> {
+        self.load(index)?;
+        self.asm.mov_imm64(Reg::R10, length);
+        self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);
+        let ok = self.asm.label();
+        self.asm.jump_if(Cond::Below, ok);
+        let abort = self.layout.abort();
+        self.asm.call_label(abort);
+        self.asm.bind(ok);
         Ok(())
     }
 

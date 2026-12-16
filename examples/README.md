@@ -8,6 +8,7 @@
 | `basics.b+` | METAL | работает (E2E): `+=`, `for in`, escapes |
 | `arrays.b+` | METAL | работает (E2E): `[N]i64`, литерал, `xs[i]` |
 | `bounds.b+` | METAL | работает (E2E): проверка границ, паника `134` |
+| `bounds_fail.b+` | METAL | ожидается паника `134` (E2E): выход за границу `[N]T` |
 | `types_lite.b+` | METAL | работает (E2E): `let`, enum, struct, `match` |
 | `struct_literals.b+` | METAL | работает (E2E): литералы структур, порядок полей |
 | `references.b+` | METAL | работает (E2E): `&mut`, `*p`, ссылки на поля |
