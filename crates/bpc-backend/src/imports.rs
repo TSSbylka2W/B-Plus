@@ -1,10 +1,10 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 184;
-const KERNEL32_COUNT: usize = 10;
+pub const IAT_SIZE: u32 = 216;
+const KERNEL32_COUNT: usize = 14;
 
-const NAMES: [&[u8]; 23] = [
+const NAMES: [&[u8]; 27] = [
     b"GetStdHandle",
     b"WriteFile",
     b"ReadFile",
@@ -15,6 +15,10 @@ const NAMES: [&[u8]; 23] = [
     b"DeleteFileA",
     b"VirtualAlloc",
     b"SetConsoleOutputCP",
+    b"LoadLibraryA",
+    b"GetProcAddress",
+    b"CreateThread",
+    b"WaitForSingleObject",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -41,6 +45,10 @@ pub struct Imports {
     pub delete_file: usize,
     pub virtual_alloc: usize,
     pub set_console_output_cp: usize,
+    pub load_library: usize,
+    pub get_proc_address: usize,
+    pub create_thread: usize,
+    pub wait_for_single_object: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -59,7 +67,7 @@ pub struct Imports {
     pub descriptor: usize,
     dll: usize,
     ws_dll: usize,
-    names: [usize; 23],
+    names: [usize; 27],
 }
 
 impl Imports {
@@ -75,6 +83,10 @@ impl Imports {
             delete_file: asm.label(),
             virtual_alloc: asm.label(),
             set_console_output_cp: asm.label(),
+            load_library: asm.label(),
+            get_proc_address: asm.label(),
+            create_thread: asm.label(),
+            wait_for_single_object: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -97,7 +109,7 @@ impl Imports {
         }
     }
 
-    fn slots(&self) -> [usize; 23] {
+    fn slots(&self) -> [usize; 27] {
         [
             self.get_std_handle,
             self.write_file,
@@ -109,6 +121,10 @@ impl Imports {
             self.delete_file,
             self.virtual_alloc,
             self.set_console_output_cp,
+            self.load_library,
+            self.get_proc_address,
+            self.create_thread,
+            self.wait_for_single_object,
             self.wsa_startup,
             self.socket,
             self.bind,

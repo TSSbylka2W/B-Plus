@@ -14,6 +14,7 @@ impl Checker<'_> {
         self.declare_core_builtins();
         self.declare_io_builtins();
         self.declare_memory_builtins();
+        self.declare_ffi_builtins();
     }
 
     fn declare_core_builtins(&mut self) {
@@ -128,5 +129,19 @@ impl Checker<'_> {
         );
         self.bind_fn("str_concat", vec![Ty::String, Ty::String], Ty::String);
         self.bind_fn("i64_to_string", vec![i64_ty], Ty::String);
+    }
+
+    fn declare_ffi_builtins(&mut self) {
+        let i64_ty = Ty::Int(IntKind::I64);
+        let any = Ty::Any;
+        self.bind_fn("dll_open", vec![Ty::String], i64_ty.clone());
+        self.bind_fn("dll_sym", vec![i64_ty.clone(), Ty::String], i64_ty.clone());
+        self.bind_fn(
+            "c_call",
+            vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("thread_spawn", vec![any, i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("thread_join", vec![i64_ty.clone()], i64_ty);
     }
 }

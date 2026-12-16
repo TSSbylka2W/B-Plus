@@ -45,6 +45,11 @@ pub fn emit(
         BuiltinFunction::MemWriteI64 => crate::win_memory::mem_write_i64(asm),
         BuiltinFunction::StrConcat => crate::win_string::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::win_string::i64_to_string(asm, layout),
+        BuiltinFunction::DllOpen => crate::win_ffi::dll_open(asm, imports),
+        BuiltinFunction::DllSym => crate::win_ffi::dll_sym(asm, imports),
+        BuiltinFunction::CCall => crate::win_ffi::c_call(asm),
+        BuiltinFunction::ThreadSpawn => crate::win_thread::spawn(asm, imports),
+        BuiltinFunction::ThreadJoin => crate::win_thread::join(asm, imports),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

@@ -106,22 +106,25 @@ fn fold_instr(
         MirInstr::Unary { dest, op, operand } => {
             let value = consts.get(&operand).copied();
             let ty = vreg_ty(function, operand);
-            let folded = if matches!(
+            let no_op = matches!(
                 op,
                 UnaryOp::Reference | UnaryOp::MutableReference | UnaryOp::Dereference
-            ) {
+            );
+            let folded = if no_op {
                 value
             } else {
                 value.and_then(|bits| fold_unary(op, bits, ty))
             };
             set_const(consts, dest, folded);
-            folded.map_or(
+            let fallback = if no_op {
                 MirInstr::Copy {
                     dest,
                     source: operand,
-                },
-                |bits| const_instr(dest, bits),
-            )
+                }
+            } else {
+                MirInstr::Unary { dest, op, operand }
+            };
+            folded.map_or(fallback, |bits| const_instr(dest, bits))
         }
         MirInstr::Cast {
             dest,
