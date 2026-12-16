@@ -52,6 +52,7 @@ pub enum BuiltinFunction {
     AtomicAdd,
     AtomicCas,
     AtomicFence,
+    Assert,
 }
 
 impl BuiltinFunction {
@@ -109,6 +110,7 @@ impl BuiltinFunction {
             "atomic_add" => Some(Self::AtomicAdd),
             "atomic_cas" => Some(Self::AtomicCas),
             "atomic_fence" => Some(Self::AtomicFence),
+            "assert" => Some(Self::Assert),
             _ => None,
         }
     }
@@ -167,6 +169,7 @@ impl BuiltinFunction {
             Self::AtomicAdd => "atomic_add",
             Self::AtomicCas => "atomic_cas",
             Self::AtomicFence => "atomic_fence",
+            Self::Assert => "assert",
         }
     }
 }

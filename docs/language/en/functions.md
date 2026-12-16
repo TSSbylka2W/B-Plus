@@ -131,6 +131,55 @@ expected, desired)` (returns the old value), and `atomic_fence()` operate on
 an `i64` cell at an address on Windows and Linux x64 (`lock`/`mfence`).
 Example: `examples/atomics.b+`.
 
+## Generics
+
+Functions and structs may declare type parameters; monomorphization creates a
+separate function/struct per type argument set.
+
+```b+
+struct Box<T> {
+    value: T
+}
+
+fn identity<T>(x: T) -> T {
+    return x
+}
+
+fn main() {
+    print_i64(identity::<i64>(42))
+    let boxed: Box<i64> = Box::<i64> { value: 7 }
+    print_i64(boxed.value)
+}
+```
+
+Struct types in annotations use `Box<i64>` (no `::`), struct literals use
+`Box::<i64> { ... }`, and function calls use `identity::<i64>(...)`. Multiple
+parameters, nested generics (`Wrap<Wrap<i64>>`) and `sizeof(T)` are supported.
+There are no trait bounds. Example: `examples/generics.b+`.
+
+## defer
+
+`defer { ... }` runs the block on every exit from the function, including early
+`return`s; multiple `defer` blocks run in reverse order. Example:
+`examples/defer.b+`.
+
+## Inline tests
+
+Top-level `test "name" { ... }` blocks (also from imported modules) are stripped
+from normal builds; `bpc test <file.b+>` builds and runs them in order, printing
+`test <name> ... ok`. The builtin `assert(condition)` exits with code 1 when the
+condition is false, so a failing test makes `bpc test` fail. Example:
+`examples/inline_tests.b+`.
+
+## std
+
+`std/vec.b+` provides a generic `Vec<T>` (`vec_new`, `vec_len`, `vec_get`,
+`vec_set`, `vec_push`, `vec_pop`, `vec_clear`, `vec_free`) over
+`mem_alloc`/`mem_copy`. `std/string.b+` provides string helpers (`str_empty`,
+`str_append`, `str_equals`, `str_at`, `str_repeat`, `str_reverse`). Import them
+with `import "../std/vec.b+"`. Strings can be explicitly cast to `i64` and back
+(`s as i64`, `ptr as string`).
+
 ## Entry point
 
 ```b+
@@ -151,7 +200,9 @@ entry main {
 | builtins `print` / `print_i64` | ✅ |
 | implicit return | ⛔ |
 | closures | ⛔ |
-| generics | ⛔ |
+| generics | ✅ (no traits) |
+| `defer` | ✅ |
+| inline `test` and `bpc test` | ✅ |
 
 ## See also
 

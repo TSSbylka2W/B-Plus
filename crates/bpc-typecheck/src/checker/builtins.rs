@@ -161,5 +161,6 @@ impl Checker<'_> {
             i64_ty,
         );
         self.bind_fn("atomic_fence", Vec::new(), Ty::Void);
+        self.bind_fn("assert", vec![Ty::Bool], Ty::Void);
     }
 }

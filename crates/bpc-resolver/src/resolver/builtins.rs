@@ -51,4 +51,5 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "atomic_add",
     "atomic_cas",
     "atomic_fence",
+    "assert",
 ];
