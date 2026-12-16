@@ -210,6 +210,7 @@ impl Checker<'_> {
         for pass in &pipeline.passes {
             self.bind(&pass.name, Ty::Any, false);
         }
+        self.check_pipeline_resources(pipeline);
         for resource in &pipeline.resources {
             for statement in &resource.statements {
                 self.check_pipeline_stmt(statement);

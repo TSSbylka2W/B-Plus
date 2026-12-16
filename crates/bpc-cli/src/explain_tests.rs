@@ -39,6 +39,10 @@ fn lookup_accepts_prefixed_and_bare_codes() {
         lookup("E0324").expect("layout code").title,
         "implicit endian conversion"
     );
+    assert_eq!(
+        lookup("E0327").expect("gpu layout code").title,
+        "invalid GPU layout"
+    );
 }
 
 #[test]
