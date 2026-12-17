@@ -78,7 +78,7 @@ impl Checker<'_> {
                 }
             }
             ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
-                let object_ty = self.check_expr(object, None);
+                let object_ty = self.check_place_object(object);
                 match object_ty {
                     Ty::Ref(_) => self.error(
                         "E0315",

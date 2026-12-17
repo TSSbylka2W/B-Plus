@@ -53,7 +53,9 @@ impl Checker<'_> {
 
     pub(crate) fn infer_index(&mut self, object: &Expr, index: &Expr, span: ByteSpan) -> Ty {
         let object_ty = peel_refs_only(self.check_expr(object, None));
+        let saved = std::mem::replace(&mut self.skip_place_checks, 0);
         let index_ty = self.check_expr(index, None);
+        self.skip_place_checks = saved;
         match object_ty {
             Ty::Array { length, element } => {
                 self.check_index_kind(&index_ty, index, "array");

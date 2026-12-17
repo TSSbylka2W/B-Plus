@@ -1,7 +1,8 @@
 use super::Checker;
+use super::borrow_path::BorrowPath;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Block, Expr, ExprKind, UnaryOp};
+use bpc_parser::ast::{Block, Expr};
 use std::collections::{BTreeSet, HashMap};
 
 #[derive(Clone, Debug)]
@@ -13,7 +14,7 @@ pub struct VarInfo {
 
 #[derive(Clone, Debug)]
 pub struct TempBorrow {
-    pub(crate) root: u32,
+    pub(crate) path: BorrowPath,
     pub(crate) mutable: bool,
 }
 
@@ -21,7 +22,7 @@ pub struct TempBorrow {
 pub struct BorrowState {
     next_id: u32,
     pub(crate) vars: HashMap<u32, VarInfo>,
-    pub(crate) origins: HashMap<ByteSpan, BTreeSet<u32>>,
+    pub(crate) origins: HashMap<ByteSpan, BTreeSet<BorrowPath>>,
     pub(crate) temp: Vec<TempBorrow>,
     pub(crate) last_use: HashMap<String, u32>,
 }
@@ -54,7 +55,15 @@ impl Checker<'_> {
         self.borrow.temp.clear();
     }
 
-    pub(crate) fn set_origins(&mut self, span: ByteSpan, origins: BTreeSet<u32>) {
+    pub(crate) fn check_place_object(&mut self, object: &Expr) -> Ty {
+        let next = self.skip_place_checks.saturating_add(1);
+        let saved = std::mem::replace(&mut self.skip_place_checks, next);
+        let ty = self.check_expr(object, None);
+        self.skip_place_checks = saved;
+        ty
+    }
+
+    pub(crate) fn set_origins(&mut self, span: ByteSpan, origins: BTreeSet<BorrowPath>) {
         if origins.is_empty() {
             self.borrow.origins.remove(&span);
         } else {
@@ -62,7 +71,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn expr_origins(&self, span: ByteSpan) -> BTreeSet<u32> {
+    pub(crate) fn expr_origins(&self, span: ByteSpan) -> BTreeSet<BorrowPath> {
         self.borrow.origins.get(&span).cloned().unwrap_or_default()
     }
 
@@ -71,33 +80,21 @@ impl Checker<'_> {
         self.set_origins(to, origins);
     }
 
-    pub(crate) fn place_roots(&self, expr: &Expr) -> BTreeSet<u32> {
-        let mut roots = BTreeSet::new();
-        match &expr.kind {
-            ExprKind::Identifier(name) => {
-                if let Some(binding) = self.lookup(name) {
-                    roots.insert(binding.id);
-                }
-            }
-            ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
-                roots.extend(self.place_roots(object));
-            }
-            ExprKind::Paren(inner) | ExprKind::Try(inner) => roots.extend(self.place_roots(inner)),
-            ExprKind::Unary {
-                op: UnaryOp::Dereference,
-                operand,
-            } => roots.extend(self.expr_origins(operand.span)),
-            _ => {}
-        }
-        roots
+    fn path_label(&self, path: &BorrowPath) -> String {
+        let name = self
+            .borrow
+            .vars
+            .get(&path.root)
+            .map_or_else(String::new, |info| info.name.clone());
+        path.label(&name)
     }
 
-    fn active_borrows(&self, root: u32, pos: u32) -> (bool, bool) {
+    fn active_borrows(&self, path: &BorrowPath, pos: u32) -> (bool, bool) {
         let mut immutable = false;
         let mut mutable = false;
         for scope in &self.env {
             for binding in scope.values() {
-                if !binding.origins.contains(&root) {
+                if !binding.origins.iter().any(|origin| origin.conflicts(path)) {
                     continue;
                 }
                 let Some(info) = self.borrow.vars.get(&binding.id) else {
@@ -115,7 +112,7 @@ impl Checker<'_> {
             }
         }
         for temp in &self.borrow.temp {
-            if temp.root == root {
+            if temp.path.conflicts(path) {
                 if temp.mutable {
                     mutable = true;
                 } else {
@@ -129,17 +126,13 @@ impl Checker<'_> {
     pub(crate) fn register_borrow_creation(
         &mut self,
         mutable: bool,
-        roots: &BTreeSet<u32>,
+        paths: &BTreeSet<BorrowPath>,
         span: ByteSpan,
     ) {
-        for &root in roots {
-            let (immutable, mutable_existing) = self.active_borrows(root, span.start());
+        for path in paths {
+            let (immutable, mutable_existing) = self.active_borrows(path, span.start());
             if mutable_existing || (mutable && immutable) {
-                let name = self
-                    .borrow
-                    .vars
-                    .get(&root)
-                    .map_or_default(|info| info.name.clone());
+                let name = self.path_label(path);
                 let kind = if mutable { "mutably" } else { "immutably" };
                 self.error(
                     "E0333",
@@ -149,8 +142,11 @@ impl Checker<'_> {
                 );
             }
         }
-        for &root in roots {
-            self.borrow.temp.push(TempBorrow { root, mutable });
+        for path in paths {
+            self.borrow.temp.push(TempBorrow {
+                path: path.clone(),
+                mutable,
+            });
         }
     }
 
@@ -158,8 +154,8 @@ impl Checker<'_> {
         let Some(binding) = self.lookup(name) else {
             return;
         };
-        let (_, mutable) = self.active_borrows(binding.id, span.start());
-        if mutable {
+        let path = BorrowPath::root(binding.id);
+        if self.active_borrows(&path, span.start()).1 {
             self.error(
                 "E0333",
                 format!("cannot use `{name}` because it is mutably borrowed"),
@@ -169,38 +165,46 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn check_assign_borrow(&mut self, target: &Expr) {
-        let Some(root) = self.assign_root(target) else {
-            return;
-        };
-        let (immutable, mutable) = self.active_borrows(root, target.span.start());
-        if immutable || mutable {
-            let name = self
-                .borrow
-                .vars
-                .get(&root)
-                .map_or_default(|info| info.name.clone());
+    pub(crate) fn check_read_paths(&mut self, paths: &BTreeSet<BorrowPath>, span: ByteSpan) {
+        let mut borrowed = Vec::new();
+        for path in paths {
+            if self.active_borrows(path, span.start()).1 {
+                borrowed.push(self.path_label(path));
+            }
+        }
+        for name in borrowed {
             self.error(
                 "E0333",
-                format!("cannot assign to `{name}` because it is borrowed"),
-                target.span,
-                "end the borrow before assigning to the variable",
+                format!("cannot use `{name}` because it is mutably borrowed"),
+                span,
+                "finish using the mutable reference before accessing the place again",
             );
         }
     }
 
-    fn assign_root(&self, expr: &Expr) -> Option<u32> {
-        match &expr.kind {
-            ExprKind::Identifier(name) => self.lookup(name).map(|binding| binding.id),
-            ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
-                self.assign_root(object)
+    pub(crate) fn check_assign_borrow(&mut self, target: &Expr) {
+        let paths = self.place_paths(target);
+        if paths.is_empty() {
+            return;
+        }
+        let mut blocked = Vec::new();
+        for path in &paths {
+            let (immutable, mutable) = self.active_borrows(path, target.span.start());
+            if immutable || mutable {
+                blocked.push(self.path_label(path));
             }
-            ExprKind::Paren(inner) => self.assign_root(inner),
-            _ => None,
+        }
+        for name in blocked {
+            self.error(
+                "E0333",
+                format!("cannot assign to `{name}` because it is borrowed"),
+                target.span,
+                "end the borrow before assigning to the place",
+            );
         }
     }
 
-    pub(crate) fn update_binding_origins(&mut self, name: &str, origins: BTreeSet<u32>) {
+    pub(crate) fn update_binding_origins(&mut self, name: &str, origins: BTreeSet<BorrowPath>) {
         for scope in self.env.iter_mut().rev() {
             if let Some(binding) = scope.get_mut(name) {
                 binding.origins = origins;

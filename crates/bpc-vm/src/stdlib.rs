@@ -31,8 +31,12 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .max(arg(args, 1)?.cast_signed())
             .cast_unsigned(),
         BuiltinFunction::ReadI64 => read_i64(vm),
-        BuiltinFunction::MemAlloc => mem_alloc(vm, args)?,
-        BuiltinFunction::MemFree | BuiltinFunction::AtomicFence => 0,
+        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => mem_alloc(vm, args)?,
+        BuiltinFunction::MemFree
+        | BuiltinFunction::AtomicFence
+        | BuiltinFunction::CapNet
+        | BuiltinFunction::CapFs
+        | BuiltinFunction::CapGlobal => 0,
         BuiltinFunction::MutexLock => mutex_lock(vm, args)?,
         BuiltinFunction::MutexUnlock => mutex_unlock(vm, args)?,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,

@@ -37,6 +37,7 @@ pub enum ResourceKind {
     Socket,
     Memory,
     Task,
+    Unknown,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

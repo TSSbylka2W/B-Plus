@@ -1,3 +1,4 @@
+use super::borrow_path::BorrowPath;
 use super::{Binding, Checker};
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
@@ -31,7 +32,7 @@ impl Checker<'_> {
         let_stmt: &LetStmt,
         ty: Ty,
         span: ByteSpan,
-        origins: BTreeSet<u32>,
+        origins: BTreeSet<BorrowPath>,
     ) {
         let fix_at = if !let_stmt.mutable && let_stmt.keyword == LetKeyword::Let {
             Some(let_stmt.keyword_span.end())
@@ -54,7 +55,7 @@ impl Checker<'_> {
         mutable: bool,
         fix_at: Option<u32>,
         span: ByteSpan,
-        origins: BTreeSet<u32>,
+        origins: BTreeSet<BorrowPath>,
     ) {
         let id = self.borrow_alloc_var(name, span, self.declaring_global);
         if let Some(scope) = self.env.last_mut() {

@@ -1,5 +1,6 @@
 use super::Checker;
 use super::borrow::type_may_hold_ref;
+use super::borrow_path::BorrowPath;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, SizeofOperand};
@@ -49,14 +50,14 @@ impl Checker<'_> {
         actual
     }
 
-    fn with_origins(&mut self, span: ByteSpan, ty: Ty, origins: BTreeSet<u32>) -> Ty {
+    fn with_origins(&mut self, span: ByteSpan, ty: Ty, origins: BTreeSet<BorrowPath>) -> Ty {
         if type_may_hold_ref(&ty) {
             self.set_origins(span, origins);
         }
         ty
     }
 
-    fn origins_from(&self, spans: &[ByteSpan]) -> BTreeSet<u32> {
+    fn origins_from(&self, spans: &[ByteSpan]) -> BTreeSet<BorrowPath> {
         let mut origins = BTreeSet::new();
         for span in spans {
             origins.extend(self.expr_origins(*span));
@@ -70,6 +71,24 @@ impl Checker<'_> {
     }
 
     pub(crate) fn infer_expr(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
+        let place_node = matches!(
+            &expr.kind,
+            ExprKind::Identifier(_) | ExprKind::Member { .. } | ExprKind::Index { .. }
+        );
+        let reset = !place_node && self.skip_place_checks > 0;
+        let saved = if reset {
+            std::mem::replace(&mut self.skip_place_checks, 0)
+        } else {
+            0
+        };
+        let ty = self.infer_expr_kind(expr, expected);
+        if reset {
+            self.skip_place_checks = saved;
+        }
+        ty
+    }
+
+    fn infer_expr_kind(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
         match &expr.kind {
             ExprKind::Literal(literal) => Self::literal_type(literal, expected),
             ExprKind::Identifier(name) => {
@@ -77,7 +96,9 @@ impl Checker<'_> {
                 if name == "Self" {
                     return ty;
                 }
-                self.check_read_conflict(name, expr.span);
+                if self.skip_place_checks == 0 {
+                    self.check_read_conflict(name, expr.span);
+                }
                 let origins = self.lookup(name).map_or_default(|binding| binding.origins);
                 self.with_origins(expr.span, ty, origins)
             }
@@ -91,14 +112,8 @@ impl Checker<'_> {
                 let origins = self.origins_from(&spans);
                 self.with_origins(expr.span, ty, origins)
             }
-            ExprKind::Member { object, name } => {
-                let ty = self.infer_member(object, name, expr.span);
-                self.origin_from_one(expr.span, ty, object.span)
-            }
-            ExprKind::Index { object, index } => {
-                let ty = self.infer_index(object, index, expr.span);
-                self.origin_from_one(expr.span, ty, object.span)
-            }
+            ExprKind::Member { object, name } => self.infer_member_place(expr, object, name),
+            ExprKind::Index { object, index } => self.infer_index_place(expr, object, index),
             ExprKind::Array(elements) => {
                 let ty = self.infer_array(elements, expected);
                 let spans: Vec<ByteSpan> = elements.iter().map(|element| element.span).collect();
@@ -168,6 +183,30 @@ impl Checker<'_> {
             }
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
+    }
+
+    fn infer_member_place(&mut self, expr: &Expr, object: &Expr, name: &str) -> Ty {
+        let outer = self.skip_place_checks;
+        self.skip_place_checks = outer.saturating_add(1);
+        let ty = self.infer_member(object, name, expr.span);
+        self.skip_place_checks = outer;
+        if outer == 0 {
+            let paths = self.place_paths(expr);
+            self.check_read_paths(&paths, expr.span);
+        }
+        self.origin_from_one(expr.span, ty, object.span)
+    }
+
+    fn infer_index_place(&mut self, expr: &Expr, object: &Expr, index: &Expr) -> Ty {
+        let outer = self.skip_place_checks;
+        self.skip_place_checks = outer.saturating_add(1);
+        let ty = self.infer_index(object, index, expr.span);
+        self.skip_place_checks = outer;
+        if outer == 0 {
+            let paths = self.place_paths(expr);
+            self.check_read_paths(&paths, expr.span);
+        }
+        self.origin_from_one(expr.span, ty, object.span)
     }
 
     fn infer_sizeof(&mut self, operand: &SizeofOperand) -> Ty {

@@ -3,6 +3,7 @@ use super::domain::{
     Bound, CheckKind, Interval, ResourceKind, ResourceState, SendObligation, State,
 };
 use super::expr::{ResourceRef, Value};
+use super::linearity::{fresh_kind, is_release_builtin};
 use bpc_parser::ast::{Expr, ExprKind};
 use bpc_resolver::DefKind;
 use bpc_typecheck::Ty;
@@ -16,23 +17,38 @@ impl Rules<'_> {
         state: &mut State,
         overflow: bool,
     ) -> Value {
-        if let ExprKind::Identifier(name) = &callee.kind {
-            let is_builtin = self
-                .index
-                .ref_at(callee.span)
-                .and_then(|id| self.def_kind(id))
-                == Some(DefKind::BuiltinFunction);
-            if is_builtin {
-                let name = name.clone();
-                return self.eval_builtin(expr, &name, args, state, overflow);
-            }
+        let callee_id = self.index.ref_at(callee.span);
+        if let ExprKind::Identifier(name) = &callee.kind
+            && callee_id.and_then(|id| self.def_kind(id)) == Some(DefKind::BuiltinFunction)
+        {
+            let name = name.clone();
+            return self.eval_builtin(expr, &name, args, state, overflow);
         }
         let callee_value = self.eval_expr(callee, state, overflow);
         self.consume_value(&callee_value, state, callee.span);
-        for arg in args {
+        let function_id = callee_id.filter(|id| self.def_kind(*id) == Some(DefKind::Function));
+        let mut resource_result = function_id.is_some_and(|id| self.linearity.returns_fresh(id));
+        for (position, arg) in args.iter().enumerate() {
             let value = self.eval_expr(arg, state, false);
-            self.consume_value(&value, state, arg.span);
-            if let Some(ResourceRef::Owned(id)) = value.resource
+            let takes_resource =
+                function_id.is_some_and(|id| self.linearity.accepts_resource(id, position));
+            if value.resource.is_some() && !takes_resource {
+                self.report(
+                    "E0429",
+                    "resource is passed to a parameter that does not take ownership".to_owned(),
+                    arg.span,
+                    "pass the resource only to a parameter that releases or returns it",
+                );
+            }
+            if takes_resource
+                && value.resource.is_some()
+                && function_id.is_some_and(|id| self.linearity.returns_param(id, position))
+            {
+                resource_result = true;
+            }
+            self.consume_value_allowing_resource(&value, state, arg.span, true);
+            if takes_resource
+                && let Some(ResourceRef::Owned(id)) = value.resource
                 && !self.is_global(id)
                 && matches!(state.resources.get(&id), Some(ResourceState::Owned(_)))
             {
@@ -40,7 +56,7 @@ impl Rules<'_> {
             }
         }
         if state.lock_depth > 0
-            && let Some(target) = self.index.ref_at(callee.span)
+            && let Some(target) = callee_id
             && self.index.net_waiters.contains(&target)
         {
             self.report(
@@ -52,10 +68,14 @@ impl Rules<'_> {
         }
         let ty = self.expr_ty(expr);
         let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
-        Value {
+        let mut result = Value {
             interval,
             ..Value::plain()
+        };
+        if resource_result {
+            result.resource = Some(ResourceRef::Fresh(ResourceKind::Unknown));
         }
+        result
     }
 
     fn eval_builtin(
@@ -77,7 +97,8 @@ impl Rules<'_> {
         for (index, arg) in args.iter().enumerate() {
             let arg_overflow = overflow || size_arg(name, index);
             let value = self.eval_expr(arg, state, arg_overflow);
-            self.consume_value(&value, state, arg.span);
+            let release_arg = is_release_builtin(name) && index == 0;
+            self.consume_value_allowing_resource(&value, state, arg.span, release_arg);
             values.push(value);
         }
         self.check_builtin_rules(name, args, &values, state, expr.span);
@@ -87,26 +108,21 @@ impl Rules<'_> {
         if matches!(ret_ty, Ty::Int(_)) {
             result.interval = Some(Interval::from_type(&ret_ty));
         }
+        if let Some(kind) = fresh_kind(name) {
+            result.resource = Some(ResourceRef::Fresh(kind));
+        }
         match name {
-            "mem_alloc" => {
-                result.resource = Some(ResourceRef::Fresh(ResourceKind::Memory));
+            "mem_alloc" | "mem_alloc_zeroed" => {
                 result.unchecked = Some(CheckKind::AllocZero);
             }
-            "thread_spawn" => {
-                result.resource = Some(ResourceRef::Fresh(ResourceKind::Task));
-            }
-            "file_open" => {
-                result.resource = Some(ResourceRef::Fresh(ResourceKind::File));
-                result.unchecked = Some(CheckKind::Status);
-            }
-            "net_tcp_listen"
+            "file_open"
+            | "net_tcp_listen"
             | "net_tcp_accept"
             | "net_tcp_connect"
             | "net_udp_bind"
             | "net_iocp_create"
             | "net_tcp_connect_timeout"
             | "io_uring_create" => {
-                result.resource = Some(ResourceRef::Fresh(ResourceKind::Socket));
                 result.unchecked = Some(CheckKind::Status);
             }
             "net_send" | "net_udp_send_to" => {
@@ -186,7 +202,11 @@ impl Rules<'_> {
         };
         self.check_release_sends(name, *id, state, span);
         self.check_release_in_flight(name, *id, state, span);
-        if matches!(state.resources.get(id), Some(ResourceState::Owned(found)) if *found == kind) {
+        if matches!(
+            state.resources.get(id),
+            Some(ResourceState::Owned(found))
+                if *found == kind || *found == ResourceKind::Unknown
+        ) {
             state.resources.insert(*id, ResourceState::Released);
         }
     }
@@ -226,7 +246,7 @@ impl Rules<'_> {
 
 fn size_arg(name: &str, index: usize) -> bool {
     match name {
-        "mem_alloc" => index == 0,
+        "mem_alloc" | "mem_alloc_zeroed" => index == 0,
         "mem_copy" | "mem_set" | "file_read" | "file_write" | "net_send" | "net_recv"
         | "net_udp_send_to" | "net_udp_recv_from" => index == 2,
         "io_uring_recv" | "io_uring_send" => index == 3,

@@ -17,7 +17,7 @@ fn with_div(a: i64, b: i64, c: i64, d: i64) -> i64 {
     return inner + a + b + c + d
 }
 
-fn mix_global(a: i64, b: i64) -> i64 {
+fn mix_global(cap: Global, a: i64, b: i64) -> i64 {
     TOTAL += a * 3 + b * 5
     return TOTAL
 }
@@ -41,8 +41,8 @@ fn main() {
     let r: i64 = pack4(x8, x7, x6, x5) + pack4(x4, x3, x2, x1)
     print_i64(r)
     print_i64(x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + r)
-    print_i64(mix_global(x1, x2))
-    print_i64(mix_global(x8, x5) + TOTAL + x6)
+    print_i64(mix_global(cap_global(), x1, x2))
+    print_i64(mix_global(cap_global(), x8, x5) + TOTAL + x6)
     var acc: i64 = 0
     var i: i64 = 0
     while i < 5 {

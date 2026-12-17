@@ -1,5 +1,5 @@
 use super::Rules;
-use super::totality_frame::frame_bytes_block;
+use super::totality_frame::frame_bytes_function;
 use super::totality_walk::{block_has_break, collect_block_calls};
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Block, Expr, ExprKind, FunctionItem, ItemKind, Literal};
@@ -50,7 +50,7 @@ impl Rules<'_> {
     }
 
     pub(super) fn check_frame_budget(&mut self, function: &FunctionItem, item_span: ByteSpan) {
-        let bytes = frame_bytes_block(&function.body, self.checked, self.resolution);
+        let bytes = frame_bytes_function(function, self.checked, self.resolution);
         if bytes > MAX_STACK_FRAME_BYTES {
             self.report(
                 "E0426",
