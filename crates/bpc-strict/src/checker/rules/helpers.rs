@@ -86,10 +86,11 @@ impl Rules<'_> {
         }
         let name = self.def_name(var);
         let action = match kind {
-            domain::ResourceKind::File => "file_close",
-            domain::ResourceKind::Socket => "net_close",
-            domain::ResourceKind::Memory => "mem_free",
-            domain::ResourceKind::Task => "thread_join",
+            domain::ResourceKind::File => Some("file_close"),
+            domain::ResourceKind::Socket => Some("net_close"),
+            domain::ResourceKind::Memory => Some("mem_free"),
+            domain::ResourceKind::Task => Some("thread_join"),
+            domain::ResourceKind::Unknown => None,
         };
         let owner_span = self.def_span(var);
         let _ = span;
@@ -98,15 +99,27 @@ impl Rules<'_> {
         } else {
             format!("resource `{name}` is not released on every path")
         };
-        self.report(
-            code,
-            message,
-            owner_span,
-            &format!("call `{action}` on every path or transfer ownership"),
+        let help = action.map_or_else(
+            || {
+                "release the resource with its matching release function or transfer ownership"
+                    .to_owned()
+            },
+            |action| format!("call `{action}` on every path or transfer ownership"),
         );
+        self.report(code, message, owner_span, &help);
     }
 
     pub fn consume_value(&mut self, value: &Value, state: &State, span: ByteSpan) {
+        self.consume_value_allowing_resource(value, state, span, false);
+    }
+
+    pub fn consume_value_allowing_resource(
+        &mut self,
+        value: &Value,
+        state: &State,
+        span: ByteSpan,
+        allow_resource: bool,
+    ) {
         if let Some(kind) = value.unchecked {
             let detail = match kind {
                 domain::CheckKind::Status => "negative error status",
@@ -125,6 +138,14 @@ impl Rules<'_> {
                 "network send result is discarded before completion is handled".to_owned(),
                 span,
                 "store the result and compare it with the full byte count",
+            );
+        }
+        if !allow_resource && matches!(value.resource, Some(ResourceRef::Fresh(_))) {
+            self.report(
+                "E0429",
+                "freshly acquired resource is discarded without release".to_owned(),
+                span,
+                "bind the resource to a variable and release it on every path",
             );
         }
         if let Some(ResourceRef::Owned(id)) = &value.resource {

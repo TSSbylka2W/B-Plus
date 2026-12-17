@@ -41,7 +41,7 @@ impl Rules<'_> {
                 BinaryOp::Greater | BinaryOp::GreaterEqual => (false, true),
                 _ => (false, false),
             },
-            ResourceKind::Task => (false, false),
+            ResourceKind::Task | ResourceKind::Unknown => (false, false),
         };
         if fail_then {
             then_state.resources.insert(var, ResourceState::Invalid);

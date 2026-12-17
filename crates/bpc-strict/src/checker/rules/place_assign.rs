@@ -206,6 +206,14 @@ impl Rules<'_> {
                 Self::ensure_array_member(state, root, index);
             }
         }
+        if value.resource.is_some() {
+            self.report(
+                "E0429",
+                "resources cannot be stored in array elements".to_owned(),
+                rhs.span,
+                "release the resource and store plain data instead",
+            );
+        }
         if let Some(ResourceRef::Owned(source)) = value.resource {
             self.resource_transfer(source, state);
         }
@@ -243,6 +251,14 @@ impl Rules<'_> {
                 "references cannot be stored in struct fields".to_owned(),
                 context.expr.span,
                 "pass the reference directly or store an owned value",
+            );
+        }
+        if value.resource.is_some() {
+            self.report(
+                "E0429",
+                "resources cannot be stored in struct fields".to_owned(),
+                rhs.span,
+                "release the resource and store plain data instead",
             );
         }
         if let Some(ResourceRef::Owned(source)) = value.resource {

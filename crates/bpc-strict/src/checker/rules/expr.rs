@@ -147,9 +147,18 @@ impl Rules<'_> {
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.eval_sizeof(operand),
             ExprKind::Cast { operand, target } => {
                 let value = self.eval_expr(operand, state, overflow);
-                self.consume_value(&value, state, operand.span);
                 let target_ty = resolve_type_expr(target, self.resolution);
-                Self::cast_value(value, &target_ty)
+                let escaping = matches!(target_ty, Ty::Ptr(_) | Ty::String);
+                self.consume_value_allowing_resource(&value, state, operand.span, escaping);
+                let resource = value.resource.clone();
+                let mut result = Self::cast_value(value, &target_ty);
+                if escaping {
+                    if let Some(ResourceRef::Owned(source)) = resource {
+                        self.resource_transfer(source, state);
+                    }
+                    result.resource = None;
+                }
+                result
             }
         }
     }

@@ -43,6 +43,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "write_file",
     "append_file",
     "mem_alloc",
+    "mem_alloc_zeroed",
     "mem_free",
     "mem_copy",
     "mem_set",
@@ -67,4 +68,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "mutex_lock",
     "mutex_unlock",
     "assert",
+    "cap_net",
+    "cap_fs",
+    "cap_global",
 ];

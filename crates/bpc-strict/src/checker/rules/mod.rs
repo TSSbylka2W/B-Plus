@@ -1,4 +1,8 @@
 mod calls;
+mod capabilities;
+mod capabilities_calls;
+mod capabilities_effects;
+mod capabilities_walk;
 mod cond;
 mod cond_refine;
 mod cond_util;
@@ -12,6 +16,9 @@ mod flow_let;
 mod flow_loop;
 mod helpers;
 mod index;
+mod linearity;
+mod linearity_taint;
+mod linearity_usage;
 mod net_inflight;
 mod net_rules;
 mod net_wait;
@@ -34,8 +41,10 @@ use bpc_parser::ast::{
 };
 use bpc_resolver::{DefId, Resolution};
 use bpc_typecheck::{CheckedProgram, Ty};
-use domain::{Interval, State};
+use capabilities::{CapabilityInfo, analyze_capabilities};
+use domain::{Interval, ResourceState, State};
 use index::{Index, build_index, resolve_type_expr, type_contains_ref};
+use linearity::{LinearityInfo, analyze_linearity};
 use std::collections::BTreeSet;
 
 pub struct LoopFrame {
@@ -61,6 +70,8 @@ pub struct Rules<'a> {
     pub file: String,
     pub errors: Vec<Diagnostic>,
     pub index: Index,
+    pub linearity: LinearityInfo,
+    pub capabilities: CapabilityInfo,
     pub reported: BTreeSet<(String, u32)>,
     pub loops: Vec<LoopFrame>,
     pub return_ty: Ty,
@@ -76,13 +87,18 @@ impl<'a> Rules<'a> {
         checked: &'a CheckedProgram,
         file: &str,
     ) -> Self {
+        let index = build_index(program, resolution);
+        let linearity = analyze_linearity(program, resolution, &index);
+        let capabilities = analyze_capabilities(program, &index);
         Self {
             program,
             resolution,
             checked,
             file: file.to_owned(),
             errors: Vec::new(),
-            index: build_index(program, resolution),
+            index,
+            linearity,
+            capabilities,
             reported: BTreeSet::new(),
             loops: Vec::new(),
             return_ty: Ty::Void,
@@ -94,6 +110,7 @@ impl<'a> Rules<'a> {
 
     fn run(&mut self) {
         self.check_totality();
+        self.check_capabilities();
         let program = self.program;
         for item in program.items() {
             match &item.kind {
@@ -131,12 +148,20 @@ impl<'a> Rules<'a> {
             .get(&function.name)
             .is_some_and(|id| self.index.forbidden.contains(id));
         let mut state = State::default();
-        for param in &function.params {
+        let function_id = self.index.function_ids.get(&function.name).copied();
+        for (position, param) in function.params.iter().enumerate() {
             let Some(id) = self.index.local_at(item_span, &param.name) else {
                 continue;
             };
             let ty = resolve_type_expr(&param.ty, self.resolution);
             Self::initialize_param(&mut state, id, &ty);
+            if function_id
+                .is_some_and(|function_id| self.linearity.consumes_resource(function_id, position))
+            {
+                state
+                    .resources
+                    .insert(id, ResourceState::Owned(domain::ResourceKind::Unknown));
+            }
         }
         let outcome = self.analyze_block(&function.body, state, false);
         if let Some(end_state) = outcome.state {

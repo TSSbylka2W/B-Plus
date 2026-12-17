@@ -76,6 +76,9 @@ Currently fixed automatically:
 | `E0426` | function stack frame exceeds the hard limit |
 | `E0427` | abort mechanism `assert` is not allowed in total functions |
 | `E0428` | in-flight kernel buffer or handle is reused before completion |
+| `E0429` | fresh linear resource is discarded or stored in an aggregate without release |
+| `E0430` | network, filesystem, or global effect requires a missing capability |
+| `E0431` | capability constructor `cap_*()` is called outside a trusted entry root |
 
 ## Full reference
 

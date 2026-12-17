@@ -44,6 +44,7 @@ pub enum BuiltinFunction {
     WriteFile,
     AppendFile,
     MemAlloc,
+    MemAllocZeroed,
     MemFree,
     MemCopy,
     MemSet,
@@ -68,6 +69,9 @@ pub enum BuiltinFunction {
     MutexLock,
     MutexUnlock,
     Assert,
+    CapNet,
+    CapFs,
+    CapGlobal,
 }
 
 impl BuiltinFunction {
@@ -117,6 +121,7 @@ impl BuiltinFunction {
             "write_file" => Some(Self::WriteFile),
             "append_file" => Some(Self::AppendFile),
             "mem_alloc" => Some(Self::MemAlloc),
+            "mem_alloc_zeroed" => Some(Self::MemAllocZeroed),
             "mem_free" => Some(Self::MemFree),
             "mem_copy" => Some(Self::MemCopy),
             "mem_set" => Some(Self::MemSet),
@@ -141,6 +146,9 @@ impl BuiltinFunction {
             "mutex_lock" => Some(Self::MutexLock),
             "mutex_unlock" => Some(Self::MutexUnlock),
             "assert" => Some(Self::Assert),
+            "cap_net" => Some(Self::CapNet),
+            "cap_fs" => Some(Self::CapFs),
+            "cap_global" => Some(Self::CapGlobal),
             _ => None,
         }
     }
@@ -191,6 +199,7 @@ impl BuiltinFunction {
             Self::WriteFile => "write_file",
             Self::AppendFile => "append_file",
             Self::MemAlloc => "mem_alloc",
+            Self::MemAllocZeroed => "mem_alloc_zeroed",
             Self::MemFree => "mem_free",
             Self::MemCopy => "mem_copy",
             Self::MemSet => "mem_set",
@@ -215,6 +224,9 @@ impl BuiltinFunction {
             Self::MutexLock => "mutex_lock",
             Self::MutexUnlock => "mutex_unlock",
             Self::Assert => "assert",
+            Self::CapNet => "cap_net",
+            Self::CapFs => "cap_fs",
+            Self::CapGlobal => "cap_global",
         }
     }
 }

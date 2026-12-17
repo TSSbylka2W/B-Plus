@@ -145,4 +145,28 @@ pub const STRICT: &[Entry] = &[
         help: "wait for kernel completion with `net_iocp_wait` or `io_uring_wait` before touching the buffer or handle",
         example: "fn main() { let iocp: i64 = net_iocp_create(); if iocp < 0 { return } let buf: i64 = mem_alloc(64); if buf == 0 { let c: i64 = net_close(iocp); return } let r: i64 = net_iocp_recv(iocp, buf, 32); if r < 0 { return } let w: i64 = mem_write_u8(buf, 0, 1); if w < 0 { return } let done: i64 = net_iocp_wait(iocp, 0, 1000); if done == 1 { } mem_free(buf); let c: i64 = net_close(iocp); }",
     },
+    Entry {
+        id: "E0429",
+        title: "leaked linear resource",
+        stage: "strict",
+        message: "freshly acquired resource is discarded without release",
+        help: "bind the resource to a variable, release it on every path, or pass it to a closing function",
+        example: "fn main() { mem_alloc(8) }",
+    },
+    Entry {
+        id: "E0430",
+        title: "missing capability",
+        stage: "strict",
+        message: "network operation requires `Net` capability",
+        help: "add a capability parameter of this type and pass a capability value from the entry root",
+        example: "fn serve() { let fd: i64 = net_tcp_listen(0); if fd < 0 { return } let c: i64 = net_close(fd); if c < 0 { return } } fn main() { }",
+    },
+    Entry {
+        id: "E0431",
+        title: "capability constructor outside root",
+        stage: "strict",
+        message: "capability constructor `cap_net` is only allowed in a trusted entry root",
+        help: "call `cap_*()` from main, entry, state, pipeline, fire, or a global initializer",
+        example: "fn acquire() -> Net { return cap_net() } fn main() { }",
+    },
 ];

@@ -24,7 +24,11 @@ impl Vm<'_> {
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ReadI64
             | BuiltinFunction::MemAlloc
+            | BuiltinFunction::MemAllocZeroed
             | BuiltinFunction::MemFree
+            | BuiltinFunction::CapNet
+            | BuiltinFunction::CapFs
+            | BuiltinFunction::CapGlobal
             | BuiltinFunction::MemCopy
             | BuiltinFunction::MemSet
             | BuiltinFunction::MemReadU8

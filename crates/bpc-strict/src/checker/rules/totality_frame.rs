@@ -1,7 +1,30 @@
 use super::index::resolve_type_expr;
-use bpc_parser::ast::{Block, Expr, ExprKind, FieldInit, ForCStmt, ForRangeStmt, Stmt, StmtKind};
+use bpc_parser::ast::{
+    Block, Expr, ExprKind, FieldInit, ForCStmt, ForRangeStmt, FunctionItem, Stmt, StmtKind,
+};
 use bpc_resolver::Resolution;
 use bpc_typecheck::{CheckedProgram, Ty};
+
+pub(super) fn frame_bytes_function(
+    function: &FunctionItem,
+    checked: &CheckedProgram,
+    resolution: &Resolution,
+) -> i128 {
+    let params: i128 = function
+        .params
+        .iter()
+        .map(|param| {
+            let ty = resolve_type_expr(&param.ty, resolution);
+            i128::from(checked.layouts().size_of(&ty))
+        })
+        .sum();
+    params + frame_bytes_block(&function.body, checked, resolution)
+}
+
+fn expr_bytes(expr: &Expr, checked: &CheckedProgram) -> i128 {
+    let ty = checked.ty_of_expr(expr).cloned().unwrap_or(Ty::Any);
+    i128::from(checked.layouts().size_of(&ty))
+}
 
 pub(super) fn frame_bytes_block(
     block: &Block,
@@ -77,7 +100,8 @@ fn frame_bytes_expr(expr: &Expr, checked: &CheckedProgram, resolution: &Resoluti
         }
         ExprKind::Unary { operand, .. } => frame_bytes_expr(operand, checked, resolution),
         ExprKind::Call { callee, args } => {
-            frame_bytes_expr(callee, checked, resolution)
+            expr_bytes(expr, checked)
+                + frame_bytes_expr(callee, checked, resolution)
                 + args
                     .iter()
                     .map(|arg| frame_bytes_expr(arg, checked, resolution))
@@ -88,11 +112,16 @@ fn frame_bytes_expr(expr: &Expr, checked: &CheckedProgram, resolution: &Resoluti
             frame_bytes_expr(object, checked, resolution)
                 + frame_bytes_expr(index, checked, resolution)
         }
-        ExprKind::Array(elements) => elements
-            .iter()
-            .map(|element| frame_bytes_expr(element, checked, resolution))
-            .sum(),
-        ExprKind::StructLiteral { fields, .. } => frame_bytes_fields(fields, checked, resolution),
+        ExprKind::Array(elements) => {
+            expr_bytes(expr, checked)
+                + elements
+                    .iter()
+                    .map(|element| frame_bytes_expr(element, checked, resolution))
+                    .sum::<i128>()
+        }
+        ExprKind::StructLiteral { fields, .. } => {
+            expr_bytes(expr, checked) + frame_bytes_fields(fields, checked, resolution)
+        }
         ExprKind::If {
             condition,
             then_branch,

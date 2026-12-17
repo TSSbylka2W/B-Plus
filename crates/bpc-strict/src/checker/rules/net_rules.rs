@@ -35,7 +35,7 @@ fn is_socket_op(name: &str) -> bool {
 
 fn size_limit(name: &str) -> Option<i128> {
     match name {
-        "mem_alloc" => Some(MAX_ALLOCATION_BYTES),
+        "mem_alloc" | "mem_alloc_zeroed" => Some(MAX_ALLOCATION_BYTES),
         "mem_copy" | "mem_set" | "net_send" | "net_recv" | "net_udp_send_to"
         | "net_udp_recv_from" | "io_uring_recv" | "io_uring_send" => Some(MAX_NETWORK_BUFFER_BYTES),
         _ => None,
@@ -44,7 +44,7 @@ fn size_limit(name: &str) -> Option<i128> {
 
 fn size_arg(name: &str) -> usize {
     match name {
-        "mem_alloc" => 0,
+        "mem_alloc" | "mem_alloc_zeroed" => 0,
         "io_uring_recv" | "io_uring_send" => 3,
         _ => 2,
     }
@@ -147,7 +147,7 @@ impl Rules<'_> {
                 .get(index)
                 .is_some_and(|value| within_limit(value, limit));
             if !ok {
-                let detail = if name == "mem_alloc" {
+                let detail = if matches!(name, "mem_alloc" | "mem_alloc_zeroed") {
                     format!("allocation size is not provably within the {limit}-byte hard limit")
                 } else {
                     format!("buffer length is not provably within the {limit}-byte hard limit")

@@ -125,7 +125,14 @@ fn allocation_and_buffer_sizes_are_bounded() {
         "fn main() { let p: i64 = mem_alloc(16777217); if p == 0 { return } mem_free(p) }",
         "E0421",
     );
+    rejects(
+        "fn main() { let p: i64 = mem_alloc_zeroed(20000000); if p == 0 { return } mem_free(p) }",
+        "E0421",
+    );
     accepts("fn main() { let p: i64 = mem_alloc(16777216); if p == 0 { return } mem_free(p) }");
+    accepts(
+        "fn main() { let p: i64 = mem_alloc_zeroed(16777216); if p == 0 { return } mem_free(p) }",
+    );
     rejects(
         "fn f(x: i64) { let p: i64 = mem_alloc(x); if p == 0 { return } mem_free(p) } fn main() { }",
         "E0421",

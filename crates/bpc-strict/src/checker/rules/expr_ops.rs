@@ -167,6 +167,14 @@ impl Rules<'_> {
         for element in elements {
             let value = self.eval_expr(element, state, overflow);
             self.consume_value(&value, state, element.span);
+            if value.resource.is_some() {
+                self.report(
+                    "E0429",
+                    "resources cannot be stored in array literals".to_owned(),
+                    element.span,
+                    "release the resource and store plain data instead",
+                );
+            }
         }
         let shape = match self.expr_ty(expr) {
             Ty::Array {
@@ -200,6 +208,14 @@ impl Rules<'_> {
         for field in fields {
             let value = self.eval_expr(&field.value, state, overflow);
             self.consume_value(&value, state, field.value.span);
+            if value.resource.is_some() {
+                self.report(
+                    "E0429",
+                    "resources cannot be stored in struct fields".to_owned(),
+                    field.value.span,
+                    "release the resource and store plain data instead",
+                );
+            }
         }
         Value {
             shape: Some(InitState::All),

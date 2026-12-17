@@ -37,7 +37,9 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::ReadFile => crate::file_runtime::read_file(asm, layout),
         BuiltinFunction::WriteFile => crate::file_runtime::write_file(asm, false),
         BuiltinFunction::AppendFile => crate::file_runtime::write_file(asm, true),
-        BuiltinFunction::MemAlloc => crate::memory_runtime::mem_alloc(asm, layout.alloc()),
+        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
+            crate::memory_runtime::mem_alloc(asm, layout.alloc());
+        }
         BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
         BuiltinFunction::MemCopy => crate::memory_runtime::mem_copy(asm),
         BuiltinFunction::MemSet => crate::memory_runtime::mem_set(asm),
@@ -64,7 +66,6 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         | BuiltinFunction::IoUringSend
         | BuiltinFunction::IoUringWait
         | BuiltinFunction::IoUringClose => unsupported(asm),
-        BuiltinFunction::ThreadJoin => zero(asm),
         BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
         BuiltinFunction::AtomicStore => crate::atomic_runtime::atomic_store(asm),
@@ -74,6 +75,10 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MutexLock => crate::atomic_runtime::mutex_lock(asm),
         BuiltinFunction::MutexUnlock => crate::atomic_runtime::mutex_unlock(asm),
         BuiltinFunction::Assert => assert(asm),
+        BuiltinFunction::ThreadJoin
+        | BuiltinFunction::CapNet
+        | BuiltinFunction::CapFs
+        | BuiltinFunction::CapGlobal => zero(asm),
     }
 }
 
