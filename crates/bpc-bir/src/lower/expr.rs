@@ -1,6 +1,6 @@
 use super::Lowerer;
 use crate::ids::RegId;
-use crate::ir::{BirInstr, BirTerminator, Place, PlaceRoot, Projection};
+use crate::ir::{BirInstr, BirTerminator, Projection};
 use bpc_hir::{HirExpr, HirExprKind, HirFieldInit};
 use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
 
@@ -108,30 +108,16 @@ impl Lowerer<'_> {
         span: bpc_diagnostics::ByteSpan,
         dest: RegId,
     ) {
-        let object = self.lower_expr(object);
-        let field = index.unwrap_or_else(|| {
-            self.error(
-                "E0603",
-                "field has no resolved layout index".to_owned(),
-                span,
-                "check that the field belongs to a declared struct",
-            );
-            0
-        });
-        let place = Place {
-            root: PlaceRoot::Reg(object),
-            path: vec![Projection::Field(field)],
-        };
+        let field = self.resolve_field(index, span);
+        let mut place = self.read_place(object);
+        place.path.push(Projection::Field(field));
         self.emit(BirInstr::Load { dest, place });
     }
 
     fn lower_index_read(&mut self, object: &HirExpr, index: &HirExpr, dest: RegId) {
-        let object = self.lower_expr(object);
+        let mut place = self.read_place(object);
         let index = self.lower_expr(index);
-        let place = Place {
-            root: PlaceRoot::Reg(object),
-            path: vec![Projection::Index(index)],
-        };
+        place.path.push(Projection::Index(index));
         self.emit(BirInstr::Load { dest, place });
     }
 
@@ -143,23 +129,7 @@ impl Lowerer<'_> {
             } => *length,
             _ => 0,
         };
-        let place = match &source.kind {
-            HirExprKind::Local(_)
-            | HirExprKind::Global(_)
-            | HirExprKind::Field { .. }
-            | HirExprKind::Index { .. }
-            | HirExprKind::Unary {
-                op: bpc_parser::ast::UnaryOp::Dereference,
-                ..
-            } => self.lower_place(source),
-            _ => {
-                let reg = self.lower_expr(source);
-                Place {
-                    root: PlaceRoot::Reg(reg),
-                    path: Vec::new(),
-                }
-            }
-        };
+        let place = self.read_place(source);
         self.emit(BirInstr::Slice {
             dest,
             place,

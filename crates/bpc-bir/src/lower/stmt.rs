@@ -129,14 +129,7 @@ impl Lowerer<'_> {
         let exit_block = self.new_block();
         self.emit_goto(cond_block);
         self.current = Some(cond_block);
-        let condition = self.lower_expr(condition);
-        if self.current.is_some() {
-            self.terminate(BirTerminator::Branch {
-                condition,
-                then_block: body_block,
-                else_block: exit_block,
-            });
-        }
+        self.lower_condition(condition, body_block, exit_block);
         self.loops.push(LoopTargets {
             break_block: exit_block,
             continue_block: step_block,
@@ -157,14 +150,7 @@ impl Lowerer<'_> {
         let exit_block = self.new_block();
         self.emit_goto(cond_block);
         self.current = Some(cond_block);
-        let condition = self.lower_expr(condition);
-        if self.current.is_some() {
-            self.terminate(BirTerminator::Branch {
-                condition,
-                then_block: body_block,
-                else_block: exit_block,
-            });
-        }
+        self.lower_condition(condition, body_block, exit_block);
         self.loops.push(LoopTargets {
             break_block: exit_block,
             continue_block: cond_block,

@@ -19,11 +19,15 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
         items: Vec::new(),
         tests: Vec::new(),
         errors: Vec::new(),
+        next_base: 0,
     };
     let root = PathBuf::from(file);
     let root_key = fs::canonicalize(&root).unwrap_or(root);
     loader.loaded.insert(root_key);
-    loader.load(source, file);
+    loader.next_base = u32::try_from(source.len())
+        .unwrap_or(u32::MAX)
+        .saturating_add(1);
+    loader.load(source, file, 0);
     if !loader.errors.is_empty() {
         return Err(loader.errors);
     }
@@ -45,10 +49,11 @@ struct Loader {
     items: Vec<Item>,
     tests: Vec<TestItem>,
     errors: Vec<Diagnostic>,
+    next_base: u32,
 }
 
 impl Loader {
-    fn load(&mut self, source: &str, file: &str) {
+    fn load(&mut self, source: &str, file: &str, base: u32) {
         let program = match parse_program(source, file) {
             Ok(program) => program,
             Err(error) => {
@@ -56,11 +61,17 @@ impl Loader {
                 return;
             }
         };
-        self.tests.extend(program.tests().iter().cloned());
-        for item in program.items().iter().cloned() {
+        for test in program.tests() {
+            let mut test = test.clone();
+            crate::span_shift::shift_test(&mut test, base);
+            self.tests.push(test);
+        }
+        for item in program.items() {
+            let mut item = item.clone();
             if let ItemKind::Import(import) = &item.kind {
                 self.load_import(import, item.span, file);
             } else {
+                crate::span_shift::shift_item(&mut item, base);
                 self.items.push(item);
             }
         }
@@ -78,7 +89,11 @@ impl Loader {
             return;
         };
         let display = candidate.to_string_lossy().into_owned();
-        self.load(&source, &display);
+        let base = self.next_base;
+        self.next_base = base
+            .saturating_add(u32::try_from(source.len()).unwrap_or(u32::MAX))
+            .saturating_add(1);
+        self.load(&source, &display, base);
     }
 
     fn import_error(&mut self, file: &str, span: ByteSpan, path: &str) {

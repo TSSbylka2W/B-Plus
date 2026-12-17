@@ -31,6 +31,10 @@ impl UdpSocket {
         ffi::set_nonblocking(self.socket.raw(), enabled)
     }
 
+    pub fn set_timeout(&self, timeout_ms: u32) -> Result<(), SysError> {
+        ffi::set_timeout(self.socket.raw(), timeout_ms)
+    }
+
     pub const fn raw(&self) -> usize {
         self.socket.raw()
     }

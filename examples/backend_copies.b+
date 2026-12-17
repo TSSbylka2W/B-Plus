@@ -1,0 +1,99 @@
+struct Pair {
+    a: i64
+    b: i64
+}
+
+struct Medium {
+    a: i64
+    b: i64
+    c: i64
+    d: i64
+    e: i64
+    f: i64
+}
+
+struct Wide {
+    a: i64
+    b: i64
+    c: i64
+    d: i64
+    e: i64
+    f: i64
+    g: i64
+    h: i64
+    i: i64
+    j: i64
+    k: i64
+    l: i64
+}
+
+fn sum_pair(p: &Pair) -> i64 {
+    return p.a * 10 + p.b
+}
+
+fn sum_wide(w: &Wide) -> i64 {
+    return w.a + w.b * 2 + w.c * 3 + w.d * 4 + w.e * 5 + w.f * 6 + w.g * 7 + w.h * 8 + w.i * 9 + w.j * 10 + w.k * 11 + w.l * 12
+}
+
+fn make_medium(v: i64) -> Medium {
+    return Medium { a: v, b: v + 1, c: v + 2, d: v + 3, e: v + 4, f: v + 5 }
+}
+
+fn medium_sum(m: Medium) -> i64 {
+    return m.a + m.b + m.c + m.d + m.e + m.f
+}
+
+fn array_mix(seed: i64) -> i64 {
+    var a1: [1]i64 = [seed]
+    var a3: [3]i64 = [seed, seed + 1, seed + 2]
+    var a8: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]
+    var a9: [9]i64 = [9, 8, 7, 6, 5, 4, 3, 2, 1]
+    var a12: [12]i64
+    var zero: i64 = 0
+    for i in 0..12 {
+        a12[i] = seed + i
+    }
+    var a8copy: [8]i64 = a8
+    var a9copy: [9]i64 = a9
+    a8copy[3] = 40
+    a9copy[4] = 50
+    var total: i64 = a1[0] + a3[0] + a3[2] + zero
+    for i in 0..8 {
+        total += a8[i] + a8copy[i]
+    }
+    for i in 0..9 {
+        total += a9[i] * 2 + a9copy[i]
+    }
+    for i in 0..12 {
+        total += a12[i]
+    }
+    return total
+}
+
+fn main() {
+    var p1: Pair = Pair { a: 4, b: 7 }
+    var p2: Pair = p1
+    p2.a = 11
+    print_i64(p1.a * 1000 + p1.b * 100 + sum_pair(&p1))
+    print_i64(p2.a * 1000 + p2.b * 100 + sum_pair(&p2))
+    var m1: Medium = make_medium(10)
+    var m2: Medium = m1
+    m2.c = 99
+    print_i64(medium_sum(m1))
+    print_i64(medium_sum(m2))
+    var w1: Wide = Wide { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6, g: 7, h: 8, i: 9, j: 10, k: 11, l: 12 }
+    var w2: Wide = w1
+    w2.f = 60
+    w2.l = 120
+    print_i64(sum_wide(&w1))
+    print_i64(sum_wide(&w2))
+    var w3: Wide
+    w3.a = 0
+    w3.f = 0
+    w3.l = 0
+    print_i64(w3.a + w3.f + w3.l)
+    w3 = w2
+    print_i64(sum_wide(&w3))
+    print_i64(array_mix(5))
+    print_i64(array_mix(-3))
+}

@@ -6,6 +6,7 @@ fn catalog_ids_are_unique_and_nonempty() {
     let entries = crate::explain_catalog::FRONTEND
         .iter()
         .chain(crate::explain_layout::LAYOUT)
+        .chain(crate::explain_strict::STRICT)
         .chain(crate::explain_middle::MIDDLE);
     let mut seen = BTreeSet::new();
     for entry in entries {

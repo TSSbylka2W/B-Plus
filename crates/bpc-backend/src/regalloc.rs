@@ -1,8 +1,10 @@
 use crate::x64::Reg;
-use bpc_mir::MirFunction;
+use bpc_mir::{MirFunction, MirInstr};
+use bpc_parser::ast::BinaryOp;
 
 const CALLEE: [Reg; 5] = [Reg::Rbx, Reg::R12, Reg::R13, Reg::R14, Reg::R15];
 const SCRATCH: [Reg; 2] = [Reg::Rsi, Reg::Rdi];
+const CALLER: [Reg; 3] = [Reg::R8, Reg::R9, Reg::Rdx];
 
 pub fn align_frame(value: usize) -> Option<usize> {
     if value.is_multiple_of(16) {
@@ -39,7 +41,7 @@ pub fn allocate(function: &MirFunction, allow_scratch: bool) -> Allocation {
             saved: Vec::new(),
         };
     }
-    crate::regalloc_scan::extend_loops(function, &mut scan);
+    crate::regalloc_loops::extend_loops(function, &mut scan);
     let mut intervals = Vec::new();
     for index in 0..count {
         if scan.used[index] && scan.starts[index] != usize::MAX && scan.ends[index] != usize::MAX {
@@ -62,10 +64,15 @@ pub fn allocate(function: &MirFunction, allow_scratch: bool) -> Allocation {
             Reg::Rbx,
             Reg::Rdi,
             Reg::Rsi,
+            Reg::R8,
+            Reg::R9,
         ]
     } else {
         vec![Reg::R15, Reg::R14, Reg::R13, Reg::R12, Reg::Rbx]
     };
+    if allow_scratch && !uses_rdx(function) {
+        free.push(Reg::Rdx);
+    }
     for interval in intervals {
         active.retain(|entry| {
             if entry.interval.end < interval.start {
@@ -111,8 +118,23 @@ pub fn allocate(function: &MirFunction, allow_scratch: bool) -> Allocation {
     Allocation { regs, saved }
 }
 
+fn uses_rdx(function: &MirFunction) -> bool {
+    function.blocks.iter().any(|block| {
+        block.instrs.iter().any(|instr| {
+            matches!(
+                instr,
+                MirInstr::Binary {
+                    op: BinaryOp::Divide | BinaryOp::Remainder,
+                    ..
+                }
+            )
+        })
+    })
+}
+
 fn allowed(reg: Reg, crossing: bool, allow_scratch: bool) -> bool {
-    CALLEE.contains(&reg) || (allow_scratch && !crossing && SCRATCH.contains(&reg))
+    CALLEE.contains(&reg)
+        || (allow_scratch && !crossing && (SCRATCH.contains(&reg) || CALLER.contains(&reg)))
 }
 
 fn take_free(free: &mut Vec<Reg>, crossing: bool, allow_scratch: bool) -> Option<Reg> {

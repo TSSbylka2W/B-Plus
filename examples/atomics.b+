@@ -7,7 +7,13 @@ fn add_one(cell: i64) -> i64 {
 
 fn main() {
     let cell: i64 = mem_alloc(8)
-    mem_write_i64(cell, 0, 0)
+    if cell == 0 {
+        print_i64(cell)
+    }
+    let init: i64 = mem_write_i64(cell, 0, 0)
+    if init < 0 {
+        print_i64(init)
+    }
     let first: i64 = thread_spawn(add_one, cell)
     let second: i64 = thread_spawn(add_one, cell)
     thread_join(first)
@@ -20,4 +26,5 @@ fn main() {
     atomic_store(cell, 42)
     print_i64(atomic_load(cell))
     atomic_fence()
+    mem_free(cell)
 }

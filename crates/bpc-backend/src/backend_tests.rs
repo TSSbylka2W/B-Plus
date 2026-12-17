@@ -280,3 +280,14 @@ fn assembler_encodes_typed_memory_access() {
         ]
     );
 }
+
+#[test]
+fn assembler_encodes_scaled_index_memory() {
+    let mut asm = Assembler::new();
+    asm.mov_reg_mem(
+        Reg::Rax,
+        crate::x64::Mem::with_scaled_index(Reg::R10, Reg::R11, 8, 8),
+    );
+    let code = asm.finish();
+    assert_eq!(code.bytes, vec![0x4B, 0x8B, 0x84, 0xDA, 8, 0, 0, 0]);
+}

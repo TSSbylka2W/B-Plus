@@ -5,6 +5,9 @@ use bpc_mir::{MirSlotId, MirVReg};
 
 impl Emitter<'_> {
     pub(super) fn load_into(&mut self, reg: MirVReg, dest: Reg) -> Result<(), BackendError> {
+        if let Some(desc) = self.desc_of(reg) {
+            return self.materialize_desc(desc, dest);
+        }
         if let Some(value) = self.known_const(reg) {
             self.asm.mov_imm64(dest, value.cast_unsigned());
             return Ok(());
@@ -37,6 +40,38 @@ impl Emitter<'_> {
         }
         let mem = vreg_mem(reg)?;
         self.asm.mov_mem_reg(mem, source);
+        Ok(())
+    }
+
+    pub(super) fn emit_params(&mut self) -> Result<(), BackendError> {
+        let params = self.function.params.clone();
+        let staged = params.iter().chain(self.function.sret.iter()).any(|param| {
+            matches!(
+                self.alloc_regs.get(param.index()).copied().flatten(),
+                Some(Reg::Rdx | Reg::R8 | Reg::R9)
+            )
+        });
+        if staged {
+            self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+            self.asm.mov_reg(Reg::R10, Reg::R8);
+            self.asm.mov_reg(Reg::R11, Reg::R9);
+        }
+        let source = |register: Reg| match (staged, register) {
+            (true, Reg::Rdx) => Reg::Rax,
+            (true, Reg::R8) => Reg::R10,
+            (true, Reg::R9) => Reg::R11,
+            _ => register,
+        };
+        for (index, param) in params.iter().enumerate() {
+            if let Some(register) = self.abi.param_regs.get(index) {
+                self.store_from(*param, source(*register))?;
+            }
+        }
+        if let Some(sret) = self.function.sret
+            && let Some(register) = self.abi.param_regs.get(params.len())
+        {
+            self.store_from(sret, source(*register))?;
+        }
         Ok(())
     }
 
@@ -78,59 +113,6 @@ impl Emitter<'_> {
             .ok_or_else(|| BackendError::new("unknown MIR slot"))?;
         self.asm.lea(Reg::Rax, Mem::new(Reg::Rbp, disp));
         self.store(dest)
-    }
-
-    pub(super) fn emit_call(
-        &mut self,
-        dest: Option<MirVReg>,
-        callee: MirVReg,
-        args: &[MirVReg],
-        sret: Option<MirVReg>,
-    ) -> Result<(), BackendError> {
-        if sret.is_none()
-            && let Some(kind) = self.builtin_target(callee)
-            && self.emit_inline_builtin(dest, args, kind)?
-        {
-            return Ok(());
-        }
-        let extra = usize::from(sret.is_some());
-        if args.len().saturating_add(extra) > self.abi.param_regs.len() {
-            return Err(BackendError::new(
-                "native backend supports too many call arguments",
-            ));
-        }
-        for (index, arg) in args.iter().enumerate() {
-            let register = self
-                .abi
-                .param_regs
-                .get(index)
-                .ok_or_else(|| BackendError::new("too many call arguments"))?;
-            self.load_into(*arg, *register)?;
-        }
-        if let Some(sret) = sret {
-            let register = self
-                .abi
-                .param_regs
-                .get(args.len())
-                .ok_or_else(|| BackendError::new("too many call arguments"))?;
-            self.load_into(sret, *register)?;
-        }
-        if let Some(label) = self
-            .func_targets
-            .get(callee.index())
-            .copied()
-            .flatten()
-            .and_then(|function| self.layout.code_label(function))
-        {
-            self.asm.call_label(label);
-        } else {
-            self.load_into(callee, Reg::R11)?;
-            self.asm.call_reg(Reg::R11);
-        }
-        if let Some(dest) = dest {
-            self.store(dest)?;
-        }
-        Ok(())
     }
 
     pub(super) fn emit_bounds_check(

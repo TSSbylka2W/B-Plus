@@ -1,4 +1,5 @@
 mod expr;
+mod rules;
 
 use crate::error::StrictError;
 use crate::literal::{int_kind, integer_limit, parse_integer};
@@ -18,7 +19,13 @@ pub fn check_strict(
 ) -> Result<(), StrictError> {
     let mut analyzer = Checker::new(program, resolution, checked, file);
     analyzer.run();
-    analyzer.finish()
+    let mut diagnostics = analyzer.errors;
+    diagnostics.extend(rules::rule_diagnostics(program, resolution, checked, file));
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        Err(StrictError::new(diagnostics))
+    }
 }
 
 pub struct Checker<'a> {
@@ -42,14 +49,6 @@ impl<'a> Checker<'a> {
             checked,
             file: file.to_owned(),
             errors: Vec::new(),
-        }
-    }
-
-    fn finish(self) -> Result<(), StrictError> {
-        if self.errors.is_empty() {
-            Ok(())
-        } else {
-            Err(StrictError::new(self.errors))
         }
     }
 

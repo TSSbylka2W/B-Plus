@@ -9,7 +9,7 @@ use bpc_typecheck::Ty;
 pub struct Emitter<'a> {
     pub(super) asm: &'a mut Assembler,
     pub(super) layout: &'a mut Layout,
-    function: &'a MirFunction,
+    pub(super) function: &'a MirFunction,
     pub(super) slots: Vec<i32>,
     pub(super) abi: Abi,
     pub(super) consts: Vec<Option<i64>>,
@@ -17,6 +17,9 @@ pub struct Emitter<'a> {
     pub(super) func_targets: Vec<Option<FunctionId>>,
     pub(super) builtins: &'a [(FunctionId, BuiltinFunction)],
     pub(super) alloc_regs: Vec<Option<Reg>>,
+    pub(super) addr_ok: Vec<bool>,
+    pub(super) addr_desc: Vec<Option<crate::emit_addr::AddrDesc>>,
+    pub(super) addr_deps: Vec<Vec<usize>>,
     saved_regs: Vec<Reg>,
     frame: i32,
     frame_base: i32,
@@ -61,6 +64,9 @@ impl<'a> Emitter<'a> {
         let consts = vec![None; function.vregs.len()];
         let static_consts = crate::emit_consts::single_def_consts(function);
         let func_targets = vec![None; function.vregs.len()];
+        let addr_ok = crate::emit_addr::eligible(function);
+        let addr_desc = vec![None; function.vregs.len()];
+        let addr_deps = vec![Vec::new(); function.vregs.len()];
         Ok(Self {
             asm,
             layout,
@@ -72,6 +78,9 @@ impl<'a> Emitter<'a> {
             func_targets,
             builtins,
             alloc_regs: allocation.regs,
+            addr_ok,
+            addr_desc,
+            addr_deps,
             saved_regs: allocation.saved,
             frame,
             frame_base,
@@ -94,6 +103,7 @@ impl<'a> Emitter<'a> {
             }
             self.consts.fill(None);
             self.func_targets.fill(None);
+            self.reset_addrs();
             let plan = plans.get(index).copied().flatten();
             for (position, instr) in block.instrs.iter().enumerate() {
                 if plan.is_some_and(|value| value.instr == position) {
@@ -149,19 +159,9 @@ impl<'a> Emitter<'a> {
         if self.frame > 0 {
             self.asm.alu_imm32(AluOp::Subtract, Reg::Rsp, self.frame);
         }
+        crate::emit_regs::probe(self.asm, self.frame);
         crate::emit_regs::save(self.asm, self.frame_base, &self.saved_regs)?;
-        let params = self.function.params.clone();
-        for (index, param) in params.iter().enumerate() {
-            if let Some(register) = self.abi.param_regs.get(index) {
-                self.store_from(*param, *register)?;
-            }
-        }
-        if let Some(sret) = self.function.sret
-            && let Some(register) = self.abi.param_regs.get(params.len())
-        {
-            self.store_from(sret, *register)?;
-        }
-        Ok(())
+        self.emit_params()
     }
 
     pub(super) fn known_const(&self, reg: MirVReg) -> Option<i64> {
@@ -179,6 +179,9 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_instr(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
+        if let Some(dest) = crate::emit_util::written_dest(instr) {
+            self.invalidate_addr(dest);
+        }
         self.emit_instr_raw(instr)?;
         if let Some(dest) = crate::emit_util::written_dest(instr) {
             if !matches!(instr, MirInstr::Const { .. } | MirInstr::Copy { .. }) {
@@ -194,6 +197,9 @@ impl<'a> Emitter<'a> {
     }
 
     fn emit_instr_raw(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
+        if let Some(result) = self.emit_address_instr(instr) {
+            return result;
+        }
         match instr {
             MirInstr::Const { dest, value } => {
                 self.emit_const(*dest, value)?;
@@ -204,12 +210,7 @@ impl<'a> Emitter<'a> {
                 self.set_const(*dest, known);
                 Ok(())
             }
-            MirInstr::Copy { dest, source } => {
-                self.load(*source)?;
-                let known = self.known_const(*source);
-                self.set_const(*dest, known);
-                self.store(*dest)
-            }
+            MirInstr::Copy { dest, source } => self.emit_copy_value(*dest, *source),
             MirInstr::Binary {
                 dest,
                 op,
@@ -228,6 +229,9 @@ impl<'a> Emitter<'a> {
                 target,
             } => {
                 let source = self.vreg_ty(*operand);
+                if crate::emit_expr::is_noop_cast(&source, target) {
+                    return self.emit_copy_value(*dest, *operand);
+                }
                 self.load(*operand)?;
                 self.emit_cast(&source, target);
                 self.store(*dest)
@@ -241,26 +245,13 @@ impl<'a> Emitter<'a> {
             } => self.emit_call(*dest, *callee, args, *sret),
             MirInstr::SlotAddr { dest, slot } => self.emit_slot_addr(*dest, *slot),
             MirInstr::GlobalAddr { dest, global } => self.emit_global_addr(*dest, *global),
-            MirInstr::Offset { dest, base, bytes } => {
-                self.load(*base)?;
-                self.add_constant(*bytes);
-                self.store(*dest)
-            }
+            MirInstr::Offset { dest, base, bytes } => self.emit_offset(*dest, *base, *bytes),
             MirInstr::Index {
                 dest,
                 base,
                 index,
                 scale,
-            } => {
-                self.load(*base)?;
-                self.load_into(*index, Reg::Rcx)?;
-                if *scale != 1 {
-                    self.asm.mov_imm64(Reg::Rdx, u64::from(*scale));
-                    self.asm.imul(Reg::Rcx, Reg::Rdx);
-                }
-                self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx);
-                self.store(*dest)
-            }
+            } => self.emit_index(*dest, *base, *index, *scale),
             MirInstr::Load { dest, address, ty } => self.emit_load_typed(*dest, *address, ty),
             MirInstr::Store { address, value, ty } => self.emit_store_typed(*address, *value, ty),
             MirInstr::LoadBe {

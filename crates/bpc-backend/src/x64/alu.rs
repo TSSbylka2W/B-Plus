@@ -176,20 +176,20 @@ impl Assembler {
 
     pub fn jump(&mut self, label: usize) {
         self.byte(0xE9);
-        self.rel32.push((self.bytes.len(), label));
+        self.rel32.push((self.bytes.len(), label, 0));
         self.imm32(0);
     }
 
     pub fn jump_if(&mut self, cond: Cond, label: usize) {
         self.byte(0x0F);
         self.byte(0x80 | cond.code());
-        self.rel32.push((self.bytes.len(), label));
+        self.rel32.push((self.bytes.len(), label, 0));
         self.imm32(0);
     }
 
     pub fn call_label(&mut self, label: usize) {
         self.byte(0xE8);
-        self.rel32.push((self.bytes.len(), label));
+        self.rel32.push((self.bytes.len(), label, 0));
         self.imm32(0);
     }
 
@@ -204,7 +204,7 @@ impl Assembler {
     pub fn call_import(&mut self, label: usize) {
         self.byte(0xFF);
         self.byte(0x15);
-        self.rel32.push((self.bytes.len(), label));
+        self.rel32.push((self.bytes.len(), label, 0));
         self.imm32(0);
     }
 }

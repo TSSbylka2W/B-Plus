@@ -1,0 +1,7 @@
+fn huge() {
+    let big: [9000]i64
+}
+
+fn main() {
+    print_i64(1)
+}

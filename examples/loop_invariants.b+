@@ -1,0 +1,54 @@
+var calls: i64 = 0
+
+fn bump(v: i64) -> i64 {
+    calls += 1
+    return v * 2
+}
+
+fn mix(k: i64) -> i64 {
+    var i: i64 = 0
+    var total: i64 = 0
+    let base: i64 = k * 3 + 7
+    while i < 5 {
+        let part: i64 = base + i * k
+        total += bump(part)
+        i += 1
+    }
+    return total
+}
+
+fn nested(k: i64) -> i64 {
+    var i: i64 = 0
+    var s: i64 = 0
+    while i < 3 {
+        let inv: i64 = k * 5 + 2
+        var j: i64 = 0
+        let divisor: i64 = k + 2
+        while j < 4 {
+            if divisor != 0 {
+                s += inv + j * i + 100 / divisor
+            }
+            j += 1
+        }
+        i += 1
+    }
+    return s
+}
+
+fn never(k: i64) -> i64 {
+    var i: i64 = 5
+    let inv: i64 = k * 9
+    var s: i64 = 123
+    while i < 5 {
+        s = inv + i
+        i += 1
+    }
+    return s + i
+}
+
+fn main() {
+    print_i64(mix(2))
+    print_i64(calls)
+    print_i64(nested(3))
+    print_i64(never(4))
+}

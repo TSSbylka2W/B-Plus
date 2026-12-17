@@ -9,6 +9,7 @@ mod explain;
 mod explain_catalog;
 mod explain_layout;
 mod explain_middle;
+mod explain_strict;
 mod fixer;
 mod formatter;
 mod graph;

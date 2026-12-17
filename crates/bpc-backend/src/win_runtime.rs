@@ -58,12 +58,22 @@ pub fn emit(
         BuiltinFunction::NetIocpRecv => crate::win_iocp::recv(asm, imports),
         BuiltinFunction::NetIocpSend => crate::win_iocp::send(asm, imports),
         BuiltinFunction::NetIocpWait => crate::win_iocp::wait(asm, imports),
+        BuiltinFunction::IoUringCreate
+        | BuiltinFunction::IoUringRecv
+        | BuiltinFunction::IoUringSend
+        | BuiltinFunction::IoUringWait
+        | BuiltinFunction::IoUringClose => {
+            asm.mov_imm64(Reg::Rax, u64::MAX);
+            asm.ret();
+        }
         BuiltinFunction::FuncAddr => crate::win_atomics::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::win_atomics::atomic_load(asm),
         BuiltinFunction::AtomicStore => crate::win_atomics::atomic_store(asm),
         BuiltinFunction::AtomicAdd => crate::win_atomics::atomic_add(asm),
         BuiltinFunction::AtomicCas => crate::win_atomics::atomic_cas(asm),
         BuiltinFunction::AtomicFence => crate::win_atomics::atomic_fence(asm),
+        BuiltinFunction::MutexLock => crate::win_atomics::mutex_lock(asm),
+        BuiltinFunction::MutexUnlock => crate::win_atomics::mutex_unlock(asm),
         BuiltinFunction::Assert => crate::win_assert::assert(asm, imports),
         _ => crate::win_net::emit(asm, imports, kind),
     }

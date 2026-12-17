@@ -52,3 +52,22 @@ pub fn set_nonblocking(asm: &mut Assembler, imports: &Imports) {
     normalize_int(asm);
     epilogue(asm);
 }
+
+pub fn set_timeout(asm: &mut Assembler, imports: &Imports) {
+    let fail_label = asm.label();
+    prologue(asm);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rcx);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rdx);
+    for optname in [0x1006_u64, 0x1005_u64] {
+        asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, -8));
+        asm.mov_imm64(Reg::Rdx, 0xFFFF);
+        asm.mov_imm64(Reg::R8, optname);
+        asm.lea(Reg::R9, Mem::new(Reg::Rbp, -16));
+        asm.mov_mem_imm32(Mem::new(Reg::Rsp, 32), 4);
+        asm.call_import(imports.setsockopt);
+        check_int_error(asm, fail_label);
+    }
+    asm.mov_imm64(Reg::Rax, 0);
+    epilogue(asm);
+    fail(asm, fail_label);
+}

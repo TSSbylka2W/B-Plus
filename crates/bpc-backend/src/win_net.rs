@@ -61,7 +61,7 @@ pub fn build_sockaddr(asm: &mut Assembler, port_reg: Reg) {
     asm.mov_mem_reg16(Mem::new(Reg::Rbp, -14), Reg::Rax);
 }
 
-fn set_tcp_nodelay(asm: &mut Assembler, imports: &Imports, fd_slot: i32) {
+pub fn set_tcp_nodelay(asm: &mut Assembler, imports: &Imports, fd_slot: i32) {
     asm.mov_mem_imm32(Mem::new(Reg::Rbp, -32), 1);
     asm.mov_mem_imm32(Mem::new(Reg::Rsp, 32), 4);
     asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, fd_slot));
@@ -84,6 +84,8 @@ pub fn emit(asm: &mut Assembler, imports: &Imports, kind: BuiltinFunction) {
         BuiltinFunction::NetUdpSendTo => win_net_udp::udp_send_to(asm, imports),
         BuiltinFunction::NetUdpRecvFrom => win_net_udp::udp_recv_from(asm, imports),
         BuiltinFunction::NetSetNonblocking => win_net_io::set_nonblocking(asm, imports),
+        BuiltinFunction::NetSetTimeout => win_net_io::set_timeout(asm, imports),
+        BuiltinFunction::NetTcpConnectTimeout => tcp_connect_timeout(asm, imports),
         _ => {}
     }
 }
@@ -105,7 +107,7 @@ fn tcp_listen(asm: &mut Assembler, imports: &Imports) {
     asm.call_import(imports.bind);
     check_int_error(asm, fail_label);
     asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, -24));
-    asm.mov_imm64(Reg::Rdx, 128);
+    asm.mov_imm64(Reg::Rdx, 1024);
     asm.call_import(imports.listen);
     check_int_error(asm, fail_label);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
@@ -136,15 +138,9 @@ fn tcp_connect(asm: &mut Assembler, imports: &Imports) {
 }
 
 fn tcp_accept(asm: &mut Assembler, imports: &Imports) {
-    let fail_label = asm.label();
-    prologue(asm);
-    asm.mov_imm64(Reg::Rdx, 0);
-    asm.mov_imm64(Reg::R8, 0);
-    asm.call_import(imports.accept);
-    check_socket_error(asm, fail_label);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
-    set_tcp_nodelay(asm, imports, -24);
-    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
-    epilogue(asm);
-    fail(asm, fail_label);
+    crate::win_net_timeout::tcp_accept(asm, imports);
+}
+
+fn tcp_connect_timeout(asm: &mut Assembler, imports: &Imports) {
+    crate::win_net_timeout::tcp_connect(asm, imports);
 }

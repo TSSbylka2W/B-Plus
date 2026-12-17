@@ -237,6 +237,25 @@ fn checks_every_example_file() {
 }
 
 #[test]
+fn checks_structs_across_imported_files() {
+    let dir = std::env::temp_dir().join(format!("bpc-typecheck-imports-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    std::fs::write(
+        dir.join("model.b+"),
+        "struct Row { name: i64, count: i64 }\nvar TOTAL: i64 = 0\nfn make_row(n: i64) -> Row { TOTAL = n; return Row { name: n, count: TOTAL + 1 }; }\n",
+    )
+    .expect("write model");
+    let root_source = "import \"model.b+\"\nfn main() { let row: Row = make_row(4); print_i64(row.name + row.count); }\n";
+    let root_path = dir.join("main.b+");
+    let file = root_path.to_string_lossy().into_owned();
+    let program = load_program(root_source, &file).expect("load multi-file program");
+    let resolution = resolve_program(&program, &file).expect("resolve multi-file program");
+    check_program(&program, &resolution, &file).expect("type check multi-file program");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn reports_borrow_and_lifetime_errors() {
     let returned = check_error_codes("fn f() -> &i64 { var x: i64 = 1; return &x } fn main() {}");
     assert!(returned.iter().any(|code| code == "E0334"));

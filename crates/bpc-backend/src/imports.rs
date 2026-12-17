@@ -1,9 +1,9 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 272;
-const KERNEL32_COUNT: usize = 17;
-const TOTAL: usize = 34;
+pub const IAT_SIZE: u32 = 296;
+const KERNEL32_COUNT: usize = 18;
+const TOTAL: usize = 37;
 
 const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
@@ -23,6 +23,7 @@ const NAMES: [&[u8]; TOTAL] = [
     b"CreateIoCompletionPort",
     b"GetQueuedCompletionStatus",
     b"GetLastError",
+    b"SetFileCompletionNotificationModes",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -40,6 +41,8 @@ const NAMES: [&[u8]; TOTAL] = [
     b"WSARecv",
     b"WSASend",
     b"WSAGetLastError",
+    b"select",
+    b"getsockopt",
 ];
 
 pub struct Imports {
@@ -60,6 +63,7 @@ pub struct Imports {
     pub create_iocp: usize,
     pub get_queued_completion: usize,
     pub get_last_error: usize,
+    pub set_completion_modes: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -77,6 +81,8 @@ pub struct Imports {
     pub wsarecv: usize,
     pub wsasend: usize,
     pub wsa_get_last_error: usize,
+    pub select: usize,
+    pub getsockopt: usize,
     ilt: usize,
     ws_ilt: usize,
     pub descriptor: usize,
@@ -105,6 +111,7 @@ impl Imports {
             create_iocp: asm.label(),
             get_queued_completion: asm.label(),
             get_last_error: asm.label(),
+            set_completion_modes: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -122,6 +129,8 @@ impl Imports {
             wsarecv: asm.label(),
             wsasend: asm.label(),
             wsa_get_last_error: asm.label(),
+            select: asm.label(),
+            getsockopt: asm.label(),
             ilt: asm.label(),
             ws_ilt: asm.label(),
             descriptor: asm.label(),
@@ -150,6 +159,7 @@ impl Imports {
             self.create_iocp,
             self.get_queued_completion,
             self.get_last_error,
+            self.set_completion_modes,
             self.wsa_startup,
             self.socket,
             self.bind,
@@ -167,6 +177,8 @@ impl Imports {
             self.wsarecv,
             self.wsasend,
             self.wsa_get_last_error,
+            self.select,
+            self.getsockopt,
         ]
     }
 

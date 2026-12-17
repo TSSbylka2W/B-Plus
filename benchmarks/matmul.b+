@@ -9,6 +9,7 @@ fn main() {
     while i < n * n {
         a[i] = i % 7;
         b[i] = i % 5;
+        c[i] = 0;
         i += 1;
     }
 

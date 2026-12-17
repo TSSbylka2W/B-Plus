@@ -17,8 +17,11 @@ pub fn optimize_program(program: &mut MirProgram) {
 fn optimize_function(function: &mut MirFunction) {
     fold_constants(function);
     remove_unreachable(function);
+    crate::opt_cast::lower_noop_casts(function);
     propagate_copies(function);
     coalesce_single_def_copies(function);
+    crate::opt_bce::eliminate_bounds_checks(function);
+    crate::opt_licm::hoist_invariants(function);
     eliminate_dead_code(function);
 }
 

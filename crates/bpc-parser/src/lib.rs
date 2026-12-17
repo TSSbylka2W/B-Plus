@@ -9,6 +9,7 @@ mod mono_names;
 mod mono_walk;
 mod parser;
 pub mod parser_entry;
+mod span_shift;
 
 pub use module_loader::{load_program, load_program_with_tests};
 pub use parser_entry::{ParseError, parse_program};

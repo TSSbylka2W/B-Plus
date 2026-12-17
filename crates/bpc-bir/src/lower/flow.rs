@@ -1,7 +1,7 @@
 use super::Lowerer;
 use crate::ids::RegId;
 use crate::ir::{BirConst, BirInstr, BirTerminator};
-use bpc_hir::{HirBlock, HirExpr};
+use bpc_hir::{HirBlock, HirExpr, HirExprKind};
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::Ty;
 
@@ -46,6 +46,44 @@ impl Lowerer<'_> {
         self.current = Some(merge_block);
     }
 
+    pub fn lower_condition(
+        &mut self,
+        condition: &HirExpr,
+        then_block: crate::BlockId,
+        else_block: crate::BlockId,
+    ) {
+        if let HirExprKind::Binary { op, left, right } = &condition.kind
+            && matches!(op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr)
+        {
+            let value = self.lower_expr(left);
+            if self.current.is_none() {
+                return;
+            }
+            let right_block = self.new_block();
+            let (then_target, else_target) = if *op == BinaryOp::LogicalAnd {
+                (right_block, else_block)
+            } else {
+                (then_block, right_block)
+            };
+            self.terminate(BirTerminator::Branch {
+                condition: value,
+                then_block: then_target,
+                else_block: else_target,
+            });
+            self.current = Some(right_block);
+            self.lower_condition(right, then_block, else_block);
+            return;
+        }
+        let value = self.lower_expr(condition);
+        if self.current.is_some() {
+            self.terminate(BirTerminator::Branch {
+                condition: value,
+                then_block,
+                else_block,
+            });
+        }
+    }
+
     pub fn lower_if(
         &mut self,
         condition: &HirExpr,
@@ -53,15 +91,10 @@ impl Lowerer<'_> {
         else_branch: Option<&HirExpr>,
         dest: RegId,
     ) {
-        let condition = self.lower_expr(condition);
         let then_target = self.new_block();
         let else_target = self.new_block();
         let merge = self.new_block();
-        self.terminate(BirTerminator::Branch {
-            condition,
-            then_block: then_target,
-            else_block: else_target,
-        });
+        self.lower_condition(condition, then_target, else_target);
         self.current = Some(then_target);
         let value = self.lower_block(then_block);
         self.finish_branch(dest, value, merge);

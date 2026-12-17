@@ -12,15 +12,21 @@ impl Emitter<'_> {
         dest: MirVReg,
         value: &MirConst,
     ) -> Result<(), BackendError> {
+        let target = self
+            .alloc_regs
+            .get(dest.index())
+            .copied()
+            .flatten()
+            .unwrap_or(Reg::Rax);
         match value {
-            MirConst::Int(value) => self.asm.mov_imm64(Reg::Rax, *value),
-            MirConst::Null => self.asm.mov_imm64(Reg::Rax, 0),
+            MirConst::Int(value) => self.asm.mov_imm64(target, *value),
+            MirConst::Null => self.asm.mov_imm64(target, 0),
             MirConst::Float(text) => {
                 let bits = text
                     .parse::<f64>()
                     .map_err(|_| BackendError::new(format!("invalid float literal `{text}`")))?
                     .to_bits();
-                self.asm.mov_imm64(Reg::Rax, bits);
+                self.asm.mov_imm64(target, bits);
             }
             MirConst::String(text)
             | MirConst::Char(text)
@@ -28,10 +34,10 @@ impl Emitter<'_> {
             | MirConst::ByteString(text) => {
                 let decoded = text::decode(text);
                 let label = self.layout.string_label(self.asm, decoded.as_bytes());
-                self.asm.lea_rip(Reg::Rax, label);
+                self.asm.lea_rip(target, label);
             }
         }
-        self.store(dest)
+        self.store_from(dest, target)
     }
 
     pub(super) fn emit_binary(&mut self, op: BinaryOp, ty: &Ty) -> Result<(), BackendError> {
@@ -241,6 +247,13 @@ impl Emitter<'_> {
             self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx);
         }
     }
+}
+
+pub fn is_noop_cast(source: &Ty, target: &Ty) -> bool {
+    if is_float(source) || is_float(target) || matches!(target, Ty::Bool) {
+        return false;
+    }
+    int_bits(target).is_none_or(|bits| bits >= 64)
 }
 
 pub fn is_float(ty: &Ty) -> bool {

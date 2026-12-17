@@ -34,6 +34,8 @@ pub struct Mem {
     pub base: Reg,
     pub disp: i32,
     pub index: Option<Reg>,
+    pub scale: u8,
+    pub rip: Option<usize>,
 }
 
 impl Mem {
@@ -42,6 +44,18 @@ impl Mem {
             base,
             disp,
             index: None,
+            scale: 1,
+            rip: None,
+        }
+    }
+
+    pub const fn rip(label: usize, disp: i32) -> Self {
+        Self {
+            base: Reg::Rax,
+            disp,
+            index: None,
+            scale: 1,
+            rip: Some(label),
         }
     }
 
@@ -50,6 +64,18 @@ impl Mem {
             base,
             disp,
             index: Some(index),
+            scale: 1,
+            rip: None,
+        }
+    }
+
+    pub const fn with_scaled_index(base: Reg, index: Reg, disp: i32, scale: u8) -> Self {
+        Self {
+            base,
+            disp,
+            index: Some(index),
+            scale,
+            rip: None,
         }
     }
 

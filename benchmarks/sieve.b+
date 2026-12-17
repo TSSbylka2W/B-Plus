@@ -2,6 +2,11 @@
 fn main() {
     var n: i64 = 50000;
     var flags: [50001]i64;
+    var z: i64 = 0;
+    while z < 50001 {
+        flags[z] = 0;
+        z += 1;
+    }
     var i: i64 = 2;
     while i * i <= n {
         if flags[i] == 0 {
