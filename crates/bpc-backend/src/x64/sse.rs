@@ -110,7 +110,7 @@ impl Assembler {
         self.byte(0x0F);
         self.byte(0x6F);
         self.modrm(0, dest.code(), 5);
-        self.rel32.push((self.bytes.len(), label));
+        self.rel32.push((self.bytes.len(), label, 0));
         self.imm32(0);
     }
 

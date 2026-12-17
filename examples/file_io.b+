@@ -1,28 +1,101 @@
 fn main() {
     let path: string = "bpc_e2e_file_io.tmp"
     let out_path: string = "bpc_e2e_file_io_out.tmp"
-    print_i64(file_remove(path))
+    let removed: i64 = file_remove(path)
+    if removed < 0 {
+        print_i64(removed)
+    } else {
+        print_i64(removed)
+    }
     print_bool(file_exists(path))
-    print_i64(write_file(path, "hello"))
+    let wrote: i64 = write_file(path, "hello")
+    if wrote < 0 {
+        print_i64(wrote)
+    } else {
+        print_i64(wrote)
+    }
     print_bool(file_exists(path))
-    print_i64(file_size(path))
-    print_i64(append_file(path, " world"))
-    print_i64(file_size(path))
+    let size_one: i64 = file_size(path)
+    if size_one < 0 {
+        print_i64(size_one)
+    } else {
+        print_i64(size_one)
+    }
+    let appended: i64 = append_file(path, " world")
+    if appended < 0 {
+        print_i64(appended)
+    } else {
+        print_i64(appended)
+    }
+    let size_two: i64 = file_size(path)
+    if size_two < 0 {
+        print_i64(size_two)
+    } else {
+        print_i64(size_two)
+    }
     let text: string = read_file(path)
     print_i64(strlen(text))
     print(text)
     print_i64(strcmp(text, "hello world"))
-    let fd: i64 = file_open(path, 0)
+    let opened: i64 = file_open(path, 0)
+    if opened < 0 {
+        print_i64(opened)
+        return
+    }
+    let fd: i64 = opened
     var buf: [5]u8
-    print_i64(file_read(fd, &mut buf[0], 5))
+    for i in 0..5 {
+        buf[i] = 0
+    }
+    let read_count: i64 = file_read(fd, &mut buf[0], 5)
+    if read_count < 0 {
+        print_i64(read_count)
+    } else {
+        print_i64(read_count)
+    }
     print_i64(buf[0] as i64)
-    print_i64(file_close(fd))
-    let out: i64 = file_open(out_path, 1)
-    print_i64(file_write(out, &mut buf[0], 5))
-    print_i64(file_close(out))
-    print_i64(file_size(out_path))
-    print_i64(file_remove(path))
-    print_i64(file_remove(out_path))
+    let closed: i64 = file_close(fd)
+    if closed < 0 {
+        print_i64(closed)
+    } else {
+        print_i64(closed)
+    }
+    let created: i64 = file_open(out_path, 1)
+    if created < 0 {
+        print_i64(created)
+        return
+    }
+    let out: i64 = created
+    let write_count: i64 = file_write(out, &mut buf[0], 5)
+    if write_count < 0 {
+        print_i64(write_count)
+    } else {
+        print_i64(write_count)
+    }
+    let out_closed: i64 = file_close(out)
+    if out_closed < 0 {
+        print_i64(out_closed)
+    } else {
+        print_i64(out_closed)
+    }
+    let size_out: i64 = file_size(out_path)
+    if size_out < 0 {
+        print_i64(size_out)
+    } else {
+        print_i64(size_out)
+    }
+    let removed_one: i64 = file_remove(path)
+    if removed_one < 0 {
+        print_i64(removed_one)
+    } else {
+        print_i64(removed_one)
+    }
+    let removed_two: i64 = file_remove(out_path)
+    if removed_two < 0 {
+        print_i64(removed_two)
+    } else {
+        print_i64(removed_two)
+    }
     print_bool(file_exists(path))
     let missing: string = read_file("bpc_e2e_missing_file.tmp")
     print_i64(strlen(missing))

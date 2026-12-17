@@ -1,0 +1,66 @@
+fn mul_mix(x: i64, y: i64) -> i64 {
+    let a: i64 = x * 2
+    let b: i64 = x * 3
+    let c: i64 = x * 5
+    let d: i64 = x * 8
+    let e: i64 = x * 9
+    let f: i64 = x * 16
+    let g: i64 = x * 32
+    let h: i64 = x * 256
+    let i: i64 = x * 7
+    let j: i64 = 10 * y
+    let k: i64 = x * 56
+    let l: i64 = x * -8
+    return a + b + c + d + e + f + g + h + i + j + k + l
+}
+
+fn classify(x: i64) -> i64 {
+    var score: i64 = 0
+    if 0 == x { score += 1 }
+    if 10 < x { score += 2 }
+    if x >= 10 { score += 4 }
+    if 5 != x && 20 > x { score += 8 }
+    if x <= 5 || 30 == x { score += 16 }
+    if x == 17 { score += 32 } else { score += 64 }
+    return score
+}
+
+fn main() {
+    print_i64(mul_mix(7, -3))
+    print_i64(mul_mix(-5, 4))
+    print_i64(mul_mix(0, 9))
+    let q: i64 = 1234567
+    print_i64(q / 10)
+    print_i64(q % 10)
+    print_i64(q / 1000)
+    print_i64(q % 1000)
+    print_i64(q / 100)
+    print_i64(q % 100)
+    let neg: i64 = -1234567
+    print_i64(neg / 10)
+    print_i64(neg % 10)
+    let d: i64 = 37
+    print_i64(q / d)
+    print_i64(q % d)
+    let s: i64 = 3
+    print_i64((q << s) >> 2)
+    print_i64(q & 255)
+    print_i64(q | 1024)
+    print_i64(q ^ 85)
+    print_i64(classify(0))
+    print_i64(classify(3))
+    print_i64(classify(5))
+    print_i64(classify(10))
+    print_i64(classify(17))
+    print_i64(classify(25))
+    print_i64(classify(30))
+    let t1: i64 = 300
+    let t2: i64 = t1 as i64
+    let n1: i8 = 300 as i8
+    let n2: u8 = 300 as u8
+    let n3: i32 = 4294967295 as i32
+    print_i64(t2)
+    print_i64(n1 as i64)
+    print_i64(n2 as i64)
+    print_i64(n3 as i64)
+}

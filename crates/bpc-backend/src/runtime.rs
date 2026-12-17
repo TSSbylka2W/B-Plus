@@ -25,6 +25,8 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::NetUdpSendTo => crate::net_udp::udp_send_to(asm),
         BuiltinFunction::NetUdpRecvFrom => crate::net_udp::udp_recv_from(asm),
         BuiltinFunction::NetSetNonblocking => crate::net_runtime::set_nonblocking(asm),
+        BuiltinFunction::NetSetTimeout => crate::net_runtime::set_timeout(asm),
+        BuiltinFunction::NetTcpConnectTimeout => crate::net_runtime::tcp_connect_timeout(asm),
         BuiltinFunction::FileOpen => crate::file_runtime::file_open(asm),
         BuiltinFunction::FileRead => crate::file_runtime::file_read(asm),
         BuiltinFunction::FileWrite => crate::file_runtime::file_write(asm),
@@ -56,7 +58,12 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         | BuiltinFunction::NetIocpAssociate
         | BuiltinFunction::NetIocpRecv
         | BuiltinFunction::NetIocpSend
-        | BuiltinFunction::NetIocpWait => unsupported(asm),
+        | BuiltinFunction::NetIocpWait
+        | BuiltinFunction::IoUringCreate
+        | BuiltinFunction::IoUringRecv
+        | BuiltinFunction::IoUringSend
+        | BuiltinFunction::IoUringWait
+        | BuiltinFunction::IoUringClose => unsupported(asm),
         BuiltinFunction::ThreadJoin => zero(asm),
         BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
@@ -64,6 +71,8 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::AtomicAdd => crate::atomic_runtime::atomic_add(asm),
         BuiltinFunction::AtomicCas => crate::atomic_runtime::atomic_cas(asm),
         BuiltinFunction::AtomicFence => crate::atomic_runtime::atomic_fence(asm),
+        BuiltinFunction::MutexLock => crate::atomic_runtime::mutex_lock(asm),
+        BuiltinFunction::MutexUnlock => crate::atomic_runtime::mutex_unlock(asm),
         BuiltinFunction::Assert => assert(asm),
     }
 }

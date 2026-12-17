@@ -13,6 +13,7 @@ enum Handle {
 pub struct NetState {
     next: i64,
     sockets: BTreeMap<i64, Handle>,
+    timeouts: BTreeMap<i64, u32>,
 }
 
 impl NetState {
@@ -20,6 +21,7 @@ impl NetState {
         Self {
             next: 3,
             sockets: BTreeMap::new(),
+            timeouts: BTreeMap::new(),
         }
     }
 
@@ -44,6 +46,8 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::NetUdpSendTo => udp_send_to(vm, args)?,
         BuiltinFunction::NetUdpRecvFrom => udp_recv_from(vm, args)?,
         BuiltinFunction::NetSetNonblocking => set_nonblocking(vm, args)?,
+        BuiltinFunction::NetSetTimeout => set_timeout(vm, args)?,
+        BuiltinFunction::NetTcpConnectTimeout => tcp_connect_timeout(vm, args)?,
         BuiltinFunction::NetIocpCreate
         | BuiltinFunction::NetIocpAssociate
         | BuiltinFunction::NetIocpRecv
@@ -52,6 +56,13 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             return Err(VmError::new(
                 "IOCP completion ports are unavailable in the VM",
             ));
+        }
+        BuiltinFunction::IoUringCreate
+        | BuiltinFunction::IoUringRecv
+        | BuiltinFunction::IoUringSend
+        | BuiltinFunction::IoUringWait
+        | BuiltinFunction::IoUringClose => {
+            return Err(VmError::new("io_uring is unavailable in the VM"));
         }
         _ => return Err(VmError::new("non-network builtin reached network runtime")),
     };
@@ -102,8 +113,12 @@ fn tcp_connect(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
 
 fn tcp_accept(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let fd = signed(args, 0)?;
+    let timeout = vm.net.timeouts.get(&fd).copied();
     let accepted = match vm.net.sockets.get(&fd) {
-        Some(Handle::Listener(listener)) => Some(listener.accept()),
+        Some(Handle::Listener(listener)) => Some(timeout.map_or_else(
+            || listener.accept(),
+            |milliseconds| listener.accept_timeout(milliseconds),
+        )),
         _ => None,
     };
     Ok(match accepted {
@@ -156,6 +171,7 @@ fn recv(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
 
 fn close(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let fd = signed(args, 0)?;
+    vm.net.timeouts.remove(&fd);
     Ok(if vm.net.sockets.remove(&fd).is_some() {
         0
     } else {
@@ -221,5 +237,45 @@ fn set_nonblocking(vm: &Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     Ok(match result {
         Some(Ok(())) => 0,
         _ => -1,
+    })
+}
+
+fn set_timeout(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
+    let fd = signed(args, 0)?;
+    let timeout = signed(args, 1)?;
+    if fd < 0 || timeout <= 0 || timeout > 600_000 {
+        return Ok(-1);
+    }
+    let Ok(milliseconds) = u32::try_from(timeout) else {
+        return Ok(-1);
+    };
+    let result = match vm.net.sockets.get(&fd) {
+        Some(Handle::Listener(listener)) => listener.set_timeout(milliseconds),
+        Some(Handle::Stream(stream)) => stream.set_timeout(milliseconds),
+        Some(Handle::Udp(socket)) => socket.set_timeout(milliseconds),
+        None => return Ok(-1),
+    };
+    if result.is_ok() {
+        vm.net.timeouts.insert(fd, milliseconds);
+        Ok(0)
+    } else {
+        Ok(-1)
+    }
+}
+
+fn tcp_connect_timeout(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
+    let Some(port) = port(args, 0)? else {
+        return Ok(-1);
+    };
+    let timeout = signed(args, 1)?;
+    if timeout <= 0 || timeout > 600_000 {
+        return Ok(-1);
+    }
+    let Ok(milliseconds) = u32::try_from(timeout) else {
+        return Ok(-1);
+    };
+    Ok(match TcpStream::connect_timeout(port, milliseconds) {
+        Ok(stream) => vm.net.insert(Handle::Stream(stream)),
+        Err(_) => -1,
     })
 }

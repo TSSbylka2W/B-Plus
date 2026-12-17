@@ -117,19 +117,25 @@ pub fn emit_branch_plan(
 ) -> Result<(), BackendError> {
     let cond = compare_cond(plan.op)
         .ok_or_else(|| BackendError::new("unsupported fused branch comparison"))?;
-    emitter.load(plan.left)?;
+    let left_direct = emitter.plain_alloc_source(plan.left);
+    let left_reg = left_direct.unwrap_or(Reg::Rax);
+    if left_direct.is_none() {
+        emitter.load(plan.left)?;
+    }
     let immediate = emitter
-        .known_const(plan.right)
+        .plain_const(plan.right)
         .and_then(|value| i32::try_from(value).ok());
     if let Some(short) = immediate {
         if short == 0 && matches!(cond, Cond::Equal | Cond::NotEqual) {
-            emitter.asm.test(Reg::Rax, Reg::Rax);
+            emitter.asm.test(left_reg, left_reg);
         } else {
-            emitter.asm.alu_imm32(AluOp::Compare, Reg::Rax, short);
+            emitter.asm.alu_imm32(AluOp::Compare, left_reg, short);
         }
+    } else if let Some(right_reg) = emitter.plain_alloc_source(plan.right) {
+        emitter.asm.alu_reg(AluOp::Compare, left_reg, right_reg);
     } else {
         emitter.load_into(plan.right, Reg::Rcx)?;
-        emitter.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rcx);
+        emitter.asm.alu_reg(AluOp::Compare, left_reg, Reg::Rcx);
     }
     if next_label == Some(then_label)
         && let Some(inverted) = cond.invert()

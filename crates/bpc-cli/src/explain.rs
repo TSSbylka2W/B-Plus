@@ -41,6 +41,7 @@ pub fn lookup(raw: &str) -> Result<&'static Entry, String> {
     crate::explain_catalog::FRONTEND
         .iter()
         .chain(crate::explain_layout::LAYOUT)
+        .chain(crate::explain_strict::STRICT)
         .chain(crate::explain_middle::MIDDLE)
         .find(|entry| entry.id == id_text)
         .ok_or_else(|| format!("bpc explain: unknown code {id_text}"))

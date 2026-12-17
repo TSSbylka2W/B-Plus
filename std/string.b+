@@ -1,6 +1,13 @@
 fn str_empty() -> string {
     let buffer: i64 = mem_alloc(1)
-    mem_write_u8(buffer, 0, 0)
+    if buffer == 0 {
+        return ""
+    }
+    let written: i64 = mem_write_u8(buffer, 0, 0)
+    if written < 0 {
+        mem_free(buffer)
+        return ""
+    }
     return buffer as string
 }
 
@@ -26,11 +33,25 @@ fn str_repeat(text: string, count: i64) -> string {
 
 fn str_reverse(text: string) -> string {
     let length: i64 = strlen(text)
+    if length >= 1048576 {
+        return ""
+    }
     let result: i64 = mem_alloc(length + 1)
+    if result == 0 {
+        return ""
+    }
     for i in 0..length {
         let source: i64 = mem_read_u8(text as i64, length - 1 - i)
-        mem_write_u8(result, i, source)
+        let written: i64 = mem_write_u8(result, i, source)
+        if written < 0 {
+            mem_free(result)
+            return ""
+        }
     }
-    mem_write_u8(result, length, 0)
+    let terminated: i64 = mem_write_u8(result, length, 0)
+    if terminated < 0 {
+        mem_free(result)
+        return ""
+    }
     return result as string
 }

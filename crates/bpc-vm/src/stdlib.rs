@@ -33,6 +33,8 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::ReadI64 => read_i64(vm),
         BuiltinFunction::MemAlloc => mem_alloc(vm, args)?,
         BuiltinFunction::MemFree | BuiltinFunction::AtomicFence => 0,
+        BuiltinFunction::MutexLock => mutex_lock(vm, args)?,
+        BuiltinFunction::MutexUnlock => mutex_unlock(vm, args)?,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,
         BuiltinFunction::MemSet => mem_set(vm, args)?,
         BuiltinFunction::MemReadU8 => mem_read_u8(vm, args)?,
@@ -265,4 +267,22 @@ fn compare_bytes(left: &[u8], right: &[u8]) -> i64 {
         std::cmp::Ordering::Equal => 0,
         std::cmp::Ordering::Greater => 1,
     }
+}
+
+fn mutex_lock(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    if address == 0 {
+        return Err(VmError::new("mutex address is null"));
+    }
+    vm.memory.write_bytes(address, &1_u64.to_le_bytes())?;
+    Ok(0)
+}
+
+fn mutex_unlock(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    if address == 0 {
+        return Err(VmError::new("mutex address is null"));
+    }
+    vm.memory.write_bytes(address, &0_u64.to_le_bytes())?;
+    Ok(0)
 }

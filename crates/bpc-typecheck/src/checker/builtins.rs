@@ -12,6 +12,7 @@ impl Checker<'_> {
 
     pub(crate) fn declare_builtins(&mut self) {
         self.declare_core_builtins();
+        self.declare_net_builtins();
         self.declare_io_builtins();
         self.declare_memory_builtins();
         self.declare_ffi_builtins();
@@ -23,7 +24,7 @@ impl Checker<'_> {
         self.bind_fn("print", vec![Ty::String], Ty::Void);
         self.bind_fn("print_i64", vec![i64_ty.clone()], Ty::Void);
         self.bind_fn("print_bool", vec![Ty::Bool], Ty::Void);
-        self.bind_fn("len", vec![any.clone()], i64_ty.clone());
+        self.bind_fn("len", vec![any], i64_ty.clone());
         self.bind_fn("strlen", vec![Ty::String], i64_ty.clone());
         self.bind_fn("strcmp", vec![Ty::String, Ty::String], i64_ty.clone());
         self.bind_fn("abs_i64", vec![i64_ty.clone()], i64_ty.clone());
@@ -38,9 +39,24 @@ impl Checker<'_> {
             vec![i64_ty.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
+        self.bind_fn(
+            "mem_find_header_end",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty,
+        );
+    }
+
+    fn declare_net_builtins(&mut self) {
+        let i64_ty = Ty::Int(IntKind::I64);
+        let any = Ty::Any;
         self.bind_fn("net_tcp_listen", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("net_tcp_accept", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("net_tcp_connect", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "net_tcp_connect_timeout",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
         self.bind_fn(
             "net_send",
             vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
@@ -52,6 +68,11 @@ impl Checker<'_> {
             i64_ty.clone(),
         );
         self.bind_fn("net_close", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "net_set_timeout",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
         self.bind_fn("net_udp_bind", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("net_local_port", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn(
@@ -90,11 +111,33 @@ impl Checker<'_> {
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
+        self.bind_fn("io_uring_create", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn(
-            "mem_find_header_end",
-            vec![i64_ty.clone(), i64_ty.clone()],
-            i64_ty,
+            "io_uring_recv",
+            vec![
+                i64_ty.clone(),
+                i64_ty.clone(),
+                i64_ty.clone(),
+                i64_ty.clone(),
+            ],
+            i64_ty.clone(),
         );
+        self.bind_fn(
+            "io_uring_send",
+            vec![
+                i64_ty.clone(),
+                i64_ty.clone(),
+                i64_ty.clone(),
+                i64_ty.clone(),
+            ],
+            i64_ty.clone(),
+        );
+        self.bind_fn(
+            "io_uring_wait",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("io_uring_close", vec![i64_ty.clone()], i64_ty);
     }
 
     fn declare_io_builtins(&mut self) {
@@ -188,9 +231,11 @@ impl Checker<'_> {
         self.bind_fn(
             "atomic_cas",
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
-            i64_ty,
+            i64_ty.clone(),
         );
         self.bind_fn("atomic_fence", Vec::new(), Ty::Void);
+        self.bind_fn("mutex_lock", vec![i64_ty.clone()], Ty::Void);
+        self.bind_fn("mutex_unlock", vec![i64_ty], Ty::Void);
         self.bind_fn("assert", vec![Ty::Bool], Ty::Void);
     }
 }
