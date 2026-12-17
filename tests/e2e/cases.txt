@@ -24,7 +24,7 @@ floats|examples/floats.b+|tests/e2e/expected/floats.txt
 slices|examples/slices.b+|tests/e2e/expected/slices.txt
 endian|examples/endian.b+|tests/e2e/expected/endian.txt
 imports|examples/imports.b+|tests/e2e/expected/imports.txt
-bounds_fail|examples/bounds_fail.b+|tests/e2e/expected/bounds_fail.txt||134
+bounds_fail|examples/bounds_fail.b+|tests/e2e/expected/bounds_fail.txt||1
 echo_tcp|examples/net/echo_tcp.b+|tests/e2e/expected/echo_tcp.txt
 echo_udp|examples/net/echo_udp.b+|tests/e2e/expected/echo_udp.txt
 file_io|examples/file_io.b+|tests/e2e/expected/file_io.txt
@@ -39,3 +39,7 @@ atomics|examples/atomics.b+|tests/e2e/expected/atomics.txt||0|windows
 generics|examples/generics.b+|tests/e2e/expected/generics.txt
 defer|examples/defer.b+|tests/e2e/expected/defer.txt
 inline_tests|examples/inline_tests.b+|tests/e2e/expected/inline_tests.txt
+backend_arith|examples/backend_arith.b+|tests/e2e/expected/backend_arith.txt
+backend_calls|examples/backend_calls.b+|tests/e2e/expected/backend_calls.txt
+backend_copies|examples/backend_copies.b+|tests/e2e/expected/backend_copies.txt
+loop_invariants|examples/loop_invariants.b+|tests/e2e/expected/loop_invariants.txt

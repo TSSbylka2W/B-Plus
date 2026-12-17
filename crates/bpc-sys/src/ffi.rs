@@ -31,10 +31,14 @@ fn port_from_addr(addr: &[u8; 16]) -> u16 {
 
 #[cfg(unix)]
 mod unix;
+#[cfg(unix)]
+mod unix_timeout;
 #[cfg(target_os = "linux")]
 mod unix_uring;
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+mod windows_timeout;
 
 #[cfg(windows)]
 pub use windows::{
@@ -42,6 +46,8 @@ pub use windows::{
     event_new, event_post, event_wait, listen_fd, local_port, recv_fd, recv_from, send_fd, send_to,
     set_nonblocking,
 };
+#[cfg(windows)]
+pub use windows_timeout::{accept_fd_timeout, connect_fd_timeout, set_timeout};
 
 #[cfg(unix)]
 pub use unix::{
@@ -49,6 +55,8 @@ pub use unix::{
     event_drop, event_new, event_wait, listen_fd, local_port, recv_fd, recv_from, send_fd, send_to,
     set_nonblocking,
 };
+#[cfg(unix)]
+pub use unix_timeout::{accept_fd_timeout, connect_fd_timeout, set_timeout};
 
 #[cfg(target_os = "linux")]
 pub use unix_uring::{uring_close, uring_setup};

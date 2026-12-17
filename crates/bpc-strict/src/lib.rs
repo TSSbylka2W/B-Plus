@@ -8,4 +8,10 @@ pub use checker::check_strict;
 pub use error::StrictError;
 
 #[cfg(test)]
+mod strict_net_tests;
+#[cfg(test)]
+mod strict_rule_tests;
+#[cfg(test)]
 mod strict_tests;
+#[cfg(test)]
+mod strict_total_tests;

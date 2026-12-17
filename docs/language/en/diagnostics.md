@@ -58,6 +58,24 @@ Currently fixed automatically:
 | `E0329` | constant division by zero |
 | `E0331` | constant expression overflow |
 | `E0401`–`E0406` | strict checker errors |
+| `E0411` | index not provably in bounds |
+| `E0412` | possible division by zero or overflow |
+| `E0413` | linear resource not released on every path |
+| `E0414` | read before initialization |
+| `E0415` | thread writes a shared global directly |
+| `E0416` | error status never checked |
+| `E0417` | reference stored in a field/global or returned to a local |
+| `E0418` | network wait while a lock is held |
+| `E0419` | network send not completed |
+| `E0420` | child task not joined |
+| `E0421` | allocation or buffer exceeds the hard limit |
+| `E0422` | network wait has no valid timeout |
+| `E0423` | kernel buffer is freed while an asynchronous operation is in flight |
+| `E0424` | boolean result is discarded without being used |
+| `E0425` | function or loop termination cannot be proven |
+| `E0426` | function stack frame exceeds the hard limit |
+| `E0427` | abort mechanism `assert` is not allowed in total functions |
+| `E0428` | in-flight kernel buffer or handle is reused before completion |
 
 ## Full reference
 

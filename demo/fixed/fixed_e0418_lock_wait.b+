@@ -1,0 +1,17 @@
+var GUARD: i64 = 0
+
+fn main() {
+    var listener: i64 = net_tcp_listen(0)
+    if listener < 0 { print_i64(listener) }
+    let set: i64 = net_set_timeout(listener, 500)
+    if set < 0 { print_i64(set) }
+    mutex_lock(GUARD)
+    mutex_unlock(GUARD)
+    var s: i64 = net_tcp_accept(listener)
+    if s < 0 { print_i64(s) } else {
+        let cs: i64 = net_close(s)
+        if cs < 0 { print_i64(cs) }
+    }
+    let c: i64 = net_close(listener)
+    if c < 0 { print_i64(c) }
+}

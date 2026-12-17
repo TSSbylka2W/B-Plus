@@ -14,6 +14,9 @@
 | [ZERO_COPY.md](ZERO_COPY.md) | все | zero-copy фундамент: раскладка, endian, GPU, `std::net` (M1–M5) |
 | [language/README.md](language/README.md) | все | справочник языка по темам |
 | [LANGUAGE.md](LANGUAGE.md) | все | краткая спека и границы языка |
+| [defense/THESES.md](defense/THESES.md) | докладчик | тезисы выступления на защите |
+| [defense/RUST_VS_BPLUS.md](defense/RUST_VS_BPLUS.md) | все | сравнение Rust и B+ по строгости |
+| [defense/DEMO.md](defense/DEMO.md) | докладчик | сценарий живого демо `E0418`–`E0428` |
 
 ## Справочник языка
 

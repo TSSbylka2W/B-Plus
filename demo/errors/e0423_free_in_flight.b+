@@ -1,0 +1,15 @@
+fn main() {
+    let iocp: i64 = net_iocp_create()
+    if iocp < 0 { return }
+    let buf: i64 = mem_alloc(64)
+    if buf == 0 {
+        let c: i64 = net_close(iocp)
+        if c < 0 { print_i64(c) }
+        return
+    }
+    let started: i64 = net_iocp_recv(iocp, buf, 32)
+    if started < 0 { print_i64(started) }
+    mem_free(buf)
+    let c: i64 = net_close(iocp)
+    if c < 0 { print_i64(c) }
+}

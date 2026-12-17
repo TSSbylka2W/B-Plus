@@ -176,7 +176,21 @@ fn checks_every_example_file() {
                 continue;
             }
         };
-        if let Err(error) = check_strict(&parsed, &resolution, &typed, &file) {
+        let result = check_strict(&parsed, &resolution, &typed, &file);
+        let stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
+        if stem == Some("bounds_fail") {
+            let rejected = result.as_ref().err().is_some_and(|error| {
+                error
+                    .diagnostics()
+                    .iter()
+                    .any(|diagnostic| diagnostic.id() == "E0411")
+            });
+            if !rejected {
+                failures.push(format!("{}: expected E0411", path.display()));
+            }
+            continue;
+        }
+        if let Err(error) = result {
             failures.push(format!(
                 "{} strict: {:?}",
                 path.display(),

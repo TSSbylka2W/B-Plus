@@ -58,45 +58,6 @@ pub fn scan(function: &MirFunction) -> Scan {
     scan
 }
 
-pub fn extend_loops(function: &MirFunction, scan: &mut Scan) {
-    let count = scan.starts.len();
-    for (index, block) in function.blocks.iter().enumerate() {
-        let Some(terminator) = &block.terminator else {
-            continue;
-        };
-        let targets: Vec<_> = match terminator {
-            MirTerminator::Goto(target) => vec![*target],
-            MirTerminator::Branch {
-                then_block,
-                else_block,
-                ..
-            } => vec![*then_block, *else_block],
-            _ => Vec::new(),
-        };
-        for target in targets {
-            if target.index() > index {
-                continue;
-            }
-            let (Some(start), Some(end)) = (
-                scan.block_start.get(target.index()).copied(),
-                scan.block_end.get(index).copied(),
-            ) else {
-                continue;
-            };
-            for reg in 0..count {
-                if scan.starts[reg] != usize::MAX
-                    && scan.used[reg]
-                    && scan.starts[reg] <= end
-                    && scan.ends[reg] >= start
-                    && scan.ends[reg] < end
-                {
-                    scan.ends[reg] = end;
-                }
-            }
-        }
-    }
-}
-
 fn touch(
     vreg: MirVReg,
     position: usize,

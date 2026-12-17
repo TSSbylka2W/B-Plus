@@ -1,0 +1,112 @@
+use super::Rules;
+use super::domain::State;
+use super::expr::Value;
+use super::flow::Outcome;
+use bpc_diagnostics::ByteSpan;
+use bpc_parser::ast::Expr;
+impl Rules<'_> {
+    pub(super) fn eval_if(
+        &mut self,
+        condition: &Expr,
+        then_branch: &bpc_parser::ast::Block,
+        else_branch: Option<&Expr>,
+        state: &mut State,
+    ) -> Value {
+        let (then_state, else_state) = self.eval_condition(condition, state.clone());
+        let then_outcome = self.analyze_block(then_branch, then_state, true);
+        let else_outcome = match else_branch {
+            Some(branch) => {
+                let mut branch_state = else_state;
+                let value = self.eval_expr(branch, &mut branch_state, false);
+                Outcome {
+                    state: Some(branch_state),
+                    value,
+                }
+            }
+            None => Outcome {
+                state: Some(else_state),
+                value: Value::plain(),
+            },
+        };
+        self.join_outcomes(then_outcome, else_outcome, state)
+    }
+
+    pub(super) fn eval_match(
+        &mut self,
+        expr: &Expr,
+        scrutinee: &Expr,
+        arms: &[bpc_parser::ast::MatchArm],
+        state: &mut State,
+    ) -> Value {
+        let scrutinee_value = self.eval_expr(scrutinee, state, false);
+        self.consume_value(&scrutinee_value, state, scrutinee.span);
+        let base = state.clone();
+        let mut outcomes = Vec::new();
+        for arm in arms {
+            let mut arm_state = base.clone();
+            if let bpc_parser::ast::Pattern::Identifier(name) = &arm.pattern
+                && let Some(id) = self.index.local_at(expr.span, name)
+            {
+                arm_state.initialized.insert(id);
+                if let Some(interval) = &scrutinee_value.interval {
+                    arm_state.intervals.insert(id, interval.clone());
+                }
+            }
+            if let Some(guard) = &arm.guard {
+                let (then_state, else_state) = self.eval_condition(guard, arm_state);
+                let _ = else_state;
+                arm_state = then_state;
+            }
+            let value = self.eval_expr(&arm.body, &mut arm_state, false);
+            outcomes.push(Outcome {
+                state: Some(arm_state),
+                value,
+            });
+        }
+        if outcomes.is_empty() {
+            return Value::plain();
+        }
+        let mut iter = outcomes.into_iter();
+        let Some(first) = iter.next() else {
+            return Value::plain();
+        };
+        let mut merged = first;
+        for outcome in iter {
+            let mut dummy = state.clone();
+            merged = Outcome {
+                state: match (merged.state, outcome.state) {
+                    (Some(left), Some(right)) => Some(self.merge_states(&left, &right, expr.span)),
+                    (Some(only), None) | (None, Some(only)) => Some(only),
+                    (None, None) => None,
+                },
+                value: merged.value.join(&outcome.value),
+            };
+            let _ = &mut dummy;
+        }
+        Self::apply_outcome(merged, state)
+    }
+
+    pub(super) fn apply_outcome(outcome: Outcome, state: &mut State) -> Value {
+        let mut value = outcome.value;
+        if let Some(next) = outcome.state {
+            *state = next;
+            value.diverged = false;
+        } else {
+            value.diverged = true;
+        }
+        value
+    }
+
+    fn join_outcomes(&mut self, left: Outcome, right: Outcome, state: &mut State) -> Value {
+        let span = ByteSpan::saturating_new(0, 0);
+        let merged = Outcome {
+            state: match (left.state, right.state) {
+                (Some(a), Some(b)) => Some(self.merge_states(&a, &b, span)),
+                (Some(only), None) | (None, Some(only)) => Some(only),
+                (None, None) => None,
+            },
+            value: left.value.join(&right.value),
+        };
+        Self::apply_outcome(merged, state)
+    }
+}

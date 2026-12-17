@@ -50,6 +50,48 @@ fn duplicate_listener_bind_reports_error() {
     assert_eq!(expect(listener.local_port()), port);
 }
 
+#[test]
+fn accept_timeout_expires_within_bound() {
+    let listener = expect(TcpListener::bind(0));
+    expect(listener.set_timeout(80));
+    let started = std::time::Instant::now();
+    let result = listener.accept_timeout(80);
+    let elapsed = started.elapsed();
+    assert!(result.is_err());
+    assert!(elapsed >= std::time::Duration::from_millis(50));
+    assert!(elapsed < std::time::Duration::from_secs(2));
+}
+
+#[test]
+fn connect_timeout_reaches_loopback_listener() {
+    let listener = expect(TcpListener::bind(0));
+    let port = expect(listener.local_port());
+    let client = expect(TcpStream::connect_timeout(port, 1000));
+    let server = expect(listener.accept_timeout(1000));
+    assert_eq!(expect(client.send(b"ok")), 2);
+    let mut incoming = [0_u8; 2];
+    assert_eq!(expect(server.recv(&mut incoming)), 2);
+    assert_eq!(&incoming, b"ok");
+}
+
+#[test]
+fn set_timeout_rejects_out_of_range_values() {
+    let listener = expect(TcpListener::bind(0));
+    assert!(listener.set_timeout(0).is_err());
+    assert!(listener.set_timeout(600_001).is_err());
+    expect(listener.set_timeout(1));
+    expect(listener.set_timeout(600_000));
+}
+
+#[test]
+fn connect_timeout_fails_closed_port() {
+    let listener = expect(TcpListener::bind(0));
+    let port = expect(listener.local_port());
+    drop(listener);
+    let result = TcpStream::connect_timeout(port, 200);
+    assert!(result.is_err());
+}
+
 #[cfg(windows)]
 #[test]
 fn completion_port_round_trips_tokens() {

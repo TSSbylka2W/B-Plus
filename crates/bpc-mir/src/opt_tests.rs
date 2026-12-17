@@ -139,3 +139,69 @@ fn folds_casts_with_truncation() {
         });
     assert!(has_44);
 }
+
+#[test]
+fn hoists_loop_invariants_into_preheader() {
+    let program = optimized(
+        "fn loop_inv(k: i64) -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 4 { s += i + k * 3 i += 1 } return s }\nfn main() { print_i64(loop_inv(7)) }",
+    );
+    let function = program
+        .functions
+        .iter()
+        .find(|function| function.name == "loop_inv")
+        .expect("function");
+    let has_multiply = function.blocks.first().is_some_and(|block| {
+        block.instrs.iter().any(|instr| {
+            matches!(
+                instr,
+                MirInstr::Binary {
+                    op: bpc_parser::ast::BinaryOp::Multiply,
+                    ..
+                }
+            )
+        })
+    });
+    assert!(has_multiply);
+}
+
+#[test]
+fn keeps_variant_and_trapping_instructions_in_loop() {
+    let program = optimized(
+        "fn loop_body(k: i64) -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 4 { let m: i64 = i * k let d: i64 = 100 / (k + 1) s += m + d i += 1 } return s }\nfn main() { print_i64(loop_body(7)) }",
+    );
+    let function = program
+        .functions
+        .iter()
+        .find(|function| function.name == "loop_body")
+        .expect("function");
+    let entry = function.blocks.first().expect("entry");
+    assert!(!entry.instrs.iter().any(|instr| matches!(
+        instr,
+        MirInstr::Binary {
+            op: bpc_parser::ast::BinaryOp::Multiply | bpc_parser::ast::BinaryOp::Divide,
+            ..
+        }
+    )));
+    let loop_has_both = function.blocks.iter().skip(1).any(|block| {
+        let multiply = block.instrs.iter().any(|instr| {
+            matches!(
+                instr,
+                MirInstr::Binary {
+                    op: bpc_parser::ast::BinaryOp::Multiply,
+                    ..
+                }
+            )
+        });
+        let divide = block.instrs.iter().any(|instr| {
+            matches!(
+                instr,
+                MirInstr::Binary {
+                    op: bpc_parser::ast::BinaryOp::Divide,
+                    ..
+                }
+            )
+        });
+        multiply && divide
+    });
+    assert!(loop_has_both);
+}

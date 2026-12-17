@@ -49,7 +49,7 @@ pub fn build_sockaddr(asm: &mut Assembler, port_reg: Reg) {
     asm.mov_mem_reg16(Mem::new(Reg::Rbp, -14), Reg::Rax);
 }
 
-fn set_nodelay(asm: &mut Assembler) {
+pub fn set_nodelay(asm: &mut Assembler) {
     asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
     asm.mov_mem_imm32(Mem::new(Reg::Rbp, -32), 1);
     asm.mov_reg(Reg::Rdi, Reg::Rax);
@@ -62,7 +62,7 @@ fn set_nodelay(asm: &mut Assembler) {
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -24));
 }
 
-fn socket_fd(asm: &mut Assembler, ty: u64, protocol: u64, fail_label: usize) {
+pub fn socket_fd(asm: &mut Assembler, ty: u64, protocol: u64, fail_label: usize) {
     asm.mov_imm64(Reg::Rdi, 2);
     asm.mov_imm64(Reg::Rsi, ty);
     asm.mov_imm64(Reg::Rdx, protocol);
@@ -117,13 +117,7 @@ pub fn tcp_connect(asm: &mut Assembler) {
 }
 
 pub fn tcp_accept(asm: &mut Assembler) {
-    prologue(asm);
-    asm.mov_imm64(Reg::Rsi, 0);
-    asm.mov_imm64(Reg::Rdx, 0);
-    asm.mov_imm64(Reg::Rax, 43);
-    asm.syscall();
-    normalize(asm);
-    epilogue(asm);
+    crate::net_timeout::tcp_accept(asm);
 }
 
 pub fn tcp_send(asm: &mut Assembler) {
@@ -197,6 +191,38 @@ pub fn set_nonblocking(asm: &mut Assembler) {
     asm.mov_imm64(Reg::Rax, 72);
     asm.syscall();
     check_negative(asm, fail_label);
+    asm.mov_imm64(Reg::Rax, 0);
+    epilogue(asm);
+    fail(asm, fail_label);
+}
+
+pub fn tcp_connect_timeout(asm: &mut Assembler) {
+    crate::net_timeout::tcp_connect(asm);
+}
+
+pub fn set_timeout(asm: &mut Assembler) {
+    let fail_label = asm.label();
+    prologue(asm);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rdi);
+    asm.mov_reg(Reg::Rax, Reg::Rsi);
+    asm.zero_reg(Reg::Rdx);
+    asm.mov_imm64(Reg::Rcx, 1000);
+    asm.div(Reg::Rcx);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rax);
+    asm.mov_reg(Reg::Rax, Reg::Rdx);
+    asm.mov_imm64(Reg::Rcx, 1000);
+    asm.imul(Reg::Rax, Reg::Rcx);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    for optname in [21_u64, 20_u64] {
+        asm.mov_reg_mem(Reg::Rdi, Mem::new(Reg::Rbp, -8));
+        asm.mov_imm64(Reg::Rsi, 1);
+        asm.mov_imm64(Reg::Rdx, optname);
+        asm.lea(Reg::R10, Mem::new(Reg::Rbp, -16));
+        asm.mov_imm64(Reg::R8, 16);
+        asm.mov_imm64(Reg::Rax, 54);
+        asm.syscall();
+        check_negative(asm, fail_label);
+    }
     asm.mov_imm64(Reg::Rax, 0);
     epilogue(asm);
     fail(asm, fail_label);

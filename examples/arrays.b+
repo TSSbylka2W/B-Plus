@@ -9,6 +9,7 @@ fn main() {
     print_i64(xs[0])
     print_i64(xs[3])
     var ys: [3]i64
+    ys[0] = 0
     ys[1] = 7
     print_i64(ys[0])
     print_i64(ys[1])

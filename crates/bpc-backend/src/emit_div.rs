@@ -12,6 +12,10 @@ impl Emitter<'_> {
         right: bpc_mir::MirVReg,
     ) -> Result<(), crate::error::BackendError> {
         let ty = self.vreg_ty(left);
+        if self.emit_binary_fast(dest, op, left, right, &ty) {
+            self.set_const(dest, None);
+            return Ok(());
+        }
         let known = self.known_const(right);
         self.load(left)?;
         let mut handled = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
@@ -46,7 +50,7 @@ impl Emitter<'_> {
             }
             Division::Shift(shift) => {
                 if remainder {
-                    self.asm.mov_reg(Reg::R8, Reg::Rax);
+                    self.asm.mov_reg(Reg::R11, Reg::Rax);
                 }
                 self.asm.mov_reg(Reg::Rdx, Reg::Rax);
                 self.asm.mov_imm64(Reg::Rcx, 63);
@@ -60,17 +64,17 @@ impl Emitter<'_> {
                 if remainder {
                     self.asm.mov_imm64(Reg::Rcx, value.cast_unsigned());
                     self.asm.imul(Reg::Rax, Reg::Rcx);
-                    self.asm.alu_reg(AluOp::Subtract, Reg::R8, Reg::Rax);
-                    self.asm.mov_reg(Reg::Rax, Reg::R8);
+                    self.asm.alu_reg(AluOp::Subtract, Reg::R11, Reg::Rax);
+                    self.asm.mov_reg(Reg::Rax, Reg::R11);
                 }
             }
             Division::Magic { magic, shift } => {
-                self.asm.mov_reg(Reg::R8, Reg::Rax);
-                self.asm.mov_reg(Reg::R9, Reg::Rax);
+                self.asm.mov_reg(Reg::R10, Reg::Rax);
+                self.asm.mov_reg(Reg::R11, Reg::Rax);
                 self.asm.mov_imm64(Reg::Rcx, 63);
-                self.asm.shift_cl(Shift::RightArithmetic, Reg::R9);
-                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R9);
-                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R9);
+                self.asm.shift_cl(Shift::RightArithmetic, Reg::R11);
+                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R11);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R11);
                 self.asm.mov_imm64(Reg::Rcx, magic);
                 self.asm.mul(Reg::Rcx);
                 self.asm.mov_reg(Reg::Rax, Reg::Rdx);
@@ -78,13 +82,13 @@ impl Emitter<'_> {
                     self.asm.mov_imm64(Reg::Rcx, u64::from(shift));
                     self.asm.shift_cl(Shift::RightLogical, Reg::Rax);
                 }
-                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R9);
-                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R9);
+                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R11);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R11);
                 if remainder {
                     self.asm.mov_imm64(Reg::Rcx, value.cast_unsigned());
                     self.asm.imul(Reg::Rax, Reg::Rcx);
-                    self.asm.alu_reg(AluOp::Subtract, Reg::R8, Reg::Rax);
-                    self.asm.mov_reg(Reg::Rax, Reg::R8);
+                    self.asm.alu_reg(AluOp::Subtract, Reg::R10, Reg::Rax);
+                    self.asm.mov_reg(Reg::Rax, Reg::R10);
                 }
             }
         }

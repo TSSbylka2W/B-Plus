@@ -1,0 +1,10 @@
+fn main() {
+    var s: i64 = net_tcp_connect_timeout(80, 1000)
+    if s < 0 { print_i64(s); return }
+    let set: i64 = net_set_timeout(s, 1000)
+    if set < 0 { print_i64(set); return }
+    let sent: i64 = net_send(s, 0, 4)
+    if sent < 0 { print_i64(sent) }
+    let c: i64 = net_close(s)
+    if c < 0 { print_i64(c) }
+}
