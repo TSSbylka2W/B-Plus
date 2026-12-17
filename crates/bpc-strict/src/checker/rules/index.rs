@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 pub struct Index {
     pub refs: HashMap<ByteSpan, DefId>,
     pub defs: HashMap<(ByteSpan, String), DefId>,
+    pub def_kinds: HashMap<DefId, DefKind>,
     pub function_ids: HashMap<String, DefId>,
     pub globals: BTreeSet<DefId>,
     pub forbidden: BTreeSet<DefId>,
@@ -23,6 +24,10 @@ impl Index {
     pub fn local_at(&self, span: ByteSpan, name: &str) -> Option<DefId> {
         self.defs.get(&(span, name.to_owned())).copied()
     }
+
+    pub fn def_kind(&self, id: DefId) -> Option<DefKind> {
+        self.def_kinds.get(&id).copied()
+    }
 }
 
 pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
@@ -31,7 +36,9 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
         refs.insert(reference.span(), reference.target());
     }
     let mut defs = HashMap::new();
+    let mut def_kinds = HashMap::new();
     for def in resolution.defs() {
+        def_kinds.insert(def.id(), def.kind());
         if matches!(
             def.kind(),
             DefKind::Local | DefKind::Parameter | DefKind::Global | DefKind::StateVariable
@@ -63,6 +70,7 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
     Index {
         refs,
         defs,
+        def_kinds,
         function_ids,
         globals,
         forbidden,

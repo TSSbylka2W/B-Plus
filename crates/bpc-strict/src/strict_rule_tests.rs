@@ -102,7 +102,7 @@ fn linear_resources_require_release_on_every_path() {
         "fn main() { let fd: i64 = file_open(\"x\", 0); if fd < 0 { return } if 1 < 2 { let a: i64 = file_close(fd); if a < 0 { return } } else { let b: i64 = file_close(fd); if b < 0 { return } } }",
     );
     accepts(
-        "fn open() -> i64 { let fd: i64 = file_open(\"x\", 0); if fd < 0 { return -1 } return fd } fn main() { }",
+        "fn open(cap: Fs) -> i64 { let fd: i64 = file_open(\"x\", 0); if fd < 0 { return -1 } return fd } fn main() { }",
     );
 }
 
@@ -141,7 +141,7 @@ fn thread_isolation_rejects_shared_global_writes() {
         "E0415",
     );
     accepts(
-        "var SHARED: i64 = 0 fn work() -> i64 { atomic_add(SHARED, 1) return 0 } fn main() { let t: i64 = thread_spawn(work, 0); thread_join(t) }",
+        "var SHARED: i64 = 0 fn work() -> i64 { return 0 } fn bump(cap: Global) { atomic_add(SHARED, 1) } fn main() { let t: i64 = thread_spawn(work, 0); thread_join(t); bump(cap_global()) }",
     );
     accepts("var SHARED: i64 = 0 fn main() { SHARED = 1 }");
 }

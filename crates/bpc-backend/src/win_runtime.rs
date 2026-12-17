@@ -35,7 +35,9 @@ pub fn emit(
         BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
         BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
         BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
-        BuiltinFunction::MemAlloc => crate::win_memory::mem_alloc(asm, layout.alloc()),
+        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
+            crate::win_memory::mem_alloc(asm, layout.alloc());
+        }
         BuiltinFunction::MemFree => crate::win_memory::mem_free(asm),
         BuiltinFunction::MemCopy => crate::win_memory::mem_copy(asm),
         BuiltinFunction::MemSet => crate::win_memory::mem_set(asm),
@@ -75,6 +77,10 @@ pub fn emit(
         BuiltinFunction::MutexLock => crate::win_atomics::mutex_lock(asm),
         BuiltinFunction::MutexUnlock => crate::win_atomics::mutex_unlock(asm),
         BuiltinFunction::Assert => crate::win_assert::assert(asm, imports),
+        BuiltinFunction::CapNet | BuiltinFunction::CapFs | BuiltinFunction::CapGlobal => {
+            asm.mov_imm64(Reg::Rax, 0);
+            asm.ret();
+        }
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }

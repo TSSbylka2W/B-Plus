@@ -14,10 +14,10 @@ impl Checker<'_> {
     ) -> Ty {
         if matches!(op, UnaryOp::Reference | UnaryOp::MutableReference) {
             let ty = self.infer_unary(op, operand, expected);
-            let roots = self.place_roots(operand);
-            self.register_borrow_creation(op == UnaryOp::MutableReference, &roots, span);
+            let paths = self.place_paths(operand);
+            self.register_borrow_creation(op == UnaryOp::MutableReference, &paths, span);
             if type_may_hold_ref(&ty) {
-                self.set_origins(span, roots);
+                self.set_origins(span, paths);
             }
             return ty;
         }

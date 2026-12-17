@@ -9,7 +9,7 @@ impl Checker<'_> {
         };
         let origins = self.expr_origins(expr.span);
         for origin in origins {
-            let info = self.borrow.vars.get(&origin).cloned();
+            let info = self.borrow.vars.get(&origin.root).cloned();
             if let Some(info) = info
                 && !info.is_global
             {
@@ -39,13 +39,13 @@ impl Checker<'_> {
             .last()
             .map_or_default(|scope| scope.iter().copied().collect());
         for origin in origins {
-            if !in_scope.contains(&origin) {
+            if !in_scope.contains(&origin.root) {
                 continue;
             }
             let name = self
                 .borrow
                 .vars
-                .get(&origin)
+                .get(&origin.root)
                 .map_or_default(|info| info.name.clone());
             self.error(
                 "E0334",
@@ -65,13 +65,13 @@ impl Checker<'_> {
         for scope in &self.env {
             for binding in scope.values() {
                 for origin in &binding.origins {
-                    if popped_set.contains(origin)
+                    if popped_set.contains(&origin.root)
                         && let Some(info) = self.borrow.vars.get(&binding.id)
                     {
                         let owner = self
                             .borrow
                             .vars
-                            .get(origin)
+                            .get(&origin.root)
                             .map_or_default(|info| info.name.clone());
                         errors.push((info.name.clone(), owner, info.span));
                     }

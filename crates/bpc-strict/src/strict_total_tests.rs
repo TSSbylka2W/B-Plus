@@ -69,9 +69,43 @@ fn unconditioned_loops_are_rejected() {
     accepts("fn main() { var i: i64 = 0; while i < 3 { i += 1; } }");
 }
 
+fn zeros(count: usize) -> String {
+    let mut literal = String::from("[");
+    for index in 0..count {
+        if index > 0 {
+            literal.push_str(", ");
+        }
+        literal.push('0');
+    }
+    literal.push(']');
+    literal
+}
+
 #[test]
 fn oversized_stack_frames_are_rejected() {
     rejects("fn f() { let big: [9000]i64 } fn main() { }", "E0426");
+    rejects(
+        "struct Big { data: [9000]i64 } fn f(b: Big) { } fn main() { }",
+        "E0426",
+    );
+    rejects(
+        &format!("fn main() {{ let n: i64 = len({}) }}", zeros(9000)),
+        "E0426",
+    );
+    rejects(
+        &format!(
+            "struct Big {{ data: [9000]i64 }} fn consume(b: Big) {{ }} fn main() {{ consume(Big {{ data: {} }}) }}",
+            zeros(9000)
+        ),
+        "E0426",
+    );
+    rejects(
+        &format!(
+            "var G: [9000]i64 = {} fn get(p: &[9000]i64) -> [9000]i64 {{ return *p }} fn main() {{ get(&G) }}",
+            zeros(9000)
+        ),
+        "E0426",
+    );
     accepts("fn main() { let small: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]; print_i64(small[0]); }");
 }
 

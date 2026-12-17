@@ -2,6 +2,7 @@ mod aggregate;
 mod bind;
 mod borrow;
 mod borrow_lifetime;
+mod borrow_path;
 mod borrow_scan;
 mod builtins;
 mod expr;
@@ -38,7 +39,7 @@ pub struct Binding {
     pub(crate) mutable: bool,
     pub(crate) mutable_fix_at: Option<u32>,
     pub(crate) id: u32,
-    pub(crate) origins: std::collections::BTreeSet<u32>,
+    pub(crate) origins: std::collections::BTreeSet<borrow_path::BorrowPath>,
 }
 
 pub struct Checker<'a> {
@@ -56,6 +57,7 @@ pub struct Checker<'a> {
     pub(crate) borrow: borrow::BorrowState,
     pub(crate) borrow_scopes: Vec<Vec<u32>>,
     pub(crate) declaring_global: bool,
+    pub(crate) skip_place_checks: usize,
 }
 
 impl<'a> Checker<'a> {
@@ -75,6 +77,7 @@ impl<'a> Checker<'a> {
             borrow: borrow::BorrowState::default(),
             borrow_scopes: Vec::new(),
             declaring_global: false,
+            skip_place_checks: 0,
         }
     }
 

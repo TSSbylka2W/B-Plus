@@ -1,17 +1,17 @@
 var calls: i64 = 0
 
-fn bump(v: i64) -> i64 {
+fn bump(cap: Global, v: i64) -> i64 {
     calls += 1
     return v * 2
 }
 
-fn mix(k: i64) -> i64 {
+fn mix(cap: Global, k: i64) -> i64 {
     var i: i64 = 0
     var total: i64 = 0
     let base: i64 = k * 3 + 7
     while i < 5 {
         let part: i64 = base + i * k
-        total += bump(part)
+        total += bump(cap, part)
         i += 1
     }
     return total
@@ -47,7 +47,7 @@ fn never(k: i64) -> i64 {
 }
 
 fn main() {
-    print_i64(mix(2))
+    print_i64(mix(cap_global(), 2))
     print_i64(calls)
     print_i64(nested(3))
     print_i64(never(4))
