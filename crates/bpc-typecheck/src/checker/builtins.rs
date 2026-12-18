@@ -172,6 +172,17 @@ impl Checker<'_> {
         self.bind_fn("mem_alloc_zeroed", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("mem_free", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn(
+            "mem_free_secret",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("mem_mark_secret", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn(
+            "mem_const_eq",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
+            Ty::Bool,
+        );
+        self.bind_fn(
             "mem_copy",
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
             i64_ty.clone(),
@@ -215,7 +226,7 @@ impl Checker<'_> {
             vec![i64_ty.clone(), any.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
-        self.bind_fn("thread_spawn", vec![any, i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("thread_spawn", vec![any.clone(), any], i64_ty.clone());
         self.bind_fn("thread_join", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("func_addr", vec![Ty::Any], i64_ty.clone());
         self.bind_fn("atomic_load", vec![i64_ty.clone()], i64_ty.clone());
@@ -241,5 +252,6 @@ impl Checker<'_> {
         self.bind_fn("cap_net", Vec::new(), Ty::Any);
         self.bind_fn("cap_fs", Vec::new(), Ty::Any);
         self.bind_fn("cap_global", Vec::new(), Ty::Any);
+        self.bind_fn("cap_ffi", Vec::new(), Ty::Any);
     }
 }

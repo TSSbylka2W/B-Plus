@@ -1,9 +1,8 @@
 use super::Rules;
-use super::domain::{InitState, Interval, ResourceState, State};
-use super::expr::{ResourceRef, Value};
+use super::domain::{InitState, Interval, State};
+use super::expr::ResourceRef;
 use bpc_parser::ast::{AssignOp, Expr, ExprKind};
-use bpc_resolver::{DefId, DefKind};
-use bpc_typecheck::Ty;
+use bpc_resolver::DefKind;
 
 struct AssignContext<'a> {
     expr: &'a Expr,
@@ -14,88 +13,6 @@ struct AssignContext<'a> {
 }
 
 impl Rules<'_> {
-    pub(super) fn resource_transfer(&self, id: DefId, state: &mut State) {
-        if !matches!(state.resources.get(&id), Some(ResourceState::Owned(_))) {
-            return;
-        }
-        if self.is_global(id) {
-            state.resources.remove(&id);
-            return;
-        }
-        state.resources.insert(id, ResourceState::Moved);
-    }
-
-    fn store_var_value(
-        &mut self,
-        id: DefId,
-        value: Value,
-        state: &mut State,
-        span: bpc_diagnostics::ByteSpan,
-        allow_unchecked: bool,
-        annotated: Option<&Ty>,
-    ) {
-        state.initialized.insert(id);
-        let ty = annotated.cloned().unwrap_or(Ty::Any);
-        if let Some(interval) = value.interval.clone() {
-            state.intervals.insert(id, interval);
-        } else if let Ty::Int(_) = ty {
-            state.intervals.insert(id, Interval::from_type(&ty));
-        }
-        if let Some(shape) = &value.shape {
-            if matches!(ty, Ty::Named(_)) {
-                state.structs.insert(id, shape.clone());
-            } else if matches!(ty, Ty::Array { .. }) || matches!(shape, InitState::Elements(_)) {
-                state.arrays.insert(id, shape.clone());
-            }
-        }
-        if let Some(resource) = &value.resource {
-            match resource {
-                ResourceRef::Owned(source) => {
-                    let kind = match state.resources.get(source) {
-                        Some(ResourceState::Owned(kind)) => Some(*kind),
-                        _ => None,
-                    };
-                    if *source != id {
-                        self.resource_transfer(*source, state);
-                    }
-                    if let Some(kind) = kind {
-                        state.resources.insert(id, ResourceState::Owned(kind));
-                    }
-                }
-                ResourceRef::Fresh(kind) => {
-                    state.resources.insert(id, ResourceState::Owned(*kind));
-                }
-            }
-        }
-        state.unchecked.remove(&id);
-        if let Some(kind) = value.unchecked {
-            if allow_unchecked {
-                state.unchecked.insert(id, kind);
-            } else {
-                self.report(
-                    "E0416",
-                    "unchecked error status is stored without validation".to_owned(),
-                    span,
-                    "compare the result with a constant before storing it",
-                );
-            }
-        }
-        if value.ref_root.is_some() {
-            state.ref_roots.remove(&id);
-            if let Some(root) = value.ref_root {
-                state.ref_roots.insert(id, root);
-            }
-        }
-        state.pending_sends.remove(&id);
-        if let Some(send) = value.send {
-            state.pending_sends.insert(id, send);
-        }
-        state.pending_waits.remove(&id);
-        if value.wait_result {
-            state.pending_waits.insert(id);
-        }
-    }
-
     pub fn eval_assign(
         &mut self,
         expr: &Expr,
@@ -149,6 +66,8 @@ impl Rules<'_> {
         let Some(id) = self.var_def(target) else {
             return;
         };
+        self.check_thread_access(id, state, true, target.span);
+        self.check_ptr_target_access(id, state, true, target.span);
         let simple = *op == AssignOp::Assign;
         let old = if simple {
             None
@@ -190,6 +109,10 @@ impl Rules<'_> {
         let op = context.op;
         let rhs = context.rhs;
         let read = op != AssignOp::Assign;
+        if let Some(root) = self.root_var_def(object) {
+            self.check_thread_access(root, state, true, target.span);
+            self.check_ptr_target_access(root, state, true, target.span);
+        }
         let _ = self.eval_index(target, object, index, state, true, read);
         let index_value = self.eval_expr(index, state, true);
         let value = self.eval_expr(rhs, state, context.overflow);
@@ -228,6 +151,8 @@ impl Rules<'_> {
     ) {
         let rhs = context.rhs;
         if let Some(root) = self.root_var_def(object) {
+            self.check_thread_access(root, state, true, context.target.span);
+            self.check_ptr_target_access(root, state, true, context.target.span);
             state.initialized.insert(root);
             if self.def_kind(root) == Some(DefKind::Local) {
                 match state.structs.get_mut(&root) {
@@ -267,6 +192,10 @@ impl Rules<'_> {
     }
 
     fn assign_deref(&mut self, context: &AssignContext<'_>, operand: &Expr, state: &mut State) {
+        if let Some(pointer) = self.root_var_def(operand) {
+            self.check_thread_access(pointer, state, true, context.target.span);
+            self.check_ptr_target_access(pointer, state, true, context.target.span);
+        }
         let pointer = self.eval_expr(operand, state, context.overflow);
         self.consume_value(&pointer, state, operand.span);
         let value = self.eval_expr(context.rhs, state, context.overflow);

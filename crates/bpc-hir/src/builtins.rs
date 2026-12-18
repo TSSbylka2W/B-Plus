@@ -46,6 +46,9 @@ pub enum BuiltinFunction {
     MemAlloc,
     MemAllocZeroed,
     MemFree,
+    MemFreeSecret,
+    MemMarkSecret,
+    MemConstEq,
     MemCopy,
     MemSet,
     MemReadU8,
@@ -72,6 +75,7 @@ pub enum BuiltinFunction {
     CapNet,
     CapFs,
     CapGlobal,
+    CapFfi,
 }
 
 impl BuiltinFunction {
@@ -123,6 +127,9 @@ impl BuiltinFunction {
             "mem_alloc" => Some(Self::MemAlloc),
             "mem_alloc_zeroed" => Some(Self::MemAllocZeroed),
             "mem_free" => Some(Self::MemFree),
+            "mem_free_secret" => Some(Self::MemFreeSecret),
+            "mem_mark_secret" => Some(Self::MemMarkSecret),
+            "mem_const_eq" => Some(Self::MemConstEq),
             "mem_copy" => Some(Self::MemCopy),
             "mem_set" => Some(Self::MemSet),
             "mem_read_u8" => Some(Self::MemReadU8),
@@ -149,6 +156,7 @@ impl BuiltinFunction {
             "cap_net" => Some(Self::CapNet),
             "cap_fs" => Some(Self::CapFs),
             "cap_global" => Some(Self::CapGlobal),
+            "cap_ffi" => Some(Self::CapFfi),
             _ => None,
         }
     }
@@ -201,6 +209,9 @@ impl BuiltinFunction {
             Self::MemAlloc => "mem_alloc",
             Self::MemAllocZeroed => "mem_alloc_zeroed",
             Self::MemFree => "mem_free",
+            Self::MemFreeSecret => "mem_free_secret",
+            Self::MemMarkSecret => "mem_mark_secret",
+            Self::MemConstEq => "mem_const_eq",
             Self::MemCopy => "mem_copy",
             Self::MemSet => "mem_set",
             Self::MemReadU8 => "mem_read_u8",
@@ -227,6 +238,7 @@ impl BuiltinFunction {
             Self::CapNet => "cap_net",
             Self::CapFs => "cap_fs",
             Self::CapGlobal => "cap_global",
+            Self::CapFfi => "cap_ffi",
         }
     }
 }

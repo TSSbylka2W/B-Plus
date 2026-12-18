@@ -150,6 +150,11 @@ impl Assembler {
         self.modrm(3, reg.code(), reg.code());
     }
 
+    pub fn rep_stosb(&mut self) {
+        self.byte(0xF3);
+        self.byte(0xAA);
+    }
+
     pub fn lea_rip(&mut self, dest: Reg, label: usize) {
         self.rex(dest.code(), 0, 0);
         self.byte(0x8D);

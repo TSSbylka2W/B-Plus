@@ -37,6 +37,7 @@ mod net_runtime;
 mod net_timeout;
 mod net_udp;
 mod pe;
+mod print_runtime;
 mod regalloc;
 mod regalloc_loops;
 mod regalloc_scan;
