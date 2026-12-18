@@ -163,7 +163,9 @@ pub fn accept_fd_timeout(fd: usize, timeout_ms: u32) -> Result<usize, SysError> 
         // SAFETY: fd is a live listening socket and null address pointers are allowed.
         let handle = unsafe { raw_accept(fd, null_mut(), null_mut()) };
         if handle != INVALID_SOCKET {
+            let accepted = set_nonblocking(handle, false);
             restore(fd)?;
+            accepted?;
             return Ok(handle);
         }
         let code = error();
