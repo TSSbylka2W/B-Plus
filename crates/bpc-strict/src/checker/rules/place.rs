@@ -80,6 +80,7 @@ impl Rules<'_> {
     ) -> Value {
         match op {
             UnaryOp::Reference | UnaryOp::MutableReference => {
+                let mutable = op == UnaryOp::MutableReference;
                 if let ExprKind::Index { object, index } = &operand.kind {
                     let _ = self.eval_index(operand, object, index, state, true, false);
                 } else if let Some(id) = self.root_var_def(operand)
@@ -94,19 +95,32 @@ impl Rules<'_> {
                         "keep the resource open while borrowing it",
                     );
                 }
+                let target = self.borrow_target(operand, state);
+                if let Some(target) = target {
+                    self.check_thread_access(target, state, mutable, expr.span);
+                }
                 Value {
                     ref_root: self.ref_kind_of_place(operand, state),
+                    ref_target: target.map(|id| (id, mutable)),
                     ..Value::plain()
                 }
             }
             UnaryOp::Dereference => {
                 let value = self.eval_expr(operand, state, overflow);
                 self.consume_value(&value, state, operand.span);
+                let root_secret = self.root_var_def(operand).is_some_and(|id| {
+                    state.secret_vars.contains(&id) || Self::is_secret_alloc(state, id)
+                });
+                if let Some(pointer) = self.root_var_def(operand) {
+                    self.check_thread_access(pointer, state, false, operand.span);
+                    self.check_ptr_target_access(pointer, state, false, operand.span);
+                }
                 let ty = self.expr_ty(expr);
                 let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
                 Value {
                     interval,
                     ref_root: value.ref_root,
+                    secret: value.secret || root_secret,
                     ..Value::plain()
                 }
             }
@@ -129,6 +143,7 @@ impl Rules<'_> {
                 );
                 Value {
                     interval,
+                    secret: value.secret,
                     ..Value::plain()
                 }
             }
@@ -137,6 +152,7 @@ impl Rules<'_> {
                 self.consume_value(&value, state, operand.span);
                 Value {
                     truth: value.truth.map(|truth| !truth),
+                    secret: value.secret,
                     ..Value::plain()
                 }
             }
@@ -146,6 +162,7 @@ impl Rules<'_> {
                 let ty = self.expr_ty(expr);
                 Value {
                     interval: matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)),
+                    secret: value.secret,
                     ..Value::plain()
                 }
             }

@@ -45,6 +45,9 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "mem_alloc",
     "mem_alloc_zeroed",
     "mem_free",
+    "mem_free_secret",
+    "mem_mark_secret",
+    "mem_const_eq",
     "mem_copy",
     "mem_set",
     "mem_read_u8",
@@ -71,4 +74,5 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "cap_net",
     "cap_fs",
     "cap_global",
+    "cap_ffi",
 ];

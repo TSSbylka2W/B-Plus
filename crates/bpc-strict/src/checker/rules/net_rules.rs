@@ -80,6 +80,9 @@ impl Rules<'_> {
         span: ByteSpan,
     ) {
         self.check_in_flight_reuse(name, args, state, span);
+        self.check_secret_wipe(name, args, values, state, span);
+        self.check_secret_builtin(name, args, values, state, span);
+        self.check_thread_builtin(name, args, values, state, span);
         if name == "mutex_lock" {
             state.lock_depth = state.lock_depth.saturating_add(1);
         }
@@ -209,7 +212,7 @@ impl Rules<'_> {
         span: ByteSpan,
     ) {
         let closes_socket = name == "net_close";
-        let frees_memory = name == "mem_free";
+        let frees_memory = matches!(name, "mem_free" | "mem_free_secret");
         let abandoned = state.pending_sends.values().any(|obligation| {
             (closes_socket && obligation.socket == Some(released))
                 || (frees_memory && obligation.buffer == Some(released))

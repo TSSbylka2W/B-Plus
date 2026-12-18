@@ -1,4 +1,5 @@
 use super::Rules;
+use super::calls_meta::{is_status_builtin, size_arg};
 use super::domain::{
     Bound, CheckKind, Interval, ResourceKind, ResourceState, SendObligation, State,
 };
@@ -53,6 +54,7 @@ impl Rules<'_> {
                 && matches!(state.resources.get(&id), Some(ResourceState::Owned(_)))
             {
                 state.resources.insert(id, ResourceState::Moved);
+                state.alloc_sizes.remove(&id);
             }
         }
         if state.lock_depth > 0
@@ -111,9 +113,13 @@ impl Rules<'_> {
         if let Some(kind) = fresh_kind(name) {
             result.resource = Some(ResourceRef::Fresh(kind));
         }
+        if name == "thread_spawn" {
+            result.thread_token = Some(expr.span.start());
+        }
         match name {
             "mem_alloc" | "mem_alloc_zeroed" => {
                 result.unchecked = Some(CheckKind::AllocZero);
+                result.alloc_size = values.first().and_then(|value| value.interval.clone());
             }
             "file_open"
             | "net_tcp_listen"
@@ -163,6 +169,12 @@ impl Rules<'_> {
                 }
             }
         }
+        if matches!(name, "mem_read_u8" | "mem_read_i64") {
+            result.secret = self.arg_is_secret(args.first(), values.first(), state);
+        }
+        if matches!(name, "i64_to_string" | "str_concat") {
+            result.secret = values.iter().any(|value| value.secret);
+        }
         result
     }
 
@@ -190,7 +202,7 @@ impl Rules<'_> {
         let kind = match name {
             "file_close" => ResourceKind::File,
             "net_close" | "io_uring_close" => ResourceKind::Socket,
-            "mem_free" => ResourceKind::Memory,
+            "mem_free" | "mem_free_secret" => ResourceKind::Memory,
             "thread_join" => ResourceKind::Task,
             _ => return,
         };
@@ -208,6 +220,7 @@ impl Rules<'_> {
                 if *found == kind || *found == ResourceKind::Unknown
         ) {
             state.resources.insert(*id, ResourceState::Released);
+            state.alloc_sizes.remove(id);
         }
     }
 
@@ -242,48 +255,4 @@ impl Rules<'_> {
             hi: Bound::PosInf,
         })
     }
-}
-
-fn size_arg(name: &str, index: usize) -> bool {
-    match name {
-        "mem_alloc" | "mem_alloc_zeroed" => index == 0,
-        "mem_copy" | "mem_set" | "file_read" | "file_write" | "net_send" | "net_recv"
-        | "net_udp_send_to" | "net_udp_recv_from" => index == 2,
-        "io_uring_recv" | "io_uring_send" => index == 3,
-        "mem_read_u8" | "mem_read_i64" | "mem_write_u8" | "mem_write_i64" => index == 1,
-        _ => false,
-    }
-}
-
-fn is_status_builtin(name: &str) -> bool {
-    matches!(
-        name,
-        "file_read"
-            | "file_write"
-            | "file_close"
-            | "file_size"
-            | "file_remove"
-            | "write_file"
-            | "append_file"
-            | "net_send"
-            | "net_recv"
-            | "net_close"
-            | "net_udp_send_to"
-            | "net_udp_recv_from"
-            | "net_set_nonblocking"
-            | "net_set_timeout"
-            | "net_iocp_associate"
-            | "net_iocp_recv"
-            | "net_iocp_send"
-            | "net_iocp_wait"
-            | "io_uring_create"
-            | "io_uring_recv"
-            | "io_uring_send"
-            | "io_uring_wait"
-            | "io_uring_close"
-            | "mem_copy"
-            | "mem_set"
-            | "mem_write_u8"
-            | "mem_write_i64"
-    )
 }

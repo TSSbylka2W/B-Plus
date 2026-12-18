@@ -43,7 +43,10 @@ impl Rules<'_> {
             }
             _ => {
                 let mut eval_state = state.clone();
-                let _value = self.eval_expr(expr, &mut eval_state, false);
+                let value = self.eval_expr(expr, &mut eval_state, false);
+                if value.secret {
+                    self.report_secret_use(expr.span, "branching");
+                }
                 (state.clone(), state)
             }
         }
@@ -59,12 +62,16 @@ impl Rules<'_> {
     ) -> Value {
         let left_value = self.eval_expr(left, state, false);
         let right_value = self.eval_expr(right, state, false);
+        if left_value.secret || right_value.secret {
+            self.report_secret_use(expr.span, "ordinary comparison");
+        }
         self.clear_expr_unchecked(left, state);
         self.clear_expr_unchecked(right, state);
         self.resolve_send_comparison(left, right_value.interval.as_ref(), op, state);
         self.resolve_send_comparison(right, left_value.interval.as_ref(), op, state);
         self.resolve_wait_comparison(left, right_value.interval.as_ref(), op, state);
         self.resolve_wait_comparison(right, left_value.interval.as_ref(), flip_op(op), state);
+        let secret = left_value.secret || right_value.secret;
         let truth = match (
             left_value.interval.as_ref().and_then(constant_of),
             right_value.interval.as_ref().and_then(constant_of),
@@ -72,9 +79,9 @@ impl Rules<'_> {
             (Some(a), Some(b)) => Some(eval_int_compare(op, a, b)),
             _ => None,
         };
-        let _ = expr;
         Value {
             truth,
+            secret,
             ..Value::plain()
         }
     }
@@ -89,6 +96,9 @@ impl Rules<'_> {
         let mut eval_state = state.clone();
         let left_value = self.eval_expr(left, &mut eval_state, false);
         let right_value = self.eval_expr(right, &mut eval_state, false);
+        if left_value.secret || right_value.secret {
+            self.report_secret_use(left.span, "branching");
+        }
         let mut then_state = state.clone();
         let mut else_state = state.clone();
         self.clear_expr_unchecked(left, &mut then_state);

@@ -3,8 +3,8 @@ use super::domain::{
     CheckKind, InitState, Interval, ResourceKind, ResourceState, RootRef, SendObligation, State,
     clamp_interval, fits_interval,
 };
-use super::index::{resolve_named, resolve_type_expr};
-use bpc_parser::ast::{Expr, ExprKind, Literal, SizeofOperand};
+use super::index::resolve_type_expr;
+use bpc_parser::ast::{Expr, ExprKind};
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
 
@@ -25,6 +25,11 @@ pub struct Value {
     pub diverged: bool,
     pub send: Option<SendObligation>,
     pub wait_result: bool,
+    pub alloc_size: Option<Interval>,
+    pub secret: bool,
+    pub alloc_root: Option<DefId>,
+    pub ref_target: Option<(DefId, bool)>,
+    pub thread_token: Option<u32>,
 }
 
 impl Value {
@@ -46,6 +51,11 @@ impl Value {
             diverged: false,
             send: None,
             wait_result: false,
+            alloc_size: None,
+            secret: false,
+            alloc_root: None,
+            ref_target: None,
+            thread_token: None,
         }
     }
 
@@ -69,6 +79,19 @@ impl Value {
             diverged: self.diverged && other.diverged,
             send: self.send.clone().or_else(|| other.send.clone()),
             wait_result: self.wait_result && other.wait_result,
+            alloc_size: (self.alloc_size == other.alloc_size)
+                .then(|| self.alloc_size.clone())
+                .flatten(),
+            secret: self.secret || other.secret,
+            alloc_root: self
+                .alloc_root
+                .filter(|root| other.alloc_root == Some(*root)),
+            ref_target: self
+                .ref_target
+                .filter(|target| other.ref_target == Some(*target)),
+            thread_token: self
+                .thread_token
+                .filter(|token| other.thread_token == Some(*token)),
         }
     }
 }
@@ -149,9 +172,12 @@ impl Rules<'_> {
                 let value = self.eval_expr(operand, state, overflow);
                 let target_ty = resolve_type_expr(target, self.resolution);
                 let escaping = matches!(target_ty, Ty::Ptr(_) | Ty::String);
+                let secret = value.secret
+                    || (matches!(target_ty, Ty::String) && self.secret_buffer_arg(operand, state));
                 self.consume_value_allowing_resource(&value, state, operand.span, escaping);
                 let resource = value.resource.clone();
                 let mut result = Self::cast_value(value, &target_ty);
+                result.secret = secret;
                 if escaping {
                     if let Some(ResourceRef::Owned(source)) = resource {
                         self.resource_transfer(source, state);
@@ -163,31 +189,14 @@ impl Rules<'_> {
         }
     }
 
-    fn eval_literal(&self, expr: &Expr, literal: &Literal) -> Value {
-        match literal {
-            Literal::Int(text) => {
-                let parsed = crate::literal::parse_integer(text)
-                    .and_then(|value| i128::try_from(value).ok());
-                let interval = parsed.map_or_else(
-                    || Interval::from_type(&self.expr_ty(expr)),
-                    Interval::constant,
-                );
-                Value::int(interval)
-            }
-            Literal::Bool(value) => Value {
-                truth: Some(*value),
-                ..Value::plain()
-            },
-            _ => Value::plain(),
-        }
-    }
-
     pub fn eval_identifier(&mut self, expr: &Expr, state: &State) -> Value {
         let Some(id) = self.var_def(expr) else {
             return Value::plain();
         };
         let kind = self.def_kind(id);
         let is_local = matches!(kind, Some(bpc_resolver::DefKind::Local));
+        self.check_thread_access(id, state, false, expr.span);
+        self.check_ptr_target_access(id, state, false, expr.span);
         if is_local && !state.initialized.contains(&id) {
             let name = self.def_name(id);
             self.report(
@@ -258,6 +267,11 @@ impl Rules<'_> {
             diverged: false,
             send: None,
             wait_result: false,
+            alloc_size: state.alloc_sizes.get(&id).cloned(),
+            secret: state.secret_vars.contains(&id),
+            alloc_root: state.alloc_roots.get(&id).copied(),
+            ref_target: state.ptr_targets.get(&id).copied(),
+            thread_token: state.task_tokens.get(&id).copied(),
         }
     }
 
@@ -270,22 +284,5 @@ impl Rules<'_> {
             }
         });
         Value { interval, ..value }
-    }
-
-    fn eval_sizeof(&self, operand: &SizeofOperand) -> Value {
-        let ty = match operand {
-            SizeofOperand::Type(target) => resolve_type_expr(target, self.resolution),
-            SizeofOperand::Expr(inner) => {
-                if let ExprKind::Identifier(name) = &inner.kind
-                    && self.index.ref_at(inner.span).is_none()
-                {
-                    resolve_named(name, self.resolution)
-                } else {
-                    self.expr_ty(inner)
-                }
-            }
-        };
-        let size = self.checked.layouts().size_of(&ty);
-        Value::int(Interval::constant(i128::from(size)))
     }
 }

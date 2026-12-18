@@ -4,8 +4,8 @@ use bpc_hir::BuiltinFunction;
 
 pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     match kind {
-        BuiltinFunction::Print => print(asm, layout),
-        BuiltinFunction::PrintI64 => print_i64(asm, layout),
+        BuiltinFunction::Print => crate::print_runtime::print(asm, layout),
+        BuiltinFunction::PrintI64 => crate::print_runtime::print_i64(asm, layout),
         BuiltinFunction::PrintBool => crate::stdlib_runtime::print_bool(asm, layout),
         BuiltinFunction::Len => len(asm),
         BuiltinFunction::Strlen => crate::stdlib_runtime::strlen(asm),
@@ -41,6 +41,9 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
             crate::memory_runtime::mem_alloc(asm, layout.alloc());
         }
         BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
+        BuiltinFunction::MemFreeSecret => crate::memory_runtime::mem_free_secret(asm),
+        BuiltinFunction::MemMarkSecret => crate::memory_runtime::mem_mark_secret(asm),
+        BuiltinFunction::MemConstEq => crate::memory_runtime::mem_const_eq(asm),
         BuiltinFunction::MemCopy => crate::memory_runtime::mem_copy(asm),
         BuiltinFunction::MemSet => crate::memory_runtime::mem_set(asm),
         BuiltinFunction::MemReadU8 => crate::memory_runtime::mem_read_u8(asm),
@@ -78,7 +81,8 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::ThreadJoin
         | BuiltinFunction::CapNet
         | BuiltinFunction::CapFs
-        | BuiltinFunction::CapGlobal => zero(asm),
+        | BuiltinFunction::CapGlobal
+        | BuiltinFunction::CapFfi => zero(asm),
     }
 }
 
@@ -94,111 +98,6 @@ fn zero(asm: &mut Assembler) {
 
 fn len(asm: &mut Assembler) {
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rdi, 8));
-    asm.ret();
-}
-
-fn write_newline(asm: &mut Assembler, label: usize) {
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.mov_imm64(Reg::Rdi, 1);
-    asm.mov_imm_label(Reg::Rsi, label);
-    asm.mov_imm64(Reg::Rdx, 1);
-    asm.syscall();
-}
-
-fn print(asm: &mut Assembler, layout: &mut Layout) {
-    let newline = layout.string_label(asm, b"\n");
-    let scan = asm.label();
-    let found = asm.label();
-    let append = asm.label();
-    let done = asm.label();
-
-    asm.push(Reg::Rbp);
-    asm.mov_reg(Reg::Rbp, Reg::Rsp);
-    asm.mov_reg(Reg::R8, Reg::Rdi);
-    asm.mov_reg(Reg::R10, Reg::Rdi);
-    asm.mov_imm64(Reg::R9, 0);
-    asm.bind(scan);
-    asm.movzx8_mem(Reg::R11, Mem::new(Reg::R10, 0));
-    asm.test(Reg::R11, Reg::R11);
-    asm.jump_if(Cond::Equal, found);
-    asm.inc(Reg::R10);
-    asm.inc(Reg::R9);
-    asm.jump(scan);
-    asm.bind(found);
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.mov_imm64(Reg::Rdi, 1);
-    asm.mov_reg(Reg::Rsi, Reg::R8);
-    asm.mov_reg(Reg::Rdx, Reg::R9);
-    asm.syscall();
-    asm.test(Reg::R9, Reg::R9);
-    asm.jump_if(Cond::Equal, append);
-    asm.mov_reg(Reg::R10, Reg::R8);
-    asm.alu_reg(AluOp::Add, Reg::R10, Reg::R9);
-    asm.movzx8_mem(Reg::R11, Mem::new(Reg::R10, -1));
-    asm.alu_imm32(AluOp::Compare, Reg::R11, i32::from(b'\n'));
-    asm.jump_if(Cond::Equal, done);
-    asm.bind(append);
-    write_newline(asm, newline);
-    asm.bind(done);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.leave();
-    asm.ret();
-}
-
-fn print_i64(asm: &mut Assembler, layout: &mut Layout) {
-    let newline = layout.string_label(asm, b"\n");
-    let positive = asm.label();
-    let digits = asm.label();
-    let digits_done = asm.label();
-    let write_out = asm.label();
-
-    asm.push(Reg::Rbp);
-    asm.mov_reg(Reg::Rbp, Reg::Rsp);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 64);
-    asm.mov_reg(Reg::R8, Reg::Rdi);
-    asm.mov_imm64(Reg::R9, 0);
-    asm.test(Reg::R8, Reg::R8);
-    asm.jump_if(Cond::NotSign, positive);
-    asm.neg(Reg::R8);
-    asm.mov_imm64(Reg::R9, 1);
-    asm.bind(positive);
-    asm.lea(Reg::R10, Mem::new(Reg::Rbp, -1));
-    asm.mov_imm64(Reg::R11, 0);
-    asm.test(Reg::R8, Reg::R8);
-    asm.jump_if(Cond::NotEqual, digits);
-    asm.mov_imm64(Reg::Rax, u64::from(b'0'));
-    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rax);
-    asm.dec(Reg::R10);
-    asm.inc(Reg::R11);
-    asm.jump(digits_done);
-    asm.bind(digits);
-    asm.mov_reg(Reg::Rax, Reg::R8);
-    asm.cqo();
-    asm.mov_imm64(Reg::Rcx, 10);
-    asm.idiv(Reg::Rcx);
-    asm.alu_imm32(AluOp::Add, Reg::Rdx, i32::from(b'0'));
-    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rdx);
-    asm.dec(Reg::R10);
-    asm.inc(Reg::R11);
-    asm.mov_reg(Reg::R8, Reg::Rax);
-    asm.test(Reg::R8, Reg::R8);
-    asm.jump_if(Cond::NotEqual, digits);
-    asm.bind(digits_done);
-    asm.test(Reg::R9, Reg::R9);
-    asm.jump_if(Cond::Equal, write_out);
-    asm.mov_imm64(Reg::Rax, u64::from(b'-'));
-    asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rax);
-    asm.dec(Reg::R10);
-    asm.inc(Reg::R11);
-    asm.bind(write_out);
-    asm.lea(Reg::Rsi, Mem::new(Reg::R10, 1));
-    asm.mov_reg(Reg::Rdx, Reg::R11);
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.mov_imm64(Reg::Rdi, 1);
-    asm.syscall();
-    write_newline(asm, newline);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.leave();
     asm.ret();
 }
 

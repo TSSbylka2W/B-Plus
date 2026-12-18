@@ -40,6 +40,9 @@ impl Rules<'_> {
     ) -> Value {
         let scrutinee_value = self.eval_expr(scrutinee, state, false);
         self.consume_value(&scrutinee_value, state, scrutinee.span);
+        if scrutinee_value.secret {
+            self.report_secret_use(expr.span, "matching");
+        }
         let base = state.clone();
         let mut outcomes = Vec::new();
         for arm in arms {

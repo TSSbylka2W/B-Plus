@@ -75,74 +75,9 @@ impl Rules<'_> {
 
     pub fn merge_states(&mut self, left: &State, right: &State, span: ByteSpan) -> State {
         let mut merged = State::default();
-        for (id, interval) in &left.intervals {
-            if let Some(other) = right.intervals.get(id) {
-                merged.intervals.insert(*id, interval.join(other));
-            }
-        }
-        for id in &left.initialized {
-            if right.initialized.contains(id) {
-                merged.initialized.insert(*id);
-            }
-        }
-        for (id, init) in &left.arrays {
-            if let Some(other) = right.arrays.get(id) {
-                merged.arrays.insert(*id, init.intersect(other));
-            }
-        }
-        for (id, init) in &left.structs {
-            if let Some(other) = right.structs.get(id) {
-                merged.structs.insert(*id, init.intersect(other));
-            }
-        }
+        super::state_join::merge_common_fields(left, right, &mut merged);
         self.merge_resources(left, right, &mut merged, span);
-        for (id, kind) in &left.unchecked {
-            merged.unchecked.insert(*id, *kind);
-        }
-        for (id, kind) in &right.unchecked {
-            merged.unchecked.insert(*id, *kind);
-        }
-        for (id, values) in &left.excluded {
-            if let Some(other) = right.excluded.get(id) {
-                let common: BTreeSet<i128> = values.intersection(other).copied().collect();
-                if !common.is_empty() {
-                    merged.excluded.insert(*id, common);
-                }
-            }
-        }
-        for (id, length) in &left.slice_lens {
-            if right.slice_lens.get(id) == Some(length) {
-                merged.slice_lens.insert(*id, *length);
-            }
-        }
-        for (id, origin) in &left.slice_origin {
-            if right.slice_origin.get(id) == Some(origin) {
-                merged.slice_origin.insert(*id, *origin);
-            }
-        }
-        for (id, root) in &left.ref_roots {
-            if right.ref_roots.get(id) == Some(root) {
-                merged.ref_roots.insert(*id, *root);
-            }
-        }
-        merged.lock_depth = left.lock_depth.max(right.lock_depth);
-        for id in &left.timeouts {
-            if right.timeouts.contains(id) {
-                merged.timeouts.insert(*id);
-            }
-        }
-        for (id, obligation) in &left.pending_sends {
-            merged.pending_sends.insert(*id, obligation.clone());
-        }
-        for (id, obligation) in &right.pending_sends {
-            merged.pending_sends.insert(*id, obligation.clone());
-        }
-        merged.in_flight = left.in_flight.clone().or_else(|| right.in_flight.clone());
-        for id in &left.pending_waits {
-            if right.pending_waits.contains(id) {
-                merged.pending_waits.insert(*id);
-            }
-        }
+        super::state_join::merge_common_runtime(left, right, &mut merged);
         merged
     }
 
@@ -237,6 +172,24 @@ impl Rules<'_> {
                 widened.initialized.remove(id);
             }
         }
+        for id in &old.secret_vars {
+            widened.secret_vars.insert(*id);
+        }
+        for id in &old.secret_allocs {
+            widened.secret_allocs.insert(*id);
+        }
+        widened
+            .alloc_roots
+            .retain(|id, root| old.alloc_roots.get(id) == Some(root));
+        widened
+            .ptr_targets
+            .retain(|id, target| old.ptr_targets.get(id) == Some(target));
+        widened
+            .thread_borrows
+            .extend(old.thread_borrows.iter().map(|(key, value)| (*key, *value)));
+        widened
+            .task_tokens
+            .extend(old.task_tokens.iter().map(|(key, value)| (*key, *value)));
         widened
     }
 }

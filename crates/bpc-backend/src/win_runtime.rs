@@ -39,6 +39,9 @@ pub fn emit(
             crate::win_memory::mem_alloc(asm, layout.alloc());
         }
         BuiltinFunction::MemFree => crate::win_memory::mem_free(asm),
+        BuiltinFunction::MemFreeSecret => crate::win_memory::mem_free_secret(asm),
+        BuiltinFunction::MemMarkSecret => crate::win_memory::mem_mark_secret(asm),
+        BuiltinFunction::MemConstEq => crate::win_memory::mem_const_eq(asm),
         BuiltinFunction::MemCopy => crate::win_memory::mem_copy(asm),
         BuiltinFunction::MemSet => crate::win_memory::mem_set(asm),
         BuiltinFunction::MemReadU8 => crate::win_memory::mem_read_u8(asm),
@@ -77,7 +80,10 @@ pub fn emit(
         BuiltinFunction::MutexLock => crate::win_atomics::mutex_lock(asm),
         BuiltinFunction::MutexUnlock => crate::win_atomics::mutex_unlock(asm),
         BuiltinFunction::Assert => crate::win_assert::assert(asm, imports),
-        BuiltinFunction::CapNet | BuiltinFunction::CapFs | BuiltinFunction::CapGlobal => {
+        BuiltinFunction::CapNet
+        | BuiltinFunction::CapFs
+        | BuiltinFunction::CapGlobal
+        | BuiltinFunction::CapFfi => {
             asm.mov_imm64(Reg::Rax, 0);
             asm.ret();
         }

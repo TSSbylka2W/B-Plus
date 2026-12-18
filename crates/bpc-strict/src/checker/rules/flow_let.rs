@@ -62,11 +62,43 @@ impl Rules<'_> {
 
     fn install_local(&self, id: DefId, value: &Value, ty: &Ty, state: &mut State, init: &Expr) {
         state.initialized.insert(id);
+        Self::store_value_links(id, value, state);
         if let Some(interval) = value.interval.clone() {
             state.intervals.insert(id, interval);
         } else if matches!(ty, Ty::Int(_)) {
             state.intervals.insert(id, Interval::from_type(ty));
         }
+        self.install_local_shape(id, value, ty, state, init);
+        self.install_local_resource(id, value, state);
+        if let Some(kind) = value.unchecked {
+            state.unchecked.insert(id, kind);
+        }
+        state.pending_sends.remove(&id);
+        if let Some(send) = &value.send {
+            state.pending_sends.insert(id, send.clone());
+        }
+        state.pending_waits.remove(&id);
+        if value.wait_result {
+            state.pending_waits.insert(id);
+        }
+        if let Some(source) = self.root_var_def(init)
+            && state.timeouts.contains(&source)
+        {
+            state.timeouts.insert(id);
+        }
+        if let Some(root) = value.ref_root {
+            state.ref_roots.insert(id, root);
+        }
+    }
+
+    fn install_local_shape(
+        &self,
+        id: DefId,
+        value: &Value,
+        ty: &Ty,
+        state: &mut State,
+        init: &Expr,
+    ) {
         match ty {
             Ty::Array { length, .. } => {
                 let shape = value
@@ -114,6 +146,9 @@ impl Rules<'_> {
             }
             _ => {}
         }
+    }
+
+    fn install_local_resource(&self, id: DefId, value: &Value, state: &mut State) {
         match &value.resource {
             Some(ResourceRef::Owned(source)) => {
                 let kind = match state.resources.get(source) {
@@ -125,6 +160,7 @@ impl Rules<'_> {
                     && matches!(state.resources.get(source), Some(ResourceState::Owned(_)))
                 {
                     state.resources.insert(*source, ResourceState::Moved);
+                    state.alloc_sizes.remove(source);
                 }
                 if let Some(kind) = kind {
                     state.resources.insert(id, ResourceState::Owned(kind));
@@ -134,25 +170,6 @@ impl Rules<'_> {
                 state.resources.insert(id, ResourceState::Owned(*kind));
             }
             None => {}
-        }
-        if let Some(kind) = value.unchecked {
-            state.unchecked.insert(id, kind);
-        }
-        state.pending_sends.remove(&id);
-        if let Some(send) = &value.send {
-            state.pending_sends.insert(id, send.clone());
-        }
-        state.pending_waits.remove(&id);
-        if value.wait_result {
-            state.pending_waits.insert(id);
-        }
-        if let Some(source) = self.root_var_def(init)
-            && state.timeouts.contains(&source)
-        {
-            state.timeouts.insert(id);
-        }
-        if let Some(root) = value.ref_root {
-            state.ref_roots.insert(id, root);
         }
     }
 }

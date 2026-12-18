@@ -99,7 +99,10 @@ impl Rules<'_> {
         };
         if is_kernel_submit(name)
             || is_kernel_wait(name)
-            || matches!(name, "mem_free" | "net_close" | "io_uring_close")
+            || matches!(
+                name,
+                "mem_free" | "mem_free_secret" | "net_close" | "io_uring_close"
+            )
         {
             return;
         }
@@ -177,7 +180,8 @@ impl Rules<'_> {
         let Some(operation) = &state.in_flight else {
             return;
         };
-        let frees_buffer = name == "mem_free" && operation.buffer == released;
+        let frees_buffer =
+            matches!(name, "mem_free" | "mem_free_secret") && operation.buffer == released;
         let closes_kernel = matches!(name, "net_close" | "io_uring_close")
             && (operation.socket == Some(released) || operation.fd == Some(released));
         if !frees_buffer && !closes_kernel {

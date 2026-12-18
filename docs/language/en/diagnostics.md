@@ -77,8 +77,12 @@ Currently fixed automatically:
 | `E0427` | abort mechanism `assert` is not allowed in total functions |
 | `E0428` | in-flight kernel buffer or handle is reused before completion |
 | `E0429` | fresh linear resource is discarded or stored in an aggregate without release |
-| `E0430` | network, filesystem, or global effect requires a missing capability |
+| `E0430` | network, filesystem, global, or FFI effect requires a missing capability |
 | `E0431` | capability constructor `cap_*()` is called outside a trusted entry root |
+| `E0432` | secret buffer is released with `mem_free` instead of `mem_free_secret` |
+| `E0433` | secret data is printed or written to output |
+| `E0434` | secret data is compared, branched on, or used as a divisor |
+| `E0435` | thread borrow target is not a parent local or conflicts with another thread |
 
 ## Full reference
 

@@ -65,7 +65,12 @@ pub fn fresh_kind(name: &str) -> Option<ResourceKind> {
 pub fn is_release_builtin(name: &str) -> bool {
     matches!(
         name,
-        "file_close" | "net_close" | "io_uring_close" | "mem_free" | "thread_join"
+        "file_close"
+            | "net_close"
+            | "io_uring_close"
+            | "mem_free"
+            | "mem_free_secret"
+            | "thread_join"
     )
 }
 

@@ -266,6 +266,18 @@ fn evaluates_memory_and_string_builtins() {
 }
 
 #[test]
+fn secret_wipe_zeroes_bytes_before_release() {
+    let source = "fn main() {\n let p: i64 = mem_alloc(8)\n let s: i64 = mem_set(p, 65, 8)\n let before: i64 = mem_read_u8(p, 0)\n let r: i64 = mem_free_secret(p, 8)\n let after: i64 = mem_read_u8(p, 0)\n let last: i64 = mem_read_u8(p, 7)\n let bad: i64 = mem_free_secret(p, -1)\n print_i64(before)\n print_i64(r)\n print_i64(after)\n print_i64(last)\n print_i64(bad)\n}\n";
+    assert_eq!(run(source), "65\n0\n0\n0\n-1\n");
+}
+
+#[test]
+fn compares_secret_buffers_without_branches() {
+    let source = "fn main() {\n let a: i64 = mem_alloc(8)\n let b: i64 = mem_alloc(8)\n mem_set(a, 65, 8)\n mem_set(b, 65, 8)\n mem_mark_secret(a)\n mem_mark_secret(b)\n print_bool(mem_const_eq(a, b, 8))\n mem_write_u8(b, 3, 66)\n print_bool(mem_const_eq(a, b, 8))\n print_bool(mem_const_eq(a, a, 0))\n print_bool(mem_const_eq(a, b, -1))\n mem_free_secret(a, 8)\n mem_free_secret(b, 8)\n}\n";
+    assert_eq!(run(source), "true\nfalse\ntrue\nfalse\n");
+}
+
+#[test]
 fn evaluates_sizeof_and_alignof() {
     let source = "struct Pair {\n a: i64,\n b: i32,\n}\nfn main() {\n var x: i64 = 0\n print_i64(sizeof(i8))\n print_i64(sizeof(Pair))\n print_i64(sizeof([3]i32))\n print_i64(sizeof(x))\n print_i64(sizeof(&x))\n print_i64(alignof(Pair))\n print_i64(sizeof(Pair { a: 1, b: 2 }))\n}\n";
     assert_eq!(run(source), "1\n16\n12\n8\n8\n8\n16\n");

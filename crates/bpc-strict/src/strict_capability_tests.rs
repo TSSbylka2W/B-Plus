@@ -94,4 +94,29 @@ fn capability_constructors_are_restricted_to_roots() {
         "fn serve(cap: Net) { let s: i64 = net_tcp_listen(0); if s < 0 { return } let c: i64 = net_close(s); if c < 0 { return } } fn main() { serve(cap_net()) }",
     );
     accepts("fn main() { let c: Net = cap_net() }");
+    rejects("fn f() -> Ffi { return cap_ffi() } fn main() { }", "E0431");
+    accepts("fn main() { let c: Ffi = cap_ffi() }");
+}
+
+#[test]
+fn ffi_effects_require_capability() {
+    rejects(
+        "fn f() { let h: i64 = dll_open(\"x\") } fn main() { }",
+        "E0430",
+    );
+    rejects(
+        "fn f() { let s: i64 = dll_sym(1, \"x\") } fn main() { }",
+        "E0430",
+    );
+    rejects(
+        "fn f() { let r: i64 = c_call(1, 0, 0) } fn main() { }",
+        "E0430",
+    );
+    accepts(
+        "fn f(cap: Ffi) { let h: i64 = dll_open(\"x\"); if h < 0 { return } let s: i64 = dll_sym(h, \"x\"); if s < 0 { return } let r: i64 = c_call(s, 0, 0); print_i64(r) } fn main() { f(cap_ffi()) }",
+    );
+    rejects(
+        "fn f(cap: Global) { let h: i64 = dll_open(\"x\"); print_i64(h) } fn main() { }",
+        "E0430",
+    );
 }
