@@ -7,8 +7,10 @@ pub const SOCK_RAW: i32 = 3;
 pub const IPPROTO_TCP: i32 = 6;
 pub const IPPROTO_UDP: i32 = 17;
 pub const BACKLOG: i32 = 128;
+#[cfg(windows)]
 pub const SOCKET_ERROR: i32 = -1;
 
+#[cfg(windows)]
 pub fn len_i32(len: usize, operation: &'static str) -> Result<i32, SysError> {
     i32::try_from(len).map_err(|_| SysError::new(operation, 22))
 }
