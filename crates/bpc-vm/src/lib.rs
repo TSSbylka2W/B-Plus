@@ -9,6 +9,7 @@ mod file_io;
 mod float;
 mod frame;
 mod memory;
+mod memory_ops;
 mod net;
 mod stdlib;
 mod text;

@@ -1,5 +1,9 @@
 use crate::error::VmError;
 use crate::exec::Vm;
+use crate::memory_ops::{
+    mem_alloc, mem_const_eq, mem_copy, mem_free_secret, mem_mark_secret, mem_read_i64, mem_read_u8,
+    mem_set, mem_write_i64, mem_write_u8, non_negative_len,
+};
 use bpc_hir::BuiltinFunction;
 
 pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u64, VmError> {
@@ -32,11 +36,15 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .cast_unsigned(),
         BuiltinFunction::ReadI64 => read_i64(vm),
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => mem_alloc(vm, args)?,
+        BuiltinFunction::MemFreeSecret => mem_free_secret(vm, args)?,
+        BuiltinFunction::MemMarkSecret => mem_mark_secret(args),
+        BuiltinFunction::MemConstEq => mem_const_eq(vm, args)?,
         BuiltinFunction::MemFree
         | BuiltinFunction::AtomicFence
         | BuiltinFunction::CapNet
         | BuiltinFunction::CapFs
-        | BuiltinFunction::CapGlobal => 0,
+        | BuiltinFunction::CapGlobal
+        | BuiltinFunction::CapFfi => 0,
         BuiltinFunction::MutexLock => mutex_lock(vm, args)?,
         BuiltinFunction::MutexUnlock => mutex_unlock(vm, args)?,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,
@@ -82,7 +90,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
     Ok(value)
 }
 
-fn arg(args: &[u64], index: usize) -> Result<u64, VmError> {
+pub fn arg(args: &[u64], index: usize) -> Result<u64, VmError> {
     args.get(index)
         .copied()
         .ok_or_else(|| VmError::new("missing standard library builtin argument"))
@@ -117,91 +125,6 @@ fn read_i64(vm: &mut Vm<'_>) -> u64 {
     }
     vm.input_pos = end.saturating_add(1).min(bytes.len());
     value.cast_unsigned()
-}
-
-fn mem_alloc(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let size = arg(args, 0)?.cast_signed();
-    if size <= 0 {
-        return Ok(0);
-    }
-    let Ok(count) = usize::try_from(size) else {
-        return Ok(0);
-    };
-    Ok(vm.memory.alloc_bytes(count))
-}
-
-fn non_negative_len(args: &[u64], index: usize) -> Result<Option<usize>, VmError> {
-    let len = arg(args, index)?.cast_signed();
-    if len < 0 {
-        return Ok(None);
-    }
-    Ok(usize::try_from(len).ok())
-}
-
-fn mem_copy(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let dest = arg(args, 0)?;
-    let source = arg(args, 1)?;
-    let Some(count) = non_negative_len(args, 2)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    vm.memory.copy_bytes(dest, source, count)?;
-    arg(args, 2)
-}
-
-fn mem_set(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let dest = arg(args, 0)?;
-    let value = arg(args, 1)?;
-    let Some(count) = non_negative_len(args, 2)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    let fill = vec![u8::try_from(value & 0xFF).unwrap_or(0); count];
-    vm.memory.write_bytes(dest, &fill)?;
-    arg(args, 2)
-}
-
-fn mem_offset(args: &[u64], index: usize) -> Result<Option<u64>, VmError> {
-    let offset = arg(args, index)?.cast_signed();
-    if offset < 0 {
-        return Ok(None);
-    }
-    Ok(Some(offset.cast_unsigned()))
-}
-
-fn mem_read_u8(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let Some(offset) = mem_offset(args, 1)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    let address = arg(args, 0)?.saturating_add(offset);
-    let bytes = vm.memory.read_bytes(address, 1)?;
-    Ok(u64::from(bytes.first().copied().unwrap_or(0)))
-}
-
-fn mem_write_u8(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let Some(offset) = mem_offset(args, 1)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    let address = arg(args, 0)?.saturating_add(offset);
-    let byte = u8::try_from(arg(args, 2)? & 0xFF).unwrap_or(0);
-    vm.memory.write_bytes(address, &[byte])?;
-    Ok(0)
-}
-
-fn mem_read_i64(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let Some(offset) = mem_offset(args, 1)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    let address = arg(args, 0)?.saturating_add(offset);
-    vm.memory.load(address)
-}
-
-fn mem_write_i64(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
-    let Some(offset) = mem_offset(args, 1)? else {
-        return Ok((-1_i64).cast_unsigned());
-    };
-    let address = arg(args, 0)?.saturating_add(offset);
-    let value = arg(args, 2)?;
-    vm.memory.write_bytes(address, &value.to_le_bytes())?;
-    Ok(0)
 }
 
 fn find_header_end(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {

@@ -16,6 +16,10 @@ mod strict_net_tests;
 #[cfg(test)]
 mod strict_rule_tests;
 #[cfg(test)]
+mod strict_secret_tests;
+#[cfg(test)]
 mod strict_tests;
+#[cfg(test)]
+mod strict_thread_scope_tests;
 #[cfg(test)]
 mod strict_total_tests;

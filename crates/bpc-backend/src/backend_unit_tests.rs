@@ -7,6 +7,14 @@ use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
 #[test]
+fn encodes_rep_stosb() {
+    let mut asm = Assembler::new();
+    asm.rep_stosb();
+    let code = asm.finish();
+    assert_eq!(code.bytes, vec![0xF3, 0xAA]);
+}
+
+#[test]
 fn encodes_imul_and_shift_immediates() {
     let mut asm = Assembler::new();
     asm.imul(Reg::Rax, Reg::Rcx);

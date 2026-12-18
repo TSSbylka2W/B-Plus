@@ -26,9 +26,13 @@ impl Vm<'_> {
             | BuiltinFunction::MemAlloc
             | BuiltinFunction::MemAllocZeroed
             | BuiltinFunction::MemFree
+            | BuiltinFunction::MemFreeSecret
+            | BuiltinFunction::MemMarkSecret
+            | BuiltinFunction::MemConstEq
             | BuiltinFunction::CapNet
             | BuiltinFunction::CapFs
             | BuiltinFunction::CapGlobal
+            | BuiltinFunction::CapFfi
             | BuiltinFunction::MemCopy
             | BuiltinFunction::MemSet
             | BuiltinFunction::MemReadU8

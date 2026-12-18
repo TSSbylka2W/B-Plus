@@ -152,8 +152,16 @@ impl Rules<'_> {
     ) -> Value {
         let is_ptr = matches!(self.expr_ty(object), Ty::Ptr(_));
         let is_array = matches!(self.expr_ty(object), Ty::Array { .. });
+        let mut secret = self
+            .root_var_def(object)
+            .is_some_and(|id| Self::is_secret_alloc(state, id));
+        if let Some(root) = self.root_var_def(object) {
+            self.check_thread_access(root, state, false, expr.span);
+            self.check_ptr_target_access(root, state, false, expr.span);
+        }
         if !(is_array && self.root_var_def(object).is_some()) {
             let value = self.eval_expr(object, state, overflow);
+            secret |= value.secret;
             self.consume_value(&value, state, object.span);
         }
         let index_value = self.eval_expr(index, state, true);
@@ -168,10 +176,14 @@ impl Rules<'_> {
         if matches!(ty, Ty::Int(_)) {
             return Value {
                 interval: Some(Interval::from_type(&ty)),
+                secret,
                 ..Value::plain()
             };
         }
         let _ = overflow;
-        Value::plain()
+        Value {
+            secret,
+            ..Value::plain()
+        }
     }
 }

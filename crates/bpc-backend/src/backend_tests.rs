@@ -168,11 +168,13 @@ fn compile_memory_and_string_builtins_for_both_targets() {
         let d: i64 = mem_write_i64(p, 8, 7)\n\
         let e: i64 = mem_read_i64(p, 8)\n\
         let f: i64 = mem_free(p)\n\
+        let q: i64 = mem_alloc(8)\n\
+        let g: i64 = mem_free_secret(q, 8)\n\
         let joined: string = str_concat(\"ab\", \"cd\")\n\
         let text: string = i64_to_string(-42)\n\
         print_bool(joined == \"\")\n\
         print(text)\n\
-        print_i64(a + b + c + d + e + f + s + strlen(joined))\n\
+        print_i64(a + b + c + d + e + f + g + s + strlen(joined))\n\
     }";
     let elf = compile(source);
     assert_eq!(&elf[..4], b"\x7fELF");

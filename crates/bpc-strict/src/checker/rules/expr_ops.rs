@@ -36,27 +36,31 @@ impl Rules<'_> {
         self.consume_value(&right_value, state, right.span);
         let left_interval = left_value.interval.clone();
         let right_interval = right_value.interval.clone();
-        if matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
-            && matches!(self.expr_ty(expr), Ty::Int(_))
-        {
-            let excluded_zero = self.var_def_peeled(right).is_some_and(|id| {
-                state
-                    .excluded
-                    .get(&id)
-                    .is_some_and(|values| values.contains(&0))
-            });
-            let may_zero = right_interval
-                .as_ref()
-                .is_none_or(|interval| interval.contains_zero() && !excluded_zero);
-            if may_zero {
-                let symbol = if op == BinaryOp::Divide { "/" } else { "%" };
-                self.report(
-                    "E0412",
-                    format!("divisor of `{symbol}` may be zero"),
-                    expr.span,
-                    "guard the divisor so it is provably non-zero before dividing",
-                );
-                return Value::default();
+        let secret = left_value.secret || right_value.secret;
+        if matches!(op, BinaryOp::Divide | BinaryOp::Remainder) {
+            if right_value.secret {
+                self.report_secret_use(right.span, "division");
+            }
+            if matches!(self.expr_ty(expr), Ty::Int(_)) {
+                let excluded_zero = self.var_def_peeled(right).is_some_and(|id| {
+                    state
+                        .excluded
+                        .get(&id)
+                        .is_some_and(|values| values.contains(&0))
+                });
+                let may_zero = right_interval
+                    .as_ref()
+                    .is_none_or(|interval| interval.contains_zero() && !excluded_zero);
+                if may_zero {
+                    let symbol = if op == BinaryOp::Divide { "/" } else { "%" };
+                    self.report(
+                        "E0412",
+                        format!("divisor of `{symbol}` may be zero"),
+                        expr.span,
+                        "guard the divisor so it is provably non-zero before dividing",
+                    );
+                    return Value::default();
+                }
             }
         }
         let result = match (left_interval, right_interval) {
@@ -90,13 +94,14 @@ impl Rules<'_> {
         let interval = result.map(|res| clamp_interval(res, &ty));
         Value {
             interval,
+            secret,
             ..Value::default()
         }
     }
 
     pub(super) fn eval_logical_value(
         &mut self,
-        expr: &Expr,
+        _expr: &Expr,
         op: BinaryOp,
         left: &Expr,
         right: &Expr,
@@ -104,19 +109,27 @@ impl Rules<'_> {
     ) -> Value {
         let left_value = self.eval_expr(left, state, false);
         let left_truth = left_value.truth;
+        if left_value.secret {
+            self.report_secret_use(left.span, "short-circuit branching");
+        }
         if op == BinaryOp::LogicalAnd && left_truth == Some(false) {
             return Value {
                 truth: Some(false),
+                secret: left_value.secret,
                 ..Value::plain()
             };
         }
         if op == BinaryOp::LogicalOr && left_truth == Some(true) {
             return Value {
                 truth: Some(true),
+                secret: left_value.secret,
                 ..Value::plain()
             };
         }
         let right_value = self.eval_expr(right, state, false);
+        if right_value.secret {
+            self.report_secret_use(right.span, "short-circuit branching");
+        }
         let truth = match (left_truth, right_value.truth) {
             (Some(a), Some(b)) => Some(if op == BinaryOp::LogicalAnd {
                 a && b
@@ -125,9 +138,9 @@ impl Rules<'_> {
             }),
             _ => None,
         };
-        let _ = expr;
         Value {
             truth,
+            secret: left_value.secret || right_value.secret,
             ..Value::plain()
         }
     }
@@ -153,6 +166,7 @@ impl Rules<'_> {
         Value {
             interval,
             shape,
+            secret: object_value.secret,
             ..Value::default()
         }
     }
@@ -164,9 +178,11 @@ impl Rules<'_> {
         state: &mut State,
         overflow: bool,
     ) -> Value {
+        let mut secret = false;
         for element in elements {
             let value = self.eval_expr(element, state, overflow);
             self.consume_value(&value, state, element.span);
+            secret |= value.secret;
             if value.resource.is_some() {
                 self.report(
                     "E0429",
@@ -193,6 +209,7 @@ impl Rules<'_> {
         };
         Value {
             shape: Some(shape),
+            secret,
             ..Value::default()
         }
     }
@@ -205,9 +222,11 @@ impl Rules<'_> {
         state: &mut State,
         overflow: bool,
     ) -> Value {
+        let mut secret = false;
         for field in fields {
             let value = self.eval_expr(&field.value, state, overflow);
             self.consume_value(&value, state, field.value.span);
+            secret |= value.secret;
             if value.resource.is_some() {
                 self.report(
                     "E0429",
@@ -219,6 +238,7 @@ impl Rules<'_> {
         }
         Value {
             shape: Some(InitState::All),
+            secret,
             ..Value::default()
         }
     }
