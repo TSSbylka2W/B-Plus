@@ -152,6 +152,7 @@ pub fn accept_fd(fd: usize) -> Result<usize, SysError> {
     if handle == INVALID_SOCKET {
         Err(SysError::new("accept", wsa_error()))
     } else {
+        set_nonblocking(handle, false)?;
         Ok(handle)
     }
 }
