@@ -1,0 +1,36 @@
+struct Pair {
+    left: i64
+    right: i64
+}
+
+var total: i64 = 0
+
+fn add(cap: Global, p: &mut i64, n: i64) {
+    *p += n
+    total += n
+}
+
+fn value(p: &i64) -> i64 {
+    return *p
+}
+
+fn main() {
+    var a: i64 = 4
+    add(cap_global(), &mut a, 6)
+    print_i64(a)
+    add(cap_global(), &mut a, 1)
+    print_i64(value(&a))
+    print_i64(total)
+
+    var pair = Pair { left: 1, right: 2 }
+    add(cap_global(), &mut pair.left, 10)
+    add(cap_global(), &mut pair.right, 20)
+    print_i64(pair.left + pair.right)
+
+    var ok: bool = a > 10 && pair.left < 20
+    if ok {
+        print("ok\n")
+    } else {
+        print("no\n")
+    }
+}

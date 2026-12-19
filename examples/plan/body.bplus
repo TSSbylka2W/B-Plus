@@ -1,0 +1,16 @@
+state Idle {
+    on activate -> Active { print("switching") }
+    entry { print("idle") }
+    exit { print("leaving idle") }
+}
+
+state Active {
+    on bump -> Self { print("bump") }
+    on deactivate -> Idle { print("deactivating") }
+    entry { print("active") }
+    exit { print("leaving active") }
+}
+
+fire activate
+fire bump
+fire deactivate

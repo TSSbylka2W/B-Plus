@@ -1,0 +1,58 @@
+#[total]
+fn countdown(n: i64[0..64]) -> i64[0..64] decreases(n) {
+    if n > 0 {
+        return countdown(n - 1)
+    }
+    return 0
+}
+
+fn store(buf: &mut i64, value: i64) {
+    *buf = value
+}
+
+pipeline Frame {
+    resource input_frame {
+        type = input
+        format = "rgba8"
+    }
+    resource output_frame {
+        type = output
+        format = "rgba8"
+    }
+    pass copy_pass {
+        shader = "copy.hlsl"
+        read = input_frame
+        write = output_frame
+        dispatch(8, 8, 1)
+    }
+}
+
+state Idle {
+    var count: i64[0..16] = 0
+    entry { print("idle") }
+    on start -> Running {
+        count = 0
+    }
+}
+
+state Running {
+    var count: i64[0..16] = 0
+    on tick [count < 3] -> Self {
+        print_i64(count)
+        count += 1
+    }
+    on stop -> Idle { }
+}
+
+fire start
+fire tick
+fire tick
+fire tick
+fire tick
+fire stop
+
+fn main() {
+    var total: i64 = 0
+    store(&mut total, countdown(4))
+    print_i64(total)
+}

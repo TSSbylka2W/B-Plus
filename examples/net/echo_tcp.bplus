@@ -1,0 +1,80 @@
+fn main() {
+    var payload: [5]u8 = [104, 101, 108, 108, 111]
+    var incoming: [5]u8
+    for i in 0..5 {
+        incoming[i] = 0
+    }
+    var listener: i64 = net_tcp_listen(0)
+    if listener < 0 {
+        print_i64(listener)
+    }
+    let listener_timeout: i64 = net_set_timeout(listener, 5000)
+    if listener_timeout < 0 {
+        print_i64(listener_timeout)
+    }
+    var port: i64 = net_local_port(listener)
+    var client: i64 = net_tcp_connect_timeout(port, 5000)
+    if client < 0 {
+        print_i64(client)
+    }
+    let client_timeout: i64 = net_set_timeout(client, 5000)
+    if client_timeout < 0 {
+        print_i64(client_timeout)
+    }
+    var server: i64 = net_tcp_accept(listener)
+    if server < 0 {
+        print_i64(server)
+    }
+    let server_timeout: i64 = net_set_timeout(server, 5000)
+    if server_timeout < 0 {
+        print_i64(server_timeout)
+    }
+    var sent: i64 = net_send(client, &mut payload[0], 5)
+    if sent == 5 {
+        print_i64(sent)
+    } else {
+        print_i64(sent)
+    }
+    var received: i64 = net_recv(server, &mut incoming[0], 5)
+    if received < 0 {
+        print_i64(received)
+    } else {
+        print_i64(received)
+    }
+    for i in 0..5 {
+        print_i64(incoming[i] as i64)
+    }
+    var echoed: i64 = net_send(server, &mut incoming[0], 5)
+    if echoed == 5 {
+        print_i64(echoed)
+    } else {
+        print_i64(echoed)
+    }
+    var back: i64 = net_recv(client, &mut payload[0], 5)
+    if back < 0 {
+        print_i64(back)
+    } else {
+        print_i64(back)
+    }
+    for i in 0..5 {
+        print_i64(payload[i] as i64)
+    }
+    let closed_client: i64 = net_close(client)
+    if closed_client < 0 {
+        print_i64(closed_client)
+    } else {
+        print_i64(closed_client)
+    }
+    let closed_server: i64 = net_close(server)
+    if closed_server < 0 {
+        print_i64(closed_server)
+    } else {
+        print_i64(closed_server)
+    }
+    let closed_listener: i64 = net_close(listener)
+    if closed_listener < 0 {
+        print_i64(closed_listener)
+    } else {
+        print_i64(closed_listener)
+    }
+}

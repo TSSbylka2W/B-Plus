@@ -1,0 +1,32 @@
+comptime fn fact(n: i64) -> i64 {
+    var result: i64 = 1
+    var i: i64 = 2
+    while i <= n {
+        result = result * i
+        i = i + 1
+    }
+    return result
+}
+
+comptime fn fib(n: i64) -> i64 {
+    var a: i64 = 0
+    var b: i64 = 1
+    var i: i64 = 0
+    while i < n {
+        let next: i64 = a + b
+        a = b
+        b = next
+        i = i + 1
+    }
+    return a
+}
+
+fn main() {
+    print_i64(fact(5))
+    print_i64(fib(10))
+    let base: i64 = 10
+    let x: i64 = fact(6) + base
+    print_i64(x)
+    let bytes: i64 = sizeof(i64) * fact(3)
+    print_i64(bytes)
+}

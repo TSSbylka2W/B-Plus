@@ -1,0 +1,5 @@
+import "imports/lib/math.bplus"
+
+fn main() {
+    print_i64(square(6) + square(7))
+}

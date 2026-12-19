@@ -1,0 +1,18 @@
+// B+ / METAL: iterative fibonacci
+fn fib(n: i64) -> i64 {
+    if n <= 1 { return n; }
+    var a: i64 = 0;
+    var b: i64 = 1;
+    var i: i64 = 2;
+    while i <= n {
+        let next: i64 = a + b;
+        a = b;
+        b = next;
+        i += 1;
+    }
+    return b;
+}
+
+fn main() {
+    print_i64(fib(10));
+}

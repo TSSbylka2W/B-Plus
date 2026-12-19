@@ -1,0 +1,41 @@
+#[total]
+fn cut(x: i64[0..256]) -> i64 {
+    return x / 16 + x % 16
+}
+
+#[total]
+fn is_positive(x: i64[1..50]) -> i64 {
+    if x > 0 {
+        return 1
+    }
+    return 0
+}
+
+fn main() {
+    let f: fn(i64) -> i64 = |x: i64| x * 3 + 1
+    print_i64(cut(200))
+    print_i64(is_positive(7))
+    print_i64(f(0) + f(14))
+    let base: i64 = mem_alloc(32)
+    if base == 0 {
+        return
+    }
+    var i: i64 = 0
+    while i < 4 {
+        let status: i64 = mem_write_i64(base, i * 8, i + 10)
+        if status < 0 {
+            print_i64(status)
+            mem_free(base)
+            return
+        }
+        i += 1
+    }
+    var total: i64 = 0
+    var j: i64 = 0
+    while j < 4 {
+        total += mem_read_i64(base, j * 8)
+        j += 1
+    }
+    print_i64(total)
+    mem_free(base)
+}

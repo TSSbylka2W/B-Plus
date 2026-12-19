@@ -1,0 +1,33 @@
+async fn size_of_file(cap: Fs, path: string) -> i64 {
+    let size: i64 = await file_size(path)
+    if size < 0 {
+        return size
+    }
+    return size
+}
+
+async fn main() {
+    let path: string = "bpc_async_io.tmp"
+    let removed: i64 = await file_remove(path)
+    if removed < 0 {
+        print_i64(0)
+    }
+    let wrote: i64 = await write_file(path, "async io")
+    if wrote < 0 {
+        print_i64(wrote)
+        return
+    }
+    let first: i64 = await size_of_file(cap_fs(), path)
+    let second: i64 = size_of_file(cap_fs(), path).await
+    if first == second {
+        print_i64(first)
+    } else {
+        print_i64(second - first)
+    }
+    let gone: i64 = file_remove(path)
+    if gone < 0 {
+        print_i64(gone)
+    } else {
+        print_i64(0)
+    }
+}

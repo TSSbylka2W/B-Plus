@@ -1,0 +1,3 @@
+struct Inner { a: i32 }
+fn bad(p: &Inner) { p.a = 4 }
+fn main() { print_i64(0) }

@@ -1,0 +1,14 @@
+state Locked {
+    on open -> Opened
+    entry { print("locked") }
+    exit { print("unlock") }
+}
+
+state Opened {
+    on close -> Locked
+    entry { print("opened") }
+    exit { print("closing") }
+}
+
+fire open
+fire close

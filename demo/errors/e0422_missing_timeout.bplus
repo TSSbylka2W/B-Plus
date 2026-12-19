@@ -1,0 +1,6 @@
+fn main() {
+    var fd: i64 = net_tcp_connect(80)
+    if fd < 0 { print_i64(fd) }
+    let c: i64 = net_close(fd)
+    if c < 0 { print_i64(c) }
+}

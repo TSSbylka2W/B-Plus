@@ -1,0 +1,75 @@
+struct Vec<T> {
+    data: *T,
+    len: i64,
+    cap: i64,
+}
+
+fn vec_new<T>() -> Vec<T> {
+    return Vec::<T> { data: null, len: 0, cap: 0 }
+}
+
+fn vec_len<T>(v: &Vec<T>) -> i64 {
+    return v.len
+}
+
+fn vec_get<T>(v: &Vec<T>, index: i64) -> T {
+    let base: *T = v.data
+    return base[index]
+}
+
+fn vec_set<T>(v: &mut Vec<T>, index: i64, value: T) {
+    let base: *T = v.data
+    base[index] = value
+}
+
+fn vec_push<T>(v: &mut Vec<T>, value: T) {
+    if v.len == v.cap {
+        let new_cap: i64 = if v.cap == 0 { 4 } else { v.cap * 2 }
+        if new_cap <= 0 {
+            return
+        }
+        if new_cap > 1048576 / sizeof(T) {
+            return
+        }
+        let fresh: i64 = mem_alloc(new_cap * sizeof(T))
+        if fresh == 0 {
+            return
+        }
+        let length: i64 = v.len
+        if length > 0 {
+            if length > 1048576 / sizeof(T) {
+                mem_free(fresh)
+                return
+            }
+            let copied: i64 = mem_copy(fresh, v.data as i64, length * sizeof(T))
+            if copied < 0 {
+                mem_free(fresh)
+                return
+            }
+        }
+        v.data = fresh as *T
+        v.cap = new_cap
+    }
+    let base: *T = v.data
+    base[v.len] = value
+    v.len = v.len + 1
+}
+
+fn vec_pop<T>(v: &mut Vec<T>) -> T {
+    v.len = v.len - 1
+    let base: *T = v.data
+    return base[v.len]
+}
+
+fn vec_clear<T>(v: &mut Vec<T>) {
+    v.len = 0
+}
+
+fn vec_free<T>(v: &mut Vec<T>) {
+    if v.cap > 0 {
+        mem_free(v.data as i64)
+    }
+    v.data = null
+    v.len = 0
+    v.cap = 0
+}

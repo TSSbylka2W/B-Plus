@@ -1,0 +1,3 @@
+#[must_use]
+fn important() -> i64 { return 42 }
+fn main() { important() }

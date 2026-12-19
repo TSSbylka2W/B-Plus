@@ -1,0 +1,114 @@
+# GitLab CI for B+ вЂ” mirrors .github/workflows/ci.yml
+#
+# Jobs:
+#   verify-linux    build + unit tests + doctor + strict + E2E (structural for
+#                   the Windows target, native for the Linux target)
+#   verify-windows  the same full `build.ps1 check` on a native Windows runner
+#   package-*       release archives attached to a GitLab release on tags
+#   toolchain-zig   manual helper that publishes the pinned Zig toolchain as an
+#                   artifact (useful when ziglang.org is unreachable locally)
+
+stages:
+  - toolchain
+  - verify
+  - package
+
+variables:
+  ZIG_VERSION: "0.14.1"
+  ZIG_LINUX_TAR: "zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+  ZIG_WINDOWS_ZIP: "zig-x86_64-windows-${ZIG_VERSION}.zip"
+  GIT_DEPTH: "20"
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH'
+
+default:
+  interruptible: true
+
+# --------------------------------------------------------------------------
+# Linux: PowerShell image so the canonical build.ps1 tasks run unchanged
+# --------------------------------------------------------------------------
+.zig-linux:
+  image: mcr.microsoft.com/powershell:7.4-debian-12
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq curl xz-utils ca-certificates > /dev/null
+    - curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/${ZIG_LINUX_TAR}" | tar -xJ -C /opt
+    - ln -sf "/opt/zig-x86_64-linux-${ZIG_VERSION}/zig" /usr/local/bin/zig
+    - zig version
+
+verify-linux:
+  extends: .zig-linux
+  stage: verify
+  script:
+    - pwsh -NoProfile -File build.ps1 check
+
+# --------------------------------------------------------------------------
+# Windows: native runner, toolchain bootstrapped into .toolchain/zig (cached)
+# --------------------------------------------------------------------------
+verify-windows:
+  stage: verify
+  tags: [saas-windows-medium-amd64]
+  cache:
+    key: zig-${ZIG_VERSION}-windows
+    paths:
+      - .toolchain/zig
+  script:
+    - powershell -ExecutionPolicy Bypass -File tools/bootstrap.ps1 -Version $env:ZIG_VERSION
+    - powershell -ExecutionPolicy Bypass -File build.ps1 check
+
+# --------------------------------------------------------------------------
+# Release packaging (tags only)
+# --------------------------------------------------------------------------
+.package:
+  stage: package
+  rules:
+    - if: '$CI_COMMIT_TAG'
+  artifacts:
+    expire_in: 1 month
+    paths:
+      - dist/*.zip
+
+package-linux:
+  extends: [.zig-linux, .package]
+  script:
+    - pwsh -NoProfile -File build.ps1 package
+    - pwsh -NoProfile -Command "Copy-Item (Get-ChildItem dist -Filter *.zip | Select-Object -First 1) dist/bpc-linux-x64.zip"
+
+package-windows:
+  extends: .package
+  tags: [saas-windows-medium-amd64]
+  cache:
+    key: zig-${ZIG_VERSION}-windows
+    paths:
+      - .toolchain/zig
+  before_script:
+    - powershell -ExecutionPolicy Bypass -File tools/bootstrap.ps1 -Version $env:ZIG_VERSION
+  script:
+    - powershell -ExecutionPolicy Bypass -File build.ps1 package
+    - powershell -NoProfile -Command "Copy-Item (Get-ChildItem dist -Filter *.zip | Select-Object -First 1) dist/bpc-windows-x64.zip"
+
+# --------------------------------------------------------------------------
+# Manual helper: publish the pinned Zig toolchain as an artifact
+# --------------------------------------------------------------------------
+toolchain-zig:
+  stage: toolchain
+  image: debian:bookworm-slim
+  rules:
+    - when: manual
+      allow_failure: true
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq curl ca-certificates > /dev/null
+  script:
+    - mkdir -p out
+    - curl -fsSL -o "out/${ZIG_WINDOWS_ZIP}" "https://ziglang.org/download/${ZIG_VERSION}/${ZIG_WINDOWS_ZIP}"
+    - curl -fsSL -o "out/${ZIG_LINUX_TAR}" "https://ziglang.org/download/${ZIG_VERSION}/${ZIG_LINUX_TAR}"
+    - ls -la out
+  artifacts:
+    paths:
+      - out/*
+    expire_in: 1 month

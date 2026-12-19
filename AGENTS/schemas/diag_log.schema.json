@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/diag_log.schema.json",
+  "title": "B+ BPC_DIAG_LOG line",
+  "description": "One JSONL line appended to the file named by BPC_DIAG_LOG for each failed bpc invocation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ts", "event", "kind", "args"],
+  "properties": {
+    "ts": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Unix time in seconds with fractional nanoseconds."
+    },
+    "event": {
+      "const": "diagnostic"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["diagnostics", "usage", "io", "runtime"]
+    },
+    "args": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "diagnostic": {
+      "$ref": "diagnostic.schema.json"
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": { "const": "diagnostics" },
+        "diagnostic": { "$ref": "diagnostic.schema.json" }
+      },
+      "required": ["kind", "diagnostic"],
+      "not": { "required": ["message"] }
+    },
+    {
+      "properties": {
+        "kind": { "enum": ["usage", "io", "runtime"] },
+        "message": { "type": "string" }
+      },
+      "required": ["kind", "message"],
+      "not": { "required": ["diagnostic"] }
+    }
+  ]
+}

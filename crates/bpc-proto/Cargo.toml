@@ -1,0 +1,16 @@
+[package]
+name = "bpc-proto"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bpc-sys = { path = "../bpc-sys" }
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "protocol"
+harness = false

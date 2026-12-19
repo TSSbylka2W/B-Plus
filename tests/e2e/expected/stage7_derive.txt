@@ -1,0 +1,17 @@
+Point { x: 3, y: 4 }
+true
+false
+Shape.Dot
+Shape.Circle(7)
+true
+false
+Shape.Rect(2, 9)
+Point { x: 1, y: 2 }
+Bag { label: "kit", point: Point { x: 3, y: 4 }, values: [5, 6, 7] }
+true
+false
+ready
+Boxed__i64 { value: 11 }
+11
+Flag { first: true, second: false }
+true

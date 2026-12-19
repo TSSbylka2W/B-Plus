@@ -1,0 +1,6 @@
+import "this_file_does_not_exist_ever.bplus"
+state Main {
+  entry {
+    print(1)
+  }
+}

@@ -1,0 +1,33 @@
+struct Point {
+    x: i64,
+    y: i32,
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+fn main() {
+    var value: i64 = 0
+    print_i64(sizeof(i8))
+    print_i64(sizeof(i16))
+    print_i64(sizeof(i32))
+    print_i64(sizeof(i64))
+    print_i64(sizeof(u16))
+    print_i64(sizeof(f32))
+    print_i64(sizeof(f64))
+    print_i64(sizeof(bool))
+    print_i64(sizeof([3]i32))
+    print_i64(sizeof(Point))
+    print_i64(sizeof(Color))
+    print_i64(sizeof(value))
+    print_i64(sizeof(&value))
+    print_i64(alignof(i8))
+    print_i64(alignof(i64))
+    print_i64(alignof(Point))
+    let point = Point { x: 1, y: 2 }
+    print_i64(sizeof(point) + alignof(point))
+    print_i64(sizeof(1))
+}

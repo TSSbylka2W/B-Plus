@@ -1,0 +1,8 @@
+fn worker() -> i64 {
+    return 0
+}
+
+fn main() {
+    let t: i64 = thread_spawn(worker, 0)
+    if t < 0 { print_i64(t) }
+}

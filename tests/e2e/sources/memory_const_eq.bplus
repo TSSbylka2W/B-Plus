@@ -1,0 +1,40 @@
+fn main() {
+    let a: i64 = mem_alloc(8)
+    if a == 0 {
+        return
+    }
+    let b: i64 = mem_alloc(8)
+    if b == 0 {
+        mem_free(a)
+        return
+    }
+    let first: i64 = mem_set(a, 65, 8)
+    if first < 0 {
+        print_i64(first)
+    }
+    let second: i64 = mem_set(b, 65, 8)
+    if second < 0 {
+        print_i64(second)
+    }
+    mem_mark_secret(a)
+    mem_mark_secret(b)
+    let same: bool = mem_const_eq(a, b, 8)
+    if same {
+        print_i64(1)
+    } else {
+        print_i64(0)
+    }
+    let changed: i64 = mem_write_u8(b, 3, 66)
+    if changed < 0 {
+        print_i64(changed)
+    }
+    let same_after: bool = mem_const_eq(a, b, 8)
+    if same_after {
+        print_i64(1)
+    } else {
+        print_i64(0)
+    }
+    let wiped_a: i64 = mem_free_secret(a, 8)
+    let wiped_b: i64 = mem_free_secret(b, 8)
+    print_i64(wiped_a + wiped_b)
+}

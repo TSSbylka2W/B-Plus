@@ -1,0 +1,35 @@
+enum Color { Red, Green, Blue }
+
+struct Point {
+    x: i64
+    y: i64
+}
+
+fn score(c: Color) -> i64 {
+    match c {
+        Color.Red => { return 10 }
+        Color.Green => { return 20 }
+        Color.Blue => { return 30 }
+    }
+}
+
+fn main() {
+    let base: i64 = 100
+    let mut total: i64 = base
+    total += score(Color.Red)
+    total += score(Color.Green)
+    total += score(Color.Blue)
+    print_i64(total)
+
+    var p: Point
+    p.x = 3
+    p.y = 4
+    print_i64(p.x + p.y)
+
+    var n: i64 = 7
+    match n {
+        1 => { print_i64(1000) }
+        7 => { print_i64(7000) }
+        _ => { print_i64(0) }
+    }
+}

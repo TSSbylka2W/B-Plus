@@ -1,0 +1,198 @@
+# Ошибки и диагностика
+
+Компилятор B+ (`bpc 1.0.0-dev`) проверяет `.bplus` последовательно:
+парсер и загрузка импортов → resolver → typecheck → strict → HIR → BIR →
+MIR (оптимизация и верификация). Исполняемые `fn` и `state` затем
+понижаются в native x64 PE/ELF или в LLVM IR; `pipeline` понижается в
+HIR-дескрипторы ресурсов и проходов для генерации HLSL.
+
+## Формат сообщения
+
+CLI `bpc` печатает диагностику в `stderr` так:
+
+```text
+main.bplus:67:81: error[E0403]: duplicate match arm pattern
+  help: remove the arm that repeats an earlier pattern
+  fix [safe]: remove duplicate match arm
+```
+
+- `file:start:end:` — путь и **байтовый** диапазон (`span.start`, `span.end`);
+  если файла нет, печатается `<unknown>: `, если нет спана — только `file: `.
+- `severity[id]: message` — уровень (`error`/`warning`/`note`/`help`), код и текст.
+- Дополнительно CLI печатает только строки `  help: ...` и
+  `  fix [safety]: title`. Поля `expected`, `found`, `related` в человеческий
+  вывод CLI не попадают (их печатает библиотечный `bpc-diagnostics::render_human`
+  в формате `file:start-end: severity: id: message` и `note ...`).
+
+Структурированная диагностика (`bpc_diagnostics::Diagnostic`, JSON-строка
+`to_json_line`) содержит ровно поля: `id`, `severity` (`error|warning|note|help`),
+`stage` (`lexer|parser|frontend|hir|thir|bir|mir|backend|linker|internal`),
+`message`, `file` (строка или `null`), `span` (`{"start":N,"end":N}` или
+`null`), `expected`, `found`, `help` (строка или `null`), `fixes` (массив
+`{"title","safety":"safe"|"unsafe","edits":[{"start","end","replacement"}]}`),
+`related` (массив `{"file","span":{"start","end"},"message"}`), `docs`
+(массив строк) и `trace_id` (строка или `null`). Полей `schema`,
+`fingerprint`, `line`/`column` в JSON нет; `span` — байтовые offsets.
+
+## Проверка без запуска
+
+```bash
+bpc strict example.bplus   # парсер → resolver → typecheck → strict
+bpc check example.bplus    # всё то же + HIR → BIR → MIR + verify, без кодогенерации
+```
+
+Обе команды печатают `ok` при отсутствии ошибок и завершаются с кодом `0`;
+при ошибке выводятся диагностики и код возврата `1`. `bpc run` и `bpc test`
+проходят тот же проверенный конвейер перед запуском.
+
+## Слои и каталог
+
+Команда `bpc explain <код>` печатает карточку кода: заголовок, слой,
+шаблон сообщения, подсказку и пример. Код можно указывать как `E0301`,
+`e0301` или `301`; `--format=json` и `--format=agent` дают одинаковый JSON
+со схемой `bpc.explain/1` и ссылкой на `AGENTS/ERROR_CODES.md#<код>`.
+Полный каталог с примерами и указанием файлов-источников:
+[AGENTS/ERROR_CODES.md](../../AGENTS/ERROR_CODES.md).
+
+## Автоматические исправления
+
+Диагностики могут нести безопасные (`safe`) исправления в виде набора
+редактирований `Edit(start, end, replacement)`. Команда `bpc fix` применяет
+их и повторяет проверку, пока находятся новые исправления (до 8 проходов).
+Конфликтующие и небезопасные правки пропускаются.
+
+```bash
+bpc fix broken.bplus          # напечатать исправленный исходник
+bpc fix broken.bplus -w       # перезаписать файл
+```
+
+Поддерживаются, в частности, вставка пропущенных закрывающих `)`, `]`, `}`,
+удаление недостижимых операторов и ветвей `match`, добавление `mut` к
+`let`-привязке, в которую идёт запись.
+
+## Журнал диагностик
+
+Если задать `BPC_DIAG_LOG=<путь>`, каждый неуспешный вызов `bpc` (когда
+команда вернула `Err`) дописывает в файл JSONL-строки. Конверт: `ts`
+(секунды с дробной частью), `event: "diagnostic"`, `kind`
+(`diagnostics`/`usage`/`io`/`runtime`), `args` (аргументы CLI без имени
+программы) и либо `diagnostic` (объект диагностики), либо `message`
+(текст ошибки для `usage`/`io`/`runtime`). Поля кода возврата нет; код
+возврата команды журнал не меняет. Если файл нельзя открыть или записать,
+ошибка журнала игнорируется.
+
+## Полный список активных кодов
+
+Ниже перечислены все **98** кодов, которые сейчас выдаёт компилятор.
+Слой — значение `stage` в `bpc explain`; шаблон может уточняться
+подстановками. Устаревшие коды Zig-эпохи (`E0003`, `E0004`, `E0103`,
+`E0105`, `E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`,
+`E0901`–`E0904`) не выдаются и в таблицу не входят.
+
+| Код | Название | Слой | Шаблон сообщения |
+|-----|----------|------|------------------|
+| [E0001](../../AGENTS/ERROR_CODES.md#E0001) | unexpected token | `parse` | expected {expected}, found {found} |
+| [E0101](../../AGENTS/ERROR_CODES.md#E0101) | unknown name | `sema` | cannot find '{name}' in this scope |
+| [E0102](../../AGENTS/ERROR_CODES.md#E0102) | duplicate declaration | `sema` | '{name}' is already declared |
+| [E0104](../../AGENTS/ERROR_CODES.md#E0104) | unresolved import | `sema` | cannot resolve import '{path}' |
+| [E0107](../../AGENTS/ERROR_CODES.md#E0107) | duplicate function | `sema` | function '{name}' is already declared |
+| [E0201](../../AGENTS/ERROR_CODES.md#E0201) | invalid semantic target | `sema` | transition target '...' is not a state |
+| [E0202](../../AGENTS/ERROR_CODES.md#E0202) | unknown field | `sema` | no field '{name}' on type '{type}' |
+| [E0301](../../AGENTS/ERROR_CODES.md#E0301) | type mismatch | `type` | expected {expected}, found {found} |
+| [E0302](../../AGENTS/ERROR_CODES.md#E0302) | invalid operands | `type` | operator `{symbol}` cannot be applied to `{left}` and `{right}` |
+| [E0303](../../AGENTS/ERROR_CODES.md#E0303) | invalid unary operation or cast | `type` | cannot cast value of type `{from}` to `{to}` |
+| [E0304](../../AGENTS/ERROR_CODES.md#E0304) | not callable | `type` | value of type `{type}` is not callable |
+| [E0305](../../AGENTS/ERROR_CODES.md#E0305) | wrong argument count | `type` | function expects {expected} argument(s), found {found} |
+| [E0306](../../AGENTS/ERROR_CODES.md#E0306) | argument type mismatch | `type` | `len` expects an array or slice, found `{type}` |
+| [E0307](../../AGENTS/ERROR_CODES.md#E0307) | return type mismatch | `type` | function must return a value of type `{type}` |
+| [E0308](../../AGENTS/ERROR_CODES.md#E0308) | cannot index value | `type` | value of type `{type}` cannot be indexed |
+| [E0309](../../AGENTS/ERROR_CODES.md#E0309) | index is not an integer | `type` | array index must be an integer, found `{type}` |
+| [E0310](../../AGENTS/ERROR_CODES.md#E0310) | unknown struct field | `type` | type `{type}` has no field `{name}` |
+| [E0311](../../AGENTS/ERROR_CODES.md#E0311) | misplaced try operator | `type` | `?` may only be used in a function returning `Result` or `Option` |
+| [E0312](../../AGENTS/ERROR_CODES.md#E0312) | loop control outside loop | `type` | loop control keyword used outside of a loop |
+| [E0313](../../AGENTS/ERROR_CODES.md#E0313) | condition is not bool | `type` | expected bool, found `{type}` |
+| [E0314](../../AGENTS/ERROR_CODES.md#E0314) | match arm type mismatch | `type` | match arms must have the same type |
+| [E0315](../../AGENTS/ERROR_CODES.md#E0315) | invalid assignment target | `type` | cannot assign to immutable binding `{name}` |
+| [E0317](../../AGENTS/ERROR_CODES.md#E0317) | range bound is not an integer | `type` | range bound must be an integer, found `{type}` |
+| [E0320](../../AGENTS/ERROR_CODES.md#E0320) | invalid layout attribute | `layout` | unknown, duplicate or malformed layout attribute |
+| [E0321](../../AGENTS/ERROR_CODES.md#E0321) | invalid alignment | `layout` | alignment is not a power of two or lowers the natural alignment |
+| [E0322](../../AGENTS/ERROR_CODES.md#E0322) | layout overflow or recursion | `layout` | struct layout size overflows 64-bit size or is recursive |
+| [E0324](../../AGENTS/ERROR_CODES.md#E0324) | implicit endian conversion | `type` | cannot implicitly convert between big-endian and native integers |
+| [E0325](../../AGENTS/ERROR_CODES.md#E0325) | packed struct in GPU resource | `layout` | packed struct cannot be used in a GPU resource |
+| [E0326](../../AGENTS/ERROR_CODES.md#E0326) | big-endian field in GPU resource | `layout` | big-endian type is not allowed in a GPU resource |
+| [E0327](../../AGENTS/ERROR_CODES.md#E0327) | invalid GPU layout | `layout` | GPU struct size, alignment or element declaration is invalid |
+| [E0328](../../AGENTS/ERROR_CODES.md#E0328) | constant array index out of bounds | `type` | array index {value} is out of bounds for length {length} |
+| [E0329](../../AGENTS/ERROR_CODES.md#E0329) | constant division by zero | `type` | constant division by zero in `/` or `%` |
+| [E0330](../../AGENTS/ERROR_CODES.md#E0330) | duplicate struct field initializer | `type` | field is specified more than once |
+| [E0331](../../AGENTS/ERROR_CODES.md#E0331) | constant expression overflow | `type` | constant expression overflows the integer type |
+| [E0332](../../AGENTS/ERROR_CODES.md#E0332) | constant shift amount out of range | `type` | shift amount is negative or at least the type bit width |
+| [E0333](../../AGENTS/ERROR_CODES.md#E0333) | conflicting borrow | `type` | cannot borrow or access a place while a conflicting borrow is active |
+| [E0334](../../AGENTS/ERROR_CODES.md#E0334) | invalid reference lifetime | `type` | reference does not live long enough |
+| [E0401](../../AGENTS/ERROR_CODES.md#E0401) | non-exhaustive match | `strict` | non-exhaustive match, missing variants: {list} |
+| [E0402](../../AGENTS/ERROR_CODES.md#E0402) | unreachable match arm | `strict` | match arm is unreachable after a catch-all pattern |
+| [E0403](../../AGENTS/ERROR_CODES.md#E0403) | duplicate match arm | `strict` | duplicate match arm pattern |
+| [E0404](../../AGENTS/ERROR_CODES.md#E0404) | integer literal out of range | `strict` | integer literal `{text}` does not fit in `{type}` |
+| [E0405](../../AGENTS/ERROR_CODES.md#E0405) | unreachable statement | `strict` | unreachable statement after unconditional exit |
+| [E0406](../../AGENTS/ERROR_CODES.md#E0406) | missing return on a path | `strict` | function `{name}` may finish without returning a value |
+| [E0411](../../AGENTS/ERROR_CODES.md#E0411) | index not provably in bounds | `strict` | index may be outside the array bounds |
+| [E0412](../../AGENTS/ERROR_CODES.md#E0412) | unsafe integer arithmetic | `strict` | divisor of `/` may be zero |
+| [E0413](../../AGENTS/ERROR_CODES.md#E0413) | linear resource misuse | `strict` | resource is not released on every path |
+| [E0414](../../AGENTS/ERROR_CODES.md#E0414) | read before initialization | `strict` | variable is read before it is initialized |
+| [E0415](../../AGENTS/ERROR_CODES.md#E0415) | thread writes shared global | `strict` | thread worker writes a shared global directly |
+| [E0416](../../AGENTS/ERROR_CODES.md#E0416) | unchecked error result | `strict` | unchecked negative error status is used without validation |
+| [E0417](../../AGENTS/ERROR_CODES.md#E0417) | invalid reference storage or escape | `strict` | references cannot be stored in globals |
+| [E0418](../../AGENTS/ERROR_CODES.md#E0418) | network wait while lock is held | `strict` | network wait is not allowed while a lock is held |
+| [E0419](../../AGENTS/ERROR_CODES.md#E0419) | incomplete network send | `strict` | network send obligation is abandoned before completion |
+| [E0420](../../AGENTS/ERROR_CODES.md#E0420) | unjoined child task | `strict` | task is not joined on every path |
+| [E0421](../../AGENTS/ERROR_CODES.md#E0421) | unbounded allocation or buffer | `strict` | allocation size is not provably within the hard limit |
+| [E0422](../../AGENTS/ERROR_CODES.md#E0422) | missing network timeout | `strict` | network call has no timeout configured for this socket |
+| [E0423](../../AGENTS/ERROR_CODES.md#E0423) | kernel buffer still in flight | `strict` | buffer is still in flight in an asynchronous kernel operation |
+| [E0424](../../AGENTS/ERROR_CODES.md#E0424) | discarded boolean result | `strict` | boolean result is discarded without being used |
+| [E0425](../../AGENTS/ERROR_CODES.md#E0425) | unproven termination | `strict` | function is recursive or loop has no reachable `break` |
+| [E0426](../../AGENTS/ERROR_CODES.md#E0426) | stack frame over budget | `strict` | function stack frame exceeds the hard limit |
+| [E0427](../../AGENTS/ERROR_CODES.md#E0427) | abort mechanism in total function | `strict` | abort mechanism `assert` is not allowed in total functions |
+| [E0428](../../AGENTS/ERROR_CODES.md#E0428) | in-flight kernel handle or buffer reused | `strict` | buffer or kernel handle is used while an asynchronous operation is in flight |
+| [E0429](../../AGENTS/ERROR_CODES.md#E0429) | leaked linear resource | `strict` | freshly acquired resource is discarded without release |
+| [E0430](../../AGENTS/ERROR_CODES.md#E0430) | missing capability | `strict` | network, filesystem, global, or FFI operation requires a missing capability |
+| [E0431](../../AGENTS/ERROR_CODES.md#E0431) | capability constructor outside root | `strict` | capability constructor `cap_net` is only allowed in a trusted entry root |
+| [E0432](../../AGENTS/ERROR_CODES.md#E0432) | plain free of secret buffer | `strict` | secret buffer cannot be released with `mem_free` |
+| [E0433](../../AGENTS/ERROR_CODES.md#E0433) | secret data printed | `strict` | secret data cannot be printed or written to output |
+| [E0434](../../AGENTS/ERROR_CODES.md#E0434) | secret data compared or branched on | `strict` | comparison, branching, or division of secret data is not allowed |
+| [E0435](../../AGENTS/ERROR_CODES.md#E0435) | thread borrow conflict | `strict` | thread borrow of a parent local conflicts with another access |
+| [E0436](../../AGENTS/ERROR_CODES.md#E0436) | non-Send value sent to thread | `strict` | value passed to thread_spawn is not `Send` or `Sync` |
+| [E0437](../../AGENTS/ERROR_CODES.md#E0437) | catch-all in critical enum match | `strict` | critical enum match must name every variant explicitly |
+| [E0438](../../AGENTS/ERROR_CODES.md#E0438) | trait effect contract violated | `strict` | implementation of a pure or capability-limited trait uses forbidden effects |
+| [E0439](../../AGENTS/ERROR_CODES.md#E0439) | pure or total trait impl is unproven | `strict` | impl of a pure or total trait is recursive or uses an abort mechanism |
+| [E0440](../../AGENTS/ERROR_CODES.md#E0440) | invalid trait or impl | `frontend` | trait declaration or implementation is malformed, incomplete, or does not match its trait |
+| [E0441](../../AGENTS/ERROR_CODES.md#E0441) | arena pointer escapes | `strict` | pointer or reference to arena data escapes its arena lifetime |
+| [E0442](../../AGENTS/ERROR_CODES.md#E0442) | invalid arena budget | `strict` | arena capacity must be between 1 and 65536 bytes |
+| [E0443](../../AGENTS/ERROR_CODES.md#E0443) | unsatisfied trait bound | `frontend` | type does not implement the trait required by a generic bound |
+| [E0444](../../AGENTS/ERROR_CODES.md#E0444) | invalid static range | `parse` | invalid static range `{base}[{lo}..{hi}]` |
+| [E0445](../../AGENTS/ERROR_CODES.md#E0445) | value outside static range | `strict` | {subject} may fall outside the declared static range `{range}` |
+| [E0446](../../AGENTS/ERROR_CODES.md#E0446) | total arithmetic may overflow | `strict` | arithmetic in a total function may overflow |
+| [E0447](../../AGENTS/ERROR_CODES.md#E0447) | total function calls non-total function | `strict` | total function calls `{name}` which is not marked total |
+| [E0448](../../AGENTS/ERROR_CODES.md#E0448) | unproven index in total function | `strict` | cannot prove this index is within bounds in a total function |
+| [E0449](../../AGENTS/ERROR_CODES.md#E0449) | unsafe division in total function | `strict` | divisor of `/` may be zero in a total function |
+| [E0501](../../AGENTS/ERROR_CODES.md#E0501) | unresolved declaration in lowering | `hir` | `{name}` has no resolved declaration |
+| [E0502](../../AGENTS/ERROR_CODES.md#E0502) | invalid integer literal in lowering | `hir` | integer literal `{text}` cannot be parsed |
+| [E0503](../../AGENTS/ERROR_CODES.md#E0503) | unknown field in lowering | `hir` | field `{name}` was not found on the struct |
+| [E0504](../../AGENTS/ERROR_CODES.md#E0504) | unknown enum variant in lowering | `hir` | enum variant `{name}` was not found |
+| [E0510](../../AGENTS/ERROR_CODES.md#E0510) | non-exhaustive match | `strict` | non-exhaustive match: missing pattern: {pattern} |
+| [E0511](../../AGENTS/ERROR_CODES.md#E0511) | unproven decreases clause | `strict` | total function has loops or recursion without a provable `decreases` measure |
+| [E0512](../../AGENTS/ERROR_CODES.md#E0512) | contract not satisfied | `strict` | `requires` or `ensures` contract is not provably satisfied |
+| [E0513](../../AGENTS/ERROR_CODES.md#E0513) | effect promise violated | `strict` | function declared `pure`, `#[no_alloc]`, or `#[no_io]` performs a forbidden effect |
+| [E0514](../../AGENTS/ERROR_CODES.md#E0514) | ignored must-use value | `strict` | return value of a must-use function, Result/Option, or status builtin is ignored |
+| [E0515](../../AGENTS/ERROR_CODES.md#E0515) | unsafe construct forbidden | `strict` | raw pointer or `unsafe` identifier is forbidden by `#![forbid(unsafe)]` |
+| [E0601](../../AGENTS/ERROR_CODES.md#E0601) | invalid BIR place or block | `bir` | assignment target is not a place |
+| [E0602](../../AGENTS/ERROR_CODES.md#E0602) | out-of-range BIR register or block | `bir` | uses out-of-range register {index} |
+| [E0603](../../AGENTS/ERROR_CODES.md#E0603) | unsupported construct in BIR | `bir` | `{construct}` is not supported by BIR lowering yet |
+| [E0604](../../AGENTS/ERROR_CODES.md#E0604) | loop control outside loop in BIR | `bir` | `{keyword}` appears outside a loop |
+| [E0701](../../AGENTS/ERROR_CODES.md#E0701) | invalid MIR lowering | `mir` | index projection applied to a non-array value |
+| [E0702](../../AGENTS/ERROR_CODES.md#E0702) | out-of-range MIR id | `mir` | uses out-of-range virtual register {index} |
+
+## Смотрите также
+
+- [Справочник языка](README.md)
+- [Функции](functions.md)
+- [Полный каталог ошибок](../../AGENTS/ERROR_CODES.md)
+- [Архитектура и слои компилятора](../../AGENTS/ARCHITECTURE.md)

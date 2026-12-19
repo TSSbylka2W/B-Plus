@@ -1,0 +1,22 @@
+fn identity<T>(x: T) -> T {
+    return x
+}
+
+fn add(left: i64, right: i64) -> i64 {
+    return left + right
+}
+
+test "adds two numbers" {
+    let value: i64 = add(2, 3)
+    assert(value == 5)
+    print_i64(value)
+}
+
+test "generic identity" {
+    assert(identity::<i64>(42) == 42)
+    print_i64(identity::<i64>(42))
+}
+
+fn main() {
+    print_i64(add(1, 1))
+}

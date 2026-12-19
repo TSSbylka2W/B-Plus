@@ -1,0 +1,48 @@
+# Тесты
+
+## Unit-тесты компилятора
+
+```powershell
+cargo +stable-x86_64-pc-windows-gnu test --workspace
+```
+
+Включает unit-тесты всех крейтов и интеграционные уроки `tests/lessons/`
+(`crates/bpc-cli/tests/lessons.rs`): 14 исходников `.bplus`, каждый должен быть
+отклонён с ожидаемым кодом диагностики.
+
+## E2E-тесты примеров
+
+Собирают examples через `bpc run` и сравнивают stdout с эталоном и код возврата.
+
+```powershell
+cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
+```
+
+По умолчанию раннер ищет legacy-бинарь `zig/zig-out/bin/bpc`, поэтому для
+Rust-компилятора передавайте `-Bpc`. В `cases.txt` 62 кейса: на Windows-цели
+выполняются все 62; на Linux-цели 4 Windows-only кейса (`ffi`, `threads`,
+`callbacks`, `atomics`) пропускаются, остальные 58 выполняются. На Windows-хосте
+Linux-образы не запускаются, а проверяются структурно (`Test-ElfImage`: ELF64,
+little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry` внутри
+загружаемого сегмента; `bpc run --target linux -o …` при этом возвращает код 1
+и сообщение `cannot run`). Если ожидаемый код возврата кейса ненулевой
+(`bounds_fail`), раннер принимает и compile-time отказ: команда вернула
+ожидаемый код с диагностикой `error[E....]` и не создала образ (ошибка `E0411`
+ловится компилятором, а не в рантайме). 2 LLVM-кейса (`stage6_llvm_hybrid`,
+`stage9_unified_llvm`) при наличии `clang` исполняются через
+`bpc run --backend llvm`, без `clang` — проверяются через `bpc emit-llvm` по
+маркерам IR (`target triple =`, `define i32 @main`, `@bpc_rt_`,
+`nounwind willreturn`, `!range`, `noalias`, `alias.scope`).
+
+Добавить кейс:
+
+1. положить исходник в `examples/` (или `tests/e2e/sources/`);
+2. положить ожидаемый stdout в `tests/e2e/expected/<name>.txt`;
+3. добавить строку в `tests/e2e/cases.txt` в формате
+   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.
+   Необязательные 4-е и 5-е поля — файл stdin и ожидаемый код выхода
+   (по умолчанию `0`), например `bounds_fail|...||1`; 6-е поле — список целей
+   через запятую (`windows` — только Windows), 7-е — режим `llvm`. Пустые
+   поля сохраняют разделители: `name|src|exp||0||llvm`.
