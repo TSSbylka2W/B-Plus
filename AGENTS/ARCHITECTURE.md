@@ -3,148 +3,153 @@
 ## Общая схема
 
 ```
-.b+ файл
-   │
-   ▼
-[Rust: driver]  ──► выбор цели, порядок стадий, кэш, ошибки
-   │
-   ▼
-[lexer/parser]  ──► AST (ProgramNode: metal.func_defs, plan.states)
-   │
-   ▼
-[sema + Rust strictness]  ──► имена, типы, владение, исчерпываемость
-   │
-   ▼
-[верифицированный путь]  AST → HIR → THIR → BIR → MIR
-                         (middle/pipeline + verifier)
-   │
-   ▼
-[MIR]  машинно-независимое представление: vreg'и, блоки, вызовы, память
-   │
-   ▼
-[Zig: x64 backend]  isel → regalloc → frame → машинный код + fixups
-   │
-   ├── Windows: COFF (backend/object/coff/coff.zig)
-   └── Linux:   ELF64 ET_REL (backend/object/elf/elf.zig)
-   │
-   ▼
-[Zig: линкер]  (встроен в bpc, внешние тулы не нужны)
-   ├── Windows: COFF + minrt.obj  → PE32+   (linker/native.zig)
-   └── Linux:   ELF + linuxrt.obj → ELF EXEC (linker/elf_native.zig)
-   │
-   ▼
-.exe / ELF
+                     .bplus файл
+                         │
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│ crates/bpc-cli            команды, разбор аргументов,   │
+│                           диагностика, bpc fix/fmt      │
+└──────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│ bpc-source → bpc-lexer → bpc-parser                     │
+│   загрузка импортов, токены, AST, generic/trait rewrite │
+└──────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│ bpc-resolver → bpc-typecheck → bpc-strict               │
+│   имена/области/импорты, типы, borrow checker, раскладка,│
+│   const-eval, строгие правила, диапазоны, total,        │
+│   контракты, эффекты, PLAN/pipeline                     │
+└──────────────────────────────────────────────────────────┘
+                         │
+                         ▼
+┌──────────────────────────────────────────────────────────┐
+│ bpc-hir → bpc-bir → bpc-mir                             │
+│   типизированные IR, понижение, оптимизация, verify     │
+└──────────────────────────────────────────────────────────┘
+              │                          │
+              ▼                          ▼
+┌───────────────────────────┐  ┌──────────────────────────┐
+│ bpc-backend (native x64)  │  │ bpc-llvm                 │
+│ x64 emit, regalloc,       │  │ аннотированный LLVM IR,  │
+│ PE32+ (Windows), ELF64    │  │ запуск через clang       │
+│ (Linux), DLL-экспорт      │  │ (если доступен)          │
+└───────────────────────────┘  └──────────────────────────┘
+              │
+              ▼
+      .exe / ELF / .dll / HLSL (pipeline через bpc-hir + bpc-cli::hlsl)
 ```
 
-## Ключевые слои
+## Крейты workspace
 
-| Слой | Каталог | Язык | Что делает |
-|------|---------|------|------------|
-| Driver | `rust/crates/bpc-cli/` (план) | Rust | CLI, порядок стадий, кэш, коды возврата |
-| Strictness | `rust/crates/bpc-core/` (план) | Rust | типы, владение, диагностика, обёртка ошибок |
-| FFI | `rust/crates/bpc-sys/` (план) | Rust | единственный `unsafe`, C ABI к Zig |
-| Frontend | `zig/src/compiler/frontend/` | Zig | AST, парсер, sema, типы, диагностика |
-| Middle | `zig/src/compiler/middle/` | Zig | HIR, THIR, BIR, пайплайн, верификаторы |
-| Backend | `zig/src/compiler/backend/` | Zig | MIR, isel x64, regalloc, frame, object writers |
-| Linkers | `zig/src/linker/` | Zig | PE и ELF линкеры, диспетчер, lld-fallback |
-| Runtime | `zig/src/runtime/` | Zig/C | `minrt.c` (Windows), `linuxrt.zig` (Linux), PLAN |
-| Tools | `zig/src/tools/` | Zig | test runner |
+| Крейт | Что делает |
+|-------|------------|
+| `bpc-diagnostics` | `Diagnostic`, `ByteSpan`, `Severity`, `Stage`, `Edit`/`Fix`, `apply_edits`, рендер human/JSON |
+| `bpc-source` | `SourceFile`, `SourceMap`, `LineIndex` (байтовые смещения ↔ строки/колонки) |
+| `bpc-lexer` | токенизация `.bplus` |
+| `bpc-parser` | AST, парсер, загрузка `import` (`load_program`), обобщения/трейты/derive rewrite |
+| `bpc-resolver` | имена, области видимости, импорты, ссылки на объявления |
+| `bpc-typecheck` | типы и вывод, borrow checker (`E0333`/`E0334`), `match`, layout, const-eval |
+| `bpc-strict` | строгий чекер: исчерпываемость, границы, ресурсы, потоки, сеть, секреты, возможности, диапазоны, `#[total]`/`decreases`, контракты, эффекты, `#[must_use]`, PLAN и `pipeline` |
+| `bpc-hir` | HIR, понижение из AST, дескрипторы `pipeline` |
+| `bpc-bir` | BIR, понижение HIR, PLAN-машина, верификатор |
+| `bpc-mir` | MIR, понижение BIR, оптимизации (inline, LICM, BCE, strength reduction и др.), верификатор |
+| `bpc-llvm` | генерация LLVM IR (`emit-llvm`), аннотации `noalias`/`!alias.scope`, запуск через `clang` |
+| `bpc-backend` | нативный x64-бэкенд: кодоген, регистры, PE32+ и ELF64 writer, рантаймы, DLL |
+| `bpc-vm` | байткод-виртуальная машина и встроенные функции для тестов/инструментов |
+| `bpc-proto` | общие протокольные типы |
+| `bpc-sys` | системная граница |
+| `bpc-cli` | бинарник `bpc`, все команды, форматтер, фиксер, `explain`, `hlsl`, `graph` |
 
-## Разделение языков
+## Путь компиляции
 
-| Язык | Обязанность | Строгость |
-|------|-------------|-----------|
-| B+ | язык пользователя | как Rust |
-| Zig | скорость: кодоген, линкеры, рантаймы | прагматичная |
-| Rust | строгость: драйвер, проверки, ошибки | максимальная |
+`.bplus` проходит через **проверяемый конвейер**:
 
-Zig-ядро не обязано быть максимально строгим: его контракт — корректные
-байты на выходе. Rust-слой не занимается кодированием инструкций: его
-контракт — не пропустить некорректную программу дальше.
+1. `bpc-parser::load_program` — парсинг и рекурсивная загрузка импортов;
+2. `bpc-resolver` — разрешение имён и областей;
+3. `bpc-typecheck` — типы, borrow checker, раскладка, константы;
+4. `bpc-strict::check_strict_with_analysis` — строгие правила и доказанные
+   индексы (`bpc strict` вызывает `check_strict` и на этом останавливается);
+5. `bpc-hir` — понижение в HIR (`lower_program_with_proven_indices`);
+6. `bpc-bir` — понижение в BIR (верификатор `verify_program` существует и
+   тестируется отдельно, но CLI-конвейер его не вызывает);
+7. `bpc-mir` — понижение в MIR, оптимизация, верификация (`verify_program`);
+8. native: `bpc-backend` → байты PE/ELF → запись/запуск; LLVM:
+   `bpc-llvm` → `.ll` или вызов `clang`.
 
-Подробности: [RUST_LAYER.md](RUST_LAYER.md), [STRICTNESS.md](STRICTNESS.md).
+`bpc strict` останавливается после шага 4, `bpc check` — после шага 7 без
+кодогенерации, `bpc hir`/`bir`/`ir` печатают соответствующее IR.
 
+`pipeline` не исполняется на CPU: он понижается в типизированные HIR-дескрипторы
+ресурсов и проходов, по которым `bpc-cli::hlsl` генерирует HLSL.
 
 ## Диагностика — это API, а не текст
 
-Ядро не печатает ошибки. Любая стадия возвращает
-`Result<T, Vec<Diagnostic>>`, а рендер — отдельный слой:
+Компилятор не печатает ошибки внутри проверок. Стадии возвращают
+`Result<T, Vec<Diagnostic>>`; `Diagnostic` содержит `id`, `severity`, `stage`,
+`message`, `file`, байтовый `span`, опциональные `expected`, `found`, `help`,
+`fixes`, `related`, `docs`, `trace_id`. Рендер в human/JSON — отдельный слой
+(`bpc-diagnostics::render`, `json`), а `bpc-cli` управляет форматом вывода,
+журналом `BPC_DIAG_LOG` и командами `bpc explain` / `bpc fix`.
 
-```
-Zig-проверка → status + code + byte span + params
-        ↓
-bpc-sys → #[repr(C)] структуры
-        ↓
-bpc-core::Diagnostic → JSON (bpc.diagnostic/1)
-        ↓
-bpc-cli → human | agent (JSON Lines) | json
-```
-
-Это нужно, чтобы ИИ-агент получал точные данные: код, место, ожидание,
-фактическое значение, подсказку и машинно-применимую правку. Каскадные
-ошибки, абсолютные пути и цветной текст в машинном режиме запрещены.
+CLI печатает диагностику так:
+`{file}:{start}:{end}: {severity}[{id}]: {message}`, затем только
+`  help: ...` и `  fix [{safety}]: {title}`. `expected`, `found`, `related`
+в CLI не печатаются; библиотечный `bpc-diagnostics::render_human` использует
+формат `{file}:{start}-{end}: {severity}: {id}: {message}` и печатает все поля.
 
 Подробности: [AI_ERRORS.md](AI_ERRORS.md), [ERROR_CODES.md](ERROR_CODES.md),
 [schemas/](schemas/).
 
 ## Точки входа `bpc`
 
-`zig/src/main.zig`:
+`crates/bpc-cli/src/commands.rs`:
 
-- `bpc run <file.b+>` — собрать и запустить (host-платформа по умолчанию).
-- `bpc run <file.b+> --target linux|windows` — кросс-сборка.
-- `bpc dll <file.b+>` — PE DLL с экспортами.
-- `bpc bpl` / `bpc mir` / `bpc check` — дампы IR и проверка без кодогена.
-- `bpc doctor` — самодиагностика компилятора.
+- `bpc run <file.bplus> [--target windows|linux] [-o out] [--backend native|llvm] [--release]`
+  — собрать и запустить (host-цель по умолчанию; LLVM только для host-цели);
+- `bpc emit-llvm <file.bplus> [-o out.ll]` — LLVM IR;
+- `bpc check <file>` / `bpc strict <file>` — проверка без кодогенерации;
+- `bpc test <file>` — встроенные `test`-блоки;
+- `bpc hir|bir|bpl|ir|cfg|dom|loops <file>` — дампы IR и графов MIR;
+- `bpc fmt <file> [-w]` / `bpc fix <file> [-w]`;
+- `bpc explain <code> [--format=human|json|agent]`;
+- `bpc dll <file> [-o out.dll] [-exports a,b]`;
+- `bpc hlsl <file> [-o out.hlsl]`;
+- `bpc doctor`, `bpc --version`, `bpc --help`.
 
-## Путь компиляции
+## Рантаймы и платформы
 
-`.b+` компилируется только через **verified pipeline**
-(`ver_pipeline.runFullVerifiedPipeline`): AST → HIR → THIR → BIR → MIR с
-верификацией на каждом шаге. Текстовый `bir_bplus_frontend` удалён — сбой
-любой стадии это ошибка компиляции, а не повод переключиться на legacy-путь.
+| Платформа | Формат | Рантайм |
+|-----------|--------|---------|
+| Windows | PE32+ (`.exe`/`.dll`) | встроенный в `bpc-backend` Win64-рантайм; импорт `kernel32.dll` (18 функций) и `ws2_32.dll` (19 функций) |
+| Linux | ELF64 статический `ET_EXEC` | встроенный в `bpc-backend` рантайм на raw syscall'ах, без libc и `PT_INTERP` |
 
-## Рантаймы
+Бэкенд использует Win64-соглашение вызовов (`rcx`, `rdx`, `r8`, `r9` + shadow
+space) на Windows и SysV (`rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9`) на Linux.
+Форматы PE и ELF пишутся Rust-кодом `bpc-backend` (`pe.rs`, `elf.rs`,
+`codegen_pe.rs`, `codegen_dll.rs`).
 
-| Платформа | Файл | Формат | ABI |
-|-----------|------|--------|-----|
-| Windows | `runtime/minrt.c` → `minrt.obj` | COFF | Win64, импорт kernel32 через IAT |
-| Linux | `runtime/linuxrt.zig` → `linuxrt.obj` | ELF64 | Win64-вызовы + raw syscalls |
+## Что осталось в `zig/`
 
-Оба объекта **встроены в бинарник компилятора** (`@embedFile`), поэтому `bpc`
-не ищет их на диске.
-
-## Линкеры
-
-### Windows: `linker/native.zig`
-
-- Парсит COFF: секции, символы (с aux-записями), релокации.
-- Склеивает `.text/.rdata/.data`, создаёт IAT/ILT для `kernel32.dll`.
-- Undefined-символы превращает в импорт; для прямых вызовов делает thunk
-  `jmp [rip+slot]`.
-- Пишет PE32+ с фиксированной базой (ASLR off).
-
-### Linux: `linker/elf_native.zig`
-
-- Парсит ET_REL, секции `.text/.rodata/.data/.bss`, `.symtab/.rela.*`.
-- Поддерживает релокации: `R_X86_64_64`, `PC32`, `PLT32`, `32`, `32S`, `PC64`,
-  `GOTPCREL*` (через собственную GOT).
-- Строит два PT_LOAD: R+X (text+rodata) и R+W (data+got+bss).
-- Точка входа — `bplus_start` из Linux-рантайма.
-- Никакого динамического линкера и libc: статический ET_EXEC.
-
-## Поток данных вызова (важно)
-
-- x64-backend везде использует **Win64-соглашение**: аргументы в `rcx/rdx/r8/r9`,
-  shadow space 32 байта.
-- Поэтому Linux-рантайм объявляет функции как `callconv(.Win64)`.
-- Внутри Linux-рантайма syscall'ы делаются inline-asm'ом, без libc.
+Дерево `zig/` — старая Zig 0.14.1-реализация компилятора (frontend, THIR,
+x64, линкеры, рантаймы) и её тесты. Она сохранена как историческая и **не
+участвует** в сборке текущего `bpc`. Скрипты `build.ps1`, `bpc.bat`,
+`.gitlab-ci.yml` и часть `tools/*` также относятся к legacy. Решение об их
+удалении/архивации откладывается отдельно.
 
 ## Инварианты, которые нельзя ломать
 
-1. Типы возврата функций известны **до** понижения тел (иначе рекурсия и
-   forward-вызовы получают `void` и ломают MIR — уже исправлено).
-2. Каждый call-site имеет fixup; линкер обязан учитывать addend релокации.
-3. Таблица символов COFF не компактится: индексы в релокациях включают aux.
-4. ILT/IAT заканчиваются нулевыми терминаторами.
-5. MIR-верификатор запускается перед кодогеном; падение = баг фронтенда/ lowering.
+1. Типы возврата функций известны до понижения тел (рекурсия и forward-вызовы).
+2. MIR-верификатор запускается в CLI до кодогенерации; падение = баг
+   frontend/lowering. BIR-верификатор существует и тестируется отдельно,
+   но CLI-конвейер его не вызывает.
+3. MIR SSA и регистры согласованы до native-кодогена.
+4. Диагностика детерминирована, спаны байтовые, без абсолютных путей и
+   каскадных ошибок.
+5. Покрытие каталога `bpc explain` совпадает с реально выдаваемыми кодами
+   (98 активных кодов; проверяется тестом).
+6. `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
+   `cargo test --workspace` и E2E обеих платформ остаются зелёными.

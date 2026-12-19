@@ -1,363 +1,176 @@
 # Внутреннее устройство компилятора
 
-Документ для тех, кто будет менять код. Здесь — что происходит с `.b+` от
-первого байта до исполняемого файла, какие файлы за это отвечают и какие
-инварианты нельзя ломать.
+Документ для тех, кто меняет код: путь `.bplus` от текста до PE/ELF/LLVM IR,
+ответственные файлы и инварианты.
 
-## 1. Карта пайплайна
+## 1. Раскладка крейтов
 
+```text
+bpc-source ──┐
+bpc-lexer ───┼─ bpc-diagnostics (общие Diagnostic, ByteSpan, Fix, рендер)
+bpc-parser ──┘        │
+   ├─ bpc-resolver    │
+   ├─ bpc-typecheck   │
+   ├─ bpc-strict      │
+   ├─ bpc-hir         │
+   ├─ bpc-bir         │
+   ├─ bpc-mir         │
+   ├─ bpc-backend     │  (нативный x64: PE/ELF/DLL + рантаймы)
+   └─ bpc-llvm        │  (LLVM IR + clang)
+bpc-cli ──────────────┘  (бинарник bpc, команды, форматтер, фиксер, HLSL)
+bpc-sys, bpc-proto, bpc-vm — отдельные библиотеки/утилиты
 ```
-исходник .b+
-    │
-    ▼
-┌──────────────────────────────┐
-│ frontend/syntax              │  лексер, токены, green/red tree
-│ frontend/parser              │  AST (ProgramNode)
-│ frontend/sema                │  имена, области, встроенные функции
-└──────────────────────────────┘
-    │
-    ├──────────────────────────────┐
-    ▼                              ▼
-┌──────────────────────────────────────────────────────────────┐
-│ middle/pipeline                                              │
-│ AST → HIR → THIR → BIR → MIR                                 │
-│ + верификаторы на каждом шаге                                │
-└──────────────────────────────────────────────────────────────┘
-                   │
-              BIR (SSA-ish IR)
-                   │  middle/bir/lowering/cpu.zig
-                   ▼
-              MIR (машинно-независимый)
-                   │  backend/mir/passes/verify.zig
-                   │  backend/mir/passes/manager.zig
-                   ▼
-              x64 backend
-              targets/x64/isel → regalloc → frame → encoder
-                   │
-                   ├── COFF → linker/native.zig → PE32+ (.exe)
-                   └── ELF  → linker/elf_native.zig → ET_EXEC
-```
+
+Крейты не образуют циклов; `bpc-cli` связывает их. Внешних крейтов нет.
 
 ## 2. Frontend
 
-### 2.1 Лексер и токены
-
-`frontend/syntax/`
-
-- `lexer/scanner.zig` — превращает текст в токены.
-- `token/token_kind.zig` — виды токенов.
-- `token/keyword.zig` — ключевые слова.
-- `token/operator.zig` — операторы.
-- `token/token_stream.zig` — поток токенов для парсера.
-- `syntax/green/*` — «зелёное» дерево (неизменяемые узлы).
-- `syntax/red/*` — «красное» дерево (навигация с позициями).
-
-Ключевые слова B+ (v1): `fn`, `let`, `mut`, `if`, `else`, `while`, `for`,
-`return`, `break`, `continue`, `struct`, `enum`, `match`, `state`, `on`,
-`transition`, `enter`, `exit`, `guard`, `import`, `as`, `true`, `false`,
-`nil`, `and`, `or`, `not`, `in`, `unsafe`, `extern`, `pub`, `self`, `Self`.
-
-Больше 40 ключевых слов не добавлять. Если конструкцию можно выразить
-существующими — она не становится ключевым словом.
-
-### 2.2 AST
-
-`frontend/ast.zig` — главные типы:
-
-- `ProgramNode` — корень: функции, состояния, импорты.
-- `FunctionNode`, `StateDefNode`, `TransitionNode`, `VariableNode`.
-- `MemoryMode` — `smart | precise | none`.
-- `InlineHint` — `default | always_inline | no_inline`.
-- `OwnershipHint` — `default | owned | borrowed`.
-
-`frontend/parser/parser.zig` — рекурсивный спуск, восстановление после ошибок.
-
-### 2.3 Sema
-
-`frontend/sema/sema.zig`:
-
-- строит области видимости;
-- проверяет имена;
-- регистрирует встроенные функции (`print`, `print_i64`, `print_f64`,
-  `print_str`, `read_i64`, `bplus_exit`, `bplus_malloc`, `bplus_free`,
-  `bpc_read_line`, `bpc_str_equal`, `bpc_bounds_check`);
-- проверяет типы аргументов и возврата;
-- результат — `SemaResult`.
-
-`print(x)` выбирает конкретную функцию по типу аргумента: строка → `print_str`,
-`f64` → `print_f64`, указатель → `print_str`, иначе → `print_i64`.
-
-## 3. BIR — среднее представление
-
-`middle/bir/`
-
-### 3.1 Структуры
-
-- `bir.zig` — модуль, функция, блок, инструкция, значение.
-- `core/module.zig`, `core/function.zig`, `core/block.zig`,
-  `core/instruction.zig`, `core/value.zig`, `core/types.zig`.
-- `bir_types.zig` — таблица типов.
-- `bir_cfg.zig` — CFG.
-
-BIR-функция состоит из блоков, блок — из инструкций. Значения (`ValueId`)
-имеют тип. Инструкции: арифметика, сравнения, вызовы, загрузка/запись,
-ветвления, возврат, конвертации.
-
-### 3.2 Верифицированный frontend
-
-`middle/pipeline`
-
-- `runVerifiedPipeline` — AST → HIR → THIR → BIR с верификацией на каждом шаге.
-- `runFullVerifiedPipeline` — плюс BIR → MIR и machine IR.
-- Отдельного текстового frontend'а нет: `.b+` всегда идёт через этот путь.
-
-### 3.3 BIR → MIR
-
-`middle/bir/lowering/cpu.zig`
-
-- `lowerModuleToMir(allocator, mod)` — все функции.
-- `lowerToMir(allocator, types, bir_func)` — одна функция.
-- `lowerStateMachine(...)` — PLAN-машина состояний.
-
-Результат — `[]mir.MFunction`.
-
-## 4. MIR — машинно-независимый слой
-
-`backend/mir/`
-
-- `core/function.zig` — `MFunction`: блоки, vreg'и, инструкции.
-- `core/opcode.zig` — опкоды.
-- `core/operand.zig` — операнды (vreg, immediate, memory).
-- `core/value.zig` — значения.
-- `mir.zig` — публичный интерфейс.
-
-### 4.1 Пассы
-
-`backend/mir/passes/`
-
-- `verify.zig` — верификатор MIR. Запускается до кодогена. Проверяет:
-  - что каждый используемый vreg определён;
-  - корректность вызовов (число аргументов);
-  - корректность возвратов;
-  - CFG-инварианты.
-- `cleanup/copy_prop.zig` — распространение копий.
-- `cleanup/dce.zig` — удаление мёртвого кода.
-- `cleanup/peephole.zig` — локальные упрощения.
-- `memory/addr_fold.zig` — свёртка адресов.
-- `ssa/ssa_destroy.zig` — выход из SSA.
-- `manager.zig` — порядок пассов.
-
-Ошибка верификатора — это баг фронтенда или lowering'а, а не «шум».
-
-## 5. x64 backend
-
-`backend/targets/x64/`
-
-### 5.1 Выбор инструкций
-
-- `isel.zig` — диспетчер.
-- `isel/integer.zig`, `isel/float.zig`, `isel/memory.zig`,
-  `isel/control.zig`, `isel/conversions.zig`, `isel/calls`.
-- `isel/plan.zig` — план на функцию.
-- `isel/spill.zig` — вставка spill/reload.
-
-### 5.2 Регистры и кадр
-
-- `regalloc/allocator.zig`, `classes.zig`, `liveness.zig`, `spill.zig`.
-- `frame/frame.zig` — пролог/эпилог, выравнивание стека.
-- `abi.zig` — Win64 ABI: `rcx/rdu/xmm`-регистры, shadow space 32 байта.
-
-### 5.3 Кодирование
-
-- `encoder.zig`, `encoder/x64enc.zig` — байты инструкций.
-- `codebuffer.zig` — буфер кода.
-- `branches.zig` — ветвления и fixup'ы.
-- `layout.zig` — раскладка.
-- `lowering/lower.zig` — `emitCode`, `emitModule`, `emitSingleFunction`.
-  Возвращает `EmitResult`:
-  - `code` — машинный код;
-  - `name_to_offset` — карта имён;
-  - `call_fixups` — позиции rel32 для вызовов;
-  - `func_starts` — начала функций.
-
-## 6. Эмиттеры объектов
-
-### 6.1 COFF (Windows)
-
-`backend/object/coff/coff.zig`, `emitCoff(mfuncs)`:
-
-1. `mir_x64.emitCode` → код + fixups.
-2. Секция `.text` со всеми функциями.
-3. Таблица символов: функции + undefined-импорты.
-4. Релокации `REL32` для каждого call-site.
-5. Заголовки COFF, строковая таблица.
-
-Грабли: символы с aux-записями нельзя компактить — индексы в релокациях
-включают aux.
-
-### 6.2 ELF (Linux)
-
-`backend/object/elf/elf.zig`, `emitElf(mfuncs)`:
-
-1. `.text` — код.
-2. `.rela.text` — `R_X86_64_PC32`, addend `-4`.
-3. `.symtab`, `.strtab`, `.shstrtab`.
-4. `ET_REL`, `EM_X86_64`.
-
-Грабли: индекс символа в релокации **начинается с 1** (0 — null-символ).
-Раньше из-за этого вызовы указывали на пустой символ; теперь `sym = idx + 1`.
-
-## 7. Линкеры
-
-### 7.1 PE — `linker/native.zig`
-
-Вход: список COFF-объектов (пользовательский + `minrt.obj`).
-
-1. Парсинг заголовков и секций.
-2. Склейка `.text`, `.rdata`, `.data`, `.bss`.
-3. Резолвинг символов: defined / undefined.
-4. Undefined → импорт из `kernel32.dll`.
-5. Построение `ILT` и `IAT` (обязательны нулевые терминаторы).
-6. Thunk `jmp [rip+slot]` для прямых вызовов импортов.
-7. Применение релокаций:
-   - `ADDR64` (0x0001)
-   - `ADDR32` (0x0002)
-   - `ADDR32NB` (0x0003)
-   - `REL32` (0x0004) и `REL32_1..5`
-   - `SECTION` (0x000A)
-   - `SECREL` (0x000B)
-8. Запись PE32+:
-   - `DOS`-заголовок;
-   - `PE\0\0`;
-   - `COFF`-заголовок;
-   - `Optional Header` (PE32+);
-   - таблицы секций;
-   - каталог импорта;
-   - каталог релокаций (пустой, ASLR off).
-
-База: `0x140000000`. Subsystem: `3` (console) или `2` (windows).
-
-### 7.2 ELF — `linker/elf_native.zig`
-
-Вход: список `ET_REL`-объектов (пользовательский + `linuxrt.obj`).
-
-1. Парсинг `e_shoff`, секций, `.symtab`/`.strtab`.
-2. Классификация секций: `text | rodata | data | bss | skip`.
-3. Раскладка по двум сегментам.
-4. Сбор GOT-ссылок (`GOTPCREL*`).
-5. Резолвинг глобальных/слабых символов.
-6. Применение релокаций.
-7. Запись `ET_EXEC` + двух `PT_LOAD`.
-
-Важно: у `.symtab` поле `sh_info` — это **не индекс секции**, а индекс
-первого глобального символа. Использовать `sh_link` для `.strtab`.
-Это была реальная ошибка, из-за которой `linuxrt.obj` не читался.
-
-## 8. Рантаймы
-
-### 8.1 Windows — `runtime/minrt.c`
-
-- Компилируется один раз в `minrt.obj`, вшивается в `bpc`.
-- `__declspec(dllexport)` для всех функций.
-- Импортирует только `kernel32.dll`.
-- `bplus_start` вызывает `main`, затем `ExitProcess`.
-- Пауза «Press any key» отключается переменной `BPC_RUN`.
-
-### 8.2 Linux — `runtime/linuxrt.zig`
-
-- `no_std`, без libc.
-- Все экспорты — `callconv(.Win64)`, потому что backend использует Win64 ABI.
-- Syscall'ы: `read` (0), `write` (1), `mmap` (9), `exit` (60).
-- Свой `itoa` и формат `f64` без libc.
-- `bplus_start` вызывает `main` и делает `exit`.
-
-Пересборка: `zig build runtime-linux`.
-
-## 9. PLAN (второй поддомен)
-
-`compiler/plan/` и `runtime/plan/`
-
-- `plan/ir/plan.zig` — IR состояний.
-- `plan/lowering/from_ast.zig` — AST → PLAN IR.
-- `plan/lowering/plan_to_bir.zig` — PLAN IR → BIR.
-- `plan/codegen/plan_codegen.zig` — генерация диспетчера.
-- `plan/analysis/verifier.zig` — проверки (детерминизм, жизненный цикл,
-  достижимость, dispatch).
-- `runtime/plan/*` — среда исполнения: контекст, машина, CLI-адаптер, C-ABI.
-
-P3 реализует полноценный event loop в `plan_to_bir.zig`:
-
-- слоты переменных состояний: `main` аллоцирует `*T` и передаёт их в
-  entry/exit/guard/transition-хуки, поэтому значения живут между переходами;
-- статическая цепочка `fire`: `fire_events` резолвится во время компиляции,
-  на каждое событие выбирается обработчик текущего состояния; несколько `on`
-  с guard для одного события образуют цепочку проверок в порядке объявления;
-- `fire stdin`: `main` читает строки через `bpc_read_line`, сравнивает их с
-  известными событиями через `bpc_str_equal`; EOF завершает цикл;
-- guard-функции `bool`, `-> Self` без повторного `exit`/`entry`, тела переходов;
-- `always`: после `entry` состояния (и после каждого перехода в него)
-  генерируется цепочка проверок guard'ов и переходов; цепочка разворачивается
-  на этапе компиляции, цикл замыкается обратным ребром на уже созданный
-  `always_check_*`, поэтому guard перепроверяется на каждой итерации;
-- пользовательский `entry main` переименовывается в `__plan_user_main` и
-  вызывается из сгенерированного `main` до инициализации машины.
-
-`__plan_event_dispatch` больше не заглушка: legacy MIR-путь
-(`cpu.zig::lowerStateMachine` + `isel/plan.zig::selectEventDispatch`) читает
-числовой id события через `read_i64`. Name-based диспетчер строится только в
-verified pipeline.
-
-## 10. Верифицированный пайплайн
-
-`compiler/middle/pipeline/pipeline.zig`
-
-- `runVerifiedPipeline` — AST → HIR → THIR → BIR → MIR с верификацией.
-- `runFullVerifiedPipeline` — плюс machine IR.
-- `CheckReporter` — отчёт по стадиям.
-
-`compiler/verifier/verified_*.zig` — обёртки, гарантирующие, что дальше
-передаётся проверенная структура. Это единственный путь компиляции `.b+`.
-
-## 11. Пример: что происходит с `hello.b+`
-
-```b+
-fn main() {
-    print("Hello, B+")
-}
-```
-
-1. Лексер: `fn`, `main`, `(`, `)`, `{`, `print`, строка, `}`.
-2. Парсер: `ProgramNode` с одной функцией `main`.
-3. Sema: `print` — встроенная, аргумент — строка → `print_str`.
-4. BIR: функция `main`, блок `entry`, инструкция `call print_str("...")`.
-5. MIR: `call` с указателем на строку в `.rdata`.
-6. x64: пролог, загрузка адреса строки, `call` + fixup, эпилог.
-7. COFF/ELF: код + релокация на `print_str`.
-8. Линкер: `print_str` резолвится в рантайме, строка — в `.rdata`.
-9. Результат: `Hello, B+`.
-
-## 12. Инварианты
-
-1. Типы возврата функций известны до понижения тел.
-2. Каждый call-site имеет fixup; линкер учитывает addend.
-3. COFF-символы с aux не компактятся.
-4. `ILT`/`IAT` заканчиваются нулями.
-5. ELF-релокация ссылается на символ по индексу `idx + 1`.
-6. `.symtab.sh_link` — строковая таблица, `sh_info` — не секция.
-7. Linux-рантайм — только Win64 ABI и raw syscall'ы.
-8. MIR-верификатор всегда запускается перед кодогеном.
-9. Никаких комментариев в коде.
-10. Один исходник — обе платформы.
-
-## 13. Где что искать
-
-| Задача | Файлы |
-|--------|-------|
-| Новый синтаксис | `frontend/syntax/*`, `frontend/parser/*`, `frontend/ast.zig` |
-| Новая встроенная функция | `frontend/sema/sema.zig`, `runtime/minrt.c`, `runtime/linuxrt.zig` |
-| Ошибка lowering'а | `middle/pipeline/*`, `middle/bir/lowering/cpu.zig` |
-| Ошибка кодогена | `backend/targets/x64/isel/*`, `encoder/*` |
-| Ошибка COFF | `backend/object/coff/coff.zig`, `linker/native.zig` |
-| Ошибка ELF | `backend/object/elf/elf.zig`, `linker/elf_native.zig` |
-| Ошибка рантайма | `runtime/minrt.c`, `runtime/linuxrt.zig` |
-| PLAN | `compiler/plan/*`, `runtime/plan/*` |
+### Исходники и импорт
+
+`bpc-parser::load_program(source, file)` (`module_loader.rs`) рекурсивно
+загружает `import`, дедуплицирует файлы по каноническому пути и защищается от
+циклов. Спаны импортированных файлов сдвигаются в непересекающиеся диапазоны
+(`span_shift.rs`), чтобы диагностика различала файлы и позиции. Ошибки
+накапливаются и возвращаются как `Vec<Diagnostic>`.
+
+После парсинга (`parser_entry::parse_program`) идут преобразования AST:
+раскрытие замыканий (`closures/`), мономорфизация обобщений и const generics
+(`mono*.rs`), генерация `#[derive(...)]` (`derive/`), свёртка `comptime`
+(`comptime*.rs`), проверка/десугаринг трейтов (`traits/`), `?`-десугаринг
+(`try_*.rs`), `defer` (`defer.rs`) и вставка RAII-очистки (`raii*.rs`).
+`load_program_with_tests` дополнительно возвращает `test`-блоки; `load_program`
+их отбрасывает.
+
+`bpc-lexer` — токенизация (ключевые слова, литералы, операторы, комментарии,
+кириллические ключевые слова). `bpc-source` — `SourceFile`, `SourceMap`,
+`LineIndex` для отображения байтовых смещений в строки/колонки.
+
+### Семантика, типы и строгость
+
+- `bpc-resolver::resolve_program(&program, file)` — области видимости, имена,
+  импорты, ссылки на объявления (`Resolution`, `Def`, `DefId`, `ScopeId`).
+- `bpc-typecheck::check_program(&program, &resolution, file)` — типы и вывод,
+  вызовы, `match`, borrow checker (`E0333`/`E0334`), раскладка структур,
+  `#[repr(C)]`/`#[packed]`/`#[align]`/big-endian/GPU-раскладка, константная
+  арифметика (`const_eval.rs`), проверка `try` и т. п. Результат —
+  `CheckedProgram`.
+- `bpc-strict::check_strict_with_analysis(&program, &resolution, &checked, file)`
+  — все правила `E04xx`/`E05xx` (см. [STRICTNESS.md](STRICTNESS.md)) и
+  `StrictAnalysis` с множеством доказанных индексов. `check_strict` — вариант
+  без анализа для команды `bpc strict`.
+
+Все проверки возвращают ошибку, конвертируемую в `Vec<Diagnostic>`; печати
+внутри них нет. Диагностики сортируются по
+`(file.unwrap_or(""), span.start.unwrap_or(0), id)`.
+
+## 3. IR и оптимизация
+
+1. **HIR** (`bpc-hir`): `lower_program_with_proven_indices(parsed, resolution,
+   checked, file, analysis.proven_indices())` даёт `HirProgram` — типизированные
+   функции, локали, структуры, enum'ы, состояния, переходы, `fire`, а также
+   `HirPipeline` с ресурсами и проходами для HLSL. `lower_program` — вариант
+   без доказанных индексов.
+2. **BIR** (`bpc-bir`): `lower_program(&hir, file)` — базовые блоки, регистры,
+   инструкции, терминаторы, PLAN-машина. `verify_program` проверяет
+   корректность IR (вызывается тестами; CLI-конвейер его не запускает).
+3. **MIR** (`bpc-mir`): `lower_program(&hir, &bir, file)` — MIR-функции,
+   виртуальные регистры, слоты, глобалы, терминаторы. Затем
+   `optimize_program(&mut mir)` (свёртка констант, алгебраические упрощения,
+   удаление мёртвого кода, inline не-захватывающих замыканий, LICM, BCE по
+   доказанным индексам/диапазонам, strength reduction, copy/range-анализ и
+   др.) и `verify_program(&mir, file)`.
+
+`bpc ir` печатает MIR, `bpc hir` — HIR, `bpc bir`/`bpc bpl` — BIR; `bpc cfg`,
+`dom`, `loops` строят графы по MIR (`bpc-cli/src/graph.rs`).
+
+## 4. Нативный бэкенд (`bpc-backend`)
+
+Вход — `MirProgram`. Кодоген (`codegen.rs`, `codegen_pe.rs`,
+`codegen_dll.rs`, `emit*.rs`, `regalloc*.rs`, `x64/`) пишет байты x64
+самостоятельно; внешний ассемблер не используется. `layout.rs` распределяет
+строки/данные, `magic.rs` — деление на константы, `runtime.rs`/`*_runtime.rs`
+— встроенные функции (печать, память, строки, файлы, сеть, stdin, атомики,
+потоки, assert).
+
+### ABI
+
+| Цель | Соглашение | Параметры |
+|------|------------|-----------|
+| Windows (PE/DLL) | Win64 | `rcx`, `rdx`, `r8`, `r9` + shadow space |
+| Linux (ELF) | SysV | `rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9` |
+
+### PE32+
+
+- Один раздел `.text` (RVA `0x1000`), выравнивание файла `0x200`, секций
+  `0x1000`, headers `0x200`; база образа `0x140000000`; PE32+ x64, подсистема
+  консольная (3); без reloc/ASLR (`DYNAMIC_BASE` выключен).
+- Таблица импорта — `kernel32.dll` (18 функций) и `ws2_32.dll` (19 функций),
+  через IAT; размер descriptor `60`, IAT `296`.
+- Точка входа exe: выравнивание стека, установка кодовой страницы консоли
+  `65001`, `WSAStartup(0x0202)`, вызов `__bpc_main` или `main`, затем
+  `ExitProcess(0)`.
+- DLL (`pe::dll_image`, `codegen_dll.rs`): characteristics `0x2022` (exe —
+  `0x0022`), stub `DllMain` возвращает 1, таблица экспорта содержит имена из
+  `export fn` и `-exports`, имя модуля — имя выходного файла.
+- Для Windows-хоста `bpc run` запускает временный `.exe` напрямую.
+
+### ELF64
+
+- Статический `ET_EXEC`, x86_64, один загружаемый сегмент `RWE` (`PF_R|PF_W|
+  PF_X`) по базе `0x400000`, file offset `0x100`, page `0x1000`, заголовок
+  `PT_LOAD`; без `PT_INTERP`, libc и динамического линкера.
+- Точка входа = `base + 0x100 + entry_offset`; стартовый код вызывает
+  `__bpc_main` или `main`, затем делает raw syscall `exit(60)` с кодом 0.
+- На Linux-хосте `bpc run` выставляет временному файлу права `0o755` и
+  запускает его.
+
+### Сборка образов CLI
+
+`bpc-cli/src/native.rs`: `image(&mir, target)` выбирает `compile_pe` или
+`compile_elf`, `write_image` пишет файл, `run_image` запускает временный образ и
+возвращает код процесса (не более 255, иначе 1). Если цель не совпадает с
+хостом, `run` не запускает образ: при `-o` файл записывается, затем
+возвращается ошибка `cannot run <Target> image on this host` (код 1); без `-o`
+файл не пишется.
+
+## 5. LLVM-путь (`bpc-llvm`)
+
+`bpc_llvm::emit(&mir)` генерирует аннотированный LLVM IR для host-триплета
+(`x86_64-pc-windows-gnu` или `x86_64-unknown-linux-gnu`): `noalias`/alias
+scopes для памяти, `!range`/`nsw`/`nuw`/`willreturn`/`nounwind`, runtime
+`@bpc_rt_*`, проверки границ (кроме доказанных). `emit_with_triple` позволяет
+задать триплет явно.
+
+`driver::compile_ir` проверяет наличие `clang` в `PATH`, пишет временный `.ll`
+и вызывает `clang -O3 -march=native -x ir ... -o <output>`. Если `clang` нет,
+возвращается ошибка `LLVM backend requires \`clang\`, but it was not found on
+PATH`. `bpc-cli/src/hybrid.rs` отвечает за `emit-llvm` и `run --backend llvm`;
+не-host `--target` с LLVM отклоняется ошибкой
+`LLVM backend supports only the host target, not <Target>`. `bpc run --release`
+выбирает LLVM только при явном отсутствии `--backend` и наличии `clang`.
+
+## 6. Сервисные модули CLI
+
+| Файл | Задача |
+|------|--------|
+| `args.rs`, `args_extra.rs` | разбор команд и флагов |
+| `commands.rs` | диспетчер команд `bpc` |
+| `pipeline.rs` | проверенный конвейер до MIR |
+| `render.rs`, `diag_log.rs` | вывод диагностик и `BPC_DIAG_LOG` |
+| `fixer.rs` | безопасные правки frontend-диагностик, до 8 раундов |
+| `formatter.rs` | форматирование по токенам/парсеру, `-w` |
+| `tester.rs` | синтетический `main` для `test`-блоков, запуск на host |
+| `hlsl.rs`, `hlsl_gpu.rs` | генерация HLSL из `HirPipeline` |
+| `explain*.rs` | каталог кодов и тексты `bpc explain` |
+| `doctor.rs` | самопроверка: сборка PE и ELF из встроенного примера |
+
+## 7. Инварианты
+
+1. Все проходы до бэкенда работают с байтовыми спанами и не печатают ошибки.
+2. Диагностика валидируема: `span` у не-`internal`, `help`/`fix` у `error`,
+   `trace_id` без `fixes` у `internal`.
+3. MIR проходит верификацию до native/LLVM кодогенерации.
+4. Каталог `bpc explain` и `ACTIVE_CODES` в `explain_tests.rs` совпадают
+   (98 кодов); `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
+5. Нативный путь не вызывает внешних инструментов; исключение — явный
+   LLVM-режим с `clang`.

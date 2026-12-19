@@ -56,12 +56,20 @@ fn mangle_type(ty: &TypeExpr) -> String {
             Some((base, args)) => mangle_named(&base, &args),
             None => sanitize(name),
         },
+        TypeExpr::Range { base, lo, hi } => {
+            let range = sanitize(&format!("{}_{}", lo.render(), hi.render()));
+            format!("range_{}_{}", sanitize(base), range)
+        }
         TypeExpr::Pointer(inner) => format!("ptr_{}", mangle_type(inner)),
         TypeExpr::Reference(inner) => format!("ref_{}", mangle_type(inner)),
         TypeExpr::MutableReference(inner) => format!("mut_{}", mangle_type(inner)),
         TypeExpr::Array { length, element } => {
-            let size = length.map_or_else(|| "d".to_owned(), |value| value.to_string());
+            let size = length.as_deref().map_or_else(|| "d".to_owned(), sanitize);
             format!("arr{size}_{}", mangle_type(element))
+        }
+        TypeExpr::Function { params, ret } => {
+            let params: Vec<String> = params.iter().map(mangle_type).collect();
+            format!("fn_{}_{}", params.join("_"), mangle_type(ret))
         }
     }
 }

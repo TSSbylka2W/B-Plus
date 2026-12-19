@@ -92,6 +92,9 @@ fn small_function(op: BinaryOp) -> MirFunction {
         def: bpc_resolver::DefId::new(0),
         name: "small".to_owned(),
         params: Vec::new(),
+        param_ranges: Vec::new(),
+        return_range: None,
+        total: false,
         sret: None,
         return_type: Ty::Int(IntKind::I64),
         vregs,
@@ -117,4 +120,103 @@ fn allocates_rdx_when_safe_and_excludes_it_for_division() {
     assert!(!sysv.regs.contains(&Some(Reg::Rdx)));
     assert!(!sysv.regs.contains(&Some(Reg::R8)));
     assert!(!sysv.regs.contains(&Some(Reg::R9)));
+}
+
+fn int_vregs(count: usize) -> Vec<MirVRegInfo> {
+    vec![
+        MirVRegInfo {
+            ty: Ty::Int(IntKind::I64),
+        };
+        count
+    ]
+}
+
+#[test]
+fn backward_edge_extends_live_range_before_header_use() {
+    let v0 = MirVReg::new(0);
+    let v1 = MirVReg::new(1);
+    let v2 = MirVReg::new(2);
+    let one = MirBlockId::new(1);
+    let two = MirBlockId::new(2);
+    let function = MirFunction {
+        id: bpc_hir::FunctionId::new(0),
+        def: bpc_resolver::DefId::new(0),
+        name: "loop_live".to_owned(),
+        params: vec![v1],
+        param_ranges: Vec::new(),
+        return_range: None,
+        total: false,
+        sret: None,
+        return_type: Ty::Int(IntKind::I64),
+        vregs: int_vregs(3),
+        slots: Vec::new(),
+        blocks: vec![
+            MirBlock {
+                instrs: vec![MirInstr::Const {
+                    dest: v0,
+                    value: MirConst::Int(1),
+                }],
+                terminator: Some(MirTerminator::Branch {
+                    condition: v1,
+                    then_block: one,
+                    else_block: one,
+                }),
+            },
+            MirBlock {
+                instrs: Vec::new(),
+                terminator: Some(MirTerminator::Branch {
+                    condition: v2,
+                    then_block: two,
+                    else_block: two,
+                }),
+            },
+            MirBlock {
+                instrs: vec![MirInstr::Const {
+                    dest: v2,
+                    value: MirConst::Int(2),
+                }],
+                terminator: Some(MirTerminator::Goto(MirBlockId::new(0))),
+            },
+        ],
+        entry: MirBlockId::new(0),
+    };
+    let allocation = allocate(&function, true);
+    assert!(allocation.regs[v0.index()].is_some());
+    assert!(allocation.regs[v2.index()].is_some());
+    assert_ne!(allocation.regs[v0.index()], allocation.regs[v2.index()]);
+}
+
+#[test]
+fn call_at_interval_start_blocks_scratch_and_caller_registers() {
+    let dest = MirVReg::new(0);
+    let callee = MirVReg::new(1);
+    let function = MirFunction {
+        id: bpc_hir::FunctionId::new(0),
+        def: bpc_resolver::DefId::new(0),
+        name: "call_start".to_owned(),
+        params: vec![callee],
+        param_ranges: Vec::new(),
+        return_range: None,
+        total: false,
+        sret: None,
+        return_type: Ty::Int(IntKind::I64),
+        vregs: int_vregs(2),
+        slots: Vec::new(),
+        blocks: vec![MirBlock {
+            instrs: vec![MirInstr::Call {
+                dest: Some(dest),
+                callee,
+                args: Vec::new(),
+                sret: None,
+            }],
+            terminator: Some(MirTerminator::Return(Some(dest))),
+        }],
+        entry: MirBlockId::new(0),
+    };
+    let allocation = allocate(&function, true);
+    let register = allocation.regs[dest.index()].expect("call result register");
+    assert!(matches!(
+        register,
+        Reg::Rbx | Reg::R12 | Reg::R13 | Reg::R14 | Reg::R15
+    ));
 }

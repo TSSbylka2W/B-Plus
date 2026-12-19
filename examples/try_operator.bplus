@@ -1,0 +1,53 @@
+fn checked_div(a: i64, b: i64) -> Result<i64, i64> {
+    if b == 0 {
+        return Result::<i64, i64>.Err(7)
+    }
+    return Result::<i64, i64>.Ok(a / b)
+}
+
+fn compute(a: i64, b: i64) -> Result<i64, i64> {
+    let q: i64 = checked_div(a, b)?
+    let r: i64 = Result::<i64, i64>.Ok(q + 10)?
+    return Result::<i64, i64>.Ok(r)
+}
+
+fn maybe(x: i64) -> Option<i64> {
+    if x < 0 {
+        return Option::<i64>.None
+    }
+    return Option::<i64>.Some(x * 2)
+}
+
+fn opt_chain(x: i64) -> Option<i64> {
+    let a: i64 = maybe(x)?
+    let b: i64 = maybe(a + 1)?
+    return Option::<i64>.Some(b)
+}
+
+fn wrap<T>(x: T) -> Option<T> {
+    let y: T = Option::<T>.Some(x)?
+    return Option::<T>.Some(y)
+}
+
+fn main() {
+    match compute(20, 4) {
+        Result::<i64, i64>.Ok(v) => print_i64(v),
+        Result::<i64, i64>.Err(e) => print_i64(e),
+    }
+    match compute(20, 0) {
+        Result::<i64, i64>.Ok(v) => print_i64(v),
+        Result::<i64, i64>.Err(e) => print_i64(e),
+    }
+    match opt_chain(3) {
+        Option::<i64>.Some(v) => print_i64(v),
+        Option::<i64>.None => print_i64(-1),
+    }
+    match opt_chain(-5) {
+        Option::<i64>.Some(v) => print_i64(v),
+        Option::<i64>.None => print_i64(-1),
+    }
+    match wrap::<i64>(9) {
+        Option::<i64>.Some(v) => print_i64(v),
+        Option::<i64>.None => print_i64(0),
+    }
+}

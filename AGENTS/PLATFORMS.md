@@ -1,254 +1,120 @@
-# Платформы: Windows и Linux одновременно
+# Платформы: Windows PE и Linux ELF из одного `.bplus`
 
-B+ компилирует **один и тот же файл** `.b+` в две разные платформы.
-В исходнике нет `#ifdef`, нет условной компиляции и нет «windows-версии» кода.
-Различия спрятаны в компиляторе: выбираются эмиттер объекта, линкер и рантайм.
+Один и тот же файл `.bplus` компилируется в Windows PE32+ и Linux ELF64. В
+исходнике нет `#ifdef` и условной компиляции; различия платформ заключены в
+бэкенде, рантайме и ABI.
 
-## Как выбрать платформу
+## Как выбрать цель
 
 ```powershell
-bpc run examples\hello.b+                    # платформа хоста
-bpc run examples\hello.b+ --target windows   # PE32+ .exe
-bpc run examples\hello.b+ --target linux     # ELF64 без расширения
-bpc run examples\hello.b+ --target linux -o hello-linux
+.\target\debug\bpc.exe run examples\hello.bplus                     # цель хоста
+.\target\debug\bpc.exe run examples\hello.bplus --target windows    # PE32+
+.\target\debug\bpc.exe run examples\hello.bplus --target linux      # ELF64
+.\target\debug\bpc.exe run examples\hello.bplus --target linux -o hello-linux
 ```
 
-- По умолчанию берётся платформа, на которой собран `bpc`.
-- `--target windows` понимает также `win`.
-- Готовый файл можно скомпилировать на другой платформе; запустить — только
-  на целевой.
+- По умолчанию цель — платформа, на которой собран `bpc` (`cfg!(windows)` /
+  `cfg!(unix)`).
+- `--target windows` также принимает `win`; `--target linux` — `linux`.
+- `bpc run` **исполняет** образ только если цель совпадает с хостом.
+- Для не-host цели `bpc run` компилирует образ; при наличии `-o`/`--output`
+  записывает его и всё равно возвращает ошибку
+  `cannot run <Target> image on this host` (код 1). Без `-o` файл не пишется,
+  ошибка та же. Это ожидаемое поведение, а не сбой компиляции.
+- `--backend llvm` поддерживает только host-цель; для другой цели возвращается
+  `LLVM backend supports only the host target, not <Target>`.
 
-## Сравнение платформ
+## Сравнение целей
 
 | Свойство | Windows | Linux |
 |----------|---------|-------|
-| Формат объекта | COFF (`.obj`) | ELF64 `ET_REL` (`.o`) |
-| Эмиттер | `backend/object/coff/coff.zig` | `backend/object/elf/elf.zig` |
-| Линкер | `linker/native.zig` | `linker/elf_native.zig` |
-| Рантайм | `runtime/minrt.c` → `minrt.obj` | `runtime/linuxrt.zig` → `linuxrt.obj` |
-| Формат результата | PE32+ `.exe` / `.dll` | статический ELF64 `ET_EXEC` |
-| Точка входа линкера | `bplus_start` | `bplus_start` |
-| База образа | `0x140000000`, ASLR off | `0x400000`, `ET_EXEC` |
-| ABI вызовов | Win64 | Win64 (тот же backend) |
-| Ввод-вывод | `kernel32.dll` через IAT | raw syscall'ы |
-| libc / CRT | нет | нет |
-| Динамический линкер | нет | нет (`PT_INTERP` отсутствует) |
-| Расширение файла | `.exe` | нет (по соглашению) |
+| Формат | PE32+ (`.exe`, `.dll`) | ELF64 `ET_EXEC`, статический |
+| Бэкенд | `bpc-backend/src/codegen_pe.rs`, `codegen_dll.rs`, `pe.rs` | `codegen.rs`, `elf.rs` |
+| Соглашение вызовов | Win64 (`rcx`, `rdx`, `r8`, `r9`, shadow space) | SysV (`rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9`) |
+| Внешние зависимости | `kernel32.dll` (18 функций), `ws2_32.dll` (19 функций) через IAT | нет; raw syscall'ы, без libc и `PT_INTERP` |
+| Адрес базы | `0x140000000` | `0x400000` |
+| Точка входа | код-стартер в `.text`: CP 65001, `WSAStartup(0x0202)`, `__bpc_main`/`main`, `ExitProcess(0)` | код-стартер: `__bpc_main`/`main`, `exit(60)` |
+| Импорт/экспорт | IAT + (для DLL) таблица экспорта | нет таблиц импорта/экспорта |
+| Запуск `bpc run` на хосте | временный `.exe` через `Command` | временный файл с правами `0755` |
 
-## Windows: PE32+
+## PE32+
 
-### Цепочка
+- Один раздел `.text`, RVA `0x1000`, file alignment `0x200`, section
+  alignment `0x1000`, headers `0x200`; база `0x140000000`; PE32+ x64; подсистема
+  консольная (3). `DYNAMIC_BASE` выключен, таблицы релокаций нет (ASLR нет).
+- `bpc dll` собирает PE32+ DLL: characteristics `0x2022` (у exe `0x0022`),
+  stub `DllMain` возвращает 1, экспорты — все `export fn` плюс имена из
+  `-exports`/`--exports`; имя модуля берётся из имени выходного файла. По
+  умолчанию выход — `<input>.dll`. Собрать DLL можно на любом хосте, но
+  использовать её можно только на Windows.
+- Все Windows-образы (exe и dll) импортируют **обе** библиотеки: `kernel32.dll`
+  (18 функций: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`,
+  `CreateFileA`, `CloseHandle`, `GetFileSizeEx`, `DeleteFileA`, `VirtualAlloc`,
+  `SetConsoleOutputCP`, `LoadLibraryA`, `GetProcAddress`, `CreateThread`,
+  `WaitForSingleObject`, `CreateIoCompletionPort`, `GetQueuedCompletionStatus`,
+  `GetLastError`, `SetFileCompletionNotificationModes`) и `ws2_32.dll`
+  (19 функций: `WSAStartup`, `socket`, `bind`, `listen`, `accept`, `connect`,
+  `send`, `recv`, `sendto`, `recvfrom`, `closesocket`, `ioctlsocket`,
+  `getsockname`, `setsockopt`, `WSARecv`, `WSASend`, `WSAGetLastError`,
+  `select`, `getsockopt`). Размер import descriptor — 60 байт, IAT — 296.
+- Стартер выставляет кодовую страницу консоли 65001 (UTF-8), вызывает
+  `WSAStartup(0x0202)`, затем `__bpc_main` или `main`, затем `ExitProcess(0)`.
+- Потоки/синхронизация/сеть на Windows используют `CreateThread`,
+  `WaitForSingleObject`, `CreateIoCompletionPort`, `GetQueuedCompletionStatus`,
+  сокеты Winsock; FFI — `LoadLibraryA`/`GetProcAddress`.
 
-```
-.b+ → AST → BIR → MIR → x64 → COFF .obj
-                                   +
-                            minrt.obj (встроен)
-                                   ↓
-                         linker/native.zig
-                                   ↓
-                             hello.exe
-```
+## ELF64
 
-### Что делает линкер
+- `ET_EXEC`, little-endian, machine `EM_X86_64` (62), entry =
+  `0x400000 + 0x100 + entry_offset`.
+- Ровно один `PT_LOAD` с флагами `R|W|X` (`p_flags=7`), `p_offset=0x100`,
+  `p_vaddr=p_paddr=0x400000`, `p_align=0x1000`; заголовок ELF — 64 байта,
+  program header — 56 байт, общий заголовок 120 байт.
+- Нет `PT_INTERP`, libc, CRT и динамического линкера: рантайм (печать, stdin,
+  файлы, память, строки, сеть, потоки/события) общается с ядром raw syscall'ами.
+- На Linux-хосте `bpc run` создаёт временный файл, выставляет `0o755`,
+  запускает и удаляет его; код возврата процесса передаётся как код `bpc`.
 
-1. Парсит COFF: заголовки, секции `.text/.rdata/.data/.bss`, таблицу символов,
-   релокации.
-2. Склеивает секции по типам, выравнивает.
-3. Строит `ILT` (Import Lookup Table) и `IAT` (Import Address Table) для
-   `kernel32.dll`.
-4. Для каждого импортируемого вызова создаёт thunk `jmp [rip+slot]`.
-5. Применяет релокации (`ADDR64`, `ADDR32`, `ADDR32NB`, `REL32*`, `SECTION`,
-   `SECREL`).
-6. Пишет PE32+:
-   - `DOS`-заголовок и `PE\0\0`;
-   - `COFF`-заголовок, `Optional Header` (PE32+);
-   - секции `.text`, `.rdata`, `.data`;
-   - каталоги импорта и базовых релокаций (последний пустой);
-   - фиксированную базу `0x140000000`, `DYNAMIC_BASE` выключен.
+## Проверка кросс-цели в E2E
 
-### Импортируемые функции
-
-`kernel32.dll`:
-
-- `GetStdHandle`
-- `WriteFile`
-- `ReadFile`
-- `ExitProcess`
-- `GetEnvironmentVariableA`
-- `GetConsoleMode`
-
-Других импортов быть не должно. Проверка:
-`tools/check_dependencies.ps1 -Path hello.exe`.
-
-### Режим DLL
+`tests/e2e/run.ps1`:
 
 ```powershell
-bpc dll examples\hello.b+ -o hello.dll -exports bplus_start
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-- `is_dll = true`, `IMAGE_FILE_DLL` в характеристиках.
-- `-exports name1,name2` добавляет экспорты.
-- Точка входа всё равно `bplus_start` (DLL может её не использовать).
+- Windows-цель: 62 кейса `cases.txt`, включая 2 LLVM-кейса и 4 Windows-only
+  (`ffi`, `threads`, `callbacks`, `atomics`).
+- Linux-цель: 4 Windows-only кейса имеют в 6-м поле `windows` и пропускаются,
+  остальные 58 выполняются. На Windows-хосте они не запускаются, а проверяются
+  структурно: `bpc run ... --target linux -o <tmp>` должен вернуть код 1 с
+  сообщением `cannot run`, а файл — пройти `Test-ElfImage`: ELF magic, ELF64
+  little-endian, `ET_EXEC`, `EM_X86_64`, наличие program headers и попадание
+  `e_entry` в загружаемый сегмент. Если у кейса ожидаемый код возврата
+  ненулевой (например, `bounds_fail`, где ошибка ловится на этапе `E0411`),
+  допустим и вариант без образа: `bpc run ... --target linux` завершается с
+  ожидаемым кодом и диагностикой `error[E....]`; раннер принимает такой
+  compile-time отказ, не ослабляя проверки компилятора. Аналогично для
+  `-Target windows` на Linux проверяется PE-заголовок (`MZ`, `PE\0\0`,
+  x86_64, PE32+, консольная подсистема, entry внутри секции).
+- LLVM-кейсы (`stage6_llvm_hybrid`, `stage9_unified_llvm` в режиме `llvm`):
+  при наличии `clang` раннер запускает `bpc run --backend llvm` и сравнивает
+  вывод; без `clang` — `bpc emit-llvm -o <tmp.ll>` и проверяет маркеры IR
+  (`target triple =`, `define i32 @main`, `@bpc_rt_`, `nounwind willreturn`,
+  `!range`, `noalias`, `alias.scope`). На хосте без `clang` это структурная
+  проверка, а не исполнение LLVM-кода.
 
-### Поведение `bpc run` на Windows
+## Ограничения и различия
 
-Собранный `.exe` запускается как дочерний процесс. Чтобы программа не ждала
-нажатия клавиши в интерактивной консоли, рантайм проверяет переменную
-окружения `BPC_RUN`: если она выставлена, пауза не делается. `bpc run`
-выставляет её автоматически.
-
-## Linux: ELF64 ET_EXEC
-
-### Цепочка
-
-```
-.b+ → AST → BIR → MIR → x64 → ELF64 ET_REL .o
-                                    +
-                            linuxrt.obj (встроен)
-                                    ↓
-                        linker/elf_native.zig
-                                    ↓
-                              статический ELF
-```
-
-### Что делает линкер
-
-1. Парсит `ET_REL`: `e_shoff`, секции, `.symtab`, `.strtab`, `.rela.*`.
-2. Классифицирует секции:
-   - `SHF_EXECINSTR` → `.text`;
-   - `SHF_ALLOC` без записи → `.rodata`;
-   - `SHF_ALLOC` с записью → `.data`;
-   - `SHT_NOBITS` → `.bss`;
-   - `.eh_frame`, `.note*`, `.comment` → пропуск.
-3. Раскладывает секции по двум сегментам:
-   - `PT_LOAD` #1: `R+X`, текст и rodata;
-   - `PT_LOAD` #2: `R+W`, data + GOT + bss (если есть).
-4. Строит собственную GOT для `GOTPCREL`-релокаций.
-5. Резолвит символы: глобальные/слабые из всех объектов.
-6. Применяет релокации:
-   - `R_X86_64_64`
-   - `R_X86_64_PC32`
-   - `R_X86_64_PLT32`
-   - `R_X86_64_32`, `R_X86_64_32S`
-   - `R_X86_64_PC64`
-   - `R_X86_64_GOTPCREL`, `GOTPCRELX`, `REX_GOTPCRELX`
-7. Пишет `ET_EXEC`, `e_entry = bplus_start`.
-
-### Соглашение вызовов
-
-x64-backend B+ всегда использует **Win64 ABI**, независимо от целевой ОС:
-
-- целые/указатели: `rcx`, `rdx`, `r8`, `r9`;
-- `float`/`double`: `xmm0`–`xmm3`;
-- shadow space 32 байта;
-- возврат в `rax` / `xmm0`.
-
-Поэтому Linux-рантайм объявляет все экспортируемые функции как
-`callconv(.Win64)`. Это не ошибка и не временный костыль: так один backend
-обслуживает обе платформы.
-
-### Syscall'ы Linux-рантайма
-
-| Номер | Имя | Назначение |
-|-------|-----|------------|
-| 0 | `read` | stdin |
-| 1 | `write` | stdout |
-| 9 | `mmap` | `bplus_malloc` |
-| 60 | `exit` | завершение |
-
-Syscall выполняется инструкцией `syscall` из inline-asm. Номера аргументов:
-`rax` — номер, `rdi`, `rsi`, `rdx`, `r10`, `r8`, `r9` — аргументы.
-Регистры `rcx` и `r11` затираются ядром, это учтено в clobber-списке.
-
-### Статичность
-
-У ELF-файла:
-
-- нет `PT_INTERP`;
-- нет `PT_DYNAMIC`;
-- нет `DT_NEEDED`;
-- нет символа `_start` от libc;
-- нет зависимостей от `/lib64/ld-linux-x86-64.so.2`.
-
-Ядро само отображает `PT_LOAD`-сегменты и прыгает на `e_entry`.
-
-## Как проверять обе платформы
-
-### Windows-хост
-
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 check
-```
-
-Внутри:
-
-1. `zig build`
-2. `zig build test`
-3. `bpc doctor`
-4. E2E Windows — реальный запуск и сравнение вывода;
-5. E2E Linux — сборка образа и структурная проверка ELF:
-   магия, `ELF64`, `ET_EXEC`, `x86_64`, `e_entry` внутри `PT_LOAD`.
-
-Linux-образ на Windows не запускается (нет ядра Linux), поэтому проверяется
-структурно. Это честная проверка линковки: если релокация или символ
-не разрешились, образ не соберётся.
-
-### Linux-хост
-
-```bash
-cd /path/to/B-Plus/zig
-../.toolchain/zig/zig build
-../.toolchain/zig/zig build test
-./zig-out/bin/bpc run ../examples/hello.b+ --target linux
-```
-
-`build.ps1` требует PowerShell; на Linux используйте `pwsh` либо прямые
-команды `zig`. E2E-раннер также можно запустить через `pwsh`:
-
-```bash
-pwsh -File tests/e2e/run.ps1 -Target linux
-```
-
-## Рантайм-функции (одинаковые на обеих платформах)
-
-| Функция | Windows | Linux |
-|---------|---------|-------|
-| `print_i64(i64)` | `WriteFile` | `write` + свой `itoa` |
-| `print_f64(f64)` | `WriteFile` | `write` + свой формат |
-| `print_str(ptr)` | `WriteFile` | `write` |
-| `read_i64() -> i64` | `ReadFile` | `read` |
-| `bpc_read_line(buf, size)` | `ReadFile` | `read` |
-| `bpc_str_equal(a, b)` | своя реализация | своя реализация |
-| `bplus_malloc(size)` | `VirtualAlloc` | `mmap` |
-| `bplus_free(ptr)` | `VirtualFree` | no-op |
-| `bplus_exit(code)` | `ExitProcess` | `exit` |
-| `bplus_start()` | `main` + `ExitProcess` | `main` + `exit` |
-
-## Ограничения текущей версии
-
-- Linux-образ **статический**: плагины, `.so`, `dlopen` невозможны.
-- Нет потоков и TLS на обеих платформах.
-- Нет обработки исключений и раскрутки стека (`.eh_frame` игнорируется).
-- Нет динамической памяти с `free` на Linux (страницы не возвращаются).
-- Windows PE не relocatable: база фиксирована, ASLR выключен.
-- Нет отладочной информации в Linux-образе (Windows PE тоже без PDB).
-- Нет поддержки ARM, RISC-V и 32-битных платформ.
-
-## Что нельзя делать
-
-- Добавлять `--target` значения кроме `windows`/`linux` без backend'а.
-- Тянуть libc в Linux-рантайм.
-- Использовать SysV ABI в Linux-рантайме: backend вызывает по Win64.
-- Делать Linux-образ динамическим.
-- Импортировать на Windows что-то кроме `kernel32.dll`.
-- Считать, что «на Linux сработает как на Windows»: проверяйте ELF отдельно.
-
-## Диагностика
-
-| Симптом | Причина | Что делать |
-|---------|---------|------------|
-| `MissingEntry` | в объектах нет `bplus_start` | проверить `linuxrt.obj`, `dump_exe_elf.ps1` |
-| `UnresolvedSymbol` | символ не найден в globals | проверить имя, `.symtab`, `isBuiltin` |
-| `UnsupportedRelocation` | новая релокация от рантайма | добавить её в `elf_native.zig` |
-| `cannot run linux binary on this host` | кросс-запуск | это норма; проверьте образ |
-| Windows `.exe` не стартует | битый IAT/ILT | проверить терминаторы и thunk'и |
+- Windows-only E2E-кейсы: `examples/ffi.bplus`, `threads.bplus`,
+  `callbacks.bplus`, `atomics.bplus` (6-е поле `windows`). На Linux-цели они
+  не входят в прогон.
+- `bpc dll` — только формат Windows; на Linux-хосте он не запускается.
+- `bpc run --release` выбирает LLVM-бэкенд, только если `clang` доступен в
+  `PATH` и `--backend` не задан; иначе используется native. `--backend llvm`
+  требует `clang` всегда (иначе ошибка `LLVM backend requires \`clang\`...`).
+- `/dev/null`, пути с обратными слэшами и кодировка консоли зависят от ОС;
+  примеры используют временные файлы в текущем каталоге/`%TEMP%`.
+- `bpc doctor` проверяет сборку PE и ELF на любом хосте, но не запускает
+  не-host образ.

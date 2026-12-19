@@ -1,4 +1,4 @@
-use crate::args::{self, Command, Target};
+use crate::args::{self, Backend, Command, Target};
 use crate::error::CliError;
 use crate::native;
 use crate::pipeline;
@@ -7,8 +7,10 @@ use std::io::Write;
 pub const HELP: &str = "bpc - the B+ compiler
 
 Usage:
-  bpc run <file> [--target windows|linux] [-o <output>]
+  bpc run <file> [--target windows|linux] [-o <output>] [--backend native|llvm] [--release]
                       build a B+ program and run it when the target matches
+  bpc emit-llvm <file> [-o <output.ll>]
+                      emit annotated LLVM IR for a B+ program
   bpc check <file>    parse, check and lower a B+ program
   bpc strict <file>   run the strict checker on a B+ program
   bpc test <file>     compile and run inline test blocks from a B+ program
@@ -110,25 +112,65 @@ where
             exports,
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
+        Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
         Command::Run {
             path,
             target,
             output,
-        } => {
-            let program = pipeline::lower_file(&path)?;
-            let target = target.unwrap_or_else(Target::host);
-            let bytes = native::image(&program, target)?;
-            if let Some(output) = output {
-                native::write_image(&bytes, &output)?;
-            }
-            if !target.is_host() {
-                return Err(CliError::Runtime(format!(
-                    "cannot run {target:?} image on this host"
-                )));
-            }
-            native::run_image(&bytes, target)
-        }
+            backend,
+            release,
+        } => run_command(&path, target, output.as_deref(), backend, release),
     }
+}
+
+fn emit_llvm(path: &str, output: Option<&str>) -> Result<(), CliError> {
+    let program = pipeline::lower_file(path)?;
+    let text = crate::hybrid::ir_text(&program)?;
+    output.map_or_else(
+        || write_stdout(text.as_bytes()),
+        |output| {
+            std::fs::write(output, text.as_bytes())
+                .map_err(|error| CliError::io(format!("cannot write `{output}`: {error}")))
+        },
+    )
+}
+
+fn run_command(
+    path: &str,
+    target: Option<Target>,
+    output: Option<&str>,
+    backend: Option<Backend>,
+    release: bool,
+) -> Result<u8, CliError> {
+    let program = pipeline::lower_file(path)?;
+    let chosen = backend.unwrap_or_else(|| {
+        if release && bpc_llvm::clang_available() {
+            Backend::Llvm
+        } else {
+            Backend::Native
+        }
+    });
+    if chosen == Backend::Llvm {
+        if let Some(target) = target
+            && !target.is_host()
+        {
+            return Err(CliError::Runtime(format!(
+                "LLVM backend supports only the host target, not {target:?}"
+            )));
+        }
+        return crate::hybrid::run_llvm(&program, output);
+    }
+    let target = target.unwrap_or_else(Target::host);
+    let bytes = native::image(&program, target)?;
+    if let Some(output) = output {
+        native::write_image(&bytes, output)?;
+    }
+    if !target.is_host() {
+        return Err(CliError::Runtime(format!(
+            "cannot run {target:?} image on this host"
+        )));
+    }
+    native::run_image(&bytes, target)
 }
 
 fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {

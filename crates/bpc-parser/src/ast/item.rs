@@ -14,6 +14,8 @@ pub enum ItemKind {
     Function(FunctionItem),
     Struct(StructItem),
     Enum(EnumItem),
+    Trait(TraitItem),
+    Impl(ImplItem),
     State(StateItem),
     Entry(EntryItem),
     Fire(FireItem),
@@ -34,12 +36,37 @@ pub struct Param {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TraitBound {
+    pub ty: String,
+    pub trait_name: String,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ContractKind {
+    Requires,
+    Ensures,
+    Decreases,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContractClause {
+    pub kind: ContractKind,
+    pub expr: Expr,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionItem {
     pub name: String,
     pub type_params: Vec<String>,
+    pub const_params: Vec<String>,
+    pub bounds: Vec<TraitBound>,
     pub exported: bool,
+    pub attributes: Vec<Attribute>,
     pub params: Vec<Param>,
     pub return_type: TypeExpr,
+    pub clauses: Vec<ContractClause>,
     pub body: Block,
 }
 
@@ -62,6 +89,7 @@ pub struct FieldDef {
 pub struct StructItem {
     pub name: String,
     pub type_params: Vec<String>,
+    pub const_params: Vec<String>,
     pub attributes: Vec<Attribute>,
     pub fields: Vec<FieldDef>,
 }
@@ -69,7 +97,16 @@ pub struct StructItem {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EnumItem {
     pub name: String,
-    pub variants: Vec<String>,
+    pub type_params: Vec<String>,
+    pub const_params: Vec<String>,
+    pub attributes: Vec<Attribute>,
+    pub variants: Vec<EnumVariantDef>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EnumVariantDef {
+    pub name: String,
+    pub fields: Vec<TypeExpr>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -123,4 +160,42 @@ pub struct PipelineResource {
 pub struct PipelinePass {
     pub name: String,
     pub statements: Vec<Stmt>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TraitItem {
+    pub name: String,
+    pub type_params: Vec<String>,
+    pub constraints: Vec<Attribute>,
+    pub types: Vec<AssocTypeDecl>,
+    pub methods: Vec<TraitMethod>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssocTypeDecl {
+    pub name: String,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssocTypeBinding {
+    pub name: String,
+    pub ty: TypeExpr,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TraitMethod {
+    pub name: String,
+    pub params: Vec<Param>,
+    pub return_type: TypeExpr,
+    pub span: ByteSpan,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImplItem {
+    pub trait_name: String,
+    pub type_name: String,
+    pub types: Vec<AssocTypeBinding>,
+    pub methods: Vec<FunctionItem>,
 }

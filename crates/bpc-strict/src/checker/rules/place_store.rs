@@ -60,6 +60,7 @@ impl Rules<'_> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn store_var_value(
         &mut self,
         id: DefId,
@@ -68,11 +69,16 @@ impl Rules<'_> {
         span: bpc_diagnostics::ByteSpan,
         allow_unchecked: bool,
         annotated: Option<&Ty>,
+        range: Option<&Interval>,
     ) {
         state.initialized.insert(id);
+        state.invalidate_relations(id);
         Self::store_value_links(id, &value, state);
         let ty = annotated.cloned().unwrap_or(Ty::Any);
-        if let Some(interval) = value.interval.clone() {
+        if let Some(range) = range {
+            self.check_range_value(value.interval.as_ref(), range, span, "assigned value");
+            state.intervals.insert(id, range.clone());
+        } else if let Some(interval) = value.interval.clone() {
             state.intervals.insert(id, interval);
         } else if let Ty::Int(_) = ty {
             state.intervals.insert(id, Interval::from_type(&ty));

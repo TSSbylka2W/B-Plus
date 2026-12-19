@@ -56,7 +56,15 @@ pub enum HirPattern {
     Wildcard,
     Binding(LocalId),
     Literal(HirLiteral),
-    EnumVariant { enum_id: EnumId, variant: u32 },
+    EnumVariant {
+        enum_id: EnumId,
+        variant: u32,
+    },
+    EnumVariantPayload {
+        enum_id: EnumId,
+        variant: u32,
+        fields: Vec<Self>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

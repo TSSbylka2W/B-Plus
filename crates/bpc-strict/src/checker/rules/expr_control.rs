@@ -47,14 +47,7 @@ impl Rules<'_> {
         let mut outcomes = Vec::new();
         for arm in arms {
             let mut arm_state = base.clone();
-            if let bpc_parser::ast::Pattern::Identifier(name) = &arm.pattern
-                && let Some(id) = self.index.local_at(expr.span, name)
-            {
-                arm_state.initialized.insert(id);
-                if let Some(interval) = &scrutinee_value.interval {
-                    arm_state.intervals.insert(id, interval.clone());
-                }
-            }
+            self.mark_pattern_bindings(&arm.pattern, arm.span, &mut arm_state, &scrutinee_value);
             if let Some(guard) = &arm.guard {
                 let (then_state, else_state) = self.eval_condition(guard, arm_state);
                 let _ = else_state;
@@ -87,6 +80,35 @@ impl Rules<'_> {
             let _ = &mut dummy;
         }
         Self::apply_outcome(merged, state)
+    }
+
+    fn mark_pattern_bindings(
+        &mut self,
+        pattern: &bpc_parser::ast::Pattern,
+        span: ByteSpan,
+        state: &mut State,
+        source: &Value,
+    ) {
+        match pattern {
+            bpc_parser::ast::Pattern::Identifier(name) => {
+                let Some(id) = self.index.local_at(span, name) else {
+                    return;
+                };
+                state.initialized.insert(id);
+                if let Some(interval) = &source.interval {
+                    state.intervals.insert(id, interval.clone());
+                }
+                state.structs.insert(id, super::domain::InitState::All);
+                state.arrays.insert(id, super::domain::InitState::All);
+            }
+            bpc_parser::ast::Pattern::Variant { fields, .. } => {
+                let plain = Value::plain();
+                for field in fields {
+                    self.mark_pattern_bindings(field, span, state, &plain);
+                }
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn apply_outcome(outcome: Outcome, state: &mut State) -> Value {

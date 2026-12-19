@@ -1,3 +1,4 @@
+mod abort_methods;
 mod aggregate;
 mod bind;
 mod borrow;
@@ -50,6 +51,7 @@ pub struct Checker<'a> {
     pub(crate) types: HashMap<ByteSpan, Ty>,
     pub(crate) coerced: HashMap<ByteSpan, Ty>,
     pub(crate) struct_fields: BTreeMap<DefId, BTreeMap<String, Ty>>,
+    pub(crate) enum_variants: BTreeMap<DefId, Vec<(String, Vec<Ty>)>>,
     pub(crate) layouts: LayoutEngine,
     pub(crate) env: Vec<BTreeMap<String, Binding>>,
     pub(crate) return_ty: Ty,
@@ -70,6 +72,7 @@ impl<'a> Checker<'a> {
             types: HashMap::new(),
             coerced: HashMap::new(),
             struct_fields: BTreeMap::new(),
+            enum_variants: BTreeMap::new(),
             layouts: LayoutEngine::default(),
             env: Vec::new(),
             return_ty: Ty::Void,
@@ -86,6 +89,7 @@ impl<'a> Checker<'a> {
         self.layouts = layouts;
         self.errors.extend(errors);
         self.collect_struct_layouts();
+        self.collect_enum_layouts();
         self.push_scope();
         self.declare_builtins();
         self.collect_function_signatures();

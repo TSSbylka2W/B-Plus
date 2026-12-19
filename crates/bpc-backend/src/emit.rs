@@ -20,6 +20,7 @@ pub struct Emitter<'a> {
     pub(super) addr_ok: Vec<bool>,
     pub(super) addr_desc: Vec<Option<crate::emit_addr::AddrDesc>>,
     pub(super) addr_deps: Vec<Vec<usize>>,
+    pub(super) nonneg: Vec<bool>,
     saved_regs: Vec<Reg>,
     frame: i32,
     frame_base: i32,
@@ -81,6 +82,7 @@ impl<'a> Emitter<'a> {
             addr_ok,
             addr_desc,
             addr_deps,
+            nonneg: Vec::new(),
             saved_regs: allocation.saved,
             frame,
             frame_base,
@@ -93,6 +95,7 @@ impl<'a> Emitter<'a> {
         let epilogue = self.asm.label();
         let plans = crate::emit_opt::plan(self.function);
         let func_skips = crate::emit_opt::dead_func_addrs(self.function);
+        let nonneg_positions = bpc_mir::nonnegative_positions(self.function);
         self.prologue()?;
         let entry = crate::emit_util::block_label(&labels, self.function.entry)
             .map_err(|_| BackendError::new("missing entry block"))?;
@@ -106,6 +109,11 @@ impl<'a> Emitter<'a> {
             self.reset_addrs();
             let plan = plans.get(index).copied().flatten();
             for (position, instr) in block.instrs.iter().enumerate() {
+                self.nonneg = nonneg_positions
+                    .get(index)
+                    .and_then(|row| row.get(position))
+                    .cloned()
+                    .unwrap_or_default();
                 if plan.is_some_and(|value| value.instr == position) {
                     continue;
                 }

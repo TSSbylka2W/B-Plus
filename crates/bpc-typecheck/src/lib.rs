@@ -20,4 +20,6 @@ mod gpu_layout_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
+mod typecheck_borrow_tests;
+#[cfg(test)]
 mod typecheck_tests;

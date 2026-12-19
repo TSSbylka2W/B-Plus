@@ -60,9 +60,9 @@ mod tests {
 
     #[test]
     fn exposes_lines_and_positions() {
-        let file = SourceFile::new(7, "main.b+", "let x = 1\nlet y = 2\n");
+        let file = SourceFile::new(7, "main.bplus", "let x = 1\nlet y = 2\n");
         assert_eq!(file.id(), 7);
-        assert_eq!(file.path(), "main.b+");
+        assert_eq!(file.path(), "main.bplus");
         assert_eq!(file.line_text(2), Some("let y = 2"));
         assert_eq!(file.position(12).line(), 2);
         assert_eq!(file.line_text(99), None);

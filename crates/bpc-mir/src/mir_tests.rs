@@ -5,9 +5,9 @@ use bpc_resolver::resolve_program;
 use bpc_typecheck::check_program;
 
 fn lower_bir_to_mir(hir: &bpc_hir::HirProgram, bir: &BirProgram) -> Result<MirProgram, String> {
-    match crate::lower_program(hir, bir, "test.b+") {
+    match crate::lower_program(hir, bir, "test.bplus") {
         Ok(mir) => {
-            if let Err(error) = crate::verify_program(&mir, "test.b+") {
+            if let Err(error) = crate::verify_program(&mir, "test.bplus") {
                 return Err(format!("verify failed: {:?}", error.diagnostics()));
             }
             Ok(mir)
@@ -17,23 +17,23 @@ fn lower_bir_to_mir(hir: &bpc_hir::HirProgram, bir: &BirProgram) -> Result<MirPr
 }
 
 fn lower_source(source: &str) -> MirProgram {
-    let parsed = match parse_program(source, "test.b+") {
+    let parsed = match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     };
-    let resolution = match resolve_program(&parsed, "test.b+") {
+    let resolution = match resolve_program(&parsed, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     };
-    let checked = match check_program(&parsed, &resolution, "test.b+") {
+    let checked = match check_program(&parsed, &resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
     };
-    let hir = match bpc_hir::lower_program(&parsed, &resolution, &checked, "test.b+") {
+    let hir = match bpc_hir::lower_program(&parsed, &resolution, &checked, "test.bplus") {
         Ok(hir) => hir,
         Err(error) => panic!("hir failed: {:?}", error.diagnostics()),
     };
-    let bir = match bpc_bir::lower_program(&hir, "test.b+") {
+    let bir = match bpc_bir::lower_program(&hir, "test.bplus") {
         Ok(bir) => bir,
         Err(error) => panic!("bir failed: {:?}", error.diagnostics()),
     };
@@ -186,7 +186,7 @@ fn lowers_every_example_function() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {

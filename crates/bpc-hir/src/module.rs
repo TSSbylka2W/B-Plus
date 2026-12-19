@@ -72,6 +72,7 @@ pub struct HirEnum {
 pub struct HirVariant {
     pub name: String,
     pub def: DefId,
+    pub fields: Vec<Ty>,
 }
 
 pub use crate::builtins::BuiltinFunction;
@@ -89,6 +90,9 @@ pub struct HirFunction {
     pub name: String,
     pub kind: HirFunctionKind,
     pub params: Vec<LocalId>,
+    pub param_ranges: Vec<Option<(i64, i64)>>,
+    pub return_range: Option<(i64, i64)>,
+    pub total: bool,
     pub return_type: Ty,
     pub locals: Vec<HirLocal>,
     pub body: HirBlock,

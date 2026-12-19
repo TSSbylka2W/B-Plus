@@ -11,6 +11,32 @@ fn epilogue(asm: &mut Assembler) {
     asm.ret();
 }
 
+pub fn arena_alloc(asm: &mut Assembler) {
+    let fail = asm.label();
+    asm.test(Reg::R8, Reg::R8);
+    asm.jump_if(Cond::Less, fail);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rdx, 0));
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Less, fail);
+    asm.mov_reg(Reg::R10, Reg::R8);
+    asm.alu_reg(AluOp::Compare, Reg::R10, Reg::R9);
+    asm.jump_if(Cond::Above, fail);
+    asm.mov_reg(Reg::R11, Reg::R9);
+    asm.alu_reg(AluOp::Subtract, Reg::R11, Reg::R8);
+    asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R11);
+    asm.jump_if(Cond::Above, fail);
+    asm.mov_reg(Reg::R10, Reg::Rcx);
+    asm.alu_reg(AluOp::Add, Reg::R10, Reg::Rax);
+    asm.mov_reg(Reg::R11, Reg::Rax);
+    asm.alu_reg(AluOp::Add, Reg::R11, Reg::R8);
+    asm.mov_mem_reg(Mem::new(Reg::Rdx, 0), Reg::R11);
+    asm.mov_reg(Reg::Rax, Reg::R10);
+    asm.ret();
+    asm.bind(fail);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.ret();
+}
+
 pub fn mem_alloc(asm: &mut Assembler, alloc: usize) {
     let positive = asm.label();
     prologue(asm);

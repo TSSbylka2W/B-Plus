@@ -7,7 +7,7 @@ METAL — домен для функций, переменных, структу
 
 ## Минимальная программа
 
-```b+
+```bplus
 fn main() {
     print("Hello, B+\n")
 }
@@ -22,12 +22,12 @@ fn main() {
 | Операторы | [operators.md](operators.md) |
 | `if`, `while`, `for` | [control-flow.md](control-flow.md) |
 | Функции и `extern fn` | [functions.md](functions.md) |
-| Структуры (WIP) | [structs-enums.md](structs-enums.md) |
-| Массивы (WIP) | [collections.md](collections.md) |
+| Структуры | [structs-enums.md](structs-enums.md) |
+| Массивы | [collections.md](collections.md) |
 
 ## Пример: числа Фибоначчи
 
-```b+
+```bplus
 fn fib(n: i64) -> i64 {
     if n <= 1 { return n }
     return fib(n - 1) + fib(n - 2)
@@ -40,7 +40,7 @@ fn main() {
 
 ## Пример: FizzBuzz
 
-```b+
+```bplus
 fn main() {
     for i = 1; i <= 15; i = i + 1 {
         if i % 15 == 0 {
@@ -62,3 +62,33 @@ fn main() {
 определяет домен по объявлению: `state` относится к PLAN, `fn` — к METAL.
 
 См. [PLAN](plan.md).
+
+## Stage 9: единый сквозной конвейер
+
+`state`, `pipeline`, `fn` и домен METAL проходят через один и тот же
+верификатор `bpc-strict`; исполняемые `fn` и `state` используют общий бэкенд
+(HIR → BIR → MIR → native/LLVM), а `pipeline` понижается в HIR-дескрипторы
+ресурсов и проходов для GPU/HLSL:
+
+- статические диапазоны `i64[0..N]`, `#[total]`, `decreases`, контракты
+  `requires`/`ensures`, `#[must_use]`, `#![forbid(unsafe)]` проверяются внутри
+  `state` (переменные, `entry`/`exit`, тела и охраны переходов) и `pipeline`;
+  присваивания переменным `state` проверяются по объявленному диапазону
+  (`E0445`), а охрана перехода уточняет диапазон для его тела;
+- проходы `pipeline.passes` по умолчанию считаются `#[no_alloc]`: вызов
+  `mem_alloc` или функции, которая транзитивно выделяет память, отклоняется с
+  `E0513`; аллокации допустимы в ресурсах и обычных функциях, а превышение
+  лимита стека в ресурсе или проходе отклоняется с `E0426`;
+- реляционный анализ запоминает связи из сравнений (`if a < b`, `a <= b`) и
+  выводит границы разности `b - a` без ручных контрактов; связь сбрасывается
+  при изменении любой из переменных;
+- состояния `state` понижаются в исполняемый автомат HIR/BIR/MIR с сохранением
+  доказанных диапазонов, флага `total` и `noalias` для буферов; LLVM IR
+  получает `noalias` и `!alias.scope` для анализа памяти;
+- для стандартных счётных циклов (`while i > 0 { i -= 1 }`,
+  `while i < n { i += 1 }`) мера `decreases` выводится автоматически; на
+  публичных рекурсивных функциях `#[total]` явный `decreases(...)` остаётся
+  обязательным.
+
+Эталонный пример: `examples/stage9_unified.bplus` (проверяется в native и
+`emit-llvm`).

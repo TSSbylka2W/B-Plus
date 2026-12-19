@@ -34,6 +34,7 @@ dependencies = [
  "bpc-diagnostics",
  "bpc-hir",
  "bpc-lexer",
+ "bpc-llvm",
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
@@ -60,6 +61,19 @@ name = "bpc-lexer"
 version = "1.0.0-dev"
 dependencies = [
  "bpc-diagnostics",
+]
+
+[[package]]
+name = "bpc-llvm"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-bir",
+ "bpc-hir",
+ "bpc-mir",
+ "bpc-parser",
+ "bpc-resolver",
+ "bpc-strict",
+ "bpc-typecheck",
 ]
 
 [[package]]

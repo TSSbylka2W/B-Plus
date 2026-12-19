@@ -23,12 +23,28 @@ pub fn extend_loops(function: &MirFunction, scan: &mut Scan) {
             let Some(header) = live_in.get(target) else {
                 continue;
             };
+            let Some(start) = scan.block_start.get(target).copied() else {
+                continue;
+            };
             for (reg, live) in header.iter().enumerate() {
                 if *live {
+                    extend_start(scan, reg, start);
                     extend_end(scan, reg, end);
                 }
             }
         }
+    }
+}
+
+fn extend_start(scan: &mut Scan, reg: usize, start: usize) {
+    if scan.used.get(reg).copied() != Some(true) {
+        return;
+    }
+    let Some(current) = scan.starts.get_mut(reg) else {
+        return;
+    };
+    if *current != usize::MAX && start < *current {
+        *current = start;
     }
 }
 

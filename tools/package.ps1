@@ -76,7 +76,7 @@ $examplesSource = Join-Path $root "examples"
 $examplesDest = Join-Path $stage "examples"
 New-Item -ItemType Directory -Force -Path $examplesDest | Out-Null
 Get-ChildItem -LiteralPath $examplesSource -Recurse -File | Where-Object {
-    $_.Extension -eq ".b+" -or $_.Name -eq "README.md"
+    $_.Extension -eq ".bplus" -or $_.Name -eq "README.md"
 } | ForEach-Object {
     $relative = $_.FullName.Substring($examplesSource.Length).TrimStart('\', '/')
     $destination = Join-Path $examplesDest $relative

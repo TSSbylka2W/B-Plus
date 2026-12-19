@@ -83,7 +83,7 @@ function Build-All([string]$name) {
     Write-Host "[build] $name (B+)"
     $obj = Join-Path $build "$name-bplus.obj"
     $exe = Join-Path $build "$name-bplus.exe"
-    & $bpc mir (Join-Path $bench "$name.b+") -o $obj | Out-Null
+    & $bpc mir (Join-Path $bench "$name.bplus") -o $obj | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "bpc mir failed for $name" }
     & $bpc link $obj -o $exe | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "bpc link failed for $name" }
@@ -141,7 +141,7 @@ function Build-All([string]$name) {
 $langs = @("bplus", "c", "cpp", "zig", "rust", "python")
 $labels = @{ bplus = "B+"; c = "C"; cpp = "C++"; zig = "Zig"; rust = "Rust"; python = "Python" }
 
-$names = Get-ChildItem $bench -Filter *.b+ | ForEach-Object { $_.BaseName } | Sort-Object
+$names = Get-ChildItem $bench -Filter *.bplus | ForEach-Object { $_.BaseName } | Sort-Object
 if ($Filter) { $names = $names | Where-Object { $_ -like "*$Filter*" } }
 if (-not $names) { throw "no benchmarks matched '$Filter'" }
 

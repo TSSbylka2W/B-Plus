@@ -3,7 +3,7 @@ use crate::pipeline;
 
 fn assert_clean(source: &str) {
     assert!(
-        pipeline::frontend(source, "test.b+").is_ok(),
+        pipeline::frontend(source, "test.bplus").is_ok(),
         "residual diagnostics in:\n{source}"
     );
 }
@@ -11,7 +11,7 @@ fn assert_clean(source: &str) {
 #[test]
 fn fixes_unreachable_statement() {
     let source = "fn f() -> i64 {\n    return 1;\n    let x = 2;\n}\n";
-    let (fixed, applied) = fix_source(source, "test.b+");
+    let (fixed, applied) = fix_source(source, "test.bplus");
     assert!(
         applied
             .iter()
@@ -24,7 +24,7 @@ fn fixes_unreachable_statement() {
 #[test]
 fn fixes_missing_closing_delimiters() {
     let source = "fn main() {\n    print(\"x\"\n";
-    let (fixed, applied) = fix_source(source, "test.b+");
+    let (fixed, applied) = fix_source(source, "test.bplus");
     assert_eq!(applied.len(), 2);
     assert_clean(&fixed);
 }
@@ -32,7 +32,7 @@ fn fixes_missing_closing_delimiters() {
 #[test]
 fn fixes_duplicate_and_unreachable_match_arms() {
     let duplicate = "fn main() {\n    match 1 {\n        1 => { print(\"a\") }\n        1 => { print(\"b\") }\n        _ => { print(\"c\") }\n    }\n}\n";
-    let (fixed, applied) = fix_source(duplicate, "test.b+");
+    let (fixed, applied) = fix_source(duplicate, "test.bplus");
     assert!(
         applied
             .iter()
@@ -42,7 +42,7 @@ fn fixes_duplicate_and_unreachable_match_arms() {
     assert_clean(&fixed);
 
     let unreachable = "fn main() {\n    match 1 {\n        _ => { print(\"a\") }\n        1 => { print(\"b\") }\n    }\n}\n";
-    let (fixed, applied) = fix_source(unreachable, "test.b+");
+    let (fixed, applied) = fix_source(unreachable, "test.bplus");
     assert!(
         applied
             .iter()
@@ -55,7 +55,7 @@ fn fixes_duplicate_and_unreachable_match_arms() {
 #[test]
 fn fixes_immutable_binding_of_let() {
     let source = "fn main() {\n    let x = 1;\n    x = 2;\n}\n";
-    let (fixed, applied) = fix_source(source, "test.b+");
+    let (fixed, applied) = fix_source(source, "test.bplus");
     assert!(
         applied
             .iter()
@@ -68,7 +68,7 @@ fn fixes_immutable_binding_of_let() {
 #[test]
 fn does_not_rewrite_const_into_mutable_binding() {
     let source = "fn main() {\n    const x = 1;\n    x = 2;\n}\n";
-    let (fixed, applied) = fix_source(source, "test.b+");
+    let (fixed, applied) = fix_source(source, "test.bplus");
     assert_eq!(fixed, source);
     assert!(applied.is_empty(), "unexpected fixes: {applied:?}");
 }
@@ -76,7 +76,7 @@ fn does_not_rewrite_const_into_mutable_binding() {
 #[test]
 fn leaves_valid_source_unchanged() {
     let source = "fn main() {}\n";
-    let (fixed, applied) = fix_source(source, "test.b+");
+    let (fixed, applied) = fix_source(source, "test.bplus");
     assert_eq!(fixed, source);
     assert!(applied.is_empty(), "unexpected fixes: {applied:?}");
 }

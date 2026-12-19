@@ -1,5 +1,7 @@
 use super::Rules;
-use super::domain::{Bound, Interval, ResourceState, RootRef, State, clamp_interval};
+use super::domain::{
+    Bound, Interval, ResourceState, RootRef, State, clamp_interval, fits_interval,
+};
 use super::expr::Value;
 use bpc_parser::ast::{Expr, ExprKind, UnaryOp};
 use bpc_resolver::{DefId, DefKind};
@@ -128,19 +130,30 @@ impl Rules<'_> {
                 let value = self.eval_expr(operand, state, overflow);
                 self.consume_value(&value, state, operand.span);
                 let ty = self.expr_ty(expr);
-                let interval = value.interval.map_or_else(
-                    || matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)),
-                    |iv| {
-                        let negated = match (iv.const_lo(), iv.const_hi()) {
-                            (Some(lo), Some(hi)) => Interval {
-                                lo: Bound::Const(lo.saturating_neg()),
-                                hi: Bound::Const(hi.saturating_neg()),
-                            },
-                            _ => Interval::from_type(&ty),
-                        };
-                        Some(clamp_interval(negated, &ty))
-                    },
-                );
+                let raw_negated = value.interval.as_ref().and_then(|iv| {
+                    let lo = iv.const_lo()?;
+                    let hi = iv.const_hi()?;
+                    Some(Interval {
+                        lo: Bound::Const(hi.saturating_neg()),
+                        hi: Bound::Const(lo.saturating_neg()),
+                    })
+                });
+                if self.total
+                    && !self.generic
+                    && raw_negated
+                        .as_ref()
+                        .is_none_or(|negated| !fits_interval(negated, &ty))
+                {
+                    self.report(
+                        "E0446",
+                        "arithmetic in a total function may overflow".to_owned(),
+                        expr.span,
+                        "narrow the operand with a static range so negation fits the integer type",
+                    );
+                }
+                let interval = raw_negated
+                    .map(|negated| clamp_interval(negated, &ty))
+                    .or_else(|| matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)));
                 Value {
                     interval,
                     secret: value.secret,

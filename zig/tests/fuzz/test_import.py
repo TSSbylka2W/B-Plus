@@ -2,8 +2,8 @@ import subprocess, tempfile, os, time, sys
 
 BPC = r"C:\B-Plus\zig\bpc.exe"
 
-code = 'import "nonexistent.b+"\nstate Main { entry { print(1) } }'
-with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
+code = 'import "nonexistent.bplus"\nstate Main { entry { print(1) } }'
+with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
     f.write(code)
     tmp = f.name
 

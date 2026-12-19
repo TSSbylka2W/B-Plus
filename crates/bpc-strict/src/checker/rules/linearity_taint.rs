@@ -1,11 +1,13 @@
+mod taint_call;
+
 use super::index::Index;
 use super::linearity::{
-    LinearityInfo, MAX_LINEARITY_ITERATIONS, ResourceOrigin, fresh_kind, is_escaping_cast,
-    is_local_or_param,
+    LinearityInfo, MAX_LINEARITY_ITERATIONS, ResourceOrigin, is_escaping_cast, is_local_or_param,
 };
 use bpc_parser::ast::{Block, Expr, ExprKind, FunctionItem, Stmt, StmtKind};
-use bpc_resolver::{DefId, DefKind};
+use bpc_resolver::DefId;
 use std::collections::{BTreeMap, BTreeSet};
+use taint_call::call_origins;
 
 pub(super) fn taint_fixpoint(
     function: &FunctionItem,
@@ -262,41 +264,4 @@ fn block_origins(
         }
     }
     origins
-}
-
-fn call_origins(
-    callee: &Expr,
-    args: &[Expr],
-    index: &Index,
-    info: &LinearityInfo,
-    provenance: &BTreeMap<DefId, BTreeSet<ResourceOrigin>>,
-) -> BTreeSet<ResourceOrigin> {
-    let ExprKind::Identifier(name) = &callee.kind else {
-        return BTreeSet::new();
-    };
-    let Some(id) = index.ref_at(callee.span) else {
-        return BTreeSet::new();
-    };
-    match index.def_kind(id) {
-        Some(DefKind::BuiltinFunction) => {
-            let mut origins = BTreeSet::new();
-            if fresh_kind(name).is_some() {
-                origins.insert(ResourceOrigin::Fresh);
-            }
-            origins
-        }
-        Some(DefKind::Function) => {
-            let mut origins = BTreeSet::new();
-            if info.returns_fresh(id) {
-                origins.insert(ResourceOrigin::Fresh);
-            }
-            for (position, arg) in args.iter().enumerate() {
-                if info.returns_param(id, position) {
-                    origins.extend(expr_origins(arg, index, info, provenance));
-                }
-            }
-            origins
-        }
-        _ => BTreeSet::new(),
-    }
 }

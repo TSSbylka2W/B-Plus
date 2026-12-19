@@ -10,6 +10,11 @@ pub(super) fn merge_common_fields(left: &State, right: &State, merged: &mut Stat
             merged.intervals.insert(*id, interval.join(other));
         }
     }
+    for relation in &left.relations {
+        if right.relations.contains(relation) {
+            merged.relations.push(relation.clone());
+        }
+    }
     for id in &left.initialized {
         if right.initialized.contains(id) {
             merged.initialized.insert(*id);

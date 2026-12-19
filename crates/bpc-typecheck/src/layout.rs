@@ -1,5 +1,6 @@
 mod attrs;
 mod builder;
+mod enums;
 pub mod gpu;
 
 use crate::ty::Ty;
@@ -30,10 +31,25 @@ pub struct StructLayout {
     pub fields: Vec<FieldLayout>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EnumLayout {
+    pub def: DefId,
+    pub size: u64,
+    pub align: u64,
+    pub has_payload: bool,
+    pub variants: Vec<EnumVariantLayout>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EnumVariantLayout {
+    pub fields: Vec<FieldLayout>,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LayoutEngine {
     structs: BTreeMap<DefId, StructLayout>,
-    enums: BTreeSet<DefId>,
+    enums: BTreeMap<DefId, EnumLayout>,
+    enum_defs: BTreeSet<DefId>,
 }
 
 impl LayoutEngine {
@@ -52,8 +68,14 @@ impl LayoutEngine {
         for def in builder.defs() {
             let _ = builder.compute(def);
         }
-        let (structs, errors) = builder.finish();
-        let engine = Self { structs, enums };
+        let (structs, mut errors) = builder.finish();
+        let enum_layouts = enums::compute(program, resolution, &structs);
+        let _ = &mut errors;
+        let engine = Self {
+            structs,
+            enums: enum_layouts,
+            enum_defs: enums,
+        };
         (engine, errors)
     }
 
@@ -67,13 +89,29 @@ impl LayoutEngine {
     }
 
     pub fn is_enum(&self, def: DefId) -> bool {
-        self.enums.contains(&def)
+        self.enum_defs.contains(&def)
+    }
+
+    pub fn enum_layout(&self, def: DefId) -> Option<&EnumLayout> {
+        self.enums.get(&def)
+    }
+
+    pub fn enum_field(&self, def: DefId, variant: u32, field: u32) -> Option<&FieldLayout> {
+        self.enums
+            .get(&def)?
+            .variants
+            .get(usize::try_from(variant).ok()?)?
+            .fields
+            .get(usize::try_from(field).ok()?)
     }
 
     pub fn is_aggregate(&self, ty: &Ty) -> bool {
         match ty {
             Ty::Array { .. } => true,
-            Ty::Named(def) => self.structs.contains_key(def),
+            Ty::Named(def) => {
+                self.structs.contains_key(def)
+                    || self.enums.get(def).is_some_and(|layout| layout.has_payload)
+            }
             _ => false,
         }
     }
@@ -115,7 +153,10 @@ impl LayoutEngine {
                 if let Some(layout) = self.structs.get(def) {
                     return (layout.size, layout.align);
                 }
-                if self.enums.contains(def) || !visiting.insert(*def) {
+                if let Some(layout) = self.enums.get(def) {
+                    return (layout.size, layout.align);
+                }
+                if self.enum_defs.contains(def) || !visiting.insert(*def) {
                     return (8, 8);
                 }
                 visiting.remove(def);

@@ -1,8 +1,8 @@
 use super::mono::{MResult, Mono, Subst};
 use crate::ast::{
-    Block, EntryItem, FieldDef, FireItem, ForCStmt, ForRangeStmt, FunctionItem, Item, ItemKind,
-    LetStmt, Param, PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, Stmt,
-    StmtKind, StructItem, Transition,
+    Block, EntryItem, EnumItem, EnumVariantDef, FieldDef, FireItem, ForCStmt, ForRangeStmt,
+    FunctionItem, Item, ItemKind, LetStmt, Param, PipelineItem, PipelinePass, PipelineResource,
+    StateItem, StateMember, Stmt, StmtKind, StructItem, Transition,
 };
 
 impl Mono<'_> {
@@ -11,7 +11,10 @@ impl Mono<'_> {
             ItemKind::Function(function) => ItemKind::Function(FunctionItem {
                 name: function.name.clone(),
                 type_params: function.type_params.clone(),
+                const_params: function.const_params.clone(),
+                bounds: self.rewrite_bounds(&function.bounds, subst, item.span)?,
                 exported: function.exported,
+                attributes: function.attributes.clone(),
                 params: function
                     .params
                     .iter()
@@ -23,11 +26,13 @@ impl Mono<'_> {
                     })
                     .collect::<MResult<Vec<_>>>()?,
                 return_type: self.rewrite_type(&function.return_type, subst, item.span)?,
+                clauses: function.clauses.clone(),
                 body: self.rewrite_block(&function.body, subst)?,
             }),
             ItemKind::Struct(item_struct) => ItemKind::Struct(StructItem {
                 name: item_struct.name.clone(),
                 type_params: item_struct.type_params.clone(),
+                const_params: item_struct.const_params.clone(),
                 attributes: item_struct.attributes.clone(),
                 fields: item_struct
                     .fields
@@ -42,7 +47,26 @@ impl Mono<'_> {
                     })
                     .collect::<MResult<Vec<_>>>()?,
             }),
-            ItemKind::Enum(item_enum) => ItemKind::Enum(item_enum.clone()),
+            ItemKind::Enum(item_enum) => ItemKind::Enum(EnumItem {
+                name: item_enum.name.clone(),
+                type_params: item_enum.type_params.clone(),
+                const_params: item_enum.const_params.clone(),
+                attributes: item_enum.attributes.clone(),
+                variants: item_enum
+                    .variants
+                    .iter()
+                    .map(|variant| {
+                        Ok(EnumVariantDef {
+                            name: variant.name.clone(),
+                            fields: variant
+                                .fields
+                                .iter()
+                                .map(|field| self.rewrite_type(field, subst, item.span))
+                                .collect::<MResult<Vec<_>>>()?,
+                        })
+                    })
+                    .collect::<MResult<Vec<_>>>()?,
+            }),
             ItemKind::State(state) => ItemKind::State(self.rewrite_state(state, subst, item.span)?),
             ItemKind::Entry(entry) => ItemKind::Entry(EntryItem {
                 name: entry.name.clone(),
@@ -61,10 +85,58 @@ impl Mono<'_> {
             }
             ItemKind::Import(import) => ItemKind::Import(import.clone()),
             ItemKind::Global(stmt) => ItemKind::Global(self.rewrite_stmt(stmt, subst)?),
+            ItemKind::Trait(item_trait) => ItemKind::Trait(item_trait.clone()),
+            ItemKind::Impl(item_impl) => {
+                ItemKind::Impl(self.rewrite_impl(item_impl, subst, item.span)?)
+            }
         };
         Ok(Item {
             kind,
             span: item.span,
+        })
+    }
+
+    fn rewrite_impl(
+        &mut self,
+        item_impl: &crate::ast::ImplItem,
+        subst: &Subst,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> MResult<crate::ast::ImplItem> {
+        let self_ty = crate::ast::TypeExpr::Named(item_impl.type_name.clone());
+        let type_name = self.rewrite_type(&self_ty, subst, span)?.render();
+        let mut methods = Vec::new();
+        for method in &item_impl.methods {
+            let mut rewritten = method.clone();
+            rewritten.params = method
+                .params
+                .iter()
+                .map(|param| {
+                    Ok(Param {
+                        name: param.name.clone(),
+                        ty: self.rewrite_type(&param.ty, subst, method.body.span)?,
+                    })
+                })
+                .collect::<MResult<Vec<_>>>()?;
+            rewritten.return_type =
+                self.rewrite_type(&method.return_type, subst, method.body.span)?;
+            rewritten.body = self.rewrite_block(&method.body, subst)?;
+            methods.push(rewritten);
+        }
+        Ok(crate::ast::ImplItem {
+            trait_name: item_impl.trait_name.clone(),
+            type_name,
+            types: item_impl
+                .types
+                .iter()
+                .map(|binding| {
+                    Ok(crate::ast::AssocTypeBinding {
+                        name: binding.name.clone(),
+                        ty: self.rewrite_type(&binding.ty, subst, binding.span)?,
+                        span: binding.span,
+                    })
+                })
+                .collect::<MResult<Vec<_>>>()?,
+            methods,
         })
     }
 

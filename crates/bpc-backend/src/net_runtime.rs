@@ -203,7 +203,7 @@ pub fn tcp_connect_timeout(asm: &mut Assembler) {
 pub fn set_timeout(asm: &mut Assembler) {
     let fail_label = asm.label();
     prologue(asm);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rdi);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -32), Reg::Rdi);
     asm.mov_reg(Reg::Rax, Reg::Rsi);
     asm.zero_reg(Reg::Rdx);
     asm.mov_imm64(Reg::Rcx, 1000);
@@ -212,9 +212,9 @@ pub fn set_timeout(asm: &mut Assembler) {
     asm.mov_reg(Reg::Rax, Reg::Rdx);
     asm.mov_imm64(Reg::Rcx, 1000);
     asm.imul(Reg::Rax, Reg::Rcx);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -24), Reg::Rax);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rax);
     for optname in [21_u64, 20_u64] {
-        asm.mov_reg_mem(Reg::Rdi, Mem::new(Reg::Rbp, -8));
+        asm.mov_reg_mem(Reg::Rdi, Mem::new(Reg::Rbp, -32));
         asm.mov_imm64(Reg::Rsi, 1);
         asm.mov_imm64(Reg::Rdx, optname);
         asm.lea(Reg::R10, Mem::new(Reg::Rbp, -16));

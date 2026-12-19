@@ -1,9 +1,10 @@
+mod expr_coverage;
+
 use super::Checker;
 use bpc_parser::ast::{Block, Expr, ExprKind, Literal, MatchArm, Pattern, UnaryOp};
 use bpc_resolver::DefKind;
 use bpc_typecheck::Ty;
-use std::collections::BTreeSet;
-
+use expr_coverage::Coverage;
 impl Checker<'_> {
     pub(crate) fn check_block(&mut self, block: &Block) -> bool {
         let mut diverges = false;
@@ -48,7 +49,8 @@ impl Checker<'_> {
                 self.check_expr(operand)
             }
             ExprKind::Call { callee, args } => {
-                let mut diverges = self.check_expr(callee);
+                let mut diverges = self.check_unwrap_call(callee);
+                diverges |= self.check_expr(callee);
                 for arg in args {
                     diverges |= self.check_expr(arg);
                 }
@@ -124,16 +126,45 @@ impl Checker<'_> {
         }
     }
 
+    fn check_unwrap_call(&mut self, callee: &Expr) -> bool {
+        let name = match &callee.kind {
+            ExprKind::Member { name, .. } | ExprKind::Identifier(name) => name.as_str(),
+            _ => return false,
+        };
+        if !matches!(name, "unwrap" | "expect" | "panic" | "unwrap_unchecked") {
+            return false;
+        }
+        self.error(
+            "E0436",
+            format!("aborting unwrap call `.{name}()` is forbidden in strict B+"),
+            callee.span,
+            "handle the variant explicitly with `match` or propagate the error status",
+        );
+        true
+    }
+
     fn check_match(&mut self, scrutinee: &Expr, arms: &[MatchArm]) -> bool {
         let scrutinee_ty = self
             .checked
             .ty_of_expr(scrutinee)
             .cloned()
             .unwrap_or(Ty::Any);
+        let critical = self.is_critical_enum(&scrutinee_ty);
         let mut coverage = Coverage::default();
         let mut all_diverge = true;
         for arm in arms {
             let unguarded = arm.guard.is_none();
+            if critical
+                && unguarded
+                && matches!(arm.pattern, Pattern::Wildcard | Pattern::Identifier(_))
+            {
+                self.error(
+                    "E0437",
+                    "critical enum match must name every variant explicitly".to_owned(),
+                    arm.span,
+                    "replace the catch-all arm with one arm per enum variant",
+                );
+            }
             if coverage.wildcard {
                 let fix = Self::removal_fix("remove unreachable match arm", arm.span);
                 self.error_with_fix(
@@ -216,32 +247,37 @@ impl Checker<'_> {
             .def(def_id)
             .is_some_and(|def| def.kind() == DefKind::EnumType)
     }
-}
 
-#[derive(Default)]
-struct Coverage {
-    wildcard: bool,
-    variants: BTreeSet<String>,
-    bools: BTreeSet<bool>,
-    literals: BTreeSet<String>,
-}
-
-impl Coverage {
-    fn record(&mut self, pattern: &Pattern, unguarded: bool) -> bool {
-        if !unguarded {
+    fn is_critical_enum(&self, ty: &Ty) -> bool {
+        let Ty::Named(def_id) = ty else {
+            return false;
+        };
+        let Some(def) = self.resolution.def(*def_id) else {
+            return false;
+        };
+        if def.kind() != DefKind::EnumType {
             return false;
         }
-        match pattern {
-            Pattern::Wildcard | Pattern::Identifier(_) => {
-                self.wildcard = true;
-                false
-            }
-            Pattern::Literal(Literal::Bool(value)) => !self.bools.insert(*value),
-            Pattern::Literal(literal) => !self.literals.insert(format!("{literal:?}")),
-            Pattern::Path(segments) => match segments.get(1) {
-                Some(second) => !self.variants.insert(second.clone()),
-                None => false,
-            },
+        let base = def
+            .name()
+            .split_once("__")
+            .map_or_else(|| def.name(), |(base, _)| base);
+        if matches!(
+            base,
+            "Option" | "Result" | "Status" | "Error" | "Outcome" | "DecodeResult"
+        ) || base.ends_with("Result")
+            || base.ends_with("Error")
+            || base.ends_with("Status")
+        {
+            return true;
         }
+        self.program.items().iter().any(|item| {
+            matches!(&item.kind, bpc_parser::ast::ItemKind::Enum(item_enum)
+                if item_enum.name == def.name()
+                    && item_enum
+                        .attributes
+                        .iter()
+                        .any(|attribute| attribute.name == "critical"))
+        })
     }
 }

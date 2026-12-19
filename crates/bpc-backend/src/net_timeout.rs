@@ -1,4 +1,6 @@
-use crate::net_runtime::{build_sockaddr, check_port, epilogue, fail, set_nodelay, socket_fd};
+use crate::net_runtime::{
+    build_sockaddr, check_negative, check_port, epilogue, fail, set_nodelay, socket_fd,
+};
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 
 const FRAME: i32 = 128;
@@ -30,8 +32,7 @@ fn set_nonblocking(asm: &mut Assembler, fd_slot: i32, enable: bool, fail_label: 
     asm.zero_reg(Reg::Rdx);
     asm.mov_imm64(Reg::Rax, 72);
     asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, fail_label);
+    check_negative(asm, fail_label);
     asm.mov_reg(Reg::R8, Reg::Rax);
     if enable {
         asm.alu_imm32(AluOp::Or, Reg::R8, 0x800);
@@ -45,8 +46,7 @@ fn set_nonblocking(asm: &mut Assembler, fd_slot: i32, enable: bool, fail_label: 
     asm.mov_reg(Reg::Rdx, Reg::R8);
     asm.mov_imm64(Reg::Rax, 72);
     asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, fail_label);
+    check_negative(asm, fail_label);
 }
 
 fn close_fd(asm: &mut Assembler, fd_slot: i32) {
@@ -81,8 +81,7 @@ fn read_error(asm: &mut Assembler, fail_label: usize) {
     asm.lea(Reg::R8, Mem::new(Reg::Rbp, OPT_LEN));
     asm.mov_imm64(Reg::Rax, 55);
     asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, fail_label);
+    check_negative(asm, fail_label);
     asm.mov32_mem(Reg::Rax, Mem::new(Reg::Rbp, OPT_VALUE));
     asm.test(Reg::Rax, Reg::Rax);
     asm.jump_if(Cond::NotEqual, fail_label);
@@ -147,8 +146,7 @@ pub fn tcp_accept(asm: &mut Assembler) {
     asm.lea(Reg::R8, Mem::new(Reg::Rbp, OPT_LEN));
     asm.mov_imm64(Reg::Rax, 55);
     asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, fail_label);
+    check_negative(asm, fail_label);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, TIME_VAL));
     asm.mov_imm64(Reg::Rcx, 1000);
     asm.imul(Reg::Rax, Reg::Rcx);
@@ -192,7 +190,7 @@ pub fn tcp_accept(asm: &mut Assembler) {
     asm.jump(loop_label);
     asm.bind(accepted);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, SAVED_NEW), Reg::Rax);
-    set_nonblocking(asm, SAVED_FD, false, cleanup_new);
+    set_nonblocking(asm, SAVED_NEW, false, cleanup_new);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, SAVED_NEW));
     set_nodelay(asm);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, SAVED_NEW));

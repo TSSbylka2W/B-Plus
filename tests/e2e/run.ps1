@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Bpc = "",
     [ValidateSet("host", "windows", "linux")]
     [string]$Target = "host"
@@ -22,6 +22,7 @@ if ($Target -eq "host") {
     $Target = if ($hostIsWindows) { "windows" } else { "linux" }
 }
 $canRun = ($Target -eq "windows" -and $hostIsWindows) -or ($Target -eq "linux" -and -not $hostIsWindows)
+$clangAvailable = $null -ne (Get-Command clang -ErrorAction SilentlyContinue)
 
 function Test-ElfImage([string]$Path) {
     if (-not (Test-Path $Path)) { return "file not produced" }
@@ -112,10 +113,74 @@ foreach ($line in $cases) {
         $targets = $parts[5].Split(",") | ForEach-Object { $_.Trim() }
         if ($targets -notcontains $Target) { continue }
     }
+    $mode = ""
+    if ($parts.Count -ge 7 -and $parts[6].Trim() -ne "") {
+        $mode = $parts[6].Trim()
+    }
 
     if (-not (Test-Path $src)) { $failed++; Write-Host "[FAIL] $name - source not found: $src" -ForegroundColor Red; continue }
     if (-not (Test-Path $exp)) { $failed++; Write-Host "[FAIL] $name - expected output not found: $exp" -ForegroundColor Red; continue }
     if ($stdinPath -and -not (Test-Path $stdinPath)) { $failed++; Write-Host "[FAIL] $name - stdin file not found: $stdinPath" -ForegroundColor Red; continue }
+
+    if ($mode -eq "llvm") {
+        $outFile = [System.IO.Path]::GetTempFileName()
+        $errFile = [System.IO.Path]::GetTempFileName()
+        $irFile = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".ll")
+        $problems = @()
+        try {
+            if ($clangAvailable) {
+                $argList = @("run", $src, "--backend=llvm")
+                $spArgs = @{
+                    FilePath = $Bpc
+                    ArgumentList = $argList
+                    NoNewWindow = $true
+                    Wait = $true
+                    PassThru = $true
+                    RedirectStandardOutput = $outFile
+                    RedirectStandardError = $errFile
+                }
+                if ($stdinPath) { $spArgs.RedirectStandardInput = $stdinPath }
+                $proc = Start-Process @spArgs
+                $code = $proc.ExitCode
+                $raw = Get-Content $outFile -Raw
+                $err = Get-Content $errFile -Raw
+                $actual = (($raw | Out-String) -replace "\r\n", "`n").Trim()
+                $expected = ([IO.File]::ReadAllText($exp) -replace "\r\n", "`n").Trim()
+                if ($code -ne $expectedCode) { $problems += "exit code $code (expected $expectedCode)" }
+                if ($actual -ne $expected) { $problems += "output mismatch: expected [$expected], actual [$actual]" }
+            } else {
+                $proc = Start-Process -FilePath $Bpc `
+                    -ArgumentList @("emit-llvm", $src, "-o", $irFile) `
+                    -NoNewWindow -Wait -PassThru `
+                    -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+                $code = $proc.ExitCode
+                $err = Get-Content $errFile -Raw
+                if ($code -ne 0) { $problems += "emit-llvm exit code $code" }
+                if (-not (Test-Path $irFile)) {
+                    $problems += "IR file not produced"
+                } else {
+                    $text = [IO.File]::ReadAllText($irFile)
+                    if ($text.Trim().Length -eq 0) { $problems += "IR file is empty" }
+                    foreach ($marker in @("target triple =", "define i32 @main", "@bpc_rt_", "nounwind willreturn", "!range", "noalias", "alias.scope")) {
+                        if ($text -notlike "*$marker*") { $problems += "IR missing marker: $marker" }
+                    }
+                }
+            }
+        } finally {
+            Remove-Item $outFile, $errFile, $irFile -Force -ErrorAction SilentlyContinue
+        }
+        if ($problems.Count -eq 0) {
+            $how = if ($clangAvailable) { "llvm" } else { "llvm IR validated" }
+            $passed++
+            Write-Host "[ OK ] $name ($how)" -ForegroundColor Green
+        } else {
+            $failed++
+            Write-Host "[FAIL] $name (llvm)" -ForegroundColor Red
+            foreach ($problem in $problems) { Write-Host "  $problem" }
+            if ($err) { Write-Host "  stderr:   $(($err | Out-String).Trim())" -ForegroundColor Yellow }
+        }
+        continue
+    }
 
     if ($canRun) {
         $argList = @("run", $src)
@@ -171,16 +236,30 @@ foreach ($line in $cases) {
             Remove-Item $image -Force -ErrorAction SilentlyContinue
         }
 
-        $crossCompiled = ($code -eq 1) -and (($err | Out-String) -match "cannot run")
-        if ($crossCompiled -and -not $problem) {
+        $errText = $err | Out-String
+        $crossCompiled = ($code -eq 1) -and ($errText -match "cannot run") -and -not $problem
+        $compileRejected = ($expectedCode -ne 0) -and
+            ($code -eq $expectedCode) -and
+            ($problem -eq "file not produced") -and
+            ($errText -match "error\[E[0-9]{4}\]")
+
+        if ($expectedCode -eq 0 -and $crossCompiled) {
             $passed++
             Write-Host "[ OK ] $name ($Target image verified)" -ForegroundColor Green
+        } elseif ($compileRejected) {
+            $passed++
+            Write-Host "[ OK ] $name ($Target compile diagnostic, exit $code)" -ForegroundColor Green
+        } elseif ($crossCompiled) {
+            $passed++
+            Write-Host "[ OK ] $name ($Target image verified; expected runtime exit $expectedCode)" -ForegroundColor Green
         } else {
             $failed++
             Write-Host "[FAIL] $name ($Target image)" -ForegroundColor Red
             if ($problem) { Write-Host "  problem: $problem" }
-            if (-not $crossCompiled) { Write-Host "  unexpected exit code $code" }
-            if ($err) { Write-Host "  stderr:   $(($err | Out-String).Trim())" -ForegroundColor Yellow }
+            if ($code -ne $expectedCode -and -not $crossCompiled) {
+                Write-Host "  unexpected exit code $code (expected $expectedCode)"
+            }
+            if ($err) { Write-Host "  stderr:   $($errText.Trim())" -ForegroundColor Yellow }
         }
     }
 }

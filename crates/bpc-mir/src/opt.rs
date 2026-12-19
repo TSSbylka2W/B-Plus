@@ -12,6 +12,10 @@ pub fn optimize_program(program: &mut MirProgram) {
     for function in &mut program.functions {
         optimize_function(function);
     }
+    crate::opt_inline::inline_program(program);
+    for function in &mut program.functions {
+        optimize_function(function);
+    }
 }
 
 fn optimize_function(function: &mut MirFunction) {
@@ -21,6 +25,13 @@ fn optimize_function(function: &mut MirFunction) {
     propagate_copies(function);
     coalesce_single_def_copies(function);
     crate::opt_bce::eliminate_bounds_checks(function);
+    crate::opt_strength::reduce_strength(function);
+    crate::opt_branch::fold_proven_branches(function);
+    remove_unreachable(function);
+    crate::opt_chain::simplify_address_chains(function);
+    crate::opt_mem::forward_memory(function);
+    propagate_copies(function);
+    coalesce_single_def_copies(function);
     crate::opt_licm::hoist_invariants(function);
     eliminate_dead_code(function);
 }

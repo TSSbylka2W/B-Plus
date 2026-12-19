@@ -1,5 +1,0 @@
-import "imports/lib/math.b+"
-
-fn main() {
-    print_i64(square(6) + square(7))
-}

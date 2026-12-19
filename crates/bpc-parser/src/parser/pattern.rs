@@ -44,20 +44,38 @@ impl Parser {
 
     fn parse_path_or_binding(&mut self) -> ParseResult<Pattern> {
         let token = self.advance();
-        let name = self.text(token).to_owned();
-        if self.at(TokenKind::Dot) || self.at(TokenKind::ColonColon) {
-            let mut segments = vec![name];
-            while self.at(TokenKind::Dot) || self.at(TokenKind::ColonColon) {
-                self.advance();
-                let (segment, _) = self.expect_name("expected path segment")?;
-                segments.push(segment);
+        let mut name = self.text(token).to_owned();
+        self.parse_turbofish(&mut name)?;
+        if !self.at(TokenKind::Dot) && !self.at(TokenKind::ColonColon) {
+            if name == "_" {
+                return Ok(Pattern::Wildcard);
             }
+            return Ok(Pattern::Identifier(name));
+        }
+        let mut segments = vec![name];
+        while self.at(TokenKind::Dot) || self.at(TokenKind::ColonColon) {
+            self.advance();
+            let (segment, _) = self.expect_name("expected path segment")?;
+            segments.push(segment);
+        }
+        if self.eat(TokenKind::LParen).is_none() {
             return Ok(Pattern::Path(segments));
         }
-        if name == "_" {
-            return Ok(Pattern::Wildcard);
+        let mut fields = Vec::new();
+        while !self.at(TokenKind::RParen) {
+            if self.at(TokenKind::Eof) {
+                self.expect(TokenKind::RParen, "unterminated payload pattern")?;
+            }
+            fields.push(self.parse_pattern()?);
+            if self.eat(TokenKind::Comma).is_none() {
+                break;
+            }
         }
-        Ok(Pattern::Identifier(name))
+        self.expect(TokenKind::RParen, "expected ) after payload pattern")?;
+        Ok(Pattern::Variant {
+            path: segments,
+            fields,
+        })
     }
 
     pub(crate) fn take_text(&mut self) -> String {

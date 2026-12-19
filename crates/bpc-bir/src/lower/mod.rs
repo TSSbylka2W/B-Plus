@@ -21,8 +21,8 @@ pub struct LoopTargets {
     pub continue_block: BlockId,
 }
 
-pub fn lower_program(hir: &HirProgram, file: &str) -> Result<BirProgram, BirError> {
-    let mut lowerer = Lowerer::new(file);
+pub fn lower_program<'a>(hir: &'a HirProgram, file: &'a str) -> Result<BirProgram, BirError> {
+    let mut lowerer = Lowerer::new(hir, file);
     let globals = hir
         .globals
         .iter()
@@ -50,6 +50,7 @@ pub fn lower_program(hir: &HirProgram, file: &str) -> Result<BirProgram, BirErro
 }
 
 pub struct Lowerer<'a> {
+    pub hir: &'a HirProgram,
     pub file: &'a str,
     pub errors: Vec<Diagnostic>,
     pub regs: Vec<BirReg>,
@@ -60,8 +61,9 @@ pub struct Lowerer<'a> {
 }
 
 impl<'a> Lowerer<'a> {
-    fn new(file: &'a str) -> Self {
+    fn new(hir: &'a HirProgram, file: &'a str) -> Self {
         Self {
+            hir,
             file,
             errors: Vec::new(),
             regs: Vec::new(),
@@ -98,6 +100,9 @@ impl<'a> Lowerer<'a> {
             def: function.def,
             name: function.name.clone(),
             params,
+            param_ranges: function.param_ranges.clone(),
+            return_range: function.return_range,
+            total: function.total,
             return_type: function.return_type.clone(),
             regs: std::mem::take(&mut self.regs),
             blocks: std::mem::take(&mut self.blocks),

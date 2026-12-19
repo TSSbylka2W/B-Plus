@@ -1,0 +1,102 @@
+use crate::emit_fn::FnEmitter;
+use crate::error::LlvmError;
+use crate::support::{DOUBLE, I64, PTR, VOID};
+use bpc_mir::{MirBlockId, MirTerminator, MirVReg};
+
+impl FnEmitter<'_> {
+    pub fn emit_terminator(&mut self, terminator: Option<&MirTerminator>) -> Result<(), LlvmError> {
+        let Some(terminator) = terminator else {
+            return Err(LlvmError::new("MIR block has no terminator"));
+        };
+        match terminator {
+            MirTerminator::Goto(target) => {
+                self.check_block(*target)?;
+                self.push(format!("  br label %b{}", target.index()));
+            }
+            MirTerminator::Branch {
+                condition,
+                then_block,
+                else_block,
+            } => {
+                self.check_block(*then_block)?;
+                self.check_block(*else_block)?;
+                if let Some(taken) = self.branch_outcome(*condition) {
+                    let target = if taken { *then_block } else { *else_block };
+                    self.push(format!("  br label %b{}", target.index()));
+                    return Ok(());
+                }
+                let value = self.load_i64(*condition);
+                let flag = self.fresh();
+                self.push(format!("  {flag} = icmp ne i64 {value}, 0"));
+                self.push(format!(
+                    "  br i1 {flag}, label %b{}, label %b{}",
+                    then_block.index(),
+                    else_block.index()
+                ));
+            }
+            MirTerminator::Return(value) => self.emit_return(*value),
+            MirTerminator::Unreachable => self.push("  unreachable".to_owned()),
+        }
+        Ok(())
+    }
+
+    fn check_block(&self, block: MirBlockId) -> Result<(), LlvmError> {
+        if block.index() >= self.function.blocks.len() {
+            return Err(LlvmError::new("branch to unknown MIR block"));
+        }
+        Ok(())
+    }
+
+    fn branch_outcome(&self, condition: MirVReg) -> Option<bool> {
+        if let Some(bits) = self
+            .analysis
+            .const_int
+            .get(condition.index())
+            .copied()
+            .flatten()
+        {
+            return Some(bits != 0);
+        }
+        let range = self
+            .analysis
+            .single_range
+            .get(condition.index())
+            .copied()
+            .flatten()?;
+        if range.lo > 0 || range.hi < 0 {
+            return Some(true);
+        }
+        if range.lo == 0 && range.hi == 0 {
+            return Some(false);
+        }
+        None
+    }
+
+    fn emit_return(&mut self, value: Option<MirVReg>) {
+        let return_type = self.sig.ret;
+        if return_type == VOID {
+            self.push("  ret void".to_owned());
+            return;
+        }
+        if let Some(value) = value {
+            let raw = self.load_reg(value);
+            let source = self.vtype(value);
+            let converted = self.coerce(raw, source, return_type);
+            self.push(format!("  ret {return_type} {converted}"));
+            return;
+        }
+        let zero = if return_type == DOUBLE {
+            "0.000000e+00"
+        } else if return_type == PTR {
+            "null"
+        } else {
+            "0"
+        };
+        let zero = if return_type == I64 || return_type == PTR || return_type == DOUBLE {
+            zero.to_owned()
+        } else {
+            "0".to_owned()
+        };
+        self.push(format!("  ret {return_type} {zero}"));
+    }
+}

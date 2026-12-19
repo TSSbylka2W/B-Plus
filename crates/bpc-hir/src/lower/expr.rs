@@ -34,10 +34,12 @@ impl Lowerer<'_> {
             ExprKind::Call { callee, args } => self.lower_call(callee, args),
             ExprKind::Member { object, name } => self.lower_member(object, name, expr.span),
             ExprKind::Index { object, index } => {
+                let proven = self.proven_indices.contains(&expr.span);
                 let (_, object) = self.auto_deref_refs(object);
                 HirExprKind::Index {
                     object: Box::new(object),
                     index: Box::new(self.lower_expr(index)),
+                    proven,
                 }
             }
             ExprKind::Array(elements) => HirExprKind::Array(
@@ -125,6 +127,9 @@ impl Lowerer<'_> {
     }
 
     fn lower_call(&mut self, callee: &Expr, args: &[Expr]) -> HirExprKind {
+        if let Some(kind) = self.lower_enum_constructor(callee, args) {
+            return kind;
+        }
         if self.is_len_builtin(callee)
             && args.len() == 1
             && let Ty::Array {
@@ -141,6 +146,24 @@ impl Lowerer<'_> {
             callee: Box::new(self.lower_expr(callee)),
             args: args.iter().map(|arg| self.lower_expr(arg)).collect(),
         }
+    }
+
+    fn lower_enum_constructor(&mut self, callee: &Expr, args: &[Expr]) -> Option<HirExprKind> {
+        let ExprKind::Member { object, name } = &callee.kind else {
+            return None;
+        };
+        let ExprKind::Identifier(base) = &object.kind else {
+            return None;
+        };
+        let def = self.resolution.lookup_from_root(base)?;
+        let enum_id = self.enum_ids.get(&def).copied()?;
+        let variant = self.enum_variant_index(enum_id, name)?;
+        let fields = args.iter().map(|arg| self.lower_expr(arg)).collect();
+        Some(HirExprKind::EnumVariantPayload {
+            enum_id,
+            variant,
+            fields,
+        })
     }
 
     fn is_len_builtin(&self, callee: &Expr) -> bool {

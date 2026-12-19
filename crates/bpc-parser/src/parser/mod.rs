@@ -1,13 +1,17 @@
 mod attr;
+mod closure;
 mod expr;
 mod expr_primary;
 mod import_item;
 mod item;
+mod item_prefix;
+mod item_trait;
 mod names;
 mod pattern;
 mod stmt;
 mod test_item;
 mod ty;
+mod ty_range;
 
 use crate::ast::{Program, TestItem};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
@@ -23,6 +27,9 @@ pub struct Parser {
     errors: Vec<Diagnostic>,
     allow_struct_literal: bool,
     tests: Vec<TestItem>,
+    pending_functions: Vec<crate::ast::Item>,
+    closure_counter: usize,
+    async_depth: usize,
 }
 
 impl Parser {
@@ -41,10 +48,14 @@ impl Parser {
             errors: Vec::new(),
             allow_struct_literal: true,
             tests: Vec::new(),
+            pending_functions: Vec::new(),
+            closure_counter: 0,
+            async_depth: 0,
         }
     }
 
     pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {
+        let forbid_unsafe = self.parse_inner_attributes().unwrap_or_default();
         let mut items = Vec::new();
         while !self.at(TokenKind::Eof) {
             if self.at(TokenKind::Identifier)
@@ -63,7 +74,10 @@ impl Parser {
             }
         }
         if self.errors.is_empty() {
-            Ok(Program::new(items).with_tests(self.tests))
+            items.extend(self.pending_functions);
+            Ok(Program::new(items)
+                .with_tests(self.tests)
+                .with_forbid_unsafe(forbid_unsafe))
         } else {
             Err(self.errors)
         }
@@ -165,7 +179,22 @@ impl Parser {
         help: &str,
         fix: Option<Fix>,
     ) {
-        let created = Diagnostic::try_new("E0001", Severity::Error, Stage::Parser, message);
+        self.error_code_with_fix("E0001", span, message, help, fix);
+    }
+
+    pub(crate) fn error_code(&mut self, code: &str, span: ByteSpan, message: String, help: &str) {
+        self.error_code_with_fix(code, span, message, help, None);
+    }
+
+    fn error_code_with_fix(
+        &mut self,
+        code: &str,
+        span: ByteSpan,
+        message: String,
+        help: &str,
+        fix: Option<Fix>,
+    ) {
+        let created = Diagnostic::try_new(code, Severity::Error, Stage::Parser, message);
         if let Ok(diagnostic) = created {
             let diagnostic = diagnostic
                 .with_file(self.file.clone())
@@ -200,6 +229,8 @@ impl Parser {
             if self.at(TokenKind::KwFn)
                 || self.at(TokenKind::KwStruct)
                 || self.at(TokenKind::KwEnum)
+                || self.at(TokenKind::KwTrait)
+                || self.at(TokenKind::KwImpl)
                 || self.at(TokenKind::KwState)
                 || self.at(TokenKind::KwEntry)
                 || self.at(TokenKind::KwFire)

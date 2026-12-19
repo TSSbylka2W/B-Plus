@@ -7,31 +7,32 @@
 
 | Документ | Для кого | О чём |
 |----------|----------|-------|
-| [../README.md](../README.md) | все | установка, быстрый старт, синтаксис, примеры |
+| [../README.md](../README.md) | все | обзор, сборка, быстрый старт, команды `bpc` |
 | [../AGENTS/README.md](../AGENTS/README.md) | ИИ-агенты | точка входа, порядок чтения, запреты |
-| [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | что сделано, что сломано, что дальше |
-| [ROADMAP.md](ROADMAP.md) | все | вехи P0–P5 и definition of done |
-| [ZERO_COPY.md](ZERO_COPY.md) | все | zero-copy фундамент: раскладка, endian, GPU, `std::net` (M1–M5) |
+| [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | актуальное состояние, проверки, что дальше |
 | [language/README.md](language/README.md) | все | справочник языка по темам |
-| [LANGUAGE.md](LANGUAGE.md) | все | краткая спека и границы языка |
+| [language/diagnostics.md](language/diagnostics.md) | все | диагностика и все 98 активных кодов |
+| [language/en/README.md](language/en/README.md) | English readers | English language reference |
+| [../AGENTS/ERROR_CODES.md](../AGENTS/ERROR_CODES.md) | все | полный каталог кодов с примерами и источниками |
+| [ROADMAP.md](ROADMAP.md) | все | дорожная карта и критерии готовности |
+| [ZERO_COPY.md](ZERO_COPY.md) | все | zero-copy фундамент: раскладка, endian, GPU, сеть |
+| [../CHANGELOG.md](../CHANGELOG.md) | все | канонический changelog на английском |
 | [defense/THESES.md](defense/THESES.md) | докладчик | тезисы выступления на защите |
 | [defense/RUST_VS_BPLUS.md](defense/RUST_VS_BPLUS.md) | все | сравнение Rust и B+ по строгости |
 | [defense/DEMO.md](defense/DEMO.md) | докладчик | сценарий живого демо `E0418`–`E0428` |
 
 ## Справочник языка
 
-Большие разделы README разбиты на небольшие документы:
-
 | Тема | Документ | Статус |
 |------|----------|--------|
 | Состояния и события PLAN | [language/plan.md](language/plan.md) | ✅ |
-| Переменные | [language/variables.md](language/variables.md) | 🟡 |
-| Типы | [language/types.md](language/types.md) | ✅ |
+| Переменные и присваивания | [language/variables.md](language/variables.md) | ✅ |
+| Типы и литералы | [language/types.md](language/types.md) | ✅ |
 | Операторы | [language/operators.md](language/operators.md) | ✅ |
 | Управляющие конструкции | [language/control-flow.md](language/control-flow.md) | ✅ |
 | Функции | [language/functions.md](language/functions.md) | ✅ |
-| Массивы и срезы | [language/collections.md](language/collections.md) | 🟡 |
-| Структуры и enum | [language/structs-enums.md](language/structs-enums.md) | 🟡 |
+| Массивы и срезы | [language/collections.md](language/collections.md) | ✅ |
+| Структуры и enum | [language/structs-enums.md](language/structs-enums.md) | ✅ |
 | Комментарии | [language/comments.md](language/comments.md) | ✅ |
 | Диагностика | [language/diagnostics.md](language/diagnostics.md) | ✅ |
 | METAL | [language/metal.md](language/metal.md) | ✅ |
@@ -42,47 +43,49 @@
 
 | Документ | О чём |
 |----------|-------|
-| [../AGENTS/ARCHITECTURE.md](../AGENTS/ARCHITECTURE.md) | слои компилятора, линкеры, рантаймы |
+| [../AGENTS/ARCHITECTURE.md](../AGENTS/ARCHITECTURE.md) | слои компилятора, бэкенды, рантаймы, форматы PE/ELF |
 | [../AGENTS/INTERNALS.md](../AGENTS/INTERNALS.md) | пайплайн от токена до машинного кода |
-| [../AGENTS/PLATFORMS.md](../AGENTS/PLATFORMS.md) | Windows PE и Linux ELF из одного `.b+` |
-| [../AGENTS/DEPENDENCIES.md](../AGENTS/DEPENDENCIES.md) | самописность, ноль внешних зависимостей |
-| [../AGENTS/RUST_LAYER.md](../AGENTS/RUST_LAYER.md) | строгий драйвер, типы, диагностика на Rust |
-| [../AGENTS/TREE.md](../AGENTS/TREE.md) | полное дерево репозитория |
+| [../AGENTS/PLATFORMS.md](../AGENTS/PLATFORMS.md) | Windows PE и Linux ELF из одного `.bplus` |
+| [../AGENTS/DEPENDENCIES.md](../AGENTS/DEPENDENCIES.md) | автономность сборки и рантайма |
+| [../AGENTS/RUST_LAYER.md](../AGENTS/RUST_LAYER.md) | Rust-крейты, границы и правила |
+| [../AGENTS/TREE.md](../AGENTS/TREE.md) | дерево репозитория |
 
 ## Правила и строгость
 
 | Документ | О чём |
 |----------|-------|
 | [../AGENTS/PHILOSOPHY.md](../AGENTS/PHILOSOPHY.md) | зачем язык, идеология, границы |
-| [../AGENTS/CODE_STYLE.md](../AGENTS/CODE_STYLE.md) | правила кода, включая запрет комментариев |
+| [../AGENTS/CODE_STYLE.md](../AGENTS/CODE_STYLE.md) | правила кода и комментариев |
+| [../CODE_RULES.md](../CODE_RULES.md) | правила разработки, стека и сборки |
 | [../AGENTS/STRICTNESS.md](../AGENTS/STRICTNESS.md) | что именно запрещает строгий чекер |
 | [../AGENTS/ERROR_CODES.md](../AGENTS/ERROR_CODES.md) | стабильные коды диагностик |
-| [../AGENTS/AI_ERRORS.md](../AGENTS/AI_ERRORS.md) | типичные ошибки ИИ-агентов и как их чинить |
+| [../AGENTS/AI_ERRORS.md](../AGENTS/AI_ERRORS.md) | типичные ошибки ИИ-агентов |
 
 ## Работа с репозиторием
 
 | Документ | О чём |
 |----------|-------|
-| [../AGENTS/COMMANDS.md](../AGENTS/COMMANDS.md) | сборка, тесты, запуск, отладка, синхронизация |
+| [../AGENTS/COMMANDS.md](../AGENTS/COMMANDS.md) | сборка, тесты, запуск, E2E |
 | [../AGENTS/GOTCHAS.md](../AGENTS/GOTCHAS.md) | реальные грабли |
-| [../AGENTS/AGENTS_TREE.md](../AGENTS/AGENTS_TREE.md) | дерево папки `AGENTS/` и правила поддержки |
+| [../AGENTS/AGENTS_TREE.md](../AGENTS/AGENTS_TREE.md) | дерево папки `AGENTS/` |
 
 ## Примеры и тесты
 
 | Где | Что |
 |-----|-----|
-| [`../examples/`](../examples/README.md) | `hello`, `fib`, `fizzbuzz`, `basics`, `arrays`, `slices`, `imports`, `bounds`, `bounds_fail`, `types_lite`, `struct_literals`, `references`, `floats`, `plan/*` (включая `statevar`, `stdin_events`, `always`, `guards_chain`, `prelude`), `gpu/blur` |
-| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt`, `run.ps1`, `expected/` (22 кейса: Windows PE и ELF-образы) |
-| [`../benchmarks/`](../benchmarks/RESULTS.md) | `fib`, `loop_sum`, `sieve`, `collatz`, `sort`, `matmul` на B+, C, C++, Zig, Rust и Python + [`compare.ps1`](../benchmarks/compare.ps1) и [`RESULTS.md`](../benchmarks/RESULTS.md) |
+| [`../examples/`](../examples/README.md) | примеры `.bplus`: METAL, PLAN, GPU, сеть, файлы, память, generics, closures, stage3–stage9 |
+| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt` (62 кейса; на Linux-цели 58, 4 Windows-only пропускаются), `run.ps1`, `expected/` |
+| [`../tests/lessons/`](../tests/README.md) | 14 уроков-регрессий на коды диагностик |
+| [`../benchmarks/`](../benchmarks/RESULTS.md) | бенчмарки B+, C, C++, Zig, Rust и Python (исторические, Zig-эпоха) |
 
-## Релизы
+## Релизы и история
 
 | Где | Что |
 |-----|-----|
-| [`../releases/`](../releases/README.md) | архивы `bpc` для Windows и Linux, по папке на версию |
-| [`../releases/HISTORY.md`](../releases/HISTORY.md) | история всех версий: что менялось и когда |
-| [`../releases/0.2.2/`](../releases/0.2.2/NOTES.md) | заметки текущего релиза и отчёт о тестах |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | канонический changelog на английском |
+| [`../releases/`](../releases/README.md) | архивы `bpc` эпохи Zig (исторические) |
+| [`../releases/HISTORY.md`](../releases/HISTORY.md) | история версий до Rust-миграции |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | текущий changelog, включая `1.0.0-dev` |
+| [`../zig/`](../zig/build.zig) | устаревшая Zig-реализация, сохранённая как история |
 
 ## Правило поддержки
 

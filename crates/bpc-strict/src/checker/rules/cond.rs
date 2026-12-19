@@ -171,6 +171,8 @@ impl Rules<'_> {
         {
             refine_square(id, flip_op(op), limit, &mut then_state);
         }
+        self.refine_relation(op, left, right, &mut then_state);
+        self.refine_relation(negate_op(op), left, right, &mut else_state);
         (then_state, else_state)
     }
 }

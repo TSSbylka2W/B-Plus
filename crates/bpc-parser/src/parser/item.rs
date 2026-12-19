@@ -1,35 +1,68 @@
+mod item_state;
+
+use super::item_prefix::ItemPrefix;
 use super::{ParseResult, Parser};
 use crate::ast::{
-    EntryItem, EnumItem, FireItem, FunctionItem, Item, ItemKind, Param, PipelineItem, PipelinePass,
-    PipelineResource, StateItem, StateMember, StructItem, Transition,
+    EntryItem, EnumItem, EnumVariantDef, FireItem, FunctionItem, Item, ItemKind, Param, StructItem,
 };
 use bpc_lexer::TokenKind;
 
 impl Parser {
     pub(crate) fn parse_item(&mut self) -> ParseResult<Item> {
         let start = self.peek().start();
-        let attributes = self.parse_attributes()?;
-        let _ = self.eat(TokenKind::KwPub);
-        let exported = self.eat(TokenKind::KwExport).is_some();
-        if !attributes.is_empty() && self.kind() != TokenKind::KwStruct {
-            let span = attributes
-                .first()
-                .map_or_else(|| self.peek().span(), |attribute| attribute.span);
-            self.error(
-                span,
-                "attributes are only supported on structs and fields".to_owned(),
-                "move the attribute to a struct or struct field",
-            );
-            return Err(());
-        }
+        let ItemPrefix {
+            attributes,
+            exported,
+            async_token,
+            comptime_token,
+        } = self.parse_item_prefix()?;
         let mut kind = match self.kind() {
-            TokenKind::KwFn => ItemKind::Function(self.parse_function()?),
+            TokenKind::KwFn => {
+                let parsed = if async_token.is_some() {
+                    self.async_depth += 1;
+                    let result = self.parse_function();
+                    self.async_depth -= 1;
+                    result
+                } else {
+                    self.parse_function()
+                };
+                let mut item = parsed?;
+                item.attributes = attributes;
+                if let Some(token) = async_token {
+                    item.attributes.push(crate::ast::Attribute {
+                        name: "async".to_owned(),
+                        arg: None,
+                        span: token.span(),
+                    });
+                }
+                if let Some(token) = comptime_token {
+                    item.attributes.push(crate::ast::Attribute {
+                        name: "comptime".to_owned(),
+                        arg: None,
+                        span: token.span(),
+                    });
+                }
+                ItemKind::Function(item)
+            }
+            TokenKind::KwTrait => {
+                let mut item = self.parse_trait()?;
+                item.constraints.extend(attributes);
+                ItemKind::Trait(item)
+            }
+            TokenKind::KwImpl => ItemKind::Impl(self.parse_impl()?),
+            kind if self.at_leading_trait() && kind != TokenKind::KwImpl => {
+                ItemKind::Trait(self.parse_leading_trait(attributes)?)
+            }
             TokenKind::KwStruct => {
                 let mut item = self.parse_struct()?;
                 item.attributes = attributes;
                 ItemKind::Struct(item)
             }
-            TokenKind::KwEnum => ItemKind::Enum(self.parse_enum()?),
+            TokenKind::KwEnum => {
+                let mut item = self.parse_enum()?;
+                item.attributes = attributes;
+                ItemKind::Enum(item)
+            }
             TokenKind::KwState => ItemKind::State(self.parse_state()?),
             TokenKind::KwEntry => ItemKind::Entry(self.parse_entry()?),
             TokenKind::KwFire => ItemKind::Fire(self.parse_fire()?),
@@ -57,10 +90,10 @@ impl Parser {
         })
     }
 
-    fn parse_function(&mut self) -> ParseResult<FunctionItem> {
+    pub(super) fn parse_function(&mut self) -> ParseResult<FunctionItem> {
         self.expect(TokenKind::KwFn, "expected fn")?;
         let (name, _) = self.expect_name("function needs a name")?;
-        let type_params = self.parse_type_params()?;
+        let (type_params, const_params, bounds) = self.parse_bounded_type_params()?;
         self.expect(TokenKind::LParen, "expected ( after function name")?;
         let mut params = Vec::new();
         while !self.at(TokenKind::RParen) {
@@ -81,13 +114,37 @@ impl Parser {
         } else {
             crate::ast::TypeExpr::Named("void".to_owned())
         };
+        let mut clauses = Vec::new();
+        loop {
+            if !self.at(TokenKind::Identifier) {
+                break;
+            }
+            let kind = match self.text(self.peek()) {
+                "requires" => crate::ast::ContractKind::Requires,
+                "ensures" => crate::ast::ContractKind::Ensures,
+                "decreases" => crate::ast::ContractKind::Decreases,
+                _ => break,
+            };
+            let start = self.advance().start();
+            let expr = self.with_struct_literal(false, Self::parse_expr)?;
+            clauses.push(crate::ast::ContractClause {
+                kind,
+                expr,
+                span: self.span(start),
+            });
+            let _ = self.eat(TokenKind::Comma);
+        }
         let body = self.parse_block()?;
         Ok(FunctionItem {
             name,
             type_params,
+            const_params,
+            bounds,
             exported: false,
+            attributes: Vec::new(),
             params,
             return_type,
+            clauses,
             body,
         })
     }
@@ -95,7 +152,7 @@ impl Parser {
     fn parse_struct(&mut self) -> ParseResult<StructItem> {
         self.expect(TokenKind::KwStruct, "expected struct")?;
         let (name, _) = self.expect_name("struct needs a name")?;
-        let type_params = self.parse_type_params()?;
+        let (type_params, const_params) = self.parse_type_params()?;
         self.expect(TokenKind::LBrace, "expected { after struct name")?;
         let mut fields = Vec::new();
         while !self.at(TokenKind::RBrace) {
@@ -120,6 +177,7 @@ impl Parser {
         Ok(StructItem {
             name,
             type_params,
+            const_params,
             attributes: Vec::new(),
             fields,
         })
@@ -128,6 +186,7 @@ impl Parser {
     fn parse_enum(&mut self) -> ParseResult<EnumItem> {
         self.expect(TokenKind::KwEnum, "expected enum")?;
         let (name, _) = self.expect_name("enum needs a name")?;
+        let (type_params, const_params) = self.parse_type_params()?;
         self.expect(TokenKind::LBrace, "expected { after enum name")?;
         let mut variants = Vec::new();
         while !self.at(TokenKind::RBrace) {
@@ -135,13 +194,32 @@ impl Parser {
                 self.expect(TokenKind::RBrace, "unterminated enum body")?;
             }
             let (variant, _) = self.expect_name("enum variant needs a name")?;
-            variants.push(variant);
+            let mut fields = Vec::new();
+            if self.eat(TokenKind::LParen).is_some() {
+                while !self.at(TokenKind::RParen) {
+                    fields.push(self.parse_type()?);
+                    if self.eat(TokenKind::Comma).is_none() {
+                        break;
+                    }
+                }
+                self.expect(TokenKind::RParen, "expected ) after variant payload")?;
+            }
+            variants.push(EnumVariantDef {
+                name: variant,
+                fields,
+            });
             if self.eat(TokenKind::Comma).is_none() {
                 break;
             }
         }
         self.expect(TokenKind::RBrace, "expected } after enum variants")?;
-        Ok(EnumItem { name, variants })
+        Ok(EnumItem {
+            name,
+            type_params,
+            const_params,
+            attributes: Vec::new(),
+            variants,
+        })
     }
 
     fn parse_entry(&mut self) -> ParseResult<EntryItem> {
@@ -167,122 +245,5 @@ impl Parser {
             Vec::new()
         };
         Ok(FireItem { event, args })
-    }
-
-    fn parse_state(&mut self) -> ParseResult<StateItem> {
-        self.expect(TokenKind::KwState, "expected state")?;
-        let (name, _) = self.expect_name("state needs a name")?;
-        self.expect(TokenKind::LBrace, "expected { after state name")?;
-        let mut members = Vec::new();
-        while !self.at(TokenKind::RBrace) {
-            if self.at(TokenKind::Eof) {
-                self.expect(TokenKind::RBrace, "unterminated state body")?;
-            }
-            members.push(self.parse_state_member()?);
-        }
-        self.expect(TokenKind::RBrace, "expected } after state body")?;
-        Ok(StateItem { name, members })
-    }
-
-    fn parse_state_member(&mut self) -> ParseResult<StateMember> {
-        match self.kind() {
-            TokenKind::KwVar | TokenKind::KwLet | TokenKind::KwConst => {
-                Ok(StateMember::Var(self.parse_stmt()?))
-            }
-            TokenKind::KwEntry => {
-                self.advance();
-                Ok(StateMember::Entry(self.parse_block()?))
-            }
-            TokenKind::KwExit => {
-                self.advance();
-                Ok(StateMember::Exit(self.parse_block()?))
-            }
-            TokenKind::KwOn | TokenKind::KwAlways => {
-                Ok(StateMember::Transition(self.parse_transition()?))
-            }
-            other => {
-                let token = self.peek();
-                self.error_at(
-                    token,
-                    format!("unexpected token in state: {}", other.name()),
-                    "state members are var, entry, exit, on or always",
-                );
-                Err(())
-            }
-        }
-    }
-
-    fn parse_transition(&mut self) -> ParseResult<Transition> {
-        let always = self.eat(TokenKind::KwAlways).is_some();
-        let event = if always {
-            "always".to_owned()
-        } else {
-            self.expect(TokenKind::KwOn, "expected on or always")?;
-            self.expect_name("transition needs an event name")?.0
-        };
-        let guard = if self.eat(TokenKind::LBracket).is_some() {
-            let expression = self.with_struct_literal(false, Self::parse_expr)?;
-            self.expect(TokenKind::RBracket, "expected ] after guard expression")?;
-            Some(expression)
-        } else {
-            None
-        };
-        self.expect(TokenKind::Arrow, "expected -> before target state")?;
-        let target = if self.eat(TokenKind::KwSelf).is_some() {
-            "Self".to_owned()
-        } else {
-            self.expect_name("transition needs a target state")?.0
-        };
-        let body = if self.at(TokenKind::LBrace) {
-            Some(self.parse_block()?)
-        } else {
-            None
-        };
-        Ok(Transition {
-            event,
-            guard,
-            target,
-            body,
-        })
-    }
-
-    fn parse_pipeline(&mut self) -> ParseResult<PipelineItem> {
-        self.expect(TokenKind::KwPipeline, "expected pipeline")?;
-        let (name, _) = self.expect_name("pipeline needs a name")?;
-        self.expect(TokenKind::LBrace, "expected { after pipeline name")?;
-        let mut resources = Vec::new();
-        let mut passes = Vec::new();
-        while !self.at(TokenKind::RBrace) {
-            if self.at(TokenKind::Eof) {
-                self.expect(TokenKind::RBrace, "unterminated pipeline body")?;
-            }
-            let (section, section_span) = self.expect_name("expected resource or pass")?;
-            let (item_name, _) = self.expect_name("pipeline section needs a name")?;
-            let block = self.parse_block()?;
-            match section.as_str() {
-                "resource" => resources.push(PipelineResource {
-                    name: item_name,
-                    statements: block.statements,
-                }),
-                "pass" => passes.push(PipelinePass {
-                    name: item_name,
-                    statements: block.statements,
-                }),
-                _ => {
-                    self.error(
-                        section_span,
-                        format!("unknown pipeline section {section}"),
-                        "use resource or pass",
-                    );
-                    return Err(());
-                }
-            }
-        }
-        self.expect(TokenKind::RBrace, "expected } after pipeline body")?;
-        Ok(PipelineItem {
-            name,
-            resources,
-            passes,
-        })
     }
 }
