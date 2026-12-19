@@ -1,0 +1,14 @@
+exhaustive_match|E0510|match must cover every enum variant
+decreases_missing|E0511|total loops need a provable decreases measure
+decreases_grows|E0511|decreases measure must strictly decrease
+contract_precondition|E0512|caller must prove requires
+contract_postcondition|E0512|return must prove ensures
+pure_effect|E0513|pure functions cannot perform IO
+no_alloc_effect|E0513|#[no_alloc] functions cannot allocate
+must_use_ignored|E0514|#[must_use] result cannot be dropped
+option_ignored|E0514|Option result cannot be ignored
+forbid_unsafe|E0515|#![forbid(unsafe)] rejects raw pointers
+out_of_bounds|E0328|array index must be in bounds
+division_by_zero|E0329|division by zero is rejected at compile time
+write_through_shared_ref|E0315|cannot write through a shared reference
+unknown_name|E0101|unknown identifiers must be reported

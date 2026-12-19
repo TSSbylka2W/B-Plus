@@ -1,0 +1,23 @@
+#[repr(C)]
+struct Header {
+    magic: be_u32
+    tag: be_u16
+    len: u16
+}
+
+#[packed]
+struct Packed {
+    flag: u8
+    value: be_u32
+}
+
+fn main() {
+    let h = Header { magic: 0x01020304, tag: 0x0506, len: 3 }
+    print_i64(h.magic as i64)
+    print_i64(h.tag as i64)
+    print_i64(h.len as i64)
+
+    let p = Packed { flag: 7, value: 0x11223344 }
+    print_i64(p.flag as i64)
+    print_i64(p.value as i64)
+}

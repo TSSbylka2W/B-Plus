@@ -1,0 +1,82 @@
+#[derive(Clone, Eq, Debug)]
+struct Point {
+    x: i64
+    y: i64
+}
+
+#[derive(Clone, Eq, Debug)]
+enum Shape {
+    Dot,
+    Circle(i64),
+    Rect(i64, i64),
+}
+
+#[derive(Clone, Eq, Debug)]
+struct Bag {
+    label: string
+    point: Point
+    values: [3]i64
+}
+
+#[derive(Clone, Eq, Debug)]
+struct Boxed<T> {
+    value: T
+}
+
+fn show_twice<T: Clone + Eq + Debug>(x: T) -> T {
+    let first: T = Clone.clone(x)
+    print(Debug.debug(first))
+    let second: T = Clone.clone(first)
+    if Eq.eq(first, second) {
+        return second
+    }
+    return first
+}
+
+fn main() {
+    let p: Point = Point { x: 3, y: 4 }
+    let q: Point = Point.clone(p)
+    print(Point.debug(q))
+    print_bool(Point.eq(p, q))
+    let moved: Point = Point { x: 3, y: 5 }
+    print_bool(Point.eq(p, moved))
+
+    let dot: Shape = Shape.Dot
+    let circle: Shape = Shape.Circle(7)
+    let rect: Shape = Shape.Rect(2, 9)
+    print(Shape.debug(dot))
+    print(Shape.debug(Shape.clone(circle)))
+    print_bool(Shape.eq(circle, Shape.clone(circle)))
+    print_bool(Shape.eq(circle, rect))
+    print(Shape.debug(rect))
+
+    let ok: bool = true
+    print(Point.debug(Point { x: 1, y: 2 }))
+
+    var bag: Bag = Bag { label: "kit", point: p, values: [5, 6, 7] }
+    let bag_copy: Bag = Bag.clone(bag)
+    print(Bag.debug(bag_copy))
+    print_bool(Bag.eq(bag, bag_copy))
+    bag.values[1] = 60
+    print_bool(Bag.eq(bag, bag_copy))
+    print_bag_flag(ok)
+
+    let boxed: Boxed<i64> = Boxed::<i64> { value: 11 }
+    let twice: Boxed<i64> = show_twice::<Boxed<i64>>(boxed)
+    print_i64(twice.value)
+    let flag: Flag = Flag { first: true, second: false }
+    print(Flag.debug(Flag.clone(flag)))
+    print_bool(Flag.eq(flag, Flag.clone(flag)))
+}
+
+#[derive(Clone, Eq, Debug)]
+struct Flag {
+    first: bool
+    second: bool
+}
+
+fn print_bag_flag(ok: bool) {
+    if ok {
+        print("ready")
+    }
+}

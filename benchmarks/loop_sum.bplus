@@ -1,0 +1,12 @@
+// Tight integer loop: checksum of squares modulo 97 over 1..20_000_000.
+// The modulo keeps the compiler from folding the loop into a closed form.
+fn main() {
+    let n: i64 = 20000000;
+    var i: i64 = 1;
+    var sum: i64 = 0;
+    while i <= n {
+        sum += (i * i) % 97;
+        i += 1;
+    }
+    print_i64(sum);
+}

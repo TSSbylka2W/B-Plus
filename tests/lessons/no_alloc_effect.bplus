@@ -1,0 +1,7 @@
+#[no_alloc]
+fn grab() {
+    let p: i64 = mem_alloc(8)
+    if p == 0 { return }
+    mem_free(p)
+}
+fn main() { grab() }

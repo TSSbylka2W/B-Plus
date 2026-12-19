@@ -1,0 +1,24 @@
+fn fib(n: i64) -> i64 {
+    if n <= 1 { return n }
+    var a: i64 = 0
+    var b: i64 = 1
+    var i: i64 = 2
+    while i <= n {
+        let next: i64 = a + b
+        a = b
+        b = next
+        i += 1
+    }
+    return b
+}
+
+fn main() {
+    let same: bool = fib(10) == 55
+    if same { print_i64(fib(10)) } else { print_i64(0) }
+    var count: i64 = 0
+    loop {
+        count += 1
+        if count >= 3 { break }
+    }
+    print_i64(count)
+}

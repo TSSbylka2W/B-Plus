@@ -1,0 +1,259 @@
+# PLAN: states and events
+
+PLAN is a deterministic state machine. A program declares states,
+transitions, and entry points; `fire` fixes the event order.
+
+## State
+
+```bplus
+state Red {
+    on timer -> Green
+    entry { print("RED\n") }
+}
+```
+
+A state can contain variables (`var`), transitions (`on`, `always`), and
+`entry` / `exit` blocks.
+
+## Event transition
+
+```bplus
+on <event> -> <TargetState>
+```
+
+When the event fires, `exit` of the current state runs first, then the
+transition body, then `entry` of the target state.
+
+```bplus
+state Green {
+    on timer -> Yellow
+    on pedestrian -> Red
+}
+```
+
+## Guard
+
+A condition in square brackets is checked before the transition:
+
+```bplus
+on open [key == 1] -> Opened
+```
+
+If it is false, that handler is skipped and the next `on` for the same event is
+tried. Handlers are tried in declaration order; the first one whose guard passes
+(or the first without a guard) wins. Guards are compiled into a function
+returning `bool`.
+
+```bplus
+state Door {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+```
+
+## Transition body
+
+A braced body runs between `exit` and `entry`:
+
+```bplus
+state Idle {
+    on activate -> Active { print("switching\n") }
+    entry { print("idle\n") }
+    exit { print("leaving idle\n") }
+}
+
+state Active {
+    entry { print("active\n") }
+}
+
+fire activate
+```
+
+## Self target
+
+`-> Self` stays in the current state. `exit` and `entry` do not run, but the
+transition body does:
+
+```bplus
+state Active {
+    on bump -> Self { print("bump\n") }
+    entry { print("active\n") }
+}
+
+fire bump
+```
+
+## Unconditional transition
+
+```bplus
+always -> <TargetState>
+```
+
+`always` is checked right after `entry` of the new state (and after every
+transition into it), without waiting for an event. If the guard passes, the
+transition runs and the check repeats for the new state; otherwise the machine
+stays in the state and waits for an event.
+
+```bplus
+state Boot {
+    var attempts = 0
+    always [attempts < 2] -> Retry {
+        attempts += 1
+    }
+    on go -> Ready
+}
+
+state Retry {
+    always -> Boot
+}
+```
+
+An `always` chain runs until it settles. A cycle must have a guard, otherwise
+the program loops forever; a guarded cycle re-checks the condition on every
+iteration.
+
+`fire` never triggers `always`: events are handled only by `on` transitions.
+
+## Entry and exit
+
+```bplus
+state Door {
+    entry { print("entered\n") }
+    exit  { print("left\n") }
+    on open -> Opened
+}
+```
+
+- `entry { ... }` runs on entering the state;
+- `exit { ... }` runs before leaving it.
+
+For `-> Self` neither block runs.
+
+## Event order
+
+```bplus
+fire open
+fire knock
+```
+
+`fire` lists events in the order they arrive. The compiler builds a
+deterministic dispatcher that selects the handler for the current state.
+
+## Events from stdin
+
+Instead of a static `fire` list, a program can read events line by line from
+stdin:
+
+```bplus
+state Idle {
+    on open -> Opened
+    entry { print("idle\n") }
+}
+
+state Opened {
+    on close -> Idle
+    entry { print("opened\n") }
+}
+
+fire stdin
+```
+
+`fire stdin` starts a loop: `bpc_read_line` reads a line, strips the newline,
+and matches it against the program's known events. Unknown lines are
+ignored, and EOF ends the program. An event only fires if the current state
+has a transition for it.
+
+```console
+$ printf 'open\nclose\n' | bpc run stdin_events.bplus
+idle
+opened
+idle
+```
+
+## Entry points
+
+```bplus
+entry main {
+    print("Starting...\n")
+}
+```
+
+`entry` runs once at startup. In a PLAN program `entry main` runs before the
+state machine starts: its body first, then `entry` of the initial state.
+
+```bplus
+export entry Plugin_Init {
+    print("init\n")
+}
+```
+
+`export entry` is exported from a DLL (`bpc dll -exports`).
+
+## Print
+
+```bplus
+print("text")
+```
+
+Escapes: `\n`, `\r`, `\t`, `\\`, `\"`.
+
+## Complete example
+
+```bplus
+state Locked {
+    on open [false] -> Broken
+    on knock [true] -> Opened
+    entry { print("locked\n") }
+    exit  { print("unlock\n") }
+}
+
+state Opened {
+    entry { print("opened\n") }
+    exit  { print("lock\n") }
+    on close -> Locked
+}
+
+state Broken {
+    entry { print("broken\n") }
+}
+
+fire open
+fire knock
+fire close
+```
+
+## Limitations
+
+| Feature | Status | Note |
+|---------|--------|------|
+| `state`, `on`, `always` | ✅ | E2E covered |
+| `entry`, `exit` | ✅ | E2E covered |
+| guard `[expr]` | ✅ | E2E covered |
+| transition body `{ ... }` | ✅ | E2E covered |
+| `-> Self` | ✅ | E2E covered |
+| `fire` | ✅ | deterministic order |
+| state variables across transitions | ✅ | slots, E2E covered |
+| `stdin` to events | ✅ | `fire stdin`, E2E covered |
+
+State variables keep their values across transitions and separate `fire`
+calls. Variables declared inside one handler body are locals.
+
+## See also
+
+- [Variables](variables.md)
+- [Types](types.md)
+- [Operators](operators.md)
+- [Control flow](control-flow.md)

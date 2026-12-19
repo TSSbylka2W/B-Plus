@@ -1,0 +1,63 @@
+fn main() {
+    var payload: [4]u8 = [112, 105, 110, 103]
+    var incoming: [4]u8
+    for i in 0..4 {
+        incoming[i] = 0
+    }
+    var sender: i64 = net_udp_bind(0)
+    if sender < 0 {
+        print_i64(sender)
+    }
+    let sender_timeout: i64 = net_set_timeout(sender, 5000)
+    if sender_timeout < 0 {
+        print_i64(sender_timeout)
+    }
+    var receiver: i64 = net_udp_bind(0)
+    if receiver < 0 {
+        print_i64(receiver)
+    }
+    let receiver_timeout: i64 = net_set_timeout(receiver, 5000)
+    if receiver_timeout < 0 {
+        print_i64(receiver_timeout)
+    }
+    var port: i64 = net_local_port(receiver)
+    var sent: i64 = net_udp_send_to(sender, &mut payload[0], 4, port)
+    if sent == 4 {
+        print_i64(sent)
+    } else {
+        print_i64(sent)
+    }
+    var received: i64 = net_udp_recv_from(receiver, &mut incoming[0], 4)
+    if received < 0 {
+        print_i64(received)
+    } else {
+        print_i64(received)
+    }
+    for i in 0..4 {
+        print_i64(incoming[i] as i64)
+    }
+    let nonblocking: i64 = net_set_nonblocking(receiver, 1)
+    if nonblocking < 0 {
+        print_i64(nonblocking)
+    } else {
+        print_i64(nonblocking)
+    }
+    let again: i64 = net_udp_recv_from(receiver, &mut incoming[0], 4)
+    if again < 0 {
+        print_i64(again)
+    } else {
+        print_i64(again)
+    }
+    let closed_sender: i64 = net_close(sender)
+    if closed_sender < 0 {
+        print_i64(closed_sender)
+    } else {
+        print_i64(closed_sender)
+    }
+    let closed_receiver: i64 = net_close(receiver)
+    if closed_receiver < 0 {
+        print_i64(closed_receiver)
+    } else {
+        print_i64(closed_receiver)
+    }
+}

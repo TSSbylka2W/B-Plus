@@ -1,0 +1,2 @@
+fn find() -> Option<i64> { return Option::<i64>.Some(1) }
+fn main() { find() }

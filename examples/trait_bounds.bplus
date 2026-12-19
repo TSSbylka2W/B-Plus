@@ -1,0 +1,26 @@
+pure trait Score {
+    fn score(x: Self) -> i64;
+}
+
+struct Pair {
+    a: i64,
+    b: i64,
+}
+
+impl Score for i64 {
+    fn score(x: i64) -> i64 { return x + 1 }
+}
+
+impl Score for Pair {
+    fn score(x: Pair) -> i64 { return x.a + x.b }
+}
+
+fn apply<T: Score>(x: T) -> i64 {
+    return Score.score(x)
+}
+
+fn main() {
+    print_i64(apply::<i64>(41))
+    print_i64(apply::<Pair>(Pair { a: 20, b: 22 }))
+    print_i64(apply::<i64>(1))
+}

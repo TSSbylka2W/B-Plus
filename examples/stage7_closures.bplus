@@ -1,0 +1,36 @@
+fn apply(f: fn(i64) -> i64, x: i64) -> i64 {
+    return f(x)
+}
+
+fn combine(f: fn(i64) -> i64, g: fn(i64) -> i64, x: i64) -> i64 {
+    return f(g(x))
+}
+
+fn main() {
+    var offset: i64 = 10
+    let add = move |x: i64| x + offset
+    offset = 100
+    print_i64(add(5))
+
+    var factor: i64 = 3
+    let scale = move |x: i64| x * factor
+    factor = 100
+    print_i64(scale(7))
+
+    let add_alias = add
+    print_i64(add_alias(20))
+    print_i64(apply(add, 7))
+    print_i64(apply(move |x: i64| x + 2, 40))
+    print_i64(combine(scale, add, 2))
+
+    var base: i64 = 1
+    let first = move |x: i64| x + base
+    base = 50
+    let second = move |x: i64| x + base
+    print_i64(first(1))
+    print_i64(second(1))
+
+    let total: i64 = 5
+    let sum = move |a: i64, b: i64| a + b + total
+    print_i64(sum(3, 4))
+}

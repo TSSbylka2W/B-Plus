@@ -1,0 +1,15 @@
+state Idle {
+    var seen = 0
+    on open -> Opened {
+        seen += 1
+        print("opening")
+    }
+    entry { print("idle") }
+}
+
+state Opened {
+    on close -> Idle { print("closing") }
+    entry { print("opened") }
+}
+
+fire stdin

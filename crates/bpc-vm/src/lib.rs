@@ -1,0 +1,22 @@
+#![forbid(unsafe_code)]
+
+mod builtins;
+mod error;
+mod exec;
+mod exec_mem;
+mod f32_bits;
+mod file_io;
+mod float;
+mod frame;
+mod memory;
+mod memory_ops;
+mod net;
+mod stdlib;
+mod text;
+mod value;
+
+pub use error::VmError;
+pub use exec::{VmOutput, run_program, run_program_with_input, uses_stdin};
+
+#[cfg(test)]
+mod vm_tests;

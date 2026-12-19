@@ -1,0 +1,36 @@
+struct Buffer<const N: i64> {
+    data: [N + 1]i64
+}
+
+#[total]
+fn inner<const N: i64>(buf: Buffer<N>, idx: i64[0..N - 1]) -> i64 {
+    return buf.data[idx]
+}
+
+#[total]
+fn last<const N: i64>(buf: Buffer<N>) -> i64 {
+    return buf.data[N]
+}
+
+#[total]
+fn tail<const N: i64>(xs: [N]i64, idx: i64[1..N]) -> i64 {
+    return xs[idx]
+}
+
+fn sum<const N: i64>(xs: [N]i64) -> i64 {
+    var total: i64 = 0;
+    for i in 0..N {
+        total += xs[i]
+    }
+    return total
+}
+
+fn main() {
+    let first: Buffer<4> = Buffer::<4> { data: [10, 20, 30, 40, 50] }
+    let second: Buffer<4> = Buffer::<4> { data: [10, 20, 30, 40, 50] }
+    print_i64(inner::<4>(first, 2))
+    print_i64(last::<4>(second))
+    let xs: [5]i64 = [1, 2, 3, 4, 5]
+    print_i64(tail::<5>(xs, 4))
+    print_i64(sum::<5>(xs))
+}

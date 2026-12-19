@@ -1,0 +1,65 @@
+use super::capabilities::Capability;
+use super::capabilities_walk::CapabilityScanner;
+use bpc_parser::ast::Expr;
+use bpc_resolver::DefId;
+
+impl CapabilityScanner<'_> {
+    pub(super) fn check_builtin_call(&mut self, expr: &Expr, name: &str) {
+        if Capability::from_constructor(name).is_some() {
+            if !self.trusted {
+                self.issue(
+                    "E0431",
+                    format!("capability constructor `{name}` is only allowed in a trusted entry root"),
+                    expr.span,
+                    "call `cap_*()` from main, entry, state, pipeline, fire, or a global initializer",
+                );
+            }
+            return;
+        }
+        if let Some(cap) = Capability::from_effect(name)
+            && !self.trusted
+            && !self.available.contains(&cap)
+        {
+            self.issue(
+                "E0430",
+                format!(
+                    "{} requires `{}` capability",
+                    cap.effect_label(),
+                    cap.label()
+                ),
+                expr.span,
+                "add a capability parameter of this type and pass a capability value from the entry root",
+            );
+        }
+    }
+
+    pub(super) fn check_user_call(&mut self, expr: &Expr, function_id: DefId, args: &[Expr]) {
+        if !self.trusted {
+            for cap in self.info.required_caps(function_id) {
+                if !self.available.contains(&cap) {
+                    self.issue(
+                        "E0430",
+                        format!("call requires `{}` capability", cap.label()),
+                        expr.span,
+                        "add a capability parameter of this type and pass a capability value from the entry root",
+                    );
+                }
+            }
+        }
+        for (position, arg) in args.iter().enumerate() {
+            if let Some(expected) = self.info.param_cap(function_id, position)
+                && self.expr_cap(arg) != Some(expected)
+            {
+                self.issue(
+                    "E0430",
+                    format!(
+                        "capability parameter requires a `{}` capability value",
+                        expected.label()
+                    ),
+                    arg.span,
+                    "pass a capability parameter or `cap_*()` from the entry root",
+                );
+            }
+        }
+    }
+}

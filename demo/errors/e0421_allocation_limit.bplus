@@ -1,0 +1,5 @@
+fn main() {
+    let p: i64 = mem_alloc(20000000)
+    if p == 0 { return }
+    mem_free(p)
+}
