@@ -2,26 +2,26 @@
 
 ## Declaration
 
-```b+
+```bplus
 var <name>: <type> [= <value>]
 ```
 
 The type may be omitted; it is inferred from the value:
 
-```b+
+```bplus
 var x: i64 = 42
 var y = 10
 ```
 
 Several variables separated by commas:
 
-```b+
+```bplus
 var x: int, y: int, name: int
 ```
 
 ## PLAN state variables
 
-```b+
+```bplus
 state Counter {
     var count: int = 0
     on tick -> Self {
@@ -32,7 +32,7 @@ state Counter {
 
 Bare identifiers are accepted in state bodies:
 
-```b+
+```bplus
 state S {
     x
 }
@@ -44,7 +44,7 @@ State variable values live in slots that `main` allocates once and passes to
 every handler, so a value persists across transitions and separate `fire`
 calls:
 
-```b+
+```bplus
 state Idle {
     var visits = 0
     on ping -> Self {
@@ -57,7 +57,7 @@ state Idle {
 
 ## METAL variables
 
-```b+
+```bplus
 fn main() {
     var x: i64 = 42
     var y = 10
@@ -68,7 +68,7 @@ fn main() {
 
 `let` declares an immutable variable; `let mut` declares a mutable one:
 
-```b+
+```bplus
 fn main() {
     let x: i64 = 42
     let mut y: i64 = 10
@@ -77,17 +77,19 @@ fn main() {
 }
 ```
 
-Assigning to a `let` without `mut` produces `E0306`.
+Assigning to a `let` without `mut` (as well as writing through `&T` or using an
+invalid assignment target) produces `E0315`; `bpc fix` can add `mut` to such a
+binding.
 
 ## Assignment
 
-```b+
+```bplus
 x = 42
 ```
 
 Compound operators:
 
-```b+
+```bplus
 x += 1
 x -= 5
 x *= 2
@@ -103,14 +105,14 @@ x %= 2
 
 ## Printing
 
-```b+
+```bplus
 print("text\n")
 print_i64(42)
 ```
 
 ## Example
 
-```b+
+```bplus
 fn main() {
     var a: i64 = 7
     var b: i64 = 3
@@ -129,8 +131,8 @@ fn main() {
 | comma-separated `var` | 🟡 | in PLAN states |
 | `=`, `+=`, `-=`, `*=`, `/=`, `%=` | ✅ | verified |
 | `let`, `let mut` | ✅ | verified, `let` is immutable |
-| state values across `fire` | ⛔ | WIP |
-| pointer assignment `*p = x` | ⛔ | WIP |
+| state values across `fire` | ✅ | state slots, `examples/plan/statevar.bplus` |
+| pointer assignment `*p = x` | ✅ | `examples/pointers.bplus` |
 
 ## See also
 

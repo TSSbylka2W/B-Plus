@@ -37,6 +37,12 @@ impl Parser {
             }
             TokenKind::KwSizeof => self.parse_sizeof(false),
             TokenKind::KwAlignof => self.parse_sizeof(true),
+            TokenKind::Identifier
+                if self.text(token) == "move"
+                    && matches!(self.kind_at(1), TokenKind::Pipe | TokenKind::PipePipe) =>
+            {
+                self.parse_closure()
+            }
             TokenKind::Identifier | TokenKind::KwSelf => self.parse_name_expression(),
             kind if is_name_keyword(kind) => self.parse_name_expression(),
             TokenKind::LParen => self.parse_parenthesized(),
@@ -45,6 +51,7 @@ impl Parser {
                 let block = self.parse_block()?;
                 Ok(Expr::new(ExprKind::Block(block), self.span(start)))
             }
+            TokenKind::Pipe | TokenKind::PipePipe => self.parse_closure(),
             TokenKind::KwIf => self.parse_if_expression(),
             TokenKind::KwMatch => self.parse_match_expression(),
             TokenKind::KwReturn => {

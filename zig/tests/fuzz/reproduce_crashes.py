@@ -85,7 +85,7 @@ def gen_random_program():
     TYPES2 = TYPES
     parts = []
     if rng.random() < 0.1:
-        parts.append(f'import "{rand_ident()}.b+"')
+        parts.append(f'import "{rand_ident()}.bplus"')
     if rng.random() < 0.2:
         sname = rand_ident()
         parts.append(f"struct {sname} {{")
@@ -143,7 +143,7 @@ for i in range(max_id + 1):
         cat = "random_valid"
 
     if i in target_ids:
-        with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
             f.write(code)
             tmp = f.name
         t0 = time.time()

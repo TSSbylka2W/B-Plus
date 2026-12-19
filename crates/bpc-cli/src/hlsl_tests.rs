@@ -8,7 +8,7 @@ const BLUR: &str = "pipeline Blur {\n\
     pass blur_pass {\n        shader = \"blur.hlsl\"\n        read = bright\n        write = out\n        dispatch(16, 16, 1)\n    }\n}";
 
 fn program(source: &str) -> Result<bpc_hir::HirProgram, String> {
-    crate::pipeline::lower_hir_source(source, "test.b+").map_err(|items| {
+    crate::pipeline::lower_hir_source(source, "test.bplus").map_err(|items| {
         items
             .iter()
             .map(|item| item.message().to_owned())

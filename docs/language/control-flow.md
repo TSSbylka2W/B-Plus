@@ -2,7 +2,7 @@
 
 ## if / else
 
-```b+
+```bplus
 if x > 5 {
     print("big\n")
 } else {
@@ -12,7 +12,7 @@ if x > 5 {
 
 Скобки вокруг условия необязательны:
 
-```b+
+```bplus
 if (x > 5) {
     print("big\n")
 }
@@ -20,7 +20,7 @@ if (x > 5) {
 
 `else if` поддерживается:
 
-```b+
+```bplus
 if x > 10 {
     print("large\n")
 } else if x > 5 {
@@ -32,7 +32,7 @@ if x > 10 {
 
 ## while
 
-```b+
+```bplus
 var i: i64 = 0
 while i < 3 {
     print_i64(i)
@@ -46,7 +46,7 @@ while i < 3 {
 
 Классическая форма с тремя частями:
 
-```b+
+```bplus
 for i = 1; i <= 15; i = i + 1 {
     print_i64(i)
 }
@@ -54,7 +54,7 @@ for i = 1; i <= 15; i = i + 1 {
 
 Форма с диапазоном:
 
-```b+
+```bplus
 for i in 0..10 {
     print_i64(i)
 }
@@ -65,7 +65,7 @@ for i in 0..10 {
 
 ## break и continue
 
-```b+
+```bplus
 var i: i64 = 0
 while i < 10 {
     i += 1
@@ -80,7 +80,7 @@ while i < 10 {
 
 ## Вложенность
 
-```b+
+```bplus
 for i in 0..3 {
     for j in 0..2 {
         print_i64(i * 10 + j)
@@ -90,7 +90,7 @@ for i in 0..3 {
 
 ## match
 
-```b+
+```bplus
 match value {
     0 => { print_i64(100) }
     1 => { print_i64(200) }

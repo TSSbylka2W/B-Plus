@@ -1,334 +1,173 @@
-# Ядро для ИИ-агентов: диагностика как API
+# Диагностика как API для ИИ-агентов
 
-Главный принцип: **компилятор существует не для того, чтобы красиво печатать
-ошибки человеку, а для того, чтобы ИИ-агент мог быстро понять проблему и
-исправить код.** Человеческий текст — это один из рендеров, а не источник
-правды. Источник правды — структурированная диагностика.
+Компилятор возвращает структурированные диагностики, а не только текст.
+Человеческий вывод — один из рендеров; источник правды — данные
+`bpc_diagnostics::Diagnostic` и каталог `bpc explain`.
 
-## Правило №1
+## 1. Правила ядра
 
-Ядро компилятора **никогда не печатает ошибки**. Оно возвращает данные:
+- Проверки не печатают ошибки. Frontend/IR возвращают
+  `Result<T, Vec<Diagnostic>>` (или ошибку с `into_diagnostics()`); печать
+  выполняет только CLI.
+- Диагностика детерминирована: сортировка по
+  `(file.unwrap_or(""), span.start.unwrap_or(0), id)`.
+- Спаны — **байтовые** смещения `ByteSpan { start, end }`; строк и колонок в
+  JSON нет (`bpc-source::LineIndex` умеет считать их внутри).
+- `Diagnostic::validate`:
+  - не-`internal` диагностика обязана иметь `span`;
+  - `error` обязан иметь `help` или хотя бы один `fix`;
+  - `internal` обязан иметь `trace_id` и не должен нести `fixes`.
+- Каскадные ошибки не выдаются: проход останавливается на первом ошибочном
+  этапе (парсер/загрузка импортов может вернуть несколько ошибок разбора).
 
-```
-Result<Artifact, Vec<Diagnostic>>
-```
+## 2. Модель `Diagnostic`
 
-Печать — задача CLI-рендера (`human`, `agent`, `json`). Если проверка где-то
-делает `print`/`println`/`std.debug.print` — это баг архитектуры.
+| Поле | Тип | JSON | Примечание |
+|------|-----|------|------------|
+| `id` | строка | строка | `E` + 4 цифры, например `E0301` |
+| `severity` | enum | `error`/`warning`/`note`/`help` | |
+| `stage` | enum | `lexer`/`parser`/`frontend`/`hir`/`thir`/`bir`/`mir`/`backend`/`linker`/`internal` | |
+| `message` | строка | строка | непустая |
+| `file` | `Option<String>` | строка или `null` | путь из аргумента/импорта |
+| `span` | `Option<ByteSpan>` | `{"start":N,"end":N}` или `null` | байтовые offsets |
+| `expected` | `Option<String>` | строка или `null` | |
+| `found` | `Option<String>` | строка или `null` | |
+| `help` | `Option<String>` | строка или `null` | |
+| `fixes` | `Vec<Fix>` | массив | может быть пустым |
+| `related` | `Vec<RelatedInfo>` | массив | `file`, `span`, `message` |
+| `docs` | `Vec<String>` | массив строк | |
+| `trace_id` | `Option<String>` | строка или `null` | для `internal` |
 
-## Правило №2
+`Fix`: `{"title": "...", "safety": "safe"|"unsafe", "edits": [{"start": N,
+"end": N, "replacement": "..."}]}`. Правки внутри одного `Fix` не должны
+пересекаться (`Fix::try_new`), диапазон `end >= start`.
 
-Каждая ошибка обязана быть **действием**, а не констатацией. Минимальный
-набор полей:
-
-| Поле | Обязательно | Смысл |
-|------|-------------|-------|
-| `id` | да | стабильный код (`E0142`) |
-| `severity` | да | `error` / `warning` / `note` |
-| `stage` | да | стадия, где поймано |
-| `message` | да | что не так, ≤ 120 символов |
-| `file` | да | путь относительно корня проекта |
-| `span` | да | байтовые границы + строка/колонка |
-| `expected` | для типов | что ожидалось |
-| `found` | для типов | что получено |
-| `help` | желательно | как исправить |
-| `fixes` | желательно | машинно-применимые правки |
-| `related` | опционально | связанные места |
-| `docs` | да | ссылка на описание кода ошибки |
-
-Без `span` ошибка считается неполной. Без `help`/`fixes` — считается
-недружелюбной к агенту и требует доработки.
-
-## Правило №3
-
-**Спаны — байтовые.** `start`/`end` — смещения в UTF-8 байтах, `end`
-исключающий. Дополнительно:
-
-- `line`, `column` — 1-based, колонка в Unicode-символах;
-- `end_line`, `end_column` — конец диапазона.
-
-Так агент может применить правку, не пересчитывая кодировку.
-
-## Правило №4
-
-**Одна причина — одна ошибка.** Каскадные ошибки запрещены:
-
-- ошибка в выражении не порождает ошибок в каждом использовании;
-- после ошибки типа выражение получает `Type::Error` и молчит;
-- дубликаты удаляются по `(id, file, span.start, span.end)`.
-
-Агент должен видеть 1–3 реальные причины, а не 200 следствий.
-
-## Правило №5
-
-**Порядок детерминирован.** Сортировка:
-
-1. файл (лексикографически);
-2. `span.start`;
-3. `id`.
-
-Один и тот же ввод даёт один и тот же JSON. Это нужно для диффов и кэша.
-
-## Правило №6
-
-**Никаких абсолютных путей и указателей.** Только пути относительно корня
-проекта. Внутренние ошибки не содержат адресов памяти.
-
-## Правило №7
-
-**Машинный режим без украшений.** В `--format=agent`/`--format=json`:
-
-- нет ANSI-цветов;
-- нет рамок и «стрелочек»;
-- нет многострочных простыней;
-- только JSON.
-
-Человеческий рендер включается отдельно (`--format=human`).
-
-## Правило №8
-
-**Исправления — это данные.** Каждый `fix` содержит список правок:
+JSON-строка диагностики (`bpc_diagnostics::to_json_line`) содержит **все**
+перечисленные поля, без `schema` и `fingerprint`. Пример (иллюстративный):
 
 ```json
-{
-  "title": "borrow instead of move",
-  "safety": "safe",
-  "edits": [
-    { "start": 214, "end": 219, "text": "&state" }
-  ]
-}
+{"id":"E0403","severity":"error","stage":"strict","message":"duplicate match arm pattern","file":"main.bplus","span":{"start":67,"end":81},"expected":null,"found":null,"help":"remove the arm that repeats an earlier pattern","fixes":[{"title":"remove duplicate match arm","safety":"safe","edits":[{"start":67,"end":81,"replacement":""}]}],"related":[],"docs":[],"trace_id":null}
 ```
 
-- `safety`: `safe` (применять можно автоматически) или `suggested`
-  (показать, но не применять без подтверждения).
-- Правки не пересекаются.
-- Правки валидны для исходного файла; применяются от большего `start`
-  к меньшему.
-- После применения `bpc check` обязан либо пройти, либо выдать новую
-  диагностику — но не ту же самую.
+## 3. Рендеры
 
-## Правило №9
+### CLI (`bpc ...`)
 
-**Коды ошибок стабильны.** Код никогда не переиспользуется под другое
-значение. Диапазоны:
+Диагностики печатаются в `stderr` (`crates/bpc-cli/src/render.rs`):
 
-| Диапазон | Стадия |
-|----------|--------|
-| `E0xxx` | лексика и парсинг |
-| `E1xxx` | имена, области, sema |
-| `E2xxx` | типы и вывод типов |
-| `E3xxx` | владение и заимствование |
-| `E4xxx` | понижение IR |
-| `E5xxx` | кодоген |
-| `E6xxx` | линковка |
-| `E7xxx` | ввод-вывод и файлы |
-| `E9xxx` | внутренние ошибки компилятора |
-
-Полный каталог — `AGENTS/ERROR_CODES.md`.
-
-## Правило №10
-
-**Бюджет ошибок.** По умолчанию `--max-errors=20`. При превышении:
-
-- вывод обрезается;
-- в summary ставится `"truncated": true`;
-- ошибки всё равно отсортированы и детерминированы.
-
-Агент может запросить `--max-errors=all`.
-
-## Правило №11
-
-**Внутренние ошибки не чинятся агентом.** Если `stage = "internal"`:
-
-- `id = "E9xxx"`;
-- есть `trace_id`;
-- нет `fixes`;
-- агент должен сообщить о баге, а не переписывать код.
-
-## Правило №12
-
-**Схема версионируется.** Поле `schema`:
-
-- `bpc.diagnostic/1`
-- `bpc.summary/1`
-- `bpc.meta/1`
-
-В пределах major-версии изменения только аддитивные. Ломающее изменение —
-новая major-версия.
-
-## Формат вывода для агента
-
-Режим `--format=agent` печатает JSON Lines:
-
-```
-{"schema":"bpc.meta/1","version":"0.1.0","target":"linux","file":"examples/lock.b+"}
-{"schema":"bpc.diagnostic/1", ...}
-{"schema":"bpc.summary/1","errors":1,"warnings":0,"truncated":false,"exit_code":1}
+```text
+main.bplus:67:81: error[E0403]: duplicate match arm pattern
+  help: remove the arm that repeats an earlier pattern
+  fix [safe]: remove duplicate match arm
 ```
 
-### Мета
+- первая строка: `{file}:{start}:{end}: {severity}[{id}]: {message}`;
+- нет файла → `<unknown>: `; нет спана → `{file}: `;
+- затем опционально `  help: ...` и по строке `  fix [{safety}]: {title}` на
+  каждый fix;
+- `expected`, `found`, `related` и тела правок в CLI **не печатаются**.
+- Ошибки использования/IO/рантайма печатаются как `error: {message}` (для
+  usage — с текстом справки).
+
+### Библиотечный human (`bpc-diagnostics::render_human`)
+
+Используется тестами/инструментами, не CLI:
+
+```text
+main.bplus:67-81: error: E0403: duplicate match arm pattern
+  expected: ...
+  found: ...
+  help: ...
+  fix [safe]: ...
+  note other.bplus:10-12: ...
+```
+
+Здесь диапазон через дефис, `severity: id`, печатаются все поля.
+
+### JSON Lines
+
+`bpc-diagnostics::render_json_lines(&[Diagnostic])` сортирует и печатает по
+одной JSON-диагностике на строку.
+
+## 4. Каталог `bpc explain`
+
+```powershell
+bpc explain E0403
+bpc explain 403
+bpc explain e0403 --format=json
+bpc explain E0403 --format=agent
+```
+
+- Код можно писать как `E0403`, `e0403` или `403`. `E0000` — заглушка в
+  сообщении об ошибке, не активный код.
+- `--format=human` (по умолчанию) печатает:
+  `ID: title`, затем `stage`, `message`, `help`, `example`.
+- `--format=json` и `--format=agent` дают **одинаковый** JSON вида
+  `bpc.explain/1`:
 
 ```json
-{
-  "schema": "bpc.meta/1",
-  "version": "0.1.0",
-  "target": "linux",
-  "file": "examples/lock.b+",
-  "max_errors": 20
-}
+{"schema":"bpc.explain/1","id":"E0403","title":"duplicate match arm","stage":"strict","message":"duplicate match arm pattern","help":"...","example":"...","docs":"AGENTS/ERROR_CODES.md#E0403"}
 ```
 
-### Диагностика
+- Поле `stage` в каталоге — отдельная классификация (`parse`, `sema`, `type`,
+  `layout`, `strict`, `frontend`, `hir`, `bir`, `mir`); она не обязана
+  совпадать с `Diagnostic::Stage`.
+- Каталог содержит 98 активных кодов; `crates/bpc-cli/src/explain_tests.rs`
+  требует точного равенства `ACTIVE_CODES` и каталога. Устаревшие коды
+  Zig-эпохи (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
+  `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) не выдаются.
+
+## 5. Машинный журнал `BPC_DIAG_LOG`
+
+Если задать переменную окружения `BPC_DIAG_LOG=<путь>`, каждый **неуспешный**
+вызов `bpc` (команда вернула `Err`) дописывает в файл JSONL-строки. Формат
+конверта:
 
 ```json
-{
-  "schema": "bpc.diagnostic/1",
-  "id": "E0142",
-  "severity": "error",
-  "stage": "borrow",
-  "message": "cannot move out of borrowed value",
-  "file": "examples/lock.b+",
-  "span": {
-    "start": 214,
-    "end": 219,
-    "line": 12,
-    "column": 9,
-    "end_line": 12,
-    "end_column": 14
-  },
-  "expected": "owned Buffer",
-  "found": "&Buffer",
-  "help": "clone the value or pass it by reference",
-  "fixes": [
-    {
-      "title": "borrow instead of move",
-      "safety": "safe",
-      "edits": [
-        { "start": 214, "end": 219, "text": "&state" }
-      ]
-    }
-  ],
-  "related": [
-    {
-      "file": "examples/lock.b+",
-      "span": { "start": 198, "end": 203, "line": 11, "column": 15, "end_line": 11, "end_column": 20 },
-      "message": "value is borrowed here"
-    }
-  ],
-  "docs": "AGENTS/ERROR_CODES.md#E0142"
-}
+{"ts":1766000000.123456789,"event":"diagnostic","kind":"diagnostics","args":["check","bad.bplus"],"diagnostic":{...}}
+{"ts":1766000000.123456789,"event":"diagnostic","kind":"io","args":["check","missing.bplus"],"message":"cannot read `missing.bplus`: ..."}
 ```
 
-### Итог
+- `ts` — секунды Unix с nanoseconds (число, не строка);
+- `event` всегда `"diagnostic"`;
+- `kind`: `diagnostics` (по строке на каждую диагностику, `diagnostic` —
+  объект из раздела 2), `usage`, `io`, `runtime` (одна строка с `message`);
+- `args` — аргументы CLI без имени программы;
+- поля кода возврата нет; журнал не меняет код возврата;
+- при `Ok`-выходе (включая `bpc run`, где дочерняя программа вернула
+  ненулевой код) запись не производится;
+- ошибки открытия/записи файла журнала игнорируются;
+- путь пустой или переменная не задана — журнал отключён.
 
-```json
-{
-  "schema": "bpc.summary/1",
-  "errors": 1,
-  "warnings": 0,
-  "notes": 0,
-  "elapsed_ms": 12,
-  "truncated": false,
-  "exit_code": 1
-}
-```
+Это единственный штатный способ получить JSON диагностик из CLI: флага
+`--format=json` у `check`/`strict`/`run` нет.
 
-## Протокол работы агента
+## 6. Проверка и исправления
 
-```
-1. bpc check <file> --format=agent --max-errors=10 > diag.jsonl
-2. Прочитать summary.
-3. Если errors == 0 → готово.
-4. Для каждой safe-правки:
-   - взять edits;
-   - отсортировать по start по убыванию;
-   - применить к исходнику;
-5. Перезапустить проверку.
-6. Если набор ошибок не изменился → применить suggested-правки
-   или сообщить пользователю.
-7. Если stage == internal → остановиться и сообщить о баге.
-```
+- `bpc check <file>`: parser + imports → resolver → typecheck → strict → HIR →
+  BIR → MIR → optimize → MIR verify; при успехе `ok` и код 0. Не генерирует
+  код; BIR verifier не вызывает.
+- `bpc strict <file>`: до strict включительно; при успехе `ok`.
+- `bpc fix <file>`: применяет только `safe`-правки из frontend-диагностик,
+  до 8 раундов; без `-w` печатает исходник, с `-w` перезаписывает (только если
+  изменился). `bpc fix` не исправляет ошибки бэкенда.
+- `bpc fmt <file> [-w]`: форматирование после проверки синтаксиса.
+- `bpc run <file> [--target ...] [-o out] [--backend native|llvm] [--release]`.
 
-Ограничения цикла:
+## 7. Чего нет в текущем CLI
 
-- не более 5 итераций;
-- запрещено применять правки, пересекающиеся между собой;
-- запрещено «лечить» ошибку удалением кода, если `safety != "safe"`.
+Не реализованы и не описаны как рабочие: `--format=json|agent` у проверок,
+`--max-errors`, baseline-файлы и `--baseline`/`--save-baseline`, `--dry-run`,
+`--include-suggested`, отчёты `bpc.meta/1`/`bpc.summary/1`/`bpc.fix/1`/
+`bpc.baseline/1`, `safety: "suggested"`. Схемы в `AGENTS/schemas/` описывают
+только реальные контракты: `diagnostic.schema.json`, `explain.schema.json`,
+`diag_log.schema.json`.
 
-## Команды для агентов
+## 8. Практика для агента
 
-| Команда | Назначение |
-|---------|------------|
-| `bpc check <file> --format=agent` | JSON Lines с диагностикой |
-| `bpc check <file> --format=json` | один JSON-объект |
-| `bpc check <file> --max-errors=all` | без обрезки |
-| `bpc explain E0142` | человеческое описание кода |
-| `bpc explain E0142 --format=json` | машинное описание кода |
-| `bpc fix <file> --dry-run` | показать правки |
-| `bpc fix <file> --apply` | применить safe-правки |
-| `bpc schema diagnostic` | JSON Schema диагностики |
-| `bpc schema summary` | JSON Schema итога |
-| `bpc doctor --format=json` | самодиагностика для агента |
-
-До реализации Rust-слоя эти команды могут отсутствовать; контракт зафиксирован
-заранее, чтобы код писался под него.
-
-## Как это устроено внутри
-
-```
-Zig-проверка
-   │  возвращает status + код + байтовые границы + параметры
-   ▼
-bpc-sys (Rust, unsafe)
-   │  превращает сырые данные в структуры
-   ▼
-bpc-core::Diagnostic
-   │  валидирует: code, span, expected/found, fixes
-   ▼
-bpc-cli
-   ├── human: рамки, цвета, сниппеты
-   ├── agent: JSON Lines
-   └── json: один объект
-```
-
-Zig не знает про JSON. Rust не знает, как устроена проверка типов. Каждый
-занимается своим делом.
-
-## Обязательные тесты
-
-1. **Схема.** Каждая диагностика валидируется против
-   `AGENTS/schemas/diagnostic.schema.json`.
-2. **Детерминизм.** Два прогона дают идентичный JSON.
-3. **Дедупликация.** Одинаковые причины не дублируются.
-4. **Каскады.** После ошибки типа нет лавины вторичных ошибок.
-5. **Правки.** Применение `safe`-правки не ломает синтаксис и уменьшает
-   число ошибок.
-6. **Спаны.** `start`/`end` попадают в реальные байты исходника.
-7. **Кодировка.** UTF-8 (кириллица, эмодзи) не ломает колонки.
-8. **Обрезка.** `max-errors` ставит `truncated: true`.
-9. **Внутренние ошибки.** Нет `fixes`, есть `trace_id`.
-10. **Производительность.** Сбор диагностики не замедляет кодоген.
-
-## Антипаттерны
-
-- `error: invalid syntax` без места и ожидания.
-- Ошибка без `span`.
-- Пять ошибок на одну причину.
-- «См. выше» вместо `related`.
-- Абсолютный путь `C:\Users\...`.
-- Цвет в JSON.
-- `unwrap()` в обработке ошибок.
-- Печать из ядра.
-- Код ошибки, который меняет смысл между версиями.
-- Правка, которая «примерно» попадает в диапазон.
-
-## Критерий готовности
-
-Агент без доступа к исходникам компилятора, получив только JSON, должен:
-
-1. понять, что не так;
-2. найти место;
-3. применить правку;
-4. получить зелёный `bpc check`.
-
-Если это невозможно — диагностика не готова.
+1. Прочитайте `bpc explain <код>` (или `AGENTS/ERROR_CODES.md#<код>`) — там
+   причина, подсказка и пример.
+2. Для машинного разбора запустите команду с временным `BPC_DIAG_LOG` и
+   разберите JSONL; помните, что `kind` может быть `usage`/`io`/`runtime`.
+3. Исправляйте причину, а не подавляйте линты; после правки прогоните
+   `bpc strict`/`bpc check`, затем тесты и E2E.

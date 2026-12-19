@@ -1,13 +1,81 @@
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ConstExpr {
+    Const(i128),
+    Param { negative: bool, name: String },
+    Add(Box<Self>, Box<Self>),
+    Sub(Box<Self>, Box<Self>),
+}
+
+pub type RangeBound = ConstExpr;
+
+impl ConstExpr {
+    #[must_use]
+    pub fn as_const(&self) -> Option<i128> {
+        match self {
+            Self::Const(value) => Some(*value),
+            Self::Param { .. } => None,
+            Self::Add(left, right) => left
+                .as_const()
+                .and_then(|a| right.as_const().and_then(|b| a.checked_add(b))),
+            Self::Sub(left, right) => left
+                .as_const()
+                .and_then(|a| right.as_const().and_then(|b| a.checked_sub(b))),
+        }
+    }
+
+    #[must_use]
+    pub fn render(&self) -> String {
+        match self {
+            Self::Const(value) => value.to_string(),
+            Self::Param { negative, name } => {
+                if *negative {
+                    format!("-{name}")
+                } else {
+                    name.clone()
+                }
+            }
+            Self::Add(left, right) => format!("{} + {}", left.render(), right.render()),
+            Self::Sub(left, right) => format!("{} - {}", left.render(), right.render()),
+        }
+    }
+
+    #[must_use]
+    pub fn combine(left: Self, right: Self, add: bool) -> Option<Self> {
+        if let (Some(a), Some(b)) = (left.as_const(), right.as_const()) {
+            let value = if add {
+                a.checked_add(b)
+            } else {
+                a.checked_sub(b)
+            }?;
+            return Some(Self::Const(value));
+        }
+        Some(if add {
+            Self::Add(Box::new(left), Box::new(right))
+        } else {
+            Self::Sub(Box::new(left), Box::new(right))
+        })
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TypeExpr {
     Named(String),
+    Range {
+        base: String,
+        lo: RangeBound,
+        hi: RangeBound,
+    },
     Array {
-        length: Option<u64>,
+        length: Option<String>,
         element: Box<Self>,
     },
     Reference(Box<Self>),
     MutableReference(Box<Self>),
     Pointer(Box<Self>),
+    Function {
+        params: Vec<Self>,
+        ret: Box<Self>,
+    },
 }
 
 impl TypeExpr {
@@ -15,11 +83,18 @@ impl TypeExpr {
     pub fn render(&self) -> String {
         match self {
             Self::Named(name) => name.clone(),
+            Self::Range { base, lo, hi } => {
+                format!("{base}[{}..{}]", lo.render(), hi.render())
+            }
             Self::Pointer(inner) => format!("*{}", inner.render()),
             Self::Reference(inner) => format!("&{}", inner.render()),
             Self::MutableReference(inner) => format!("&mut {}", inner.render()),
+            Self::Function { params, ret } => {
+                let params: Vec<String> = params.iter().map(Self::render).collect();
+                format!("fn({}) -> {}", params.join(","), ret.render())
+            }
             Self::Array { length, element } => {
-                let size = length.map_or_else(String::new, |value| value.to_string());
+                let size = length.as_deref().unwrap_or("");
                 format!("[{size}]{}", element.render())
             }
         }
@@ -27,121 +102,43 @@ impl TypeExpr {
 
     #[must_use]
     pub fn parse_text(text: &str) -> Option<Self> {
-        let mut parser = TypeText {
-            bytes: text.as_bytes(),
-            pos: 0,
-        };
-        let ty = parser.ty()?;
-        parser.ws();
-        if parser.pos == parser.bytes.len() {
-            Some(ty)
-        } else {
-            None
-        }
+        crate::ast::type_text::parse(text)
     }
 }
 
-struct TypeText<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+#[must_use]
+pub const fn int_bounds(name: &str) -> Option<(i128, i128)> {
+    match name.as_bytes() {
+        b"i8" => Some((-128, 128)),
+        b"i16" => Some((-32_768, 32_768)),
+        b"i32" => Some((-2_147_483_648, 2_147_483_648)),
+        b"i64" => Some((-9_223_372_036_854_775_808, 9_223_372_036_854_775_808)),
+        b"u8" => Some((0, 256)),
+        b"u16" => Some((0, 65_536)),
+        b"u32" => Some((0, 4_294_967_296)),
+        b"u64" => Some((0, 18_446_744_073_709_551_616)),
+        _ => None,
+    }
 }
 
-impl TypeText<'_> {
-    fn ws(&mut self) {
-        while self
-            .bytes
-            .get(self.pos)
-            .is_some_and(u8::is_ascii_whitespace)
-        {
-            self.pos += 1;
-        }
-    }
+#[must_use]
+pub fn valid_range(base: &str, lo: i128, hi: i128) -> bool {
+    let Some((min, max_exclusive)) = int_bounds(base) else {
+        return false;
+    };
+    lo >= min && hi > lo && hi <= max_exclusive
+}
 
-    fn starts_with(&self, text: &[u8]) -> bool {
-        self.bytes
-            .get(self.pos..self.pos.saturating_add(text.len()))
-            .is_some_and(|slice| slice == text)
-    }
-
-    fn ty(&mut self) -> Option<TypeExpr> {
-        self.ws();
-        match *self.bytes.get(self.pos)? {
-            b'*' => {
-                self.pos += 1;
-                Some(TypeExpr::Pointer(Box::new(self.ty()?)))
-            }
-            b'&' => {
-                self.pos += 1;
-                self.ws();
-                let mutable = self.starts_with(b"mut")
-                    && !self
-                        .bytes
-                        .get(self.pos.saturating_add(3))
-                        .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
-                if mutable {
-                    self.pos += 3;
-                }
-                let inner = Box::new(self.ty()?);
-                Some(if mutable {
-                    TypeExpr::MutableReference(inner)
-                } else {
-                    TypeExpr::Reference(inner)
-                })
-            }
-            b'[' => {
-                self.pos += 1;
-                let start = self.pos;
-                while self.bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
-                    self.pos += 1;
-                }
-                let digits = std::str::from_utf8(self.bytes.get(start..self.pos)?).ok()?;
-                let length = if digits.is_empty() {
-                    None
-                } else {
-                    Some(digits.parse::<u64>().ok()?)
-                };
-                if self.bytes.get(self.pos) != Some(&b']') {
-                    return None;
-                }
-                self.pos += 1;
-                let element = Box::new(self.ty()?);
-                Some(TypeExpr::Array { length, element })
-            }
-            _ => self.named(),
+#[must_use]
+pub fn valid_range_bounds(base: &str, lo: &ConstExpr, hi: &ConstExpr) -> bool {
+    let Some((min, max_exclusive)) = int_bounds(base) else {
+        return false;
+    };
+    match (lo.as_const(), hi.as_const()) {
+        (Some(lo), Some(hi)) => valid_range(base, lo, hi),
+        (lo, hi) => {
+            lo.is_none_or(|value| value >= min && value < max_exclusive)
+                && hi.is_none_or(|value| value > min && value <= max_exclusive)
         }
-    }
-
-    fn named(&mut self) -> Option<TypeExpr> {
-        let start = self.pos;
-        while self
-            .bytes
-            .get(self.pos)
-            .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b':')
-        {
-            self.pos += 1;
-        }
-        let base = std::str::from_utf8(self.bytes.get(start..self.pos)?).ok()?;
-        if base.is_empty() {
-            return None;
-        }
-        self.ws();
-        if self.bytes.get(self.pos) != Some(&b'<') {
-            return Some(TypeExpr::Named(base.to_owned()));
-        }
-        self.pos += 1;
-        let mut args = Vec::new();
-        loop {
-            args.push(self.ty()?.render());
-            self.ws();
-            match self.bytes.get(self.pos) {
-                Some(b',') => self.pos += 1,
-                Some(b'>') => {
-                    self.pos += 1;
-                    break;
-                }
-                _ => return None,
-            }
-        }
-        Some(TypeExpr::Named(format!("{base}<{}>", args.join(","))))
     }
 }

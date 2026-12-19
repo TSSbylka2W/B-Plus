@@ -20,18 +20,28 @@ impl Lowerer<'_> {
                 place.path.push(Projection::Field(field));
                 place
             }
-            HirExprKind::Index { object, index } => {
+            HirExprKind::Index {
+                object,
+                index,
+                proven,
+            } => {
                 if matches!(object.ty, bpc_typecheck::Ty::Ptr(_)) {
                     let pointer = self.lower_expr(object);
                     let lowered = self.lower_expr(index);
                     return Place {
                         root: PlaceRoot::Reg(pointer),
-                        path: vec![Projection::Index(lowered)],
+                        path: vec![Projection::Index {
+                            index: lowered,
+                            proven: *proven,
+                        }],
                     };
                 }
                 let mut place = self.read_place(object);
                 let lowered = self.lower_expr(index);
-                place.path.push(Projection::Index(lowered));
+                place.path.push(Projection::Index {
+                    index: lowered,
+                    proven: *proven,
+                });
                 place
             }
             HirExprKind::Unary {
@@ -87,17 +97,27 @@ impl Lowerer<'_> {
                 place.path.push(Projection::Field(field));
                 place
             }
-            HirExprKind::Index { object, index } => {
+            HirExprKind::Index {
+                object,
+                index,
+                proven,
+            } => {
                 let lowered = self.lower_expr(index);
                 if matches!(object.ty, bpc_typecheck::Ty::Ptr(_)) {
                     let pointer = self.lower_expr(object);
                     return Place {
                         root: PlaceRoot::Reg(pointer),
-                        path: vec![Projection::Index(lowered)],
+                        path: vec![Projection::Index {
+                            index: lowered,
+                            proven: *proven,
+                        }],
                     };
                 }
                 let mut place = self.lower_place(object);
-                place.path.push(Projection::Index(lowered));
+                place.path.push(Projection::Index {
+                    index: lowered,
+                    proven: *proven,
+                });
                 place
             }
             HirExprKind::Unary {

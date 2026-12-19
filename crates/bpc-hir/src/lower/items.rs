@@ -69,9 +69,14 @@ impl Lowerer<'_> {
             let variants = item_enum
                 .variants
                 .iter()
-                .map(|name| HirVariant {
-                    name: name.clone(),
-                    def: variant_defs.get(name).copied().unwrap_or(def),
+                .map(|variant| HirVariant {
+                    name: variant.name.clone(),
+                    def: variant_defs.get(&variant.name).copied().unwrap_or(def),
+                    fields: variant
+                        .fields
+                        .iter()
+                        .map(|field| self.resolve_type(field))
+                        .collect(),
                 })
                 .collect();
             let id = EnumId::new(self.enums.len());
@@ -122,13 +127,22 @@ impl Lowerer<'_> {
                 continue;
             };
             let return_type = self.resolve_type(&function.return_type);
-            self.push_function(
+            let return_range = crate::lower::types::range_bounds(&function.return_type);
+            let total = function
+                .attributes
+                .iter()
+                .any(|attribute| attribute.name == "total");
+            let id = self.push_function(
                 def,
                 function.name.clone(),
                 HirFunctionKind::User,
                 return_type,
                 item.span,
             );
+            if let Some(slot) = self.functions.get_mut(id.index()) {
+                slot.return_range = return_range;
+                slot.total = total;
+            }
         }
     }
 
@@ -148,6 +162,9 @@ impl Lowerer<'_> {
             name,
             kind,
             params: Vec::new(),
+            param_ranges: Vec::new(),
+            return_range: None,
+            total: false,
             return_type,
             locals: Vec::new(),
             body: Self::empty_block(span),
@@ -250,16 +267,19 @@ impl Lowerer<'_> {
             };
             self.reset_locals();
             let mut params = Vec::with_capacity(function.params.len());
+            let mut param_ranges = Vec::with_capacity(function.params.len());
             for param in &function.params {
                 let ty = self.resolve_type(&param.ty);
                 let local = self.new_local(&param.name, ty, false, item.span);
                 self.bind(&param.name, Binding::Local(local));
                 params.push(local);
+                param_ranges.push(crate::lower::types::range_bounds(&param.ty));
             }
             let body = self.lower_block(&function.body);
             let locals = std::mem::take(&mut self.locals);
             if let Some(slot) = self.functions.get_mut(id.index()) {
                 slot.params = params;
+                slot.param_ranges = param_ranges;
                 slot.locals = locals;
                 slot.body = body;
             }

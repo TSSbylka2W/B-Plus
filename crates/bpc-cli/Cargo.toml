@@ -15,6 +15,7 @@ bpc-bir = { path = "../bpc-bir" }
 bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-hir = { path = "../bpc-hir" }
 bpc-lexer = { path = "../bpc-lexer" }
+bpc-llvm = { path = "../bpc-llvm" }
 bpc-mir = { path = "../bpc-mir" }
 bpc-parser = { path = "../bpc-parser" }
 bpc-resolver = { path = "../bpc-resolver" }

@@ -53,17 +53,26 @@ impl Rules<'_> {
                     .is_none_or(|interval| interval.contains_zero() && !excluded_zero);
                 if may_zero {
                     let symbol = if op == BinaryOp::Divide { "/" } else { "%" };
-                    self.report(
-                        "E0412",
-                        format!("divisor of `{symbol}` may be zero"),
-                        expr.span,
-                        "guard the divisor so it is provably non-zero before dividing",
-                    );
+                    if self.total {
+                        self.report(
+                            "E0449",
+                            format!("divisor of `{symbol}` may be zero in a total function"),
+                            expr.span,
+                            "use a static range that excludes zero or guard the divisor before dividing",
+                        );
+                    } else {
+                        self.report(
+                            "E0412",
+                            format!("divisor of `{symbol}` may be zero"),
+                            expr.span,
+                            "guard the divisor so it is provably non-zero before dividing",
+                        );
+                    }
                     return Value::default();
                 }
             }
         }
-        let result = match (left_interval, right_interval) {
+        let mut result = match (left_interval, right_interval) {
             (Some(left), Some(right)) => match op {
                 BinaryOp::Add => add_interval(&left, &right),
                 BinaryOp::Subtract => sub_interval(&left, &right),
@@ -74,15 +83,24 @@ impl Rules<'_> {
             },
             _ => None,
         };
+        if op == BinaryOp::Subtract {
+            self.tighten_subtraction_expr(left, right, state, &mut result);
+        }
         let ty = self.expr_ty(expr);
-        if overflow
-            && !self.generic
-            && matches!(op, BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply)
-        {
+        let arithmetic = matches!(op, BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply)
+            || (self.total && matches!(op, BinaryOp::Divide | BinaryOp::Remainder));
+        if (overflow || self.total) && !self.generic && arithmetic {
             let safe = result
                 .as_ref()
                 .is_some_and(|res| matches!(ty, Ty::Any) || fits_interval(res, &ty));
-            if !safe {
+            if !safe && self.total {
+                self.report(
+                    "E0446",
+                    "arithmetic in a total function may overflow".to_owned(),
+                    expr.span,
+                    "narrow operands with static ranges so the result fits the integer type",
+                );
+            } else if !safe {
                 self.report(
                     "E0412",
                     "index or size arithmetic may overflow".to_owned(),
@@ -158,7 +176,7 @@ impl Rules<'_> {
         self.check_member_read(object, name, expr.span, state);
         let ty = self.expr_ty(expr);
         let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
-        let shape = if matches!(ty, Ty::Named(_)) {
+        let shape = if matches!(ty, Ty::Array { .. } | Ty::Named(_)) {
             Some(InitState::All)
         } else {
             None

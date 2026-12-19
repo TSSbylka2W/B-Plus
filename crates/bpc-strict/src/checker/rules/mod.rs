@@ -1,3 +1,4 @@
+mod arena;
 mod calls;
 mod calls_meta;
 mod capabilities;
@@ -13,9 +14,12 @@ mod expr;
 mod expr_control;
 mod expr_ops;
 mod expr_support;
+mod extended;
 mod flow;
 mod flow_let;
 mod flow_loop;
+mod flow_top;
+mod function;
 mod helpers;
 mod index;
 mod linearity;
@@ -30,6 +34,8 @@ mod place_bounds;
 mod place_compound;
 mod place_return;
 mod place_store;
+mod ranges;
+mod relations;
 mod secret;
 mod state;
 mod state_join;
@@ -39,19 +45,17 @@ mod thread_scope;
 mod totality;
 mod totality_frame;
 mod totality_walk;
+mod traits;
 
 use bpc_diagnostics::{ByteSpan, Diagnostic};
-use bpc_parser::ast::{
-    Block, EntryItem, FireItem, FunctionItem, ItemKind, PipelineItem, Program, StateItem,
-    StateMember, Stmt, StmtKind,
-};
+use bpc_parser::ast::{EntryItem, FireItem, ItemKind, Program};
 use bpc_resolver::{DefId, Resolution};
 use bpc_typecheck::{CheckedProgram, Ty};
 use capabilities::{CapabilityInfo, analyze_capabilities};
-use domain::{Interval, ResourceState, State};
-use index::{Index, build_index, resolve_type_expr, type_contains_ref};
+use domain::{Interval, State};
+use index::{Index, build_index, type_contains_ref};
 use linearity::{LinearityInfo, analyze_linearity};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub struct LoopFrame {
     pub breaks: Vec<State>,
@@ -63,10 +67,15 @@ pub fn rule_diagnostics(
     resolution: &Resolution,
     checked: &CheckedProgram,
     file: &str,
-) -> Vec<Diagnostic> {
+) -> (Vec<Diagnostic>, HashSet<ByteSpan>) {
     let mut rules = Rules::new(program, resolution, checked, file);
     rules.run();
-    rules.errors
+    let proven = std::mem::take(&mut rules.proven_indices);
+    let mut errors = std::mem::take(&mut rules.errors);
+    errors.extend(extended::extended_diagnostics(
+        program, resolution, checked, file,
+    ));
+    (errors, proven)
 }
 
 pub struct Rules<'a> {
@@ -81,9 +90,15 @@ pub struct Rules<'a> {
     pub reported: BTreeSet<(String, u32)>,
     pub loops: Vec<LoopFrame>,
     pub return_ty: Ty,
+    pub return_range: Option<Interval>,
+    pub declared_ranges: BTreeMap<DefId, Interval>,
     pub thread: bool,
     pub generic: bool,
+    pub total: bool,
     pub unchecked_seen: BTreeSet<DefId>,
+    pub proven_indices: HashSet<ByteSpan>,
+    pub current_clauses: Vec<bpc_parser::ast::ContractClause>,
+    pub current_params: Vec<(String, DefId)>,
 }
 
 impl<'a> Rules<'a> {
@@ -108,15 +123,29 @@ impl<'a> Rules<'a> {
             reported: BTreeSet::new(),
             loops: Vec::new(),
             return_ty: Ty::Void,
+            return_range: None,
+            declared_ranges: BTreeMap::new(),
             thread: false,
             generic: false,
+            total: false,
             unchecked_seen: BTreeSet::new(),
+            proven_indices: HashSet::new(),
+            current_clauses: Vec::new(),
+            current_params: Vec::new(),
         }
+    }
+
+    pub(super) fn has_decreases(&self) -> bool {
+        self.current_clauses
+            .iter()
+            .any(|clause| clause.kind == bpc_parser::ast::ContractKind::Decreases)
     }
 
     fn run(&mut self) {
         self.check_totality();
+        self.check_arenas();
         self.check_capabilities();
+        self.check_traits();
         let program = self.program;
         for item in program.items() {
             match &item.kind {
@@ -137,70 +166,24 @@ impl<'a> Rules<'a> {
                 ItemKind::Global(statement) => self.analyze_global(statement),
                 ItemKind::Fire(fire) => self.check_fire(fire),
                 ItemKind::State(state) => self.check_state(state),
-                ItemKind::Pipeline(pipeline) => self.check_pipeline(pipeline),
-                ItemKind::Enum(_) | ItemKind::Import(_) => {}
-            }
-        }
-    }
-
-    fn check_function(&mut self, function: &FunctionItem, item_span: ByteSpan) {
-        self.unchecked_seen.clear();
-        self.check_frame_budget(function, item_span);
-        self.return_ty = resolve_type_expr(&function.return_type, self.resolution);
-        self.generic = !function.type_params.is_empty();
-        self.thread = self
-            .index
-            .function_ids
-            .get(&function.name)
-            .is_some_and(|id| self.index.forbidden.contains(id));
-        let mut state = State::default();
-        let function_id = self.index.function_ids.get(&function.name).copied();
-        for (position, param) in function.params.iter().enumerate() {
-            let Some(id) = self.index.local_at(item_span, &param.name) else {
-                continue;
-            };
-            let ty = resolve_type_expr(&param.ty, self.resolution);
-            Self::initialize_param(&mut state, id, &ty);
-            if function_id
-                .is_some_and(|function_id| self.linearity.consumes_resource(function_id, position))
-            {
-                state
-                    .resources
-                    .insert(id, ResourceState::Owned(domain::ResourceKind::Unknown));
-            }
-        }
-        let outcome = self.analyze_block(&function.body, state, false);
-        if let Some(end_state) = outcome.state {
-            self.check_leaks(&end_state, function.body.span);
-        }
-        self.loops.clear();
-    }
-
-    fn initialize_param(state: &mut State, id: DefId, ty: &Ty) {
-        state.initialized.insert(id);
-        match ty {
-            Ty::Int(_) => {
-                state.intervals.insert(id, Interval::from_type(ty));
-            }
-            Ty::Array { length, .. } => {
-                state.arrays.insert(id, domain::InitState::All);
-                if let Some(length) = length {
-                    state.slice_lens.insert(id, *length);
+                ItemKind::Pipeline(pipeline) => {
+                    self.check_pipeline_budget(pipeline, item.span);
+                    self.check_pipeline(pipeline);
                 }
+                ItemKind::Enum(_)
+                | ItemKind::Import(_)
+                | ItemKind::Trait(_)
+                | ItemKind::Impl(_) => {}
             }
-            Ty::Named(_) => {
-                state.structs.insert(id, domain::InitState::All);
-            }
-            _ => {}
-        }
-        if matches!(ty, Ty::Ref(_) | Ty::MutRef(_)) {
-            state.ref_roots.insert(id, domain::RootRef::Param);
         }
     }
 
     fn check_entry(&mut self, entry: &EntryItem) {
         self.return_ty = Ty::Void;
+        self.return_range = None;
+        self.declared_ranges.clear();
         self.generic = false;
+        self.total = false;
         self.thread = false;
         self.analyze_body(&entry.body);
     }
@@ -210,73 +193,6 @@ impl<'a> Rules<'a> {
         for arg in &fire.args {
             let value = self.eval_expr(arg, &mut state, false);
             self.consume_value(&value, &state, arg.span);
-        }
-    }
-
-    fn check_state(&mut self, state_item: &StateItem) {
-        self.return_ty = Ty::Void;
-        self.generic = false;
-        self.thread = false;
-        for member in &state_item.members {
-            match member {
-                StateMember::Var(statement) => self.analyze_global(statement),
-                StateMember::Entry(block) | StateMember::Exit(block) => self.analyze_body(block),
-                StateMember::Transition(transition) => {
-                    if let Some(guard) = &transition.guard {
-                        let _ = self.eval_condition(guard, State::default());
-                    }
-                    if let Some(body) = &transition.body {
-                        self.analyze_body(body);
-                    }
-                }
-            }
-        }
-    }
-
-    fn check_pipeline(&mut self, pipeline: &PipelineItem) {
-        self.return_ty = Ty::Void;
-        self.generic = false;
-        self.thread = false;
-        for resource in &pipeline.resources {
-            let outcome = self.analyze_statements(&resource.statements, State::default());
-            if let Some(end_state) = outcome.state {
-                self.check_leaks(&end_state, ByteSpan::saturating_new(0, 0));
-            }
-        }
-        for pass in &pipeline.passes {
-            let outcome = self.analyze_statements(&pass.statements, State::default());
-            if let Some(end_state) = outcome.state {
-                self.check_leaks(&end_state, ByteSpan::saturating_new(0, 0));
-            }
-        }
-    }
-
-    fn analyze_body(&mut self, block: &Block) {
-        let outcome = self.analyze_block(block, State::default(), false);
-        if let Some(state) = outcome.state {
-            self.check_leaks(&state, block.span);
-        }
-        self.loops.clear();
-    }
-
-    fn analyze_global(&mut self, statement: &Stmt) {
-        let StmtKind::Let(let_stmt) = &statement.kind else {
-            return;
-        };
-        if let Some(ty) = &let_stmt.ty
-            && type_contains_ref(ty)
-        {
-            self.report(
-                "E0417",
-                "references cannot be stored in globals".to_owned(),
-                statement.span,
-                "store an owned value or pass the reference to a function",
-            );
-        }
-        if let Some(init) = &let_stmt.init {
-            let mut state = State::default();
-            let value = self.eval_expr(init, &mut state, false);
-            self.consume_value(&value, &state, init.span);
         }
     }
 }

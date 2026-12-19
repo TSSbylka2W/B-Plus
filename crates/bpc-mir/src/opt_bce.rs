@@ -1,20 +1,16 @@
+mod opt_bce_scan;
+
 use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt_bce_refine::{Compare, refine};
 use crate::opt_dom::Dominators;
 use crate::opt_range::{Range, get, transfer_instr};
-use bpc_parser::ast::BinaryOp;
+use opt_bce_scan::block_compares;
 use std::collections::HashMap;
 
 pub fn eliminate_bounds_checks(function: &mut MirFunction) {
-    let count = function.vregs.len();
     let blocks = function.blocks.len();
-    if count == 0 || blocks == 0 {
-        return;
-    }
-    let compares = block_compares(function);
-    let dominators = Dominators::compute(function);
-    let states = solve(function, &compares, &dominators, count);
+    let states = range_states(function);
     for block_index in 0..blocks {
         let Some(mut state) = states.get(block_index).cloned().flatten() else {
             continue;
@@ -37,6 +33,17 @@ pub fn eliminate_bounds_checks(function: &mut MirFunction) {
     }
 }
 
+pub fn range_states(function: &MirFunction) -> Vec<Option<Vec<Range>>> {
+    let count = function.vregs.len();
+    let blocks = function.blocks.len();
+    if count == 0 || blocks == 0 {
+        return vec![None; blocks];
+    }
+    let compares = block_compares(function);
+    let dominators = Dominators::compute(function);
+    solve(function, &compares, &dominators)
+}
+
 fn proven(state: &[Range], index: MirVReg, length: MirVReg) -> bool {
     let index = get(state, index);
     let length = get(state, length);
@@ -47,13 +54,12 @@ fn solve(
     function: &MirFunction,
     compares: &[HashMap<MirVReg, Compare>],
     dominators: &Dominators,
-    count: usize,
 ) -> Vec<Option<Vec<Range>>> {
     let blocks = function.blocks.len();
     let mut states: Vec<Option<Vec<Range>>> = vec![None; blocks];
     let entry = function.entry.index();
     if let Some(slot) = states.get_mut(entry) {
-        *slot = Some(vec![Range::top(); count]);
+        *slot = Some(crate::opt_range::entry_state(function));
     }
     let mut queued = vec![false; blocks];
     let mut work = Vec::new();
@@ -246,58 +252,4 @@ fn merge(current: &mut [Range], incoming: &[Range], widen: bool) -> bool {
         }
     }
     changed
-}
-
-fn is_compare(op: BinaryOp) -> bool {
-    matches!(
-        op,
-        BinaryOp::Equal
-            | BinaryOp::NotEqual
-            | BinaryOp::Less
-            | BinaryOp::LessEqual
-            | BinaryOp::Greater
-            | BinaryOp::GreaterEqual
-    )
-}
-
-fn block_compares(function: &MirFunction) -> Vec<HashMap<MirVReg, Compare>> {
-    function
-        .blocks
-        .iter()
-        .map(|block| {
-            let mut map = HashMap::new();
-            for instr in &block.instrs {
-                match instr {
-                    MirInstr::Binary {
-                        dest,
-                        op,
-                        left,
-                        right,
-                    } if is_compare(*op) => {
-                        map.insert(
-                            *dest,
-                            Compare {
-                                op: *op,
-                                left: *left,
-                                right: *right,
-                            },
-                        );
-                    }
-                    MirInstr::Copy { dest, source } => {
-                        if let Some(compare) = map.get(source).copied() {
-                            map.insert(*dest, compare);
-                        } else {
-                            map.remove(dest);
-                        }
-                    }
-                    other => {
-                        if let Some(dest) = crate::opt::defined_vreg(other) {
-                            map.remove(&dest);
-                        }
-                    }
-                }
-            }
-            map
-        })
-        .collect()
 }

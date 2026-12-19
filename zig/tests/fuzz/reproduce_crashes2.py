@@ -35,7 +35,7 @@ def reproduce_seed(seed, target_ids):
 
     def gen_random_program():
         parts = []
-        if rng.random() < 0.1: parts.append(f'import "{rand_ident()}.b+"')
+        if rng.random() < 0.1: parts.append(f'import "{rand_ident()}.bplus"')
         if rng.random() < 0.2:
             sname = rand_ident()
             parts.append(f"struct {sname} {{")
@@ -148,7 +148,7 @@ def reproduce_seed(seed, target_ids):
             code = gen_random_program()
 
         if test_id in target_ids:
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, encoding='utf-8') as f:
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, encoding='utf-8') as f:
                 f.write(code)
                 tmp = f.name
             try:

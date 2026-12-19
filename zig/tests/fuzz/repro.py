@@ -6,7 +6,7 @@ tests = {
     "unterminated_str2": 'state Main { entry { var x = "',
 }
 for label, code in tests.items():
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
         f.write(code)
         p = f.name
     r = subprocess.run([bpc, 'run', p], capture_output=True, timeout=5, creationflags=0x08000000)

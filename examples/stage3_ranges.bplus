@@ -1,0 +1,47 @@
+struct Buf<const N: i64> {
+    data: [N]i64
+}
+
+#[total]
+fn at<const N: i64>(buf: Buf<N>, idx: i64[0..N]) -> i64 {
+    return buf.data[idx]
+}
+
+#[total]
+fn guarded<const N: i64>(buf: Buf<N>, idx: i64) -> i64 {
+    if idx >= 0 && idx < N {
+        return buf.data[idx]
+    }
+    return 0
+}
+
+fn sum<const N: i64>(xs: [N]i64) -> i64 {
+    var total: i64 = 0;
+    for i in 0..N {
+        total += xs[i]
+    }
+    return total
+}
+
+#[total]
+fn quotient(a: i64[0..100], b: i64[1..100]) -> i64 {
+    return a / b
+}
+
+#[total]
+fn remainder(a: i64[0..100], b: i64[-50..-1]) -> i64 {
+    return a % b
+}
+
+fn main() {
+    let first: Buf<4> = Buf::<4> { data: [10, 20, 30, 40] };
+    let second: Buf<4> = Buf::<4> { data: [10, 20, 30, 40] };
+    let third: Buf<4> = Buf::<4> { data: [10, 20, 30, 40] };
+    print_i64(at::<4>(first, 2))
+    print_i64(guarded::<4>(second, 3))
+    print_i64(guarded::<4>(third, 5))
+    let xs: [4]i64 = [1, 2, 3, 4];
+    print_i64(sum::<4>(xs))
+    print_i64(quotient(84, 7))
+    print_i64(remainder(17, -5))
+}

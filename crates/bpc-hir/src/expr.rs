@@ -46,6 +46,11 @@ pub enum HirExprKind {
         enum_id: EnumId,
         variant: u32,
     },
+    EnumVariantPayload {
+        enum_id: EnumId,
+        variant: u32,
+        fields: Vec<HirExpr>,
+    },
     Opaque {
         name: String,
         def: Option<DefId>,
@@ -71,6 +76,7 @@ pub enum HirExprKind {
     Index {
         object: Box<HirExpr>,
         index: Box<HirExpr>,
+        proven: bool,
     },
     Slice(Box<HirExpr>),
     Array(Vec<HirExpr>),

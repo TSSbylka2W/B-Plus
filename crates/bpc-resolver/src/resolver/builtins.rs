@@ -43,6 +43,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "write_file",
     "append_file",
     "mem_alloc",
+    "__bpc_arena_alloc",
     "mem_alloc_zeroed",
     "mem_free",
     "mem_free_secret",

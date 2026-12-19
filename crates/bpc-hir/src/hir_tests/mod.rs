@@ -8,19 +8,19 @@ use bpc_resolver::resolve_program;
 use bpc_typecheck::{IntKind, Ty, check_program};
 
 pub fn lower_source(source: &str) -> HirProgram {
-    let program = match parse_program(source, "test.b+") {
+    let program = match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     };
-    let resolution = match resolve_program(&program, "test.b+") {
+    let resolution = match resolve_program(&program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     };
-    let checked = match check_program(&program, &resolution, "test.b+") {
+    let checked = match check_program(&program, &resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
     };
-    match crate::lower_program(&program, &resolution, &checked, "test.b+") {
+    match crate::lower_program(&program, &resolution, &checked, "test.bplus") {
         Ok(hir) => hir,
         Err(error) => panic!("hir failed: {:?}", error.diagnostics()),
     }
@@ -39,7 +39,7 @@ fn lowers_functions_locals_and_builtins() {
     let program = lower_source(
         "fn add(a: i64, b: i64) -> i64 {\n let sum = a + b\n return sum\n}\nfn main() { let x: i32 = 7 print_i64(0) }",
     );
-    assert_eq!(program.functions.len(), 78);
+    assert_eq!(program.functions.len(), 79);
     assert_eq!(
         function(&program, "print").kind,
         HirFunctionKind::Builtin(crate::BuiltinFunction::Print)

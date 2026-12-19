@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/explain.schema.json",
+  "title": "B+ explain card",
+  "description": "Output of bpc explain <code> --format=json and --format=agent (identical JSON).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "stage",
+    "message",
+    "help",
+    "example",
+    "docs"
+  ],
+  "properties": {
+    "schema": {
+      "const": "bpc.explain/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^E[0-9]{4}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["parse", "sema", "type", "layout", "strict", "frontend", "hir", "bir", "mir"],
+      "description": "Catalog classification from explain_*.rs; distinct from Diagnostic::Stage."
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "help": {
+      "type": "string"
+    },
+    "example": {
+      "type": "string"
+    },
+    "docs": {
+      "type": "string",
+      "pattern": "^AGENTS/ERROR_CODES\\.md#E[0-9]{4}$"
+    }
+  }
+}

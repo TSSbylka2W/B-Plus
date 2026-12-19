@@ -12,11 +12,11 @@ if (!(Test-Path $Bpc)) {
 }
 
 $tests = @(
-    @{ file = "hello_plan.b+";  exit = 0;  out = "Hello World!" },
-    @{ file = "hello_metal.b+"; exit = 0;  out = "Hello World!" },
-    @{ file = "return_0.b+";    exit = 0;  out = $null },
-    @{ file = "return_42.b+";   exit = 42; out = $null },
-    @{ file = "print.b+";       exit = 0;  out = "count=" }
+    @{ file = "hello_plan.bplus";  exit = 0;  out = "Hello World!" },
+    @{ file = "hello_metal.bplus"; exit = 0;  out = "Hello World!" },
+    @{ file = "return_0.bplus";    exit = 0;  out = $null },
+    @{ file = "return_42.bplus";   exit = 42; out = $null },
+    @{ file = "print.bplus";       exit = 0;  out = "count=" }
 )
 
 $pass = 0

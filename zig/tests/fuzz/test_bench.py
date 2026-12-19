@@ -35,7 +35,7 @@ def rand_expr(depth=0):
 def gen_random_program():
     parts = []
     if rng.random() < 0.1:
-        parts.append(f'import "{rand_ident()}.b+"')
+        parts.append(f'import "{rand_ident()}.bplus"')
     if rng.random() < 0.2:
         sname = rand_ident()
         parts.append(f"struct {sname} {{")
@@ -85,7 +85,7 @@ def gen_random_program():
 t0 = time.time()
 for i in range(30):
     code = gen_random_program()
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
         f.write(code)
         tmp_path = f.name
     try:

@@ -34,7 +34,7 @@ fn lower_source(source: &str, file: &str) -> bpc_mir::MirProgram {
 }
 
 fn run(source: &str) -> String {
-    let mir = lower_source(source, "test.b+");
+    let mir = lower_source(source, "test.bplus");
     match crate::run_program(&mir) {
         Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
         Err(error) => panic!("vm failed: {error}"),
@@ -46,7 +46,7 @@ fn normalize(text: &str) -> String {
 }
 
 fn run_with_input(source: &str, input: &[u8]) -> String {
-    let mir = lower_source(source, "test.b+");
+    let mir = lower_source(source, "test.bplus");
     match crate::run_program_with_input(&mir, input) {
         Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
         Err(error) => panic!("vm failed: {error}"),
@@ -69,7 +69,7 @@ fn evaluates_read_i64_from_input() {
 #[test]
 fn evaluates_stdin_events() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/plan/stdin_events.b+");
+        .join("../../examples/plan/stdin_events.bplus");
     let Ok(source) = std::fs::read_to_string(path) else {
         return;
     };
@@ -92,7 +92,7 @@ fn evaluates_arithmetic_and_calls() {
 fn reports_out_of_bounds_index() {
     let mir = lower_source(
         "fn main() { var xs: [3]i64 = [1, 2, 3] let i: i64 = 3 print_i64(xs[i]) }",
-        "test.b+",
+        "test.bplus",
     );
     let error = match crate::run_program(&mir) {
         Ok(_) => String::new(),
@@ -105,7 +105,7 @@ fn reports_out_of_bounds_index() {
 fn reports_out_of_bounds_slice_index() {
     let mir = lower_source(
         "fn main() {\n var xs: [3]i64 = [1, 2, 3]\n var s: []i64 = xs\n let i: i64 = 3\n print_i64(s[i])\n}",
-        "test.b+",
+        "test.bplus",
     );
     let error = match crate::run_program(&mir) {
         Ok(_) => String::new(),
@@ -177,7 +177,7 @@ fn evaluates_every_example() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {

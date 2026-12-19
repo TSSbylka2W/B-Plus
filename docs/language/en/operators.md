@@ -11,7 +11,7 @@
 | `%` | remainder |
 | `-x` | unary minus |
 
-```b+
+```bplus
 fn main() {
     var a: i64 = 7
     var b: i64 = 3
@@ -43,7 +43,7 @@ A comparison produces `bool`.
 | `&&` | logical AND |
 | `\|\|` | logical OR |
 
-```b+
+```bplus
 if a > b && b != 0 {
     print("ok\n")
 }
@@ -72,7 +72,7 @@ High to low:
 
 Parentheses override precedence:
 
-```b+
+```bplus
 var r: i64 = (2 + 3) * 4
 ```
 

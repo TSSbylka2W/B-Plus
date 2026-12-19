@@ -55,7 +55,6 @@ pub struct Vm<'a> {
     pub input_pos: usize,
     pub(crate) net: crate::net::NetState,
     pub(crate) files: crate::file_io::FileState,
-    stack_top: u64,
     steps: u64,
 }
 
@@ -71,7 +70,6 @@ impl<'a> Vm<'a> {
             input_pos: 0,
             net: crate::net::NetState::new(),
             files: crate::file_io::FileState::new(),
-            stack_top: 0,
             steps: 0,
         }
     }
@@ -83,13 +81,6 @@ impl<'a> Vm<'a> {
             let address = self.memory.alloc_bytes_aligned(bytes, align);
             self.globals.push((global.id, address));
         }
-        let end = self.memory.end_address();
-        let remainder = end % 16;
-        self.stack_top = if remainder == 0 {
-            end
-        } else {
-            end.saturating_add(16 - remainder)
-        };
     }
 
     pub fn call(
@@ -105,7 +96,7 @@ impl<'a> Vm<'a> {
             .find(|function| function.id == id)
             .cloned()
             .ok_or_else(|| VmError::new(format!("missing function {}", id.index())))?;
-        let frame = frame::allocate(&mut self.memory, &mut self.stack_top, &function)?;
+        let frame = frame::allocate(&mut self.memory, &function)?;
         let mut regs = vec![0_u64; function.vregs.len()];
         for (param, value) in function.params.iter().zip(args.iter()) {
             if let Some(slot) = regs.get_mut(param.index()) {
@@ -152,7 +143,6 @@ impl<'a> Vm<'a> {
                 }
                 MirTerminator::Return(value) => {
                     let result = value.map(|item| reg(&regs, item)).transpose()?;
-                    self.stack_top = frame.base;
                     return Ok(result);
                 }
                 MirTerminator::Unreachable => {

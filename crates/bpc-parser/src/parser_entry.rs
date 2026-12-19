@@ -33,7 +33,12 @@ impl fmt::Display for ParseError {
 impl std::error::Error for ParseError {}
 
 pub fn parse_program(source: &str, file: &str) -> Result<Program, ParseError> {
+    let base = u32::try_from(source.len())
+        .unwrap_or(u32::MAX)
+        .saturating_add(1);
     Parser::new(source.to_owned(), file.to_owned())
         .parse()
+        .map(|program| crate::arena::desugar(&program, base))
+        .map(|program| crate::comptime::fold_program(&program))
         .map_err(|diagnostics| ParseError { diagnostics })
 }

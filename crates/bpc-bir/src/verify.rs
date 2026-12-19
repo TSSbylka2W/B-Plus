@@ -107,11 +107,16 @@ impl Verifier<'_> {
         match instr {
             BirInstr::Const { dest, .. }
             | BirInstr::FunctionRef { dest, .. }
-            | BirInstr::EnumVariant { dest, .. }
             | BirInstr::Opaque { dest, .. }
             | BirInstr::ReadEvent { dest, .. }
             | BirInstr::LoadGlobal { dest, .. } => {
                 self.check_reg(function, block, *dest, reg_count);
+            }
+            BirInstr::EnumVariant { dest, fields, .. } => {
+                self.check_reg(function, block, *dest, reg_count);
+                for field in fields {
+                    self.check_reg(function, block, *field, reg_count);
+                }
             }
             BirInstr::Copy { dest, source } => {
                 self.check_reg(function, block, *dest, reg_count);
@@ -182,7 +187,7 @@ impl Verifier<'_> {
             self.check_reg(function, block, reg, reg_count);
         }
         for projection in &place.path {
-            if let Projection::Index(index) = projection {
+            if let Projection::Index { index, .. } = projection {
                 self.check_reg(function, block, *index, reg_count);
             }
         }

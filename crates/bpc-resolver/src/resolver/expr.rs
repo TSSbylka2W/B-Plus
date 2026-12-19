@@ -87,7 +87,7 @@ impl Resolver<'_> {
                     let scope =
                         self.create_scope(ScopeKind::Block, Some(previous), self.current_owner);
                     self.current_scope = scope;
-                    self.resolve_pattern(&arm.pattern, span);
+                    self.resolve_pattern(&arm.pattern, arm.span);
                     if let Some(guard) = &arm.guard {
                         self.resolve_expr(guard);
                     }
@@ -207,6 +207,12 @@ impl Resolver<'_> {
                 let _ = self.define(DefKind::Local, name, span, self.current_owner);
             }
             Pattern::Path(segments) => self.resolve_pattern_path(segments, span),
+            Pattern::Variant { path, fields } => {
+                self.resolve_pattern_path(path, span);
+                for field in fields {
+                    self.resolve_pattern(field, span);
+                }
+            }
         }
     }
 
@@ -228,10 +234,17 @@ impl Resolver<'_> {
     pub(super) fn resolve_type(&mut self, ty: &TypeExpr, span: ByteSpan) {
         match ty {
             TypeExpr::Named(name) => self.resolve_named_type(name, span),
+            TypeExpr::Range { base, .. } => self.resolve_named_type(base, span),
             TypeExpr::Array { element, .. }
             | TypeExpr::Reference(element)
             | TypeExpr::MutableReference(element)
             | TypeExpr::Pointer(element) => self.resolve_type(element, span),
+            TypeExpr::Function { params, ret } => {
+                for param in params {
+                    self.resolve_type(param, span);
+                }
+                self.resolve_type(ret, span);
+            }
         }
     }
 

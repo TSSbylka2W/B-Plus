@@ -168,6 +168,11 @@ impl Checker<'_> {
 
     fn declare_memory_builtins(&mut self) {
         let i64_ty = Ty::Int(IntKind::I64);
+        self.bind_fn(
+            "__bpc_arena_alloc",
+            vec![Ty::Any, Ty::Any, i64_ty.clone(), i64_ty.clone()],
+            Ty::Ptr(Box::new(Ty::Int(IntKind::U8))),
+        );
         self.bind_fn("mem_alloc", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("mem_alloc_zeroed", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("mem_free", vec![i64_ty.clone()], i64_ty.clone());

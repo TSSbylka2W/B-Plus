@@ -2,7 +2,7 @@ use crate::ast::{ExprKind, ItemKind, StmtKind};
 use crate::parse_program;
 
 fn parse_ok(source: &str) -> crate::ast::Program {
-    match parse_program(source, "test.b+") {
+    match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     }
@@ -103,24 +103,24 @@ fn parses_plan_state_machine() {
 
 #[test]
 fn parses_import_items() {
-    let program = parse_ok("import \"lib/math.b+\";\nimport \"other.b+\"\nfn main() {}");
+    let program = parse_ok("import \"lib/math.bplus\";\nimport \"other.bplus\"\nfn main() {}");
     assert_eq!(program.items().len(), 3);
     match &program.items()[0].kind {
-        ItemKind::Import(import) => assert_eq!(import.path, "lib/math.b+"),
+        ItemKind::Import(import) => assert_eq!(import.path, "lib/math.bplus"),
         other => panic!("unexpected item: {other:?}"),
     }
     match &program.items()[1].kind {
-        ItemKind::Import(import) => assert_eq!(import.path, "other.b+"),
+        ItemKind::Import(import) => assert_eq!(import.path, "other.bplus"),
         other => panic!("unexpected item: {other:?}"),
     }
-    let error =
-        parse_program("import missing\nfn main() {}", "test.b+").expect_err("path must be quoted");
+    let error = parse_program("import missing\nfn main() {}", "test.bplus")
+        .expect_err("path must be quoted");
     assert_eq!(error.diagnostics()[0].id(), "E0001");
 }
 
 #[test]
 fn reports_diagnostic_with_help() {
-    let error = parse_program("fn main( { }", "bad.b+").expect_err("must fail");
+    let error = parse_program("fn main( { }", "bad.bplus").expect_err("must fail");
     let first = error.diagnostics().first().expect("diagnostic");
     assert_eq!(first.id(), "E0001");
     assert!(first.help().is_some());
@@ -145,7 +145,7 @@ fn parses_every_example_file() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {
@@ -187,6 +187,61 @@ fn parses_layout_attributes_on_structs_and_fields() {
 
 #[test]
 fn rejects_attributes_on_non_struct_items() {
-    let error = parse_program("#[repr(C)]\nfn main() {}", "test.b+").expect_err("must fail");
+    let error = parse_program("#[repr(C)]\nstate S {}", "test.bplus").expect_err("must fail");
+    assert_eq!(error.diagnostics()[0].id(), "E0001");
+}
+
+#[test]
+fn parses_inline_trait_bounds_and_self_type() {
+    let program = parse_ok(
+        "pure trait Score { fn score(x: Self) -> i64; } \
+         fn combine<T: Score + Extra, U: Scale>(x: T, y: U) -> i64 { return 0 }",
+    );
+    let ItemKind::Trait(item_trait) = &program.items()[0].kind else {
+        panic!("expected trait");
+    };
+    assert_eq!(item_trait.methods[0].params[0].ty.render(), "Self");
+    let ItemKind::Function(function) = &program.items()[1].kind else {
+        panic!("expected function");
+    };
+    assert_eq!(function.type_params, vec!["T".to_owned(), "U".to_owned()]);
+    let bounds: Vec<(&str, &str)> = function
+        .bounds
+        .iter()
+        .map(|bound| (bound.ty.as_str(), bound.trait_name.as_str()))
+        .collect();
+    assert_eq!(bounds, vec![("T", "Score"), ("T", "Extra"), ("U", "Scale")]);
+}
+
+#[test]
+fn rejects_empty_trait_bound() {
+    let error =
+        parse_program("fn apply<T: >(x: T) -> T { return x }", "bad.bplus").expect_err("must fail");
+    assert_eq!(error.diagnostics()[0].id(), "E0001");
+}
+
+#[test]
+fn parses_const_generic_params_and_symbolic_array_length() {
+    let program = parse_ok(
+        "struct Buf<const N: i64> { data: [N]i64 } \
+         fn at<T, const K: u64>(x: T) -> i64 { return K }",
+    );
+    let ItemKind::Struct(item_struct) = &program.items()[0].kind else {
+        panic!("expected struct");
+    };
+    assert_eq!(item_struct.type_params, vec!["N".to_owned()]);
+    assert_eq!(item_struct.const_params, vec!["N".to_owned()]);
+    assert_eq!(item_struct.fields[0].ty.render(), "[N]i64");
+    let ItemKind::Function(function) = &program.items()[1].kind else {
+        panic!("expected function");
+    };
+    assert_eq!(function.type_params, vec!["T".to_owned(), "K".to_owned()]);
+    assert_eq!(function.const_params, vec!["K".to_owned()]);
+}
+
+#[test]
+fn rejects_non_integer_const_parameter_type() {
+    let error = parse_program("struct Buf<const N: bool> { data: [N]i64 }", "bad.bplus")
+        .expect_err("must fail");
     assert_eq!(error.diagnostics()[0].id(), "E0001");
 }

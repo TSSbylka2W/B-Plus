@@ -24,6 +24,7 @@ impl Vm<'_> {
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ReadI64
             | BuiltinFunction::MemAlloc
+            | BuiltinFunction::ArenaAlloc
             | BuiltinFunction::MemAllocZeroed
             | BuiltinFunction::MemFree
             | BuiltinFunction::MemFreeSecret

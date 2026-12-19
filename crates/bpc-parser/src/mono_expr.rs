@@ -1,5 +1,5 @@
 use super::mono::{MResult, Mono, Subst};
-use crate::ast::{Block, Expr, ExprKind, FieldInit, MatchArm, SizeofOperand, TypeExpr};
+use crate::ast::{Block, Expr, ExprKind, FieldInit, MatchArm, Pattern, SizeofOperand, TypeExpr};
 
 impl Mono<'_> {
     pub(super) fn rewrite_expr(&mut self, expr: &Expr, subst: &Subst) -> MResult<Expr> {
@@ -7,7 +7,13 @@ impl Mono<'_> {
         let kind = match &expr.kind {
             ExprKind::Literal(literal) => ExprKind::Literal(literal.clone()),
             ExprKind::Identifier(name) => {
-                ExprKind::Identifier(self.rewrite_turbofish(name, subst, span)?)
+                if let Some(value) = subst.get(name).filter(|value| {
+                    !value.is_empty() && value.chars().all(|ch| ch.is_ascii_digit())
+                }) {
+                    ExprKind::Literal(crate::ast::Literal::Int(value.clone()))
+                } else {
+                    ExprKind::Identifier(self.rewrite_turbofish(name, subst, span)?)
+                }
             }
             ExprKind::Binary { op, left, right } => ExprKind::Binary {
                 op: *op,
@@ -131,11 +137,49 @@ impl Mono<'_> {
             None => None,
         };
         Ok(MatchArm {
-            pattern: arm.pattern.clone(),
+            pattern: self.rewrite_pattern(&arm.pattern, subst, arm.span)?,
             guard,
             body: self.rewrite_expr(&arm.body, subst)?,
             span: arm.span,
         })
+    }
+
+    fn rewrite_pattern(
+        &mut self,
+        pattern: &Pattern,
+        subst: &Subst,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> MResult<Pattern> {
+        match pattern {
+            Pattern::Wildcard | Pattern::Identifier(_) | Pattern::Literal(_) => Ok(pattern.clone()),
+            Pattern::Path(segments) => {
+                Ok(Pattern::Path(self.rewrite_segments(segments, subst, span)?))
+            }
+            Pattern::Variant { path, fields } => Ok(Pattern::Variant {
+                path: self.rewrite_segments(path, subst, span)?,
+                fields: fields
+                    .iter()
+                    .map(|field| self.rewrite_pattern(field, subst, span))
+                    .collect::<MResult<Vec<_>>>()?,
+            }),
+        }
+    }
+
+    fn rewrite_segments(
+        &mut self,
+        segments: &[String],
+        subst: &Subst,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> MResult<Vec<String>> {
+        let mut rewritten = Vec::with_capacity(segments.len());
+        for (index, segment) in segments.iter().enumerate() {
+            if index == 0 {
+                rewritten.push(self.rewrite_turbofish(segment, subst, span)?);
+            } else {
+                rewritten.push(segment.clone());
+            }
+        }
+        Ok(rewritten)
     }
 
     fn rewrite_sizeof(

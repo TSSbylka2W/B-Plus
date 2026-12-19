@@ -19,7 +19,7 @@ use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{Expr, Program, TypeExpr};
 use bpc_resolver::{DefId, Resolution};
 use bpc_typecheck::{CheckedProgram, Ty};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub fn lower_program(
     program: &Program,
@@ -27,7 +27,18 @@ pub fn lower_program(
     checked: &CheckedProgram,
     file: &str,
 ) -> Result<HirProgram, HirError> {
-    let mut lowerer = Lowerer::new(program, resolution, checked, file);
+    lower_program_with_proven_indices(program, resolution, checked, file, &HashSet::new())
+}
+
+pub fn lower_program_with_proven_indices<S: std::hash::BuildHasher>(
+    program: &Program,
+    resolution: &Resolution,
+    checked: &CheckedProgram,
+    file: &str,
+    proven_indices: &HashSet<ByteSpan, S>,
+) -> Result<HirProgram, HirError> {
+    let proven: HashSet<ByteSpan> = proven_indices.iter().copied().collect();
+    let mut lowerer = Lowerer::new(program, resolution, checked, file, &proven);
     lowerer.run();
     lowerer.finish()
 }
@@ -60,6 +71,7 @@ pub struct Lowerer<'a> {
     pub references: HashMap<ByteSpan, DefId>,
     pub locals: Vec<HirLocal>,
     pub env: Vec<HashMap<String, Binding>>,
+    pub proven_indices: HashSet<ByteSpan>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -68,6 +80,7 @@ impl<'a> Lowerer<'a> {
         resolution: &'a Resolution,
         checked: &'a CheckedProgram,
         file: &str,
+        proven_indices: &HashSet<ByteSpan>,
     ) -> Self {
         let references = resolution
             .references()
@@ -96,6 +109,7 @@ impl<'a> Lowerer<'a> {
             references,
             locals: Vec::new(),
             env: Vec::new(),
+            proven_indices: proven_indices.clone(),
         }
     }
 

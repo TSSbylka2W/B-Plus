@@ -107,6 +107,18 @@ impl Parser {
                     self.span(start),
                 ));
             }
+            if self.eat(TokenKind::KwAwait).is_some() {
+                if self.async_depth == 0 {
+                    self.error(
+                        self.span(start),
+                        "`await` is only allowed inside an `async fn`".to_owned(),
+                        "mark the enclosing function as `async fn`",
+                    );
+                    return Err(());
+                }
+                let operand = self.parse_unary()?;
+                return Ok(Expr::new(operand.kind, self.span(start)));
+            }
             return self.parse_postfix();
         };
         self.advance();
@@ -144,6 +156,18 @@ impl Parser {
                 }
                 TokenKind::Dot => {
                     self.advance();
+                    if self.eat(TokenKind::KwAwait).is_some() {
+                        if self.async_depth == 0 {
+                            self.error(
+                                self.span(start),
+                                "`await` is only allowed inside an `async fn`".to_owned(),
+                                "mark the enclosing function as `async fn`",
+                            );
+                            return Err(());
+                        }
+                        expression = Expr::new(expression.kind, self.span(start));
+                        continue;
+                    }
                     let (name, _) = self.expect_name("expected member name after .")?;
                     expression = Expr::new(
                         ExprKind::Member {

@@ -20,6 +20,9 @@ pub fn parse_struct_attrs(
     let mut seen = BTreeSet::new();
     for attribute in attribs {
         let name = attribute.name.as_str();
+        if name == "derive" {
+            continue;
+        }
         if !seen.insert(name.to_owned()) {
             duplicate(errors, file, attribute.span, name);
             continue;
