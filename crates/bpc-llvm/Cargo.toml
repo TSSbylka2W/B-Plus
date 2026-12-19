@@ -1,0 +1,20 @@
+[package]
+name = "bpc-llvm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bpc-hir = { path = "../bpc-hir" }
+bpc-mir = { path = "../bpc-mir" }
+bpc-parser = { path = "../bpc-parser" }
+bpc-typecheck = { path = "../bpc-typecheck" }
+
+[dev-dependencies]
+bpc-bir = { path = "../bpc-bir" }
+bpc-resolver = { path = "../bpc-resolver" }
+bpc-strict = { path = "../bpc-strict" }
+
+[lints]
+workspace = true

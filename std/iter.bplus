@@ -1,0 +1,142 @@
+trait Iterator {
+    type Item;
+    fn next(it: &mut Self) -> Option<Self::Item>;
+}
+
+struct RangeIter {
+    cur: i64,
+    end: i64,
+}
+
+fn range_iter(start: i64, end: i64) -> RangeIter {
+    return RangeIter { cur: start, end: end }
+}
+
+impl Iterator for RangeIter {
+    type Item = i64;
+    fn next(it: &mut RangeIter) -> Option<i64> {
+        if it.cur < it.end {
+            let value: i64 = it.cur;
+            it.cur = it.cur + 1;
+            return Option::<i64>.Some(value)
+        }
+        return Option::<i64>.None
+    }
+}
+
+struct SliceIter<T> {
+    data: *T,
+    index: i64,
+    length: i64,
+}
+
+fn slice_iter<T>(data: *T, length: i64) -> SliceIter<T> {
+    return SliceIter::<T> { data: data, index: 0, length: length }
+}
+
+impl Iterator for SliceIter<i64> {
+    type Item = i64;
+    fn next(it: &mut SliceIter<i64>) -> Option<i64> {
+        if it.index < it.length {
+            let base: *i64 = it.data;
+            let value: i64 = base[it.index];
+            it.index = it.index + 1;
+            return Option::<i64>.Some(value)
+        }
+        return Option::<i64>.None
+    }
+}
+
+struct MapIter<T> {
+    inner: T,
+    f: fn(i64) -> i64,
+}
+
+fn map_iter<I: Iterator>(it: I, f: fn(i64) -> i64) -> MapIter<I> {
+    return MapIter::<I> { inner: it, f: f }
+}
+
+impl Iterator for MapIter<RangeIter> {
+    type Item = i64;
+    fn next(it: &mut MapIter<RangeIter>) -> Option<i64> {
+        if it.inner.cur < it.inner.end {
+            let value: i64 = it.inner.cur;
+            it.inner.cur = value + 1;
+            let f: fn(i64) -> i64 = it.f
+            return Option::<i64>.Some(f(value))
+        }
+        return Option::<i64>.None
+    }
+}
+
+impl Iterator for MapIter<SliceIter<i64>> {
+    type Item = i64;
+    fn next(it: &mut MapIter<SliceIter<i64>>) -> Option<i64> {
+        if it.inner.index < it.inner.length {
+            let base: *i64 = it.inner.data;
+            let value: i64 = base[it.inner.index];
+            it.inner.index = it.inner.index + 1;
+            let f: fn(i64) -> i64 = it.f
+            return Option::<i64>.Some(f(value))
+        }
+        return Option::<i64>.None
+    }
+}
+
+struct FilterIter<T> {
+    inner: T,
+    keep: fn(i64) -> bool,
+}
+
+fn filter_iter<I: Iterator>(it: I, keep: fn(i64) -> bool) -> FilterIter<I> {
+    return FilterIter::<I> { inner: it, keep: keep }
+}
+
+impl Iterator for FilterIter<RangeIter> {
+    type Item = i64;
+    fn next(it: &mut FilterIter<RangeIter>) -> Option<i64> {
+        let keep: fn(i64) -> bool = it.keep
+        loop {
+            if it.inner.cur >= it.inner.end {
+                break
+            }
+            let value: i64 = it.inner.cur;
+            it.inner.cur = value + 1;
+            if keep(value) {
+                return Option::<i64>.Some(value)
+            }
+        }
+        return Option::<i64>.None
+    }
+}
+
+impl Iterator for FilterIter<SliceIter<i64>> {
+    type Item = i64;
+    fn next(it: &mut FilterIter<SliceIter<i64>>) -> Option<i64> {
+        let keep: fn(i64) -> bool = it.keep
+        loop {
+            if it.inner.index >= it.inner.length {
+                break
+            }
+            let base: *i64 = it.inner.data;
+            let value: i64 = base[it.inner.index];
+            it.inner.index = it.inner.index + 1;
+            if keep(value) {
+                return Option::<i64>.Some(value)
+            }
+        }
+        return Option::<i64>.None
+    }
+}
+
+fn fold<I: Iterator>(it: &mut I, init: i64, f: fn(i64, i64) -> i64) -> i64 {
+    var total: i64 = init
+    loop {
+        let item: Option<i64> = Iterator.next(it)
+        match item {
+            Option::<i64>.Some(value) => { total = f(total, value) }
+            Option::<i64>.None => { break }
+        }
+    }
+    return total
+}

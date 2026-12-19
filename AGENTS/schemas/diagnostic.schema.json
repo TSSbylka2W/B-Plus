@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://b-plus.dev/schemas/diagnostic.schema.json",
+  "title": "B+ diagnostic",
+  "description": "One structured bpc_diagnostics::Diagnostic as serialized by bpc_diagnostics::to_json_line.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "severity",
+    "stage",
+    "message",
+    "file",
+    "span",
+    "expected",
+    "found",
+    "help",
+    "fixes",
+    "related",
+    "docs",
+    "trace_id"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^E[0-9]{4}$"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["error", "warning", "note", "help"]
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "lexer",
+        "parser",
+        "frontend",
+        "hir",
+        "thir",
+        "bir",
+        "mir",
+        "backend",
+        "linker",
+        "internal"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file": {
+      "type": ["string", "null"]
+    },
+    "span": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/span" }
+      ]
+    },
+    "expected": {
+      "type": ["string", "null"]
+    },
+    "found": {
+      "type": ["string", "null"]
+    },
+    "help": {
+      "type": ["string", "null"]
+    },
+    "fixes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/fix" }
+    },
+    "related": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/related" }
+    },
+    "docs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "trace_id": {
+      "type": ["string", "null"]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "stage": { "const": "internal" } },
+        "required": ["stage"]
+      },
+      "then": {
+        "properties": { "trace_id": { "type": "string" } },
+        "required": ["trace_id"],
+        "not": { "properties": { "fixes": { "minItems": 1 } }, "required": ["fixes"] }
+      },
+      "else": {
+        "properties": { "span": { "$ref": "#/$defs/span" } },
+        "required": ["span"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "severity": { "const": "error" },
+          "stage": { "not": { "const": "internal" } }
+        },
+        "required": ["severity", "stage"]
+      },
+      "then": {
+        "anyOf": [
+          { "properties": { "help": { "type": "string" } }, "required": ["help"] },
+          { "properties": { "fixes": { "minItems": 1 } }, "required": ["fixes"] }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Byte offsets into the UTF-8 source; end is exclusive.",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "edit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "replacement"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "replacement": { "type": "string" }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "safety", "edits"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "safety": { "type": "string", "enum": ["safe", "unsafe"] },
+        "edits": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edit" }
+        }
+      }
+    },
+    "related": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "span", "message"],
+      "properties": {
+        "file": { "type": "string" },
+        "span": { "$ref": "#/$defs/span" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

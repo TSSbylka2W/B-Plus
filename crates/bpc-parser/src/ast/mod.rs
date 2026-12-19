@@ -1,0 +1,71 @@
+pub mod expr;
+pub mod item;
+pub mod op;
+pub mod pattern;
+pub mod stmt;
+pub mod ty;
+mod type_text;
+
+pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
+pub use item::{
+    AssocTypeBinding, AssocTypeDecl, Attribute, ContractClause, ContractKind, EntryItem, EnumItem,
+    EnumVariantDef, FieldDef, FireItem, FunctionItem, ImplItem, ImportItem, Item, ItemKind, Param,
+    PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, StructItem, TraitBound,
+    TraitItem, TraitMethod, Transition,
+};
+pub use op::{AssignOp, BinaryOp, UnaryOp};
+pub use pattern::Pattern;
+pub use stmt::{Block, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind};
+pub use ty::{ConstExpr, RangeBound, TypeExpr, int_bounds, valid_range, valid_range_bounds};
+pub use type_text::parse_const_expr;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TestItem {
+    pub name: String,
+    pub body: Block,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Program {
+    items: Vec<Item>,
+    tests: Vec<TestItem>,
+    forbid_unsafe: bool,
+}
+
+impl Program {
+    #[must_use]
+    pub const fn new(items: Vec<Item>) -> Self {
+        Self {
+            items,
+            tests: Vec::new(),
+            forbid_unsafe: false,
+        }
+    }
+
+    #[must_use]
+    pub fn with_tests(mut self, tests: Vec<TestItem>) -> Self {
+        self.tests = tests;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_forbid_unsafe(mut self, forbid_unsafe: bool) -> Self {
+        self.forbid_unsafe = forbid_unsafe;
+        self
+    }
+
+    #[must_use]
+    pub const fn forbid_unsafe(&self) -> bool {
+        self.forbid_unsafe
+    }
+
+    #[must_use]
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+
+    #[must_use]
+    pub fn tests(&self) -> &[TestItem] {
+        &self.tests
+    }
+}

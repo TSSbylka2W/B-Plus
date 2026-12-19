@@ -1,0 +1,18 @@
+fn main() {
+    let ring: i64 = io_uring_create(64)
+    if ring < 0 { return }
+    let buf: i64 = mem_alloc(64)
+    if buf == 0 {
+        let c: i64 = io_uring_close(ring)
+        if c < 0 { print_i64(c) }
+        return
+    }
+    let fd: i64 = 3
+    let started: i64 = io_uring_recv(ring, fd, buf, 32)
+    if started < 0 { print_i64(started) }
+    let w: i64 = io_uring_wait(ring, 1000)
+    if w == 1 { } else { print_i64(w) }
+    mem_free(buf)
+    let c: i64 = io_uring_close(ring)
+    if c < 0 { print_i64(c) }
+}

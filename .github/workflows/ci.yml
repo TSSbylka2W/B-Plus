@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.14.1
+
+      - name: Build, test, doctor, strict, E2E
+        run: pwsh -NoProfile -File build.ps1 check
+
+  linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zig
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v1
+        with:
+          version: 0.14.1
+
+      - name: Build compiler
+        run: zig build
+
+      - name: Unit tests
+        run: zig build test
+
+      - name: Compiler health check
+        run: ./zig-out/bin/bpc doctor
+
+      - name: Strict check
+        run: pwsh -NoProfile -File ../build.ps1 strict
+
+      - name: E2E native Linux
+        run: pwsh -NoProfile -File ../tests/e2e/run.ps1
+
+      - name: E2E cross-compiled Windows images
+        run: pwsh -NoProfile -File ../tests/e2e/run.ps1 -Target windows

@@ -1,0 +1,67 @@
+fn main() {
+    let base: i64 = mem_alloc(64)
+    print_bool(base != 0)
+    let set_status: i64 = mem_set(base, 65, 4)
+    if set_status < 0 {
+        print_i64(set_status)
+    }
+    print_i64(mem_read_u8(base, 0))
+    print_i64(mem_read_u8(base, 3))
+    let byte_status: i64 = mem_write_u8(base, 10, 66)
+    if byte_status < 0 {
+        print_i64(byte_status)
+    }
+    let word_status: i64 = mem_write_i64(base, 16, 123456789)
+    if word_status < 0 {
+        print_i64(word_status)
+    }
+    print_i64(mem_read_u8(base, 10))
+    print_i64(mem_read_i64(base, 16))
+    let other: i64 = mem_alloc(8)
+    if other == 0 {
+        print_i64(other)
+    }
+    let copy_status: i64 = mem_copy(other, base, 24)
+    if copy_status < 0 {
+        print_i64(copy_status)
+    }
+    print_i64(mem_read_u8(other, 10))
+    print_i64(mem_read_i64(other, 16))
+    let freed_other: i64 = mem_free(other)
+    if freed_other < 0 {
+        print_i64(freed_other)
+    } else {
+        print_i64(freed_other)
+    }
+    let joined: string = str_concat("hello", " world")
+    print(joined)
+    print_i64(strlen(joined))
+    print_i64(strcmp(joined, "hello world"))
+    print(str_concat("B", "+"))
+    print(i64_to_string(42))
+    print_i64(strlen(i64_to_string(0)))
+    print(i64_to_string(-12345))
+    print_i64(strcmp(str_concat(i64_to_string(-7), "!"), "-7!"))
+    print_i64(mem_read_u8(base, -1))
+    let bad_copy: i64 = mem_copy(base, base, -1)
+    if bad_copy < 0 {
+        print_i64(bad_copy)
+    } else {
+        print_i64(bad_copy)
+    }
+    let empty: i64 = mem_alloc(0)
+    if empty == 0 {
+        print_i64(empty)
+    } else {
+        let freed_empty: i64 = mem_free(empty)
+        if freed_empty < 0 {
+            print_i64(freed_empty)
+        } else {
+            print_i64(0)
+        }
+    }
+    let freed_base: i64 = mem_free(base)
+    if freed_base < 0 {
+        print_i64(freed_base)
+    }
+}

@@ -1,0 +1,7 @@
+state Count {
+    on tick -> Self
+    entry { print("tick") }
+}
+
+fire tick
+fire tick

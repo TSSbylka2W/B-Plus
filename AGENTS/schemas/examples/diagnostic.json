@@ -1,0 +1,23 @@
+{
+  "id": "E0403",
+  "severity": "error",
+  "stage": "frontend",
+  "message": "duplicate match arm pattern",
+  "file": "examples/stage9_unified.bplus",
+  "span": { "start": 67, "end": 81 },
+  "expected": null,
+  "found": null,
+  "help": "remove the arm that repeats an earlier pattern",
+  "fixes": [
+    {
+      "title": "remove duplicate match arm",
+      "safety": "safe",
+      "edits": [
+        { "start": 67, "end": 81, "replacement": "" }
+      ]
+    }
+  ],
+  "related": [],
+  "docs": ["AGENTS/ERROR_CODES.md#E0403"],
+  "trace_id": null
+}

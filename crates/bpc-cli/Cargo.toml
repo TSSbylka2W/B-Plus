@@ -1,0 +1,26 @@
+[package]
+name = "bpc-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bpc"
+path = "src/main.rs"
+
+[dependencies]
+bpc-backend = { path = "../bpc-backend" }
+bpc-bir = { path = "../bpc-bir" }
+bpc-diagnostics = { path = "../bpc-diagnostics" }
+bpc-hir = { path = "../bpc-hir" }
+bpc-lexer = { path = "../bpc-lexer" }
+bpc-llvm = { path = "../bpc-llvm" }
+bpc-mir = { path = "../bpc-mir" }
+bpc-parser = { path = "../bpc-parser" }
+bpc-resolver = { path = "../bpc-resolver" }
+bpc-strict = { path = "../bpc-strict" }
+bpc-typecheck = { path = "../bpc-typecheck" }
+
+[lints]
+workspace = true
