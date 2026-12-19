@@ -34,6 +34,7 @@ impl Lowerer<'_> {
         ty: &Ty,
         address: MirVReg,
         index_reg: RegId,
+        proven: bool,
     ) -> Option<(MirVReg, Ty)> {
         let (element, array_length) = match ty {
             Ty::Array { length, element } => ((**element).clone(), Some(*length)),
@@ -61,10 +62,12 @@ impl Lowerer<'_> {
             let bound = self.load_word(length_address);
             (pointer, bound)
         };
-        self.emit(MirInstr::BoundsCheck {
-            index,
-            length: bound,
-        });
+        if !proven {
+            self.emit(MirInstr::BoundsCheck {
+                index,
+                length: bound,
+            });
+        }
         let address = self.indexed_address(base, index, scale);
         Some((address, element))
     }

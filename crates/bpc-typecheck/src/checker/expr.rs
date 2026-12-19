@@ -91,17 +91,7 @@ impl Checker<'_> {
     fn infer_expr_kind(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
         match &expr.kind {
             ExprKind::Literal(literal) => Self::literal_type(literal, expected),
-            ExprKind::Identifier(name) => {
-                let ty = self.infer_identifier(name);
-                if name == "Self" {
-                    return ty;
-                }
-                if self.skip_place_checks == 0 {
-                    self.check_read_conflict(name, expr.span);
-                }
-                let origins = self.lookup(name).map_or_default(|binding| binding.origins);
-                self.with_origins(expr.span, ty, origins)
-            }
+            ExprKind::Identifier(name) => self.infer_identifier_read(name, expr.span),
             ExprKind::Binary { op, left, right } => self.infer_binary(*op, left, right, expected),
             ExprKind::Unary { op, operand } => {
                 self.infer_unary_expr(*op, operand, expected, expr.span)
@@ -172,7 +162,19 @@ impl Checker<'_> {
                 }
                 Ty::Never
             }
-            ExprKind::Try(inner) | ExprKind::Paren(inner) => {
+            ExprKind::Try(inner) => {
+                self.error(
+                    "E0311",
+                    "`?` may only be used in a function returning `Result` or `Option`"
+                        .to_owned(),
+                    expr.span,
+                    "return `Result` or `Option` from this function, or handle the error with `match`",
+                );
+                let ty = self.check_expr(inner, expected);
+                self.copy_origins(inner.span, expr.span);
+                ty
+            }
+            ExprKind::Paren(inner) => {
                 let ty = self.check_expr(inner, expected);
                 self.copy_origins(inner.span, expr.span);
                 ty
@@ -183,6 +185,18 @@ impl Checker<'_> {
             }
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
+    }
+
+    fn infer_identifier_read(&mut self, name: &str, span: ByteSpan) -> Ty {
+        let ty = self.infer_identifier(name);
+        if name == "Self" {
+            return ty;
+        }
+        if self.skip_place_checks == 0 {
+            self.check_read_conflict(name, span);
+        }
+        let origins = self.lookup(name).map_or_default(|binding| binding.origins);
+        self.with_origins(span, ty, origins)
     }
 
     fn infer_member_place(&mut self, expr: &Expr, object: &Expr, name: &str) -> Ty {

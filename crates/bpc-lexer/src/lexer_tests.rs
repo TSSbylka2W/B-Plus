@@ -151,7 +151,7 @@ fn lexes_every_example_without_panicking() {
         return;
     };
     for entry in entries.flatten() {
-        if entry.path().extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if entry.path().extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(summary) = entry.metadata() else {

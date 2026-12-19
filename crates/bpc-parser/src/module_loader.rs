@@ -20,6 +20,7 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
         tests: Vec::new(),
         errors: Vec::new(),
         next_base: 0,
+        forbid_unsafe: false,
     };
     let root = PathBuf::from(file);
     let root_key = fs::canonicalize(&root).unwrap_or(root);
@@ -31,17 +32,22 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
     if !loader.errors.is_empty() {
         return Err(loader.errors);
     }
-    match crate::mono::monomorphize(loader.items, loader.tests, file) {
-        Ok((items, tests)) => {
-            let program = Program::new(crate::defer::desugar(items));
-            Ok(if with_tests {
-                program.with_tests(crate::defer::desugar_tests(tests))
-            } else {
-                program
-            })
-        }
-        Err(errors) => Err(errors),
-    }
+    let span_base = loader.next_base;
+    let (items, tests) = crate::closures::expand(loader.items, loader.tests, file)?;
+    let (items, tests) = crate::mono::monomorphize(items, tests, file, span_base)?;
+    let items = crate::derive::expand(items, &tests, file)?;
+    let items = crate::comptime::fold_items(items);
+    crate::traits::validate(&items, file)?;
+    let items = crate::try_desugar::desugar(items);
+    let items = crate::traits::desugar(items, file)?;
+    let items = crate::raii::insert(crate::defer::desugar(items));
+    let program = Program::new(items).with_forbid_unsafe(loader.forbid_unsafe);
+    Ok(if with_tests {
+        let tests = crate::raii::insert_tests(crate::defer::desugar_tests(tests));
+        program.with_tests(tests)
+    } else {
+        program
+    })
 }
 
 struct Loader {
@@ -50,6 +56,7 @@ struct Loader {
     tests: Vec<TestItem>,
     errors: Vec<Diagnostic>,
     next_base: u32,
+    forbid_unsafe: bool,
 }
 
 impl Loader {
@@ -61,6 +68,9 @@ impl Loader {
                 return;
             }
         };
+        if program.forbid_unsafe() {
+            self.forbid_unsafe = true;
+        }
         for test in program.tests() {
             let mut test = test.clone();
             crate::span_shift::shift_test(&mut test, base);

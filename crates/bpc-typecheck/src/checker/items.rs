@@ -17,6 +17,31 @@ impl Checker<'_> {
         }
     }
 
+    pub(crate) fn collect_enum_layouts(&mut self) {
+        let program = self.program;
+        for item in program.items() {
+            let ItemKind::Enum(item_enum) = &item.kind else {
+                continue;
+            };
+            let Some(def_id) = self.resolution.lookup_from_root(&item_enum.name) else {
+                continue;
+            };
+            let variants = item_enum
+                .variants
+                .iter()
+                .map(|variant| {
+                    let fields = variant
+                        .fields
+                        .iter()
+                        .map(|field| self.resolve_type(field))
+                        .collect();
+                    (variant.name.clone(), fields)
+                })
+                .collect();
+            self.enum_variants.insert(def_id, variants);
+        }
+    }
+
     fn collect_struct_layout(&mut self, item: &StructItem) {
         let Some(def_id) = self.struct_def_id(&item.name) else {
             return;

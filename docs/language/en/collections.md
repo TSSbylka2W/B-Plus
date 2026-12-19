@@ -8,7 +8,7 @@
 
 Array type:
 
-```b+
+```bplus
 var xs: [3]i64
 ```
 
@@ -16,26 +16,26 @@ Without an initializer the array is zero-filled.
 
 Array literal:
 
-```b+
+```bplus
 var xs: [3]i64 = [1, 2, 3]
 ```
 
 If the type is omitted, it is inferred from the literal:
 
-```b+
+```bplus
 var xs = [1, 2, 3]
 ```
 
 Indexing:
 
-```b+
+```bplus
 print_i64(xs[0])
 xs[1] = 42
 ```
 
 Slice type and implicit `[N]T` to `[]T` coercion:
 
-```b+
+```bplus
 var xs: [3]i64 = [1, 2, 3]
 var s: []i64 = xs
 print_i64(len(xs))
@@ -46,7 +46,7 @@ A slice is a `(pointer, length)` pair pointing at the original array:
 writing through a slice mutates the array. Slices can be passed to
 functions:
 
-```b+
+```bplus
 fn sum(values: []i64) -> i64 {
     var total: i64 = 0
     var i: i64 = 0
@@ -91,4 +91,4 @@ fn sum(values: []i64) -> i64 {
 - [Types](types.md)
 - [Control flow](control-flow.md)
 - [Roadmap](../../ROADMAP.md)
-- Examples: `examples/arrays.b+`, `examples/slices.b+`
+- Examples: `examples/arrays.bplus`, `examples/slices.bplus`

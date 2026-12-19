@@ -1,387 +1,263 @@
 # Команды: сборка, тесты, запуск, отладка
 
-Все команды выполняются из `C:\B-Plus`, если не указано иное.
+Все команды выполняются из `C:\B-Plus`, если не указано иное. Текущий
+компилятор — Rust-workspace в `crates/`; `build.ps1` и `zig/` относятся к
+устаревшей Zig-реализации.
 
 ## Быстрая шпаргалка
 
 | Задача | Команда |
 |--------|---------|
-| Собрать компилятор | `powershell -ExecutionPolicy Bypass -File build.ps1 build` |
-| Собрать + unit-тесты | `powershell -ExecutionPolicy Bypass -File build.ps1 test` |
-| Полная проверка | `powershell -ExecutionPolicy Bypass -File build.ps1 check` |
-| Самодиагностика | `powershell -ExecutionPolicy Bypass -File build.ps1 doctor` |
-| E2E (Windows) | `powershell -ExecutionPolicy Bypass -File build.ps1 e2e` |
-| E2E (Linux-образы) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux` |
-| Запустить пример | `.\zig\zig-out\bin\bpc.exe run examples\hello.b+` |
-| Запустить пример на Linux | `.\zig\zig-out\bin\bpc.exe run examples\hello.b+ --target linux` |
-| Дамп ELF-объекта | `powershell -ExecutionPolicy Bypass -File tools\dump_elf.ps1 -Path file.o` |
-| Дамп ELF-исполняемого | `powershell -ExecutionPolicy Bypass -File tools\dump_exe_elf.ps1 -Path file` |
-| Проверить зависимости | `powershell -ExecutionPolicy Bypass -File tools\check_dependencies.ps1 -Path file.exe` |
+| Собрать `bpc` (debug) | `cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli` |
+| Собрать `bpc` (release) | `cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli --release` |
+| Unit-тесты + уроки | `cargo +stable-x86_64-pc-windows-gnu test --workspace` |
+| Форматирование | `cargo +stable-x86_64-pc-windows-gnu fmt --all` |
+| Clippy | `cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings` |
+| E2E (Windows) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe` |
+| E2E (Linux-цель) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe` |
+| Запустить пример | `.\target\debug\bpc.exe run examples\hello.bplus` |
+| Проверить без кодогена | `.\target\debug\bpc.exe check examples\stage9_unified.bplus` |
+| Самодиагностика | `.\target\debug\bpc.exe doctor` |
+| Версия | `.\target\debug\bpc.exe --version` |
 
-## `build.ps1`
+На Linux используется `cargo` без `+stable-x86_64-pc-windows-gnu`; бинарник —
+`./target/debug/bpc`.
 
-Главный скрипт. Сам находит Zig в `.toolchain\zig`, добавляет его в `PATH`
-и падает с ненулевым кодом при любой ошибке.
+## Сборка Rust-компилятора
 
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 [task] [args]
-```
-
-| Task | Что делает |
-|------|-----------|
-| `build` (по умолчанию) | `zig build`; результат `zig\zig-out\bin\bpc.exe` |
-| `test` | `zig build` + `zig build test` |
-| `doctor` | запускает `bpc doctor` |
-| `e2e` | Windows E2E + Linux-проверка образов |
-| `check` | build + test + doctor + E2E Windows + E2E Linux |
-| `run <file.b+>` | собирает и запускает один файл через `bpc run` |
-
-Ожидаемый вывод `check`:
-
-```
-B+ Compiler Health Check
--------------------------
-Runtime      PASS
-Linker       PASS (native COFF to PE writer, ELF64 writer)
-Parser       PASS
-HIR          PASS
-THIR         PASS
-BIR          PASS
-MIR          PASS
-x64          PASS
-Compiler stability: OK
-[ OK ] hello
-[ OK ] fib
-[ OK ] fizzbuzz
-[ OK ] lock
-[ OK ] counter
-[ OK ] guard
-[ OK ] body
-[ OK ] basics
-
-8 passed, 0 failed
-[ OK ] hello (linux image verified)
-[ OK ] fib (linux image verified)
-[ OK ] fizzbuzz (linux image verified)
-[ OK ] lock (linux image verified)
-[ OK ] counter (linux image verified)
-[ OK ] guard (linux image verified)
-[ OK ] body (linux image verified)
-[ OK ] basics (linux image verified)
-
-8 passed, 0 failed
-ALL CHECKS PASSED
-```
-
-## Прямые команды Zig
+Workspace: `Cargo.toml`, 16 крейтов в `crates/`, edition 2024, версия
+`1.0.0-dev`. Отдельный `rust-toolchain.toml` не требуется; используйте
+установленный stable (на Windows в этой среде —
+`stable-x86_64-pc-windows-gnu`).
 
 ```powershell
-$env:PATH = "C:\B-Plus\.toolchain\zig;" + $env:PATH
-cd C:\B-Plus\zig
-
-zig build                 # собрать bpc
-zig build test            # unit-тесты
-zig build runtime         # пересобрать minrt.obj (Windows)
-zig build runtime-linux   # пересобрать linuxrt.obj (Linux)
-zig build -Doptimize=ReleaseFast
+cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
+.\target\debug\bpc.exe --version
 ```
 
-`zig build runtime` и `runtime-linux` нужны только при изменении рантаймов.
-Результат копируется в `zig\src\runtime\*.obj` и вшивается в `bpc` при
-следующей сборке.
-
-Полная очистка:
+Release-сборка:
 
 ```powershell
-cd C:\B-Plus\zig
-Remove-Item -Recurse -Force .zig-cache, zig-out
-..\.toolchain\zig\zig.exe build
+cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli --release
+.\target\release\bpc.exe run examples\hello.bplus
 ```
+
+## Проверки качества
+
+```powershell
+cargo +stable-x86_64-pc-windows-gnu fmt --all
+cargo +stable-x86_64-pc-windows-gnu fmt --all -- --check
+cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings
+cargo +stable-x86_64-pc-windows-gnu test --workspace
+```
+
+`cargo test --workspace` включает unit-тесты всех крейтов и интеграционные
+уроки `tests/lessons/` (14 исходников, каждый должен быть отклонён с ожидаемым
+кодом диагностики).
 
 ## `bpc` — команды компилятора
 
-```
-bpc dll    <input.b+> [-o <output.dll>] [-exports <n1,n2,...>]
-bpc run    <input.b+> [-o <output>] [--target windows|linux]
-bpc test   <test.bpt>
-bpc hlsl   <input.b+> [-o <output.hlsl>]
-bpc ir     <pipeline.b+>
-bpc cfg    <pipeline.b+>
-bpc dom    <pipeline.b+>
-bpc loops  <pipeline.b+>
-bpc bpl    <input.b+>
-bpc mir    <input.b+>
-bpc link   <input.obj> -o <output.exe>
-bpc check  <input.b+>
+```text
+bpc run <file> [--target windows|linux] [-o <output>] [--backend native|llvm] [--release]
+bpc emit-llvm <file> [-o <output.ll>]
+bpc check <file>
+bpc strict <file>
+bpc test <file>
+bpc ir <file>
+bpc hir <file>
+bpc bir <file>        # псевдоним: bpc bpl <file>
+bpc cfg <file>
+bpc dom <file>
+bpc loops <file>
+bpc fmt <file> [-w|--write]
+bpc fix <file> [-w|--write]
+bpc explain <code> [--format=human|json|agent]
+bpc dll <file> [-o <output.dll>] [-exports a,b]
+bpc hlsl <file> [-o <output.hlsl>]
 bpc doctor
+bpc --version
+bpc --help
 ```
 
 ### `bpc run`
 
-Главная команда для `.b+`.
+Главная команда. Собирает образ для host-цели (или указанной `--target`) и
+запускает его, только если цель совпадает с хостом.
 
 ```powershell
-.\zig\zig-out\bin\bpc.exe run examples\hello.b+
-.\zig\zig-out\bin\bpc.exe run examples\fib.b+ --target linux
-.\zig\zig-out\bin\bpc.exe run examples\fizzbuzz.b+ -o build\fizzbuzz.exe
+.\target\debug\bpc.exe run examples\hello.bplus
+.\target\debug\bpc.exe run examples\hello.bplus --target linux -o build\hello.elf
+.\target\debug\bpc.exe run examples\stage9_unified.bplus --backend native
+.\target\debug\bpc.exe run examples\stage9_unified.bplus --backend llvm
 ```
 
-Что происходит:
+Что происходит: чтение `.bplus` и импортов → AST → resolver → typecheck →
+strict → HIR → BIR → MIR (оптимизация + verify) → native PE/ELF или LLVM IR.
+`--release` выбирает LLVM-бэкенд, только если `clang` есть в `PATH` и
+`--backend` не задан явно; иначе используется native. Явный `--backend llvm`
+всегда требует `clang`.
 
-1. читается `.b+`, снимается UTF-8 BOM;
-2. парсинг в AST;
-3. sema: имена, встроенные функции, типы;
-4. верифицированный пайплайн: HIR → THIR → BIR;
-5. BIR → MIR (`bir/lowering/cpu.zig`);
-6. верификаторы HIR/THIR/BIR и MIR-верификатор;
-7. x64 backend → машинный код + fixups;
-8. COFF или ELF эмиттер;
-9. встроенный линкер + встроенный рантайм;
-10. если целевая платформа совпадает с хостом — программа запускается.
+Для не-host цели `bpc run` не запускает образ: с `-o`/`--output` файл
+записывается, затем возвращается ошибка `cannot run <Target> image on this host`
+(код 1); без `-o` файл не пишется, ошибка та же. Это ожидаемое поведение, а не
+сбой компиляции. `--backend llvm` поддерживает только host-цель (иначе
+`LLVM backend supports only the host target, not <Target>`).
 
-Для кросс-цели файл создаётся, но запуск невозможен:
+### `bpc check` и `bpc strict`
 
-```
-error: cannot run linux binary on this host; binary written to examples\hello
-```
-
-Это нормальное поведение, а не сбой.
-
-### `bpc dll`
-
-Только Windows. Создаёт PE32+ DLL.
+`check` проходит парсер и импорты, resolver, typecheck, strict, HIR, BIR, MIR,
+оптимизацию и верификацию MIR без кодогенерации; `strict` останавливается после
+строгого чекера. Обе команды печатают `ok` и выходят с кодом `0` при успехе.
+BIR-верификатор `bpc_bir::verify_program` существует и тестируется отдельно, но
+CLI-конвейер его не вызывает. Флагов `--format`, `--max-errors`, `--baseline` у
+этих команд нет.
 
 ```powershell
-.\zig\zig-out\bin\bpc.exe dll examples\hello.b+ -o hello.dll -exports bplus_start
+.\target\debug\bpc.exe check examples\stage9_unified.bplus
+.\target\debug\bpc.exe strict examples\basics.bplus
 ```
 
-### `bpc check`
+### `bpc emit-llvm`
 
-Прогоняет все IR-слои без кодогенерации. Используется для быстрой проверки
-фронтенда и Lowering'а.
-
-```powershell
-.\zig\zig-out\bin\bpc.exe check examples\hello.b+
-```
-
-### `bpc doctor`
-
-Проверяет, что компилятор собран правильно: рантайм встроен, линкер доступен,
-парсер/HIR/THIR/BIR/MIR/x64 инициализируются.
+Понижает программу до MIR и печатает аннотированный LLVM IR (`noalias`,
+`!alias.scope` для анализа памяти). Без `-o` пишет в stdout.
 
 ```powershell
-.\zig\zig-out\bin\bpc.exe doctor
+.\target\debug\bpc.exe emit-llvm examples\stage9_unified.bplus -o stage9.ll
 ```
 
 ### `bpc test`
 
-Запускает `.bpt`-тест: описание, исходник, ожидаемые кадры.
+Компилирует и запускает встроенные блоки `test "имя" { ... }` из `.bplus`.
+Если блоков `test` нет, команда возвращает ошибку `no inline tests found`.
+Каждый тест печатает `test <имя> ... ok`; при ненулевом коде возврата
+дочернего образа — `inline tests failed with exit code N` (код 1 у `bpc`).
 
 ```powershell
-.\zig\zig-out\bin\bpc.exe test tests\some.bpt
+.\target\debug\bpc.exe test examples\inline_tests.bplus
 ```
 
-### Дампы IR
+### Дампы IR и графов MIR
 
 | Команда | Что показывает |
 |---------|----------------|
-| `bpc bpl <file.b+>` | BIR |
-| `bpc mir <file.b+>` | MIR |
-| `bpc ir <pipeline.b+>` | IR пайплайна |
-| `bpc cfg <pipeline.b+>` | CFG |
-| `bpc dom <pipeline.b+>` | доминаторы |
-| `bpc loops <pipeline.b+>` | циклы |
+| `bpc hir <file>` | HIR |
+| `bpc bir <file>` / `bpc bpl <file>` | BIR |
+| `bpc ir <file>` | MIR после оптимизации |
+| `bpc cfg <file>` | CFG MIR |
+| `bpc dom <file>` | доминаторы MIR |
+| `bpc loops <file>` | естественные циклы MIR |
 
-Дополнительно `--debug-ir` печатает IR во время компиляции.
+### `bpc fmt`
+
+Форматирует исходник по токенам: 4 пробела на уровень, пробелы вокруг
+операторов, пустые блоки `{}`, `} else {`, однострочные заголовки `for`;
+комментарии сохраняются, синтаксис проверяется парсером до форматирования. Без
+`-w` печатает результат в stdout; с `-w`/`--write` записывает файл и ничего не
+печатает.
+
+### `bpc fix`
+
+Применяет только безопасные (`safe`) правки из диагностик frontend-конвейера и
+повторяет проверку до 8 раундов. Поддерживаются вставка пропущенных `)`, `]`,
+`}`, удаление недостижимых операторов и ветвей `match`, добавление `mut` к
+`let`-привязке, в которую идёт запись. Без `-w` печатает исправленный исходник;
+с `-w`/`--write` перезаписывает файл, только если исходник изменился.
+Ошибки MIR/бэкенда `bpc fix` не исправляет.
+
+### `bpc explain`
+
+Печатает карточку кода из каталога (синхронизирован с `AGENTS/ERROR_CODES.md`):
+заголовок, слой каталога, шаблон сообщения, подсказку, пример. Код можно
+указывать как `E0301`, `e0301` или `301`; неизвестный или невалидный код —
+ошибка использования. `--format=human` (по умолчанию) печатает текст;
+`--format=json` и `--format=agent` дают одинаковый JSON (`bpc.explain/1`) с
+полями `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`.
+Всего 98 активных кодов. Это единственная команда с флагом `--format`.
+
+### `bpc dll`
+
+Собирает PE32+ DLL формата Windows на любом хосте (эксплуатировать её можно
+только на Windows): `DllMain`-заглушка возвращает 1, таблица экспорта —
+`export fn` плюс `-exports`/`--exports`; по умолчанию `<input>.dll`, имя модуля
+берётся из имени выходного файла.
+
+```powershell
+.\target\debug\bpc.exe dll examples\hello.bplus -o hello.dll -exports bplus_start
+```
+
+### `bpc hlsl`
+
+Генерирует HLSL из `pipeline`-описания (ресурсы `input`/`transient`/`output`/
+`texture*`/`structured`, проходы, `dispatch`, `#include`, `tN`/`uN`). Без `-o`
+печатает в stdout.
+
+### `bpc doctor`
+
+Самопроверка компилятора и бэкендов: собирает один встроенный исходник в PE и
+ELF, проверяет, что образы созданы и имеют размер не меньше 64 байт, печатает
+строки о версии, хосте, целях, конвейере и self-test. Образы не исполняются,
+внешние инструменты (`clang` и т. п.) не проверяются.
 
 ## E2E-тесты
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1
-powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux
-powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc C:\path\to\bpc.exe
+cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-Параметры:
+Параметры раннера:
 
 - `-Target host|windows|linux` — по умолчанию `host`;
-- `-Bpc <path>` — путь к компилятору.
+- `-Bpc <path>` — путь к компилятору. По умолчанию раннер ищет legacy-бинарь
+  `zig/zig-out/bin/bpc`, поэтому для текущего Rust-компилятора `-Bpc`
+  обязателен.
 
-Кейсы лежат в `tests\e2e\cases.txt`:
+Кейсы лежат в `tests/e2e/cases.txt`:
 
+```text
+name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 ```
-name|source|expected-output-file
-hello|examples/hello.b+|tests/e2e/expected/hello.txt
-```
 
-На Windows для `-Target linux` раннер собирает образ и проверяет:
+Шестое поле — список целей через запятую (сейчас только `windows` у 4
+Windows-only кейсов `ffi`, `threads`, `callbacks`, `atomics`); седьмое поле —
+`llvm` у 2 кейсов (`stage6_llvm_hybrid`, `stage9_unified_llvm`). Пустые поля
+сохраняют разделители, например `||0||llvm`.
 
-- ELF-магию;
-- `ELFCLASS64`, little-endian;
-- `ET_EXEC`;
-- `EM_X86_64`;
-- `e_entry` внутри `PT_LOAD`.
-
-На Linux — реально запускает и сравнивает вывод.
+Счётчики: в `cases.txt` 62 кейса. На Windows-цели выполняются все 62; на
+Linux-цели 4 Windows-only строки пропускаются, остальные 58 выполняются (из них
+2 LLVM-режима). На Windows-хосте Linux-образы не исполняются: раннер вызывает
+`bpc run ... --target linux -o <tmp>` и проверяет, что команда вернула код 1 с
+сообщением `cannot run`, а файл прошёл структурную проверку `Test-ElfImage`
+(ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry`
+внутри загружаемого сегмента). Для кейса с ненулевым ожидаемым кодом возврата
+(`bounds_fail`) раннер принимает также compile-time отказ: ожидаемый код и
+диагностика `error[E....]` без созданного образа. Для LLVM-кейсов при наличии
+`clang` раннер
+запускает `bpc run --backend llvm`; без `clang` — `bpc emit-llvm` и проверяет
+маркеры IR (`target triple =`, `define i32 @main`, `@bpc_rt_`, `nounwind
+willreturn`, `!range`, `noalias`, `alias.scope`).
 
 ## Переменные окружения
 
 | Переменная | Значение | Назначение |
 |------------|----------|------------|
-| `BPC_ZIG` | путь | Явный путь к `zig.exe` |
-| `BPC_RUN` | любое | Рантайм не делает паузу «Press any key» |
-| `GITLAB_TOKEN` | токен | Токен для `push.ps1` / `tools/sync.ps1` |
+| `BPC_DIAG_LOG` | путь к файлу | JSONL-журнал неуспешных вызовов `bpc` |
+| `GITLAB_TOKEN` | токен | Для legacy-скриптов синхронизации |
 
-## Утилиты в `tools\`
+## Legacy Zig-инструменты
 
-### `dump_elf.ps1`
+Следующее относится к старой Zig-реализации и оставлено как история:
+`build.ps1`, `bpc.bat`, `zig/`, `.gitlab-ci.yml`, `tools/bootstrap.ps1`,
+`tools/build_runtime.ps1`, `tools/dump_elf.ps1`, `tools/dump_exe_elf.ps1` и
+остальные скрипты в `tools/`. Не используйте их как инструкцию для текущего
+компилятора; `.toolchain/` в корне репозитория отсутствует.
 
-Дамп ELF-объекта: заголовок, секции, символы, релокации.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\dump_elf.ps1 -Path zig\src\runtime\linuxrt.obj
-```
-
-### `dump_exe_elf.ps1`
-
-Дамп готового ELF: `e_entry`, program headers, первые байты точки входа.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\dump_exe_elf.ps1 -Path examples\hello
-```
-
-### `check_dependencies.ps1`
-
-Проверка автономности: PE-импорты и ELF-динамика.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\check_dependencies.ps1 -Path examples\hello.exe
-powershell -ExecutionPolicy Bypass -File tools\check_dependencies.ps1 -Path examples\hello
-```
-
-### `bootstrap.ps1`
-
-Ставит Zig 0.14.1 в `.toolchain/zig`. По умолчанию сначала пробует
-`ziglang.org`, при недоступности — колесо `ziglang` с PyPI (проверка sha256).
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
-powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1 -Source pypi
-```
-
-### `release.ps1`
-
-Опциональная публикация в GitLab (по умолчанию **не используется**): архивы из
-`dist\` → generic package registry, тег `v<version>`, GitLab Release со ссылками.
-Версия берётся из `zig/src/compiler/version.zig`, описание — из `CHANGELOG.md`.
-
-Обычный путь: архивы кладутся в `releases/<version>/` и коммитятся.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 package
-Copy-Item dist\bpc-*-x64.zip releases\<version>\
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -DryRun
-```
-
-## Коды возврата
+## Коды возврата `bpc`
 
 | Код | Значение |
 |-----|----------|
 | 0 | успех |
-| 1 | ошибка компиляции/линковки, провал теста |
-| другое | код завершения скомпилированной программы |
-
-## Типовые ошибки и что делать
-
-| Ошибка | Причина | Решение |
-|--------|---------|---------|
-| `Zig not found` | нет `.toolchain\zig\zig.exe` и нет `zig` в PATH | восстановить `.toolchain` или поставить Zig 0.14.1 |
-| `MissingEntry` | нет `bplus_start` | проверить `linuxrt.obj`/`minrt.obj`, пересобрать рантайм |
-| `UnresolvedSymbol` | символ не найден | проверить имя, `isBuiltin`, `.symtab` |
-| `UnsupportedRelocation` | незнакомая релокация | добавить в линкер |
-| `file not produced` | линковка упала | смотреть stderr |
-| `cannot run linux binary` | кросс-запуск | это ожидаемо |
-| `Access is denied` при запуске `.exe` | антивирус/блокировка | пересобрать в другую папку |
-
-## CI-последовательность
-
-```powershell
-$env:PATH = "C:\B-Plus\.toolchain\zig;" + $env:PATH
-cd C:\B-Plus\zig
-zig build
-zig build test
-cd C:\B-Plus
-.\zig\zig-out\bin\bpc.exe doctor
-powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1
-powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux
-```
-
-Любой ненулевой код — красный CI.
-
-## Строгая проверка для ИИ-агентов
-
-| Команда | Назначение |
-|---------|------------|
-| `bpc strict <file>` | быстрый строгий чекер без полного IR-конвейера |
-| `bpc strict <file> --format=agent` | JSON Lines: meta, diagnostic, summary |
-| `bpc strict <file> --format=json` | один JSON-объект `bpc.report/1` |
-| `bpc strict <file> --max-errors=N` | обрезка вывода |
-| `bpc strict <file> --baseline=<file>` | скрыть известные диагностики |
-| `bpc strict <file> --save-baseline=<file>` | записать текущие диагностики в baseline |
-| `bpc fix <file>` | применить safe-фиксы и вывести исправленный исходник |
-| `bpc fix <file> -w` / `--write` | применить safe-фиксы и перезаписать файл |
-| `bpc check <file> --format=agent` | строгая проверка + проверка синтаксиса |
-| `bpc explain E0306` | человеческое описание кода ошибки |
-| `bpc explain E0306 --format=json` | машинное описание кода |
-| `bpc schema diagnostic` | JSON Schema диагностики |
-| `bpc schema meta` / `bpc schema summary` | схемы потока |
-| `bpc schema fix` / `bpc schema baseline` | схемы фиксов и baseline |
-
-Строгий чекер реализован в `zig/src/compiler/frontend/strict.zig`.
-Каталог кодов: `AGENTS/ERROR_CODES.md`. Схемы: `AGENTS/schemas/`.
-
-## Синхронизация двух GitLab-проектов
-
-Один и тот же код обязан находиться в двух проектах:
-
-- A: `vibecodersru/B-Plus` (id `88630394`)
-- B: `bylka2W/b-plus` (id `84733338`)
-
-**Правило: один push — сразу в оба проекта.** Не отправляй в A или B по
-отдельности. `push.ps1` без аргументов синхронизирует `prod/p0-build`,
-затем `main` в обоих проектах и проверяет совпадение деревьев. Если
-`main` синхронизировать не нужно, передай `-SkipMain`.
-
-Токен хранится только в `.gitlab/token` (файл в `.gitignore`).
-Переменная окружения `GITLAB_TOKEN` имеет приоритет.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File push.ps1
-powershell -ExecutionPolicy Bypass -File push.ps1 -Branch prod/p0-build -SkipMain
-powershell -ExecutionPolicy Bypass -File push.ps1 -DryRun
-powershell -ExecutionPolicy Bypass -File tools\sync.ps1 -Task status
-powershell -ExecutionPolicy Bypass -File tools\sync.ps1 -Task verify
-```
-
-`push.ps1` синхронизирует рабочее дерево сразу в оба проекта через GitLab
-Commits API, сравнивая SHA-1 blob'ов. Бинарные файлы передаются в base64.
-После отправки скрипт сравнивает SHA-256 дерева обоих проектов и печатает
-`SYNC OK` только при полном совпадении.
-
-Клонирование из любого проекта:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\clone.ps1 -Project A -Destination C:\work\b-plus
-powershell -ExecutionPolicy Bypass -File tools\clone.ps1 -Project B -Destination C:\work\b-plus
-powershell -ExecutionPolicy Bypass -File tools\bootstrap.ps1
-powershell -ExecutionPolicy Bypass -File build.ps1 check
-```
-
-`tools\bootstrap.ps1` скачивает Zig 0.14.1 в `.toolchain\zig`.
-
-Если git установлен, `tools\git-setup.ps1` настраивает один remote с двумя
-push-URL: любой `git push origin <branch>` уходит в оба проекта.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\git-setup.ps1 -Initialize
-```
+| 1 | ошибка использования, компиляции или проверки; провал `bpc test` |
+| другое | код завершения скомпилированной программы (`bpc run`) |

@@ -55,9 +55,13 @@ fn function_item(name: &str, body: Block, counter: &mut u32) -> Item {
         kind: ItemKind::Function(FunctionItem {
             name: name.to_owned(),
             type_params: Vec::new(),
+            const_params: Vec::new(),
+            bounds: Vec::new(),
             exported: false,
+            attributes: Vec::new(),
             params: Vec::new(),
             return_type: TypeExpr::Named("void".to_owned()),
+            clauses: Vec::new(),
             body,
         }),
         span: next_span(counter),

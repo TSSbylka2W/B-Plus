@@ -82,15 +82,19 @@ pub fn type_contains_ref(ty: &TypeExpr) -> bool {
     match ty {
         TypeExpr::Reference(_) | TypeExpr::MutableReference(_) => true,
         TypeExpr::Array { element, .. } | TypeExpr::Pointer(element) => type_contains_ref(element),
-        TypeExpr::Named(_) => false,
+        TypeExpr::Function { params, ret } => {
+            params.iter().any(type_contains_ref) || type_contains_ref(ret)
+        }
+        TypeExpr::Named(_) | TypeExpr::Range { .. } => false,
     }
 }
 
 pub fn resolve_type_expr(ty: &TypeExpr, resolution: &Resolution) -> Ty {
     match ty {
         TypeExpr::Named(name) => resolve_named(name, resolution),
+        TypeExpr::Range { base, .. } => resolve_named(base, resolution),
         TypeExpr::Array { length, element } => Ty::Array {
-            length: *length,
+            length: length.as_deref().and_then(|text| text.parse::<u64>().ok()),
             element: Box::new(resolve_type_expr(element, resolution)),
         },
         TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type_expr(inner, resolution))),
@@ -98,6 +102,13 @@ pub fn resolve_type_expr(ty: &TypeExpr, resolution: &Resolution) -> Ty {
             Ty::MutRef(Box::new(resolve_type_expr(inner, resolution)))
         }
         TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type_expr(inner, resolution))),
+        TypeExpr::Function { params, ret } => Ty::Fn {
+            params: params
+                .iter()
+                .map(|param| resolve_type_expr(param, resolution))
+                .collect(),
+            ret: Box::new(resolve_type_expr(ret, resolution)),
+        },
     }
 }
 

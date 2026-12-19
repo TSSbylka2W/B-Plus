@@ -1,0 +1,42 @@
+// Sieve of Eratosthenes, n = 50000
+fn main() {
+    let n: i64 = 50000;
+    let base: i64 = mem_alloc(400008);
+    if base == 0 {
+        return;
+    }
+    var z: i64 = 0;
+    while z < 50001 {
+        let status: i64 = mem_write_i64(base, z * 8, 0);
+        if status < 0 {
+            print_i64(status);
+            mem_free(base);
+            return;
+        }
+        z += 1;
+    }
+    var i: i64 = 2;
+    while i * i <= n {
+        if mem_read_i64(base, i * 8) == 0 {
+            var j: i64 = i * i;
+            while j <= n {
+                let mark: i64 = mem_write_i64(base, j * 8, 1);
+                if mark < 0 {
+                    print_i64(mark);
+                    mem_free(base);
+                    return;
+                }
+                j += i;
+            }
+        }
+        i += 1;
+    }
+    var count: i64 = 0;
+    var k: i64 = 2;
+    while k <= n {
+        if mem_read_i64(base, k * 8) == 0 { count += 1; }
+        k += 1;
+    }
+    print_i64(count);
+    mem_free(base);
+}

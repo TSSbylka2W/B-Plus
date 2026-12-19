@@ -7,33 +7,10 @@ use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
 impl Lowerer<'_> {
     pub fn lower_expr(&mut self, expr: &HirExpr) -> RegId {
         let dest = self.alloc_reg(expr.ty.clone());
+        if self.lower_leaf(expr, dest) {
+            return dest;
+        }
         match &expr.kind {
-            HirExprKind::Literal(literal) => {
-                let value = self.lower_literal(literal, expr.ty.clone());
-                self.copy(dest, value);
-            }
-            HirExprKind::Local(local) => {
-                let source = self.local_reg(*local);
-                self.copy(dest, source);
-            }
-            HirExprKind::Global(global) => self.emit(BirInstr::LoadGlobal {
-                dest,
-                global: *global,
-            }),
-            HirExprKind::Function(function) => self.emit(BirInstr::FunctionRef {
-                dest,
-                function: *function,
-            }),
-            HirExprKind::EnumVariant { enum_id, variant } => self.emit(BirInstr::EnumVariant {
-                dest,
-                enum_id: *enum_id,
-                variant: *variant,
-            }),
-            HirExprKind::Opaque { name, def } => self.emit(BirInstr::Opaque {
-                dest,
-                name: name.clone(),
-                def: *def,
-            }),
             HirExprKind::Binary { op, left, right } => {
                 self.lower_binary(*op, left, right, dest);
             }
@@ -61,7 +38,11 @@ impl Lowerer<'_> {
             HirExprKind::Field { object, index, .. } => {
                 self.lower_field_read(object, *index, expr.span, dest);
             }
-            HirExprKind::Index { object, index } => self.lower_index_read(object, index, dest),
+            HirExprKind::Index {
+                object,
+                index,
+                proven,
+            } => self.lower_index_read(object, index, *proven, dest),
             HirExprKind::Slice(source) => self.lower_slice(source, dest),
             HirExprKind::Array(elements) => self.lower_array(elements, dest),
             HirExprKind::Struct { struct_id, fields } => {
@@ -93,8 +74,56 @@ impl Lowerer<'_> {
                 });
             }
             HirExprKind::Range { .. } => self.lower_range(expr.span, dest),
+            _ => {}
         }
         dest
+    }
+
+    fn lower_leaf(&mut self, expr: &HirExpr, dest: RegId) -> bool {
+        match &expr.kind {
+            HirExprKind::Literal(literal) => {
+                let value = self.lower_literal(literal, expr.ty.clone());
+                self.copy(dest, value);
+            }
+            HirExprKind::Local(local) => {
+                let source = self.local_reg(*local);
+                self.copy(dest, source);
+            }
+            HirExprKind::Global(global) => self.emit(BirInstr::LoadGlobal {
+                dest,
+                global: *global,
+            }),
+            HirExprKind::Function(function) => self.emit(BirInstr::FunctionRef {
+                dest,
+                function: *function,
+            }),
+            HirExprKind::EnumVariant { enum_id, variant } => self.emit(BirInstr::EnumVariant {
+                dest,
+                enum_id: *enum_id,
+                variant: *variant,
+                fields: Vec::new(),
+            }),
+            HirExprKind::EnumVariantPayload {
+                enum_id,
+                variant,
+                fields,
+            } => {
+                let fields = fields.iter().map(|field| self.lower_expr(field)).collect();
+                self.emit(BirInstr::EnumVariant {
+                    dest,
+                    enum_id: *enum_id,
+                    variant: *variant,
+                    fields,
+                });
+            }
+            HirExprKind::Opaque { name, def } => self.emit(BirInstr::Opaque {
+                dest,
+                name: name.clone(),
+                def: *def,
+            }),
+            _ => return false,
+        }
+        true
     }
 
     fn copy(&mut self, dest: RegId, source: RegId) {
@@ -114,10 +143,10 @@ impl Lowerer<'_> {
         self.emit(BirInstr::Load { dest, place });
     }
 
-    fn lower_index_read(&mut self, object: &HirExpr, index: &HirExpr, dest: RegId) {
+    fn lower_index_read(&mut self, object: &HirExpr, index: &HirExpr, proven: bool, dest: RegId) {
         let mut place = self.read_place(object);
         let index = self.lower_expr(index);
-        place.path.push(Projection::Index(index));
+        place.path.push(Projection::Index { index, proven });
         self.emit(BirInstr::Load { dest, place });
     }
 

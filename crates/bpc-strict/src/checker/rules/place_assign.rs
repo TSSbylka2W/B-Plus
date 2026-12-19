@@ -68,6 +68,7 @@ impl Rules<'_> {
         };
         self.check_thread_access(id, state, true, target.span);
         self.check_ptr_target_access(id, state, true, target.span);
+        let range = self.declared_ranges.get(&id).cloned();
         let simple = *op == AssignOp::Assign;
         let old = if simple {
             None
@@ -76,7 +77,7 @@ impl Rules<'_> {
         };
         let value = self.eval_expr(rhs, state, *overflow);
         if simple {
-            self.store_var_value(id, value, state, rhs.span, true, None);
+            self.store_var_value(id, value, state, rhs.span, true, None, range.as_ref());
         } else {
             self.consume_value(&value, state, rhs.span);
             let old_value = old.unwrap_or_default();
@@ -90,10 +91,14 @@ impl Rules<'_> {
                 context.expr.span,
                 rhs,
             );
-            state.initialized.insert(id);
-            if let Some(interval) = interval {
+            if let Some(range) = &range {
+                self.check_range_value(interval.as_ref(), range, rhs.span, "assigned value");
+                state.intervals.insert(id, range.clone());
+            } else if let Some(interval) = interval {
                 state.intervals.insert(id, interval);
             }
+            state.initialized.insert(id);
+            state.invalidate_relations(id);
             state.unchecked.remove(&id);
         }
     }

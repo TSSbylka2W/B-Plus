@@ -7,7 +7,7 @@ impl Parser {
         self.expect(TokenKind::KwImport, "expected import")?;
         let token = self.expect(
             TokenKind::StringLiteral,
-            "import needs a quoted path, for example import \"lib.b+\"",
+            "import needs a quoted path, for example import \"lib.bplus\"",
         )?;
         let text = self.text(token);
         let path = text

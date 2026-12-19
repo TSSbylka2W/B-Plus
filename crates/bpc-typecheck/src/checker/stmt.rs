@@ -146,8 +146,9 @@ impl Checker<'_> {
                     );
                 }
             }
-            Pattern::Path(segments) => {
-                let Some(first) = segments.first() else {
+            Pattern::Path(segments) => self.check_path_pattern(segments, scrutinee, span),
+            Pattern::Variant { path, fields } => {
+                let Some(first) = path.first() else {
                     return;
                 };
                 let Some(def_id) = self.resolution.lookup_from_root(first) else {
@@ -171,7 +172,71 @@ impl Checker<'_> {
                         "use an enum pattern of the scrutinee type",
                     );
                 }
+                let payload = path
+                    .get(1)
+                    .and_then(|name| self.enum_variant_fields(def_id, name));
+                for (index, field) in fields.iter().enumerate() {
+                    let field_ty = payload
+                        .as_ref()
+                        .and_then(|types| types.get(index))
+                        .cloned()
+                        .unwrap_or(Ty::Any);
+                    self.check_pattern(field, &field_ty, span);
+                }
+                if let Some(payload) = payload
+                    && payload.len() != fields.len()
+                {
+                    self.error(
+                        "E0305",
+                        format!(
+                            "variant pattern expects {} field(s), found {}",
+                            payload.len(),
+                            fields.len()
+                        ),
+                        span,
+                        "match the payload arity declared by the variant",
+                    );
+                }
             }
+        }
+    }
+
+    fn check_path_pattern(&mut self, segments: &[String], scrutinee: &Ty, span: ByteSpan) {
+        let Some(first) = segments.first() else {
+            return;
+        };
+        let Some(def_id) = self.resolution.lookup_from_root(first) else {
+            return;
+        };
+        let is_enum = self
+            .resolution
+            .def(def_id)
+            .is_some_and(|def| def.kind() == DefKind::EnumType);
+        if !is_enum {
+            return;
+        }
+        let matched =
+            matches!(scrutinee, Ty::Named(id) if *id == def_id) || matches!(scrutinee, Ty::Any);
+        if !matched {
+            self.mismatch(
+                "E0301",
+                scrutinee,
+                &Ty::Named(def_id),
+                span,
+                "use an enum pattern of the scrutinee type",
+            );
+        }
+        if let Some(name) = segments.get(1)
+            && self
+                .enum_variant_fields(def_id, name)
+                .is_some_and(|fields| !fields.is_empty())
+        {
+            self.error(
+                "E0305",
+                format!("pattern variant `{name}` needs payload fields"),
+                span,
+                "write the variant payload pattern such as `Enum.Variant(_)`",
+            );
         }
     }
 }

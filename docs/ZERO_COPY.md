@@ -40,7 +40,7 @@
 
 ### Структуры и атрибуты
 
-```b+
+```bplus
 #[repr(C)]
 #[align(16)]
 struct Packet {

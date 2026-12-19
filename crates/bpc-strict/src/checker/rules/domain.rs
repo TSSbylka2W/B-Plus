@@ -225,20 +225,16 @@ pub fn rem_interval(left: &Interval, right: &Interval) -> Option<Interval> {
     let b = left.const_hi()?;
     let c = right.const_lo()?;
     let d = right.const_hi()?;
-    if c != d || c == 0 {
+    if c <= 0 && d >= 0 {
         return None;
     }
-    if a == b {
-        let exact = a % c;
-        return Some(Interval::constant(exact));
+    if a == b && c == d {
+        return Some(Interval::constant(a % c));
     }
-    let max_abs = if c == i128::MIN {
-        i128::MAX
-    } else {
-        c.abs() - 1
-    };
-    let lo = if a >= 0 { 0 } else { -max_abs };
-    let hi = if b >= 0 { max_abs } else { 0 };
+    let max_abs = c.unsigned_abs().max(d.unsigned_abs()).saturating_sub(1);
+    let max_rem = i128::try_from(max_abs).unwrap_or(i128::MAX);
+    let lo = if a >= 0 { 0 } else { -max_rem };
+    let hi = if b >= 0 { max_rem } else { 0 };
     Some(Interval {
         lo: Bound::Const(lo),
         hi: Bound::Const(hi),

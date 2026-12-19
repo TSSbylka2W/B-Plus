@@ -75,11 +75,13 @@ mod tests {
     #[test]
     fn registers_and_rejects_duplicates() {
         let mut sources = SourceMap::new();
-        let id = sources.add_file("a.b+", "fn main() {}").expect("new file");
+        let id = sources
+            .add_file("a.bplus", "fn main() {}")
+            .expect("new file");
         assert_eq!(id, 0);
         assert_eq!(sources.len(), 1);
-        assert!(sources.add_file("a.b+", "").is_err());
-        assert_eq!(sources.file(0).map(|file| file.path()), Some("a.b+"));
+        assert!(sources.add_file("a.bplus", "").is_err());
+        assert_eq!(sources.file(0).map(|file| file.path()), Some("a.bplus"));
         assert!(sources.file(1).is_none());
     }
 }

@@ -8,7 +8,7 @@ $errors = Join-Path $root "errors"
 $fixed = Join-Path $root "fixed"
 
 Write-Host "=== Strict diagnostics (expected to fail) ==="
-Get-ChildItem $errors -Filter *.b+ | Sort-Object Name | ForEach-Object {
+Get-ChildItem $errors -Filter *.bplus | Sort-Object Name | ForEach-Object {
     Write-Host ""
     Write-Host ("--- " + $_.Name)
     & $Bpc strict $_.FullName 2>&1 | ForEach-Object { Write-Host $_ }
@@ -16,7 +16,7 @@ Get-ChildItem $errors -Filter *.b+ | Sort-Object Name | ForEach-Object {
 
 Write-Host ""
 Write-Host "=== Fixed programs (expected to pass) ==="
-Get-ChildItem $fixed -Filter *.b+ | Sort-Object Name | ForEach-Object {
+Get-ChildItem $fixed -Filter *.bplus | Sort-Object Name | ForEach-Object {
     Write-Host ""
     Write-Host ("--- " + $_.Name)
     & $Bpc strict $_.FullName 2>&1 | ForEach-Object { Write-Host $_ }
@@ -24,4 +24,4 @@ Get-ChildItem $fixed -Filter *.b+ | Sort-Object Name | ForEach-Object {
 
 Write-Host ""
 Write-Host "=== Happy path run ==="
-& $Bpc run (Join-Path $fixed "fixed_total.b+") 2>&1 | ForEach-Object { Write-Host $_ }
+& $Bpc run (Join-Path $fixed "fixed_total.bplus") 2>&1 | ForEach-Object { Write-Host $_ }

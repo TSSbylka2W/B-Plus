@@ -28,11 +28,11 @@ fn orders_by_file_span_id() {
     let span = ByteSpan::try_new(4, 8).expect("valid span");
     let first = Diagnostic::try_new("E0002", Severity::Warning, Stage::Lexer, "b")
         .expect("valid id")
-        .with_file("a.b+")
+        .with_file("a.bplus")
         .with_span(span);
     let second = Diagnostic::try_new("E0001", Severity::Warning, Stage::Lexer, "a")
         .expect("valid id")
-        .with_file("a.b+")
+        .with_file("a.bplus")
         .with_span(span);
     assert_eq!(
         first

@@ -12,15 +12,15 @@ struct Frontend {
 }
 
 fn frontend(source: &str) -> Frontend {
-    let program = match parse_program(source, "test.b+") {
+    let program = match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     };
-    let resolution = match resolve_program(&program, "test.b+") {
+    let resolution = match resolve_program(&program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     };
-    let checked = match check_program(&program, &resolution, "test.b+") {
+    let checked = match check_program(&program, &resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("type check failed: {:?}", error.diagnostics()),
     };
@@ -28,7 +28,7 @@ fn frontend(source: &str) -> Frontend {
         program,
         resolution,
         checked,
-        file: "test.b+".to_owned(),
+        file: "test.bplus".to_owned(),
     }
 }
 
@@ -76,11 +76,11 @@ fn reports_non_exhaustive_matches() {
         strict_error_codes(
             "enum Color { Red, Green, Blue } fn f(c: Color) -> i64 { match c { Color.Red => { return 1 } Color.Green => { return 2 } } }"
         ),
-        vec!["E0401".to_owned()]
+        vec!["E0401".to_owned(), "E0510".to_owned()]
     );
     assert_eq!(
         strict_error_codes("fn f(x: i64) -> i64 { match x { 1 => { return 1 } } }"),
-        vec!["E0401".to_owned()]
+        vec!["E0401".to_owned(), "E0510".to_owned()]
     );
 }
 
@@ -139,7 +139,7 @@ fn checks_every_example_file() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {

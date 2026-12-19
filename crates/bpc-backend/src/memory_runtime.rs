@@ -1,5 +1,31 @@
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 
+pub fn arena_alloc(asm: &mut Assembler) {
+    let fail = asm.label();
+    asm.test(Reg::Rdx, Reg::Rdx);
+    asm.jump_if(Cond::Less, fail);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rsi, 0));
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Less, fail);
+    asm.mov_reg(Reg::R8, Reg::Rdx);
+    asm.alu_reg(AluOp::Compare, Reg::R8, Reg::Rcx);
+    asm.jump_if(Cond::Above, fail);
+    asm.mov_reg(Reg::R9, Reg::Rcx);
+    asm.alu_reg(AluOp::Subtract, Reg::R9, Reg::Rdx);
+    asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R9);
+    asm.jump_if(Cond::Above, fail);
+    asm.mov_reg(Reg::R8, Reg::Rdi);
+    asm.alu_reg(AluOp::Add, Reg::R8, Reg::Rax);
+    asm.mov_reg(Reg::R9, Reg::Rax);
+    asm.alu_reg(AluOp::Add, Reg::R9, Reg::Rdx);
+    asm.mov_mem_reg(Mem::new(Reg::Rsi, 0), Reg::R9);
+    asm.mov_reg(Reg::Rax, Reg::R8);
+    asm.ret();
+    asm.bind(fail);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.ret();
+}
+
 pub fn mem_alloc(asm: &mut Assembler, alloc: usize) {
     let positive = asm.label();
     asm.test(Reg::Rdi, Reg::Rdi);

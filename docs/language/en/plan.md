@@ -5,7 +5,7 @@ transitions, and entry points; `fire` fixes the event order.
 
 ## State
 
-```b+
+```bplus
 state Red {
     on timer -> Green
     entry { print("RED\n") }
@@ -17,14 +17,14 @@ A state can contain variables (`var`), transitions (`on`, `always`), and
 
 ## Event transition
 
-```b+
+```bplus
 on <event> -> <TargetState>
 ```
 
 When the event fires, `exit` of the current state runs first, then the
 transition body, then `entry` of the target state.
 
-```b+
+```bplus
 state Green {
     on timer -> Yellow
     on pedestrian -> Red
@@ -35,7 +35,7 @@ state Green {
 
 A condition in square brackets is checked before the transition:
 
-```b+
+```bplus
 on open [key == 1] -> Opened
 ```
 
@@ -44,7 +44,7 @@ tried. Handlers are tried in declaration order; the first one whose guard passes
 (or the first without a guard) wins. Guards are compiled into a function
 returning `bool`.
 
-```b+
+```bplus
 state Door {
     on open [false] -> Broken
     on knock [true] -> Opened
@@ -68,7 +68,7 @@ fire knock
 
 A braced body runs between `exit` and `entry`:
 
-```b+
+```bplus
 state Idle {
     on activate -> Active { print("switching\n") }
     entry { print("idle\n") }
@@ -87,7 +87,7 @@ fire activate
 `-> Self` stays in the current state. `exit` and `entry` do not run, but the
 transition body does:
 
-```b+
+```bplus
 state Active {
     on bump -> Self { print("bump\n") }
     entry { print("active\n") }
@@ -98,7 +98,7 @@ fire bump
 
 ## Unconditional transition
 
-```b+
+```bplus
 always -> <TargetState>
 ```
 
@@ -107,7 +107,7 @@ transition into it), without waiting for an event. If the guard passes, the
 transition runs and the check repeats for the new state; otherwise the machine
 stays in the state and waits for an event.
 
-```b+
+```bplus
 state Boot {
     var attempts = 0
     always [attempts < 2] -> Retry {
@@ -129,7 +129,7 @@ iteration.
 
 ## Entry and exit
 
-```b+
+```bplus
 state Door {
     entry { print("entered\n") }
     exit  { print("left\n") }
@@ -144,7 +144,7 @@ For `-> Self` neither block runs.
 
 ## Event order
 
-```b+
+```bplus
 fire open
 fire knock
 ```
@@ -157,7 +157,7 @@ deterministic dispatcher that selects the handler for the current state.
 Instead of a static `fire` list, a program can read events line by line from
 stdin:
 
-```b+
+```bplus
 state Idle {
     on open -> Opened
     entry { print("idle\n") }
@@ -177,7 +177,7 @@ ignored, and EOF ends the program. An event only fires if the current state
 has a transition for it.
 
 ```console
-$ printf 'open\nclose\n' | bpc run stdin_events.b+
+$ printf 'open\nclose\n' | bpc run stdin_events.bplus
 idle
 opened
 idle
@@ -185,7 +185,7 @@ idle
 
 ## Entry points
 
-```b+
+```bplus
 entry main {
     print("Starting...\n")
 }
@@ -194,7 +194,7 @@ entry main {
 `entry` runs once at startup. In a PLAN program `entry main` runs before the
 state machine starts: its body first, then `entry` of the initial state.
 
-```b+
+```bplus
 export entry Plugin_Init {
     print("init\n")
 }
@@ -204,7 +204,7 @@ export entry Plugin_Init {
 
 ## Print
 
-```b+
+```bplus
 print("text")
 ```
 
@@ -212,7 +212,7 @@ Escapes: `\n`, `\r`, `\t`, `\\`, `\"`.
 
 ## Complete example
 
-```b+
+```bplus
 state Locked {
     on open [false] -> Broken
     on knock [true] -> Opened

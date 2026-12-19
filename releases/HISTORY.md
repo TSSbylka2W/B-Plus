@@ -52,7 +52,7 @@
   модульный верификатор из 7 частей.
 - MIR Core, CMP_FLAGS + SETCC, 4-operand IDiv, CondCode для FCmp.
 - Свой PE-writer и ELF-writer; `bpc check` и `bpc doctor`.
-- Единый `.b+` для обоих доменов, парсер без знания о домене.
+- Единый `.bplus` для обоих доменов, парсер без знания о домене.
 
 ## 0.1.0 — 2026-11-08
 

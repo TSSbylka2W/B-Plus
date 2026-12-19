@@ -15,7 +15,7 @@
   инструкции) и структурированная диагностика.
 - MIR Core, `CMP_FLAGS + SETCC`, 4-operand `IDiv`, `Ret` как union,
   `CondCode` для `FCmp`.
-- Единый `.b+` для PLAN и METAL; парсер стал syntax-only.
+- Единый `.bplus` для PLAN и METAL; парсер стал syntax-only.
 - Литералы структур, комментарии в теле функций.
 
 Отчёт о тестах — [TEST-REPORT.md](TEST-REPORT.md).

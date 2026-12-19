@@ -19,6 +19,26 @@ impl Rules<'_> {
         overflow: bool,
     ) -> Value {
         let callee_id = self.index.ref_at(callee.span);
+        if let ExprKind::Member { object, name } = &callee.kind
+            && matches!(
+                name.as_str(),
+                "unwrap" | "expect" | "panic" | "unwrap_unchecked"
+            )
+        {
+            let object_value = self.eval_expr(object, state, overflow);
+            self.consume_value(&object_value, state, object.span);
+            for arg in args {
+                let value = self.eval_expr(arg, state, false);
+                self.consume_value(&value, state, arg.span);
+            }
+            let ty = self.expr_ty(expr);
+            let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
+            return Value {
+                interval,
+                secret: object_value.secret,
+                ..Value::plain()
+            };
+        }
         if let ExprKind::Identifier(name) = &callee.kind
             && callee_id.and_then(|id| self.def_kind(id)) == Some(DefKind::BuiltinFunction)
         {
@@ -28,9 +48,18 @@ impl Rules<'_> {
         let callee_value = self.eval_expr(callee, state, overflow);
         self.consume_value(&callee_value, state, callee.span);
         let function_id = callee_id.filter(|id| self.def_kind(*id) == Some(DefKind::Function));
+        let (param_ranges, return_range) = function_id
+            .and_then(|id| self.function_ranges(id))
+            .unwrap_or_default();
         let mut resource_result = function_id.is_some_and(|id| self.linearity.returns_fresh(id));
+        if let Some(id) = function_id {
+            self.check_total_callee(id, callee.span);
+        }
         for (position, arg) in args.iter().enumerate() {
             let value = self.eval_expr(arg, state, false);
+            if let Some(Some(range)) = param_ranges.get(position) {
+                self.check_range_value(value.interval.as_ref(), range, arg.span, "argument");
+            }
             let takes_resource =
                 function_id.is_some_and(|id| self.linearity.accepts_resource(id, position));
             if value.resource.is_some() && !takes_resource {
@@ -69,9 +98,14 @@ impl Rules<'_> {
             );
         }
         let ty = self.expr_ty(expr);
-        let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
+        let interval =
+            return_range.or_else(|| matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)));
         let mut result = Value {
             interval,
+            shape: match ty {
+                Ty::Array { .. } | Ty::Named(_) => Some(super::domain::InitState::All),
+                _ => None,
+            },
             ..Value::plain()
         };
         if resource_result {

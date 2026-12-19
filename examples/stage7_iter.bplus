@@ -1,0 +1,27 @@
+import "../std/iter.bplus"
+
+fn add(a: i64, b: i64) -> i64 {
+    return a + b
+}
+
+fn triple(x: i64) -> i64 {
+    return x * 3
+}
+
+fn is_even(x: i64) -> bool {
+    return x % 2 == 0
+}
+
+fn main() {
+    var squares: MapIter<RangeIter> = map_iter::<RangeIter>(range_iter(1, 5), triple)
+    let mapped: i64 = fold::<MapIter<RangeIter>>(&mut squares, 0, add)
+    print_i64(mapped)
+    var evens: FilterIter<RangeIter> = filter_iter::<RangeIter>(range_iter(0, 10), is_even)
+    let filtered: i64 = fold::<FilterIter<RangeIter>>(&mut evens, 0, add)
+    print_i64(filtered)
+    var xs: [4]i64 = [10, 20, 30, 40]
+    let base: *i64 = (&mut xs[0]) as *i64
+    var data: FilterIter<SliceIter<i64>> = filter_iter::<SliceIter<i64>>(slice_iter::<i64>(base, 4), is_even)
+    let picked: i64 = fold::<FilterIter<SliceIter<i64>>>(&mut data, 0, add)
+    print_i64(picked)
+}

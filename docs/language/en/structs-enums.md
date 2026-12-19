@@ -1,14 +1,15 @@
 # Structs and enums
 
-> Status: ⚠️ partially implemented. Struct fields with `i64` elements, struct
-> literals, enum variants as integer constants, and `match` work end to end.
-> Nested fields and structs with non-`i64` fields are not supported.
+> Status: ✅ implemented. Struct fields of any scalar, nested struct, array and
+> reference type, struct literals, passing and returning structs by value,
+> auto-deref through `&`/`&mut`, enum variants as integer constants, `match`,
+> and the built-in `#[derive(Clone, Eq, Debug)]` traits work end to end.
 
 ## Structs
 
 Declaration:
 
-```b+
+```bplus
 struct Point {
     x: i64
     y: i64
@@ -17,7 +18,7 @@ struct Point {
 
 Usage:
 
-```b+
+```bplus
 fn main() {
     var p: Point
     p.x = 10
@@ -31,13 +32,13 @@ A struct lives on the stack as a set of 8-byte slots; field `k` is at offset
 
 Struct literal:
 
-```b+
+```bplus
 var p = Point { x: 10, y: 20 }
 ```
 
 Fields may be listed in any order; omitted fields are zero-filled:
 
-```b+
+```bplus
 var q: Point = Point { y: 7, x: 3 }
 ```
 
@@ -46,11 +47,55 @@ in a `var`/`let` declaration and are lowered to per-field assignments.
 
 Structs may be generic: `struct Box<T> { value: T }`. Use `Box<i64>` in
 annotations and `Box::<i64> { value: 7 }` for literals; monomorphization creates
-a separate struct per type argument set. Example: `examples/generics.b+`.
+a separate struct per type argument set. Example: `examples/generics.bplus`.
+
+## Derived traits
+
+Structs and enums can derive the built-in traits `Clone`, `Eq` and `Debug`:
+
+```bplus
+#[derive(Clone, Eq, Debug)]
+struct Point {
+    x: i64
+    y: i64
+}
+
+fn main() {
+    let p: Point = Point { x: 3, y: 4 }
+    let q: Point = Point.clone(p)
+    print(Point.debug(q))
+    print_bool(Point.eq(p, q))
+}
+```
+
+The traits provide these methods:
+
+| Trait | Method | Result |
+|-------|--------|--------|
+| `Clone` | `T.clone(x)` | independent copy of `x` |
+| `Eq` | `T.eq(x, y)` | `bool`, equal field-by-field / variant-by-variant |
+| `Debug` | `T.debug(x)` | formatted `string`, e.g. `Point { x: 3, y: 4 }` |
+
+Derives are supported for both structs and enums, including generic types
+after monomorphization and enum variants with positional fields
+(`Shape.Circle(7)`). Supported field types are integers, `bool`, `string`,
+floating-point types (`Clone` and `Eq` only), fixed arrays and other structs or
+enums that derive the same trait. Generic code can use trait bounds such as
+`fn show<T: Clone + Eq + Debug>(x: T)`. The generated traits and `impl`s are
+ordinary B+ code, so `Type.method(value)` works from non-generic code and
+`Trait.method(value)` works inside monomorphized generic functions.
+
+Invalid derives are reported as `E0001`: an unknown trait name, a trait list
+missing from `#[derive]` and the attribute on anything other than a struct or
+enum; an unsupported field type (such as a raw pointer); a nested struct or
+enum that does not derive the same trait; and `Debug` on a struct or enum with
+a floating-point field.
+
+Example: `examples/stage7_derive.bplus`.
 
 ## Enums
 
-```b+
+```bplus
 enum Color {
     Red
     Yellow
@@ -60,7 +105,7 @@ enum Color {
 
 Variants are integer constants: `Red` = 0, `Yellow` = 1, `Green` = 2.
 
-```b+
+```bplus
 fn main() {
     var c: Color = Color.Green
     if c == Color.Green {
@@ -71,7 +116,7 @@ fn main() {
 
 ## Match
 
-```b+
+```bplus
 fn score(c: Color) -> i64 {
     match c {
         Color.Red => { return 10 }
@@ -90,22 +135,29 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 |---------|--------|
 | parse `struct` | ✅ |
 | parse `enum` | ✅ |
-| field access `p.x` (fields `i64`) | ✅ |
+| field access `p.x` (any field type) | ✅ |
 | field write `p.x = v` | ✅ |
 | struct literal | ✅ |
-| nested structs and fields | ⛔ |
+| nested structs, arrays and references in fields | ✅ |
+| auto-deref `p.x`/`p[i]` for `&`/`&mut` | ✅ |
+| pass and return structs by value | ✅ |
 | enum variants as constants | ✅ |
 | `match` over integers and enums | ✅ |
 | `match` as an expression | ⛔ |
+| generic structs (`struct Box<T>`) | ✅ |
+| `#[derive(Clone, Eq, Debug)]` | ✅ |
 
 ## Limitations
 
-- struct fields are assumed to be 8 bytes; `i32`, `u8`, `f64` and other
-  field types are not accounted for;
-- structs cannot be passed to functions or returned from functions;
+- constant array index out of bounds (`E0328`) and constant division by zero
+  (`E0329`) are rejected at compile time; dynamic bounds are still checked at
+  runtime;
+- `(*p).field` inference is supported (see `examples/pointers.bplus`);
 - `match` supports no string patterns and no ranges;
-- `match` is not checked for exhaustiveness: if no pattern matches and there
-  is no `_`, execution simply continues.
+- enum `match` exhaustiveness is enforced by the strict checker
+  (`E0401`/`E0510`); integer patterns without `_` do not require a default arm;
+- `#[derive(Debug)]` does not support floating-point fields yet (`E0001`);
+  `Clone` and `Eq` do.
 
 ## See also
 
@@ -113,5 +165,7 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 - [Arrays and slices](collections.md)
 - [Control flow](control-flow.md)
 - [Roadmap](../../ROADMAP.md)
-- Example: `examples/types_lite.b+`
-- Example: `examples/struct_literals.b+`
+- Example: `examples/types_lite.bplus`
+- Example: `examples/struct_literals.bplus`
+- Example: `examples/mixed_structs.bplus`
+- Example: `examples/stage7_derive.bplus`

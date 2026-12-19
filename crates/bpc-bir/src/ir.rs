@@ -25,6 +25,9 @@ pub struct BirFunction {
     pub def: DefId,
     pub name: String,
     pub params: Vec<RegId>,
+    pub param_ranges: Vec<Option<(i64, i64)>>,
+    pub return_range: Option<(i64, i64)>,
+    pub total: bool,
     pub return_type: Ty,
     pub regs: Vec<BirReg>,
     pub blocks: Vec<BirBlock>,
@@ -70,7 +73,8 @@ pub enum PlaceRoot {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Projection {
     Field(u32),
-    Index(RegId),
+    EnumField { variant: u32, field: u32 },
+    Index { index: RegId, proven: bool },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -126,6 +130,7 @@ pub enum BirInstr {
         dest: RegId,
         enum_id: EnumId,
         variant: u32,
+        fields: Vec<RegId>,
     },
     EnumTag {
         dest: RegId,

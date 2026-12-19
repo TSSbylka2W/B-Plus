@@ -42,7 +42,7 @@
 - `.gitlab-ci.yml` — verify-linux, verify-windows, package.
 - `tools/bootstrap.ps1` — установка Zig 0.14.1, fallback на PyPI (sha256).
 - `bpc cfg/dom/loops/ir/hlsl` на обычной программе теперь дают понятную
-  ошибку вместо падения верификатора; добавлен `examples/gpu/blur.b+`.
+  ошибку вместо падения верификатора; добавлен `examples/gpu/blur.bplus`.
 - Документация синхронизирована с кодом (убраны `lld-link`, `BPC_USE_LLD`,
   `BPC_LLD`, `linker/windows.zig`), `AGENTS/STATUS.md` перекодирован из
   двойного UTF-8.

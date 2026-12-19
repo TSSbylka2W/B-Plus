@@ -12,25 +12,37 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
+- Stage 9 unified core: `state`/`pipeline` flow through `bpc-strict` (pipeline passes default to `no_alloc` with `E0513`, pipeline resources/passes enforce the stack budget with `E0426`, state variables enforce declared static ranges with `E0445` and guard refinement), relational range constraints (`if a < b` proves `b - a` bounds and resets on assignment), and `examples/stage9_unified.bplus` covers pipeline + state + `#[total]`/`decreases` in native and `emit-llvm` E2E.
+- Source extension migrated from `.b+` to `.bplus` across compiler source paths, CLI scripts, examples, standard library, lessons, docs and E2E cases.
+- `#[total]` loops now infer linear `decreases` measures for counted loops (`while i > 0 { i -= 1 }`, `while i < n { i += 1 }`) without an explicit annotation; recursive `#[total]` functions still require an explicit `decreases` clause.
+- Unified sync/async I/O syntax: `async fn` plus prefix `await expr` and postfix `expr.await` lower to the same checked native calls and capability/timeout rules; `examples/async_io.bplus` and E2E cover it.
+- Compile-time evaluation: `comptime fn` integer functions are interpreted at compile time when called with constant arguments (loops, branches, local variables, inter-comptime calls, `sizeof`/`alignof` reflection); `examples/comptime.bplus` and E2E cover it.
+- Stage 7.3 zero-overhead lazy iterators: `std/iter.bplus` provides `Iterator` with an associated `Item` type, `RangeIter`, `SliceIter<T>`, `MapIter<T>`, `FilterIter<T>`, and `map_iter`/`filter_iter`/`fold<I: Iterator>` generic functions; `examples/stage7_iter.bplus` and E2E cover the pipeline.
+- Strict extended safety: `E0510`–`E0515` enforcement is documented and covered by unit tests, new `E0436` rejects non-`Send`/`Sync` or secret values passed to `thread_spawn`.
+- Learning regression suite in `tests/lessons/` (manifest `cases.txt` plus standalone programs) executed by the `bpc-cli` integration test `lessons`, one lesson per strict/common diagnostic.
+- `BPC_DIAG_LOG=<path>` appends best-effort JSONL diagnostic envelopes for every failed CLI command, enabling post-mortem traces without changing exit codes.
+- Contracts, effects and strict safety: `requires(...)`/`ensures(...)`/`decreases(...)` function clauses, `pure fn` and `#[pure]`/`#[no_alloc]`/`#[no_io]`/`#[must_use]` attributes, and `#![forbid(unsafe)]`/`#![forbid(unsafe_code)]` inner attributes. New strict diagnostics `E0510` exhaustive matches (bool, enums, static ranges), `E0511` total loops/recursion `decreases` proof via linear measures, `E0512` call-site preconditions and return-site postconditions, `E0513` effect promises (allocation, I/O, globals, FFI), `E0514` ignored must-use/Result/Option/status values, and `E0515` raw pointers or `unsafe` identifiers under `forbid(unsafe)`.
+- Capturing `move` closures `move |x: i64| x + offset`, lowered by a parser-crate AST pass into ordinary stack functions with captured locals snapshotted at creation and passed as extra parameters. Supports direct calls, `let` aliases, immediate calls and passing to non-generic user-defined functions via generated specializations; escaping closures, generic/builtin callees and non-call uses report `E0001`, while non-`move` captures remain resolver-rejected. Added `examples/stage7_closures.bplus`, E2E and parser unit coverage.
+- Built-in `#[derive(Clone, Eq, Debug)]` for structs and enums (including generic types after monomorphization), expanded by a parser-crate AST pass into ordinary trait declarations, `impl`s and helper functions. Supports integer, `bool`, `string`, fixed-array and nested derived fields; floating-point fields work for `Clone`/`Eq` while `Debug` on floats, unsupported field types and missing nested derives report `E0001`. Added `examples/stage7_derive.bplus` and E2E coverage, plus strict-checker/resolver fixes for struct/array initialization, match-pattern bindings and tail-expression booleans, and VM frame allocation that no longer overlaps heap strings.
 - Windows IOCP network builtins (`net_iocp_create`, `net_iocp_associate`, `net_iocp_recv`, `net_iocp_send`, `net_iocp_wait`) backed by `CreateIoCompletionPort`, `GetQueuedCompletionStatus`, `WSARecv` and `WSASend` (VM reports IOCP as unavailable), SSE2 `mem_find_header_end(ptr, len)` searching `\r\n\r\n` 16 bytes at a time with `pcmpeqb` + `pmovmskb` in the x64 backend, and a linear-scan register allocator keeping up to five live vregs per function in callee-saved `rbx`/`r12`-`r15` with loop-extended intervals and save/restore in the prologue/epilogue.
 - Native x64 strength reduction for division and remainder by positive constants (power-of-two shifts, magic-number multiply using the high 64 bits for other divisors; unit tests plus checks against hardware `idiv` on edges and random values), and `TCP_NODELAY` on TCP connect in the Windows and Linux network runtimes (accepted sockets avoid an extra `setsockopt` per request).
-- Generics (monomorphized `fn f<T>`, `struct S<T>`, turbofish `f::<i64>(...)`, nested instantiations, `sizeof(T)`), `defer { ... }` with reverse order on every return, inline `test "..." { ... }` blocks with `bpc test <file.b+>` and builtin `assert(cond)`, generic `std/vec.b+` and `std/string.b+`, examples `generics.b+`, `defer.b+`, `inline_tests.b+`, E2E coverage.
-- Callbacks and atomics: `func_addr(fn)` yields a callable code address for C callbacks (`qsort` via `ucrtbase.dll`), and `atomic_load`/`atomic_store`/`atomic_add`/`atomic_cas`/`atomic_fence` use hardware `lock`/`mfence` instructions on Windows and Linux x64 (single-threaded equivalents in the VM); examples `callbacks.b+` and `atomics.b+`, E2E coverage.
-- FFI builtins `dll_open`, `dll_sym`, `c_call` (Windows x64: `LoadLibraryA`/`GetProcAddress`, up to 6 Win64 arguments) and isolated threads `thread_spawn`/`thread_join` (`CreateThread`/`WaitForSingleObject`), examples `ffi.b+` and `threads.b+`, E2E coverage.
+- Generics (monomorphized `fn f<T>`, `struct S<T>`, turbofish `f::<i64>(...)`, nested instantiations, `sizeof(T)`), `defer { ... }` with reverse order on every return, inline `test "..." { ... }` blocks with `bpc test <file.bplus>` and builtin `assert(cond)`, generic `std/vec.bplus` and `std/string.bplus`, examples `generics.bplus`, `defer.bplus`, `inline_tests.bplus`, E2E coverage.
+- Callbacks and atomics: `func_addr(fn)` yields a callable code address for C callbacks (`qsort` via `ucrtbase.dll`), and `atomic_load`/`atomic_store`/`atomic_add`/`atomic_cas`/`atomic_fence` use hardware `lock`/`mfence` instructions on Windows and Linux x64 (single-threaded equivalents in the VM); examples `callbacks.bplus` and `atomics.bplus`, E2E coverage.
+- FFI builtins `dll_open`, `dll_sym`, `c_call` (Windows x64: `LoadLibraryA`/`GetProcAddress`, up to 6 Win64 arguments) and isolated threads `thread_spawn`/`thread_join` (`CreateThread`/`WaitForSingleObject`), examples `ffi.bplus` and `threads.bplus`, E2E coverage.
 - MIR optimizer enabled in `lower_checked`: local constant propagation/folding (binary, unary, casts with truncation), algebraic simplification, constant branch folding, unreachable block removal and dead pure-instruction elimination; unit tests in `bpc-mir`.
-- Borrow checker for safe references: E0333 on conflicting `&T`/`&mut T` borrows, reads/writes/assignments through borrowed owners and double mutable borrows; E0334 when returning a reference to a local or letting a reference outlive its owner; borrows end at last use, reference parameters/globals may be returned; tests plus `examples/borrow.b+`.
-- Pointer indexing `p[i]`: read/write at `i * sizeof(T)` without bounds checks in HIR/BIR/MIR/VM/x64, `examples/pointers.b+`.
-- Raw pointers `*T`: parser, typechecker, `null` typed only for pointers, casts between pointers/refs/integers, `*p` deref, auto-deref for `p.field`, layout/sizeof = 8, VM/native tests and `examples/pointers.b+`.
+- Borrow checker for safe references: E0333 on conflicting `&T`/`&mut T` borrows, reads/writes/assignments through borrowed owners and double mutable borrows; E0334 when returning a reference to a local or letting a reference outlive its owner; borrows end at last use, reference parameters/globals may be returned; tests plus `examples/borrow.bplus`.
+- Pointer indexing `p[i]`: read/write at `i * sizeof(T)` without bounds checks in HIR/BIR/MIR/VM/x64, `examples/pointers.bplus`.
+- Raw pointers `*T`: parser, typechecker, `null` typed only for pointers, casts between pointers/refs/integers, `*p` deref, auto-deref for `p.field`, layout/sizeof = 8, VM/native tests and `examples/pointers.bplus`.
 - `read_i64()` stdin builtin: line with optional `-` and digits (`0` on EOF/error).
 - Windows PE startup sets the console output code page to UTF-8 (`SetConsoleOutputCP(65001)`), so Cyrillic text renders correctly.
-- Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.b+`.
-- Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`, `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus `examples/memory_strings.b+` E2E coverage.
-- File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`, `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`, `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes, `examples/file_io.b+`.
+- Compile-time `sizeof`/`alignof` over `LayoutEngine` (structs, enums, arrays, scalars, refs, packed/aligned), `examples/sizeof.bplus`.
+- Memory/string builtins `mem_alloc`..`mem_write_i64`, `str_concat`, `i64_to_string` in resolver, HIR, typechecker, VM and native runtimes, plus `examples/memory_strings.bplus` E2E coverage.
+- File I/O builtins `file_open`, `file_read`, `file_write`, `file_close`, `file_size`, `file_exists`, `file_remove`, `read_file`, `write_file`, `append_file` across resolver, HIR, typechecker, VM and native x64 runtimes, `examples/file_io.bplus`.
 - Diagnostics fixes and `bpc fix <file> [-w|--write]`: safe fixes for parser errors (missing `)`/`]`/`}`), strict errors `E0402`/`E0403`/`E0405` and `E0315`, multi-round application, `fix [safe]` output, tests.
 - Standard library lite: builtins `print_bool`, `strlen`, `strcmp`,
   `abs_i64`, `min_i64`, `max_i64` implemented in the resolver, HIR,
   typechecker, VM and native x64 runtimes (Windows and Linux), with static
-  argument type checking, an `examples/stdlib.b+` E2E case, and empty string
+  argument type checking, an `examples/stdlib.bplus` E2E case, and empty string
   literals `""` no longer misparsed as triple-quoted strings.
 - Struct fields of any scalar/nested/array/reference type with natural layout
   (plus `#[packed]`/`#[align]`), auto-deref for field/index access through
@@ -42,7 +54,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
   of range for the operand bit width);
   `bpc-strict` checks (`E0401`-`E0406`) now run
   automatically in the normal compiler pipeline; new example
-  `examples/mixed_structs.b+` with E2E case.
+  `examples/mixed_structs.bplus` with E2E case.
 - Zero-copy foundation M5: SIMD-accelerated Internet checksum (SSE2/AVX2 with
   runtime feature detection and scalar fallback) and CRC32C (SSE4.2) in
   `bpc-sys::simd`, integrated into `bpc-proto`; zero-copy IPv4/UDP/TCP packet
@@ -95,7 +107,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 - Real `f64`/`f32` arithmetic, comparisons, negation and conversions using
   SSE2 instructions in the native backends, matching float semantics in the
   VM; `%` on floats is rejected (E0302).
-- `examples/references.b+` and `examples/floats.b+` E2E cases (19 per target).
+- `examples/references.bplus` and `examples/floats.bplus` E2E cases (19 per target).
 - Restored runtime bounds checks for fixed-size arrays `[N]T` in MIR, the
   Windows PE and Linux ELF backends and the VM: out-of-range reads or writes
   print `panic: index out of bounds` to stderr and exit with code `134`
@@ -225,16 +237,16 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 - E2E cases `statevar` and `stdin_events` (with stdin fixture support in the
   runner).
 - PLAN `always` transitions run at runtime: after `entry` and after every
-  transition, with guarded chains and cycle back-edges (`always.b+`).
+  transition, with guarded chains and cycle back-edges (`always.bplus`).
 - PLAN programs may declare `entry main`; its body runs before the machine
-  starts (`prelude.b+`).
+  starts (`prelude.bplus`).
 - Multiple guarded `on` handlers for the same event are tried in declaration
-  order; the first passing guard wins (`guards_chain.b+`).
+  order; the first passing guard wins (`guards_chain.bplus`).
 - Bounds checks for fixed-size arrays `[N]T`: every access verifies
   `0 <= index < N`. Out-of-range accesses print
   `panic: index out of bounds` and exit with code `134`.
 - Runtime helper `bpc_bounds_check` in both the Windows and Linux runtimes.
-- E2E case `bounds` (`examples/bounds.b+`).
+- E2E case `bounds` (`examples/bounds.bplus`).
 - Struct literals in `var`/`let` declarations:
   `var p = Point { x: 10, y: 20 }`. Fields may be listed in any order,
   omitted fields are zero-filled, and the type is inferred from the literal
@@ -259,7 +271,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Removed
 
-- Textual `bir_bplus_frontend` and its fallback. `.b+` is compiled only through
+- Textual `bir_bplus_frontend` and its fallback. `.bplus` is compiled only through
   the verified pipeline; a pipeline failure is now a compile error instead of a
   silent switch to the legacy path.
 
@@ -267,7 +279,7 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 
 ### Added
 
-- Self-contained `bpc` compiler for B+ (`.b+`) programs.
+- Self-contained `bpc` compiler for B+ (`.bplus`) programs.
 - Frontend pipeline: parser, semantic analysis, HIR, THIR, BIR, MIR, x64.
 - Verified pipeline with per-layer verifiers and `bpc check`.
 - Native x86-64 code generator with register allocation and stack frames.

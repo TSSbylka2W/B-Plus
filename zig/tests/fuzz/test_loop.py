@@ -4,7 +4,7 @@ BPC = r"C:\B-Plus\zig\bpc.exe"
 
 for i in range(5):
     code = f"state Main {{ entry {{ print({i}) }} }}"
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.b+', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.bplus', delete=False, dir=tempfile.gettempdir(), encoding='utf-8') as f:
         f.write(code)
         tmp = f.name
     t0 = time.time()

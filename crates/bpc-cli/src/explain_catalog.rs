@@ -31,7 +31,7 @@ pub const FRONTEND: &[Entry] = &[
         stage: "sema",
         message: "cannot resolve import '{path}'",
         help: "check that the imported file exists relative to this file",
-        example: "import \"missing.b+\"",
+        example: "import \"missing.bplus\"",
     },
     Entry {
         id: "E0107",
@@ -138,6 +138,14 @@ pub const FRONTEND: &[Entry] = &[
         example: "print_i64(point.missing)",
     },
     Entry {
+        id: "E0311",
+        title: "misplaced try operator",
+        stage: "type",
+        message: "`?` may only be used in a function returning `Result` or `Option`",
+        help: "return `Result` or `Option` from this function, or handle the error with `match`",
+        example: "fn main() { let x: i64 = 1? }",
+    },
+    Entry {
         id: "E0312",
         title: "loop control outside loop",
         stage: "type",
@@ -224,5 +232,21 @@ pub const FRONTEND: &[Entry] = &[
         message: "function `{name}` may finish without returning a value",
         help: "return a value on every control-flow path",
         example: "fn f(c: bool) -> i64 { if c { return 1 } }",
+    },
+    Entry {
+        id: "E0333",
+        title: "conflicting borrow",
+        stage: "type",
+        message: "cannot borrow or access a place while a conflicting borrow is active",
+        help: "end the conflicting borrow before reading, writing, or borrowing again",
+        example: "fn take(a: &mut i64, b: &mut i64) {} fn main() { var x: i64 = 1; take(&mut x, &mut x) }",
+    },
+    Entry {
+        id: "E0334",
+        title: "invalid reference lifetime",
+        stage: "type",
+        message: "reference does not live long enough",
+        help: "return an owned value or keep the borrow within the lifetime of the borrowed variable",
+        example: "fn f() -> &i64 { var x: i64 = 1; return &x } fn main() { }",
     },
 ];

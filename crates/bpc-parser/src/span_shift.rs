@@ -13,7 +13,16 @@ pub fn shift_span(span: &mut ByteSpan, base: u32) {
 pub fn shift_item(item: &mut Item, base: u32) {
     shift_span(&mut item.span, base);
     match &mut item.kind {
-        ItemKind::Function(function) => shift_block(&mut function.body, base),
+        ItemKind::Function(function) => {
+            for bound in &mut function.bounds {
+                shift_span(&mut bound.span, base);
+            }
+            for clause in &mut function.clauses {
+                shift_span(&mut clause.span, base);
+                shift_expr(&mut clause.expr, base);
+            }
+            shift_block(&mut function.body, base);
+        }
         ItemKind::Struct(item_struct) => {
             for attribute in &mut item_struct.attributes {
                 shift_span(&mut attribute.span, base);
@@ -26,6 +35,23 @@ pub fn shift_item(item: &mut Item, base: u32) {
             }
         }
         ItemKind::Enum(_) | ItemKind::Import(_) => {}
+        ItemKind::Trait(item_trait) => {
+            for constraint in &mut item_trait.constraints {
+                shift_span(&mut constraint.span, base);
+            }
+            for method in &mut item_trait.methods {
+                shift_span(&mut method.span, base);
+            }
+        }
+        ItemKind::Impl(item_impl) => {
+            for method in &mut item_impl.methods {
+                for bound in &mut method.bounds {
+                    shift_span(&mut bound.span, base);
+                }
+                shift_span(&mut method.body.span, base);
+                shift_block(&mut method.body, base);
+            }
+        }
         ItemKind::State(state) => {
             for member in &mut state.members {
                 match member {

@@ -111,7 +111,7 @@ impl<'a> Resolver<'a> {
                 let id = self.declare_global(DefKind::EnumType, &item.name, span)?;
                 let mut seen = std::collections::BTreeSet::new();
                 for variant in &item.variants {
-                    self.declare_member(&mut seen, DefKind::EnumVariant, variant, id, span);
+                    self.declare_member(&mut seen, DefKind::EnumVariant, &variant.name, id, span);
                 }
                 Some(id)
             }
@@ -127,7 +127,9 @@ impl<'a> Resolver<'a> {
                     None
                 }
             }
-            ItemKind::Fire(_) | ItemKind::Import(_) => None,
+            ItemKind::Fire(_) | ItemKind::Import(_) | ItemKind::Trait(_) | ItemKind::Impl(_) => {
+                None
+            }
         }
     }
 

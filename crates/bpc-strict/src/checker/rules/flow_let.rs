@@ -30,9 +30,18 @@ impl Rules<'_> {
             .map(|ty| resolve_type_expr(ty, self.resolution));
         let init_ty = let_stmt.init.as_ref().map(|expr| self.expr_ty(expr));
         let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
+        let declared_range = let_stmt
+            .ty
+            .as_ref()
+            .and_then(|ty| self.register_range(id, ty));
         if let Some(init) = &let_stmt.init {
             let value = self.eval_expr(init, &mut state, false);
-            self.install_local(id, &value, &ty, &mut state, init);
+            if let Some(range) = &declared_range {
+                self.check_range_value(value.interval.as_ref(), range, init.span, "initial value");
+            }
+            self.install_local(id, &value, &ty, &mut state, init, declared_range.as_ref());
+        } else if let Some(range) = declared_range {
+            state.intervals.insert(id, range);
         } else {
             match &ty {
                 Ty::Array { length, .. } => {
@@ -60,10 +69,20 @@ impl Rules<'_> {
         }
     }
 
-    fn install_local(&self, id: DefId, value: &Value, ty: &Ty, state: &mut State, init: &Expr) {
+    fn install_local(
+        &self,
+        id: DefId,
+        value: &Value,
+        ty: &Ty,
+        state: &mut State,
+        init: &Expr,
+        declared_range: Option<&Interval>,
+    ) {
         state.initialized.insert(id);
         Self::store_value_links(id, value, state);
-        if let Some(interval) = value.interval.clone() {
+        if let Some(range) = declared_range {
+            state.intervals.insert(id, range.clone());
+        } else if let Some(interval) = value.interval.clone() {
             state.intervals.insert(id, interval);
         } else if matches!(ty, Ty::Int(_)) {
             state.intervals.insert(id, Interval::from_type(ty));

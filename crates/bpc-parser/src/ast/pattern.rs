@@ -6,4 +6,8 @@ pub enum Pattern {
     Identifier(String),
     Literal(Literal),
     Path(Vec<String>),
+    Variant {
+        path: Vec<String>,
+        fields: Vec<Self>,
+    },
 }

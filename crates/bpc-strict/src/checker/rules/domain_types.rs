@@ -76,9 +76,17 @@ pub enum RootRef {
     Global,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Relation {
+    pub lo: DefId,
+    pub hi: DefId,
+    pub offset: i128,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct State {
     pub intervals: BTreeMap<DefId, Interval>,
+    pub relations: Vec<Relation>,
     pub initialized: BTreeSet<DefId>,
     pub arrays: BTreeMap<DefId, InitState>,
     pub structs: BTreeMap<DefId, InitState>,

@@ -147,3 +147,51 @@ Output (all languages): `627399385`
 - Registry and console output are not part of the timed region of interest, but
   they are inside the measured process lifetime; that matters only for the
   fastest cells (`fib`), where startup dominates.
+
+## Stage 5 optimizer (2026-12-19)
+
+Baseline = previous pass pipeline with no MIR range/strength/branch/chain/memory/
+inline passes and without proven-nonnegative offset hints. Optimized = current
+Stage 5 pipeline. Both binaries compiled the same benchmark sources and produced
+identical output (matmul: `1572090`, `sieve`: `5133`). Timings are
+wall-clock milliseconds on the local Windows host; stage timings are noisy, so
+the repeated-workload column runs each benchmark body 30 times in one process.
+
+| Benchmark | Whole process, 31 runs (base -> opt) | Repeated x30, 7 runs (base -> opt) | Speedup (repeated) |
+|-----------|-------------------------------------|-------------------------------------|--------------------|
+| `matmul` | 11.74 -> 11.15 avg (9.99 -> 9.83 min) | 73.78 -> 64.68 avg | 1.14x |
+| `sieve` | 10.08 -> 10.65 avg (9.04 -> 9.13 min) | 33.11 -> 30.84 avg | 1.07x |
+
+Whole-process numbers are dominated by process startup and run-to-run noise;
+the repeated workload amortizes startup and shows the compute-path gain.
+
+## Stage 6 hybrid LLVM pipeline (2026-12-19)
+
+Modes compared on the same host for `benchmarks/matmul.bplus` and
+`benchmarks/sieve.bplus` (all produce identical checksums, `1572090` and `5133`):
+
+1. **baseline** - native image built by a pre-Stage-5 compiler binary (no MIR
+   range/strength/branch/chain/memory/inline passes).
+2. **native + Stage 5** - native image built by the current compiler after the
+   full Stage 5 MIR pipeline (`--backend=native`).
+3. **hybrid LLVM** - `MIR (Stage 5) -> annotated LLVM IR -> clang -O3 -march=native`.
+
+31 measured runs per cell, wall-clock of the executable process in milliseconds.
+The host has no `clang`/`llc` in `PATH`, so the hybrid column could not be
+timed here; `bpc emit-llvm` output was verified textually instead (triple,
+`define i32 @main`, runtime helpers, `nounwind willreturn`, `range(...)`,
+`nsw`/`nuw`, `!range`, `noalias`, `!alias.scope`).
+
+| Benchmark | Mode | Average (ms) | Min (ms) | Max (ms) | Speedup vs baseline (avg) |
+|-----------|------|-------------:|---------:|---------:|--------------------------:|
+| `matmul` | baseline | 18.81 | 11.32 | 169.47 | 1.00x |
+| `matmul` | native + Stage 5 | 16.40 | 10.21 | 145.53 | 1.15x |
+| `matmul` | hybrid LLVM | n/a (no clang/llc on host) | n/a | n/a | n/a |
+| `sieve` | baseline | 12.84 | 9.30 | 86.17 | 1.00x |
+| `sieve` | native + Stage 5 | 12.73 | 9.30 | 82.87 | 1.01x |
+| `sieve` | hybrid LLVM | n/a (no clang/llc on host) | n/a | n/a | n/a |
+
+The host was noisy (large max outliers), so the minimum and average columns
+should be read together. `bpc run --release` selects the LLVM backend
+automatically when `clang` is available and otherwise falls back to the native
+Stage 5 backend, which is what the native numbers above measure.

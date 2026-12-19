@@ -65,6 +65,13 @@ impl Emitter<'_> {
             self.load_memory(Reg::R10, disp, wide);
             return self.store(dest);
         }
+        if self.offset_nonneg(offset) {
+            self.load_into(ptr, Reg::R10)?;
+            self.load_into(offset, Reg::R11)?;
+            self.asm.alu_reg(AluOp::Add, Reg::R10, Reg::R11);
+            self.load_memory(Reg::R10, 0, wide);
+            return self.store(dest);
+        }
         self.load_into(ptr, Reg::R10)?;
         self.load_into(offset, Reg::R11)?;
         self.asm.test(Reg::R11, Reg::R11);
@@ -78,6 +85,10 @@ impl Emitter<'_> {
         self.asm.mov_imm64(Reg::Rax, u64::MAX);
         self.asm.bind(done);
         self.store(dest)
+    }
+
+    fn offset_nonneg(&self, offset: MirVReg) -> bool {
+        self.nonneg.get(offset.index()).copied().unwrap_or(false)
     }
 
     fn load_memory(&mut self, base: Reg, disp: i32, wide: bool) {
@@ -105,6 +116,14 @@ impl Emitter<'_> {
         {
             self.load(value)?;
             self.store_memory(Reg::R10, disp, wide);
+            self.asm.mov_imm64(Reg::Rax, 0);
+            return self.store(dest);
+        }
+        if self.offset_nonneg(offset) {
+            self.load_into(offset, Reg::R11)?;
+            self.asm.alu_reg(AluOp::Add, Reg::R10, Reg::R11);
+            self.load(value)?;
+            self.store_memory(Reg::R10, 0, wide);
             self.asm.mov_imm64(Reg::Rax, 0);
             return self.store(dest);
         }

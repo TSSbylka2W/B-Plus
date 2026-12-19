@@ -3,7 +3,7 @@ use crate::const_eval::eval_int;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, FieldInit};
-use bpc_resolver::DefKind;
+use bpc_resolver::{DefId, DefKind};
 use std::collections::BTreeSet;
 
 impl Checker<'_> {
@@ -17,6 +17,17 @@ impl Checker<'_> {
         {
             let enum_ty = Ty::Named(def_id);
             self.types.insert(object.span, enum_ty.clone());
+            if self
+                .enum_variant_fields(def_id, name)
+                .is_some_and(|fields| !fields.is_empty())
+            {
+                self.error(
+                    "E0305",
+                    format!("variant `{name}` needs payload arguments"),
+                    span,
+                    "construct this variant with `(value)` arguments",
+                );
+            }
             return enum_ty;
         }
         let object_ty = peel_refs(self.check_expr(object, None));
@@ -49,6 +60,14 @@ impl Checker<'_> {
             "field access requires a struct value",
         );
         Ty::Any
+    }
+
+    pub(crate) fn enum_variant_fields(&self, def: DefId, name: &str) -> Option<Vec<Ty>> {
+        self.enum_variants
+            .get(&def)?
+            .iter()
+            .find(|(variant, _)| variant == name)
+            .map(|(_, fields)| fields.clone())
     }
 
     pub(crate) fn infer_index(&mut self, object: &Expr, index: &Expr, span: ByteSpan) -> Ty {

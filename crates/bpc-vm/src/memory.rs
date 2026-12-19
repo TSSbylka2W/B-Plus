@@ -30,17 +30,6 @@ impl Memory {
         u64::try_from(aligned).unwrap_or(u64::MAX)
     }
 
-    pub fn end_address(&self) -> u64 {
-        u64::try_from(self.bytes.len()).unwrap_or(u64::MAX)
-    }
-
-    pub fn reserve(&mut self, end: u64) {
-        let end = usize::try_from(end).unwrap_or(usize::MAX);
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
-    }
-
     fn offset(&mut self, address: u64, extra: usize) -> Result<usize, VmError> {
         let base = usize::try_from(address)
             .map_err(|_| VmError::new("address does not fit in host memory"))?;

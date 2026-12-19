@@ -38,6 +38,7 @@ pub fn emit(
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
             crate::win_memory::mem_alloc(asm, layout.alloc());
         }
+        BuiltinFunction::ArenaAlloc => crate::win_memory::arena_alloc(asm),
         BuiltinFunction::MemFree => crate::win_memory::mem_free(asm),
         BuiltinFunction::MemFreeSecret => crate::win_memory::mem_free_secret(asm),
         BuiltinFunction::MemMarkSecret => crate::win_memory::mem_mark_secret(asm),

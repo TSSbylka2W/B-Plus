@@ -78,7 +78,7 @@ mod tests {
         let fix = Fix::try_new("replace", FixSafety::Safe, vec![edit]).expect("valid fix");
         Diagnostic::try_new(id, Severity::Error, Stage::Parser, "unexpected token")
             .expect("valid id")
-            .with_file("main.b+")
+            .with_file("main.bplus")
             .with_span(span)
             .with_fix(fix)
     }
@@ -94,6 +94,6 @@ mod tests {
         assert!(first.contains("\"replacement\":\"ok\""));
         let human = render_human(&input).expect("render human");
         let first_human = human.lines().next().expect("first human line");
-        assert!(first_human.starts_with("main.b+:2-4: error: E0001:"));
+        assert!(first_human.starts_with("main.bplus:2-4: error: E0001:"));
     }
 }

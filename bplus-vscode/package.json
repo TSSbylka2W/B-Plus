@@ -38,7 +38,7 @@
       {
         "id": "bplus",
         "aliases": ["B+", "bplus"],
-        "extensions": [".b+", ".bplus", ".plan", ".metal"],
+        "extensions": [".bplus", ".bplus", ".plan", ".metal"],
         "configuration": "./language-configuration.json"
       }
     ],

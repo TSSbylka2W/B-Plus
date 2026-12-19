@@ -1,7 +1,0 @@
-{
-  "schema": "bpc.meta/1",
-  "version": "0.1.0",
-  "target": "linux",
-  "file": "examples/lock.b+",
-  "max_errors": 20
-}

@@ -40,6 +40,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
             crate::memory_runtime::mem_alloc(asm, layout.alloc());
         }
+        BuiltinFunction::ArenaAlloc => crate::memory_runtime::arena_alloc(asm),
         BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
         BuiltinFunction::MemFreeSecret => crate::memory_runtime::mem_free_secret(asm),
         BuiltinFunction::MemMarkSecret => crate::memory_runtime::mem_mark_secret(asm),

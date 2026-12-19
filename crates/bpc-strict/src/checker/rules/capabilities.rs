@@ -227,7 +227,11 @@ impl Rules<'_> {
                         }
                     }
                 }
-                ItemKind::Struct(_) | ItemKind::Enum(_) | ItemKind::Import(_) => {}
+                ItemKind::Struct(_)
+                | ItemKind::Enum(_)
+                | ItemKind::Import(_)
+                | ItemKind::Trait(_)
+                | ItemKind::Impl(_) => {}
             }
         }
     }

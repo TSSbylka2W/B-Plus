@@ -6,6 +6,30 @@ use bpc_parser::ast::{Expr, ExprKind, UnaryOp};
 use bpc_resolver::{DefId, DefKind};
 use bpc_typecheck::Ty;
 
+fn non_send_reason(ty: &Ty) -> Option<&'static str> {
+    match ty {
+        Ty::Ptr(_) => Some("raw pointers are neither `Send` nor `Sync`"),
+        Ty::MutRef(_) => Some("mutable references are not `Send`"),
+        Ty::Ref(inner) => non_sync_reason(inner),
+        Ty::Array { element, .. } => non_send_reason(element),
+        Ty::Fn { params, ret } => params
+            .iter()
+            .find_map(non_send_reason)
+            .or_else(|| non_send_reason(ret)),
+        _ => None,
+    }
+}
+
+fn non_sync_reason(ty: &Ty) -> Option<&'static str> {
+    match ty {
+        Ty::Ptr(_) => Some("shared references to raw pointers are not `Sync`"),
+        Ty::MutRef(_) => Some("shared references to mutable references are not `Sync`"),
+        Ty::Ref(inner) => non_sync_reason(inner),
+        Ty::Array { element, .. } => non_sync_reason(element),
+        _ => None,
+    }
+}
+
 impl Rules<'_> {
     pub(super) fn check_thread_builtin(
         &mut self,
@@ -35,6 +59,7 @@ impl Rules<'_> {
         state: &mut State,
         span: ByteSpan,
     ) {
+        self.check_spawn_send(args, values, span);
         let Some(arg) = args.get(1) else {
             return;
         };
@@ -77,6 +102,30 @@ impl Rules<'_> {
         state
             .thread_borrows
             .insert(span.start(), (target, exclusive));
+    }
+
+    fn check_spawn_send(&mut self, args: &[Expr], values: &[Value], span: ByteSpan) {
+        if values.get(1).is_some_and(|value| value.secret) {
+            self.report(
+                "E0436",
+                "secret value is not `Send` and cannot cross a thread boundary".to_owned(),
+                span,
+                "keep secret data inside the spawning thread or pass only public values",
+            );
+            return;
+        }
+        let Some(arg) = args.get(1) else {
+            return;
+        };
+        let ty = self.expr_ty(arg);
+        if let Some(reason) = non_send_reason(&ty) {
+            self.report(
+                "E0436",
+                format!("value sent to thread_spawn is not `Send`: {reason}"),
+                span,
+                "pass owned scalar values, copy `Sync` data, or transfer encoded bytes",
+            );
+        }
     }
 
     pub(super) fn check_thread_access(

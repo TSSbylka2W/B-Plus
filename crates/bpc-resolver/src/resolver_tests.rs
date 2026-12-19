@@ -3,7 +3,7 @@ use bpc_parser::ast::Program;
 use bpc_parser::{load_program, parse_program};
 
 fn parse(source: &str) -> Program {
-    match parse_program(source, "test.b+") {
+    match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     }
@@ -11,7 +11,7 @@ fn parse(source: &str) -> Program {
 
 fn resolve(source: &str) -> Resolution {
     let program = parse(source);
-    match resolve_program(&program, "test.b+") {
+    match resolve_program(&program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     }
@@ -19,7 +19,7 @@ fn resolve(source: &str) -> Resolution {
 
 fn resolve_error_codes(source: &str) -> Vec<String> {
     let program = parse(source);
-    match resolve_program(&program, "test.b+") {
+    match resolve_program(&program, "test.bplus") {
         Ok(_) => panic!("expected resolution to fail"),
         Err(error) => error
             .diagnostics()
@@ -57,7 +57,7 @@ fn resolves_functions_params_and_builtin_calls() {
 #[test]
 fn reports_unknown_name_with_span_and_help() {
     let program = parse("fn main() { print_i64(missing) }");
-    let error = resolve_program(&program, "test.b+").expect_err("must fail");
+    let error = resolve_program(&program, "test.bplus").expect_err("must fail");
     let diagnostic = error.diagnostics().first().expect("diagnostic");
     assert_eq!(diagnostic.id(), "E0101");
     assert!(diagnostic.message().contains("missing"));
@@ -217,7 +217,7 @@ fn resolves_every_example_file() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {

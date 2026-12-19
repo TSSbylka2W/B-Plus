@@ -4,19 +4,19 @@ use bpc_resolver::resolve_program;
 use bpc_typecheck::check_program;
 
 fn codes(source: &str) -> Vec<String> {
-    let program = match parse_program(source, "test.b+") {
+    let program = match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     };
-    let resolution = match resolve_program(&program, "test.b+") {
+    let resolution = match resolve_program(&program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     };
-    let checked = match check_program(&program, &resolution, "test.b+") {
+    let checked = match check_program(&program, &resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("type check failed: {:?}", error.diagnostics()),
     };
-    match check_strict(&program, &resolution, &checked, "test.b+") {
+    match check_strict(&program, &resolution, &checked, "test.bplus") {
         Ok(()) => Vec::new(),
         Err(error) => error
             .diagnostics()

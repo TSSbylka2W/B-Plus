@@ -2,7 +2,7 @@ use crate::formatter::format_source;
 use std::path::{Path, PathBuf};
 
 fn format(source: &str) -> String {
-    match format_source(source, "test.b+") {
+    match format_source(source, "test.bplus") {
         Ok(text) => text,
         Err(diagnostics) => panic!("format failed: {diagnostics:?}"),
     }
@@ -25,7 +25,7 @@ fn formats_spacing_braces_and_comments() {
     );
     assert_eq!(formatted, expected);
     assert_eq!(format(&formatted), formatted);
-    assert!(bpc_parser::parse_program(&formatted, "test.b+").is_ok());
+    assert!(bpc_parser::parse_program(&formatted, "test.bplus").is_ok());
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn formats_empty_blocks_and_else_chains() {
         "}\n",
     );
     assert_eq!(formatted, expected);
-    assert!(bpc_parser::parse_program(&formatted, "test.b+").is_ok());
+    assert!(bpc_parser::parse_program(&formatted, "test.bplus").is_ok());
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn formats_slice_array_types_and_casts() {
     );
     assert_eq!(formatted, expected);
     assert_eq!(format(&formatted), formatted);
-    assert!(bpc_parser::parse_program(&formatted, "test.b+").is_ok());
+    assert!(bpc_parser::parse_program(&formatted, "test.bplus").is_ok());
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn formats_every_example_file_and_stays_idempotent() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {

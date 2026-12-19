@@ -1,0 +1,3 @@
+#![forbid(unsafe)]
+fn poke(p: *i64) { print_i64(0) }
+fn main() { print_i64(1) }

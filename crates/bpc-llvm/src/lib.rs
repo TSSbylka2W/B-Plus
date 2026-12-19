@@ -1,0 +1,44 @@
+#![forbid(unsafe_code)]
+
+mod analysis;
+mod analysis_ptr;
+mod context;
+pub mod driver;
+mod emit_bounds;
+mod emit_call;
+mod emit_cast;
+mod emit_fn;
+mod emit_helpers;
+mod emit_instr;
+mod emit_mem;
+mod emit_module;
+mod emit_ops;
+mod emit_targets;
+mod emit_term;
+mod error;
+mod runtime;
+mod runtime_defs;
+mod runtime_mem;
+mod support;
+
+pub use driver::{clang_available, compile_ir};
+pub use error::LlvmError;
+
+pub fn emit(program: &bpc_mir::MirProgram) -> Result<String, LlvmError> {
+    emit_module::emit(program, default_triple())
+}
+
+pub fn default_triple() -> &'static str {
+    if cfg!(windows) {
+        "x86_64-pc-windows-gnu"
+    } else {
+        "x86_64-unknown-linux-gnu"
+    }
+}
+
+pub fn emit_with_triple(program: &bpc_mir::MirProgram, triple: &str) -> Result<String, LlvmError> {
+    emit_module::emit(program, triple)
+}
+
+#[cfg(test)]
+mod emitter_tests;

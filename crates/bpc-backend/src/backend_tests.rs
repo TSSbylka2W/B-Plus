@@ -31,7 +31,7 @@ fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
 }
 
 fn compile(source: &str) -> Vec<u8> {
-    let program = lower(source, "test.b+");
+    let program = lower(source, "test.bplus");
     match compile_elf(&program) {
         Ok(image) => image,
         Err(error) => panic!("backend failed: {error}"),
@@ -39,7 +39,7 @@ fn compile(source: &str) -> Vec<u8> {
 }
 
 fn compile_windows(source: &str) -> Vec<u8> {
-    let program = lower(source, "test.b+");
+    let program = lower(source, "test.bplus");
     match compile_pe(&program) {
         Ok(image) => image,
         Err(error) => panic!("backend failed: {error}"),
@@ -213,7 +213,7 @@ fn compile_raw_pointers_for_both_targets() {
 fn dll_image_has_sorted_exports() {
     let source = "export fn add(a: i64, b: i64) -> i64 { return a + b }\n\
                   export fn zeta() -> i64 { return 9 }\nfn main() {}";
-    let program = lower(source, "test.b+");
+    let program = lower(source, "test.bplus");
     let names = vec!["zeta".to_owned(), "add".to_owned()];
     let image = match compile_dll(&program, &names, "test.dll") {
         Ok(image) => image,

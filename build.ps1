@@ -49,7 +49,7 @@ function Invoke-StrictCheck {
     foreach ($relative in $strictDirs) {
         $directory = Join-Path $root $relative
         if (-not (Test-Path -LiteralPath $directory)) { continue }
-        Get-ChildItem -LiteralPath $directory -Recurse -File -Filter *.b+ | ForEach-Object {
+        Get-ChildItem -LiteralPath $directory -Recurse -File -Filter *.bplus | ForEach-Object {
             $checked++
             $output = & $bpc strict $_.FullName --format=human 2>&1
             if ($LASTEXITCODE -ne 0) {
@@ -63,7 +63,7 @@ function Invoke-StrictCheck {
     if ($failed -gt 0) { throw "strict check failed" }
 
     $examples = Join-Path $root "examples"
-    Get-ChildItem -LiteralPath $examples -Recurse -File -Filter *.b+ | ForEach-Object {
+    Get-ChildItem -LiteralPath $examples -Recurse -File -Filter *.bplus | ForEach-Object {
         & $bpc check $_.FullName | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Write-Host "[FAIL] check $($_.FullName)"
@@ -118,7 +118,7 @@ switch ($Task) {
         if ($LASTEXITCODE -ne 0) { throw "package failed" }
     }
     "run" {
-        if ($TaskArgs.Count -lt 1) { throw "Usage: build.ps1 run <file.b+>" }
+        if ($TaskArgs.Count -lt 1) { throw "Usage: build.ps1 run <file.bplus>" }
         & $bpc run (Join-Path $root $TaskArgs[0])
     }
     default {

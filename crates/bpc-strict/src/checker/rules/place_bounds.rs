@@ -29,6 +29,19 @@ impl Rules<'_> {
         }
     }
 
+    fn report_bounds(&mut self, span: bpc_diagnostics::ByteSpan, message: String, help: &str) {
+        if self.total {
+            self.report(
+                "E0448",
+                format!("{message} in a total function"),
+                span,
+                "use a static range or guard the index so 0 <= index < length is provable",
+            );
+        } else {
+            self.report("E0411", message, span, help);
+        }
+    }
+
     fn check_bounds(
         &mut self,
         span: bpc_diagnostics::ByteSpan,
@@ -40,19 +53,17 @@ impl Rules<'_> {
             return true;
         }
         let Some(length) = self.length_bound(object, state) else {
-            self.report(
-                "E0411",
-                "cannot prove this index is within bounds".to_owned(),
+            self.report_bounds(
                 span,
+                "cannot prove this index is within bounds".to_owned(),
                 "index a fixed array or slice with a proven range",
             );
             return false;
         };
         let Some(index) = index else {
-            self.report(
-                "E0411",
-                "cannot prove this index is within bounds".to_owned(),
+            self.report_bounds(
                 span,
+                "cannot prove this index is within bounds".to_owned(),
                 "use an index with a statically known interval",
             );
             return false;
@@ -68,14 +79,14 @@ impl Rules<'_> {
             _ => false,
         };
         if !lower_ok || !upper_ok {
-            self.report(
-                "E0411",
-                "index may be outside the array bounds".to_owned(),
+            self.report_bounds(
                 span,
+                "index may be outside the array bounds".to_owned(),
                 "guard the index so 0 <= index < length is provable",
             );
             return false;
         }
+        self.proven_indices.insert(span);
         true
     }
 
@@ -173,15 +184,21 @@ impl Rules<'_> {
             self.check_element_init(object, index_value.interval.as_ref(), state, expr.span);
         }
         let ty = self.expr_ty(expr);
+        let shape = match ty {
+            Ty::Array { .. } | Ty::Named(_) => Some(super::domain::InitState::All),
+            _ => None,
+        };
         if matches!(ty, Ty::Int(_)) {
             return Value {
                 interval: Some(Interval::from_type(&ty)),
+                shape,
                 secret,
                 ..Value::plain()
             };
         }
         let _ = overflow;
         Value {
+            shape,
             secret,
             ..Value::plain()
         }

@@ -80,19 +80,19 @@ fn lowers_pipeline_properties_and_symbols() {
 #[test]
 fn reports_unparseable_integer_literals() {
     let source = "fn main() { let x = 340282366920938463463374607431768211456 }";
-    let program = match parse_program(source, "bad.b+") {
+    let program = match parse_program(source, "bad.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     };
-    let resolution = match resolve_program(&program, "bad.b+") {
+    let resolution = match resolve_program(&program, "bad.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     };
-    let checked = match check_program(&program, &resolution, "bad.b+") {
+    let checked = match check_program(&program, &resolution, "bad.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
     };
-    let Err(error) = crate::lower_program(&program, &resolution, &checked, "bad.b+") else {
+    let Err(error) = crate::lower_program(&program, &resolution, &checked, "bad.bplus") else {
         panic!("expected lowering to fail");
     };
     let codes: Vec<&str> = error
@@ -120,7 +120,7 @@ fn lowers_every_example_file() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {

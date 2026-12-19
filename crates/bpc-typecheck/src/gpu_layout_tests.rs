@@ -4,14 +4,14 @@ use bpc_parser::parse_program;
 use bpc_resolver::{Resolution, resolve_program};
 
 fn parse(source: &str) -> Program {
-    match parse_program(source, "test.b+") {
+    match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     }
 }
 
 fn resolve(program: &Program) -> Resolution {
-    match resolve_program(program, "test.b+") {
+    match resolve_program(program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     }
@@ -20,7 +20,7 @@ fn resolve(program: &Program) -> Resolution {
 fn check_ok(source: &str) {
     let program = parse(source);
     let resolution = resolve(&program);
-    if let Err(error) = check_program(&program, &resolution, "test.b+") {
+    if let Err(error) = check_program(&program, &resolution, "test.bplus") {
         panic!("check failed: {:?}", error.diagnostics());
     }
 }
@@ -28,7 +28,7 @@ fn check_ok(source: &str) {
 fn check_error_codes(source: &str) -> Vec<String> {
     let program = parse(source);
     let resolution = resolve(&program);
-    match check_program(&program, &resolution, "test.b+") {
+    match check_program(&program, &resolution, "test.bplus") {
         Ok(_) => panic!("expected type checking to fail"),
         Err(error) => error
             .diagnostics()

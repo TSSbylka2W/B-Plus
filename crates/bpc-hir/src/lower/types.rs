@@ -2,16 +2,33 @@ use bpc_parser::ast::TypeExpr;
 use bpc_resolver::Resolution;
 use bpc_typecheck::{IntKind, Ty};
 
+pub fn range_bounds(ty: &TypeExpr) -> Option<(i64, i64)> {
+    let TypeExpr::Range { lo, hi, .. } = ty else {
+        return None;
+    };
+    let lo = i64::try_from(lo.as_const()?).ok()?;
+    let hi = i64::try_from(hi.as_const()?.checked_sub(1)?).ok()?;
+    (lo <= hi).then_some((lo, hi))
+}
+
 pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
     match ty {
         TypeExpr::Named(name) => resolve_named(name, resolution),
+        TypeExpr::Range { base, .. } => resolve_named(base, resolution),
         TypeExpr::Array { length, element } => Ty::Array {
-            length: *length,
+            length: length.as_deref().and_then(|text| text.parse::<u64>().ok()),
             element: Box::new(resolve_type(element, resolution)),
         },
         TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type(inner, resolution))),
         TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(resolve_type(inner, resolution))),
         TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type(inner, resolution))),
+        TypeExpr::Function { params, ret } => Ty::Fn {
+            params: params
+                .iter()
+                .map(|param| resolve_type(param, resolution))
+                .collect(),
+            ret: Box::new(resolve_type(ret, resolution)),
+        },
     }
 }
 

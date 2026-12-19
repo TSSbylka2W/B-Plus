@@ -29,11 +29,35 @@ impl Target {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Backend {
+    Native,
+    Llvm,
+}
+
+impl Backend {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "native" => Ok(Self::Native),
+            "llvm" => Ok(Self::Llvm),
+            other => Err(format!(
+                "unknown backend `{other}` (expected `native` or `llvm`)"
+            )),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Command {
     Run {
         path: String,
         target: Option<Target>,
+        output: Option<String>,
+        backend: Option<Backend>,
+        release: bool,
+    },
+    EmitLlvm {
+        path: String,
         output: Option<String>,
     },
     Check(String),
@@ -92,9 +116,10 @@ where
         "loops" => path_command(&mut iter, Command::Loops),
         "fmt" => write_command(&mut iter, |path, write| Command::Fmt { path, write }),
         "fix" => write_command(&mut iter, |path, write| Command::Fix { path, write }),
-        "explain" => explain_command(&mut iter),
-        "dll" => dll_command(&mut iter),
-        "hlsl" => hlsl_command(&mut iter),
+        "explain" => crate::args_extra::explain_command(&mut iter),
+        "dll" => crate::args_extra::dll_command(&mut iter),
+        "hlsl" => crate::args_extra::hlsl_command(&mut iter),
+        "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -110,8 +135,21 @@ where
     let mut path: Option<String> = None;
     let mut target: Option<Target> = None;
     let mut output: Option<String> = None;
+    let mut backend: Option<Backend> = None;
+    let mut release = false;
     while let Some(arg) = iter.next() {
+        if let Some(value) = arg.strip_prefix("--backend=") {
+            backend = Some(Backend::parse(value)?);
+            continue;
+        }
         match arg.as_str() {
+            "--backend" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--backend`".to_owned())?;
+                backend = Some(Backend::parse(&value)?);
+            }
+            "--release" => release = true,
             "--target" => {
                 let value = iter
                     .next()
@@ -138,6 +176,8 @@ where
         path,
         target,
         output,
+        backend,
+        release,
     })
 }
 
@@ -161,119 +201,6 @@ where
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
     Ok(build(path, write))
-}
-
-fn explain_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut code: Option<String> = None;
-    let mut json = false;
-    while let Some(arg) = iter.next() {
-        if let Some(value) = arg.strip_prefix("--format=") {
-            json = explain_json(value)?;
-        } else if arg == "--format" {
-            let value = iter
-                .next()
-                .ok_or_else(|| "missing value for `--format`".to_owned())?;
-            json = explain_json(&value)?;
-        } else if arg.starts_with('-') {
-            return Err(format!("unknown option `{arg}`"));
-        } else if code.is_some() {
-            return Err(format!("unexpected argument `{arg}`"));
-        } else {
-            code = Some(arg);
-        }
-    }
-    let code = code.ok_or_else(|| "missing error code (expected E0000)".to_owned())?;
-    Ok(Command::Explain { code, json })
-}
-
-fn explain_json(value: &str) -> Result<bool, String> {
-    crate::explain::parse_format(value).map(|format| format == crate::explain::Format::Json)
-}
-
-fn dll_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut path: Option<String> = None;
-    let mut output: Option<String> = None;
-    let mut exports: Vec<String> = Vec::new();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "-o" | "--output" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
-                output = Some(value);
-            }
-            "-exports" | "--exports" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `-exports`".to_owned())?;
-                push_exports(&mut exports, &value);
-            }
-            other => {
-                if let Some(value) = other
-                    .strip_prefix("--exports=")
-                    .or_else(|| other.strip_prefix("-exports="))
-                {
-                    push_exports(&mut exports, value);
-                } else if other.starts_with('-') {
-                    return Err(format!("unknown option `{other}`"));
-                } else if path.is_some() {
-                    return Err(format!("unexpected argument `{other}`"));
-                } else {
-                    path = Some(other.to_owned());
-                }
-            }
-        }
-    }
-    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    exports.sort();
-    exports.dedup();
-    Ok(Command::Dll {
-        path,
-        output,
-        exports,
-    })
-}
-
-fn hlsl_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut path: Option<String> = None;
-    let mut output: Option<String> = None;
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "-o" | "--output" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
-                output = Some(value);
-            }
-            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
-            other => {
-                if path.is_some() {
-                    return Err(format!("unexpected argument `{other}`"));
-                }
-                path = Some(other.to_owned());
-            }
-        }
-    }
-    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    Ok(Command::Hlsl { path, output })
-}
-
-fn push_exports(exports: &mut Vec<String>, value: &str) {
-    for name in value.split(',') {
-        let trimmed = name.trim();
-        if !trimmed.is_empty() {
-            exports.push(trimmed.to_owned());
-        }
-    }
 }
 
 fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>

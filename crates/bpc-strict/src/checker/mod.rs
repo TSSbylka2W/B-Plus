@@ -10,6 +10,24 @@ use bpc_parser::ast::{
 };
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
+use std::collections::HashSet;
+
+#[derive(Clone, Debug, Default)]
+pub struct StrictAnalysis {
+    proven_indices: HashSet<ByteSpan>,
+}
+
+impl StrictAnalysis {
+    #[must_use]
+    pub fn is_proven_index(&self, span: ByteSpan) -> bool {
+        self.proven_indices.contains(&span)
+    }
+
+    #[must_use]
+    pub fn proven_indices(&self) -> &HashSet<ByteSpan> {
+        &self.proven_indices
+    }
+}
 
 pub fn check_strict(
     program: &Program,
@@ -17,12 +35,23 @@ pub fn check_strict(
     checked: &CheckedProgram,
     file: &str,
 ) -> Result<(), StrictError> {
+    check_strict_with_analysis(program, resolution, checked, file).map(|_| ())
+}
+
+pub fn check_strict_with_analysis(
+    program: &Program,
+    resolution: &Resolution,
+    checked: &CheckedProgram,
+    file: &str,
+) -> Result<StrictAnalysis, StrictError> {
     let mut analyzer = Checker::new(program, resolution, checked, file);
     analyzer.run();
     let mut diagnostics = analyzer.errors;
-    diagnostics.extend(rules::rule_diagnostics(program, resolution, checked, file));
+    let (rule_diagnostics, proven_indices) =
+        rules::rule_diagnostics(program, resolution, checked, file);
+    diagnostics.extend(rule_diagnostics);
     if diagnostics.is_empty() {
-        Ok(())
+        Ok(StrictAnalysis { proven_indices })
     } else {
         Err(StrictError::new(diagnostics))
     }
@@ -64,7 +93,11 @@ impl<'a> Checker<'a> {
                 ItemKind::Global(statement) => {
                     self.check_stmt(statement);
                 }
-                ItemKind::Struct(_) | ItemKind::Enum(_) | ItemKind::Import(_) => {}
+                ItemKind::Struct(_)
+                | ItemKind::Enum(_)
+                | ItemKind::Import(_)
+                | ItemKind::Trait(_)
+                | ItemKind::Impl(_) => {}
             }
         }
     }

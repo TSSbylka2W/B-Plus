@@ -1,0 +1,120 @@
+use crate::ast::{ContractKind, ItemKind, Program};
+use crate::parse_program;
+
+fn parse_ok(source: &str) -> Program {
+    match parse_program(source, "test.bplus") {
+        Ok(program) => program,
+        Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
+    }
+}
+
+fn first_function(program: &Program) -> &crate::ast::FunctionItem {
+    program
+        .items()
+        .iter()
+        .find_map(|item| match &item.kind {
+            ItemKind::Function(function) => Some(function),
+            _ => None,
+        })
+        .expect("function")
+}
+
+#[test]
+fn parses_contract_clauses_after_return_type() {
+    let program = parse_ok(
+        "fn f(n: i64) -> i64 requires(n > 0) ensures(result > 0) decreases(n) { return n }",
+    );
+    let function = first_function(&program);
+    let kinds: Vec<ContractKind> = function.clauses.iter().map(|clause| clause.kind).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ContractKind::Requires,
+            ContractKind::Ensures,
+            ContractKind::Decreases
+        ]
+    );
+}
+
+#[test]
+fn parses_void_function_with_contract() {
+    let program = parse_ok("fn need(x: i64) requires(x > 0) { }");
+    let function = first_function(&program);
+    assert_eq!(function.clauses.len(), 1);
+    assert_eq!(function.clauses[0].kind, ContractKind::Requires);
+}
+
+#[test]
+fn parses_pure_keyword_as_attribute() {
+    let program = parse_ok("pure fn add(a: i64, b: i64) -> i64 { return a + b }");
+    let function = first_function(&program);
+    assert!(
+        function
+            .attributes
+            .iter()
+            .any(|attribute| attribute.name == "pure")
+    );
+}
+
+#[test]
+fn parses_forbid_unsafe_inner_attributes() {
+    let program = parse_ok("#![forbid(unsafe)] fn main() { }");
+    assert!(program.forbid_unsafe());
+    let program = parse_ok("#![forbid(unsafe_code)] fn main() { }");
+    assert!(program.forbid_unsafe());
+    let program = parse_ok("fn main() { }");
+    assert!(!program.forbid_unsafe());
+}
+
+#[test]
+fn rejects_unknown_forbidden_lint() {
+    assert!(parse_program("#![forbid(bogus)] fn main() { }", "test.bplus").is_err());
+}
+
+#[test]
+fn parses_async_fn_and_await_forms() {
+    let program = parse_ok(
+        "async fn fetch(x: i64) -> i64 { return await compute(x) } fn compute(x: i64) -> i64 { return x } async fn main() { let a: i64 = fetch(1).await print_i64(a) }",
+    );
+    let function = first_function(&program);
+    assert!(
+        function
+            .attributes
+            .iter()
+            .any(|attribute| attribute.name == "async")
+    );
+    assert!(parse_program("fn main() { let a: i64 = await 1 }", "test.bplus").is_err());
+    assert!(parse_program("fn main() { let a: i64 = x.await }", "test.bplus").is_err());
+}
+
+#[test]
+fn folds_comptime_function_calls() {
+    use crate::ast::{ExprKind, Literal, StmtKind};
+    let program = parse_ok(
+        "comptime fn double(x: i64) -> i64 { return x * 2 } fn main() { print_i64(double(21)) }",
+    );
+    assert!(
+        first_function(&program)
+            .attributes
+            .iter()
+            .any(|attribute| attribute.name == "comptime")
+    );
+    let main = program
+        .items()
+        .iter()
+        .find_map(|item| match &item.kind {
+            ItemKind::Function(function) if function.name == "main" => Some(function),
+            _ => None,
+        })
+        .expect("main");
+    let StmtKind::Expr(call) = &main.body.statements[0].kind else {
+        panic!("expected call statement");
+    };
+    let ExprKind::Call { args, .. } = &call.kind else {
+        panic!("expected call expression");
+    };
+    let ExprKind::Literal(Literal::Int(text)) = &args[0].kind else {
+        panic!("expected folded literal");
+    };
+    assert_eq!(text, "42");
+}

@@ -1,0 +1,192 @@
+use crate::check_strict;
+use bpc_parser::load_program;
+use bpc_resolver::resolve_program;
+use bpc_typecheck::check_program;
+
+fn codes(source: &str) -> Vec<String> {
+    let program = match load_program(source, "test.bplus") {
+        Ok(program) => program,
+        Err(diagnostics) => panic!("parse failed: {diagnostics:?}"),
+    };
+    let resolution = match resolve_program(&program, "test.bplus") {
+        Ok(resolution) => resolution,
+        Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
+    };
+    let checked = match check_program(&program, &resolution, "test.bplus") {
+        Ok(checked) => checked,
+        Err(error) => panic!("type check failed: {:?}", error.diagnostics()),
+    };
+    match check_strict(&program, &resolution, &checked, "test.bplus") {
+        Ok(()) => Vec::new(),
+        Err(error) => error
+            .diagnostics()
+            .iter()
+            .map(|diagnostic| diagnostic.id().to_owned())
+            .collect(),
+    }
+}
+
+fn accepts(source: &str) {
+    let found = codes(source);
+    assert!(
+        found.is_empty(),
+        "expected clean check for `{source}`, got {found:?}"
+    );
+}
+
+fn rejects(source: &str, expected: &str) {
+    let found = codes(source);
+    assert!(
+        found.iter().any(|code| code == expected),
+        "expected {expected} for `{source}`, got {found:?}"
+    );
+}
+
+#[test]
+fn exhaustiveness_reports_e0510_for_bool_enum_and_ranges() {
+    rejects(
+        "enum Color { Red, Green, Blue } fn f(c: Color) -> i64 { match c { Color.Red => { return 1 } Color.Green => { return 2 } } }",
+        "E0510",
+    );
+    rejects(
+        "fn f(b: bool) -> i64 { match b { true => { return 1 } } }",
+        "E0510",
+    );
+    rejects(
+        "fn f(x: i64[0..3]) -> i64 { match x { 0 => { return 0 } 1 => { return 1 } } }",
+        "E0510",
+    );
+    rejects(
+        "fn f(b: bool) -> i64 { match b { true => { return 1 } true => { return 2 } } }",
+        "E0510",
+    );
+    accepts(
+        "enum Color { Red, Green } fn f(c: Color) -> i64 { match c { Color.Red => { return 1 } Color.Green => { return 2 } } }",
+    );
+    accepts("fn f(b: bool) -> i64 { match b { true => { return 1 } false => { return 2 } } }");
+    accepts("fn f(x: i64) -> i64 { match x { 0 => { return 0 } _ => { return 1 } } }");
+}
+
+#[test]
+fn total_loops_infer_decreases_and_check_progress() {
+    accepts(
+        "#[total] fn count(n: i64) -> i64 { var i: i64 = n; while i > 0 { i -= 1 } return i } fn main() { }",
+    );
+    accepts(
+        "#[total] fn up(n: i64) -> i64 { var i: i64 = 0; while i < n { i += 1 } return i } fn main() { }",
+    );
+    accepts(
+        "#[total] fn count(n: i64) -> i64 decreases(i) { var i: i64 = n; while i > 0 { i -= 1 } return i } fn main() { }",
+    );
+    rejects(
+        "#[total] fn count(n: i64) -> i64 decreases(i) { var i: i64 = n; while i > 0 { i += 1 } return i } fn main() { }",
+        "E0511",
+    );
+    rejects(
+        "#[total] fn bad(n: i64) -> i64 { var i: i64 = 0; while i < n { i -= 1 } return i } fn main() { }",
+        "E0511",
+    );
+}
+
+#[test]
+fn total_recursion_with_decreases_is_accepted() {
+    accepts(
+        "#[total] fn countdown(n: i64[0..100]) -> i64[0..100] decreases(n) { if n > 0 { return countdown(n - 1) } return 0 } fn main() { }",
+    );
+    rejects(
+        "#[total] fn bad(n: i64[0..100]) -> i64[0..100] decreases(n) { if n > 0 { return bad(n) } return 0 } fn main() { }",
+        "E0511",
+    );
+    rejects(
+        "fn rec(n: i64) -> i64 { if n <= 0 { return 0 } return rec(n - 1) } fn main() { }",
+        "E0425",
+    );
+}
+
+#[test]
+fn contracts_report_e0512_at_call_sites_and_returns() {
+    rejects(
+        "fn need(x: i64) requires(x > 0) { } fn main() { need(0) }",
+        "E0512",
+    );
+    rejects(
+        "fn need(x: i64) requires(x > 0) { } fn main() { var x: i64 = 0; need(x) }",
+        "E0512",
+    );
+    accepts(
+        "fn need(x: i64) requires(x > 0) { } fn main() { var x: i64 = 0; if x > 0 { need(x) } }",
+    );
+    accepts("fn need(x: i64[1..10]) requires(x > 0) { } fn main() { need(5) }");
+    rejects(
+        "fn f(x: i64) -> i64 ensures(result >= 0) { return x } fn main() { }",
+        "E0512",
+    );
+    accepts(
+        "fn f(x: i64) -> i64 ensures(result >= 0) { if x >= 0 { return x } return 0 } fn main() { }",
+    );
+    accepts("fn f(x: i64) -> i64 ensures(result <= 10) { return 3 } fn main() { }");
+}
+
+#[test]
+fn pure_and_effect_attributes_report_e0513() {
+    rejects("pure fn f() { print_i64(1) } fn main() { }", "E0513");
+    rejects(
+        "fn helper() { print_i64(1) } pure fn f() { helper() } fn main() { }",
+        "E0513",
+    );
+    rejects("#[no_io] fn f() { print_i64(1) } fn main() { }", "E0513");
+    rejects(
+        "#[no_alloc] fn f() { let p: i64 = mem_alloc(8); if p == 0 { return } mem_free(p) } fn main() { }",
+        "E0513",
+    );
+    accepts(
+        "pure fn add(a: i64, b: i64) -> i64 { return a + b } fn main() { print_i64(add(1, 2)) }",
+    );
+}
+
+#[test]
+fn must_use_ignored_values_report_e0514() {
+    rejects(
+        "#[must_use] fn f() -> i64 { return 1 } fn main() { f() }",
+        "E0514",
+    );
+    accepts("#[must_use] fn f() -> i64 { return 1 } fn main() { let x: i64 = f(); print_i64(x) }");
+    rejects(
+        "fn g() -> Option<i64> { return Option::<i64>.Some(1) } fn main() { g() }",
+        "E0514",
+    );
+    accepts(
+        "fn g() -> Option<i64> { return Option::<i64>.Some(1) } fn main() { let x: Option<i64> = g(); print_i64(0) }",
+    );
+}
+
+#[test]
+fn forbid_unsafe_reports_e0515() {
+    rejects(
+        "#![forbid(unsafe)] fn f(p: *i64) { } fn main() { }",
+        "E0515",
+    );
+    rejects(
+        "#![forbid(unsafe_code)] fn f(p: *i64) { } fn main() { }",
+        "E0515",
+    );
+    rejects(
+        "#![forbid(unsafe)] fn main() { let unsafe: i64 = 1; print_i64(unsafe) }",
+        "E0515",
+    );
+    accepts(
+        "#![forbid(unsafe)] fn f(x: i64) -> i64 { return x + 1 } fn main() { print_i64(f(1)) }",
+    );
+    accepts("fn f(p: *i64) { } fn main() { }");
+}
+
+#[test]
+fn pipeline_passes_default_to_no_alloc_e0513() {
+    rejects(
+        "pipeline P { resource out { type = output format = \"rgba8\" } pass apply { let p: i64 = mem_alloc(8) } } fn main() { }",
+        "E0513",
+    );
+    accepts(
+        "pipeline P { resource out { type = output format = \"rgba8\" } pass apply { dispatch(8, 8, 1) } } fn main() { }",
+    );
+}

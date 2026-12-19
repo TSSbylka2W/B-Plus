@@ -85,7 +85,7 @@ pub fn allocate(function: &MirFunction, allow_scratch: bool) -> Allocation {
         let crossing = scan
             .calls
             .iter()
-            .any(|call| interval.start < *call && *call < interval.end);
+            .any(|call| interval.start <= *call && *call < interval.end);
         let mut chosen = take_free(&mut free, crossing, allow_scratch);
         if chosen.is_none() {
             let candidate = active

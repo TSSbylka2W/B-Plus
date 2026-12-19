@@ -23,6 +23,52 @@ impl Lowerer<'_> {
             }
             Pattern::Literal(literal) => HirPattern::Literal(self.lower_literal(literal, span)),
             Pattern::Path(segments) => self.lower_pattern_path(segments, span),
+            Pattern::Variant { path, fields } => self.lower_pattern_variant(path, fields, span),
+        }
+    }
+
+    fn lower_pattern_variant(
+        &mut self,
+        path: &[String],
+        fields: &[Pattern],
+        span: ByteSpan,
+    ) -> HirPattern {
+        let Some(first) = path.first() else {
+            return HirPattern::Wildcard;
+        };
+        let enum_id = self
+            .resolution
+            .lookup_from_root(first)
+            .and_then(|def| self.enum_ids.get(&def).copied());
+        let (Some(enum_id), Some(second)) = (enum_id, path.get(1)) else {
+            return HirPattern::Wildcard;
+        };
+        let Some(variant) = self.enum_variant_index(enum_id, second) else {
+            self.error(
+                "E0504",
+                format!("enum variant `{second}` was not found"),
+                span,
+                "use a variant declared in the enum",
+            );
+            return HirPattern::Wildcard;
+        };
+        let payload_types = self
+            .enums
+            .get(enum_id.index())
+            .and_then(|item| item.variants.get(variant as usize))
+            .map_or_else(Vec::new, |variant| variant.fields.clone());
+        let lowered_fields = fields
+            .iter()
+            .enumerate()
+            .map(|(index, field)| {
+                let field_ty = payload_types.get(index).cloned().unwrap_or(Ty::Any);
+                self.lower_pattern(field, &field_ty, span)
+            })
+            .collect();
+        HirPattern::EnumVariantPayload {
+            enum_id,
+            variant,
+            fields: lowered_fields,
         }
     }
 

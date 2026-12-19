@@ -37,9 +37,9 @@ Verified     all examples pass HIR/THIR/BIR/MIR/x64
 ```text
 bpc.exe --version   -> bpc 0.2.2
 bpc.exe doctor      -> Compiler stability: OK
-bpc.exe run examples\hello.b+     -> Hello, B+
-bpc.exe run examples\fib.b+       -> 55
-bpc.exe run examples\fizzbuzz.b+  -> 1 2 Fizz ...
+bpc.exe run examples\hello.bplus     -> Hello, B+
+bpc.exe run examples\fib.bplus       -> 55
+bpc.exe run examples\fizzbuzz.bplus  -> 1 2 Fizz ...
 ```
 
 Linux-архив собран кросс-компиляцией (`x86_64-linux-gnu`) на этой машине;

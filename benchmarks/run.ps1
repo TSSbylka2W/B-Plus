@@ -29,7 +29,7 @@ function Invoke-Timed([string]$exe, [int]$runs) {
     return @($best, $output)
 }
 
-$bplusSources = Get-ChildItem -Path $PSScriptRoot -Filter *.b+ | Sort-Object Name
+$bplusSources = Get-ChildItem -Path $PSScriptRoot -Filter *.bplus | Sort-Object Name
 if ($Filter) {
     $bplusSources = $bplusSources | Where-Object { $_.BaseName -like "*$Filter*" }
 }

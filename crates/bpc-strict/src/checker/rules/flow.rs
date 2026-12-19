@@ -25,11 +25,12 @@ impl Rules<'_> {
     ) -> Outcome {
         let mut current = Some(state);
         let mut last_value = Value::plain();
-        for statement in statements {
+        for (position, statement) in statements.iter().enumerate() {
             let Some(active) = current.take() else {
                 break;
             };
-            let outcome = self.analyze_stmt(statement, active);
+            let tail = keep_value && position + 1 == statements.len();
+            let outcome = self.analyze_stmt_inner(statement, active, tail);
             last_value = outcome.value;
             current = outcome.state;
             if current.is_none() {
@@ -56,12 +57,18 @@ impl Rules<'_> {
     }
 
     pub(super) fn analyze_stmt(&mut self, statement: &Stmt, state: State) -> Outcome {
+        self.analyze_stmt_inner(statement, state, false)
+    }
+
+    fn analyze_stmt_inner(&mut self, statement: &Stmt, state: State, tail: bool) -> Outcome {
         match &statement.kind {
             StmtKind::Let(let_stmt) => self.analyze_let(statement, let_stmt, state),
             StmtKind::Expr(expr) => {
                 let mut state = state;
                 let value = self.eval_expr(expr, &mut state, false);
-                self.check_discarded_bool(expr);
+                if !tail {
+                    self.check_discarded_bool(expr);
+                }
                 self.consume_value(&value, &state, expr.span);
                 if value.diverged {
                     Outcome {

@@ -56,5 +56,6 @@ pub(super) fn can_start_expr(kind: TokenKind) -> bool {
                 | TokenKind::KwRef
                 | TokenKind::KwDeref
                 | TokenKind::KwTry
+                | TokenKind::KwAwait
         )
 }

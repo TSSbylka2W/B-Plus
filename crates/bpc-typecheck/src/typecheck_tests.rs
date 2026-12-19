@@ -1,35 +1,34 @@
 use crate::{CheckedProgram, check_program};
-use bpc_parser::ast::Program;
-use bpc_parser::{load_program, parse_program};
+use bpc_parser::{ast::Program, load_program, parse_program};
 use bpc_resolver::{Resolution, resolve_program};
 
 fn parse(source: &str) -> Program {
-    match parse_program(source, "test.b+") {
+    match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     }
 }
 
 fn resolve(program: &Program) -> Resolution {
-    match resolve_program(program, "test.b+") {
+    match resolve_program(program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     }
 }
 
-fn check(source: &str) -> CheckedProgram {
+pub fn check(source: &str) -> CheckedProgram {
     let program = parse(source);
     let resolution = resolve(&program);
-    match check_program(&program, &resolution, "test.b+") {
+    match check_program(&program, &resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("check failed: {:?}", error.diagnostics()),
     }
 }
 
-fn check_error_codes(source: &str) -> Vec<String> {
+pub fn check_error_codes(source: &str) -> Vec<String> {
     let program = parse(source);
     let resolution = resolve(&program);
-    match check_program(&program, &resolution, "test.b+") {
+    match check_program(&program, &resolution, "test.bplus") {
         Ok(_) => panic!("expected type checking to fail"),
         Err(error) => error
             .diagnostics()
@@ -131,6 +130,14 @@ fn reports_reference_errors() {
 }
 
 #[test]
+fn reports_misplaced_try_operator() {
+    assert_eq!(
+        check_error_codes("fn main() { let x: i64 = 1?; }"),
+        vec!["E0311".to_owned()]
+    );
+}
+
+#[test]
 fn reports_return_and_control_errors() {
     assert_eq!(
         check_error_codes("fn f() -> i64 { return \"x\"; } fn main() {}"),
@@ -198,7 +205,7 @@ fn checks_every_example_file() {
             }
             continue;
         }
-        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("b+") {
+        if path.extension().and_then(std::ffi::OsStr::to_str) != Some("bplus") {
             continue;
         }
         let Ok(source) = std::fs::read_to_string(&path) else {
@@ -242,12 +249,12 @@ fn checks_structs_across_imported_files() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     std::fs::write(
-        dir.join("model.b+"),
+        dir.join("model.bplus"),
         "struct Row { name: i64, count: i64 }\nvar TOTAL: i64 = 0\nfn make_row(n: i64) -> Row { TOTAL = n; return Row { name: n, count: TOTAL + 1 }; }\n",
     )
     .expect("write model");
-    let root_source = "import \"model.b+\"\nfn main() { let row: Row = make_row(4); print_i64(row.name + row.count); }\n";
-    let root_path = dir.join("main.b+");
+    let root_source = "import \"model.bplus\"\nfn main() { let row: Row = make_row(4); print_i64(row.name + row.count); }\n";
+    let root_path = dir.join("main.bplus");
     let file = root_path.to_string_lossy().into_owned();
     let program = load_program(root_source, &file).expect("load multi-file program");
     let resolution = resolve_program(&program, &file).expect("resolve multi-file program");
@@ -276,26 +283,4 @@ fn reports_borrow_and_lifetime_errors() {
     check(
         "fn main() { var arr: [2]i64 = [1, 2]; let r: &mut [2]i64 = &mut arr; r[0] = 9; print_i64(arr[0]); }",
     );
-}
-
-#[test]
-fn allows_disjoint_field_and_element_borrows() {
-    check(
-        "struct Pair { left: i64 right: i64 } fn swap(a: &mut i64, b: &mut i64) { *a += 1; *b += 2; } fn main() { var pair: Pair = Pair { left: 1, right: 2 }; swap(&mut pair.left, &mut pair.right); print_i64(pair.left + pair.right); }",
-    );
-    check(
-        "fn bump(a: &mut i64, b: &mut i64) { *a += 1; *b += 2; } fn main() { var xs: [2]i64 = [1, 2]; bump(&mut xs[0], &mut xs[1]); print_i64(xs[0] + xs[1]); }",
-    );
-    let same_field = check_error_codes(
-        "struct Pair { left: i64 right: i64 } fn bump(a: &mut i64, b: &mut i64) { *a += 1; *b += 2; } fn main() { var pair: Pair = Pair { left: 1, right: 2 }; bump(&mut pair.left, &mut pair.left); }",
-    );
-    assert!(same_field.iter().any(|code| code == "E0333"));
-    let overlapping = check_error_codes(
-        "struct Pair { left: i64 right: i64 } fn bump(a: &mut Pair, b: &mut i64) { *b += 1; a.left = 2; } fn main() { var pair: Pair = Pair { left: 1, right: 2 }; bump(&mut pair, &mut pair.left); }",
-    );
-    assert!(overlapping.iter().any(|code| code == "E0333"));
-    let same_element = check_error_codes(
-        "fn bump(a: &mut i64, b: &mut i64) { *a += 1; *b += 2; } fn main() { var xs: [2]i64 = [1, 2]; bump(&mut xs[1], &mut xs[1]); }",
-    );
-    assert!(same_element.iter().any(|code| code == "E0333"));
 }

@@ -38,6 +38,7 @@ impl Rules<'_> {
         };
         let var_interval = clamp_interval(Interval { lo, hi }, &ty);
         state.initialized.insert(var);
+        state.invalidate_relations(var);
         state.intervals.insert(var, var_interval.clone());
         let entry = state.clone();
         let mut input = state;

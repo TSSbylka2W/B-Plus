@@ -5,7 +5,7 @@ PLAN — детерминированная машина состояний. П�
 
 ## Состояние
 
-```b+
+```bplus
 state Red {
     on timer -> Green
     entry { print("RED\n") }
@@ -20,7 +20,7 @@ state Red {
 
 ## Переход по событию
 
-```b+
+```bplus
 on <событие> -> <ЦелевоеСостояние>
 ```
 
@@ -28,7 +28,7 @@ on <событие> -> <ЦелевоеСостояние>
 `exit` текущего состояния, затем тело перехода, затем `entry` целевого
 состояния.
 
-```b+
+```bplus
 state Green {
     on timer -> Yellow
     on pedestrian -> Red
@@ -39,7 +39,7 @@ state Green {
 
 Условие в квадратных скобках выполняется перед переходом:
 
-```b+
+```bplus
 on open [key == 1] -> Opened
 ```
 
@@ -48,7 +48,7 @@ on open [key == 1] -> Opened
 (или `on` без guard) выигрывает. Guard компилируется в отдельную функцию,
 возвращающую `bool`.
 
-```b+
+```bplus
 state Door {
     on open [false] -> Broken
     on knock [true] -> Opened
@@ -72,7 +72,7 @@ fire knock
 
 Тело в фигурных скобках выполняется между `exit` и `entry`:
 
-```b+
+```bplus
 state Idle {
     on activate -> Active { print("switching\n") }
     entry { print("idle\n") }
@@ -91,7 +91,7 @@ fire activate
 `-> Self` остаётся в текущем состоянии. `exit` и `entry` не вызываются,
 но тело перехода выполняется:
 
-```b+
+```bplus
 state Active {
     on bump -> Self { print("bump\n") }
     entry { print("active\n") }
@@ -102,7 +102,7 @@ fire bump
 
 ## Безусловный переход
 
-```b+
+```bplus
 always -> <ЦелевоеСостояние>
 ```
 
@@ -111,7 +111,7 @@ always -> <ЦелевоеСостояние>
 переход выполняется и проверка повторяется уже для нового состояния; иначе
 машина остаётся в состоянии и ждёт события.
 
-```b+
+```bplus
 state Boot {
     var attempts = 0
     always [attempts < 2] -> Retry {
@@ -133,7 +133,7 @@ state Retry {
 
 ## Вход и выход
 
-```b+
+```bplus
 state Door {
     entry { print("entered\n") }
     exit  { print("left\n") }
@@ -148,7 +148,7 @@ state Door {
 
 ## Порядок событий
 
-```b+
+```bplus
 fire open
 fire knock
 ```
@@ -161,7 +161,7 @@ fire knock
 
 Вместо статического списка `fire` можно читать события построчно из stdin:
 
-```b+
+```bplus
 state Idle {
     on open -> Opened
     entry { print("idle\n") }
@@ -181,7 +181,7 @@ fire stdin
 Событие срабатывает только если текущее состояние имеет переход по нему.
 
 ```console
-$ printf 'open\nclose\n' | bpc run stdin_events.b+
+$ printf 'open\nclose\n' | bpc run stdin_events.bplus
 idle
 opened
 idle
@@ -189,7 +189,7 @@ idle
 
 ## Точки входа
 
-```b+
+```bplus
 entry main {
     print("Starting...\n")
 }
@@ -199,7 +199,7 @@ entry main {
 `entry main` вызывается до запуска машины: сначала выполняется его тело, затем
 `entry` начального состояния.
 
-```b+
+```bplus
 export entry Plugin_Init {
     print("init\n")
 }
@@ -209,13 +209,13 @@ export entry Plugin_Init {
 
 ## Печать
 
-```b+
+```bplus
 print("строка")
 ```
 
 Поддерживаются escape-последовательности `\n`, `\r`, `\t`, `\\`, `\"`.
 
-```b+
+```bplus
 state Hello {
     entry { print("Hello, world!\n") }
 }
@@ -223,7 +223,7 @@ state Hello {
 
 ## Полный пример
 
-```b+
+```bplus
 state Locked {
     on open [false] -> Broken
     on knock [true] -> Opened

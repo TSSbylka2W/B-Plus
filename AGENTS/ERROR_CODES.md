@@ -1,633 +1,2197 @@
 # Каталог кодов ошибок B+
 
-Код ошибки — это стабильный контракт. Он не меняет смысл между версиями и не
-переиспользуется. Каждый код имеет описание, стадию, пример и правило
-исправления.
+Актуальный справочник диагностик Rust-компилятора B+ (`bpc 1.0.0-dev`)
+для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
+в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
-## Диапазоны
+В компиляторе **98** активных кодов. Полноту каталога
+проверяет unit-тест `explain_tests.rs`: `ACTIVE_CODES` должен точно
+совпадать с множеством кодов в `explain_*.rs`, которое реально выдаёт
+компилятор. Если вы
+добавляете или удаляете диагностику, обновите `explain_*.rs`, этот файл
+и таблицы в `docs/language/diagnostics.md` /
+`docs/language/en/diagnostics.md`.
 
-| Диапазон | Стадия | Владелец |
-|----------|--------|----------|
-| `E0xxx` | `lex`, `parse` | frontend |
-| `E1xxx` | `sema` | frontend |
-| `E2xxx` | `type` | Rust strictness |
-| `E3xxx` | `borrow` | Rust strictness |
-| `E4xxx` | `lower` | middle |
-| `E5xxx` | `codegen` | backend |
-| `E6xxx` | `link` | linkers |
-| `E7xxx` | `io` | driver |
-| `E9xxx` | `internal` | компилятор |
+## Как читать запись
 
-## Лексика и парсинг
+- **Код** — стабильный идентификатор вида `E0001`; на него ссылается
+  `docs` в JSON-диагностике (`AGENTS/ERROR_CODES.md#E0001`).
+- **Слой** — строка `stage` из карточки `bpc explain` (`parse`, `sema`,
+  `type`, `layout`, `strict`, `frontend`, `hir`, `bir`, `mir`). Это
+  отдельная классификация каталога; в JSON-диагностике поле `stage`
+  использует перечисление `Diagnostic::Stage` (`lexer`, `parser`,
+  `frontend`, `hir`, `thir`, `bir`, `mir`, `backend`, `linker`,
+  `internal`).
+- **Шаблон сообщения** — канонический текст из каталога; в конкретной
+  диагностике подстановки `{...}` заменяются значениями из исходника,
+  а у одного кода может быть несколько близких формулировок.
+- **Подсказка** — рекомендуемое действие (`help` в диагностике).
+- **Где выдаётся** — основные файлы компилятора, где формируется код.
+- **Пример** — минимальная конструкция, которая демонстрирует правило.
+
+## Диапазоны кодов
+
+| Диапазон | Назначение | Кодов |
+|----------|------------|-------|
+| `E00xx` | Парсер | 1 |
+| `E01xx` | Имена, объявления и импорт | 4 |
+| `E02xx` | Семантические ссылки: состояния и поля | 2 |
+| `E03xx` | Типы, раскладка, константы и заимствования | 30 |
+| `E04xx` | Строгая проверка, трейты, диапазоны и ресурсы | 45 |
+| `E05xx` | Понижение HIR и расширенная строгая проверка | 10 |
+| `E06xx` | BIR: понижение и верификация | 4 |
+| `E07xx` | MIR: понижение и верификация | 2 |
+
+## Указатель по кодам
+
+### E00xx — Парсер
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0001](#E0001) | unexpected token | `parse` |
+
+### E01xx — Имена, объявления и импорт
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0101](#E0101) | unknown name | `sema` |
+| [E0102](#E0102) | duplicate declaration | `sema` |
+| [E0104](#E0104) | unresolved import | `sema` |
+| [E0107](#E0107) | duplicate function | `sema` |
+
+### E02xx — Семантические ссылки: состояния и поля
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0201](#E0201) | invalid semantic target | `sema` |
+| [E0202](#E0202) | unknown field | `sema` |
+
+### E03xx — Типы, раскладка, константы и заимствования
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0301](#E0301) | type mismatch | `type` |
+| [E0302](#E0302) | invalid operands | `type` |
+| [E0303](#E0303) | invalid unary operation or cast | `type` |
+| [E0304](#E0304) | not callable | `type` |
+| [E0305](#E0305) | wrong argument count | `type` |
+| [E0306](#E0306) | argument type mismatch | `type` |
+| [E0307](#E0307) | return type mismatch | `type` |
+| [E0308](#E0308) | cannot index value | `type` |
+| [E0309](#E0309) | index is not an integer | `type` |
+| [E0310](#E0310) | unknown struct field | `type` |
+| [E0311](#E0311) | misplaced try operator | `type` |
+| [E0312](#E0312) | loop control outside loop | `type` |
+| [E0313](#E0313) | condition is not bool | `type` |
+| [E0314](#E0314) | match arm type mismatch | `type` |
+| [E0315](#E0315) | invalid assignment target | `type` |
+| [E0317](#E0317) | range bound is not an integer | `type` |
+| [E0320](#E0320) | invalid layout attribute | `layout` |
+| [E0321](#E0321) | invalid alignment | `layout` |
+| [E0322](#E0322) | layout overflow or recursion | `layout` |
+| [E0324](#E0324) | implicit endian conversion | `type` |
+| [E0325](#E0325) | packed struct in GPU resource | `layout` |
+| [E0326](#E0326) | big-endian field in GPU resource | `layout` |
+| [E0327](#E0327) | invalid GPU layout | `layout` |
+| [E0328](#E0328) | constant array index out of bounds | `type` |
+| [E0329](#E0329) | constant division by zero | `type` |
+| [E0330](#E0330) | duplicate struct field initializer | `type` |
+| [E0331](#E0331) | constant expression overflow | `type` |
+| [E0332](#E0332) | constant shift amount out of range | `type` |
+| [E0333](#E0333) | conflicting borrow | `type` |
+| [E0334](#E0334) | invalid reference lifetime | `type` |
+
+### E04xx — Строгая проверка, трейты, диапазоны и ресурсы
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0401](#E0401) | non-exhaustive match | `strict` |
+| [E0402](#E0402) | unreachable match arm | `strict` |
+| [E0403](#E0403) | duplicate match arm | `strict` |
+| [E0404](#E0404) | integer literal out of range | `strict` |
+| [E0405](#E0405) | unreachable statement | `strict` |
+| [E0406](#E0406) | missing return on a path | `strict` |
+| [E0411](#E0411) | index not provably in bounds | `strict` |
+| [E0412](#E0412) | unsafe integer arithmetic | `strict` |
+| [E0413](#E0413) | linear resource misuse | `strict` |
+| [E0414](#E0414) | read before initialization | `strict` |
+| [E0415](#E0415) | thread writes shared global | `strict` |
+| [E0416](#E0416) | unchecked error result | `strict` |
+| [E0417](#E0417) | invalid reference storage or escape | `strict` |
+| [E0418](#E0418) | network wait while lock is held | `strict` |
+| [E0419](#E0419) | incomplete network send | `strict` |
+| [E0420](#E0420) | unjoined child task | `strict` |
+| [E0421](#E0421) | unbounded allocation or buffer | `strict` |
+| [E0422](#E0422) | missing network timeout | `strict` |
+| [E0423](#E0423) | kernel buffer still in flight | `strict` |
+| [E0424](#E0424) | discarded boolean result | `strict` |
+| [E0425](#E0425) | unproven termination | `strict` |
+| [E0426](#E0426) | stack frame over budget | `strict` |
+| [E0427](#E0427) | abort mechanism in total function | `strict` |
+| [E0428](#E0428) | in-flight kernel handle or buffer reused | `strict` |
+| [E0429](#E0429) | leaked linear resource | `strict` |
+| [E0430](#E0430) | missing capability | `strict` |
+| [E0431](#E0431) | capability constructor outside root | `strict` |
+| [E0432](#E0432) | plain free of secret buffer | `strict` |
+| [E0433](#E0433) | secret data printed | `strict` |
+| [E0434](#E0434) | secret data compared or branched on | `strict` |
+| [E0435](#E0435) | thread borrow conflict | `strict` |
+| [E0436](#E0436) | non-Send value sent to thread | `strict` |
+| [E0437](#E0437) | catch-all in critical enum match | `strict` |
+| [E0438](#E0438) | trait effect contract violated | `strict` |
+| [E0439](#E0439) | pure or total trait impl is unproven | `strict` |
+| [E0440](#E0440) | invalid trait or impl | `frontend` |
+| [E0441](#E0441) | arena pointer escapes | `strict` |
+| [E0442](#E0442) | invalid arena budget | `strict` |
+| [E0443](#E0443) | unsatisfied trait bound | `frontend` |
+| [E0444](#E0444) | invalid static range | `parse` |
+| [E0445](#E0445) | value outside static range | `strict` |
+| [E0446](#E0446) | total arithmetic may overflow | `strict` |
+| [E0447](#E0447) | total function calls non-total function | `strict` |
+| [E0448](#E0448) | unproven index in total function | `strict` |
+| [E0449](#E0449) | unsafe division in total function | `strict` |
+
+### E05xx — Понижение HIR и расширенная строгая проверка
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0501](#E0501) | unresolved declaration in lowering | `hir` |
+| [E0502](#E0502) | invalid integer literal in lowering | `hir` |
+| [E0503](#E0503) | unknown field in lowering | `hir` |
+| [E0504](#E0504) | unknown enum variant in lowering | `hir` |
+| [E0510](#E0510) | non-exhaustive match | `strict` |
+| [E0511](#E0511) | unproven decreases clause | `strict` |
+| [E0512](#E0512) | contract not satisfied | `strict` |
+| [E0513](#E0513) | effect promise violated | `strict` |
+| [E0514](#E0514) | ignored must-use value | `strict` |
+| [E0515](#E0515) | unsafe construct forbidden | `strict` |
+
+### E06xx — BIR: понижение и верификация
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0601](#E0601) | invalid BIR place or block | `bir` |
+| [E0602](#E0602) | out-of-range BIR register or block | `bir` |
+| [E0603](#E0603) | unsupported construct in BIR | `bir` |
+| [E0604](#E0604) | loop control outside loop in BIR | `bir` |
+
+### E07xx — MIR: понижение и верификация
+
+| Код | Название | Слой |
+|-----|----------|------|
+| [E0701](#E0701) | invalid MIR lowering | `mir` |
+| [E0702](#E0702) | out-of-range MIR id | `mir` |
+
+## Диагностики
+
+## E00xx — Парсер
+
+<a id="E0001"></a>
 
 ### E0001 — unexpected token
 
-- **Стадия:** `parse`
-- **Сообщение:** `expected {expected}, found {found}`
-- **Поля:** `expected`, `found`, `span`
-- **Исправление:** вставить/убрать токен по `help`
-- **Пример:**
+- **Слой:** `parse`
+- **Где выдаётся:** `crates/bpc-parser/src/closures.rs`, `crates/bpc-parser/src/derive/types.rs`, `crates/bpc-parser/src/mono.rs`, `crates/bpc-parser/src/parser/mod.rs`
+- **Шаблон сообщения:**
 
-```b+
+```text
+expected {expected}, found {found}
+```
+
+**Подсказка:** insert or remove the token described by expected/found
+
+**Пример:**
+
+```bplus
 fn main( {
-}
 ```
 
-```
-error[E0001]: expected ')', found '{'
-```
+## E01xx — Имена, объявления и импорт
 
-### E0002 — unterminated string
-
-- **Стадия:** `lex`
-- **Сообщение:** `unterminated string literal`
-- **Спан:** от открывающей кавычки до конца строки
-- **Исправление:** закрыть кавычку
-
-### E0003 — invalid number literal
-
-- **Стадия:** `lex`
-- **Сообщение:** `invalid number literal '{text}'`
-- **Исправление:** убрать лишние символы
-
-### E0004 — invalid escape sequence
-
-- **Стадия:** `lex`
-- **Сообщение:** `unknown escape sequence '\{ch}'`
-- **Исправление:** заменить на допустимую последовательность
-
-## Имена и sema
+<a id="E0101"></a>
 
 ### E0101 — unknown name
 
-- **Стадия:** `sema`
-- **Сообщение:** `cannot find '{name}' in this scope`
-- **Поля:** `expected` (похожее имя), `found`
-- **Исправление:** `did you mean '{candidate}'?`
-- **Фикс:** заменить имя на ближайшее по расстоянию
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-resolver/src/resolver/expr.rs`, `crates/bpc-resolver/src/resolver/mod.rs`
+- **Шаблон сообщения:**
+
+```text
+cannot find '{name}' in this scope
+```
+
+**Подсказка:** declare it before use or check the spelling
+
+**Пример:**
+
+```bplus
+fn main() { print_i64(missing) }
+```
+
+<a id="E0102"></a>
 
 ### E0102 — duplicate declaration
 
-- **Стадия:** `sema`
-- **Сообщение:** `'{name}' is already declared`
-- **Related:** место первого объявления
-- **Исправление:** переименовать или удалить
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-resolver/src/resolver/expr.rs`, `crates/bpc-resolver/src/resolver/mod.rs`
+- **Шаблон сообщения:**
 
-### E0103 — unknown builtin
+```text
+'{name}' is already declared
+```
 
-- **Стадия:** `sema`
-- **Сообщение:** `'{name}' is not a builtin function`
-- **Исправление:** список доступных встроенных функций в `help`
+**Подсказка:** rename the declaration or remove the duplicate
+
+**Пример:**
+
+```bplus
+fn main() { let x = 1; let x = 2 }
+```
+
+<a id="E0104"></a>
 
 ### E0104 — unresolved import
 
-- **Стадия:** `sema`
-- **Сообщение:** `cannot resolve import '{path}'`
-- **Исправление:** проверить путь относительно корня проекта
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-parser/src/module_loader.rs`
+- **Шаблон сообщения:**
 
-### E0105 — unused variable
-
-- **Стадия:** `sema`
-- **Сообщение:** `unused variable '{name}'`
-- **Серьёзность:** `error` (в строгом режиме)
-- **Исправление:** использовать переменную или удалить объявление
-- **Пример:**
-
-```b+
-fn main() {
-    let unused = 1
-}
+```text
+cannot resolve import '{path}'
 ```
 
-### E0106 — use before declaration
+**Подсказка:** check that the imported file exists relative to this file
 
-- **Стадия:** `sema`
-- **Сообщение:** `'{name}' is used before its declaration`
-- **Исправление:** перенести объявление выше первого использования
-- **Пример:**
+**Пример:**
 
-```b+
-fn main() {
-    print(x)
-    let x = 1
-}
+```bplus
+import "missing.bplus"
 ```
+
+<a id="E0107"></a>
 
 ### E0107 — duplicate function
 
-- **Стадия:** `sema`
-- **Сообщение:** `function '{name}' is already declared`
-- **Related:** спан первого объявления
-- **Исправление:** удалить дубликат или переименовать одну из функций
-- **Пример:**
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-resolver/src/resolver/mod.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn f() { return 0 }
-fn f() { return 1 }
+```text
+function '{name}' is already declared
 ```
 
-### E0108 — unreachable code
+**Подсказка:** rename one of the functions or remove the duplicate
 
-- **Стадия:** `sema`
-- **Сообщение:** `unreachable code after '{keyword}'`
-- **Исправление:** удалить недостижимый оператор или изменить поток управления
-- **Пример:**
+**Пример:**
 
-```b+
-fn f() -> i64 {
-    return 0
-    print(1)
-}
+```bplus
+fn f() {}
+fn f() {}
 ```
 
-## Типы
+## E02xx — Семантические ссылки: состояния и поля
 
-### E0201 — type mismatch
+<a id="E0201"></a>
 
-- **Стадия:** `type`
-- **Сообщение:** `expected {expected}, found {found}`
-- **Поля:** `expected`, `found`
-- **Исправление:** явное преобразование или замена значения
-- **Пример:**
+### E0201 — invalid semantic target
 
-```b+
-let x: i64 = "text"
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-resolver/src/resolver/expr.rs`, `crates/bpc-resolver/src/resolver/items.rs`
+- **Шаблон сообщения:**
+
+```text
+transition target '...' is not a state
 ```
+
+**Подсказка:** use a declared state name or Self
+
+**Пример:**
+
+```bplus
+state A { on tick -> Missing }
+```
+
+<a id="E0202"></a>
 
 ### E0202 — unknown field
 
-- **Стадия:** `type`
-- **Сообщение:** `no field '{name}' on type '{type}'`
-- **Исправление:** ближайшее поле в `expected`
+- **Слой:** `sema`
+- **Где выдаётся:** `crates/bpc-resolver/src/resolver/expr.rs`
+- **Шаблон сообщения:**
 
-### E0203 — missing return
-
-- **Стадия:** `type`
-- **Сообщение:** `function '{name}' must return '{type}' on all paths`
-- **Related:** путь без `return`
-- **Исправление:** добавить `return` или изменить тип
-
-### E0204 — not callable
-
-- **Стадия:** `type`
-- **Сообщение:** `'{type}' is not callable`
-- **Исправление:** убрать вызов или вызвать функцию
-
-### E0205 — condition is not bool
-
-- **Стадия:** `type`
-- **Сообщение:** `condition must be bool, found '{type}'`
-- **Исправление:** `!= 0`, `is not nil`, `not`
-
-### E0206 — missing match arm
-
-- **Стадия:** `type`
-- **Сообщение:** `non-exhaustive match: missing '{variant}'`
-- **Исправление:** добавить вариант или `_`
-
-### E0207 — implicit conversion
-
-- **Стадия:** `type`
-- **Сообщение:** `cannot convert '{from}' to '{to}' implicitly`
-- **Исправление:** явное `as`/конструктор
-
-### E0208 — literal out of range
-
-- **Стадия:** `type`
-- **Сообщение:** `literal '{value}' does not fit in '{type}'`
-- **Исправление:** выбрать более широкий тип или меньший литерал
-- **Пример:**
-
-```b+
-let x: i8 = 300
+```text
+no field '{name}' on type '{type}'
 ```
 
-### E0209 — wrong argument count
+**Подсказка:** use a field declared in the struct
 
-- **Стадия:** `type`
-- **Сообщение:** `function '{name}' expects {expected} argument(s), found {found}`
-- **Поля:** `expected`, `found`
-- **Исправление:** передать ровно столько аргументов, сколько объявлено
-- **Пример:**
+**Пример:**
 
-```b+
-fn f(a: i64) { }
+```bplus
+Point { x: 1, missing: 2 }
+```
+
+## E03xx — Типы, раскладка, константы и заимствования
+
+<a id="E0301"></a>
+
+### E0301 — type mismatch
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`, `crates/bpc-typecheck/src/checker/expr.rs`, `crates/bpc-typecheck/src/checker/expr_control.rs`, `crates/bpc-typecheck/src/checker/flow.rs`, `crates/bpc-typecheck/src/checker/stmt.rs`
+- **Шаблон сообщения:**
+
+```text
+expected {expected}, found {found}
+```
+
+**Подсказка:** change the value to match the expected type
+
+**Пример:**
+
+```bplus
+var x: i64 = "text"
+```
+
+<a id="E0302"></a>
+
+### E0302 — invalid operands
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/flow.rs`, `crates/bpc-typecheck/src/checker/ops.rs`
+- **Шаблон сообщения:**
+
+```text
+operator `{symbol}` cannot be applied to `{left}` and `{right}`
+```
+
+**Подсказка:** use matching numeric types or an explicit cast
+
+**Пример:**
+
+```bplus
+var s: string = "a"; var n = s + 1
+```
+
+<a id="E0303"></a>
+
+### E0303 — invalid unary operation or cast
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/flow.rs`, `crates/bpc-typecheck/src/checker/unary.rs`
+- **Шаблон сообщения:**
+
+```text
+cannot cast value of type `{from}` to `{to}`
+```
+
+**Подсказка:** cast between scalar types
+
+**Пример:**
+
+```bplus
+let p: Point = 1 as Point
+```
+
+<a id="E0304"></a>
+
+### E0304 — not callable
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/ops/ops_call.rs`
+- **Шаблон сообщения:**
+
+```text
+value of type `{type}` is not callable
+```
+
+**Подсказка:** call a function or a function value
+
+**Пример:**
+
+```bplus
+fn main() { var x = 1; x() }
+```
+
+<a id="E0305"></a>
+
+### E0305 — wrong argument count
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`, `crates/bpc-typecheck/src/checker/ops/ops_call.rs`, `crates/bpc-typecheck/src/checker/stmt.rs`
+- **Шаблон сообщения:**
+
+```text
+function expects {expected} argument(s), found {found}
+```
+
+**Подсказка:** pass the exact number of arguments declared by the function
+
+**Пример:**
+
+```bplus
+fn f(a: i64) {}
 f(1, 2)
 ```
 
-### E0211 — use of uninitialized variable
+<a id="E0306"></a>
 
-- **Стадия:** `sema`
-- **Сообщение:** `variable '{name}' is used before being initialized`
-- **Исправление:** присвоить значение до первого чтения
-- **Пример:**
+### E0306 — argument type mismatch
 
-```b+
-fn main() {
-    var x: i64
-    print(x)
-}
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/ops/ops_call.rs`
+- **Шаблон сообщения:**
+
+```text
+`len` expects an array or slice, found `{type}`
 ```
 
-## Владение
+**Подсказка:** pass a value matching the parameter type
 
-### E0301 — use after move
+**Пример:**
 
-- **Стадия:** `borrow`
-- **Сообщение:** `'{name}' was moved and cannot be used`
-- **Related:** место перемещения
-- **Исправление:** клонировать или передать по ссылке
-
-### E0302 — mutable borrow conflict
-
-- **Стадия:** `borrow`
-- **Сообщение:** `cannot borrow '{name}' mutably while it is borrowed`
-- **Related:** существующее заимствование
-- **Исправление:** сократить область заимствования
-
-### E0303 — move out of borrowed value
-
-- **Стадия:** `borrow`
-- **Сообщение:** `cannot move out of borrowed value`
-- **Исправление:** клонировать или взять по ссылке
-
-### E0304 — missing borrow
-
-- **Стадия:** `borrow`
-- **Сообщение:** `expected reference '{expected}', found '{found}'`
-- **Исправление:** добавить `&`
-
-### E0305 — reference outlives owner
-
-- **Стадия:** `borrow`
-- **Сообщение:** `reference to '{name}' outlives its owner`
-- **Исправление:** сократить время жизни или передать владение
-
-### E0306 — assign to immutable
-
-- **Стадия:** `borrow`
-- **Сообщение:** `cannot assign to immutable '{name}'`
-- **Исправление:** объявить `let mut` или убрать присваивание
-- **Фикс:** `safe` — вставить `mut ` перед именем в объявлении
-- **Пример:**
-
-```b+
-fn main() {
-    let x = 1
-    x = 2
-}
+```bplus
+len(1)
 ```
 
-### E0309 — division by zero
+<a id="E0307"></a>
 
-- **Стадия:** `type`
-- **Сообщение:** `division or modulo by zero`
-- **Исправление:** защитить делитель или использовать ненулевое значение
+### E0307 — return type mismatch
 
-### E0311 — self-assignment
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/flow.rs`
+- **Шаблон сообщения:**
 
-- **Стадия:** `borrow`
-- **Сообщение:** `self-assignment to '{name}' has no effect`
-- **Исправление:** убрать присваивание или изменить правую часть
-
-### E0312 — unused mut
-
-- **Стадия:** `sema`
-- **Сообщение:** `binding '{name}' is declared mutable but never reassigned`
-- **Исправление:** убрать `mut` или переприсвоить переменную
-- **Фикс:** `safe` — удалить `mut `
-- **Пример:**
-
-```b+
-fn main() {
-    let mut x = 1
-    print(x)
-}
+```text
+function must return a value of type `{type}`
 ```
 
-## Раскладка и endian
+**Подсказка:** return a value matching the declared return type
+
+**Пример:**
+
+```bplus
+fn f() -> i64 { return }
+```
+
+<a id="E0308"></a>
+
+### E0308 — cannot index value
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`
+- **Шаблон сообщения:**
+
+```text
+value of type `{type}` cannot be indexed
+```
+
+**Подсказка:** index into an array or slice value
+
+**Пример:**
+
+```bplus
+var x: i64 = 1; print_i64(x[0])
+```
+
+<a id="E0309"></a>
+
+### E0309 — index is not an integer
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`
+- **Шаблон сообщения:**
+
+```text
+array index must be an integer, found `{type}`
+```
+
+**Подсказка:** use an integer expression as the index
+
+**Пример:**
+
+```bplus
+print_i64(xs[true])
+```
+
+<a id="E0310"></a>
+
+### E0310 — unknown struct field
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`
+- **Шаблон сообщения:**
+
+```text
+type `{type}` has no field `{name}`
+```
+
+**Подсказка:** use a field declared in the struct
+
+**Пример:**
+
+```bplus
+print_i64(point.missing)
+```
+
+<a id="E0311"></a>
+
+### E0311 — misplaced try operator
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+`?` may only be used in a function returning `Result` or `Option`
+```
+
+**Подсказка:** return `Result` or `Option` from this function, or handle the error with `match`
+
+**Пример:**
+
+```bplus
+fn main() { let x: i64 = 1? }
+```
+
+<a id="E0312"></a>
+
+### E0312 — loop control outside loop
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+loop control keyword used outside of a loop
+```
+
+**Подсказка:** use `break` or `continue` only inside a loop
+
+**Пример:**
+
+```bplus
+fn main() { break }
+```
+
+<a id="E0313"></a>
+
+### E0313 — condition is not bool
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/expr_control.rs`, `crates/bpc-typecheck/src/checker/items.rs`, `crates/bpc-typecheck/src/checker/ops.rs`, `crates/bpc-typecheck/src/checker/stmt.rs`
+- **Шаблон сообщения:**
+
+```text
+expected bool, found `{type}`
+```
+
+**Подсказка:** use a boolean expression as the condition
+
+**Пример:**
+
+```bplus
+if 1 { }
+```
+
+<a id="E0314"></a>
+
+### E0314 — match arm type mismatch
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/expr_control.rs`
+- **Шаблон сообщения:**
+
+```text
+match arms must have the same type
+```
+
+**Подсказка:** make all match arms return the same type
+
+**Пример:**
+
+```bplus
+match x { 0 => 1, _ => "a" }
+```
+
+<a id="E0315"></a>
+
+### E0315 — invalid assignment target
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/flow.rs`
+- **Шаблон сообщения:**
+
+```text
+cannot assign to immutable binding `{name}`
+```
+
+**Подсказка:** declare the binding with `var` or `let mut`
+
+**Пример:**
+
+```bplus
+fn main() { let x = 1; x = 2 }
+```
+
+<a id="E0317"></a>
+
+### E0317 — range bound is not an integer
+
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/stmt.rs`
+- **Шаблон сообщения:**
+
+```text
+range bound must be an integer, found `{type}`
+```
+
+**Подсказка:** use integer expressions for both range bounds
+
+**Пример:**
+
+```bplus
+for i in 0..true { }
+```
+
+<a id="E0320"></a>
 
 ### E0320 — invalid layout attribute
 
-- **Стадия:** `layout`
-- **Сообщение:** `unknown layout attribute`, `duplicate layout attribute` или `invalid layout attribute argument`
-- **Исправление:** использовать только `#[repr(C)]`, `#[packed]` и `#[align(N)]` с корректным аргументом
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/attrs.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[repr(Rust)]
-struct S {
-    x: i64
-}
+```text
+unknown, duplicate or malformed layout attribute
 ```
+
+**Подсказка:** use #[repr(C)], #[packed] or #[align(N)] with a valid argument
+
+**Пример:**
+
+```bplus
+#[repr(Rust)] struct S { x: i64 }
+```
+
+<a id="E0321"></a>
 
 ### E0321 — invalid alignment
 
-- **Стадия:** `layout`
-- **Сообщение:** `invalid alignment {value}` или `#[align({value})] lowers natural alignment {base}`
-- **Исправление:** использовать степень двойки в `1..=4096`, не понижать естественное выравнивание и не сочетать `#[align]` с `#[packed]`
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/attrs.rs`, `crates/bpc-typecheck/src/layout/builder.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[repr(C)]
-#[align(2)]
-struct S {
-    x: u64
-}
+```text
+alignment is not a power of two or lowers the natural alignment
 ```
+
+**Подсказка:** use a power of two in 1..=4096 and do not combine #[align] with #[packed]
+
+**Пример:**
+
+```bplus
+#[repr(C)] #[align(2)] struct S { x: u64 }
+```
+
+<a id="E0322"></a>
 
 ### E0322 — layout overflow or recursion
 
-- **Стадия:** `layout`
-- **Сообщение:** `struct layout size overflows 64-bit size` или `recursive struct layout is not supported`
-- **Исправление:** уменьшить размер полей или разорвать рекурсию ссылкой
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/builder.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[repr(C)]
-struct Huge {
-    data: [18446744073709551615]u8
-}
+```text
+struct layout size overflows 64-bit size or is recursive
 ```
+
+**Подсказка:** reduce the field size or break the cycle with a reference
+
+**Пример:**
+
+```bplus
+#[repr(C)] struct A { b: B }
+```
+
+<a id="E0324"></a>
 
 ### E0324 — implicit endian conversion
 
-- **Стадия:** `type`
-- **Сообщение:** `cannot implicitly convert between big-endian and native integers`
-- **Исправление:** выполнить явный каст `x as be_u32` или `x as u32`
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/expr.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn f(x: be_u32) -> u32 {
-    return x
-}
+```text
+cannot implicitly convert between big-endian and native integers
 ```
+
+**Подсказка:** use an explicit cast such as `x as be_u32` or `x as u32`
+
+**Пример:**
+
+```bplus
+fn f(x: be_u32) -> u32 { return x }
+```
+
+<a id="E0325"></a>
 
 ### E0325 — packed struct in GPU resource
 
-- **Стадия:** `layout`
-- **Сообщение:** `packed struct \`{name}\` cannot be used in a GPU resource`
-- **Исправление:** убрать `#[packed]` и использовать `#[repr(C)]` с естественным GPU-выравниванием
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/gpu.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[packed]
-struct S {
-    x: f32
-}
-pipeline P {
-    resource r {
-        type = structured
-        element = S
-    }
-}
+```text
+packed struct cannot be used in a GPU resource
 ```
+
+**Подсказка:** remove #[packed] and use #[repr(C)] with natural GPU alignment
+
+**Пример:**
+
+```bplus
+#[packed] struct S { x: f32 } pipeline P { resource r { type = structured element = S } }
+```
+
+<a id="E0326"></a>
 
 ### E0326 — big-endian field in GPU resource
 
-- **Стадия:** `layout`
-- **Сообщение:** `big-endian type \`{type}\` is not allowed in a GPU resource`
-- **Исправление:** использовать little-endian тип и явно конвертировать в compute pass
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/gpu/types.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[repr(C)]
-struct S {
-    x: be_u32
-}
+```text
+big-endian type is not allowed in a GPU resource
 ```
+
+**Подсказка:** use a little-endian integer type and convert explicitly in the compute pass
+
+**Пример:**
+
+```bplus
+#[repr(C)] struct S { x: be_u32 }
+```
+
+<a id="E0327"></a>
 
 ### E0327 — invalid GPU layout
 
-- **Стадия:** `layout`
-- **Сообщение:** размер/выравнивание GPU-структуры не совпадает с HLSL, элемент не кратен 16 байтам или неверно объявлен `element`
-- **Исправление:** использовать `#[repr(C)]` без `#[align]`, поля с естественным выравниванием и дополнить элемент до кратности 16 байтам
-- **Пример:**
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/gpu.rs`, `crates/bpc-typecheck/src/layout/gpu.rs`, `crates/bpc-typecheck/src/layout/gpu/types.rs`
+- **Шаблон сообщения:**
 
-```b+
-#[repr(C)]
-struct S {
-    x: f32
-}
-pipeline P {
-    resource r {
-        type = structured
-        element = S
-    }
-}
+```text
+GPU struct size, alignment or element declaration is invalid
 ```
+
+**Подсказка:** use #[repr(C)] with natural alignment and pad structured elements to a multiple of 16 bytes
+
+**Пример:**
+
+```bplus
+#[repr(C)] struct S { x: f32 }
+```
+
+<a id="E0328"></a>
 
 ### E0328 — constant array index out of bounds
 
-- **Стадия:** `type`
-- **Сообщение:** `array index {value} is out of bounds for length {length}`
-- **Исправление:** использовать индекс в диапазоне `0..length`
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn main() {
-    let xs = [1, 2]
-    let y = xs[2]
-}
+```text
+array index {value} is out of bounds for length {length}
 ```
+
+**Подсказка:** use an index in 0..length
+
+**Пример:**
+
+```bplus
+fn main() { let xs = [1, 2]; let y = xs[2] }
+```
+
+<a id="E0329"></a>
 
 ### E0329 — constant division by zero
 
-- **Стадия:** `type`
-- **Сообщение:** `constant division by zero in \`/\`` или `constant division by zero in \`%\``
-- **Исправление:** делитель равен нулю на этапе компиляции; заменить его ненулевым
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/ops.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn main() {
-    let x = 10 / 0
-}
+```text
+constant division by zero in `/` or `%`
 ```
+
+**Подсказка:** the divisor is zero at compile time
+
+**Пример:**
+
+```bplus
+fn main() { let x = 10 / 0 }
+```
+
+<a id="E0330"></a>
 
 ### E0330 — duplicate struct field initializer
 
-- **Стадия:** `type`
-- **Сообщение:** `field \`{name}\` is specified more than once`
-- **Исправление:** удалить повторный инициализатор поля
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/aggregate.rs`
+- **Шаблон сообщения:**
 
-```b+
-struct P {
-    x: i64
-}
-
-fn main() {
-    let p = P { x: 1, x: 2 }
-}
+```text
+field is specified more than once
 ```
+
+**Подсказка:** remove the duplicate field initializer
+
+**Пример:**
+
+```bplus
+struct P { x: i64 } fn main() { let p = P { x: 1, x: 2 } }
+```
+
+<a id="E0331"></a>
 
 ### E0331 — constant expression overflow
 
-- **Стадия:** `type`
-- **Сообщение:** `constant expression overflows \`{type}\``
-- **Исправление:** использовать более широкий целочисленный тип или явный каст
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/ops.rs`, `crates/bpc-typecheck/src/checker/unary.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn main() {
-    let x: i8 = 100 + 100
-}
+```text
+constant expression overflows the integer type
 ```
+
+**Подсказка:** use a wider integer type or an explicit cast
+
+**Пример:**
+
+```bplus
+fn main() { let x: i8 = 100 + 100 }
+```
+
+<a id="E0332"></a>
 
 ### E0332 — constant shift amount out of range
 
-- **Стадия:** `type`
-- **Сообщение:** `shift amount {value} is out of range for \`{type}\``
-- **Исправление:** использовать сдвиг в диапазоне `0..bits`
-- **Пример:**
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/ops.rs`
+- **Шаблон сообщения:**
 
-```b+
-fn main() {
-    let x = 1 << 64
-}
+```text
+shift amount is negative or at least the type bit width
 ```
 
-## Понижение
+**Подсказка:** use a shift amount between 0 and the bit width minus one
 
-### E0401 — lowering failed
+**Пример:**
 
-- **Стадия:** `lower`
-- **Сообщение:** `cannot lower {what}: {reason}`
-- **Исправление:** зависит от причины; обычно упростить конструкцию
-
-### E0402 — unsupported construct
-
-- **Стадия:** `lower`
-- **Сообщение:** `'{construct}' is not supported yet`
-- **Исправление:** обходной путь в `help`
-
-### E0403 — break or continue outside loop
-
-- **Стадия:** `sema`
-- **Сообщение:** `'{keyword}' outside of a loop`
-- **Исправление:** перенести внутрь `while` или `for`
-- **Пример:**
-
-```b+
-fn main() {
-    break
-}
+```bplus
+fn main() { let x = 1 << 64 }
 ```
 
-## Кодоген
+<a id="E0333"></a>
 
-### E0501 — codegen failure
+### E0333 — conflicting borrow
 
-- **Стадия:** `codegen`
-- **Сообщение:** `cannot generate code for {what}`
-- **Исправление:** сообщить о баге, если конструкция валидна
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/borrow.rs`
+- **Шаблон сообщения:**
 
-### E0502 — register allocation failure
+```text
+cannot borrow or access a place while a conflicting borrow is active
+```
 
-- **Стадия:** `codegen`
-- **Сообщение:** `register allocation failed: {reason}`
-- **Исправление:** упростить функцию или сообщить о баге
+**Подсказка:** end the conflicting borrow before reading, writing, or borrowing again
 
-## Линковка
+**Пример:**
 
-### E0601 — unresolved symbol
+```bplus
+fn take(a: &mut i64, b: &mut i64) {} fn main() { var x: i64 = 1; take(&mut x, &mut x) }
+```
 
-- **Стадия:** `link`
-- **Сообщение:** `undefined symbol '{name}'`
-- **Исправление:** объявить функцию или добавить встроенную
+<a id="E0334"></a>
 
-### E0602 — missing entry
+### E0334 — invalid reference lifetime
 
-- **Стадия:** `link`
-- **Сообщение:** `entry point '{name}' not found`
-- **Исправление:** проверить рантайм и имя точки входа
+- **Слой:** `type`
+- **Где выдаётся:** `crates/bpc-typecheck/src/checker/borrow_lifetime.rs`
+- **Шаблон сообщения:**
 
-### E0603 — unsupported relocation
+```text
+reference does not live long enough
+```
 
-- **Стадия:** `link`
-- **Сообщение:** `unsupported relocation {type} for '{symbol}'`
-- **Исправление:** добавить поддержку в линкер
+**Подсказка:** return an owned value or keep the borrow within the lifetime of the borrowed variable
 
-### E0604 — truncated object
+**Пример:**
 
-- **Стадия:** `link`
-- **Сообщение:** `{format} object is truncated`
-- **Исправление:** пересобрать объект
+```bplus
+fn f() -> &i64 { var x: i64 = 1; return &x } fn main() { }
+```
 
-## Ввод-вывод
+## E04xx — Строгая проверка, трейты, диапазоны и ресурсы
 
-### E0701 — file not found
+<a id="E0401"></a>
 
-- **Стадия:** `io`
-- **Сообщение:** `cannot read '{path}'`
-- **Исправление:** проверить путь
+### E0401 — non-exhaustive match
 
-### E0702 — permission denied
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`
+- **Шаблон сообщения:**
 
-- **Стадия:** `io`
-- **Сообщение:** `permission denied: '{path}'`
-- **Исправление:** проверить права
+```text
+non-exhaustive match, missing variants: {list}
+```
 
-## Внутренние
+**Подсказка:** add arms for every enum variant or a `_` arm
 
-### E0901 — internal invariant violated
+**Пример:**
 
-- **Стадия:** `internal`
-- **Сообщение:** `internal error: {what}`
-- **Поля:** `trace_id`
-- **Фиксы:** запрещены
-- **Действие агента:** остановиться и сообщить о баге
+```bplus
+match color { Red => 1 }
+```
 
-### E0902 — undefined vreg
+<a id="E0402"></a>
 
-- **Стадия:** `internal`
-- **Сообщение:** `undefined virtual register in function '{name}'`
-- **Причина:** чаще всего неизвестный тип возврата
-- **Действие:** проверить pre-pass `func_return_types`
+### E0402 — unreachable match arm
 
-### E0903 — verifier failure
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`
+- **Шаблон сообщения:**
 
-- **Стадия:** `internal`
-- **Сообщение:** `verifier failed at {stage}: {detail}`
-- **Действие:** не отключать проверку, найти источник
+```text
+match arm is unreachable after a catch-all pattern
+```
 
-### E0904 — linker invariant
+**Подсказка:** remove the arm or move the catch-all pattern last
 
-- **Стадия:** `internal`
-- **Сообщение:** `linker invariant violated: {detail}`
-- **Действие:** проверить индексы символов, addend, терминаторы
+**Пример:**
+
+```bplus
+match x { _ => 1, 0 => 2 }
+```
+
+<a id="E0403"></a>
+
+### E0403 — duplicate match arm
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+duplicate match arm pattern
+```
+
+**Подсказка:** remove the arm that repeats an earlier pattern
+
+**Пример:**
+
+```bplus
+match x { 0 => 1, 0 => 2, _ => 3 }
+```
+
+<a id="E0404"></a>
+
+### E0404 — integer literal out of range
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/mod.rs`
+- **Шаблон сообщения:**
+
+```text
+integer literal `{text}` does not fit in `{type}`
+```
+
+**Подсказка:** use a wider integer type or a smaller literal
+
+**Пример:**
+
+```bplus
+var x: i8 = 300
+```
+
+<a id="E0405"></a>
+
+### E0405 — unreachable statement
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+unreachable statement after unconditional exit
+```
+
+**Подсказка:** remove the statement or move it before the exit
+
+**Пример:**
+
+```bplus
+fn f() -> i64 { return 1; print(2) }
+```
+
+<a id="E0406"></a>
+
+### E0406 — missing return on a path
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/mod.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` may finish without returning a value
+```
+
+**Подсказка:** return a value on every control-flow path
+
+**Пример:**
+
+```bplus
+fn f(c: bool) -> i64 { if c { return 1 } }
+```
+
+<a id="E0411"></a>
+
+### E0411 — index not provably in bounds
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/place_bounds.rs`
+- **Шаблон сообщения:**
+
+```text
+index may be outside the array bounds
+```
+
+**Подсказка:** guard the index so 0 <= index < length is provable
+
+**Пример:**
+
+```bplus
+fn main() { var xs: [3]i64 = [1, 2, 3]; var i: i64 = 3; print_i64(xs[i]) }
+```
+
+<a id="E0412"></a>
+
+### E0412 — unsafe integer arithmetic
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr_ops.rs`, `crates/bpc-strict/src/checker/rules/place_compound.rs`
+- **Шаблон сообщения:**
+
+```text
+divisor of `/` may be zero
+```
+
+**Подсказка:** guard the operation so the divisor is nonzero or the result cannot overflow
+
+**Пример:**
+
+```bplus
+fn divide(a: i64, b: i64) -> i64 { return a / b }
+```
+
+<a id="E0413"></a>
+
+### E0413 — linear resource misuse
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr.rs`, `crates/bpc-strict/src/checker/rules/helpers.rs`, `crates/bpc-strict/src/checker/rules/place.rs`, `crates/bpc-strict/src/checker/rules/state.rs`
+- **Шаблон сообщения:**
+
+```text
+resource is not released on every path
+```
+
+**Подсказка:** release the resource on every path or transfer ownership explicitly
+
+**Пример:**
+
+```bplus
+fn main() { let fd: i64 = file_open("x", 0); if fd < 0 { return } }
+```
+
+<a id="E0414"></a>
+
+### E0414 — read before initialization
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr.rs`, `crates/bpc-strict/src/checker/rules/place_bounds.rs`
+- **Шаблон сообщения:**
+
+```text
+variable is read before it is initialized
+```
+
+**Подсказка:** initialize the value on every path before reading it
+
+**Пример:**
+
+```bplus
+fn main() { var x: i64; print_i64(x) }
+```
+
+<a id="E0415"></a>
+
+### E0415 — thread writes shared global
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/place_assign.rs`
+- **Шаблон сообщения:**
+
+```text
+thread worker writes a shared global directly
+```
+
+**Подсказка:** use an atomic operation or transfer ownership to the worker
+
+**Пример:**
+
+```bplus
+var SHARED: i64 = 0
+fn work() -> i64 { SHARED = 1 return 0 }
+```
+
+<a id="E0416"></a>
+
+### E0416 — unchecked error result
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/helpers.rs`, `crates/bpc-strict/src/checker/rules/place_store.rs`, `crates/bpc-strict/src/checker/rules/state.rs`
+- **Шаблон сообщения:**
+
+```text
+unchecked negative error status is used without validation
+```
+
+**Подсказка:** compare the result with a constant (for example `res >= 0`) first
+
+**Пример:**
+
+```bplus
+fn main() { write_file("x", "y") }
+```
+
+<a id="E0417"></a>
+
+### E0417 — invalid reference storage or escape
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/flow_top.rs`, `crates/bpc-strict/src/checker/rules/mod.rs`, `crates/bpc-strict/src/checker/rules/place_assign.rs`, `crates/bpc-strict/src/checker/rules/place_return.rs`
+- **Шаблон сообщения:**
+
+```text
+references cannot be stored in globals
+```
+
+**Подсказка:** store an owned value or pass the reference to a function
+
+**Пример:**
+
+```bplus
+var GLOBAL: i64 = 1
+var STORED: &i64 = &GLOBAL
+```
+
+<a id="E0418"></a>
+
+### E0418 — network wait while lock is held
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/calls.rs`, `crates/bpc-strict/src/checker/rules/net_rules.rs`
+- **Шаблон сообщения:**
+
+```text
+network wait is not allowed while a lock is held
+```
+
+**Подсказка:** release the mutex with `mutex_unlock` before waiting on the network
+
+**Пример:**
+
+```bplus
+fn main() { var m: i64 = 0; mutex_lock(m); net_recv(0, 0, 1); mutex_unlock(m) }
+```
+
+<a id="E0419"></a>
+
+### E0419 — incomplete network send
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/helpers.rs`, `crates/bpc-strict/src/checker/rules/net_rules.rs`, `crates/bpc-strict/src/checker/rules/state.rs`
+- **Шаблон сообщения:**
+
+```text
+network send obligation is abandoned before completion
+```
+
+**Подсказка:** compare the send result with the full byte count on every path
+
+**Пример:**
+
+```bplus
+fn main() { var s: i64 = net_tcp_connect_timeout(80, 1000); if s < 0 { return } let set: i64 = net_set_timeout(s, 1000); if set < 0 { return } let n: i64 = net_send(s, 0, 4); if n < 0 { return } let c: i64 = net_close(s); }
+```
+
+<a id="E0420"></a>
+
+### E0420 — unjoined child task
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/helpers.rs`
+- **Шаблон сообщения:**
+
+```text
+task is not joined on every path
+```
+
+**Подсказка:** call `thread_join` on the task handle or transfer ownership
+
+**Пример:**
+
+```bplus
+fn work() -> i64 { return 0 }
+fn main() { let t: i64 = thread_spawn(work, 0) }
+```
+
+<a id="E0421"></a>
+
+### E0421 — unbounded allocation or buffer
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/net_rules.rs`, `crates/bpc-strict/src/checker/rules/secret.rs`
+- **Шаблон сообщения:**
+
+```text
+allocation size is not provably within the hard limit
+```
+
+**Подсказка:** guard the size with a constant upper bound before the call
+
+**Пример:**
+
+```bplus
+fn main() { let p: i64 = mem_alloc(20000000); if p == 0 { return } mem_free(p) }
+```
+
+<a id="E0422"></a>
+
+### E0422 — missing network timeout
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/net_rules.rs`
+- **Шаблон сообщения:**
+
+```text
+network call has no timeout configured for this socket
+```
+
+**Подсказка:** call `net_set_timeout(fd, timeout_ms)` on every path before waiting
+
+**Пример:**
+
+```bplus
+fn main() { var fd: i64 = net_tcp_connect(80); }
+```
+
+<a id="E0423"></a>
+
+### E0423 — kernel buffer still in flight
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/net_inflight.rs`, `crates/bpc-strict/src/checker/rules/state.rs`
+- **Шаблон сообщения:**
+
+```text
+buffer is still in flight in an asynchronous kernel operation
+```
+
+**Подсказка:** prove completion with `net_iocp_wait` before freeing the buffer or closing the socket
+
+**Пример:**
+
+```bplus
+fn main() { let iocp: i64 = net_iocp_create(); if iocp < 0 { return } let buf: i64 = mem_alloc(64); if buf == 0 { let c: i64 = net_close(iocp); return } let r: i64 = net_iocp_recv(iocp, buf, 32); if r < 0 { return } mem_free(buf); let c: i64 = net_close(iocp); }
+```
+
+<a id="E0424"></a>
+
+### E0424 — discarded boolean result
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/totality.rs`
+- **Шаблон сообщения:**
+
+```text
+boolean result is discarded without being used
+```
+
+**Подсказка:** use the boolean in a condition, return it, or bind it to a variable
+
+**Пример:**
+
+```bplus
+fn main() { 1 == 2 }
+```
+
+<a id="E0425"></a>
+
+### E0425 — unproven termination
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/totality.rs`
+- **Шаблон сообщения:**
+
+```text
+function is recursive or loop has no reachable `break`
+```
+
+**Подсказка:** replace recursion with a bounded loop and guard every infinite loop with a `break`
+
+**Пример:**
+
+```bplus
+fn fib(n: i64) -> i64 { if n <= 1 { return n; } return fib(n - 1) + fib(n - 2); } fn main() { }
+```
+
+<a id="E0426"></a>
+
+### E0426 — stack frame over budget
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/totality.rs`
+- **Шаблон сообщения:**
+
+```text
+function stack frame exceeds the hard limit
+```
+
+**Подсказка:** move large arrays and structs to bounded heap allocations
+
+**Пример:**
+
+```bplus
+fn f() { let big: [9000]i64 } fn main() { }
+```
+
+<a id="E0427"></a>
+
+### E0427 — abort mechanism in total function
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/totality.rs`
+- **Шаблон сообщения:**
+
+```text
+abort mechanism `assert` is not allowed in total functions
+```
+
+**Подсказка:** handle the condition with control flow or return an error status
+
+**Пример:**
+
+```bplus
+fn main() { let ok: bool = true; assert(ok) }
+```
+
+<a id="E0428"></a>
+
+### E0428 — in-flight kernel handle or buffer reused
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/net_inflight.rs`
+- **Шаблон сообщения:**
+
+```text
+buffer or kernel handle is used while an asynchronous operation is in flight
+```
+
+**Подсказка:** wait for kernel completion with `net_iocp_wait` or `io_uring_wait` before touching the buffer or handle
+
+**Пример:**
+
+```bplus
+fn main() { let iocp: i64 = net_iocp_create(); if iocp < 0 { return } let buf: i64 = mem_alloc(64); if buf == 0 { let c: i64 = net_close(iocp); return } let r: i64 = net_iocp_recv(iocp, buf, 32); if r < 0 { return } let w: i64 = mem_write_u8(buf, 0, 1); if w < 0 { return } let done: i64 = net_iocp_wait(iocp, 0, 1000); if done == 1 { } mem_free(buf); let c: i64 = net_close(iocp); }
+```
+
+<a id="E0429"></a>
+
+### E0429 — leaked linear resource
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/calls.rs`, `crates/bpc-strict/src/checker/rules/expr_ops.rs`, `crates/bpc-strict/src/checker/rules/helpers.rs`, `crates/bpc-strict/src/checker/rules/place_assign.rs`
+- **Шаблон сообщения:**
+
+```text
+freshly acquired resource is discarded without release
+```
+
+**Подсказка:** bind the resource to a variable, release it on every path, or pass it to a closing function
+
+**Пример:**
+
+```bplus
+fn main() { mem_alloc(8) }
+```
+
+<a id="E0430"></a>
+
+### E0430 — missing capability
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/capabilities_calls.rs`, `crates/bpc-strict/src/checker/rules/capabilities_walk.rs`
+- **Шаблон сообщения:**
+
+```text
+network, filesystem, global, or FFI operation requires a missing capability
+```
+
+**Подсказка:** add a capability parameter of this type and pass a capability value from the entry root
+
+**Пример:**
+
+```bplus
+fn serve() { let fd: i64 = net_tcp_listen(0); if fd < 0 { return } let c: i64 = net_close(fd); if c < 0 { return } } fn main() { }
+```
+
+<a id="E0431"></a>
+
+### E0431 — capability constructor outside root
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/capabilities_calls.rs`
+- **Шаблон сообщения:**
+
+```text
+capability constructor `cap_net` is only allowed in a trusted entry root
+```
+
+**Подсказка:** call `cap_*()` from main, entry, state, pipeline, fire, or a global initializer
+
+**Пример:**
+
+```bplus
+fn acquire() -> Net { return cap_net() } fn main() { }
+```
+
+<a id="E0432"></a>
+
+### E0432 — plain free of secret buffer
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/secret.rs`
+- **Шаблон сообщения:**
+
+```text
+secret buffer cannot be released with `mem_free`
+```
+
+**Подсказка:** wipe the secret buffer with `mem_free_secret(ptr, len)` instead
+
+**Пример:**
+
+```bplus
+fn main() { let p: i64 = mem_alloc(16); if p == 0 { return } mem_mark_secret(p); mem_free(p) }
+```
+
+<a id="E0433"></a>
+
+### E0433 — secret data printed
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/secret.rs`
+- **Шаблон сообщения:**
+
+```text
+secret data cannot be printed or written to output
+```
+
+**Подсказка:** keep secret material out of logs and console output
+
+**Пример:**
+
+```bplus
+fn main() { let p: i64 = mem_alloc(16); if p == 0 { return } mem_mark_secret(p); print(p as string); mem_free_secret(p, 16) }
+```
+
+<a id="E0434"></a>
+
+### E0434 — secret data compared or branched on
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/secret.rs`
+- **Шаблон сообщения:**
+
+```text
+comparison, branching, or division of secret data is not allowed
+```
+
+**Подсказка:** use `mem_const_eq` for secret comparisons and keep secret values out of branches
+
+**Пример:**
+
+```bplus
+fn main() { let p: i64 = mem_alloc(16); if p == 0 { return } mem_mark_secret(p); let b: i64 = mem_read_u8(p, 0); if b == 65 { print_i64(1) } mem_free_secret(p, 16) }
+```
+
+<a id="E0435"></a>
+
+### E0435 — thread borrow conflict
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/thread_scope.rs`
+- **Шаблон сообщения:**
+
+```text
+thread borrow of a parent local conflicts with another access
+```
+
+**Подсказка:** borrow only parent locals, join the previous thread, and avoid concurrent writes to one address
+
+**Пример:**
+
+```bplus
+fn work() -> i64 { return 0 } fn main() { var x: i64 = 1; let t: i64 = thread_spawn(work, (&mut x) as i64); let u: i64 = thread_spawn(work, (&x) as i64); thread_join(t); thread_join(u) }
+```
+
+<a id="E0436"></a>
+
+### E0436 — non-Send value sent to thread
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`, `crates/bpc-strict/src/checker/rules/thread_scope.rs`
+- **Шаблон сообщения:**
+
+```text
+value passed to thread_spawn is not `Send` or `Sync`
+```
+
+**Подсказка:** pass owned scalar values, copy `Sync` data, or encode bytes explicitly
+
+**Пример:**
+
+```bplus
+fn work(p: i64) -> i64 { return p } fn main() { var x: i64 = 1; let p: *i64 = (&mut x) as *i64; let t: i64 = thread_spawn(work, p); }
+```
+
+<a id="E0437"></a>
+
+### E0437 — catch-all in critical enum match
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+critical enum match must name every variant explicitly
+```
+
+**Подсказка:** replace the catch-all arm with one arm per enum variant
+
+**Пример:**
+
+```bplus
+fn f(o: Option<i64>) { match o { _ => { print_i64(0) } } } fn main() { }
+```
+
+<a id="E0438"></a>
+
+### E0438 — trait effect contract violated
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/traits.rs`
+- **Шаблон сообщения:**
+
+```text
+implementation of a pure or capability-limited trait uses forbidden effects
+```
+
+**Подсказка:** remove the effect or declare the matching capability(...) contract on the trait
+
+**Пример:**
+
+```bplus
+var G: i64 = 0 pure trait Read { fn read(x: i64) -> i64; } impl Read for i64 { fn read(x: i64) -> i64 { return G + x } } fn main() { }
+```
+
+<a id="E0439"></a>
+
+### E0439 — pure or total trait impl is unproven
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/traits.rs`
+- **Шаблон сообщения:**
+
+```text
+impl of a pure or total trait is recursive or uses an abort mechanism
+```
+
+**Подсказка:** replace recursion with a bounded loop and handle failure explicitly
+
+**Пример:**
+
+```bplus
+total trait Walk { fn walk(x: i64) -> i64; } impl Walk for i64 { fn walk(x: i64) -> i64 { return Walk.walk(x - 1) } } fn main() { }
+```
+
+<a id="E0440"></a>
+
+### E0440 — invalid trait or impl
+
+- **Слой:** `frontend`
+- **Где выдаётся:** `crates/bpc-parser/src/traits.rs`, `crates/bpc-parser/src/traits/validate.rs`
+- **Шаблон сообщения:**
+
+```text
+trait declaration or implementation is malformed, incomplete, or does not match its trait
+```
+
+**Подсказка:** declare one trait, implement every required item with matching signatures, and remove unknown items
+
+**Пример:**
+
+```bplus
+trait Codec { fn encode(x: i64) -> i64; } impl Codec for i64 { } fn main() { }
+```
+
+<a id="E0441"></a>
+
+### E0441 — arena pointer escapes
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/arena/arena_expr.rs`
+- **Шаблон сообщения:**
+
+```text
+pointer or reference to arena data escapes its arena lifetime
+```
+
+**Подсказка:** keep arena pointers inside the function and out of returns, aggregates, globals and threads
+
+**Пример:**
+
+```bplus
+fn leak() -> *u8 { let a: Arena<64> = arena_new() return arena_alloc(&mut a, 8) } fn main() { }
+```
+
+<a id="E0442"></a>
+
+### E0442 — invalid arena budget
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/arena.rs`
+- **Шаблон сообщения:**
+
+```text
+arena capacity must be between 1 and 65536 bytes
+```
+
+**Подсказка:** choose an Arena<N> capacity between 1 and 65536 bytes
+
+**Пример:**
+
+```bplus
+fn main() { let a: Arena<100000> = arena_new() let p: *u8 = arena_alloc(&mut a, 8) print_i64(p[0] as i64) }
+```
+
+<a id="E0443"></a>
+
+### E0443 — unsatisfied trait bound
+
+- **Слой:** `frontend`
+- **Где выдаётся:** `crates/bpc-parser/src/traits/bounds.rs`
+- **Шаблон сообщения:**
+
+```text
+type does not implement the trait required by a generic bound
+```
+
+**Подсказка:** implement the trait for the concrete type or instantiate with a type that implements it
+
+**Пример:**
+
+```bplus
+trait Codec { fn encode(x: Self) -> i64; } fn apply<T: Codec>(x: T) -> i64 { return Codec.encode(x) } struct Pair { a: i64 } fn main() { print_i64(apply::<Pair>(Pair { a: 1 })) }
+```
+
+<a id="E0444"></a>
+
+### E0444 — invalid static range
+
+- **Слой:** `parse`
+- **Где выдаётся:** `crates/bpc-parser/src/mono/mono_helpers.rs`, `crates/bpc-parser/src/parser/ty.rs`, `crates/bpc-parser/src/parser/ty_range.rs`
+- **Шаблон сообщения:**
+
+```text
+invalid static range `{base}[{lo}..{hi}]`
+```
+
+**Подсказка:** use an integer base type and bounds within that type with lo < hi
+
+**Пример:**
+
+```bplus
+fn f(x: i64[10..10]) { } fn main() { }
+```
+
+<a id="E0445"></a>
+
+### E0445 — value outside static range
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/ranges.rs`
+- **Шаблон сообщения:**
+
+```text
+{subject} may fall outside the declared static range `{range}`
+```
+
+**Подсказка:** prove the value lies inside the static range or change the type annotation
+
+**Пример:**
+
+```bplus
+fn f() { let x: i64[0..10] = 10; print_i64(x) } fn main() { }
+```
+
+<a id="E0446"></a>
+
+### E0446 — total arithmetic may overflow
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr_ops.rs`, `crates/bpc-strict/src/checker/rules/place.rs`, `crates/bpc-strict/src/checker/rules/place_compound.rs`
+- **Шаблон сообщения:**
+
+```text
+arithmetic in a total function may overflow
+```
+
+**Подсказка:** narrow operands with static ranges so the result fits the integer type
+
+**Пример:**
+
+```bplus
+total trait Math { fn inc(x: i64) -> i64; } impl Math for i64 { fn inc(x: i64) -> i64 { return x + 1 } } fn main() { }
+```
+
+<a id="E0447"></a>
+
+### E0447 — total function calls non-total function
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/ranges.rs`
+- **Шаблон сообщения:**
+
+```text
+total function calls `{name}` which is not marked total
+```
+
+**Подсказка:** mark the callee with #[total] or keep the total computation self-contained
+
+**Пример:**
+
+```bplus
+fn helper(x: i64[0..10]) -> i64[0..20] { return x + 1 } total trait Walk { fn walk(x: i64[0..10]) -> i64[0..20]; } impl Walk for i64 { fn walk(x: i64[0..10]) -> i64[0..20] { return helper(x) } } fn main() { }
+```
+
+<a id="E0448"></a>
+
+### E0448 — unproven index in total function
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/place_bounds.rs`
+- **Шаблон сообщения:**
+
+```text
+cannot prove this index is within bounds in a total function
+```
+
+**Подсказка:** use a static range or guard the index so 0 <= index < length is provable
+
+**Пример:**
+
+```bplus
+#[total] fn first(xs: [4]i64, idx: i64) -> i64 { return xs[idx] } fn main() { }
+```
+
+<a id="E0449"></a>
+
+### E0449 — unsafe division in total function
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr_ops.rs`, `crates/bpc-strict/src/checker/rules/place_compound.rs`
+- **Шаблон сообщения:**
+
+```text
+divisor of `/` may be zero in a total function
+```
+
+**Подсказка:** use a static range that excludes zero or guard the divisor before dividing
+
+**Пример:**
+
+```bplus
+#[total] fn quot(a: i64[0..100], b: i64) -> i64 { return a / b } fn main() { }
+```
+
+## E05xx — Понижение HIR и расширенная строгая проверка
+
+<a id="E0501"></a>
+
+### E0501 — unresolved declaration in lowering
+
+- **Слой:** `hir`
+- **Где выдаётся:** `crates/bpc-hir/src/lower/aggregate.rs`, `crates/bpc-hir/src/lower/items.rs`, `crates/bpc-hir/src/lower/pipeline.rs`, `crates/bpc-hir/src/lower/top.rs`
+- **Шаблон сообщения:**
+
+```text
+`{name}` has no resolved declaration
+```
+
+**Подсказка:** declare the item at module scope
+
+**Пример:**
+
+```bplus
+fn main() { missing() }
+```
+
+<a id="E0502"></a>
+
+### E0502 — invalid integer literal in lowering
+
+- **Слой:** `hir`
+- **Где выдаётся:** `crates/bpc-hir/src/lower/pattern.rs`
+- **Шаблон сообщения:**
+
+```text
+integer literal `{text}` cannot be parsed
+```
+
+**Подсказка:** use a decimal, hexadecimal, octal or binary integer literal
+
+**Пример:**
+
+```bplus
+let x = 0xZZ
+```
+
+<a id="E0503"></a>
+
+### E0503 — unknown field in lowering
+
+- **Слой:** `hir`
+- **Где выдаётся:** `crates/bpc-hir/src/lower/aggregate.rs`, `crates/bpc-hir/src/lower/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+field `{name}` was not found on the struct
+```
+
+**Подсказка:** use a field declared in the struct
+
+**Пример:**
+
+```bplus
+print_i64(point.missing)
+```
+
+<a id="E0504"></a>
+
+### E0504 — unknown enum variant in lowering
+
+- **Слой:** `hir`
+- **Где выдаётся:** `crates/bpc-hir/src/lower/expr.rs`, `crates/bpc-hir/src/lower/pattern.rs`
+- **Шаблон сообщения:**
+
+```text
+enum variant `{name}` was not found
+```
+
+**Подсказка:** use a variant declared in the enum
+
+**Пример:**
+
+```bplus
+let c = Color::Purple
+```
+
+<a id="E0510"></a>
+
+### E0510 — non-exhaustive match
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/match_check.rs`
+- **Шаблон сообщения:**
+
+```text
+non-exhaustive match: missing pattern: {pattern}
+```
+
+**Подсказка:** add the missing arm or a wildcard `_` arm
+
+**Пример:**
+
+```bplus
+enum Color { Red, Green, Blue } fn f(c: Color) -> i64 { match c { Color.Red => { return 1 } Color.Green => { return 2 } } }
+```
+
+<a id="E0511"></a>
+
+### E0511 — unproven decreases clause
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/decreases.rs`
+- **Шаблон сообщения:**
+
+```text
+total function has loops or recursion without a provable `decreases` measure
+```
+
+**Подсказка:** add `decreases(expr)` and update the measure toward its bound in each loop or recursive call
+
+**Пример:**
+
+```bplus
+#[total] fn count(n: i64) -> i64 { var i: i64 = n; while i > 0 { i -= 1 } return i } fn main() { }
+```
+
+<a id="E0512"></a>
+
+### E0512 — contract not satisfied
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/contracts.rs`, `crates/bpc-strict/src/checker/rules/extended/contracts_walk.rs`
+- **Шаблон сообщения:**
+
+```text
+`requires` or `ensures` contract is not provably satisfied
+```
+
+**Подсказка:** guard the call site or establish the postcondition before returning
+
+**Пример:**
+
+```bplus
+fn need(x: i64) requires(x > 0) { } fn main() { need(0) }
+```
+
+<a id="E0513"></a>
+
+### E0513 — effect promise violated
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/effects.rs`
+- **Шаблон сообщения:**
+
+```text
+function declared `pure`, `#[no_alloc]`, or `#[no_io]` performs a forbidden effect
+```
+
+**Подсказка:** remove the effectful operation or drop the effect attribute
+
+**Пример:**
+
+```bplus
+pure fn f() { print_i64(1) } fn main() { }
+```
+
+<a id="E0514"></a>
+
+### E0514 — ignored must-use value
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/must_use.rs`
+- **Шаблон сообщения:**
+
+```text
+return value of a must-use function, Result/Option, or status builtin is ignored
+```
+
+**Подсказка:** bind the result, check it, or explicitly consume it
+
+**Пример:**
+
+```bplus
+#[must_use] fn f() -> i64 { return 1 } fn main() { f() }
+```
+
+<a id="E0515"></a>
+
+### E0515 — unsafe construct forbidden
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/unsafe_check.rs`
+- **Шаблон сообщения:**
+
+```text
+raw pointer or `unsafe` identifier is forbidden by `#![forbid(unsafe)]`
+```
+
+**Подсказка:** remove the unsafe construct or the crate-level `forbid(unsafe)` attribute
+
+**Пример:**
+
+```bplus
+#![forbid(unsafe)] fn f(p: *i64) { } fn main() { }
+```
+
+## E06xx — BIR: понижение и верификация
+
+<a id="E0601"></a>
+
+### E0601 — invalid BIR place or block
+
+- **Слой:** `bir`
+- **Где выдаётся:** `crates/bpc-bir/src/lower/place.rs`, `crates/bpc-bir/src/verify.rs`
+- **Шаблон сообщения:**
+
+```text
+assignment target is not a place
+```
+
+**Подсказка:** assign to a variable, field or index
+
+**Пример:**
+
+```bplus
+1 = 2
+```
+
+<a id="E0602"></a>
+
+### E0602 — out-of-range BIR register or block
+
+- **Слой:** `bir`
+- **Где выдаётся:** `crates/bpc-bir/src/verify.rs`
+- **Шаблон сообщения:**
+
+```text
+uses out-of-range register {index}
+```
+
+**Подсказка:** report a compiler bug; valid BIR never references missing ids
+
+**Пример:**
+
+```bplus
+compiler bug
+```
+
+<a id="E0603"></a>
+
+### E0603 — unsupported construct in BIR
+
+- **Слой:** `bir`
+- **Где выдаётся:** `crates/bpc-bir/src/lower/expr.rs`, `crates/bpc-bir/src/lower/place.rs`, `crates/bpc-bir/src/lower/stmt.rs`
+- **Шаблон сообщения:**
+
+```text
+`{construct}` is not supported by BIR lowering yet
+```
+
+**Подсказка:** simplify the construct or use a supported alternative
+
+**Пример:**
+
+```bplus
+let x = 0..3
+```
+
+<a id="E0604"></a>
+
+### E0604 — loop control outside loop in BIR
+
+- **Слой:** `bir`
+- **Где выдаётся:** `crates/bpc-bir/src/lower/expr.rs`
+- **Шаблон сообщения:**
+
+```text
+`{keyword}` appears outside a loop
+```
+
+**Подсказка:** move the statement inside a loop
+
+**Пример:**
+
+```bplus
+fn main() { continue }
+```
+
+## E07xx — MIR: понижение и верификация
+
+<a id="E0701"></a>
+
+### E0701 — invalid MIR lowering
+
+- **Слой:** `mir`
+- **Где выдаётся:** `crates/bpc-mir/src/lower/place.rs`, `crates/bpc-mir/src/lower/slice.rs`, `crates/bpc-mir/src/verify.rs`
+- **Шаблон сообщения:**
+
+```text
+index projection applied to a non-array value
+```
+
+**Подсказка:** index an array or slice value
+
+**Пример:**
+
+```bplus
+let x = 1
+let y = x[0]
+```
+
+<a id="E0702"></a>
+
+### E0702 — out-of-range MIR id
+
+- **Слой:** `mir`
+- **Где выдаётся:** `crates/bpc-mir/src/verify.rs`
+- **Шаблон сообщения:**
+
+```text
+uses out-of-range virtual register {index}
+```
+
+**Подсказка:** report a compiler bug if the source program is valid
+
+**Пример:**
+
+```bplus
+compiler bug
+```
+
+## Устаревшие коды
+
+Следующие коды встречались в старой Zig-реализации (`zig/`) и больше
+не выдаются Rust-компилятором: `E0003`, `E0004`, `E0103`, `E0105`,
+`E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`, `E0901`–`E0904`.
+Не используйте их в новых тестах и документации; старый код сохранён
+только в каталоге `zig/` и в истории репозитория.
 
 ## Правила добавления кода
 
-1. Код занимает свободный номер в диапазоне стадии.
-2. Описание содержит: сообщение, поля, пример, исправление.
-3. Код не переиспользуется.
-4. Для кода есть пример в `AGENTS/schemas/examples/`.
-5. Для кода есть тест: срабатывание, спан, отсутствие каскада.
-6. `docs` в диагностике указывает на этот файл и якорь `#E....`.
-
-## Дополнение: реализованные строгие проверки
-
-| Код | Стадия | Сообщение | Исправление |
-|-----|--------|-----------|-------------|
-| `E0101` | `sema` | `cannot find '{name}' in this scope` | объявить имя или исправить написание |
-| `E0103` | `sema` | `unknown function '{name}'` | объявить, импортировать или исправить имя |
-| `E0105` | `sema` | `unused variable '{name}'` | использовать или удалить |
-| `E0106` | `sema` | `'{name}' is used before its declaration` | перенести объявление выше |
-| `E0107` | `sema` | `function '{name}' is already declared` | удалить дубликат |
-| `E0108` | `sema` | `unreachable code after '{keyword}'` | удалить или изменить поток |
-| `E0203` | `type` | `function '{name}' must return '{type}' on all paths` | добавить `return` |
-| `E0205` | `type` | `condition must be bool, found '{type}'` | сравнить явно |
-| `E0207` | `type` | `cannot convert '{from}' to '{to}' implicitly` | явное преобразование |
-| `E0208` | `type` | `literal '{value}' does not fit in '{type}'` | другой литерал или тип |
-| `E0209` | `type` | `function '{name}' expects {expected} argument(s), found {found}` | передать верное число аргументов |
-| `E0211` | `sema` | `variable '{name}' is used before being initialized` | инициализировать до чтения |
-| `E0306` | `borrow` | `cannot assign to immutable '{name}'` | `let mut`, фикс `safe` |
-| `E0309` | `type` | `division or modulo by zero` | защитить делитель |
-| `E0311` | `borrow` | `self-assignment to '{name}' has no effect` | убрать или изменить |
-| `E0312` | `sema` | `binding '{name}' is declared mutable but never reassigned` | убрать `mut`, фикс `safe` |
-| `E0403` | `sema` | `'{keyword}' outside of a loop` | перенести внутрь цикла |
-
-В строгом режиме `E0105` имеет серьёзность `error`, а не `warning`:
-неиспользуемая переменная считается ошибкой, потому что код пишут агенты,
-а не люди.
+1. Код имеет формат `E` + четыре цифры и не меняет смысл после выпуска.
+2. Структурная диагностика содержит `id`, `severity`, `stage`, `message`;
+   обычная диагностика обязана иметь `span`, а ошибка (`error`) — `help`
+   либо хотя бы один `fix` (иначе `Diagnostic::validate` вернёт ошибку).
+   Внутренняя диагностика (`stage == internal`) требует `trace_id` и не
+   должна нести `fixes`.
+3. Для нового кода добавьте `Entry` в подходящий `explain_*.rs` и тест в
+   том крейте, где живёт правило. Тест `explain_tests.rs` сверяет каталог
+   с `ACTIVE_CODES` на точное равенство множеств кодов.
+4. Обновите `AGENTS/ERROR_CODES.md` и таблицы в
+   `docs/language/diagnostics.md` и `docs/language/en/diagnostics.md`
+   (все три файла генерируются из каталога `bpc explain`).
+5. `bpc explain <код>` должен печатать заголовок, слой, шаблон,
+   подсказку и пример; `--format=json` и `--format=agent` дают одинаковый
+   JSON `bpc.explain/1` с полями `schema`, `id`, `title`, `stage`,
+   `message`, `help`, `example`, `docs`. Слой в `bpc explain` — это
+   отдельная строка каталога (`parse`, `sema`, `type`, `layout`,
+   `strict`, `frontend`, `hir`, `bir`, `mir`), она не обязана совпадать
+   со значением `stage` в `Diagnostic`.

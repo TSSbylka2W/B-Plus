@@ -1,5 +1,5 @@
 use crate::ids::MirVReg;
-use crate::ir::{MirConst, MirInstr};
+use crate::ir::{MirConst, MirFunction, MirInstr};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 
 pub const MIN_VALUE: i64 = i64::MIN;
@@ -26,6 +26,7 @@ impl Range {
         }
     }
 
+    #[must_use]
     pub fn union(self, other: Self) -> Self {
         Self {
             lo: self.lo.min(other.lo),
@@ -33,6 +34,7 @@ impl Range {
         }
     }
 
+    #[must_use]
     pub fn widen(self, other: Self) -> Self {
         Self {
             lo: if other.lo < self.lo {
@@ -57,6 +59,45 @@ pub fn set(state: &mut [Range], reg: MirVReg, range: Range) {
     if let Some(slot) = state.get_mut(reg.index()) {
         *slot = range;
     }
+}
+
+pub fn entry_state(function: &MirFunction) -> Vec<Range> {
+    let mut state = vec![Range::top(); function.vregs.len()];
+    for (param, hint) in function.params.iter().zip(&function.param_ranges) {
+        if let Some((lo, hi)) = hint
+            && lo <= hi
+        {
+            set(&mut state, *param, Range { lo: *lo, hi: *hi });
+        }
+    }
+    state
+}
+
+pub fn nonnegative_positions(function: &MirFunction) -> Vec<Vec<Vec<bool>>> {
+    let count = function.vregs.len();
+    let states = crate::opt_bce::range_states(function);
+    function
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(block_index, block)| {
+            let mut state = states.get(block_index).cloned().flatten();
+            block
+                .instrs
+                .iter()
+                .map(|instr| {
+                    let row = state.as_ref().map_or_else(
+                        || vec![false; count],
+                        |values| values.iter().map(|range| range.lo >= 0).collect(),
+                    );
+                    if let Some(values) = state.as_mut() {
+                        transfer_instr(instr, values);
+                    }
+                    row
+                })
+                .collect()
+        })
+        .collect()
 }
 
 pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
@@ -98,10 +139,17 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         | MirInstr::GlobalAddr { dest, .. }
         | MirInstr::Offset { dest, .. }
         | MirInstr::Index { dest, .. }
-        | MirInstr::Load { dest, .. }
-        | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
-        | MirInstr::ReadEvent { dest, .. } => set(state, *dest, Range::top()),
+        | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::LoadBe { dest, .. } => set(state, *dest, Range::top()),
+        MirInstr::Load { dest, ty, .. } => {
+            let range = if matches!(ty, bpc_typecheck::Ty::Bool) {
+                Range { lo: 0, hi: 1 }
+            } else {
+                Range::top()
+            };
+            set(state, *dest, range);
+        }
         MirInstr::Call { dest, .. } => {
             if let Some(dest) = dest {
                 set(state, *dest, Range::top());
@@ -120,8 +168,11 @@ fn binary_range(op: BinaryOp, left: Range, right: Range) -> Range {
         BinaryOp::Add => pair(left.lo.checked_add(right.lo), left.hi.checked_add(right.hi)),
         BinaryOp::Subtract => pair(left.lo.checked_sub(right.hi), left.hi.checked_sub(right.lo)),
         BinaryOp::Multiply => multiply_range(left, right),
+        BinaryOp::Divide => divide_range(left, right),
         BinaryOp::Remainder => remainder_range(left, right),
         BinaryOp::BitAnd => bit_and_range(left, right),
+        BinaryOp::ShiftRight => shift_right_range(left, right),
+        BinaryOp::ShiftLeft => shift_left_range(left, right),
         BinaryOp::Equal
         | BinaryOp::NotEqual
         | BinaryOp::Less
@@ -160,11 +211,55 @@ fn multiply_range(left: Range, right: Range) -> Range {
     Range { lo, hi }
 }
 
+fn divide_range(left: Range, right: Range) -> Range {
+    if right.lo == right.hi && right.lo > 0 {
+        return Range {
+            lo: left.lo / right.lo,
+            hi: left.hi / right.lo,
+        };
+    }
+    Range::top()
+}
+
+fn shift_count(right: Range) -> Option<u32> {
+    (right.lo == right.hi).then(|| u32::try_from(right.lo.cast_unsigned() & 63).unwrap_or(0))
+}
+
+fn shift_right_range(left: Range, right: Range) -> Range {
+    let Some(count) = shift_count(right) else {
+        return Range::top();
+    };
+    Range {
+        lo: left.lo >> count,
+        hi: left.hi >> count,
+    }
+}
+
+fn shift_left_range(left: Range, right: Range) -> Range {
+    let Some(count) = shift_count(right) else {
+        return Range::top();
+    };
+    let Some(factor) = 1_i64.checked_shl(count) else {
+        return if left.lo == 0 && left.hi == 0 {
+            Range::constant(0)
+        } else {
+            Range::top()
+        };
+    };
+    pair(left.lo.checked_mul(factor), left.hi.checked_mul(factor))
+}
+
 fn remainder_range(left: Range, right: Range) -> Range {
     if right.lo == right.hi && right.lo > 0 && left.lo >= 0 {
         return Range {
             lo: 0,
             hi: left.hi.min(right.lo - 1),
+        };
+    }
+    if right.lo == right.hi && right.lo > 0 && left.hi <= 0 {
+        return Range {
+            lo: left.lo.max(-(right.lo - 1)),
+            hi: 0,
         };
     }
     Range::top()

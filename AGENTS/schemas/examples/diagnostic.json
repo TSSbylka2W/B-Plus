@@ -1,47 +1,23 @@
 {
-  "schema": "bpc.diagnostic/1",
-  "id": "E0142",
+  "id": "E0403",
   "severity": "error",
-  "stage": "borrow",
-  "message": "cannot move out of borrowed value",
-  "file": "examples/lock.b+",
-  "span": {
-    "start": 214,
-    "end": 219,
-    "line": 12,
-    "column": 9,
-    "end_line": 12,
-    "end_column": 14
-  },
-  "expected": "owned Buffer",
-  "found": "&Buffer",
-  "help": "clone the value or pass it by reference",
+  "stage": "frontend",
+  "message": "duplicate match arm pattern",
+  "file": "examples/stage9_unified.bplus",
+  "span": { "start": 67, "end": 81 },
+  "expected": null,
+  "found": null,
+  "help": "remove the arm that repeats an earlier pattern",
   "fixes": [
     {
-      "title": "borrow instead of move",
+      "title": "remove duplicate match arm",
       "safety": "safe",
       "edits": [
-        {
-          "start": 214,
-          "end": 219,
-          "text": "&state"
-        }
+        { "start": 67, "end": 81, "replacement": "" }
       ]
     }
   ],
-  "related": [
-    {
-      "file": "examples/lock.b+",
-      "span": {
-        "start": 198,
-        "end": 203,
-        "line": 11,
-        "column": 15,
-        "end_line": 11,
-        "end_column": 20
-      },
-      "message": "value is borrowed here"
-    }
-  ],
-  "docs": "AGENTS/ERROR_CODES.md#E0142"
+  "related": [],
+  "docs": ["AGENTS/ERROR_CODES.md#E0403"],
+  "trace_id": null
 }

@@ -4,19 +4,19 @@ Two kinds of single-line comments are supported.
 
 ## Slashes
 
-```b+
+```bplus
 // comment to end of line
 ```
 
 ## Double dash
 
-```b+
+```bplus
 -- also a comment to end of line
 ```
 
 ## Example
 
-```b+
+```bplus
 -- PLAN example
 state Idle {
     on start -> Running

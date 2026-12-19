@@ -1,7 +1,7 @@
 use super::Rules;
 use super::domain::{
-    InitState, Interval, State, add_interval, clamp_interval, div_interval, mul_interval,
-    rem_interval, sub_interval,
+    InitState, Interval, State, add_interval, clamp_interval, div_interval, fits_interval,
+    mul_interval, rem_interval, sub_interval,
 };
 use bpc_parser::ast::{AssignOp, BinaryOp, Expr};
 use bpc_resolver::DefId;
@@ -39,12 +39,21 @@ impl Rules<'_> {
                 .as_ref()
                 .is_none_or(|iv| iv.contains_zero() && !excluded_zero)
             {
-                self.report(
-                    "E0412",
-                    "divisor may be zero".to_owned(),
-                    span,
-                    "guard the divisor so it is provably non-zero",
-                );
+                if self.total {
+                    self.report(
+                        "E0449",
+                        "divisor may be zero in a total function".to_owned(),
+                        span,
+                        "use a static range that excludes zero or guard the divisor before dividing",
+                    );
+                } else {
+                    self.report(
+                        "E0412",
+                        "divisor may be zero".to_owned(),
+                        span,
+                        "guard the divisor so it is provably non-zero",
+                    );
+                }
                 return None;
             }
         }
@@ -59,6 +68,19 @@ impl Rules<'_> {
             BinaryOp::Remainder => rem_interval(&left, &right),
             _ => None,
         };
+        if self.total && !self.generic {
+            let safe = result
+                .as_ref()
+                .is_some_and(|value| fits_interval(value, ty));
+            if !safe {
+                self.report(
+                    "E0446",
+                    "arithmetic in a total function may overflow".to_owned(),
+                    span,
+                    "narrow operands with static ranges so the result fits the integer type",
+                );
+            }
+        }
         result.map(|value| clamp_interval(value, ty))
     }
 

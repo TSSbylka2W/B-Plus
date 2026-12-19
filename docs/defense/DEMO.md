@@ -21,34 +21,34 @@ powershell -NoProfile -ExecutionPolicy Bypass -File demo\run-demo.ps1
 
 Скрипт по очереди запускает `bpc strict` на файлах из `demo/errors/`
 (ожидаемы ошибки), затем на исправленных версиях из `demo/fixed/`
-(ожидаем `ok`), и в конце запускает `demo/fixed/fixed_total.b+`
+(ожидаем `ok`), и в конце запускает `demo/fixed/fixed_total.bplus`
 (вывод `55` и `3`).
 
 ## Что происходит на экране
 
 | Файл | Код | Суть |
 |------|-----|------|
-| `demo/errors/e0418_lock_wait.b+` | `E0418` | `net_tcp_accept` вызывается между `mutex_lock` и `mutex_unlock` |
-| `demo/errors/e0419_send_incomplete.b+` | `E0419` | результат `net_send` проверен только на `< 0`, а не на полные 4 байта |
-| `demo/errors/e0420_unjoined_task.b+` | `E0420` | `thread_spawn` без `thread_join` |
-| `demo/errors/e0421_allocation_limit.b+` | `E0421` | `mem_alloc(20000000)` выше лимита 16 MiB |
-| `demo/errors/e0422_missing_timeout.b+` | `E0422` | `net_tcp_connect(80)` без явного таймаута |
-| `demo/errors/e0423_free_in_flight.b+` | `E0423` | `mem_free(buf)` до завершения `net_iocp_recv` |
-| `demo/errors/e0424_discarded_bool.b+` | `E0424` | выражение `1 == 2` отброшено |
-| `demo/errors/e0425_infinite_loop.b+` | `E0425` | `loop` без `break` |
-| `demo/errors/e0425_recursion.b+` | `E0425` | рекурсивный `fib` без бюджета глубины |
-| `demo/errors/e0426_stack_frame.b+` | `E0426` | локальный массив `[9000]i64` требует 72000 байт > 65536 |
-| `demo/errors/e0427_assert.b+` | `E0427` | `assert(ok)` в total-функции |
-| `demo/errors/e0428_reuse_in_flight.b+` | `E0428` | `mem_write_u8(buf, 0, 1)` пока `net_iocp_recv` в полёте |
+| `demo/errors/e0418_lock_wait.bplus` | `E0418` | `net_tcp_accept` вызывается между `mutex_lock` и `mutex_unlock` |
+| `demo/errors/e0419_send_incomplete.bplus` | `E0419` | результат `net_send` проверен только на `< 0`, а не на полные 4 байта |
+| `demo/errors/e0420_unjoined_task.bplus` | `E0420` | `thread_spawn` без `thread_join` |
+| `demo/errors/e0421_allocation_limit.bplus` | `E0421` | `mem_alloc(20000000)` выше лимита 16 MiB |
+| `demo/errors/e0422_missing_timeout.bplus` | `E0422` | `net_tcp_connect(80)` без явного таймаута |
+| `demo/errors/e0423_free_in_flight.bplus` | `E0423` | `mem_free(buf)` до завершения `net_iocp_recv` |
+| `demo/errors/e0424_discarded_bool.bplus` | `E0424` | выражение `1 == 2` отброшено |
+| `demo/errors/e0425_infinite_loop.bplus` | `E0425` | `loop` без `break` |
+| `demo/errors/e0425_recursion.bplus` | `E0425` | рекурсивный `fib` без бюджета глубины |
+| `demo/errors/e0426_stack_frame.bplus` | `E0426` | локальный массив `[9000]i64` требует 72000 байт > 65536 |
+| `demo/errors/e0427_assert.bplus` | `E0427` | `assert(ok)` в total-функции |
+| `demo/errors/e0428_reuse_in_flight.bplus` | `E0428` | `mem_write_u8(buf, 0, 1)` пока `net_iocp_recv` в полёте |
 
 Исправленные версии в `demo/fixed/`:
 
-- `fixed_e0418_lock_wait.b+` — `mutex_unlock` до сетевого ожидания.
-- `fixed_e0419_send_complete.b+` — проверка `sent == 4`.
-- `fixed_e0420_joined_task.b+` — `thread_join(t)`.
-- `fixed_e0423_e0428_iocp.b+` — `net_iocp_wait`, затем чтение буфера и `mem_free`.
-- `fixed_io_uring.b+` — та же дисциплина для `io_uring_*`: `io_uring_wait`, затем освобождение.
-- `fixed_total.b+` — итеративный `fib`, ограниченный `loop` с `break`, использованный `bool`; выводит `55` и `3`.
+- `fixed_e0418_lock_wait.bplus` — `mutex_unlock` до сетевого ожидания.
+- `fixed_e0419_send_complete.bplus` — проверка `sent == 4`.
+- `fixed_e0420_joined_task.bplus` — `thread_join(t)`.
+- `fixed_e0423_e0428_iocp.bplus` — `net_iocp_wait`, затем чтение буфера и `mem_free`.
+- `fixed_io_uring.bplus` — та же дисциплина для `io_uring_*`: `io_uring_wait`, затем освобождение.
+- `fixed_total.bplus` — итеративный `fib`, ограниченный `loop` с `break`, использованный `bool`; выводит `55` и `3`.
 
 ## Сценарий выступления (5–7 минут)
 
@@ -59,20 +59,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File demo\run-demo.ps1
    отправки.
 3. **1:30–2:30.** `E0420`, `E0421` — задачи и жёсткие лимиты памяти.
 4. **2:30–3:30.** `E0423`, `E0428` — асинхронные буферы ядра: IOCP и
-   `io_uring`; показать `fixed_e0423_e0428_iocp.b+` и `fixed_io_uring.b+`.
+   `io_uring`; показать `fixed_e0423_e0428_iocp.bplus` и `fixed_io_uring.bplus`.
 5. **3:30–5:00.** `E0424`–`E0427` — total functions: must-use `bool`,
    завершение циклов и рекурсии, бюджет стека, запрет `assert`.
-6. **5:00–6:00.** Финальный `fixed_total.b+` печатает `55` и `3`; напомнить,
+6. **5:00–6:00.** Финальный `fixed_total.bplus` печатает `55` и `3`; напомнить,
    что те же правила применяются ко всем примерам (`checks_every_example_file`).
 
 ## Отдельные команды для показа вручную
 
 ```powershell
-.\target\debug\bpc.exe strict demo\errors\e0423_free_in_flight.b+
-.\target\debug\bpc.exe strict demo\errors\e0428_reuse_in_flight.b+
-.\target\debug\bpc.exe strict demo\fixed\fixed_e0423_e0428_iocp.b+
-.\target\debug\bpc.exe strict demo\fixed\fixed_io_uring.b+
-.\target\debug\bpc.exe run demo\fixed\fixed_total.b+
+.\target\debug\bpc.exe strict demo\errors\e0423_free_in_flight.bplus
+.\target\debug\bpc.exe strict demo\errors\e0428_reuse_in_flight.bplus
+.\target\debug\bpc.exe strict demo\fixed\fixed_e0423_e0428_iocp.bplus
+.\target\debug\bpc.exe strict demo\fixed\fixed_io_uring.bplus
+.\target\debug\bpc.exe run demo\fixed\fixed_total.bplus
 ```
 
 Ожидаемый результат: первые две команды печатают `error[E0423]` и
@@ -85,6 +85,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File demo\run-demo.ps1
   командой из раздела «Подготовка»).
 - `E0422` у `e0419` не будет: сокет получает таймаут через
   `net_set_timeout`, а `E0419` остаётся главной диагностикой.
-- В `demo/errors/e0419_send_incomplete.b+` дополнительно печатается `E0413`
+- В `demo/errors/e0419_send_incomplete.bplus` дополнительно печатается `E0413`
   (ранний `return` без закрытия сокета) — это нормально и показывает, что
   анализатор видит несколько нарушений сразу.

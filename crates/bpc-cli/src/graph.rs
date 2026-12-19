@@ -248,7 +248,7 @@ mod tests {
 
     fn mir() -> bpc_mir::MirProgram {
         let source = "fn main() {\n var total: i64 = 0\n for i in 0..3 { total += i }\n if total > 0 { print_i64(total) } else { print(\"zero\") }\n}";
-        match lower_source(source, "test.b+") {
+        match lower_source(source, "test.bplus") {
             Ok(program) => program,
             Err(diagnostics) => panic!("lowering failed: {diagnostics:?}"),
         }
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn handles_loop_free_programs() {
-        let program = match lower_source("fn main() { print_i64(1) }", "test.b+") {
+        let program = match lower_source("fn main() { print_i64(1) }", "test.bplus") {
             Ok(program) => program,
             Err(diagnostics) => panic!("lowering failed: {diagnostics:?}"),
         };

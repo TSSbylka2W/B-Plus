@@ -25,8 +25,30 @@ impl Lowerer<'_> {
                     address = self.offset_address(address, offset);
                     ty = layout.ty;
                 }
-                Projection::Index(index_reg) => {
-                    let (next, element) = self.index_address(&ty, address, *index_reg)?;
+                Projection::EnumField { variant, field } => {
+                    let Ty::Named(def) = ty.clone() else {
+                        self.error(
+                            "E0701",
+                            "enum payload projection applied to a non-enum value".to_owned(),
+                            ByteSpan::saturating_new(0, 0),
+                        );
+                        return None;
+                    };
+                    let Some(layout) = self.layouts.enum_field(def, *variant, *field).cloned()
+                    else {
+                        self.error(
+                            "E0701",
+                            "enum payload field has no layout".to_owned(),
+                            ByteSpan::saturating_new(0, 0),
+                        );
+                        return None;
+                    };
+                    let offset = i64::try_from(layout.offset).unwrap_or(i64::MAX);
+                    address = self.offset_address(address, offset);
+                    ty = layout.ty;
+                }
+                Projection::Index { index, proven } => {
+                    let (next, element) = self.index_address(&ty, address, *index, *proven)?;
                     address = next;
                     ty = element;
                 }

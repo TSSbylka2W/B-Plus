@@ -42,6 +42,7 @@ fn emit_open(asm: &mut Assembler, flags: u64) {
 }
 
 pub fn file_open(asm: &mut Assembler) {
+    let read = asm.label();
     let write = asm.label();
     let append = asm.label();
     let opened = asm.label();
@@ -49,20 +50,21 @@ pub fn file_open(asm: &mut Assembler) {
     prologue(asm);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rdi);
     asm.test(Reg::Rsi, Reg::Rsi);
-    asm.jump_if(Cond::Equal, opened);
+    asm.jump_if(Cond::Equal, read);
     asm.alu_imm32(AluOp::Compare, Reg::Rsi, 1);
     asm.jump_if(Cond::Equal, write);
     asm.alu_imm32(AluOp::Compare, Reg::Rsi, 2);
     asm.jump_if(Cond::Equal, append);
     asm.jump(fail_label);
+    asm.bind(read);
+    emit_open(asm, OPEN_READ);
+    asm.jump(opened);
     asm.bind(write);
     emit_open(asm, OPEN_WRITE);
     asm.jump(opened);
     asm.bind(append);
     emit_open(asm, OPEN_APPEND);
     asm.bind(opened);
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, fail_label);
     normalize(asm);
     epilogue(asm);
     fail(asm, fail_label);
