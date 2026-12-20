@@ -165,6 +165,10 @@ fn vm_native_and_llvm_agree_on_arithmetic_calls_and_state() {
              }\n",
         ),
         (
+            "when_select",
+            "fn classify(x: i64) -> i64 { return when { x < 0 => -1, x == 0 => 0, _ => x * 2 } } fn main() { var total: i64 = 0 var i: i64 = -3 while i <= 3 { total = total * 10 + classify(i) i += 1 } print_i64(total) }\n",
+        ),
+        (
             "plan_machine",
             "state Idle {\n\
              var count: i64[0..16] = 0\n\

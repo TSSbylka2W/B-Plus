@@ -59,6 +59,7 @@ impl Parser {
             TokenKind::Pipe | TokenKind::PipePipe => self.parse_closure(),
             TokenKind::KwIf => self.parse_if_expression(),
             TokenKind::KwMatch => self.parse_match_expression(),
+            TokenKind::KwWhen => self.parse_when_expression(),
             TokenKind::KwReturn => {
                 self.advance();
                 let value = if can_start_expr(self.kind()) {

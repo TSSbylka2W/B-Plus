@@ -31,6 +31,7 @@ fn lookup_ascii_keyword(text: &str) -> Option<TokenKind> {
         "break" => TokenKind::KwBreak,
         "continue" => TokenKind::KwContinue,
         "match" => TokenKind::KwMatch,
+        "when" => TokenKind::KwWhen,
         "struct" => TokenKind::KwStruct,
         "enum" => TokenKind::KwEnum,
         "trait" => TokenKind::KwTrait,

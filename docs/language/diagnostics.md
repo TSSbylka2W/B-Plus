@@ -129,6 +129,7 @@ bpc fix broken.bplus -w       # перезаписать файл
 | [E0332](../../AGENTS/ERROR_CODES.md#E0332) | constant shift amount out of range | `type` | shift amount is negative or at least the type bit width |
 | [E0333](../../AGENTS/ERROR_CODES.md#E0333) | conflicting borrow | `type` | cannot borrow or access a place while a conflicting borrow is active |
 | [E0334](../../AGENTS/ERROR_CODES.md#E0334) | invalid reference lifetime | `type` | reference does not live long enough |
+| [E0335](../../AGENTS/ERROR_CODES.md#E0335) | non-exhaustive when expression | `parse` | when expression must end with a `_ => value` fallback arm |
 | [E0401](../../AGENTS/ERROR_CODES.md#E0401) | non-exhaustive match | `strict` | non-exhaustive match, missing variants: {list} |
 | [E0402](../../AGENTS/ERROR_CODES.md#E0402) | unreachable match arm | `strict` | match arm is unreachable after a catch-all pattern |
 | [E0403](../../AGENTS/ERROR_CODES.md#E0403) | duplicate match arm | `strict` | duplicate match arm pattern |
