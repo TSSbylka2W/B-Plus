@@ -1,9 +1,13 @@
 # B-Plus — язык и компилятор `bpc`
 
-**B-Plus** — компилируемый системный язык с собственным синтаксисом (`{}`-блоки,
-`fn`, `let`/`let mut`/`var`, явные типы, `state`/`on`/`entry`/`pipeline`),
-статической проверкой и формальной моделью. Название языка пишется **B-Plus**
-(не `B+`); исходники — `.bplus`. Компилятор
+**B-Plus** — компилируемый системный язык с собственным синтаксисом
+(`state`/`on`/`entry`/`pipeline`, явные типы, статическая проверка) и
+формальной моделью. Каноническая запись — математический синтаксис:
+выражение `when`, конвейер `~>`, `guard ... else`, статические диапазоны
+`i64[0..N]`, контракты `requires`/`ensures`/`decreases`, `#[total]`,
+view-структуры `field Name : Bytes<N>`, векторы `u8x16`/`BitPlane<N>`,
+автоматы `state` с `timeout` и `final state`. Название языка пишется
+**B-Plus** (не `B+`); исходники — `.bplus`. Компилятор
 `bpc` (`1.0.0-dev`) написан на Rust (workspace из 16 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
 внешнего линкера, libc и CRT.
@@ -95,53 +99,129 @@ Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, benchmark
         пик памяти B-Plus 3.18–3.39 MiB против Rust 3.48–3.58 MiB.
 ```
 
-## 2. Примеры языка
+## 2. Математический синтаксис
 
-Минимальная программа — `METAL`-домен, исполнение от `fn main`:
+Каноническая запись B-Plus — выражения, диапазоны, контракты и модели
+памяти, а не императивные цепочки операторов. Грамматика ядра — `Def 1`,
+§2.1 [FORMAL.md](docs/FORMAL.md); полные правила —
+[docs/language/README.md](docs/language/README.md).
+
+`when` — выражение с обязательной ветвью `_` (без неё `E0335`), `~>` —
+левоассоциативный конвейер (`x ~> f(a)` = `f(x, a)`, приоритет ниже `||`),
+`guard` — ранний выход по предусловию:
 
 ```bplus
+fn double(x: i64) -> i64 { return x * 2 }
+fn add(a: i64, b: i64) -> i64 { return a + b }
+
+fn pick(xs: [3]i64, i: i64) -> i64 {
+    guard (i >= 0 && i < len(xs)) else { return -1 }
+    return xs[i]
+}
+
 fn main() {
-    print("Hello, B-Plus\n")
-}
-```
-
-PLAN-домен — детерминированная машина состояний `M = (S, s₀, E, δ, F)`.
-Порядок перехода: `exit(current) → body(transition) → entry(target)`.
-
-```bplus
-state Locked {
-    on open [key == 1] -> Opened
-    entry { print("locked\n") }
-}
-
-state Opened {
-    on close -> Locked
-    entry { print("opened\n") }
-}
-```
-
-Явные типы, `let`/`let mut`/`var`, вывод типа из инициализатора:
-
-```bplus
-fn sum(values: []i64) -> i64 {
-    let mut total: i64 = 0
-    let mut i: i64 = 0
-    while i < len(values) {
-        total += values[i]
-        i += 1
+    let a: i64 = pick([10, 20, 30], 1) ~> double ~> add(3)
+    let label: i64 = when {
+        a < 0 => -1,
+        a == 0 => 0,
+        _ => 1,
     }
-    return total
+    print_i64(label)
 }
 ```
 
-Строгий контракт `#[total]` со статическим диапазоном `i64[0..N]`: диапазон
-`[lo, hi)` исключает верхнюю границу, индекс доказывается статически и
-`BoundsCheck` в MIR опускается.
+Контракты `requires`/`ensures`, статические диапазоны `i64[0..N]`
+(полуинтервал `[0, N)`), `pure` и завершаемость `#[total]`/`decreases`
+проверяются в `bpc-strict`; недоказанное даёт `E0511`/`E0512`:
 
 ```bplus
+fn make(x: i64) -> i64 requires(x >= 0) ensures(result >= 0) {
+    if x < 0 { return 0 }
+    return x
+}
+
+pure fn add(a: i64[0..100], b: i64[0..100]) -> i64[0..200] {
+    return a + b
+}
+
 #[total]
-fn at<const N: i64>(buf: [N]i64, idx: i64[0..N]) -> i64 {
-    return buf[idx]
+fn countdown(n: i64[0..100]) -> i64[0..100] decreases(n) {
+    guard n > 0 else { return 0 }
+    return countdown(n - 1)
+}
+```
+
+Память описывается как байтовая модель: `field Name : Bytes<N>` задаёт
+раскладку с явными смещениями (`sizeof(Name) == N`, `alignof == 1`,
+выход за границу — `E0323`), `view` — доступ без копирования,
+`u8x16`/`u8x32`/`i16x16`/`u64x4` и `BitPlane<N>` — векторные кортежи с
+операциями `+ - ^ & | ~ == !=` (AVX2/SSE2):
+
+```bplus
+field Header : Bytes<8> {
+    kind: u16 @ 0
+    len: u16 @ 2
+    payload: u32 @ 4
+}
+
+fn total(header: view Header) -> i64 {
+    return ((*header).kind as i64) + ((*header).payload as i64)
+}
+
+fn main() {
+    var raw: [8]u8 = [1, 0, 2, 0, 5, 0, 0, 0]
+    let header: view Header = (&mut raw) as view Header
+    print_i64(total(header))
+}
+```
+
+```bplus
+fn blend(a: u8x16, b: u8x16) -> u8x16 {
+    return (a + b) ^ (a & b)
+}
+
+fn main() {
+    let a: [16]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    let b: [16]u8 = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    let r: [16]u8 = blend(a as u8x16, b as u8x16) as [16]u8
+    print_i64(r[0] as i64)
+    print_i64(r[15] as i64)
+}
+```
+
+Состояние — детерминированный автомат `M = (S, s₀, E, δ, F)`; порядок
+перехода `exit(current) → body(transition) → entry(target)`.
+`timeout(ms) -> State` — ребро по дедлайну (литерал `1..=600000`, иначе
+`E0467`), `final state` — терминальное состояние (граф проверяется кодами
+`E0454`–`E0459`):
+
+```bplus
+state Wait {
+    timeout(5) -> Ready { print("timeout") }
+}
+
+state Ready {
+    entry { print("ready") }
+    always -> Done
+}
+
+final state Done {
+    entry { print("done") }
+}
+```
+
+Голое железо: `asm!`, `mmio_*`, `#[stack_limit(N)]`, `--freestanding` /
+`--target x86_64-none`; libc, CRT и рантайма нет:
+
+```bplus
+#[stack_limit(4096)]
+fn kernel_main() -> i64 {
+    let cr0: i64 = read_cr0()
+    asm!("cli")
+    outb(1008, 65)
+    asm!("sti")
+    if cr0 < 0 { return 1 }
+    return 0
 }
 ```
 
@@ -168,14 +248,26 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 проверяются одинаково для sync- и async-вызовов. Пример:
 [examples/async_io.bplus](examples/async_io.bplus).
 
-Дополнительные примеры: [examples/plan/lock.bplus](examples/plan/lock.bplus),
-[examples/pointers.bplus](examples/pointers.bplus),
-[examples/view_structs.bplus](examples/view_structs.bplus),
+Исходники примеров: [benchmarks/field_stream.bplus](benchmarks/field_stream.bplus)
+(`field Packet : Bytes<32>`, `BitPlane<256>`, `~>`, `when`),
+[examples/ergonomics.bplus](examples/ergonomics.bplus) (`guard`, разделители полей),
+[examples/stage7_contracts.bplus](examples/stage7_contracts.bplus)
+(`requires`/`ensures`/`decreases`/`pure`),
+[examples/view_structs.bplus](examples/view_structs.bplus) (`view struct`),
+[examples/plan_timeout.bplus](examples/plan_timeout.bplus) (`timeout`,
+`final state`), [examples/freestanding_kernel.bplus](examples/freestanding_kernel.bplus)
+(`asm!`, `mmio_*`, `#[stack_limit]`), [examples/vectors.bplus](examples/vectors.bplus),
 [examples/static_ranges.bplus](examples/static_ranges.bplus),
 [examples/generics.bplus](examples/generics.bplus),
 [examples/comptime.bplus](examples/comptime.bplus),
-[examples/threads.bplus](examples/threads.bplus),
-[benchmarks/field_stream.bplus](benchmarks/field_stream.bplus).
+[examples/threads.bplus](examples/threads.bplus).
+
+> **Архив.** Старый C-подобный синтаксис (императивные `while`/`let mut`,
+> примеры без `when`, `~>`, статических диапазонов, контрактов,
+> view-структур и векторов) сохранён в ветке
+> [`archive/c-like-syntax`](https://gitlab.com/bylka2W/B-Plus/-/tree/archive/c-like-syntax)
+> и помечен там как архив ([ARCHIVE.md](https://gitlab.com/bylka2W/B-Plus/-/blob/archive/c-like-syntax/ARCHIVE.md)).
+> Канонический стиль языка — приведённый выше математический синтаксис.
 
 ## 3. B-Plus и Rust: сопоставление по конструкциям
 
@@ -192,6 +284,9 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | Структура | `struct`, естественная раскладка `repr(C)`; `#[packed]`, `#[align(N)]` | `struct`, `#[repr(C)]`, `#[repr(packed)]` |
 | View | `view struct` / `*View`; `field Name : Bytes<N>` | `#[repr(C)]` + сырые указатели |
 | Перечисление | `enum`: варианты — целочисленные константы; `match` — оператор | `enum` — ADT; `match` — выражение с деструктуризацией |
+| `when` | `when { cond => value, _ => value }` — выражение, ветвь `_` обязательна (`E0335`) | `match`-выражение |
+| Конвейер | `x ~> f(a)` = `f(x, a)`, левоассоциативный, приоритет ниже `\|\|` | нет (методы, итераторы) |
+| Директивы | `#[total]`, `decreases`, `requires`/`ensures`, `#[depth(N)]`, `#[stack_limit(N)]`, `#[hot_path]`, `#[secret]` | атрибуты, `where`-клаузы, `#[inline]` |
 | Обобщения | мономорфизация `fn f<T>`, `struct Box<T>` | мономорфизация, `impl`-блоки |
 | Трейты | `trait`, `impl Trait for T`, границы `T: A + B`; `Self` в сигнатурах | `trait`, `impl`, `where` |
 | Const generics | `const N: i64`/`u64`; `[N]i64`, `N + C`, `N - C` | `const N: usize` |
@@ -203,7 +298,7 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | Ошибки | runtime-паника `134` при выходе за границы; код возврата `-1` в I/O-builtin'ах | `Result<T, E>`, `?` |
 | Модули | `import "path.bplus"`, `std/*.bplus` | `mod`, crate, Cargo |
 | Точка входа | `fn main()`, `entry main {}`, `async fn main()` | `fn main()` |
-| Операторы | фиксированный приоритет, без перегрузки | перегрузка через `std::ops` |
+| Операторы | фиксированный приоритет, без перегрузки; конвейер `~>` ниже `\|\|` | перегрузка через `std::ops` |
 | Проверка | 119 кодов `E0xxx`, `bpc explain`, машинные `fixes` | rustc / clippy |
 
 Полное описание синтаксиса и семантики: [docs/language/README.md](docs/language/README.md)
@@ -344,9 +439,13 @@ MIT. См. [LICENSE](LICENSE).
 
 # B-Plus — language and `bpc` compiler
 
-**B-Plus** is a compiled systems language with its own syntax (`{}` blocks, `fn`,
-`let`/`let mut`/`var`, explicit types, `state`/`on`/`entry`/`pipeline`),
-static checking and a formal model. The language name is written **B-Plus**
+**B-Plus** is a compiled systems language with its own syntax
+(`state`/`on`/`entry`/`pipeline`, explicit types, static checking) and a
+formal model. The canonical notation is the mathematical syntax: `when`
+expressions, the `~>` pipeline, `guard ... else`, static ranges `i64[0..N]`,
+contracts `requires`/`ensures`/`decreases`, `#[total]`, view structs
+`field Name : Bytes<N>`, vectors `u8x16`/`BitPlane<N>`, and `state` automata
+with `timeout` and `final state`. The language name is written **B-Plus**
 (not `B+`); sources are `.bplus`. `bpc` (`1.0.0-dev`)
 is written in Rust (16-crate workspace, edition 2024) and builds one source
 into Windows PE32+ (`x64`) and Linux ELF64 (`x86-64`) without an external
@@ -381,6 +480,97 @@ collatz 1.88, fib 0.78, field_stream 0.24, loop_sum 1.47, matmul 0.86,
 sieve 0.89, sort 0.95; B-Plus peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 MiB
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
+## Mathematical syntax (canonical)
+
+`when` is an expression whose `_` arm is mandatory (`E0335`), `~>` is a
+left-associative pipeline (`x ~> f(a)` = `f(x, a)`), `guard ... else` exits
+early on a precondition:
+
+```bplus
+fn double(x: i64) -> i64 { return x * 2 }
+fn add(a: i64, b: i64) -> i64 { return a + b }
+
+fn pick(xs: [3]i64, i: i64) -> i64 {
+    guard (i >= 0 && i < len(xs)) else { return -1 }
+    return xs[i]
+}
+
+fn main() {
+    let a: i64 = pick([10, 20, 30], 1) ~> double ~> add(3)
+    let label: i64 = when {
+        a < 0 => -1,
+        a == 0 => 0,
+        _ => 1,
+    }
+    print_i64(label)
+}
+```
+
+Contracts `requires`/`ensures`, static ranges `i64[0..N]` (`[0, N)`), `pure`
+and termination `#[total]`/`decreases` are checked by `bpc-strict`
+(`E0511`/`E0512`):
+
+```bplus
+fn make(x: i64) -> i64 requires(x >= 0) ensures(result >= 0) {
+    if x < 0 { return 0 }
+    return x
+}
+
+pure fn add(a: i64[0..100], b: i64[0..100]) -> i64[0..200] {
+    return a + b
+}
+
+#[total]
+fn countdown(n: i64[0..100]) -> i64[0..100] decreases(n) {
+    guard n > 0 else { return 0 }
+    return countdown(n - 1)
+}
+```
+
+Memory as a byte model (`field Name : Bytes<N>`, `view`) and vectors as
+tuples (`u8x16`, `BitPlane<N>`):
+
+```bplus
+field Header : Bytes<8> {
+    kind: u16 @ 0
+    len: u16 @ 2
+    payload: u32 @ 4
+}
+
+fn total(header: view Header) -> i64 {
+    return ((*header).kind as i64) + ((*header).payload as i64)
+}
+
+fn blend(a: u8x16, b: u8x16) -> u8x16 {
+    return (a + b) ^ (a & b)
+}
+```
+
+State machines: `timeout(ms) -> State` (`1..=600000`, else `E0467`) and
+terminal `final state` (`E0454`–`E0459`):
+
+```bplus
+state Wait {
+    timeout(5) -> Ready { print("timeout") }
+}
+
+state Ready {
+    entry { print("ready") }
+    always -> Done
+}
+
+final state Done {
+    entry { print("done") }
+}
+```
+
+Bare metal: `asm!`, `mmio_*`, `#[stack_limit(N)]`, `--freestanding`. The old
+C-like syntax (imperative `while`/`let mut`, examples without `when`, `~>`,
+static ranges, contracts, view structs and vectors) is archived in the branch
+[`archive/c-like-syntax`](https://gitlab.com/bylka2W/B-Plus/-/tree/archive/c-like-syntax)
+and labelled there as the archive
+([ARCHIVE.md](https://gitlab.com/bylka2W/B-Plus/-/blob/archive/c-like-syntax/ARCHIVE.md)).
+
 ## B-Plus vs Rust
 
 | Construct | B-Plus | Rust |
@@ -395,6 +585,9 @@ sieve 0.89, sort 0.95; B-Plus peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 Mi
 | Struct | `struct`, natural `repr(C)` layout; `#[packed]`, `#[align(N)]` | `struct`, `#[repr(C)]`, `#[repr(packed)]` |
 | View | `view struct`/`*View`; `field Name : Bytes<N>` | `#[repr(C)]` + raw pointers |
 | Enum/match | variants are integer constants; `match` is a statement | ADT enum; `match` expression |
+| `when` | `when { cond => value, _ => value }` expression, `_` arm required (`E0335`) | `match` expression |
+| Pipeline | `x ~> f(a)` = `f(x, a)`, left-associative, below `\|\|` | none (methods, iterators) |
+| Directives | `#[total]`, `decreases`, `requires`/`ensures`, `#[depth(N)]`, `#[stack_limit(N)]`, `#[hot_path]`, `#[secret]` | attributes, `where` clauses, `#[inline]` |
 | Generics | monomorphized `fn f<T>`, `struct Box<T>` | monomorphized generics |
 | Traits | `trait`, `impl Trait for T`, bounds `T: A + B` | `trait`, `impl`, `where` |
 | Const generics | `const N: i64`/`u64`; `[N]i64`, `N + C`, `N - C` | `const N: usize` |
@@ -406,7 +599,7 @@ sieve 0.89, sort 0.95; B-Plus peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 Mi
 | Errors | runtime panic `134` on out-of-bounds; `-1` in I/O builtins | `Result<T, E>`, `?` |
 | Modules | `import "path.bplus"`, `std/*.bplus` | `mod`, crate, Cargo |
 | Entry | `fn main()`, `entry main {}`, `async fn main()` | `fn main()` |
-| Operators | fixed precedence, no overloading | overloading via `std::ops` |
+| Operators | fixed precedence, no overloading; `~>` pipeline below `\|\|` | overloading via `std::ops` |
 | Diagnostics | 119 codes `E0xxx`, `bpc explain`, machine `fixes` | rustc / clippy |
 
 ## Build (Windows)
