@@ -8,7 +8,8 @@
 Компилятор `bpc 1.0.0-dev` написан на Rust (workspace из 16 крейтов,
 edition 2024). Исходники — `.bplus`. Путь компиляции:
 `parser + imports → resolver → typecheck → strict → HIR → BIR → MIR
-(оптимизация и верификация) → native x64 PE/ELF или LLVM IR`.
+(оптимизация и верификация) → native x64 PE/ELF или LLVM (`bpc-llvm` +
+`clang -O3 -march=native` для `--release` на host-цели с фолбэком на native)`.
 Устаревшая Zig-реализация сохранена в `zig/` как история.
 
 Проверки текущего состояния:
@@ -20,7 +21,7 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
   `clang`, 1 freestanding-кейс — по ELF/flat-образу);
 - `cargo fmt --all -- --check` — форматирование без расхождений;
-- 117 активных кодов диагностик, все покрыты `bpc explain` и
+- 119 активных кодов диагностик, все покрыты `bpc explain` и
   `AGENTS/ERROR_CODES.md`.
 
 ## Definition of done
@@ -68,10 +69,11 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   заморозкой записи в источник и запретом копирования/хранения view-значений.
 - Borrow checker `&`/`&mut` (`E0333`, `E0334`), layout-атрибуты
   `#[repr(C)]`/`#[packed]`/`#[align(N)]`, big-endian типы, `sizeof`/`alignof`.
-- Диагностика: 117 кодов, байтовые спаны, `help`, машинные `fixes`,
+- Диагностика: 119 кодов, байтовые спаны, `help`, машинные `fixes`,
   `bpc explain` (human/json/agent), `bpc fix`, `BPC_DIAG_LOG`.
 - Вывод: нативный x64 PE/ELF, `bpc dll`, LLVM IR (`bpc emit-llvm`,
-  `bpc run --backend llvm`), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`,
+  `bpc run --backend llvm`, `bpc run --release` и `bpc build --release` через
+  `bpc-llvm` с фолбэком на native), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`,
   `bpc graph` (Mermaid/HTML + SVG для PLAN и pipeline).
 - Инструменты: `bpc fmt`, `bpc test`, `bpc doctor`, `bpc graph`, `bpc llms`,
   `bpc init`, `bpc mcp`, тесты и уроки.
@@ -85,6 +87,17 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   локальных эндпоинтов (`E0463`), secret branch/compare (`E0464`), одноразовые
   нонсы (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск/чексуммы
   и `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
+- Производительность и выразительность: `when`-таблицы, `field Name : Bytes<N>`
+  с явными смещениями и `view`, `Bytes<N>`, `BitPlane<8..256>`, оператор
+  конвейера `~>` (`lhs ~> f(args)` → `f(lhs, args)`, приоритет ниже `||`),
+  Stream Fusion в MIR (слияние соседних counted-циклов `for i in S..E` с
+  независимыми телами), CMOV, AVX2/SSE2 runtime CPUID-dispatch для
+  `mem_find_pattern`/`mem_checksum32` (`VPTEST` zero-skip, `vzeroupper`),
+  LLVM-аннотации `fastcc`, `@llvm.assume`, `align 64`.
+
+- `bpc build` (то же, что `bpc run`, но только запись образа); `--release` и
+  `bpc run --release` используют `bpc-llvm` (`clang -O3 -march=native`) с
+  автофолбэком на native; `bpc doctor` печатает строку `llvm:`.
 
 ## Дальше (не входит в текущий срез)
 
@@ -93,14 +106,17 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
 - Реальные AF_XDP/RIO кольца и NIC-тесты на Linux/Windows-хостах с
   соответствующими привилегиями; сейчас рантайм возвращает `-1` (graceful
   fallback), а strict/capability/linearity-правила и тесты готовы.
-- AVX2/SSE4.2 runtime CPUID-dispatch для `mem_find_pattern`/`mem_checksum32`,
-  декларативный `bitstruct`/`net_header`, `#[total]`+`deadline_ms` для
+- Декларативный `bitstruct`/`net_header`, `#[total]`+`deadline_ms` для
   PLAN-машин и опциональный Linux seccomp.
+- YMM tiling, masked tails и слияние с учётом регистрового давления для
+  Stream Fusion; `VPSHUFB` lookup synthesis и `VPGATHERDD`.
 - Файберы/зелёные потоки и единый сетевой поллер поверх IOCP/epoll.
 - Расширенные доказательства границ срезов и реляционных связей.
 - SoA-раскладка, стабильный ABI и инструменты для DLL.
 - Захватывающие замыкания в `thread_spawn`, многоаргументные итераторы
   замыканий.
-- Финальная полировка LLVM-пути и бенчмарки против C/Rust на новом бэкенде.
+- Финальная полировка LLVM-пути (неподдерживаемые builtin'ы вроде `str_concat`
+  пока требуют нативного бэкенда); бенчмарки B+ против Rust на LLVM-пути
+  записаны в `benchmarks/RESULTS.md`.
 - Решение по судьбе `zig/`, `build.ps1`, `bpc.bat`, `.gitlab-ci.yml` и
   `tools/*` (сейчас относятся к legacy Zig-эпохе).

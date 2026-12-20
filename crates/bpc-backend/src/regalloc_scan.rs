@@ -149,15 +149,7 @@ fn record_instr(
             sret,
         } => {
             use_reg!(*callee);
-            for arg in args {
-                use_reg!(*arg);
-            }
-            if let Some(value) = sret {
-                use_reg!(*value);
-            }
-            if let Some(value) = dest {
-                def!(*value);
-            }
+            record_call(*dest, args, *sret, position, starts, ends, used);
         }
         MirInstr::Offset { dest, base, .. } => {
             use_reg!(*base);
@@ -178,26 +170,70 @@ fn record_instr(
             use_reg!(*address);
             use_reg!(*value);
         }
+        other => record_extra(other, position, starts, ends, used),
+    }
+}
+
+fn record_extra(
+    instr: &MirInstr,
+    position: usize,
+    starts: &mut [usize],
+    ends: &mut [usize],
+    used: &mut [bool],
+) {
+    match instr {
         MirInstr::MemCopy { dest, source, .. } => {
-            use_reg!(*dest);
-            use_reg!(*source);
+            touch(*dest, position, starts, ends, used);
+            touch(*source, position, starts, ends, used);
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
         } => {
-            use_reg!(*dest);
-            use_reg!(*left);
-            use_reg!(*right);
+            touch(*dest, position, starts, ends, used);
+            touch(*left, position, starts, ends, used);
+            touch(*right, position, starts, ends, used);
         }
         MirInstr::VectorUnary { dest, operand, .. } => {
-            use_reg!(*dest);
-            use_reg!(*operand);
+            touch(*dest, position, starts, ends, used);
+            touch(*operand, position, starts, ends, used);
         }
-        MirInstr::Zero { address, .. } => use_reg!(*address),
+        MirInstr::Zero { address, .. } => touch(*address, position, starts, ends, used),
         MirInstr::BoundsCheck { index, length } => {
-            use_reg!(*index);
-            use_reg!(*length);
+            touch(*index, position, starts, ends, used);
+            touch(*length, position, starts, ends, used);
         }
+        MirInstr::Select {
+            dest,
+            condition,
+            then_value,
+            else_value,
+        } => {
+            touch(*condition, position, starts, ends, used);
+            touch(*then_value, position, starts, ends, used);
+            touch(*else_value, position, starts, ends, used);
+            record_def(*dest, position, starts, ends, used);
+        }
+        _ => {}
+    }
+}
+
+fn record_call(
+    dest: Option<MirVReg>,
+    args: &[MirVReg],
+    sret: Option<MirVReg>,
+    position: usize,
+    starts: &mut [usize],
+    ends: &mut [usize],
+    used: &mut [bool],
+) {
+    for arg in args {
+        touch(*arg, position, starts, ends, used);
+    }
+    if let Some(value) = sret {
+        touch(value, position, starts, ends, used);
+    }
+    if let Some(value) = dest {
+        record_def(value, position, starts, ends, used);
     }
 }
 

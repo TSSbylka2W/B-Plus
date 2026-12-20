@@ -144,10 +144,13 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 - Windows-only E2E-кейсы: `examples/threads.bplus`, `atomics.bplus`,
   `thread_pool.bplus` (6-е поле `windows`). На Linux-цели они не входят в прогон.
 - `bpc dll` — только формат Windows; на Linux-хосте он не запускается.
-- `bpc run --release` выбирает LLVM-бэкенд, только если `clang` доступен в
-  `PATH` и `--backend` не задан; иначе используется native. `--backend llvm`
-  требует `clang` всегда (иначе ошибка `LLVM backend requires \`clang\`...`).
+- `bpc run --release` и `bpc build --release` выбирают LLVM-бэкенд
+  (`clang -O3 -march=native`), если `--backend` не задан, цель host и `clang`
+  доступен (`BPC_CLANG`, `PATH` или стандартные пути); иначе используется
+  native. Debug-режим всегда native, `--backend native` — ручной выбор.
+  Явный `--backend llvm` требует `clang` всегда (иначе ошибка
+  `LLVM backend requires \`clang\`...`).
 - `/dev/null`, пути с обратными слэшами и кодировка консоли зависят от ОС;
   примеры используют временные файлы в текущем каталоге/`%TEMP%`.
-- `bpc doctor` проверяет сборку PE и ELF на любом хосте, но не запускает
-  не-host образ.
+- `bpc doctor` проверяет сборку PE и ELF на любом хосте и печатает строку
+  `llvm:` (доступность `clang`), но не запускает не-host образ.

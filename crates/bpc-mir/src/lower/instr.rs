@@ -163,54 +163,6 @@ impl Lowerer<'_> {
         });
     }
 
-    fn lower_enum_variant(
-        &mut self,
-        dest: RegId,
-        enum_id: bpc_hir::EnumId,
-        variant: u32,
-        fields: &[RegId],
-    ) {
-        let Some(def) = self.hir.enum_item(enum_id).map(|item| item.def) else {
-            return;
-        };
-        let Some(layout) = self.layouts.enum_layout(def).cloned() else {
-            return;
-        };
-        if !layout.has_payload {
-            self.emit_into(dest, |lower, dest| {
-                lower.emit(MirInstr::Const {
-                    dest,
-                    value: MirConst::Int(u64::from(variant)),
-                });
-            });
-            return;
-        }
-        let Storage::Slot(slot) = self.storage(dest) else {
-            return;
-        };
-        let base = self.slot_address(slot);
-        self.zero_at(base, layout.size);
-        let tag = self.alloc_vreg(Ty::Int(bpc_typecheck::IntKind::U64));
-        self.emit(MirInstr::Const {
-            dest: tag,
-            value: MirConst::Int(u64::from(variant)),
-        });
-        self.store_word(base, tag);
-        for (index, field) in fields.iter().enumerate() {
-            let Ok(field_index) = u32::try_from(index) else {
-                continue;
-            };
-            let Some(field_layout) = self.layouts.enum_field(def, variant, field_index).cloned()
-            else {
-                continue;
-            };
-            let offset = i64::try_from(field_layout.offset).unwrap_or(i64::MAX);
-            let address = self.offset_address(base, offset);
-            let storage = self.storage(*field);
-            self.store_value_at(address, storage, &field_layout.ty);
-        }
-    }
-
     fn lower_enum_tag(&mut self, dest: RegId, value: RegId) {
         let ty = self.reg_type(value);
         if self.layouts.is_aggregate(&ty) {

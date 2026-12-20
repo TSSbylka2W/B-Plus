@@ -43,4 +43,6 @@ mod parser_extended_tests;
 #[cfg(test)]
 mod parser_tests;
 #[cfg(test)]
+mod pipe_tests;
+#[cfg(test)]
 mod range_bound_tests;

@@ -52,7 +52,13 @@ impl Lexer<'_> {
             b'^' => self.two_char(next, b'=', TokenKind::CaretEq, TokenKind::Caret),
             b'&' => self.ampersand_kind(next),
             b'|' => self.pipe_kind(next),
-            b'~' => TokenKind::Tilde,
+            b'~' => match next {
+                Some(b'>') => {
+                    self.bump();
+                    TokenKind::TildeArrow
+                }
+                _ => TokenKind::Tilde,
+            },
             b'#' => TokenKind::Hash,
             b'@' => TokenKind::At,
             b'?' => TokenKind::Question,

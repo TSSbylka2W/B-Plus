@@ -5,7 +5,7 @@ use crate::support::VOID;
 use bpc_mir::{MirFunction, MirProgram};
 
 pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
-    let mut module = Module::new(program);
+    let mut module = Module::new(program, triple);
     let mut functions = Vec::with_capacity(program.functions.len());
     for function in &program.functions {
         functions.push(emit_function(&mut module, program, function)?);
@@ -14,7 +14,13 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
     let mut runtime = Vec::new();
     let needed = module.runtime_needed.clone();
     for kind in needed {
-        runtime.push(crate::runtime::define(kind, &mut module)?);
+        let text = crate::runtime::define(kind, &mut module)?;
+        let text = if module.runtime_is_fast(kind) {
+            text
+        } else {
+            text.replacen("define fastcc ", "define ", 1)
+        };
+        runtime.push(text);
     }
     let mut output = Vec::new();
     output.push("; ModuleID = 'bpc'".to_owned());
@@ -47,8 +53,14 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
     }
     output.push(main);
     output.push(String::new());
-    output.push("attributes #0 = { nounwind willreturn }".to_owned());
-    output.push("attributes #1 = { nounwind willreturn optnone noinline }".to_owned());
+    output.push(
+        "attributes #0 = { nounwind willreturn \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
+            .to_owned(),
+    );
+    output.push(
+        "attributes #1 = { nounwind willreturn optnone noinline \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
+            .to_owned(),
+    );
     for meta in &module.meta {
         output.push(meta.clone());
     }
@@ -69,11 +81,16 @@ fn emit_main(module: &Module, program: &MirProgram) -> Result<String, LlvmError>
         ));
     }
     let name = crate::context::function_name(entry.id);
-    let mut lines = vec!["define i32 @main() {".to_owned(), "entry:".to_owned()];
-    if signature.ret == VOID {
-        lines.push(format!("  call void {name}()"));
+    let cc = if module.is_fast(entry.id) {
+        "fastcc "
     } else {
-        lines.push(format!("  %result = call {} {name}()", signature.ret));
+        ""
+    };
+    let mut lines = vec!["define i32 @main() #0 {".to_owned(), "entry:".to_owned()];
+    if signature.ret == VOID {
+        lines.push(format!("  call {cc}void {name}()"));
+    } else {
+        lines.push(format!("  %result = call {cc}{} {name}()", signature.ret));
     }
     lines.push("  ret i32 0".to_owned());
     lines.push("}".to_owned());

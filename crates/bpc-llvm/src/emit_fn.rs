@@ -1,8 +1,7 @@
 use crate::analysis::FunctionAnalysis;
-use crate::context::{
-    FuncSig, Module, function_attributes, function_name, param_attributes, return_attributes,
-};
+use crate::context::{FuncSig, Module, function_name};
 use crate::error::LlvmError;
+use crate::signatures::{function_attributes, param_attributes, return_attributes};
 use crate::support::I64;
 use bpc_mir::{InstrFacts, MirFunction, MirProgram, MirVReg};
 use std::fmt::Write as _;
@@ -85,6 +84,9 @@ impl<'a> FnEmitter<'a> {
     fn emit_header(&mut self) {
         let ret_attrs = return_attributes(self.function, &self.sig);
         let mut header = String::from("define ");
+        if self.module.is_fast(self.function.id) {
+            header.push_str("fastcc ");
+        }
         if !ret_attrs.is_empty() {
             header.push_str(&ret_attrs);
             header.push(' ');
@@ -124,7 +126,11 @@ impl<'a> FnEmitter<'a> {
         }
         for (index, slot) in self.function.slots.iter().enumerate() {
             let bytes = slot.bytes.max(1);
-            let align = slot.align.max(1);
+            let align = if slot.bytes >= 32 {
+                slot.align.max(64)
+            } else {
+                slot.align.max(1)
+            };
             self.push(format!(
                 "  %s{index} = alloca [{bytes} x i8], align {align}"
             ));
@@ -143,10 +149,12 @@ impl<'a> FnEmitter<'a> {
                 sret.index()
             ));
         }
+        self.emit_entry_assumes();
         self.push(format!("  br label %b{}", self.function.entry.index()));
     }
 
-    fn finish(self) -> String {
+    fn finish(mut self) -> String {
+        self.lines.push("}".to_owned());
         self.lines.join("\n")
     }
 

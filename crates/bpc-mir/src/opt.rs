@@ -40,11 +40,13 @@ fn optimize_function(function: &mut MirFunction) {
     crate::opt_algebra::simplify_algebra(function);
     crate::opt_branch::fold_proven_branches(function);
     remove_unreachable(function);
+    crate::opt_select::select_diamonds(function);
     crate::opt_chain::simplify_address_chains(function);
     crate::opt_mem::forward_memory(function);
     propagate_copies(function);
     coalesce_single_def_copies(function);
     crate::opt_licm::hoist_invariants(function);
+    crate::opt_stream_fusion::fuse_streams(function);
     eliminate_dead_code(function);
 }
 
@@ -55,7 +57,7 @@ fn vreg_ty(function: &MirFunction, reg: MirVReg) -> &Ty {
         .map_or(&Ty::Any, |info| &info.ty)
 }
 
-fn const_instr(dest: MirVReg, value: u64) -> MirInstr {
+pub fn const_instr(dest: MirVReg, value: u64) -> MirInstr {
     MirInstr::Const {
         dest,
         value: MirConst::Int(value),
@@ -155,6 +157,12 @@ fn fold_instr(
             };
             folded.map_or(fallback, |bits| const_instr(dest, bits))
         }
+        MirInstr::Select {
+            dest,
+            condition,
+            then_value,
+            else_value,
+        } => crate::opt_select::fold_select(dest, condition, then_value, else_value, consts),
         MirInstr::Cast {
             dest,
             operand,
@@ -213,7 +221,7 @@ fn fold_binary_instr(
     simplified
 }
 
-fn set_const(consts: &mut HashMap<MirVReg, u64>, dest: MirVReg, value: Option<u64>) {
+pub fn set_const(consts: &mut HashMap<MirVReg, u64>, dest: MirVReg, value: Option<u64>) {
     if let Some(bits) = value {
         consts.insert(dest, bits);
     } else {
@@ -243,6 +251,7 @@ pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::Select { dest, .. }
         | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }

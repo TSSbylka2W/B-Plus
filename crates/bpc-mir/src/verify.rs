@@ -162,6 +162,12 @@ impl Verifier<'_> {
                 self.check_vreg(function, *base, vreg_count);
                 self.check_vreg(function, *index, vreg_count);
             }
+            other => self.verify_instr_tail(function, other, vreg_count),
+        }
+    }
+
+    fn verify_instr_tail(&mut self, function: &MirFunction, instr: &MirInstr, vreg_count: usize) {
+        match instr {
             MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
                 self.check_vreg(function, *address, vreg_count);
                 self.check_vreg(function, *value, vreg_count);
@@ -173,6 +179,18 @@ impl Verifier<'_> {
                 self.check_vreg(function, *index, vreg_count);
                 self.check_vreg(function, *length, vreg_count);
             }
+            MirInstr::Select {
+                dest,
+                condition,
+                then_value,
+                else_value,
+            } => {
+                self.check_vreg(function, *dest, vreg_count);
+                self.check_vreg(function, *condition, vreg_count);
+                self.check_vreg(function, *then_value, vreg_count);
+                self.check_vreg(function, *else_value, vreg_count);
+            }
+            _ => {}
         }
     }
 

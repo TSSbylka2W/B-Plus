@@ -6,6 +6,13 @@ pub fn split_generic(name: &str) -> Option<(String, Vec<String>)> {
     Some((name.get(..start)?.to_owned(), split_top_args(inner)))
 }
 
+pub fn is_builtin_generic_type(base: &str, args: &[String]) -> bool {
+    if base == "Arena" || base == "arena" {
+        return is_builtin_arena_args(args);
+    }
+    matches!(base, "Bytes" | "BitPlane") && is_builtin_arena_args(args)
+}
+
 pub fn is_builtin_arena_args(args: &[String]) -> bool {
     args.len() == 1 && {
         let digits = args[0].replace('_', "");

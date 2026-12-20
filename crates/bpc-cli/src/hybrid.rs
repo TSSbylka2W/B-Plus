@@ -9,6 +9,12 @@ pub fn ir_text(program: &MirProgram) -> Result<String, CliError> {
         .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
 }
 
+pub fn build_llvm(program: &MirProgram, output: &str) -> Result<(), CliError> {
+    let ir = ir_text(program)?;
+    bpc_llvm::compile_ir(&ir, std::path::Path::new(output))
+        .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
+}
+
 pub fn run_llvm(program: &MirProgram, output: Option<&str>) -> Result<u8, CliError> {
     let ir = ir_text(program)?;
     let path = temp_exe_path();

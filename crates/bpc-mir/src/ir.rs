@@ -185,6 +185,12 @@ pub enum MirInstr {
         dest: MirVReg,
         events: Vec<String>,
     },
+    Select {
+        dest: MirVReg,
+        condition: MirVReg,
+        then_value: MirVReg,
+        else_value: MirVReg,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

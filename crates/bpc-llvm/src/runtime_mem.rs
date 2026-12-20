@@ -7,10 +7,10 @@ const MEMSET_DECL: &str = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 imm
 
 pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, LlvmError> {
     match kind {
-        BuiltinFunction::MemAlloc => Ok(mem_alloc(module, false)),
-        BuiltinFunction::MemAllocZeroed => Ok(mem_alloc(module, true)),
-        BuiltinFunction::MemFree => Ok(mem_free(module)),
-        BuiltinFunction::MemFreeSecret => Ok(mem_free_secret(module)),
+        BuiltinFunction::MemAlloc
+        | BuiltinFunction::MemAllocZeroed
+        | BuiltinFunction::MemFree
+        | BuiltinFunction::MemFreeSecret => crate::runtime_alloc::define(kind, module),
         BuiltinFunction::MemMarkSecret => Ok(finish(
             kind,
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
@@ -59,70 +59,6 @@ pub fn finish(kind: BuiltinFunction, lines: Vec<String>) -> String {
     body.extend(lines);
     body.push("}".to_owned());
     body.join("\n")
-}
-
-fn mem_alloc(module: &mut Module, zeroed: bool) -> String {
-    let kind = if zeroed {
-        BuiltinFunction::MemAllocZeroed
-    } else {
-        BuiltinFunction::MemAlloc
-    };
-    let call = if zeroed {
-        module.require_extern("calloc", "declare ptr @calloc(i64, i64)");
-        "  %ptr = call ptr @calloc(i64 1, i64 %a0)".to_owned()
-    } else {
-        module.require_extern("malloc", "declare ptr @malloc(i64)");
-        "  %ptr = call ptr @malloc(i64 %a0)".to_owned()
-    };
-    finish(
-        kind,
-        vec![
-            "entry:".to_owned(),
-            "  %ok = icmp sgt i64 %a0, 0".to_owned(),
-            "  br i1 %ok, label %alloc, label %fail".to_owned(),
-            "alloc:".to_owned(),
-            call,
-            "  ret ptr %ptr".to_owned(),
-            "fail:".to_owned(),
-            "  ret ptr null".to_owned(),
-        ],
-    )
-}
-
-fn mem_free(module: &mut Module) -> String {
-    module.require_extern("free", "declare void @free(ptr)");
-    finish(
-        BuiltinFunction::MemFree,
-        vec![
-            "entry:".to_owned(),
-            "  %empty = icmp eq ptr %a0, null".to_owned(),
-            "  br i1 %empty, label %done, label %release".to_owned(),
-            "release:".to_owned(),
-            "  call void @free(ptr %a0)".to_owned(),
-            "  br label %done".to_owned(),
-            "done:".to_owned(),
-            "  ret i64 0".to_owned(),
-        ],
-    )
-}
-
-fn mem_free_secret(module: &mut Module) -> String {
-    module.require_intrinsic("llvm.memset.p0.i64", MEMSET_DECL);
-    finish(
-        BuiltinFunction::MemFreeSecret,
-        vec![
-            "entry:".to_owned(),
-            "  %empty = icmp eq ptr %a0, null".to_owned(),
-            "  %neg = icmp slt i64 %a1, 0".to_owned(),
-            "  %bad = or i1 %empty, %neg".to_owned(),
-            "  br i1 %bad, label %fail, label %clear".to_owned(),
-            "clear:".to_owned(),
-            "  call void @llvm.memset.p0.i64(ptr %a0, i8 0, i64 %a1, i1 false)".to_owned(),
-            "  ret i64 0".to_owned(),
-            "fail:".to_owned(),
-            "  ret i64 -1".to_owned(),
-        ],
-    )
 }
 
 fn mem_const_eq(module: &mut Module, secret: bool) -> String {

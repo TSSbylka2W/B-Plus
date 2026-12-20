@@ -56,9 +56,9 @@ crates/
 ├── bpc-lexer/                токены, курсор, ключевые слова, литералы (11 .rs)
 ├── bpc-parser/               AST, парсер, module_loader (load_program*), arena/,
 │                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!,
-│                             expr_when.rs для when, item_field.rs для field),
+│                             expr_when.rs для when, item_field.rs для field, pipe.rs для ~>),
 │                             traits/, comptime, defer, RAII,
-│                             try-десугаринг (76 .rs)
+│                             pipe_tests.rs, try-десугаринг (78 .rs)
 ├── bpc-resolver/             имена, области, импорты, Resolution, vector_names.rs (13 .rs)
 ├── bpc-typecheck/            типы, вывод, borrow checker (включая view structs), match,
 │                             vectors (vector_ty.rs, vector_tests.rs), layout/, const_eval,
@@ -70,36 +70,48 @@ crates/
 │                             lower/pin.rs (21 .rs)
 ├── bpc-bir/                  BIR, lower/, verify (16 .rs)
 ├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength, algebra, assign,
-│                             slot_analysis, slot_copy), verify (39 .rs)
+│                             slot_analysis, slot_copy, range_ops, opt_range_ops.rs,
+│                             opt_select*.rs (Select/CMOV: select, scan, apply, view, tests),
+│                             opt_stream_fusion*.rs (fuse, loops, mem, ops, plan, apply, tests)),
+│                             verify (52 .rs)
 ├── bpc-llvm/                 LLVM IR, аннотации памяти, emit_vector.rs, secret.rs,
-│                             runtime_perf.rs, driver (clang) (27 .rs)
+│                             runtime_perf.rs, runtime_alloc.rs, fast_functions.rs (fastcc),
+│                             signatures.rs (сигнатуры, атрибуты, address-taken builtins),
+│                             emit_proof.rs (@llvm.assume, align 64), emit_division.rs,
+│                             proof_tests.rs, driver (поиск clang, -O3 -march=native) (33 .rs)
 ├── bpc-backend/              нативный x64: codegen*.rs, codegen_free.rs (freestanding),
-│                             emit*.rs, emit_vector*.rs, cpu_features.rs, CMOV, regalloc*,
-│                             x64/ (vector.rs, asm_priv.rs), layout.rs, pe.rs, elf.rs,
+│                             emit*.rs, emit_addr_eligible.rs, emit_vector*.rs, cpu_features.rs, CMOV, regalloc*,
+│                             x64/ (vector.rs, sse.rs, asm_priv.rs), layout.rs, pe.rs, elf.rs,
 │                             imports.rs, runtime*.rs (asm_runtime, mmio_runtime,
-│                             uring_runtime, uring_io, linux_thread, perf_runtime, raw_net_runtime,
-│                             csprng_runtime, futex_runtime), win_*.rs (win_perf, win_console),
-│                             freestanding_tests.rs, examples/ (92 .rs)
+│                             uring_runtime, uring_io, linux_thread, perf_runtime, perf_find,
+│                             perf_checksum, raw_net_runtime, csprng_runtime, futex_runtime),
+│                             win_*.rs (win_perf, win_console),
+│                             freestanding_tests.rs, examples/ (96 .rs)
 ├── bpc-vm/                   байткод-машина, uring.rs, threads.rs, hardware.rs,
-│                             stdlib_perf.rs, exec_vector.rs, встроенные функции (25 .rs)
-├── bpc-cli/                  бинарник bpc: main.rs, commands.rs, args*.rs,
-│                             pipeline.rs, native.rs, hybrid.rs, fixer.rs,
-│                             formatter.rs, doctor.rs, tester.rs, dump.rs,
-│                             graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
+│                             stdlib_perf.rs, exec_vector.rs, exec_ops.rs, встроенные функции (26 .rs)
+├── bpc-cli/                  бинарник bpc: main.rs, commands.rs, args*.rs (args_compile.rs
+│                             для run/build), compile.rs (выбор LLVM/native/фолбэк),
+│                             pipeline.rs, native.rs, hybrid.rs (run_llvm/build_llvm),
+│                             fixer.rs, formatter.rs, doctor.rs (строка llvm), tester.rs,
+│                             dump.rs, graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
 │                             render.rs, diag_log.rs, llms.rs, init.rs, mcp.rs,
-│                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs,
-│                             tests/differential.rs, tests/vector_copy.rs,
-│                             tests/field_diff.rs (48 .rs)
+│                             mcp_json.rs; tests/build_command.rs, tests/lessons.rs,
+│                             tests/tooling.rs, tests/differential.rs, tests/vector_copy.rs,
+│                             tests/field_diff.rs, tests/stream_fusion.rs,
+│                             tests/select_inline.rs (53 .rs)
 ├── bpc-proto/                checksum, http/, packet/, websocket; tests/, benches/ (16 .rs)
 └── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs, random.rs (17 .rs)
 ```
 
 Тестовые файлы `*_tests.rs` лежат рядом с модулями; `bpc-cli` дополнительно
-имеет интеграционные `tests/lessons.rs` (уроки кодов), `tests/tooling.rs`
+имеет интеграционные `tests/build_command.rs` (`bpc build` native и release),
+`tests/lessons.rs` (уроки кодов), `tests/tooling.rs`
 (`llms`/`init`/`mcp`, `graph`), `tests/differential.rs` (VM/native/LLVM
 дифференциальные прогоны, включая векторы), `tests/vector_copy.rs`
-(регрессия 32-байтовых копий в широких векторных блоках) и
-`tests/field_diff.rs` (zero-copy `field`/`view` в VM/native/LLVM).
+(регрессия 32-байтовых копий в широких векторных блоках),
+`tests/field_diff.rs` (zero-copy `field`/`view` в VM/native/LLVM),
+`tests/stream_fusion.rs` (Stream Fusion и `~>` в VM/native) и
+`tests/select_inline.rs` (регрессия ремапа операндов `Select` при инлайне).
 
 ## `docs/`
 
@@ -168,8 +180,11 @@ demo/
 benchmarks/
 ├── collatz.bplus, fib.bplus, loop_sum.bplus, matmul.bplus, sieve.bplus,
 │   sort.bplus (были .b+ в Zig-эпоху)
-├── compare.ps1 (legacy), run.ps1 (B+ vs Rust, rustc -O), zero_copy.ps1,
-│   RESULTS.md (текущие честные замеры 2026-12-20 + исторические заметки)
+├── field_stream.bplus (потоково-полевой: field Packet : Bytes<32>,
+│   BitPlane<256>, ~>, when); rust/field_stream.rs — эквивалент на [u8; 32]
+├── compare.ps1 (B+ vs Rust: время и память пика, backend/LLVM probe, 2026-12-20),
+│   run.ps1 (B+ vs Rust по времени), zero_copy.ps1, RESULTS.md (текущие честные
+│   замеры 2026-12-20 через LLVM bpc-llvm + исторические заметки)
 ├── c/, cpp/, python/, rust/, zig/   исходники для сравнения
 └── build/                    игнорируется Git (кэши сборки, в т.ч. Zig)
 ```

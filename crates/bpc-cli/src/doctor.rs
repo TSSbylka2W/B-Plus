@@ -27,6 +27,11 @@ pub fn run() -> Result<String, CliError> {
         out,
         "pipeline: parser, resolver, typecheck, hir, bir, mir, backend"
     );
+    let llvm = bpc_llvm::clang_program().map_or_else(
+        || "unavailable (release falls back to native)".to_owned(),
+        |path| format!("available ({})", path.display()),
+    );
+    let _ = writeln!(out, "llvm: {llvm}");
     let _ = writeln!(
         out,
         "self-test: ok (pe {} bytes, elf {} bytes)",

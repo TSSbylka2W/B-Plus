@@ -74,14 +74,18 @@
 - **`bpc run` и не-host цель.** Код 1 и сообщение
   `cannot run <Target> image on this host`; файл пишется только с `-o`/`--output`
   (до ошибки). Без `-o` образа на диске не остаётся.
-- **`bpc run --release`.** Автоматически выбирает LLVM только при наличии
-  `clang` в `PATH` и отсутствии явного `--backend`. Иначе — native. Документы
-  не должны обещать LLVM-ускорение без `clang`.
+- **`bpc run --release` / `bpc build --release`.** Автоматически выбирают LLVM
+  (`clang -O3 -march=native`), если `clang` доступен (`BPC_CLANG`, `PATH` или
+  стандартные каталоги) и нет явного `--backend`; иначе — native. Debug-режим
+  всегда native. Документы не должны обещать LLVM-ускорение без `clang`.
 - **LLVM и `--target`.** `bpc run --backend llvm --target linux` на Windows
   отклоняется: `LLVM backend supports only the host target, not Linux`. Без
-  `clang` — `LLVM backend requires \`clang\`, but it was not found on PATH`.
-- **`bpc doctor`.** Только собирает встроенный пример в PE и ELF и проверяет
-  размер ≥ 64 байт; ничего не исполняет и не проверяет внешние инструменты.
+  `clang` — `LLVM backend requires \`clang\`, but it was not found on PATH or in
+  standard locations; set BPC_CLANG`. `--release` с не-host целью или
+  freestanding автоматически идёт через native.
+- **`bpc doctor`.** Собирает встроенный пример в PE и ELF, проверяет размер
+  ≥ 64 байт и печатает строку `llvm: available (<path>)` или
+  `llvm: unavailable (release falls back to native)`; образы не исполняет.
 - **`bpc test`.** Без `test`-блоков возвращает `no inline tests found`. Каждый
   тест печатает `test <имя> ... ok`; при ненулевом коде возврата —
   `inline tests failed with exit code N` (код 1 у `bpc`).
@@ -110,7 +114,10 @@
   (`Test-ElfImage`), а не запускает его. Не пытайтесь «запустить ELF» на
   Windows и не считайте это багом `bpc`.
 - **LLVM-кейсы без `clang`.** E2E не пропускает их: вызывает `emit-llvm` и
-  проверяет маркеры IR. Наличие `clang` переключает кейс на реальный запуск.
+  проверяет маркеры IR. Раннер ищет `clang` только в `PATH` (не в `BPC_CLANG`
+  и не в стандартных каталогах), поэтому при `clang` вне `PATH` LLVM-кейсы
+  E2E проверяются по маркерам IR, а `bpc run --release` всё равно использует
+  `bpc-llvm`.
 
 ## E2E и документация
 

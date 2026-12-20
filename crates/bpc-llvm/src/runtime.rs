@@ -184,17 +184,17 @@ pub fn header(kind: BuiltinFunction) -> String {
         .map(|(index, ty)| format!("{ty} %a{index}"))
         .collect();
     let noalias = if builtin_returns_ptr(kind) {
-        "noalias "
+        "align 64 noalias "
     } else {
         ""
     };
     let secret = if crate::secret::is_secret_builtin(kind) {
         " #1"
     } else {
-        ""
+        " #0"
     };
     format!(
-        "define {noalias}{} {}({}){secret} {{",
+        "define fastcc {noalias}{} {}({}){secret} {{",
         runtime_return_type(kind),
         runtime_name(kind),
         params.join(", ")

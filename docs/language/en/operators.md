@@ -49,6 +49,21 @@ if a > b && b != 0 {
 }
 ```
 
+## Pipeline
+
+| Operator | Equivalent |
+|----------|------------|
+| `x ~> f` | `f(x)` |
+| `x ~> f(a, b)` | `f(x, a, b)` |
+
+Left-associative with precedence below `\|\|`. The left operand becomes the
+first argument of the call; the right operand is a function name or call.
+
+```bplus
+let a: i64 = 5 ~> double ~> add(3)
+let b: i64 = 5 ~> add(3) ~> double
+```
+
 ## Compound assignment
 
 | Operator | Equivalent |
@@ -68,7 +83,8 @@ High to low:
 3. `+`, `-`;
 4. `==`, `!=`, `<`, `<=`, `>`, `>=`;
 5. `&&`;
-6. `\|\|`.
+6. `\|\|`;
+7. `~>` (left-associative).
 
 Parentheses override precedence:
 

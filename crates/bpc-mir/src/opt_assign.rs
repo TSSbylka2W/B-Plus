@@ -150,6 +150,16 @@ fn count_uses(instr: &MirInstr, uses: &mut [u32]) {
             add(*index);
             add(*length);
         }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            add(*condition);
+            add(*then_value);
+            add(*else_value);
+        }
     }
 }
 

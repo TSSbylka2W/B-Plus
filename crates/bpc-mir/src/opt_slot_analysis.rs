@@ -172,6 +172,16 @@ impl Analysis {
                 self.add_use(*index, block, pos, UseKind::Other);
                 self.add_use(*length, block, pos, UseKind::Other);
             }
+            MirInstr::Select {
+                condition,
+                then_value,
+                else_value,
+                ..
+            } => {
+                self.add_use(*condition, block, pos, UseKind::Other);
+                self.add_use(*then_value, block, pos, UseKind::Other);
+                self.add_use(*else_value, block, pos, UseKind::Other);
+            }
             MirInstr::Const { .. }
             | MirInstr::FuncAddr { .. }
             | MirInstr::GlobalAddr { .. }

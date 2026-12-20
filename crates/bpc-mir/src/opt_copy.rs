@@ -154,6 +154,16 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
             fix(index);
             fix(length);
         }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            fix(condition);
+            fix(then_value);
+            fix(else_value);
+        }
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
         | MirInstr::SlotAddr { .. }

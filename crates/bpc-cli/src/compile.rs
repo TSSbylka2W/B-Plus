@@ -1,0 +1,142 @@
+use crate::args::{Backend, Target};
+use crate::args_free::FreeOptions;
+use crate::error::CliError;
+use crate::hybrid;
+use crate::native;
+use crate::pipeline;
+use bpc_mir::MirProgram;
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Mode {
+    Run,
+    Build,
+}
+
+#[derive(Clone, Copy)]
+struct Request<'a> {
+    program: &'a MirProgram,
+    source: &'a str,
+    mode: Mode,
+    target: Option<Target>,
+    output: Option<&'a str>,
+    backend: Option<Backend>,
+    release: bool,
+    freestanding: Option<&'a FreeOptions>,
+}
+
+pub fn run(
+    path: &str,
+    target: Option<Target>,
+    output: Option<&str>,
+    backend: Option<Backend>,
+    release: bool,
+    freestanding: Option<&FreeOptions>,
+) -> Result<u8, CliError> {
+    let program = pipeline::lower_file(path)?;
+    execute(Request {
+        program: &program,
+        source: path,
+        mode: Mode::Run,
+        target,
+        output,
+        backend,
+        release,
+        freestanding,
+    })
+}
+
+pub fn build(
+    path: &str,
+    target: Option<Target>,
+    output: Option<&str>,
+    backend: Option<Backend>,
+    release: bool,
+    freestanding: Option<&FreeOptions>,
+) -> Result<u8, CliError> {
+    let program = pipeline::lower_file(path)?;
+    execute(Request {
+        program: &program,
+        source: path,
+        mode: Mode::Build,
+        target,
+        output,
+        backend,
+        release,
+        freestanding,
+    })
+}
+
+fn execute(request: Request<'_>) -> Result<u8, CliError> {
+    let Request {
+        program,
+        source,
+        mode,
+        target,
+        output,
+        backend,
+        release,
+        freestanding,
+    } = request;
+    if freestanding.is_some() && backend == Some(Backend::Llvm) {
+        return Err(CliError::Runtime(
+            "LLVM backend does not support freestanding mode; use `--backend native`".to_owned(),
+        ));
+    }
+    let chosen = backend.unwrap_or_else(|| {
+        if release && freestanding.is_none() && bpc_llvm::clang_available() {
+            Backend::Llvm
+        } else {
+            Backend::Native
+        }
+    });
+    if chosen == Backend::Llvm {
+        let host = target.unwrap_or_else(Target::host);
+        if !host.is_host() {
+            return Err(CliError::Runtime(format!(
+                "LLVM backend supports only the host target, not {host:?}"
+            )));
+        }
+        if mode == Mode::Build {
+            let output = output.map_or_else(|| default_output(source, host), str::to_owned);
+            return hybrid::build_llvm(program, &output).map(|()| 0);
+        }
+        return hybrid::run_llvm(program, output);
+    }
+    let target = target.unwrap_or_else(Target::host);
+    let bytes = native::image(program, target, freestanding)?;
+    if mode == Mode::Build {
+        let output = output.map_or_else(|| default_output(source, target), str::to_owned);
+        native::write_image(&bytes, &output)?;
+        return Ok(0);
+    }
+    if freestanding.is_some() {
+        let output = output.ok_or_else(|| {
+            CliError::Runtime("freestanding builds require `-o <output>`".to_owned())
+        })?;
+        native::write_image(&bytes, output)?;
+        return Err(CliError::Runtime(format!(
+            "cannot run a freestanding image on this host; image written to `{output}`"
+        )));
+    }
+    if let Some(output) = output {
+        native::write_image(&bytes, output)?;
+    }
+    if !target.is_host() {
+        return Err(CliError::Runtime(format!(
+            "cannot run {target:?} image on this host"
+        )));
+    }
+    native::run_image(&bytes, target)
+}
+
+fn default_output(source: &str, target: Target) -> String {
+    let extension = match target {
+        Target::Windows => "exe",
+        Target::Linux => "elf",
+        Target::X86_64None => "bin",
+    };
+    let mut output = PathBuf::from(source);
+    output.set_extension(extension);
+    output.to_string_lossy().into_owned()
+}

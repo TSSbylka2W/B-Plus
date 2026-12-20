@@ -59,6 +59,14 @@ pub enum Command {
         release: bool,
         freestanding: Option<crate::args_free::FreeOptions>,
     },
+    Build {
+        path: String,
+        target: Option<Target>,
+        output: Option<String>,
+        backend: Option<Backend>,
+        release: bool,
+        freestanding: Option<crate::args_free::FreeOptions>,
+    },
     EmitLlvm {
         path: String,
         output: Option<String>,
@@ -117,7 +125,8 @@ where
         return Ok(Command::Help);
     };
     match first.as_str() {
-        "run" => run_command(&mut iter),
+        "run" => crate::args_compile::compile_command(&mut iter, false),
+        "build" => crate::args_compile::compile_command(&mut iter, true),
         "check" => path_command(&mut iter, Command::Check),
         "strict" => path_command(&mut iter, Command::Strict),
         "test" => path_command(&mut iter, Command::Test),
@@ -141,102 +150,11 @@ where
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
         other if other.starts_with('-') => Err(format!("unknown option `{other}`")),
-        other => run_command(&mut std::iter::once(other.to_owned()).chain(iter)),
+        other => crate::args_compile::compile_command(
+            &mut std::iter::once(other.to_owned()).chain(iter),
+            false,
+        ),
     }
-}
-
-fn run_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut path: Option<String> = None;
-    let mut target: Option<Target> = None;
-    let mut output: Option<String> = None;
-    let mut backend: Option<Backend> = None;
-    let mut release = false;
-    let mut freestanding = false;
-    let mut free = crate::args_free::FreeOptions::default();
-    while let Some(arg) = iter.next() {
-        if let Some(value) = arg.strip_prefix("--backend=") {
-            backend = Some(Backend::parse(value)?);
-            continue;
-        }
-        if let Some(value) = arg.strip_prefix("--base=") {
-            free.base = Some(crate::args_free::parse_base(value)?);
-            continue;
-        }
-        if let Some(value) = arg.strip_prefix("--entry=") {
-            free.entry = Some(crate::args_free::parse_entry(value)?);
-            continue;
-        }
-        match arg.as_str() {
-            "--backend" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `--backend`".to_owned())?;
-                backend = Some(Backend::parse(&value)?);
-            }
-            "--release" => release = true,
-            "--freestanding" => freestanding = true,
-            "--flat" => free.flat = true,
-            "--base" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `--base`".to_owned())?;
-                free.base = Some(crate::args_free::parse_base(&value)?);
-            }
-            "--entry" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `--entry`".to_owned())?;
-                free.entry = Some(crate::args_free::parse_entry(&value)?);
-            }
-            "--target" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `--target`".to_owned())?;
-                target = Some(Target::parse(&value)?);
-            }
-            "-o" | "--output" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `--output`".to_owned())?;
-                output = Some(value);
-            }
-            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
-            other => {
-                if path.is_some() {
-                    return Err(format!("unexpected argument `{other}`"));
-                }
-                path = Some(other.to_owned());
-            }
-        }
-    }
-    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    let free_flags = free.flat || free.base.is_some() || free.entry.is_some();
-    if freestanding && matches!(target, Some(Target::Windows | Target::Linux)) {
-        return Err("`--freestanding` conflicts with an OS target".to_owned());
-    }
-    if free_flags && !(freestanding || matches!(target, Some(Target::X86_64None))) {
-        return Err(
-            "`--flat`, `--base` and `--entry` require `--freestanding` or `--target x86_64-none`"
-                .to_owned(),
-        );
-    }
-    let freestanding = if freestanding || matches!(target, Some(Target::X86_64None)) {
-        target = Some(Target::X86_64None);
-        Some(free)
-    } else {
-        None
-    };
-    Ok(Command::Run {
-        path,
-        target,
-        output,
-        backend,
-        release,
-        freestanding,
-    })
 }
 
 fn write_command<I>(iter: &mut I, build: fn(String, bool) -> Command) -> Result<Command, String>

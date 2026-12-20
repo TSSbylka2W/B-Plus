@@ -30,7 +30,10 @@ pub fn image(
 
 pub fn write_image(bytes: &[u8], path: &str) -> Result<(), CliError> {
     std::fs::write(path, bytes)
-        .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))
+        .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+    #[cfg(unix)]
+    make_executable(Path::new(path))?;
+    Ok(())
 }
 
 pub fn write_stdout(bytes: &[u8]) -> Result<(), CliError> {

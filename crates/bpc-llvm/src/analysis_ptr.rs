@@ -201,11 +201,32 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             mark(state, *left);
             mark(state, *right);
         }
+        MirInstr::Select {
+            dest,
+            then_value,
+            else_value,
+            ..
+        } => propagate_select(*dest, *then_value, *else_value, state),
         MirInstr::Binary { .. }
         | MirInstr::Unary { .. }
         | MirInstr::BoundsCheck { .. }
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
+    }
+}
+
+fn propagate_select(
+    dest: MirVReg,
+    then_value: MirVReg,
+    else_value: MirVReg,
+    state: &mut PtrState<'_>,
+) {
+    let then_ptr = state.ptr.get(then_value.index()).copied().unwrap_or(false);
+    let else_ptr = state.ptr.get(else_value.index()).copied().unwrap_or(false);
+    if then_ptr || else_ptr {
+        mark(state, dest);
+        mark(state, then_value);
+        mark(state, else_value);
     }
 }
 

@@ -34,9 +34,9 @@
               ▼                          ▼
 ┌───────────────────────────┐  ┌──────────────────────────┐
 │ bpc-backend (native x64)  │  │ bpc-llvm                 │
-│ x64 emit, regalloc,       │  │ аннотированный LLVM IR,  │
-│ PE32+ (Windows), ELF64    │  │ запуск через clang       │
-│ (Linux), DLL-экспорт      │  │ (если доступен)          │
+│ x64 emit, regalloc,       │  │ LLVM IR: fastcc, assume, │
+│ PE32+ (Windows), ELF64    │  │ align 64; clang -O3      │
+│ (Linux), DLL-экспорт      │  │ -march=native            │
 └───────────────────────────┘  └──────────────────────────┘
               │
               ▼
@@ -56,8 +56,8 @@
 | `bpc-strict` | строгий чекер: исчерпываемость, границы, ресурсы, потоки, сеть, секреты, возможности, диапазоны, `#[total]`/`decreases`, контракты, эффекты, `#[must_use]`, PLAN и `pipeline` |
 | `bpc-hir` | HIR, понижение из AST, дескрипторы `pipeline` |
 | `bpc-bir` | BIR, понижение HIR, PLAN-машина, верификатор |
-| `bpc-mir` | MIR, понижение BIR, оптимизации (inline, LICM, BCE, strength reduction и др.), верификатор |
-| `bpc-llvm` | генерация LLVM IR (`emit-llvm`), аннотации `noalias`/`!alias.scope`, запуск через `clang` |
+| `bpc-mir` | MIR, понижение BIR, оптимизации (inline, LICM, BCE, strength reduction, свёртка констант, DCE, Select/CMOV, Stream Fusion и др.), верификатор |
+| `bpc-llvm` | генерация LLVM IR (`emit-llvm`): `noalias`/`!alias.scope`, `fastcc`, `@llvm.assume`, `align 64`, `nounwind willreturn`, `target-features`; кодогенератор `--release` через `clang -O3 -march=native` с фолбэком на native |
 | `bpc-backend` | нативный x64-бэкенд: кодоген, регистры, PE32+ и ELF64 writer, рантаймы, DLL |
 | `bpc-vm` | байткод-виртуальная машина и встроенные функции для тестов/инструментов |
 | `bpc-proto` | общие протокольные типы |
@@ -78,7 +78,8 @@
    тестируется отдельно, но CLI-конвейер его не вызывает);
 7. `bpc-mir` — понижение в MIR, оптимизация, верификация (`verify_program`);
 8. native: `bpc-backend` → байты PE/ELF → запись/запуск; LLVM:
-   `bpc-llvm` → `.ll` или вызов `clang`.
+   `bpc-llvm` → `.ll` → `clang -O3 -march=native`. Debug-режим всегда native;
+   `--release` выбирает LLVM (если `clang` найден и цель host), иначе native.
 
 `bpc strict` останавливается после шага 4, `bpc check` — после шага 7 без
 кодогенерации, `bpc hir`/`bir`/`ir` печатают соответствующее IR.
@@ -111,6 +112,8 @@ CLI печатает диагностику так:
 - `bpc run <file.bplus> [--target windows|linux|x86_64-none] [-o out] [--backend native|llvm] [--release]`
   (а также `--freestanding [--flat] [--base addr] [--entry name]`)
   — собрать и запустить (host-цель по умолчанию; LLVM только для host-цели);
+- `bpc build <file.bplus> [те же флаги]` — собрать образ без запуска (по
+  умолчанию `<file>.exe`/`.elf`/`.bin`, `-o` переопределяет);
 - `bpc emit-llvm <file.bplus> [-o out.ll]` — LLVM IR;
 - `bpc check <file>` / `bpc strict <file>` — проверка без кодогенерации;
 - `bpc test <file>` — встроенные `test`-блоки;
@@ -151,6 +154,6 @@ x64, линкеры, рантаймы) и её тесты. Она сохране
 4. Диагностика детерминирована, спаны байтовые, без абсолютных путей и
    каскадных ошибок.
 5. Покрытие каталога `bpc explain` совпадает с реально выдаваемыми кодами
-   (117 активных кодов; проверяется тестом).
+   (119 активных кодов; проверяется тестом).
 6. `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
    `cargo test --workspace` и E2E обеих платформ остаются зелёными.

@@ -22,19 +22,34 @@ mod opt_licm;
 mod opt_loop;
 mod opt_mem;
 mod opt_range;
+mod opt_range_ops;
 mod opt_report;
+mod opt_select;
+mod opt_select_apply;
+mod opt_select_scan;
+mod opt_select_view;
 mod opt_simplify;
 mod opt_slot_analysis;
 mod opt_slot_copy;
+mod opt_stream_fusion;
+mod opt_stream_fusion_apply;
+mod opt_stream_fusion_loops;
+mod opt_stream_fusion_mem;
+mod opt_stream_fusion_ops;
+mod opt_stream_fusion_plan;
 mod opt_strength;
 mod verify;
 
 #[cfg(test)]
 mod mir_tests;
 #[cfg(test)]
+mod opt_select_tests;
+#[cfg(test)]
 mod opt_stage5_range_tests;
 #[cfg(test)]
 mod opt_stage5_tests;
+#[cfg(test)]
+mod opt_stream_fusion_tests;
 #[cfg(test)]
 mod opt_tests;
 

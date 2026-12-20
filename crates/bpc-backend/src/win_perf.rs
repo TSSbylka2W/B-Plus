@@ -46,10 +46,17 @@ pub fn emit(
             crate::perf_runtime::taint_slice_checked(asm, Reg::Rdx, Reg::R8, Reg::R9);
         }
         BuiltinFunction::MemFindPattern => {
-            crate::perf_runtime::find_pattern(asm, Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9);
+            crate::perf_find::find_pattern(
+                asm,
+                Reg::Rcx,
+                Reg::Rdx,
+                Reg::R8,
+                Reg::R9,
+                layout.cpu_features(),
+            );
         }
         BuiltinFunction::MemChecksum32 => {
-            crate::perf_runtime::checksum32(asm, Reg::Rcx, Reg::Rdx);
+            crate::perf_checksum::checksum32(asm, Reg::Rcx, Reg::Rdx, layout.cpu_features());
         }
         BuiltinFunction::PinCurrentThread => pin_current_thread(asm, imports, layout),
         BuiltinFunction::MonotonicMs => monotonic_ms(asm, imports, layout),

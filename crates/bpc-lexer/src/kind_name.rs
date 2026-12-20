@@ -178,6 +178,7 @@ impl TokenKind {
             Self::ShrEq => ">>=",
             Self::AmpAmp => "&&",
             Self::PipePipe => "||",
+            Self::TildeArrow => "~>",
             Self::PlusPlus => "++",
             other => other.trivia_name(),
         }

@@ -1,8 +1,8 @@
 use crate::analysis_ptr::infer_pointer_flags;
-use crate::support::{DOUBLE, I64, PTR, VOID, escape_bytes, pointer_type, range_attribute};
+use crate::signatures::address_taken_builtins;
+use crate::support::{escape_bytes, range_bounds};
 use bpc_hir::{BuiltinFunction, FunctionId};
-use bpc_mir::{MirFunction, MirProgram, Range};
-use bpc_typecheck::Ty;
+use bpc_mir::{MirProgram, Range};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug)]
@@ -28,6 +28,10 @@ pub struct Module {
     pub externs: Vec<(String, String)>,
     pub intrinsics: BTreeSet<&'static str>,
     secret: HashSet<FunctionId>,
+    fast: HashSet<FunctionId>,
+    runtime_default_cc: Vec<BuiltinFunction>,
+    alias_domain: Option<usize>,
+    triple: String,
 }
 
 pub fn function_name(id: FunctionId) -> String {
@@ -35,11 +39,11 @@ pub fn function_name(id: FunctionId) -> String {
 }
 
 impl Module {
-    pub fn new(program: &MirProgram) -> Self {
+    pub fn new(program: &MirProgram, triple: &str) -> Self {
         let mut signatures = HashMap::new();
         for function in &program.functions {
             let flags = infer_pointer_flags(program, function);
-            signatures.insert(function.id, signature(function, &flags));
+            signatures.insert(function.id, crate::signatures::signature(function, &flags));
         }
         let builtins = program
             .builtins
@@ -51,7 +55,11 @@ impl Module {
             .iter()
             .map(|global| {
                 let bytes = usize::try_from(global.bytes).unwrap_or(1).max(1);
-                let align = global.align.max(1);
+                let align = if bytes >= 32 {
+                    global.align.max(64)
+                } else {
+                    global.align.max(1)
+                };
                 format!(
                     "@bpc_g{} = internal global [{} x i8] zeroinitializer, align {}",
                     global.id.index(),
@@ -60,6 +68,7 @@ impl Module {
                 )
             })
             .collect();
+        let runtime_default_cc = address_taken_builtins(program, &builtins);
         Self {
             signatures,
             builtins,
@@ -73,11 +82,28 @@ impl Module {
             externs: Vec::new(),
             intrinsics: BTreeSet::new(),
             secret: crate::secret::secret_functions(program),
+            fast: crate::fast_functions::fast_functions(program),
+            runtime_default_cc,
+            alias_domain: None,
+            triple: triple.to_owned(),
         }
     }
 
     pub fn is_secret(&self, id: FunctionId) -> bool {
         self.secret.contains(&id)
+    }
+
+    pub fn is_fast(&self, id: FunctionId) -> bool {
+        self.fast.contains(&id)
+    }
+
+    pub fn runtime_is_fast(&self, kind: BuiltinFunction) -> bool {
+        !self.runtime_default_cc.contains(&kind)
+    }
+
+    pub fn is_windows(&self) -> bool {
+        let triple = self.triple.to_ascii_lowercase();
+        triple.contains("windows") || triple.contains("msvc") || triple.contains("mingw")
     }
 
     pub fn signature(&self, id: FunctionId) -> Option<&FuncSig> {
@@ -106,7 +132,7 @@ impl Module {
     }
 
     pub fn range_node(&mut self, range: Range) -> Option<usize> {
-        let (lo, hi) = crate::support::range_bounds((range.lo, range.hi))?;
+        let (lo, hi) = range_bounds((range.lo, range.hi))?;
         if let Some(id) = self.ranges.get(&(lo, hi)) {
             return Some(*id);
         }
@@ -139,8 +165,21 @@ impl Module {
     }
 
     pub fn scope_node(&mut self) -> usize {
+        let domain = self.alias_domain();
+        let id = self.meta.len();
+        self.meta.push(format!(
+            "!{id} = distinct !{{!{id}, !{domain}, !\"slot{id}\"}}"
+        ));
+        id
+    }
+
+    fn alias_domain(&mut self) -> usize {
+        if let Some(id) = self.alias_domain {
+            return id;
+        }
         let id = self.meta.len();
         self.meta.push(format!("!{id} = distinct !{{!{id}}}"));
+        self.alias_domain = Some(id);
         id
     }
 
@@ -162,105 +201,4 @@ impl Module {
             self.externs.push((name.to_owned(), declaration.to_owned()));
         }
     }
-}
-
-fn signature(function: &MirFunction, ptr: &[bool]) -> FuncSig {
-    let mut params = Vec::with_capacity(function.params.len() + 1);
-    for param in &function.params {
-        let ty = function
-            .vregs
-            .get(param.index())
-            .map_or(&Ty::Any, |info| &info.ty);
-        let kind = if ptr.get(param.index()).copied().unwrap_or(false) {
-            PTR
-        } else if matches!(ty, Ty::F32 | Ty::F64) {
-            DOUBLE
-        } else {
-            I64
-        };
-        params.push(kind);
-    }
-    let sret = function.sret.is_some();
-    if sret {
-        params.push(PTR);
-    }
-    let returns_ptr = ptr.iter().enumerate().any(|(index, is_ptr)| {
-        *is_ptr
-            && function.blocks.iter().any(|block| {
-                matches!(
-                    &block.terminator,
-                    Some(bpc_mir::MirTerminator::Return(Some(value)))
-                        if value.index() == index
-                )
-            })
-    });
-    let ret = if sret {
-        VOID
-    } else if pointer_type(&function.return_type)
-        || (matches!(function.return_type, Ty::Any) && returns_ptr)
-    {
-        PTR
-    } else if matches!(function.return_type, Ty::F32 | Ty::F64) {
-        DOUBLE
-    } else {
-        I64
-    };
-    FuncSig {
-        name: function_name(function.id),
-        params,
-        ret,
-        sret,
-        return_range: function.return_range,
-        noalias_return: matches!(function.return_type, Ty::MutRef(_)),
-    }
-}
-
-pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<String> {
-    let mut attributes = Vec::new();
-    for (index, param) in function.params.iter().enumerate() {
-        let ty = function
-            .vregs
-            .get(param.index())
-            .map_or(&Ty::Any, |info| &info.ty);
-        let mut parts = Vec::new();
-        if matches!(ty, Ty::MutRef(_)) {
-            parts.push("noalias".to_owned());
-        }
-        if signature.params.get(index).copied() == Some(I64)
-            && let Some(range) = function.param_ranges.get(index).copied().flatten()
-            && let Some(attribute) = range_attribute(range)
-        {
-            parts.push(attribute);
-        }
-        attributes.push(parts.join(" "));
-    }
-    if function.sret.is_some() {
-        attributes.push("noalias".to_owned());
-    }
-    attributes
-}
-
-pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String {
-    let mut parts = Vec::new();
-    if signature.ret == I64
-        && let Some(range) = function.return_range
-        && let Some(attribute) = range_attribute(range)
-    {
-        parts.push(attribute);
-    }
-    if signature.noalias_return {
-        parts.push("noalias".to_owned());
-    }
-    parts.join(" ")
-}
-
-pub fn function_attributes(function: &MirFunction, secret: bool) -> String {
-    let mut attributes = String::new();
-    if function.total {
-        attributes.push_str(" #0");
-    }
-    if secret {
-        attributes.push_str(" #1");
-    }
-    attributes
 }

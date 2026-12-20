@@ -45,18 +45,9 @@ impl Mono<'_> {
                     .map(|element| self.rewrite_expr(element, subst))
                     .collect::<MResult<Vec<_>>>()?,
             ),
-            ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
-                name: self.rewrite_turbofish(name, subst, span)?,
-                fields: fields
-                    .iter()
-                    .map(|field| {
-                        Ok(FieldInit {
-                            name: field.name.clone(),
-                            value: self.rewrite_expr(&field.value, subst)?,
-                        })
-                    })
-                    .collect::<MResult<Vec<_>>>()?,
-            },
+            ExprKind::StructLiteral { name, fields } => {
+                self.rewrite_struct_literal(name, fields, subst, span)?
+            }
             ExprKind::If {
                 condition,
                 then_branch,
@@ -103,6 +94,27 @@ impl Mono<'_> {
             ExprKind::Paren(inner) => ExprKind::Paren(Box::new(self.rewrite_expr(inner, subst)?)),
         };
         Ok(Expr::new(kind, span))
+    }
+
+    fn rewrite_struct_literal(
+        &mut self,
+        name: &str,
+        fields: &[FieldInit],
+        subst: &Subst,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> MResult<ExprKind> {
+        Ok(ExprKind::StructLiteral {
+            name: self.rewrite_turbofish(name, subst, span)?,
+            fields: fields
+                .iter()
+                .map(|field| {
+                    Ok(FieldInit {
+                        name: field.name.clone(),
+                        value: self.rewrite_expr(&field.value, subst)?,
+                    })
+                })
+                .collect::<MResult<Vec<_>>>()?,
+        })
     }
 
     fn rewrite_if(

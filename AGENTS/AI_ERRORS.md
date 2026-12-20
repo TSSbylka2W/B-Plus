@@ -112,7 +112,7 @@ bpc explain E0403 --format=agent
 - Поле `stage` в каталоге — отдельная классификация (`parse`, `sema`, `type`,
   `layout`, `strict`, `frontend`, `hir`, `bir`, `mir`); она не обязана
   совпадать с `Diagnostic::Stage`.
-- Каталог содержит 117 активных кодов; `crates/bpc-cli/src/explain_tests.rs`
+- Каталог содержит 119 активных кодов; `crates/bpc-cli/src/explain_tests.rs`
   требует точного равенства `ACTIVE_CODES` и каталога. Устаревшие коды
   Zig-эпохи (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
   `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) не выдаются.

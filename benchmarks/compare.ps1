@@ -1,17 +1,54 @@
 param(
     [string]$Filter = "",
-    [int]$Runs = 5,
+    [int]$Runs = 7,
     [int]$Warmup = 1,
-    [switch]$NoPython,
+    [string]$Bpc = "",
     [switch]$NoRust,
     [string]$OutFile = ""
 )
 
 $ErrorActionPreference = "Stop"
-$ProgressPreference = "SilentlyContinue"
 
-function Fmt([double]$v, [string]$spec) {
-    return [string]::Format([cultureinfo]::InvariantCulture, "{0:$spec}", $v)
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class BenchmarkMemory {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_MEMORY_COUNTERS_EX {
+        public uint cb;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+        public UIntPtr PrivateUsage;
+    }
+    [DllImport("psapi.dll", SetLastError = true)]
+    public static extern bool GetProcessMemoryInfo(IntPtr hProcess, ref PROCESS_MEMORY_COUNTERS_EX counters, uint size);
+    public static ulong PeakWorkingSet(IntPtr handle) {
+        var counters = new PROCESS_MEMORY_COUNTERS_EX();
+        counters.cb = (uint)Marshal.SizeOf(typeof(PROCESS_MEMORY_COUNTERS_EX));
+        if (!GetProcessMemoryInfo(handle, ref counters, counters.cb)) { return 0; }
+        return (ulong)counters.PeakWorkingSetSize;
+    }
+}
+'@
+
+function Fmt([double]$value, [string]$spec) {
+    return [string]::Format([cultureinfo]::InvariantCulture, "{0:$spec}", $value)
+}
+
+function Median([double[]]$samples) {
+    $sorted = $samples | Sort-Object
+    $mid = [int][math]::Floor($sorted.Count / 2)
+    if ($sorted.Count % 2 -eq 1) {
+        return [double]$sorted[$mid]
+    }
+    return ([double]$sorted[$mid - 1] + [double]$sorted[$mid]) / 2.0
 }
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,127 +56,65 @@ $bench = $PSScriptRoot
 $build = Join-Path $bench "build"
 New-Item -ItemType Directory -Force $build | Out-Null
 
-$bpc = Join-Path $root "zig/zig-out/bin/bpc.exe"
-if (-not (Test-Path $bpc)) { throw "bpc not found: $bpc (run: cd zig; zig build)" }
-
-$zig = Join-Path $root ".toolchain/zig/zig.exe"
-if (-not (Test-Path $zig)) {
-    $onPath = Get-Command zig -ErrorAction SilentlyContinue
-    if (-not $onPath) { throw "Zig not found: expected $zig, or zig in PATH" }
-    $zig = $onPath.Source
+if (-not $Bpc) {
+    $hostIsWindows = -not [bool]$IsLinux
+    $candidate = if ($hostIsWindows) { "bpc.exe" } else { "bpc" }
+    $release = Join-Path $root "target/release/$candidate"
+    $debug = Join-Path $root "target/debug/$candidate"
+    $Bpc = if (Test-Path $release) { $release } else { $debug }
 }
-
-$python = $null
-if (-not $NoPython) {
-    $candidates = @(
-        (Join-Path $env:TEMP "bplus-tools/python/python.exe"),
-        (Join-Path $env:LOCALAPPDATA "Programs/Python/Python312/python.exe"),
-        (Join-Path $env:LOCALAPPDATA "Programs/Python/Python311/python.exe"),
-        "C:\Python312\python.exe",
-        "C:\Python311\python.exe"
-    )
-    foreach ($c in $candidates) { if (Test-Path $c) { $python = $c; break } }
-    if (-not $python) {
-        $onPath = Get-Command python -ErrorAction SilentlyContinue
-        if ($onPath) { $python = $onPath.Source }
-    }
+if (-not (Test-Path $Bpc)) {
+    throw "bpc not found: $Bpc`nBuild it first: cargo build -p bpc-cli"
 }
+$Bpc = (Resolve-Path $Bpc).Path
 
 $rustc = $null
 if (-not $NoRust) {
-    $cargoBin = Join-Path $env:USERPROFILE ".cargo/bin/rustc.exe"
     $onPath = Get-Command rustc -ErrorAction SilentlyContinue
     if ($onPath) { $rustc = $onPath.Source }
-    elseif (Test-Path $cargoBin) { $rustc = $cargoBin }
 }
 
-# Times one program: `warmup` discarded runs, then `runs` measured ones.
-# Returns avg/min/max in milliseconds plus the program output.
-function Invoke-Timed([string]$exe, [string[]]$argv, [int]$runs, [int]$warmup) {
-    $output = ""
-    for ($i = 0; $i -lt $warmup; $i++) {
-        $output = (& $exe @argv 2>&1 | Out-String).Trim()
-    }
+function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup) {
     $samples = @()
-    for ($i = 0; $i -lt $runs; $i++) {
+    $memories = @()
+    $output = ""
+    $code = 0
+    for ($i = 0; $i -lt ($warmup + $runs); $i++) {
+        $psi = [System.Diagnostics.ProcessStartInfo]::new()
+        $psi.FileName = $exe
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $process = [System.Diagnostics.Process]::new()
+        $process.StartInfo = $psi
+        [void]$process.Start()
+        $handle = $process.Handle
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $output = (& $exe @argv 2>&1 | Out-String).Trim()
+        $text = $process.StandardOutput.ReadToEnd()
+        $process.WaitForExit()
         $sw.Stop()
-        $samples += $sw.Elapsed.TotalMilliseconds
-    }
-    $m = $samples | Measure-Object -Average -Minimum -Maximum
-    return [pscustomobject]@{
-        Avg = $m.Average
-        Min = $m.Minimum
-        Max = $m.Maximum
-        Output = $output
-        Code = $LASTEXITCODE
-    }
-}
-
-function Build-All([string]$name) {
-    $exes = @{}
-
-    Write-Host "[build] $name (B+)"
-    $obj = Join-Path $build "$name-bplus.obj"
-    $exe = Join-Path $build "$name-bplus.exe"
-    & $bpc mir (Join-Path $bench "$name.bplus") -o $obj | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "bpc mir failed for $name" }
-    & $bpc link $obj -o $exe | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "bpc link failed for $name" }
-    $exes["bplus"] = @{ Exe = $exe; Argv = @() }
-
-    $cSrc = Join-Path $bench "c/$name.c"
-    if (Test-Path $cSrc) {
-        Write-Host "[build] $name (C, zig cc)"
-        $exe = Join-Path $build "$name-c.exe"
-        & $zig cc -O3 -o $exe $cSrc
-        if ($LASTEXITCODE -ne 0) { throw "zig cc failed for $name" }
-        $exes["c"] = @{ Exe = $exe; Argv = @() }
-    }
-
-    $cppSrc = Join-Path $bench "cpp/$name.cpp"
-    if (Test-Path $cppSrc) {
-        Write-Host "[build] $name (C++, zig c++)"
-        $exe = Join-Path $build "$name-cpp.exe"
-        & $zig c++ -O3 -std=c++17 -o $exe $cppSrc
-        if ($LASTEXITCODE -ne 0) { throw "zig c++ failed for $name" }
-        $exes["cpp"] = @{ Exe = $exe; Argv = @() }
-    }
-
-    $zigSrc = Join-Path $bench "zig/$name.zig"
-    if (Test-Path $zigSrc) {
-        Write-Host "[build] $name (Zig)"
-        $exe = Join-Path $build "$name-zig.exe"
-        & $zig build-exe $zigSrc -O ReleaseFast "-femit-bin=$exe" `
-            --cache-dir (Join-Path $build "zig-cache") `
-            --global-cache-dir (Join-Path $build "zig-global-cache")
-        if ($LASTEXITCODE -ne 0) { throw "zig build-exe failed for $name" }
-        $exes["zig"] = @{ Exe = $exe; Argv = @() }
-    }
-
-    $rs = Join-Path $bench "rust/$name.rs"
-    if ($rustc -and (Test-Path $rs)) {
-        Write-Host "[build] $name (Rust)"
-        $exe = Join-Path $build "$name-rs.exe"
-        & $rustc -O $rs -o $exe 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "  rustc failed, skipping Rust for $name"
-        } else {
-            $exes["rust"] = @{ Exe = $exe; Argv = @() }
+        $peak = if ($null -ne $handle) { [BenchmarkMemory]::PeakWorkingSet($handle) } else { 0 }
+        $code = $process.ExitCode
+        if ($i -ge $warmup) {
+            $samples += $sw.Elapsed.TotalMilliseconds
+            $memories += ($peak / 1MB)
         }
+        $output = $text.Trim()
     }
-
-    $py = Join-Path $bench "python/$name.py"
-    if ($python -and (Test-Path $py)) {
-        $exes["python"] = @{ Exe = $python; Argv = @($py) }
+    $sorted = $samples | Sort-Object
+    $sum = 0.0
+    foreach ($sample in $samples) { $sum += $sample }
+    $memSum = 0.0
+    foreach ($memory in $memories) { $memSum += $memory }
+    return [pscustomobject]@{
+        AvgMs = $sum / $samples.Count
+        MedianMs = Median $samples
+        MinMs = $sorted[0]
+        MaxMs = $sorted[$sorted.Count - 1]
+        PeakMb = $memSum / $memories.Count
+        Output = $output
+        Code = $code
     }
-
-    return $exes
 }
-
-$langs = @("bplus", "c", "cpp", "zig", "rust", "python")
-$labels = @{ bplus = "B+"; c = "C"; cpp = "C++"; zig = "Zig"; rust = "Rust"; python = "Python" }
 
 $names = Get-ChildItem $bench -Filter *.bplus | ForEach-Object { $_.BaseName } | Sort-Object
 if ($Filter) { $names = $names | Where-Object { $_ -like "*$Filter*" } }
@@ -149,42 +124,47 @@ $results = [ordered]@{}
 $mismatches = @()
 
 foreach ($name in $names) {
-    Write-Host ""
-    Write-Host "== $name"
-    $exes = Build-All $name
-    $results[$name] = [ordered]@{}
-    $reference = $null
-    foreach ($lang in $langs) {
-        if (-not $exes.ContainsKey($lang)) { continue }
-        $entry = $exes[$lang]
-        $t = Invoke-Timed $entry.Exe $entry.Argv $Runs $Warmup
-        if ($t.Code -ne 0) { throw "$lang failed for $name (exit $($t.Code))" }
-        if ($null -eq $reference) {
-            $reference = $t.Output
-            $ref_lang = $lang
+    Write-Host "[build] $name (B+)"
+    $bpcExe = Join-Path $build "${name}_bpc.exe"
+    & $Bpc run --release (Join-Path $bench "$name.bplus") -o $bpcExe | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "bpc failed for $name" }
+
+    $entry = [ordered]@{}
+    $entry["bplus"] = Invoke-Sample $bpcExe $Runs $Warmup
+    if ($entry["bplus"].Code -ne 0) { throw "B+ binary failed for $name" }
+
+    if ($rustc) {
+        $rs = Join-Path $bench "rust/$name.rs"
+        if (Test-Path $rs) {
+            Write-Host "[build] $name (Rust)"
+            $rsExe = Join-Path $build "${name}_rs.exe"
+            & $rustc -O $rs -o $rsExe 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "rustc failed for $name" }
+            $entry["rust"] = Invoke-Sample $rsExe $Runs $Warmup
+            if ($entry["rust"].Code -ne 0) { throw "Rust binary failed for $name" }
+            if ($entry["rust"].Output -ne $entry["bplus"].Output) {
+                $mismatches += "$name/rust"
+            }
         }
-        $match = ($t.Output -eq $reference)
-        if (-not $match) { $mismatches += "$name/$lang" }
-        $results[$name][$lang] = [pscustomobject]@{
-            Avg = $t.Avg
-            Min = $t.Min
-            Max = $t.Max
-            Output = $t.Output
-            Match = $match
-        }
-        Write-Host ("  {0,-7} avg {1,9} ms  min {2,9}  max {3,9}  out={4}{5}" -f `
-            $labels[$lang], (Fmt $t.Avg "N1"), (Fmt $t.Min "N1"), (Fmt $t.Max "N1"), $t.Output, `
-            $(if ($match) { "" } else { "  MISMATCH vs $($labels[$ref_lang])" }))    }
+    }
+    $results[$name] = $entry
 }
 
-# ---------------------------------------------------------------- report
-$cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1)
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $os = Get-CimInstance Win32_OperatingSystem
 $ramGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-$zigVer = (& $zig version)
-$bpcVer = (& $bpc --version)
-$pyVer = if ($python) { (& $python --version 2>&1) } else { "not installed" }
+$bpcVer = (& $Bpc --version)
 $rsVer = if ($rustc) { (& $rustc --version 2>&1) } else { "not installed" }
+$doctor = (& $Bpc doctor 2>&1 | Out-String)
+$llvmLine = ($doctor -split "`r?`n" | Where-Object { $_ -like "llvm:*" } | Select-Object -First 1)
+if ($llvmLine -match "^llvm: available") {
+    $backendLabel = "LLVM ``bpc-llvm`` (``clang -O3 -march=native``), auto-selected by ``--release``"
+    $backendNote = "LLVM backend (clang -O3 -march=native)"
+} else {
+    $backendLabel = "native ``bpc-backend`` fallback (clang unavailable for ``--release``)"
+    $backendNote = "native fallback (clang unavailable)"
+}
+Write-Host "[backend] $backendNote"
 
 $sb = [System.Text.StringBuilder]::new()
 function W([string]$s) { [void]$sb.AppendLine($s) }
@@ -194,7 +174,8 @@ W ""
 W "Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))  "
 W "Compiler: ``$bpcVer``  "
 W "$Warmup warm-up run(s) discarded, $Runs measured run(s) per cell.  "
-W "Wall-clock of the whole process (startup and printing included), milliseconds."
+W "Time is wall-clock of the whole process in milliseconds (startup and output included).  "
+W "Memory is the peak working set of the process in MiB, averaged over the measured runs."
 W ""
 W "## Environment"
 W ""
@@ -204,95 +185,56 @@ W "| CPU | $($cpu.Name.Trim()) |"
 W "| Cores / threads | $($cpu.NumberOfCores) / $($cpu.NumberOfLogicalProcessors) |"
 W "| RAM | $ramGb GB |"
 W "| OS | $($os.Caption) $($os.Version) |"
-W "| B+ | ``$bpcVer`` (no optimization flags: 0.2.2 has none) |"
-W "| C | ``zig cc -O3`` / ``$zigVer`` |"
-W "| C++ | ``zig c++ -O3 -std=c++17`` / ``$zigVer`` |"
-W "| Zig | ``$zigVer``, ``-O ReleaseFast`` |"
-W "| Rust | ``$rsVer``, ``-O`` |"
-W "| Python | ``$pyVer``, CPython |"
-W ""
-W "C and C++ use the bundled Zig toolchain (LLVM) because no gcc/clang/MSVC is"
-W "installed on the machine. Both are still compiled with full ``-O3``, so they are"
-W "not handicapped; the numbers are simply LLVM -O3. Python is CPython without"
-W "PyPy, that is the honest baseline for the language."
+W "| B+ compiler | ``$bpcVer``, ``bpc run --release`` |"
+W "| B+ backend | $backendLabel |"
+W "| LLVM probe | ``$llvmLine`` |"
+W "| Rust | ``$rsVer``, ``rustc -O`` |"
 W ""
 W "## Summary"
 W ""
-W "Average time in milliseconds, lower is better. ``-`` means the language has no"
-W "implementation of that benchmark."
+W "Lower is better. ``-`` means no implementation for that benchmark."
 W ""
-$header = "| Benchmark |"
-$sep = "|-----------|"
-foreach ($lang in $langs) { $header += " $($labels[$lang]) |"; $sep += "------:|" }
-W $header
-W $sep
+W "| Benchmark | Output | B+ min (ms) | B+ median (ms) | B+ peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |"
+W "|-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|"
 foreach ($name in $names) {
-    $row = "| ``$name`` |"
-    foreach ($lang in $langs) {
-        if (-not $results[$name].Contains($lang)) { $row += " - |"; continue }
-        $cell = Fmt $results[$name][$lang].Avg "N1"
-        if (-not $results[$name][$lang].Match) { $cell += " (!)" }
-        $row += " $cell |"
+    $b = $results[$name]["bplus"]
+    $row = "| ``$name`` | ``$($b.Output)`` | $(Fmt $b.MinMs 'N2') | $(Fmt $b.MedianMs 'N2') | $(Fmt $b.PeakMb 'N2') |"
+    if ($results[$name].Contains("rust")) {
+        $r = $results[$name]["rust"]
+        $timeRatio = if ($r.MinMs -gt 0) { $b.MinMs / $r.MinMs } else { 0 }
+        $memRatio = if ($r.PeakMb -gt 0) { $b.PeakMb / $r.PeakMb } else { 0 }
+        $flag = if ($mismatches -contains "$name/rust") { " (!)" } else { "" }
+        $row += " $(Fmt $r.MinMs 'N2') | $(Fmt $r.MedianMs 'N2') | $(Fmt $r.PeakMb 'N2') | $(Fmt $timeRatio 'N2')x$flag | $(Fmt $memRatio 'N2')x |"
+    } else {
+        $row += " - | - | - | - | - |"
     }
     W $row
 }
 W ""
-W "## Relative to C"
+W "Time ratio = B+ min / Rust min (below 1.00 means B+ is faster)."
+W "Memory ratio = B+ peak / Rust peak (below 1.00 means B+ uses less memory)."
 W ""
-W "``Nx`` = average time divided by the C average (``1.00x`` = as fast as C,"
-W "``10.00x`` = ten times slower). ``-`` means no implementation or no C baseline."
-W ""
-W "| Benchmark | B+ | C++ | Zig | Rust | Python |"
-W "|-----------|---:|----:|----:|-----:|-------:|"
-foreach ($name in $names) {
-    if (-not $results[$name].Contains("c")) { continue }
-    $base = $results[$name]["c"].Avg
-    $cells = @()
-    foreach ($lang in $langs) {
-        if ($lang -eq "c") { continue }
-        if ($results[$name].Contains($lang)) {
-            $cells += ((Fmt ($results[$name][$lang].Avg / $base) "N2") + "x")
-        } else { $cells += "-" }
-    }
-    W "| ``$name`` | $($cells -join ' | ') |"
-}
-W ""
-foreach ($name in $names) {
-    W "## ``$name``"
-    W ""
-    $out = ""
-    foreach ($lang in $langs) {
-        if ($results[$name].Contains($lang)) { $out = $results[$name][$lang].Output; break }
-    }
-    W "Output (all languages): ``$out``"
-    W ""
-    W "| Language | Average (ms) | Min (ms) | Max (ms) | Spread |"
-    W "|----------|-------------:|---------:|---------:|-------:|"
-    foreach ($lang in $langs) {
-        if (-not $results[$name].Contains($lang)) { continue }
-        $r = $results[$name][$lang]
-        $spread = if ($r.Min -gt 0) { (Fmt (($r.Max - $r.Min) / $r.Min * 100.0) "N1") + "%" } else { "-" }
-        $flag = if (-not $r.Match) { " (!)" } else { "" }
-        W ("| {0}{1} | {2} | {3} | {4} | {5} |" -f $labels[$lang], $flag, (Fmt $r.Avg "N1"), (Fmt $r.Min "N1"), (Fmt $r.Max "N1"), $spread)
-    }
-    W ""
-}
 W "## Notes and caveats"
 W ""
-W "- ``Spread`` is ``(max - min) / min`` over the measured runs. Large spreads mean"
-W "  the machine was noisy during that measurement, not that the language is"
-W "  unstable; re-run before trusting a difference smaller than the spread."
-W "- Every benchmark prints a single integer checksum. The runner compares the"
-W "  printed output of all languages and flags ``(!)`` when they disagree. A row"
-W "  with ``(!)`` is not a valid comparison and must be fixed first."
-W "- B+ bounds-checks every array access through a runtime call"
-W "  (``bpc_bounds_check``). That is deliberate and is part of the measured cost."
-W "- B+ has no optimizer in 0.2.2: no inlining, no loop transformations, no"
-W "  constant folding across statements. C, C++, Zig and Rust above all have"
-W "  LLVM -O3; the gap is mostly that, plus the bounds checks."
-W "- Registry and console output are not part of the timed region of interest, but"
-W "  they are inside the measured process lifetime; that matters only for the"
-W "  fastest cells (``fib``), where startup dominates."
+W "- Every benchmark prints a single integer checksum; the runner compares B+ and"
+W "  Rust output and marks a row with ``(!)`` on mismatch (the script exits 2)."
+W "- B+ programs are built with ``bpc run --release``: the release pipeline runs"
+W "  the MIR optimizer, then ``bpc-llvm`` (``clang -O3 -march=native``) when clang"
+W "  is available, and otherwise falls back to the native x64 ``bpc-backend``."
+W "  The ``B+ backend`` and ``LLVM probe`` rows record which path was used; this"
+W "  run used: **$backendNote**."
+W "- Rust programs are built with ``rustc -O``. Both sides use the same algorithms."
+W "- ``field_stream`` exercises field views (``field ... @ offset``),"
+W "  ``BitPlane<256>``, ``~>`` and ``when``. Its Rust equivalent uses ``[u8; 32]``"
+W "  byte loops because safe portable SIMD is not stable in Rust; the B+ side"
+W "  uses the language-level 256-bit ``BitPlane`` type."
+W "- Peak working set is read from the process handle after exit via"
+W "  ``GetProcessMemoryInfo``; it includes runtime startup overhead and is rounded"
+W "  only for display."
+W "- Process startup (a few ms) is inside every timing and is significant for"
+W "  the fastest cells (``fib``)."
+W "- Earlier results in git history were produced with the removed Zig-era"
+W "  compiler and are not comparable with these numbers."
 
 $md = $sb.ToString()
 $target = if ($OutFile) { $OutFile } else { Join-Path $bench "RESULTS.md" }

@@ -99,6 +99,17 @@ fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
             operand: remap_vreg(*operand, map),
             target: target.clone(),
         },
+        MirInstr::Select {
+            dest,
+            condition,
+            then_value,
+            else_value,
+        } => MirInstr::Select {
+            dest: remap_vreg(*dest, map),
+            condition: remap_vreg(*condition, map),
+            then_value: remap_vreg(*then_value, map),
+            else_value: remap_vreg(*else_value, map),
+        },
         MirInstr::FuncAddr { dest, function } => MirInstr::FuncAddr {
             dest: remap_vreg(*dest, map),
             function: *function,

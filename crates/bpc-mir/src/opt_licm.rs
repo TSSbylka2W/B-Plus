@@ -193,6 +193,12 @@ fn operands(instr: &MirInstr) -> Vec<MirVReg> {
         MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => vec![*operand],
         MirInstr::Offset { base, .. } => vec![*base],
         MirInstr::Index { base, index, .. } => vec![*base, *index],
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => vec![*condition, *then_value, *else_value],
         _ => Vec::new(),
     }
 }
@@ -234,6 +240,16 @@ fn can_hoist(instr: &MirInstr, defined_in_loop: &[bool], allowed: &[bool], types
         MirInstr::Index { base, index, .. } => {
             invariant(*base, defined_in_loop) && invariant(*index, defined_in_loop)
         }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            invariant(*condition, defined_in_loop)
+                && invariant(*then_value, defined_in_loop)
+                && invariant(*else_value, defined_in_loop)
+        }
         _ => false,
     }
 }
@@ -258,7 +274,8 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
