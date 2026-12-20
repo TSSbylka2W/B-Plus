@@ -67,8 +67,8 @@ crates/
 ├── bpc-hir/                  HIR, lower/, типы и PLAN, builtins.rs/builtins_names.rs,
 │                             lower/pin.rs (21 .rs)
 ├── bpc-bir/                  BIR, lower/, verify (16 .rs)
-├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength, assign,
-│                             slot_analysis, slot_copy), verify (38 .rs)
+├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength, algebra, assign,
+│                             slot_analysis, slot_copy), verify (39 .rs)
 ├── bpc-llvm/                 LLVM IR, аннотации памяти, emit_vector.rs, secret.rs,
 │                             runtime_perf.rs, driver (clang) (27 .rs)
 ├── bpc-backend/              нативный x64: codegen*.rs, codegen_free.rs (freestanding),

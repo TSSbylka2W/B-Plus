@@ -5,6 +5,7 @@ mod ids;
 mod ir;
 mod lower;
 mod opt;
+mod opt_algebra;
 mod opt_assign;
 mod opt_bce;
 mod opt_bce_refine;

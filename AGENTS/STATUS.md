@@ -35,10 +35,10 @@
 
 Число тестов workspace по крейтам: `bpc-backend` 36, `bpc-bir` 6,
 `bpc-cli` 45 + уроки 1 + tooling 5 + differential 2 + vector_copy 1,
-`bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 19,
+`bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 21,
 `bpc-parser` 60, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
 `bpc-source` 3, `bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 41,
-`bpc-vm` 38; всего 512 тестов, doc-tests — 0.
+`bpc-vm` 38; всего 514 тестов, doc-tests — 0.
 
 ## Компилятор
 

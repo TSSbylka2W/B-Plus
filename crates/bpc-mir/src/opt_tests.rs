@@ -114,6 +114,46 @@ fn removes_dead_pure_instructions() {
 }
 
 #[test]
+fn simplifies_xor_cancellation_or_self_and_zero_mask() {
+    let program = optimized(
+        "fn main() { let x: i64 = read_i64() print_i64((x ^ 7) ^ 7) print_i64(x | x) print_i64(x & 0) }",
+    );
+    let main = main_function(&program);
+    assert!(!has_binary(main, bpc_parser::ast::BinaryOp::BitXor));
+    assert!(!has_binary(main, bpc_parser::ast::BinaryOp::BitOr));
+    assert!(!has_binary(main, bpc_parser::ast::BinaryOp::BitAnd));
+    let mismatch = optimized("fn main() { let x: i64 = read_i64() print_i64((x ^ 7) ^ 8) }");
+    assert!(has_binary(
+        main_function(&mismatch),
+        bpc_parser::ast::BinaryOp::BitXor
+    ));
+}
+
+#[test]
+fn folds_shift_roundtrip_only_with_proven_interval() {
+    let program = optimized(
+        "#[total] fn narrow(x: i64[0..7]) -> i64 { return (x << 60) >> 60 }\n\
+         #[total] fn wide(x: i64[0..100]) -> i64 { return (x << 60) >> 60 }\n\
+         fn main() { print_i64(narrow(3)); print_i64(wide(5)) }",
+    );
+    let narrow = program
+        .functions
+        .iter()
+        .find(|function| function.name == "narrow");
+    assert!(
+        narrow
+            .is_some_and(|function| !has_binary(function, bpc_parser::ast::BinaryOp::ShiftRight,))
+    );
+    let wide = program
+        .functions
+        .iter()
+        .find(|function| function.name == "wide");
+    assert!(
+        wide.is_some_and(|function| has_binary(function, bpc_parser::ast::BinaryOp::ShiftRight,))
+    );
+}
+
+#[test]
 fn keeps_division_by_zero_for_runtime_fault() {
     let program = optimized("fn main() { let z: i64 = 0; let y: i64 = 10 / z; print_i64(y); }");
     let main = main_function(&program);
