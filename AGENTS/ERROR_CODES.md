@@ -101,6 +101,7 @@
 | [E0332](#E0332) | constant shift amount out of range | `type` |
 | [E0333](#E0333) | conflicting borrow | `type` |
 | [E0334](#E0334) | invalid reference lifetime | `type` |
+| [E0335](#E0335) | non-exhaustive when expression | `parse` |
 
 ### E04xx — Строгая проверка, трейты, диапазоны и ресурсы
 
@@ -971,6 +972,26 @@ reference does not live long enough
 
 ```bplus
 fn f() -> &i64 { var x: i64 = 1; return &x } fn main() { }
+```
+
+<a id="E0335"></a>
+
+### E0335 — non-exhaustive when expression
+
+- **Слой:** `parse`
+- **Где выдаётся:** `crates/bpc-parser/src/parser/expr_when.rs`
+- **Шаблон сообщения:**
+
+```text
+when expression must end with a `_ => value` fallback arm
+```
+
+**Подсказка:** add a final `_ => value` arm
+
+**Пример:**
+
+```bplus
+fn main() { let x = 1 when { x > 0 => 2 } }
 ```
 
 ## E04xx — Строгая проверка, трейты, диапазоны и ресурсы

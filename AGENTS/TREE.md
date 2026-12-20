@@ -55,8 +55,9 @@ crates/
 ├── bpc-source/               SourceFile, SourceMap, LineIndex (4 .rs)
 ├── bpc-lexer/                токены, курсор, ключевые слова, литералы (11 .rs)
 ├── bpc-parser/               AST, парсер, module_loader (load_program*), arena/,
-│                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!),
-│                             traits/, comptime, defer, RAII, try-десугаринг (74 .rs)
+│                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!,
+│                             expr_when.rs для when), traits/, comptime, defer, RAII,
+│                             try-десугаринг (75 .rs)
 ├── bpc-resolver/             имена, области, импорты, Resolution, vector_names.rs (13 .rs)
 ├── bpc-typecheck/            типы, вывод, borrow checker (включая view structs), match,
 │                             vectors (vector_ty.rs, vector_tests.rs), layout/, const_eval,

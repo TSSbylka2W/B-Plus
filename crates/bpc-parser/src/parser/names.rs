@@ -44,6 +44,7 @@ pub(super) fn can_start_expr(kind: TokenKind) -> bool {
                 | TokenKind::LBrace
                 | TokenKind::KwIf
                 | TokenKind::KwMatch
+                | TokenKind::KwWhen
                 | TokenKind::KwReturn
                 | TokenKind::KwBreak
                 | TokenKind::KwContinue

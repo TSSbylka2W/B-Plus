@@ -32,6 +32,7 @@ pub enum TokenKind {
     KwBreak,
     KwContinue,
     KwMatch,
+    KwWhen,
     KwStruct,
     KwEnum,
     KwTrait,

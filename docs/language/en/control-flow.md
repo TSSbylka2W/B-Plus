@@ -96,6 +96,22 @@ match value {
 variants, and the `_`/`else` branch are supported. Arms may contain `return`,
 assignments, and other statements. `match` is a statement, not an expression.
 
+## when
+
+`when` is a flat conditional expression; the final `_` arm is mandatory:
+
+```bplus
+let label: i64 = when {
+    x < 0 => -1,
+    x == 0 => 0,
+    _ => 1,
+}
+```
+
+Conditions are tested in order and every arm must have the same type. Omitting
+the trailing `_ => value` arm produces diagnostic `E0335`. The expression
+lowers to an `if`/`else` chain and works on every backend.
+
 ## Limitations
 
 | Feature | Status |
@@ -106,6 +122,7 @@ assignments, and other statements. `match` is a statement, not an expression.
 | `for x in a..b` | ✅ |
 | `break` / `continue` | ✅ |
 | `match` (statement) | ✅ |
+| `when` (expression) | ✅ |
 
 ## See also
 

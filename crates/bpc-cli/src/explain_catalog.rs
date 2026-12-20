@@ -257,4 +257,12 @@ pub const FRONTEND: &[Entry] = &[
         help: "return an owned value or keep the borrow within the lifetime of the borrowed variable",
         example: "fn f() -> &i64 { var x: i64 = 1; return &x } fn main() { }",
     },
+    Entry {
+        id: "E0335",
+        title: "non-exhaustive when expression",
+        stage: "parse",
+        message: "when expression must end with a `_ => value` fallback arm",
+        help: "add a final `_ => value` arm",
+        example: "fn main() { let x = 1 when { x > 0 => 2 } }",
+    },
 ];
