@@ -1,20 +1,24 @@
 # Тесты
 
-## Unit-тесты компилятора
+## 1. Unit- и интеграционные тесты
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```
 
-Включает unit-тесты всех крейтов и интеграционные уроки `tests/lessons/`
-(`crates/bpc-cli/tests/lessons.rs`): 14 исходников `.bplus`, каждый должен быть
-отклонён с ожидаемым кодом диагностики. `crates/bpc-cli/tests/differential.rs`
-сравнивает stdout VM и native (а при наличии `clang` — и LLVM) на арифметике,
-стековых аргументах ABI, массивах/указателях и PLAN-машинах.
+Прогоняет unit-тесты 16 крейтов и интеграционные наборы:
 
-## E2E-тесты примеров
+- `crates/bpc-cli/tests/lessons.rs` — 14 исходников `tests/lessons/`, каждый
+  обязан завершиться ожидаемым кодом диагностики;
+- `crates/bpc-cli/tests/differential.rs` — совпадение stdout VM и native
+  (и LLVM при наличии `clang`) на арифметике, стековых аргументах ABI,
+  массивах/указателях и PLAN-машинах;
+- `build_command`, `tooling`, `vector_copy`, `field_diff`, `stream_fusion`,
+  `select_inline` — проверки отдельных проходов и CLI.
 
-Собирают examples через `bpc run` и сравнивают stdout с эталоном и код возврата.
+На ревизии `bc03699` + текущие правки раннера: 550 тестов, все зелёные.
+
+## 2. E2E
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
@@ -22,37 +26,62 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-По умолчанию раннер ищет `target/debug/bpc.exe` (Windows) или
-`target/debug/bpc` (Linux), поэтому `-Bpc` нужен только для нестандартного
-пути. В `cases.txt` 79 кейсов: на Windows-цели
-выполняются все 79; на Linux-цели 3 Windows-only кейса (`threads`,
-`atomics`, `thread_pool`) пропускаются, остальные 76 выполняются. Кейс `ffi_forbidden`
-(`tests/e2e/sources/ffi_forbidden.bplus`) проверяет отказ strict-проверки
-`E0450` на обоих хостах. На Windows-хосте
-Linux-образы не запускаются, а проверяются структурно (`Test-ElfImage`: ELF64,
-little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry` внутри
-загружаемого сегмента; `bpc run --target linux -o …` при этом возвращает код 1
-и сообщение `cannot run`). Если ожидаемый код возврата кейса ненулевой
-(`bounds_fail`), раннер принимает и compile-time отказ: команда вернула
-ожидаемый код с диагностикой `error[E....]` и не создала образ (ошибка `E0411`
-ловится компилятором, а не в рантайме). 2 LLVM-кейса (`stage6_llvm_hybrid`,
-`stage9_unified_llvm`) при наличии `clang` исполняются через
-`bpc run --backend llvm`, без `clang` — проверяются через `bpc emit-llvm` по
-маркерам IR (`target triple =`, `define i32 @main`, `@bpc_rt_`,
-`nounwind willreturn`, `!range`, `noalias`, `alias.scope`). Кейс в режиме
-`freestanding` (`freestanding_kernel`) собирает ELF с `--base 0x200000`
-(проверяются `Test-ElfImage` и `e_entry == 0x200100` из файла эталона) и
-плоский бинарник с `--flat --base 0x100000` (без ELF-магии, размер равен
-`size(elf) - 0x100`).
+Раннер по умолчанию берёт `target/debug/bpc.exe` (Windows) или
+`target/debug/bpc` (Linux). Временные файлы (образы, stdout/stderr, `.ll`)
+создаются в `target/e2e-tmp`; туда же через `TMP`/`TEMP` перенаправляются
+временные исполняемые файлы самого `bpc run`. Каталог
+`target/e2e-tmp` и корень `C:\B-Plus` добавлены в исключения Защитника
+Windows, иначе Defender блокирует запуск свежесгенерированных `.exe`
+(`os error 225`).
 
-Добавить кейс:
+### 2.1. Формат `cases.txt`
 
-1. положить исходник в `examples/` (или `tests/e2e/sources/`);
-2. положить ожидаемый stdout в `tests/e2e/expected/<name>.txt`;
-3. добавить строку в `tests/e2e/cases.txt` в формате
-   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.
-   Необязательные 4-е и 5-е поля — файл stdin и ожидаемый код выхода
-   (по умолчанию `0`), например `bounds_fail|...||1`; 6-е поле — список целей
-   через запятую (`windows` — только Windows), 7-е — режим `llvm` или
-   `freestanding`. Пустые поля сохраняют разделители:
-   `name|src|exp||0||llvm`.
+```text
+name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
+```
+
+- `source`, `expected`, `stdin` — пути относительно корня репозитория;
+- `expected-exit` по умолчанию `0`;
+- `targets` — список целей через запятую (`windows`); если цель не входит
+  в список, строка пропускается;
+- `mode` — `llvm` или `freestanding`; пустые поля сохраняют разделители:
+  `name|src|exp||0||llvm`.
+
+### 2.2. Счётчики и режимы
+
+В `cases.txt` 79 кейсов:
+
+- Windows-цель — все 79;
+- Linux-цель — 76: три Windows-only (`threads`, `atomics`, `thread_pool`)
+  пропускаются; ELF-образы на Windows-хосте не исполняются, а проверяются
+  структурно (`Test-ElfImage`: ELF64 little-endian, `ET_EXEC`, `EM_X86_64`,
+  наличие program headers, `e_entry` внутри загружаемого сегмента);
+- `ffi_forbidden` (`tests/e2e/sources/ffi_forbidden.bplus`) проверяет отказ
+  `E0450` на обеих целях;
+- `bounds_fail` при ненулевом ожидаемом коде принимает compile-time отказ:
+  команда вернула ожидаемый код с `error[E....]` и не создала образ;
+- два LLVM-кейса (`stage6_llvm_hybrid`, `stage9_unified_llvm`): если
+  `clang` есть в `PATH`, раннер запускает `bpc run --backend llvm` и
+  сравнивает вывод; иначе вызывает `bpc emit-llvm` и проверяет маркеры IR
+  (`target triple =`, `define i32 @main`, `@bpc_rt_`, `nounwind willreturn`,
+  `!range`, `noalias`, `alias.scope`);
+- `freestanding_kernel`: ELF с `--base 0x200000` (`e_entry == 0x200100` из
+  эталона) и flat-образ с `--flat --base 0x100000` (без ELF-магии, размер
+  равен `size(elf) - 0x100`).
+
+### 2.3. Добавление кейса
+
+1. Исходник — в `examples/` или `tests/e2e/sources/`.
+2. Эталон stdout — в `tests/e2e/expected/<name>.txt`.
+3. Строка в `tests/e2e/cases.txt` в формате выше.
+
+## 3. Инварианты тестового контура
+
+1. Один и тот же кейс не может иметь разные эталоны для native и LLVM без
+   явной причины, зафиксированной в `cases.txt`.
+2. Ошибка компилятора проверяется по коду `E....`, а не по тексту
+   сообщения.
+3. E2E-раннер не оставляет файлов в `target/e2e-tmp` после успешного
+   прогона (проверено: 0 остатков).
+4. На Windows-хосте Linux-цель проверяется только структурно; отсутствие
+   запуска ELF не считается дефектом.

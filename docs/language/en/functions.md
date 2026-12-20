@@ -1,22 +1,13 @@
 # Functions
 
-## Declaration
+## 1. Declaration and calls
 
-```bplus
-fn <name>(<param>: <type>, ...) -> <type> {
-    <body>
-}
+```text
+fn_decl ::= ("async" | "comptime" | "pure" | "total")* "fn" ident ("<" params ">")?
+            "(" (param ("," param)*)? ")" ("->" type)? block
+param   ::= ident ":" type
+call    ::= ident ("::" "<" type_args ">")? "(" args ")"
 ```
-
-If the function returns nothing, the result type may be omitted:
-
-```bplus
-fn main() {
-    print("Hello, B+\n")
-}
-```
-
-## Parameters and return
 
 ```bplus
 fn add(a: i64, b: i64) -> i64 {
@@ -28,10 +19,15 @@ fn main() {
 }
 ```
 
-A function with a declared result type must contain `return`. Implicit
-return of the last expression is not supported in the current version.
+- `return expr` ends the function and returns a value;
+- a function with a declared result type must return on every path (`E0406`);
+  a type mismatch is `E0307`;
+- implicit return of the last expression is not supported;
+- the result type may be omitted only for a function with no result (`void`);
+- the argument count is checked (`E0305`), argument types are `E0306`,
+  callability is `E0304`.
 
-## Recursion
+## 2. Recursion and termination
 
 ```bplus
 fn fib(n: i64) -> i64 {
@@ -40,70 +36,70 @@ fn fib(n: i64) -> i64 {
 }
 ```
 
-Recursion without a termination proof is rejected (`E0425`). Besides `#[total]`
-with `decreases(...)`, an explicit depth budget is given by `#[depth(N)]`
-(`1 <= N <= 4096`), for example `#[depth(64)] fn walk(n: i64)`. A missing or
-invalid `#[depth]` argument also reports `E0425`.
+Recursion without a termination proof is rejected (`E0425`). Two ways to admit
+it:
 
-## Calls
+- `#[total]` with a `decreases(...)` measure (also inferred automatically for
+  counted loops; recursive `#[total]` functions need an explicit measure);
+- an explicit depth limit `#[depth(N)]`, `1 ≤ N ≤ 4096`, e.g.
+  `#[depth(64)] fn walk(n: i64) -> i64`.
 
-```bplus
-fib(10)
-add(3, 4)
-print_i64(42)
-```
+A missing or invalid `#[depth]` argument is `E0425`. A `loop`/`while true`
+without a reachable `break` is also rejected with `E0425`.
 
-Runtime builtins:
+## 3. Builtin functions
 
-| Function | Purpose |
-|----------|---------|
+| Function | Semantics |
+|----------|-----------|
 | `print("...")` | print a string |
 | `print_i64(x)` | print an integer |
-| `print_bool(x)` | print `true` or `false` |
-| `len(x)` | length of an array or slice |
-| `strlen(s)` | length of a NUL-terminated string |
-| `strcmp(a, b)` | lexicographic string comparison: `-1`, `0`, or `1` |
-| `abs_i64(x)` | absolute value of an integer |
-| `min_i64(a, b)` | minimum of two integers |
-| `max_i64(a, b)` | maximum of two integers |
-| `read_i64()` | read a line from stdin and parse an integer (sign and digits up to the first non-digit; `0` on EOF or error) |
-| `file_open(path, mode)` | open a file: `mode` 0 — read, 1 — write (create/truncate), 2 — append; returns `fd` or `-1` |
-| `file_read(fd, buf, len)` | read up to `len` bytes into a buffer; returns bytes read or `-1` |
-| `file_write(fd, buf, len)` | write `len` bytes from a buffer; returns bytes written or `-1` |
+| `print_bool(x)` | print `true`/`false` |
+| `len(x)` | array length (`N`) or slice length word; otherwise `E0306` |
+| `strlen(s)` | string length without the terminating NUL |
+| `strcmp(a, b)` | lexicographic comparison: `-1`, `0`, `1` |
+| `abs_i64(x)` | integer absolute value |
+| `min_i64(a, b)`, `max_i64(a, b)` | minimum/maximum of two integers |
+| `read_i64()` | stdin line → integer: sign and digits up to the first non-digit; `0` on EOF/error |
+| `file_open(path, mode)` | `mode`: 0 — read, 1 — write (create/truncate), 2 — append; `fd` or `-1` |
+| `file_read(fd, buf, len)` | read up to `len` bytes; byte count or `-1` |
+| `file_write(fd, buf, len)` | write `len` bytes; byte count or `-1` |
 | `file_close(fd)` | close a descriptor (`0` or `-1`) |
-| `file_size(path)` | file size in bytes or `-1` |
-| `file_exists(path)` | whether the file exists (`bool`) |
-| `file_remove(path)` | remove a file (`0` or `-1`) |
-| `read_file(path)` | read the whole file into a string (empty string on error) |
-| `write_file(path, text)` | overwrite a file with text; returns bytes written or `-1` |
-| `append_file(path, text)` | append text to a file; returns bytes written or `-1` |
-| `mem_alloc(size)` | allocate `size` bytes in the runtime heap; returns the address or `0` |
-| `mem_free(ptr)` | release a block (no-op in the bump allocator, always `0`) |
-| `mem_copy(dst, src, len)` | copy `len` bytes; returns bytes copied or `-1` |
-| `mem_set(dst, value, len)` | fill `len` bytes with `value`; returns bytes filled or `-1` |
-| `mem_read_u8(addr, offset)` | read a byte at `addr + offset` |
-| `mem_write_u8(addr, offset, value)` | write a byte; returns `0` or `-1` |
-| `mem_read_i64(addr, offset)` | read an `i64` (little-endian) |
-| `mem_write_i64(addr, offset, value)` | write an `i64`; returns `0` or `-1` |
-| `str_concat(a, b)` | concatenate two strings into a new string in the runtime heap |
-| `i64_to_string(x)` | format an integer as a decimal string (in the runtime heap) |
+| `file_size(path)` | size in bytes or `-1` |
+| `file_exists(path)` | `bool` |
+| `file_remove(path)` | delete a file (`0` or `-1`) |
+| `read_file(path)` | whole file as a string (empty string on error) |
+| `write_file(path, text)` | overwrite a file; byte count or `-1` |
+| `append_file(path, text)` | append a string; byte count or `-1` |
+| `mem_alloc(size)` | allocate `size` bytes in the runtime heap; address or `0` |
+| `mem_free(ptr)` | free a block (no-op in the bump allocator, always `0`) |
+| `mem_copy(dst, src, len)` | copy `len` bytes; byte count or `-1` |
+| `mem_set(dst, value, len)` | fill `len` bytes with a value; byte count or `-1` |
+| `mem_read_u8(addr, offset)`, `mem_write_u8(addr, offset, value)` | byte at `addr + offset`; write returns `0` or `-1` |
+| `mem_read_i64(addr, offset)` | little-endian `i64` at `addr + offset` |
+| `mem_write_i64(addr, offset, value)` | write an `i64`; `0` or `-1` |
+| `str_concat(a, b)` | new string in the runtime heap |
+| `i64_to_string(x)` | decimal string in the runtime heap |
 
-Strings are NUL-terminated byte sequences. The empty string is written as
-`""`; multiline strings start with `"""`.
+Strings are NUL-terminated byte sequences. The empty string is `""`;
+multiline strings start with `"""`.
 
-File I/O uses NUL-terminated paths and buffers (for example `&mut buf[0]`).
-The low-level `file_open`/`file_read`/`file_write`/`file_close` pair is
-suitable for binary data, while `read_file`/`write_file`/`append_file` handle
-text; `read_file` allocates its result in the runtime heap. See
-`examples/file_io.bplus`.
+File I/O uses NUL-terminated paths and buffers (e.g. `&mut buf[0]`). The
+low-level `file_open`/`file_read`/`file_write`/`file_close` suit binary data;
+`read_file`/`write_file`/`append_file` handle text. `read_file` allocates the
+result in the internal heap. See `examples/file_io.bplus`.
 
-`mem_*` operate on raw addresses in the runtime heap (bump allocator):
-`mem_alloc` returns a block, `mem_free` is kept for compatibility and does not
-release memory, and negative offsets or lengths return `-1`. `str_concat` and
-`i64_to_string` allocate their result in the same heap. See
-`examples/memory_strings.bplus`.
+`mem_*` operate on raw heap addresses (bump allocator): `mem_alloc` returns a
+block, `mem_free` is kept for compatibility and does not release memory;
+negative offsets and lengths return `-1`. `str_concat` and `i64_to_string`
+allocate in the same heap. See `examples/memory_strings.bplus`.
 
-## Extern functions
+Network builtins (`net_tcp_listen`, `net_tcp_accept`, `net_tcp_connect`,
+`net_send`, `net_recv`, `net_close`, `net_udp_bind`, `net_local_port`,
+`net_udp_send_to`, `net_udp_recv_from`, `net_set_nonblocking`) take and return
+`i64`; timeouts, statuses and obligations are checked by `bpc-strict` (`E0418`,
+`E0419`, `E0422`).
+
+## 4. `extern fn`, threads, atomics, networking
 
 ```bplus
 extern fn print_i64(x: i64);
@@ -113,31 +109,44 @@ extern fn bplus_free(ptr: i64);
 extern fn bplus_exit(code: i64);
 ```
 
-`extern fn` declares a function implemented by the runtime or another
-library.
+`extern fn` declares a function implemented by the runtime or a library. Dynamic
+calls to C functions (`dll_open`, `dll_sym`, `c_call`) are forbidden in B+ code:
+any use is rejected by the strict checker with `E0450`. OS/hardware interaction
+happens only through checked syscalls and builtin drivers (network, files,
+`io_uring`, METAL).
 
-Dynamic C calls (`dll_open`, `dll_sym`, `c_call`) are completely forbidden in
-B+ code: any reference to these builtins is rejected by the strict checker with
-`E0450`. OS and hardware interaction goes through checked syscalls and built-in
-drivers (network, files, `io_uring`, METAL).
+Threads (Windows x64 and Linux x64): `thread_spawn(func, arg)` starts
+`fn(arg: i64) -> i64` in a separate thread and returns a handle (or `0` on
+error); `thread_join(handle)` waits for completion and returns the result.
+Windows uses `CreateThread`, Linux uses `clone`/`wait4`. Thread memory is not
+shared with the caller. The strict checker requires `thread_join` on every path
+(`E0420`), forbids writes to shared globals from workers (`E0415`), and rejects
+non-`Send`/`Sync` or secret values (`E0436`). See `examples/threads.bplus`.
 
-Isolated threads (Windows x64 and Linux x64): `thread_spawn(func, arg)` runs
-`fn(arg: i64) -> i64` on a new thread and returns a handle (or `0` on
-failure); `thread_join(handle)` waits and returns the result. Windows uses
-`CreateThread`, Linux uses `clone`/`wait4`. Thread memory is not shared with
-the caller. Example: `examples/threads.bplus`.
+Atomics: `func_addr(fn)` returns the in-process address of a B+ function
+(passing the address to C is blocked by `E0450`);
+`atomic_load(addr)`, `atomic_store(addr, value)`, `atomic_add(addr, value)`
+(returns the old value), `atomic_cas(addr, expected, desired)` (returns the old
+value), `atomic_fence()` operate on an `i64` cell by address on Windows and
+Linux x64 (`lock`/`mfence`). See `examples/atomics.bplus`.
 
-Atomics: `func_addr(fn)` returns the address of a B+ function inside the
-process (passing it to C is blocked by the FFI ban `E0450`).
-`atomic_load(addr)`, `atomic_store(addr, value)`,
-`atomic_add(addr, value)` (returns the old value), `atomic_cas(addr,
-expected, desired)` (returns the old value), and `atomic_fence()` operate on
-an `i64` cell at an address on Windows and Linux x64 (`lock`/`mfence`).
-Example: `examples/atomics.bplus`.
+Networking and hot paths: `#[heap_budget(N)]` bounds a function's allocations
+(`E0462`), `#[pin_core(N)]` (`0 ≤ N ≤ 63`) pins a thread to a core,
+`#[hot_path]` requires `no_alloc`, a frame ≤ 4096 bytes and `pin_core(0)`
+(`E0466`). Network data is untrusted until `sanitize_string`/`sanitize_i64` or
+`taint_slice_checked(buf, offset, len, recv_len)` (`E0460`); secrets cannot be
+passed to the network (`E0461`) or used in branches/comparisons without
+`secret_eq_ct`/`mem_eq_secret`/`constant_time_equal` (`E0434`, `E0464`);
+`nonce_consume(ptr, len)` consumes a `csprng_fill` buffer exactly once
+(`E0465`). Local addresses require `NetLocal` (`E0463`). For searching and
+checksums use `mem_find_pattern`/`mem_checksum32`, for deadlines
+`monotonic_ms`; `raw_net_*`, `af_xdp_*`, `rio_*` require `NetRaw` and return
+`-1` on unsupported platforms. Helpers: `std/net.bplus`, `std/raw_net.bplus`,
+`std/packet.bplus`; example: `examples/net_helpers.bplus`.
 
-## Generics
+## 5. Generics, traits, const generics
 
-Functions and structs may declare type parameters; monomorphization creates a
+Functions and structs may take type parameters; monomorphization creates a
 separate function/struct per type argument set.
 
 ```bplus
@@ -156,21 +165,16 @@ fn main() {
 }
 ```
 
-Struct types in annotations use `Box<i64>` (no `::`), struct literals use
-`Box::<i64> { ... }`, and function calls use `identity::<i64>(...)`. Multiple
-parameters, nested generics (`Wrap<Wrap<i64>>`) and `sizeof(T)` are supported.
-See `examples/generics.bplus`.
+Syntax: annotation `Box<i64>` (no `::`), literal `Box::<i64> { ... }`, call
+`identity::<i64>(...)`. Multiple parameters, nested generics
+(`Wrap<Wrap<i64>>`) and `sizeof(T)` are supported. See
+`examples/generics.bplus`.
 
-Trait bounds are written inline on function type parameters:
+Type bounds go in parameters:
 
 ```bplus
 pure trait Score {
     fn score(x: Self) -> i64;
-}
-
-struct Pair {
-    a: i64,
-    b: i64
 }
 
 impl Score for i64 {
@@ -182,13 +186,14 @@ fn apply<T: Score>(x: T) -> i64 {
 }
 ```
 
-Multiple bounds use `+` (`fn f<T: Add + Scale>(...)`). Trait method signatures
-may use `Self` for the implementing type. Every concrete type argument must
-implement all its bounds; otherwise the frontend reports `E0443`. See
-`examples/trait_bounds.bplus`.
+Multiple bounds use `+` (`fn f<T: Add + Scale>(...)`). In method signatures
+`Self` denotes the implementing type. Every concrete type argument must
+implement all bounds, otherwise `E0443`; an invalid trait/impl is `E0440`.
+Effect obligations (`pure`/`total`/capability-limited) are `E0438`, `E0439`.
+See `examples/trait_bounds.bplus`.
 
-Const generic parameters use `const N: i64` or `const N: u64` and can be mixed
-with type parameters:
+Const parameters are declared as `const N: i64` or `const N: u64` and mix with
+type parameters:
 
 ```bplus
 struct Buf<const N: i64> {
@@ -205,23 +210,22 @@ fn main() {
 }
 ```
 
-Const parameters may appear in array lengths (`[N]i64`, `[N + 1]i64`,
-`[N - 1]i64`) and expressions. Simple arithmetic `N + C` / `N - C` is evaluated
-during monomorphization in array lengths and static-range bounds. Integer
-arguments are required for const params, type arguments for type params. See
-`examples/const_generics.bplus` and `examples/stage4_const_arith.bplus`.
+Const parameters are allowed in array lengths (`[N]i64`, `[N + 1]i64`,
+`[N - 1]i64`) and expressions. `N + C` / `N - C` are evaluated at
+monomorphization in array lengths and static range bounds. A const parameter
+requires an integer argument; a type parameter requires a type argument. See
+`examples/const_generics.bplus`, `examples/stage4_const_arith.bplus`.
 
-## Closures
+## 6. Closures
 
-Closures `|x: i64| x + 1`, `|| 7`, and block bodies `|x: i64| -> i64 { ... }`
-are lowered to ordinary stack functions and have the type `fn(T) -> U`. They do
-not allocate and capture no environment; referencing an outer local is rejected
-by the resolver instead of silently allocating a closure object. Closure frames
-obey the same stack budget as functions (`E0426`), and non-capturing function
-values can be passed to `thread_spawn`. See `examples/closures.bplus`.
+Closures `|x: i64| x + 1`, `|| 7` and block bodies `|x: i64| -> i64 { ... }`
+lower to ordinary stack functions of type `fn(T) -> U`. They allocate nothing
+and capture no environment; referencing an outer local is rejected by resolver.
+A closure frame obeys the stack budget (`E0426`); non-capturing function values
+can be passed to `thread_spawn`. See `examples/closures.bplus`.
 
-Capturing closures use `move` and copy the captured locals into the closure
-when it is created:
+Capturing closures are written with `move` and copy captured locals at creation
+time:
 
 ```bplus
 fn apply(f: fn(i64) -> i64, x: i64) -> i64 {
@@ -237,28 +241,25 @@ fn main() {
 }
 ```
 
-The first call prints `15` because changing `offset` later does not affect the
-snapshot. Captured variables become extra parameters of a lifted stack
-function, so there is no heap allocation or closure object. A capturing
-closure can be bound with `let` and called directly (including through an alias
-bound with `let`), called immediately, or passed to a non-generic
-user-defined function, which is specialized for the closed-over values.
-Capturing closures cannot escape (for example returned or stored in an
-aggregate), be passed to generic functions or builtins, or be used as a value
-other than a direct call or supported argument; those cases report `E0001`.
-Non-`move` closures remain non-capturing. See `examples/stage7_closures.bplus`.
+The first call prints `15`: changing `offset` after creation does not affect
+the snapshot. Captured variables become extra parameters of a lifted stack
+function — no heap allocation and no closure object. A capturing closure can be
+bound via `let`, called directly (including through a `let` alias), called
+immediately, or passed to a non-generic user function (specialized for the
+captured values). Escaping the function (returning it, storing it in an
+aggregate), passing it to generic/builtin functions, or any use other than a
+direct call or a supported argument yields `E0001`. Closures without `move`
+capture no environment. See `examples/stage7_closures.bplus`.
 
-## Static ranges, symbolic bounds, and total contracts
+## 7. Static ranges, symbolic bounds, `total`
 
-Integer types may carry a static range suffix `base[lo..hi]` with an exclusive
-upper bound, for example `i64[0..100]` (values `0` through `99`). Integer bases
-`i8` through `i64` and `u8` through `u64` are supported; bounds may be signed or
-written in decimal, hex, binary, or octal. A bound may also name a const generic
-parameter (optionally signed) or a simple `N + C` / `N - C` expression, so
-signatures can tie an index to a buffer size (for example `i64[0..N - 1]` or
-`i64[1..N]`). Symbolic bounds are substituted during monomorphization before
-strict analysis. The range is erased to its base integer at runtime, while the
-strict checker keeps interval metadata.
+Integer types may carry a `base[lo..hi]` suffix with an exclusive upper bound:
+`i64[0..100]` denotes `0..99`. Bases are `i8..i64`, `u8..u64`; bounds are signed
+and may be decimal/hex/binary/octal. A bound may reference a const parameter
+(including with a sign) or `N + C`/`N - C`, tying an index to a buffer size
+(`i64[0..N - 1]`, `i64[1..N]`). Symbolic bounds are substituted at
+monomorphization before strict analysis. At runtime the range erases to the
+base type; the strict analyzer keeps intervals.
 
 ```bplus
 struct Buf<const N: i64> {
@@ -282,144 +283,154 @@ impl Bounded for i64 {
 }
 ```
 
-The strict checker proves each index interval lies within `[0, length)` of its
-array or slice. Proven indices carry a flag through HIR, BIR, and MIR, and the
-runtime `BoundsCheck` is omitted. In `#[total]` functions an unproven index is
-rejected with `E0448`; ordinary functions keep `E0411`. Ordinary `i64` values are
-narrowed by path-sensitive guards such as `if idx >= 0 && idx < N { ... }` and
-by `for i in 0..N { ... }`. In total functions `/` and `%` additionally require a
-provably non-zero divisor, for example `i64[1..100]` or `i64[-50..-1]`; otherwise
-`E0449` is reported (non-total functions keep `E0412`). See
-`examples/static_ranges.bplus` and `examples/stage3_ranges.bplus`.
+Strict analysis invariants:
 
-For bitwise operations, strict interval analysis tracks non-negative constant
-masks: `x & mask` lies in `[0, mask]`, `x | y` and `x ^ y` stay within the
-covering bitmask for non-negative operands, and shifts account for the shift
-range. A guard such as `(x & mask) < K` narrows `x` itself when the mask covers
-every bit of its known range. For example, `buf[flags & 7]` proves the bound for
-`[8]i64`, and `if (x & 63) < 8` narrows `x: i64[0..64]` to `0..8`.
+- an index must lie in `[0, len)` of the array/slice; a proven index carries a
+  flag through HIR/BIR/MIR and the `BoundsCheck` is dropped;
+- in `#[total]` an unproven index is `E0448`; in ordinary functions `E0411`;
+- plain `i64` values are narrowed path-sensitively (`if idx >= 0 && idx < N`,
+  `for i in 0..N`);
+- in `#[total]` `/` and `%` require a provably nonzero divisor (`E0449`); in
+  ordinary functions `E0412`;
+- bit intervals: `x & mask` with a non-negative constant mask lies in
+  `[0, mask]`; `x | y`, `x ^ y` are bounded by the covering mask; shifts
+  account for the range; a guard `(x & mask) < K` narrows `x` when the mask
+  covers all bits of its range (`buf[flags & 7]` for `[8]i64`,
+  `if (x & 63) < 8` narrows `i64[0..64]` to `0..8`);
+- an invalid range is `E0444` (parser or monomorphization; `E0001` for an
+  unknown const parameter);
+- a value outside the range at initialization/assignment/passing/return is
+  `E0445`;
+- arithmetic overflow in `#[total]`/`total` traits is `E0446`;
+- a `#[total]` function may call only `#[total]` functions (`E0447`);
+- type compatibility and runtime representation follow the base integer type.
 
-An invalid range is reported by the parser as `E0444`, and an invalid resolved
-symbolic range by monomorphization as `E0444` (`E0001` for an unknown const
-parameter). In the strict checker, values assigned, passed, or returned must fit
-the declared range, otherwise `E0445` is reported. Implementations of `total`
-traits, and functions marked `#[total]`, must prove that arithmetic cannot
-overflow; failures report `E0446`. A total function may only call other functions
-marked `#[total]` (`E0447`). Runtime/typecheck compatibility uses the base
-integer, so a range value can be used where the plain base type is expected.
+See `examples/static_ranges.bplus`, `examples/stage3_ranges.bplus`.
 
-## MIR optimizer (Stage 5)
+## 8. `#[total]`, contracts, effects
 
-Declared parameter ranges are carried from signatures through HIR and BIR into
-MIR and seed branch-sensitive range analysis. Proven nonnegative dividends turn
-`x / 2^k` and `x % 2^k` into shifts and masks, branches with a proven outcome
-are folded, `Offset`/`Index` chains are simplified, and loads from distinct stack
-slots or globals are not treated as aliases. Small functions and non-capturing
-closures are inlined at direct call sites. The backend uses proven nonnegativity
-of offsets to omit the negative-offset branch in inline `mem_read_*` /
-`mem_write_*` builtins while keeping the error path for unproven offsets. See
-`examples/stage5_optimizer.bplus`.
+- `#[total]` — the function must terminate and must not overflow; recursion
+  and loops are proven with a `decreases` measure;
+- `requires(...)`/`ensures(...)` — precondition/postcondition; unproven is
+  `E0512`;
+- `pure fn`, `#[pure]`, `#[no_alloc]`, `#[no_io]` — effect promises; violation
+  is `E0513`;
+- `#[must_use]` — the result may not be discarded (`E0424`, `E0514`);
+- `#![forbid(unsafe)]`/`#![forbid(unsafe_code)]` — forbids raw pointers and
+  `unsafe` identifiers (`E0515`);
+- `#[secret]` — the function and its callers receive `optnone` in LLVM IR; MIR
+  neither inlines nor optimizes such functions;
+- `#[stack_limit(N)]` — frame limit `1 ≤ N ≤ 65536` bytes; an invalid or
+  duplicate attribute is `E0452`, frame overflow is `E0426`;
+- `#[depth(N)]` — recursion limit `1 ≤ N ≤ 4096` (`E0425`).
 
-## Hybrid LLVM backend (Stage 6)
+## 9. MIR optimizer (Stage 5)
 
-After the MIR pipeline (Stages 1–5), a program can be exported to annotated
-LLVM IR and built with the system `clang`:
+Parameter ranges are carried from signatures through HIR/BIR into MIR and drive
+branch-sensitive analysis:
+
+- `x / 2^k`, `x % 2^k` with proven `x ≥ 0` → shift and mask;
+- branches with a proven outcome are folded;
+- chains of `Offset`/`Index` are coalesced;
+- loads from distinct stack slots/globals are not treated as aliasing;
+- small functions and non-capturing closures are inlined at the call site;
+- the backend drops the negative-offset check of `mem_read_*`/`mem_write_*`
+  when the offset is proven non-negative; unproven offsets keep the error
+  branch.
+
+MIR Stream Fusion merges adjacent counted loops `for i in S..E` with independent
+bodies; power-of-two strength reduction and `magic.rs` for non-power divisors
+run on the native path. See `examples/stage5_optimizer.bplus`.
+
+## 10. Hybrid LLVM backend (Stage 6)
 
 ```text
 bpc run <file.bplus> --backend=native|llvm [-o <output>] [--release]
 bpc emit-llvm <file.bplus> [-o <output.ll>]
+bpc build <file.bplus> [same flags]
 ```
 
-- `--backend=native` (default) — the stock native x64 backend after MIR
-  optimizations.
-- `--backend=llvm` — the hybrid path `MIR -> LLVM IR -> clang -O3 -march=native`.
-  It requires `clang` on `PATH` and reports a clear diagnostic when it is
-  missing. Only the host target is supported. The IR carries
-  `nounwind willreturn` and `range(...)` for `#[total]` functions and static
-  ranges, `noalias` for borrowed buffers and `mem_alloc` results, `nsw`/`nuw`
-  for proven arithmetic, `!range` metadata on loads and direct calls, and
-  `!alias.scope`/`!noalias` for stack slots; proven `BoundsCheck` instructions
-  and nonnegative `mem_read_*`/`mem_write_*` offsets are not emitted, and
-  impossible branches are folded away.
-- `#[secret]` functions, their callers (secretness propagates upward through the
-  call graph), and the `mem_mark_secret`, `mem_free_secret`, `mem_const_eq`
-  runtime builtins carry the LLVM `optnone` attribute (with `nounwind
-  willreturn noinline`) so the optimizer cannot spread secret data; MIR skips
-  inlining and optimization for these functions.
-- `--release` — selects `--backend=llvm` automatically when `clang` is
-  available and otherwise stays on the Stage 5 native backend.
-- `bpc emit-llvm` — prints the `.ll` to stdout or writes it to `-o` without
-  invoking `clang`; useful for auditing annotations and for tests in
-  environments without LLVM.
+- `--backend=native` (default) — native x64 backend after MIR;
+- `--backend=llvm` — `MIR → LLVM IR → clang -O3 -march=native`; requires
+  `clang` (search: `BPC_CLANG` → `PATH` → standard directories), host target
+  only; without `clang` the error is `LLVM backend requires 'clang' ...`;
+- `--release` without `--backend` on the host target selects LLVM when `clang`
+  is available, otherwise falls back to native; debug always uses native;
+- `bpc emit-llvm` prints `.ll` to stdout or `-o` without invoking `clang`.
+
+IR annotations: `nounwind willreturn`, `range(...)` for `#[total]` and static
+ranges, `noalias` for borrowed buffers and `mem_alloc` results, `fastcc`,
+`@llvm.assume`, `align 64`, `nsw`/`nuw` for proven arithmetic, `!range` on loads
+and direct calls, `!alias.scope`/`!noalias` for stack slots,
+`"target-features"="+avx2,+bmi2,+popcnt,+aes"`. Proven `BoundsCheck`s and
+negative-offset checks of `mem_read_*`/`mem_write_*` are not emitted; impossible
+branches are folded. `#[secret]` functions and
+`mem_mark_secret`/`mem_free_secret`/`mem_const_eq` receive `optnone`
+(`nounwind willreturn noinline`).
 
 See `examples/stage6_llvm_hybrid.bplus`.
 
-## defer
+## 11. `defer` and inline tests
 
-`defer { ... }` runs the block on every exit from the function, including early
-`return`s; multiple `defer` blocks run in reverse order. Example:
-`examples/defer.bplus`.
+`defer { ... }` runs on every function exit, including early `return`s; multiple
+`defer` blocks run in reverse order (LIFO). See `examples/defer.bplus`.
 
-## Inline tests
+```bplus
+fn load(flag: bool) -> i64 {
+    defer {
+        print("cleanup")
+    }
+    if flag {
+        return 1
+    }
+    return 0
+}
+```
 
-Top-level `test "name" { ... }` blocks (also from imported modules) are stripped
-from normal builds; `bpc test <file.bplus>` builds and runs them in order, printing
-`test <name> ... ok`. The builtin `assert(condition)` exits with code 1 when the
-condition is false, so a failing test makes `bpc test` fail. Example:
+Top-level `test "name" { ... }` blocks (in the current file and imported
+modules) are excluded from regular builds; `bpc test <file.bplus>` compiles
+them into a separate program, runs them in order and prints
+`test <name> ... ok`. The builtin `assert(condition)` exits with code 1 on a
+false condition; `bpc test` returns an error on failure. See
 `examples/inline_tests.bplus`.
 
-## Stack budget and bare metal
+## 12. Privileged instructions, MMIO, freestanding
 
-`#[stack_limit(N)]` overrides a function's stack frame budget (`1 <= N <= 65536`
-bytes), for example `#[stack_limit(8192)]` on an interrupt handler. The strict
-checker rejects out-of-range or duplicate attributes with `E0452`; exceeding the
-frame budget reports `E0426`.
+Privileged x86-64 instructions are available via `asm!("...")` and as builtins:
+`cli`, `sti`, `hlt`, `iretq`, `inb(port)`, `outb(port, value)`, `lgdt(addr)`,
+`lidt(addr)`, `read_cr0/3/4()`, `write_cr0/3/4(value)`.
 
-## Network safety and hot paths
+Typed MMIO: `mmio_read_u8/u16/u32/u64(addr)` and
+`mmio_write_u8/u16/u32/u64(addr, value)`; wrappers in `std/mmio.bplus`
+(`MmioU8`/`U16`/`U32`/`U64`, `mmio_u*_new`, `mmio_u*_valid`, `mmio_u*_read`,
+`mmio_u*_write`) validate the address, alignment and value range.
 
-`#[heap_budget(N)]` bounds a function's allocations (`E0462`), `#[pin_core(N)]`
-(`0 <= N <= 63`) pins the thread to a core, and `#[hot_path]` additionally
-requires `no_alloc`, a frame no larger than 4096 bytes and `pin_core(0)`
-(`E0466`). Network data stays tainted until `sanitize_string`/`sanitize_i64` or
-`taint_slice_checked(buf, offset, len, recv_len)` (`E0460`); secrets cannot reach
-network sinks (`E0461`) or drive branches/comparisons without
-`secret_eq_ct`/`mem_eq_secret`/`constant_time_equal` (`E0434`, `E0464`); and
-`nonce_consume(ptr, len)` consumes a `csprng_fill` buffer exactly once (`E0465`).
-Local endpoints require `NetLocal` (`E0463`). SIMD pattern search and checksums
-use `mem_find_pattern`/`mem_checksum32`, deadlines use `monotonic_ms`, and
-`raw_net_*`, `af_xdp_*` and `rio_*` require `NetRaw` and return `-1` on
-unsupported platforms. Helpers live in `std/net.bplus`, `std/raw_net.bplus` and
-`std/packet.bplus`; see `examples/net_helpers.bplus`.
-
-Privileged x86-64 instructions are available through `asm!("...")` and as
-built-in functions: `cli`, `sti`, `hlt`, `iretq`, `inb(port)`,
-`outb(port, value)`, `lgdt(addr)`, `lidt(addr)`, `read_cr0/3/4()`,
-`write_cr0/3/4(value)`. Typed MMIO uses `mmio_read_u8/u16/u32/u64(addr)` and
-`mmio_write_u8/u16/u32/u64(addr, value)`; `std/mmio.bplus` adds
-`MmioU8`/`U16`/`U32`/`U64` wrappers (`mmio_u*_new`, `mmio_u*_valid`,
-`mmio_u*_read`, `mmio_u*_write`) with address, alignment and value-range
-checks.
-
-`bpc run <file> --freestanding` (`--target x86_64-none`) builds a standalone
-image with no syscalls or imports: `_start`/`--entry <name>` (default
-`__bpc_main`/`main`), `--base <addr>` for the load address, and `--flat` for a
-flat binary instead of ELF64. Syscall-backed builtins (`print*`, files,
-network, `read_i64`, `mem_alloc`, strings, etc.) are rejected in this mode; see
+`bpc run/build <file> --freestanding` (`--target x86_64-none`) builds a
+standalone image without syscalls or imports: `-o` is mandatory; without
+`--flat` it emits ELF64 with `--base` (default `0x100000`) and `--entry`; with
+`--flat` a flat binary at `--base`. The default entry point is the first of
+`_start`, `__bpc_main`, `main`. Syscall-dependent builtins (`print*`, files,
+network, `read_i64`, `mem_alloc`, strings, etc.) are rejected. A freestanding
+image cannot execute on the host: after writing it, `bpc run` returns code 1
+(`cannot run a freestanding image on this host`). See
 `examples/freestanding_kernel.bplus`.
 
-## std
+## 13. `std` and entry points
 
-`std/vec.bplus` provides a generic `Vec<T>` (`vec_new`, `vec_len`, `vec_get`,
-`vec_set`, `vec_push`, `vec_pop`, `vec_clear`, `vec_free`) over
-`mem_alloc`/`mem_copy`. `std/string.bplus` provides string helpers (`str_empty`,
-`str_append`, `str_equals`, `str_at`, `str_repeat`, `str_reverse`).
-`std/arena.bplus` provides a generic `Arena<T>` with `Handle<T>` and generation
-checks (`arena_new`, `arena_alloc`, `handle_new`, `arena_get`, `arena_get_or`,
-`arena_is_valid`, `arena_remove`, `arena_len`, `arena_free`): a removed or stale
-handle never reads a reused slot. Import them with `import "../std/vec.bplus"`. Strings can be explicitly cast to `i64` and back
+- `std/vec.bplus` — generic `Vec<T>` (`vec_new`, `vec_len`, `vec_get`,
+  `vec_set`, `vec_push`, `vec_pop`, `vec_clear`, `vec_free`) over
+  `mem_alloc`/`mem_copy`;
+- `std/string.bplus` — `str_empty`, `str_append`, `str_equals`, `str_at`,
+  `str_repeat`, `str_reverse`;
+- `std/arena.bplus` — `Arena<T>` with `Handle<T>` and generation checking
+  (`arena_new`, `arena_alloc`, `handle_new`, `arena_get`, `arena_get_or`,
+  `arena_is_valid`, `arena_remove`, `arena_len`, `arena_free`): a removed or
+  stale handle does not read a foreign slot;
+- `std/iter.bplus` — `Iterator`, `RangeIter`, `SliceIter<T>`, `MapIter<T>`,
+  `FilterIter<T>`, `map_iter`/`filter_iter`/`fold`.
+
+Include via `import "../std/vec.bplus"`. Strings cast to `i64` and back
 (`s as i64`, `ptr as string`).
-
-## Entry point
 
 ```bplus
 entry main {
@@ -427,39 +438,78 @@ entry main {
 }
 ```
 
-`entry` runs once at startup. For a DLL use `export entry <Name> { ... }`.
+`entry` runs once at startup. For DLLs use `export entry <Name> { ... }`.
 
-## Limitations
+## 14. Async/await
+
+```text
+item ::= [async] fn name "(" params ")" ("->" type)? block
+expr ::= "await" unary | postfix ".await"
+```
+
+Rules:
+
+- `await` is allowed only inside an `async fn`; outside it the parser reports
+  `` `await` is only allowed inside an `async fn` ``;
+- `async fn` is an ordinary function with an `async` marker: type, ABI and code
+  generation match a synchronous function; `async fn main` is a valid entry
+  point;
+- `await expr` (prefix) and `expr.await` (postfix) are erased down to their
+  operand during lowering; there is no `Future`, `Promise`, scheduler, thread
+  switching or separate async runtime — the common I/O runtime is used;
+- timeouts, capabilities (`Fs`/`Net`/`Global`), statuses and the ban on waiting
+  under a lock (`E0418`) are checked identically for sync and async calls.
+
+```bplus
+async fn size_of_file(cap: Fs, path: string) -> i64 {
+    let size: i64 = await file_size(path)
+    if size < 0 {
+        return size
+    }
+    return size
+}
+
+async fn main() {
+    let first: i64 = await size_of_file(cap_fs(), "data.bin")
+    let second: i64 = size_of_file(cap_fs(), "data.bin").await
+    if first == second {
+        print_i64(first)
+    }
+}
+```
+
+Full example: `examples/async_io.bplus`.
+
+## 15. `comptime`
+
+`comptime fn` declares a pure integer function whose calls are evaluated at
+compile time when all arguments are integer constants. Loops, conditionals,
+locals and calls to `comptime` functions are supported. Calls with non-constant
+arguments remain ordinary runtime calls; recursion obeys the termination rules.
+`sizeof`/`alignof` provide layout reflection at compile time. See
+`examples/comptime.bplus`.
+
+## 16. Status
 
 | Feature | Status |
 |---------|--------|
 | `fn`, parameters, `return` | ✅ |
-| recursion | ✅ |
+| recursion (`#[depth]`/`#[total]`) | ✅ |
 | `extern fn` | ✅ |
-| builtins `print` / `print_i64` | ✅ |
-| implicit return | ⛔ |
-| closures (non-capturing) | ✅ |
+| builtins `print*`, files, memory, strings | ✅ |
+| implicit return of the last expression | ⛔ |
+| non-capturing closures | ✅ |
 | capturing `move` closures | ✅ (stack snapshots, direct/specialized calls) |
-| generics | ✅ (traits, bounds, const generics) |
+| generics, traits, const generics | ✅ |
+| static ranges, `#[total]`, contracts | ✅ |
 | `defer` | ✅ |
 | inline `test` and `bpc test` | ✅ |
+| `async fn`/`await` | ✅ (erased at lowering) |
+| `comptime fn` | ✅ |
 
-## See also
+## 17. See also
 
 - [Variables](variables.md)
 - [Control flow](control-flow.md)
 - [METAL](metal.md)
-
-## Async and comptime
-
-B+ uses one I/O runtime for synchronous and asynchronous code. `async fn` marks a
-function as awaitable, and `await expr` (prefix) or `expr.await` (postfix) waits
-for its result. Both forms compile to the same checked native calls: socket
-timeouts, result checks and `Net`/`Fs`/`Global` capabilities apply equally.
-
-`comptime fn` declares a pure integer function whose calls are evaluated at
-compile time whenever all arguments are integer constants (loops, branches,
-local variables and calls between comptime functions are supported). Calls with
-non-constant arguments remain ordinary runtime calls; recursion still follows
-the termination rules. `sizeof`/`alignof` provide compile-time layout reflection.
-See `examples/async_io.bplus` and `examples/comptime.bplus`.
+- [Diagnostics](diagnostics.md)

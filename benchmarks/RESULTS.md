@@ -1,59 +1,70 @@
-# B+ benchmark results
+# Замеры производительности B+
 
-Generated: 2026-12-20 22:16  
-Compiler: `bpc 1.0.0-dev`  
-1 warm-up run(s) discarded, 7 measured run(s) per cell.  
-Time is wall-clock of the whole process in milliseconds (startup and output included).  
-Memory is the peak working set of the process in MiB, averaged over the measured runs.
+Генерация: 2026-12-20 22:16. Компилятор: `bpc 1.0.0-dev`.
+Методика: 1 прогревочный прогон отбрасывается, далее 7 измерений на ячейку.
+Время — wall-clock всего процесса, мс (включая запуск и вывод). Память —
+пиковый working set процесса, MiB, среднее по измерениям.
 
-## Environment
+## 1. Окружение
 
-| Item | Value |
-|------|-------|
+| Параметр | Значение |
+|----------|----------|
 | CPU | Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz |
-| Cores / threads | 22 / 44 |
+| Ядра / потоки | 22 / 44 |
 | RAM | 31.9 GB |
-| OS | Майкрософт Windows 10 Домашняя 10.0.19045 |
-| B+ compiler | `bpc 1.0.0-dev`, `bpc run --release` |
-| B+ backend | LLVM `bpc-llvm` (`clang -O3 -march=native`), auto-selected by `--release` |
+| ОС | Windows 10 Домашняя 10.0.19045 |
+| B+ | `bpc 1.0.0-dev`, `bpc run --release` |
+| Backend B+ | LLVM `bpc-llvm` (`clang -O3 -march=native`), выбран автоматически `--release` |
 | LLVM probe | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)` |
 | Rust | `rustc 1.100.1 (20ddd0171 2026-11-25)`, `rustc -O` |
 
-## Summary
+## 2. Результаты
 
-Lower is better. `-` means no implementation for that benchmark.
+Меньше — лучше. `min`/`median` — по 7 прогонам; отношения считаются по
+`min`:
 
-| Benchmark | Output | B+ min (ms) | B+ median (ms) | B+ peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |
-|-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `collatz` | `525` | 238.79 | 244.57 | 3.18 | 126.77 | 128.29 | 3.48 | 1.88x | 0.91x |
-| `fib` | `2178309` | 4.07 | 4.61 | 3.19 | 5.19 | 6.12 | 3.48 | 0.78x | 0.91x |
-| `field_stream` | `701245869` | 8.99 | 9.36 | 3.18 | 37.05 | 39.08 | 3.49 | 0.24x | 0.91x |
-| `loop_sum` | `960000117` | 32.99 | 33.73 | 3.19 | 22.49 | 23.28 | 3.49 | 1.47x | 0.91x |
-| `matmul` | `1572090` | 4.66 | 4.79 | 3.28 | 5.44 | 5.58 | 3.58 | 0.86x | 0.92x |
-| `sieve` | `5133` | 5.02 | 5.34 | 3.39 | 5.62 | 5.78 | 3.54 | 0.89x | 0.96x |
-| `sort` | `627399385` | 6.61 | 7.00 | 3.22 | 6.93 | 7.29 | 3.53 | 0.95x | 0.91x |
+```text
+time_ratio(b)   = min_B+(b)   / min_Rust(b)
+memory_ratio(b) = peak_B+(b)  / peak_Rust(b)
+```
 
-Time ratio = B+ min / Rust min (below 1.00 means B+ is faster).
-Memory ratio = B+ peak / Rust peak (below 1.00 means B+ uses less memory).
+| Benchmark | Output | B+ min, мс | B+ median, мс | B+ peak, MiB | Rust min, мс | Rust median, мс | Rust peak, MiB | time ratio | memory ratio |
+|-----------|--------|-----------:|--------------:|-------------:|-------------:|----------------:|---------------:|-----------:|-------------:|
+| `collatz` | `525` | 238.79 | 244.57 | 3.18 | 126.77 | 128.29 | 3.48 | 1.88 | 0.91 |
+| `fib` | `2178309` | 4.07 | 4.61 | 3.19 | 5.19 | 6.12 | 3.48 | 0.78 | 0.91 |
+| `field_stream` | `701245869` | 8.99 | 9.36 | 3.18 | 37.05 | 39.08 | 3.49 | 0.24 | 0.91 |
+| `loop_sum` | `960000117` | 32.99 | 33.73 | 3.19 | 22.49 | 23.28 | 3.49 | 1.47 | 0.91 |
+| `matmul` | `1572090` | 4.66 | 4.79 | 3.28 | 5.44 | 5.58 | 3.58 | 0.86 | 0.92 |
+| `sieve` | `5133` | 5.02 | 5.34 | 3.39 | 5.62 | 5.78 | 3.54 | 0.89 | 0.96 |
+| `sort` | `627399385` | 6.61 | 7.00 | 3.22 | 6.93 | 7.29 | 3.53 | 0.95 | 0.91 |
 
-## Notes and caveats
+Сводка: B+ выигрывает по `min` на `fib` (0.78), `field_stream` (0.24),
+`matmul` (0.86), `sieve` (0.89), `sort` (0.95); проигрывает на `collatz`
+(1.88) и `loop_sum` (1.47). Пик памяти B+ ниже Rust на 4–9 % во всех
+ячейках. Это эмпирические факты (`Emp`) для данной машины и данной ревизии,
+а не теоретическая оценка.
 
-- Every benchmark prints a single integer checksum; the runner compares B+ and
-  Rust output and marks a row with `(!)` on mismatch (the script exits 2).
-- B+ programs are built with `bpc run --release`: the release pipeline runs
-  the MIR optimizer, then `bpc-llvm` (`clang -O3 -march=native`) when clang
-  is available, and otherwise falls back to the native x64 `bpc-backend`.
-  The `B+ backend` and `LLVM probe` rows record which path was used; this
-  run used: **LLVM backend (clang -O3 -march=native)**.
-- Rust programs are built with `rustc -O`. Both sides use the same algorithms.
-- `field_stream` exercises field views (`field ... @ offset`),
-  `BitPlane<256>`, `~>` and `when`. Its Rust equivalent uses `[u8; 32]`
-  byte loops because safe portable SIMD is not stable in Rust; the B+ side
-  uses the language-level 256-bit `BitPlane` type.
-- Peak working set is read from the process handle after exit via
-  `GetProcessMemoryInfo`; it includes runtime startup overhead and is rounded
-  only for display.
-- Process startup (a few ms) is inside every timing and is significant for
-  the fastest cells (`fib`).
-- Earlier results in git history were produced with the removed Zig-era
-  compiler and are not comparable with these numbers.
+## 3. Условия и оговорки
+
+- Каждый бенчмарк печатает один целочисленный контрольной суммой; раннер
+  сравнивает вывод B+ и Rust и помечает строку `(!)` при расхождении (скрипт
+  завершается кодом 2).
+- B+ собирается `bpc run --release`: MIR-оптимизатор, затем `bpc-llvm`
+  (`clang -O3 -march=native`) при наличии `clang`, иначе — нативный
+  x64 `bpc-backend`. Строки `B+ backend` и `LLVM probe` фиксируют
+  фактический путь; в этом прогоне использован LLVM-backend.
+- Rust собирается `rustc -O`. Алгоритмы на обеих сторонах совпадают.
+- `field_stream` использует `field ... @ offset`, `BitPlane<256>`, `~>` и
+  `when`. Rust-эквивалент работает с `[u8; 32]` побайтово, так как
+  безопасный переносимый SIMD в Rust не стабилен; B+ использует
+  языковой 256-битный `BitPlane`.
+- Пиковый working set снимается с хендла процесса после завершения через
+  `GetProcessMemoryInfo`; включает старт рантайма, округляется только при
+  отображении.
+- Запуск процесса (несколько мс) входит в каждое время и существенен для
+  самых быстрых ячеек (`fib`).
+- Более ранние результаты в истории Git получены удалённым Zig-компилятором
+  и с этими числами несопоставимы.
+- Воспроизведение: `benchmarks/compare.ps1` (B+ vs Rust, время, память,
+  backend, LLVM probe), `benchmarks/run.ps1` (только время),
+  `benchmarks/zero_copy.ps1` (`bpc-proto`).

@@ -1,14 +1,14 @@
 # Operators
 
-## Arithmetic
+## 1. Arithmetic
 
-| Operator | Meaning |
-|----------|---------|
+| Operator | Semantics |
+|----------|-----------|
 | `+` | addition |
 | `-` | subtraction |
 | `*` | multiplication |
-| `/` | integer division |
-| `%` | remainder |
+| `/` | integer division; the divisor is proven by the strict checker (`E0412`) |
+| `%` | remainder; rejected on floats (`E0302`) |
 | `-x` | unary minus |
 
 ```bplus
@@ -23,25 +23,14 @@ fn main() {
 }
 ```
 
-## Comparisons
+## 2. Comparisons and logic
 
-| Operator | Meaning |
-|----------|---------|
-| `==` | equal |
-| `!=` | not equal |
-| `>` | greater |
-| `<` | less |
-| `>=` | greater or equal |
-| `<=` | less or equal |
-
-A comparison produces `bool`.
-
-## Logical
-
-| Operator | Meaning |
-|----------|---------|
-| `&&` | logical AND |
-| `\|\|` | logical OR |
+| Operator | Result |
+|----------|--------|
+| `==`, `!=` | `bool` |
+| `<`, `<=`, `>`, `>=` | `bool` |
+| `&&` | logical AND, short-circuit |
+| `\|\|` | logical OR, short-circuit |
 
 ```bplus
 if a > b && b != 0 {
@@ -49,42 +38,47 @@ if a > b && b != 0 {
 }
 ```
 
-## Pipeline
+`&&` and `||` evaluate the right operand only when needed (separate BIR blocks
+and phi nodes).
 
-| Operator | Equivalent |
-|----------|------------|
+## 3. Pipeline `~>`
+
+| Form | Equivalent |
+|------|------------|
 | `x ~> f` | `f(x)` |
 | `x ~> f(a, b)` | `f(x, a, b)` |
 
-Left-associative with precedence below `\|\|`. The left operand becomes the
-first argument of the call; the right operand is a function name or call.
+Left-associative with precedence below `||`. The left operand becomes the
+first call argument; the right operand is a function name or call.
 
 ```bplus
 let a: i64 = 5 ~> double ~> add(3)
 let b: i64 = 5 ~> add(3) ~> double
 ```
 
-## Compound assignment
+## 4. Compound assignment
 
-| Operator | Equivalent |
-|----------|------------|
+| Form | Equivalent |
+|------|------------|
 | `x += y` | `x = x + y` |
 | `x -= y` | `x = x - y` |
 | `x *= y` | `x = x * y` |
 | `x /= y` | `x = x / y` |
 | `x %= y` | `x = x % y` |
 
-## Precedence
+## 5. Precedence
 
 High to low:
 
-1. unary `-`;
-2. `*`, `/`, `%`;
-3. `+`, `-`;
-4. `==`, `!=`, `<`, `<=`, `>`, `>=`;
-5. `&&`;
-6. `\|\|`;
-7. `~>` (left-associative).
+| Level | Operators | Associativity |
+|-------|-----------|---------------|
+| 1 | unary `-` | prefix |
+| 2 | `*`, `/`, `%` | left |
+| 3 | `+`, `-` | left |
+| 4 | `==`, `!=`, `<`, `<=`, `>`, `>=` | left |
+| 5 | `&&` | left |
+| 6 | `\|\|` | left |
+| 7 | `~>` | left |
 
 Parentheses override precedence:
 
@@ -92,13 +86,16 @@ Parentheses override precedence:
 var r: i64 = (2 + 3) * 4
 ```
 
-## Limitations
+Cast precedence is special: `&mut x as *i64` parses as `&mut (x as *i64)`;
+write `(&mut x) as *i64` for a pointer.
 
-- string concatenation with `+` is not supported (WIP);
+## 6. Limitations
+
+- string concatenation with `+` is not supported (use `str_concat`);
 - there is no operator overloading;
-- use parentheses in complex expressions.
+- parenthesize complex expressions.
 
-## See also
+## 7. See also
 
 - [Types](types.md)
 - [Control flow](control-flow.md)

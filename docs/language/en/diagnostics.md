@@ -84,11 +84,12 @@ does not change the command exit code. Log open/write failures are ignored.
 
 ## Complete list of active codes
 
-The table below contains all **116** codes currently emitted by the
-compiler. Stage is the value of `stage` in `bpc explain`; message templates
-may be refined by substitutions. Retired codes (`E0003`, `E0004`,
-`E0103`, `E0105`, `E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`,
-`E0901`–`E0904`) are no longer emitted and are not listed.
+The table below contains all **119** codes currently emitted by the compiler
+(`|Codes| = 119`, checked against the table below). Stage is the value of
+`stage` in `bpc explain`; message templates may be refined by substitutions.
+Retired codes (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
+`E0203`–`E0209`, `E0211`, `E0901`–`E0904`) are no longer emitted and are not
+listed.
 
 | Code | Title | Stage | Message template |
 |------|-------|-------|------------------|

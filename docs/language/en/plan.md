@@ -1,9 +1,21 @@
 # PLAN: states and events
 
-PLAN is a deterministic state machine. A program declares states,
-transitions, and entry points; `fire` fixes the event order.
+## 1. Model
 
-## State
+PLAN is a deterministic state machine:
+
+```text
+M = (S, s₀, E, δ, F)
+S  — finite set of states (state)
+s₀ — first declared state (initial)
+E  — events (names, fire, stdin, timeout)
+δ  — transitions on / always / timeout with guards and bodies
+F  ⊆ S — final states (final state)
+```
+
+A program declares states, transitions and entry points; `fire` fixes the
+event order. A state contains variables (`var`), transitions `on`, `always`,
+`timeout` and `entry`/`exit` blocks.
 
 ```bplus
 state Red {
@@ -12,17 +24,18 @@ state Red {
 }
 ```
 
-A state can contain variables (`var`), transitions (`on`, `always`, `timeout`), and
-`entry` / `exit` blocks.
+## 2. Event transition
 
-## Event transition
-
-```bplus
-on <event> -> <TargetState>
+```text
+on_decl ::= "on" ident ("[" expr "]")? "->" target ("{" stmt* "}")?
+target  ::= ident | "Self"
 ```
 
-When the event fires, `exit` of the current state runs first, then the
-transition body, then `entry` of the target state.
+Execution order:
+
+```text
+exit(current) → body(transition) → entry(target)
+```
 
 ```bplus
 state Green {
@@ -31,7 +44,7 @@ state Green {
 }
 ```
 
-## Guard
+### 2.1. Guard
 
 A condition in square brackets is checked before the transition:
 
@@ -39,10 +52,10 @@ A condition in square brackets is checked before the transition:
 on open [key == 1] -> Opened
 ```
 
-If it is false, that handler is skipped and the next `on` for the same event is
-tried. Handlers are tried in declaration order; the first one whose guard passes
-(or the first without a guard) wins. Guards are compiled into a function
-returning `bool`.
+If the guard is false, the handler is skipped and the next `on` for the same
+event is tried. Handlers are tried in declaration order; the first whose guard
+passes (or the first without a guard) wins. A guard compiles into a separate
+function returning `bool` and must be pure (`E0458`).
 
 ```bplus
 state Door {
@@ -64,7 +77,7 @@ fire open
 fire knock
 ```
 
-## Transition body
+### 2.2. Transition body
 
 A braced body runs between `exit` and `entry`:
 
@@ -82,10 +95,10 @@ state Active {
 fire activate
 ```
 
-## Self target
+### 2.3. `Self` target
 
-`-> Self` stays in the current state. `exit` and `entry` do not run, but the
-transition body does:
+`-> Self` stays in the current state: `exit` and `entry` do not run, the
+transition body does. A `timeout` is restarted.
 
 ```bplus
 state Active {
@@ -96,10 +109,10 @@ state Active {
 fire bump
 ```
 
-## Unconditional transition
+## 3. Unconditional transition `always`
 
-```bplus
-always -> <TargetState>
+```text
+always_decl ::= "always" ("[" expr "]")? "->" target ("{" stmt* "}")?
 ```
 
 `always` is checked right after `entry` of the new state (and after every
@@ -121,21 +134,23 @@ state Retry {
 }
 ```
 
-An `always` chain runs until it settles. A cycle must have a guard, otherwise
-the program loops forever; a guarded cycle re-checks the condition on every
-iteration.
+Invariants:
 
-`fire` never triggers `always`: events are handled only by `on` transitions.
+- an `always` chain runs until it settles;
+- a cycle of unguarded `always` transitions is rejected by the strict checker
+  (`E0456`);
+- a guard is re-checked on every iteration;
+- `fire` never triggers `always`: events are handled only by `on`.
 
-## Timeout transition
+## 4. Timeout
 
-```bplus
-timeout(<milliseconds>) -> <TargetState>
+```text
+timeout_decl ::= "timeout" "(" int_literal ")" ("[" expr "]")? "->" target ("{" stmt* "}")?
 ```
 
-`timeout(N)` fires when the state has stayed active for at least `N`
-milliseconds; `N` must be an integer literal from 1 to 600000, otherwise the
-strict checker reports `E0467`. A guard and transition body are allowed:
+`timeout(N)` fires when the state has stayed active for at least `N` ms. `N`
+is an integer literal in `1..=600000`, otherwise `E0467`. A guard and body are
+allowed:
 
 ```bplus
 state Wait {
@@ -145,12 +160,12 @@ state Wait {
 }
 ```
 
-Timeouts are checked during settle after `always` transitions and are
-restarted whenever the state is entered or a `Self` transition runs. With a
-static `fire` sequence a pending timeout only fires if its deadline has already
-passed; on the final settle the machine waits for the deadline.
+Timeouts are checked during settle after `always` transitions and restart on
+entry or `-> Self`. With a static `fire` sequence a timeout fires only if its
+deadline has already passed; on the final settle the machine waits for the
+deadline. Deadlines use `monotonic_ms`.
 
-## Entry and exit
+## 5. `entry` and `exit`
 
 ```bplus
 state Door {
@@ -161,24 +176,22 @@ state Door {
 ```
 
 - `entry { ... }` runs on entering the state;
-- `exit { ... }` runs before leaving it.
+- `exit { ... }` runs before leaving it;
+- neither runs for `-> Self`.
 
-For `-> Self` neither block runs.
-
-## Event order
+## 6. Events and `fire`
 
 ```bplus
 fire open
 fire knock
 ```
 
-`fire` lists events in the order they arrive. The compiler builds a
-deterministic dispatcher that selects the handler for the current state.
+`fire` lists events in arrival order. The compiler builds a deterministic
+dispatcher selecting the current state's handler for each event. State
+dispatch uses a balanced comparison tree; timeout memory is allocated only for
+states declaring `timeout(...)`.
 
-## Events from stdin
-
-Instead of a static `fire` list, a program can read events line by line from
-stdin:
+### 6.1. `fire stdin`
 
 ```bplus
 state Idle {
@@ -194,10 +207,9 @@ state Opened {
 fire stdin
 ```
 
-`fire stdin` starts a loop: `bpc_read_line` reads a line, strips the newline,
-and matches it against the program's known events. Unknown lines are
-ignored, and EOF ends the program. An event only fires if the current state
-has a transition for it.
+`fire stdin` runs a loop: `bpc_read_line` reads a line, strips `\n`/`\r\n`,
+and matches it against known events. Unknown lines are ignored; EOF ends the
+program. An event fires only if the current state has a transition for it.
 
 ```console
 $ printf 'open\nclose\n' | bpc run stdin_events.bplus
@@ -206,34 +218,25 @@ opened
 idle
 ```
 
-## Entry points
+## 7. Entry points and printing
 
 ```bplus
 entry main {
     print("Starting...\n")
 }
-```
 
-`entry` runs once at startup. In a PLAN program `entry main` runs before the
-state machine starts: its body first, then `entry` of the initial state.
-
-```bplus
 export entry Plugin_Init {
     print("init\n")
 }
 ```
 
+`entry` runs once at startup. In a PLAN program `entry main` runs before the
+machine starts: its body first, then `entry` of the initial state.
 `export entry` is exported from a DLL (`bpc dll -exports`).
 
-## Print
+`print("text")` supports escapes `\n`, `\r`, `\t`, `\\`, `\"`.
 
-```bplus
-print("text")
-```
-
-Escapes: `\n`, `\r`, `\t`, `\\`, `\"`.
-
-## Complete example
+## 8. Complete example
 
 ```bplus
 state Locked {
@@ -258,67 +261,64 @@ fire knock
 fire close
 ```
 
-## Limitations
+## 9. Final states and graph checks
 
-| Feature | Status | Note |
-|---------|--------|------|
-| `state`, `on`, `always` | ✅ | E2E covered |
-| `entry`, `exit` | ✅ | E2E covered |
-| guard `[expr]` | ✅ | E2E covered |
-| transition body `{ ... }` | ✅ | E2E covered |
-| `-> Self` | ✅ | E2E covered |
-| `fire` | ✅ | deterministic order |
-| state variables across transitions | ✅ | slots, E2E covered |
-| `stdin` to events | ✅ | `fire stdin`, E2E covered |
-| `timeout(ms) -> State` | ✅ | monotonic deadlines, strict `E0467`, E2E covered |
-| `final state` | ✅ | terminal states and strict checks E0454–E0459 |
-| `bpc graph [--mermaid\|--html]` | ✅ | PLAN + pipeline diagrams |
+The first declared state is initial. A state with no outgoing transitions is
+terminal only when declared `final`:
 
-## Final states and graph checks
-
-The first declared state is the initial state. A state with no outgoing
-transitions is a terminal state only when it is declared `final`:
-
-```b+
+```bplus
 final state Done {
     entry { print("done\n") }
 }
 ```
 
-The strict checker builds the state graph at compile time and rejects:
+The strict checker builds the state graph and rejects:
 
-- `E0454` — a state that is unreachable from the initial state through
-  `on`/`always`/`timeout` transitions (`Self` loops back to the same state; guards are
-  treated as possibly true);
-- `E0455` — a non-`final` state that has no outgoing transitions;
-- `E0456` — a reachable cycle made entirely of unguarded `always` transitions
-  (including `always -> Self`): add a guard, a fallback event, or break the cycle;
-- `E0457` — a transition for an event after an earlier unguarded transition for
-  the same event in the same state can never be selected (shadowed);
-- `E0458` — a transition guard is impure: it assigns, accesses a global variable,
-  or calls an effectful builtin or transitively impure function; pure expressions
-  and effect-free functions are accepted;
-- `E0459` — a `fire` with no `on` handler in any reachable state (`fire stdin` is
-  exempt because event names are read dynamically);
-- `E0467` — a `timeout(...)` duration is not a literal integer in `1..=600000`.
+| Code | Condition |
+|------|-----------|
+| `E0454` | state unreachable from the initial state via `on`/`always`/`timeout` (`Self` loops back; guards are treated as possibly true) |
+| `E0455` | non-`final` state with no outgoing transitions |
+| `E0456` | reachable cycle made entirely of unguarded `always` transitions (including `always -> Self`) |
+| `E0457` | a transition for an event after an earlier unguarded transition for the same event in the same state can never be selected (shadowed) |
+| `E0458` | impure guard: assignment, global access, effectful builtin or transitively impure function |
+| `E0459` | `fire` event with no `on` handler in any reachable state (`fire stdin` is exempt) |
+| `E0467` | `timeout(...)` duration is not an integer literal in `1..=600000` |
 
-The `always`-cycle, shadowed-transition, and `fire` checks consider only reachable
-states and executable transitions to avoid duplicating unreachable-code diagnostics.
+The `always`-cycle, shadowed-transition and `fire` checks consider only
+reachable states and executable transitions.
 
 `bpc graph <file>` prints the PLAN state diagram and pipeline stages as
-Mermaid `stateDiagram-v2` / `flowchart` source; `bpc graph <file> --html
+Mermaid (`stateDiagram-v2` / `flowchart`); `bpc graph <file> --html
 [-o out.html]` writes a self-contained HTML page with inline SVG, transition
-tables and the pass dependency table. For pipelines the page lists
-independent pass pairs that share a read buffer and write disjoint buffers
-without hazards. Dispatch between states uses a balanced comparison tree, and
-timeout state is allocated only for states that declare `timeout(...)`.
+and pass tables. For pipelines the page lists independent pass pairs: a shared
+read buffer, disjoint written buffers and no read/write hazards. Examples:
+`examples/plan/always.bplus`, `examples/stage9_unified.bplus`.
 
-State variables keep their values across transitions and separate `fire`
-calls. Variables declared inside one handler body are locals. A state variable
-is visible only inside its own `state`; cross-state access is rejected by
-resolver scopes.
+State variable scope: a state variable is visible only inside its own `state`;
+cross-state access is rejected by resolver scopes. Variables inside one
+handler body are locals.
 
-## See also
+## 10. Status
+
+| Feature | Status | Note |
+|---------|--------|------|
+| `state`, `on`, `always` | ✅ | E2E |
+| `entry`, `exit` | ✅ | E2E |
+| guard `[expr]` | ✅ | E2E, `E0458` |
+| transition body `{ ... }` | ✅ | E2E |
+| `-> Self` | ✅ | E2E |
+| `fire` | ✅ | deterministic order |
+| state variables across transitions | ✅ | slots, E2E |
+| `stdin` → events | ✅ | `fire stdin`, E2E |
+| `timeout(ms) -> State` | ✅ | `monotonic_ms`, `E0467`, E2E |
+| `final state` | ✅ | `E0454`–`E0459` |
+| `bpc graph [--mermaid\|--html]` | ✅ | PLAN and pipeline |
+
+Examples: `examples/plan/lock.bplus`, `counter.bplus`, `guard.bplus`,
+`guards_chain.bplus`, `body.bplus`, `statevar.bplus`, `stdin_events.bplus`,
+`always.bplus`, `prelude.bplus`, `examples/plan_timeout.bplus`.
+
+## 11. See also
 
 - [Variables](variables.md)
 - [Types](types.md)

@@ -1,18 +1,14 @@
 # Control flow
 
-## if / else
+## 1. `if` / `else if` / `else`
 
-```bplus
-if x > 5 {
-    print("big\n")
-} else {
-    print("small\n")
-}
+```text
+if_stmt ::= "if" expr block ("else" "if" expr block)* ("else" block)?
+block   ::= "{" stmt* "}"
 ```
 
-Parentheses around the condition are optional.
-
-`else if` is supported:
+The condition must have type `bool` (`E0313`); parentheses around it are
+optional.
 
 ```bplus
 if x > 10 {
@@ -24,7 +20,13 @@ if x > 10 {
 }
 ```
 
-## while
+## 2. `while`
+
+```text
+while_stmt ::= "while" expr block
+```
+
+The condition is checked before each iteration.
 
 ```bplus
 var i: i64 = 0
@@ -34,30 +36,29 @@ while i < 3 {
 }
 ```
 
-The condition is checked before each iteration.
+## 3. `for`
 
-## for
+Two forms:
 
-Classic three-part form:
+```text
+for_c ::= "for" ident "=" expr ";" expr ";" assign block
+for_r ::= "for" ident "in" expr ".." expr block
+```
 
 ```bplus
 for i = 1; i <= 15; i = i + 1 {
     print_i64(i)
 }
-```
 
-Range form:
-
-```bplus
 for i in 0..10 {
     print_i64(i)
 }
 ```
 
-The range `a..b` excludes the upper bound. The loop variable is available
-inside the body.
+The range `a..b` is half-open: `[a, b)`, the upper bound is excluded. The loop
+variable is visible inside the body.
 
-## break and continue
+## 4. `break` and `continue`
 
 ```bplus
 var i: i64 = 0
@@ -69,10 +70,13 @@ while i < 10 {
 }
 ```
 
-- `break` exits the nearest loop;
-- `continue` jumps to the next iteration.
+- `break` exits the nearest enclosing loop;
+- `continue` jumps to the next iteration of the nearest loop;
+- outside a loop — `E0312`;
+- termination is checked by `bpc-strict`: `loop`/`while true` without a
+  reachable `break` and recursion without a measure are `E0425`.
 
-## Nesting
+Nesting:
 
 ```bplus
 for i in 0..3 {
@@ -82,7 +86,12 @@ for i in 0..3 {
 }
 ```
 
-## match
+## 5. `match`
+
+```text
+match_stmt ::= "match" expr "{" (pattern "=>" block)* "}"
+pattern    ::= int | enum_path | "_" | "else"
+```
 
 ```bplus
 match value {
@@ -92,13 +101,28 @@ match value {
 }
 ```
 
-`match` is lowered to an `if`/`else if` chain. Integer patterns, enum
-variants, and the `_`/`else` branch are supported. Arms may contain `return`,
-assignments, and other statements. `match` is a statement, not an expression.
+Semantics: `match` is a statement (not an expression), lowered to an
+`if`/`else if` chain over a temporary variable. Integer patterns, enum variants
+and the `_`/`else` branch are supported; arms may contain `return`,
+assignments and other statements.
 
-## when
+Strict checks:
+
+- enum exhaustiveness — `E0401`/`E0510` (integer patterns without `_` do not
+  require a default arm);
+- unreachable arm after a catch-all — `E0402`;
+- duplicate pattern — `E0403`;
+- arm type mismatch (for `when`) — `E0314`.
+
+String patterns and ranges are not supported in `match`.
+
+## 6. `when`
 
 `when` is a flat conditional expression; the final `_` arm is mandatory:
+
+```text
+when_expr ::= "when" "{" (expr "=>" expr ",")+ "_" "=>" expr ","? "}"
+```
 
 ```bplus
 let label: i64 = when {
@@ -108,14 +132,17 @@ let label: i64 = when {
 }
 ```
 
-Conditions are tested in order and every arm must have the same type. Omitting
-the trailing `_ => value` arm produces diagnostic `E0335`. The expression
-lowers to an `if`/`else` chain and works on every backend.
+Invariants:
 
-## Limitations
+- conditions are tested in order; the first true arm is selected;
+- all arms have the same type;
+- omitting the trailing `_ => value` arm is `E0335`;
+- the expression lowers to `if`/`else` and works on every backend.
 
-| Feature | Status |
-|---------|--------|
+## 7. Status
+
+| Construct | Status |
+|-----------|--------|
 | `if` / `else if` / `else` | ✅ |
 | `while` | ✅ |
 | `for init; cond; update` | ✅ |
@@ -124,7 +151,8 @@ lowers to an `if`/`else` chain and works on every backend.
 | `match` (statement) | ✅ |
 | `when` (expression) | ✅ |
 
-## See also
+## 8. See also
 
 - [Operators](operators.md)
 - [Functions](functions.md)
+- [Structs and enums](structs-enums.md)
