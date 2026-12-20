@@ -84,13 +84,13 @@
       "properties": {
         "bplus.bpcPath": {
           "type": "string",
-          "default": "C:\\B-Plus\\zig\\zig-out\\bin\\bpc.exe",
+          "default": "C:\\B-Plus\\target\\debug\\bpc.exe",
           "description": "Path to the bpc compiler executable"
         },
         "bplus.lspPath": {
           "type": "string",
-          "default": "C:\\B-Plus\\zig\\zig-out\\bin\\bplus-lsp.exe",
-          "description": "Path to the B+ language server executable"
+          "default": "",
+          "description": "Optional path to the B+ language server executable; leave empty to disable"
         },
         "bplus.diagnostics": {
           "type": "boolean",

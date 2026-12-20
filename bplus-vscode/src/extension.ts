@@ -6,7 +6,7 @@ const diags = vscode.languages.createDiagnosticCollection("bplus");
 
 export function activate(ctx: vscode.ExtensionContext): void {
     const cfg = vscode.workspace.getConfiguration("bplus");
-    const bpc = cfg.get<string>("bpcPath", "C:\\B-Plus\\zig\\zig-out\\bin\\bpc.exe");
+    const bpc = cfg.get<string>("bpcPath", "C:\\B-Plus\\target\\debug\\bpc.exe");
 
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.build", () => runInTerminal(bpc, "build")));
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.run", () => runInTerminal(bpc, "run")));
@@ -27,8 +27,9 @@ export function activate(ctx: vscode.ExtensionContext): void {
         },
     }));
 
-    if (cfg.get<boolean>("diagnostics", true)) {
-        startLsp(ctx, cfg.get<string>("lspPath", "C:\\B-Plus\\zig\\zig-out\\bin\\bplus-lsp.exe"));
+    const lspPath = cfg.get<string>("lspPath", "").trim();
+    if (cfg.get<boolean>("diagnostics", true) && lspPath.length > 0) {
+        startLsp(ctx, lspPath);
     }
 
     ctx.subscriptions.push({ dispose: () => { lsp?.dispose(); diags.dispose(); } });
@@ -37,7 +38,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
 function runInTerminal(bpc: string, command: string): void {
     const doc = vscode.window.activeTextEditor?.document;
     if (!doc || doc.languageId !== "bplus") {
-        vscode.window.showInformationMessage("Open a .b+ file first.");
+        vscode.window.showInformationMessage("Open a .bplus file first.");
         return;
     }
     const t = vscode.window.createTerminal("B+");

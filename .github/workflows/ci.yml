@@ -6,47 +6,58 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Zig
-        uses: mlugg/setup-zig@v1
-        with:
-          version: 0.14.1
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
 
-      - name: Build, test, doctor, strict, E2E
-        run: pwsh -NoProfile -File build.ps1 check
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Build bpc
+        run: cargo build -p bpc-cli
+
+      - name: E2E Windows
+        run: pwsh -NoProfile -File tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe
+
+      - name: E2E Linux target
+        run: pwsh -NoProfile -File tests/e2e/run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 
   linux:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: zig
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Zig
-        uses: mlugg/setup-zig@v1
-        with:
-          version: 0.14.1
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
 
-      - name: Build compiler
-        run: zig build
+      - name: Format
+        run: cargo fmt --all -- --check
 
-      - name: Unit tests
-        run: zig build test
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Compiler health check
-        run: ./zig-out/bin/bpc doctor
+      - name: Test
+        run: cargo test --workspace
 
-      - name: Strict check
-        run: pwsh -NoProfile -File ../build.ps1 strict
+      - name: Build bpc
+        run: cargo build -p bpc-cli
 
-      - name: E2E native Linux
-        run: pwsh -NoProfile -File ../tests/e2e/run.ps1
+      - name: E2E Linux
+        run: pwsh -NoProfile -File tests/e2e/run.ps1 -Bpc ./target/debug/bpc
 
-      - name: E2E cross-compiled Windows images
-        run: pwsh -NoProfile -File ../tests/e2e/run.ps1 -Target windows
+      - name: E2E Windows target
+        run: pwsh -NoProfile -File tests/e2e/run.ps1 -Target windows -Bpc ./target/debug/bpc

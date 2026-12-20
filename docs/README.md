@@ -78,14 +78,11 @@
 | [`../tests/lessons/`](../tests/README.md) | 14 уроков-регрессий на коды диагностик |
 | [`../benchmarks/`](../benchmarks/RESULTS.md) | бенчмарки B+ против Rust (`compare.ps1`: `collatz`, `fib`, `field_stream`, `loop_sum`, `matmul`, `sieve`, `sort`; честные замеры 2026-12-20) |
 
-## Релизы и история
+## История
 
 | Где | Что |
 |-----|-----|
-| [`../releases/`](../releases/README.md) | архивы `bpc` эпохи Zig (исторические) |
-| [`../releases/HISTORY.md`](../releases/HISTORY.md) | история версий до Rust-миграции |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | текущий changelog, включая `1.0.0-dev` |
-| [`../zig/`](../zig/build.zig) | устаревшая Zig-реализация, сохранённая как история |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | история изменений, включая `1.0.0-dev` |
 
 ## Правило поддержки
 

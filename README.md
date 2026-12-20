@@ -193,15 +193,10 @@ tests/e2e/          E2E-кейсы и раннер
 tests/lessons/      регрессии на коды ошибок
 docs/               пользовательская документация
 AGENTS/             документация для агентов и разработчиков
-zig/                устаревшая Zig-реализация (сохранена как история)
 ```
 
-## Устаревшая Zig-реализация
-
-До перехода на Rust компилятор был написан на Zig 0.14.1. Дерево `zig/`,
-скрипты `build.ps1` / `bpc.bat`, а также старые CI-конфигурации относятся к
-той версии и **не являются текущим компилятором**. Они сохранены до отдельного
-решения об удалении. Актуальный `bpc` собирается через Cargo из `crates/`.
+Единственная реализация компилятора — Rust-workspace в `crates/`; `bpc`
+собирается через Cargo.
 
 ## Лицензия
 
@@ -308,13 +303,6 @@ VM/native/LLVM bit-for-bit agreement (including stack-passed ABI arguments) by
 3 Windows-only cases (`threads`, `atomics`, `thread_pool`) and runs 76 (ELF
 images are validated structurally on a Windows host; 2 LLVM cases use
 `emit-llvm` markers when `clang` is absent from `PATH`).
-
-## Legacy Zig implementation
-
-Before the Rust migration the compiler was written in Zig 0.14.1. The `zig/`
-tree, `build.ps1` / `bpc.bat` scripts and the old CI configuration belong to
-that version and are **not** the current compiler. They are kept until a
-separate removal decision. The current `bpc` is built with Cargo from `crates/`.
 
 ## License
 
