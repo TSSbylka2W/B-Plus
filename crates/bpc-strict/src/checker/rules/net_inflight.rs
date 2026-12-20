@@ -1,6 +1,6 @@
 use super::Rules;
 use super::cond_util::constant_of;
-use super::domain::{InFlightOp, Interval, State};
+use super::domain::{InFlightOp, Interval, PendingWait, State};
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{BinaryOp, Expr};
 use bpc_resolver::DefId;
@@ -8,12 +8,17 @@ use bpc_resolver::DefId;
 pub(super) fn is_kernel_submit(name: &str) -> bool {
     matches!(
         name,
-        "net_iocp_recv" | "net_iocp_send" | "io_uring_recv" | "io_uring_send"
+        "net_iocp_recv"
+            | "net_iocp_send"
+            | "io_uring_recv"
+            | "io_uring_send"
+            | "rio_recv"
+            | "rio_send"
     )
 }
 
 pub(super) fn is_kernel_wait(name: &str) -> bool {
-    matches!(name, "net_iocp_wait" | "io_uring_wait")
+    matches!(name, "net_iocp_wait" | "io_uring_wait" | "rio_wait")
 }
 
 fn buffer_arg(name: &str) -> usize {
@@ -23,7 +28,9 @@ fn buffer_arg(name: &str) -> usize {
 pub(super) fn timeout_arg(name: &str) -> Option<usize> {
     match name {
         "net_iocp_wait" => Some(2),
-        "io_uring_wait" => Some(1),
+        "io_uring_wait" | "rio_wait" => Some(1),
+        "raw_net_recv" | "raw_net_send" | "af_xdp_recv" | "af_xdp_send" | "rio_recv"
+        | "rio_send" => Some(3),
         _ => None,
     }
 }
@@ -31,8 +38,39 @@ pub(super) fn timeout_arg(name: &str) -> Option<usize> {
 fn wait_name(operation: &str) -> &'static str {
     if operation.starts_with("io_uring") {
         "io_uring_wait"
+    } else if operation.starts_with("rio") {
+        "rio_wait"
     } else {
         "net_iocp_wait"
+    }
+}
+
+fn kind_matches(operation: &str, target: &PendingWait) -> bool {
+    if target.uring {
+        operation.starts_with("io_uring")
+    } else if target.rio {
+        operation.starts_with("rio")
+    } else {
+        !operation.starts_with("io_uring") && !operation.starts_with("rio")
+    }
+}
+
+pub(super) fn has_handle(op: &InFlightOp, id: DefId) -> bool {
+    op.socket == Some(id) || op.fd == Some(id)
+}
+
+fn complete_one(state: &mut State, target: &PendingWait) {
+    let candidate = state
+        .in_flight
+        .iter()
+        .filter(|(_, op)| {
+            kind_matches(&op.operation, target)
+                && target.handle.is_none_or(|handle| op.socket == Some(handle))
+        })
+        .min_by_key(|(_, op)| op.sequence)
+        .map(|(buffer, _)| *buffer);
+    if let Some(buffer) = candidate {
+        state.in_flight.remove(&buffer);
     }
 }
 
@@ -57,7 +95,7 @@ impl Rules<'_> {
             );
             return;
         };
-        if let Some(previous) = &state.in_flight {
+        if let Some(previous) = state.in_flight.get(&buffer) {
             let previous_name = self.def_name(previous.buffer);
             let wait = wait_name(&previous.operation);
             self.report(
@@ -68,7 +106,7 @@ impl Rules<'_> {
                 ),
                 span,
                 &format!(
-                    "wait for the completion with `{wait}` and prove it finished before reusing the kernel"
+                    "wait for the completion with `{wait}` before submitting another operation on the same buffer"
                 ),
             );
             return;
@@ -79,12 +117,23 @@ impl Rules<'_> {
         } else {
             None
         };
-        state.in_flight = Some(InFlightOp {
-            socket,
-            fd,
+        let sequence = state
+            .in_flight
+            .values()
+            .map(|op| op.sequence)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        state.in_flight.insert(
             buffer,
-            operation: name.to_owned(),
-        });
+            InFlightOp {
+                socket,
+                fd,
+                buffer,
+                operation: name.to_owned(),
+                sequence,
+            },
+        );
     }
 
     pub(super) fn check_in_flight_reuse(
@@ -94,51 +143,58 @@ impl Rules<'_> {
         state: &State,
         span: ByteSpan,
     ) {
-        let Some(operation) = &state.in_flight else {
-            return;
-        };
-        if is_kernel_submit(name)
+        if state.in_flight.is_empty()
+            || is_kernel_submit(name)
             || is_kernel_wait(name)
             || matches!(
                 name,
-                "mem_free" | "mem_free_secret" | "net_close" | "io_uring_close"
+                "mem_free"
+                    | "mem_free_secret"
+                    | "net_close"
+                    | "raw_net_close"
+                    | "af_xdp_close"
+                    | "rio_close"
+                    | "io_uring_close"
             )
         {
             return;
         }
-        let buffer_name = self.def_name(operation.buffer);
-        let operation_name = operation.operation.clone();
         for arg in args {
             let Some(id) = self.root_var_def(arg) else {
                 continue;
             };
-            if id == operation.buffer {
-                self.report(
-                    "E0428",
-                    format!(
-                        "buffer `{buffer_name}` is accessed in `{name}` while in flight in `{operation_name}`"
-                    ),
-                    span,
-                    &format!(
-                        "wait for completion with `{}` before touching the buffer",
-                        wait_name(&operation_name)
-                    ),
-                );
-                return;
-            }
-            if operation.socket == Some(id) || operation.fd == Some(id) {
-                self.report(
-                    "E0428",
-                    format!(
-                        "kernel handle of `{operation_name}` is reused in `{name}` while the operation is in flight"
-                    ),
-                    span,
-                    &format!(
-                        "wait for completion with `{}` before reusing the handle",
-                        wait_name(&operation_name)
-                    ),
-                );
-                return;
+            for operation in state.in_flight.values() {
+                if id == operation.buffer {
+                    let buffer_name = self.def_name(operation.buffer);
+                    let operation_name = operation.operation.clone();
+                    self.report(
+                        "E0428",
+                        format!(
+                            "buffer `{buffer_name}` is accessed in `{name}` while in flight in `{operation_name}`"
+                        ),
+                        span,
+                        &format!(
+                            "wait for completion with `{}` before touching the buffer",
+                            wait_name(&operation_name)
+                        ),
+                    );
+                    return;
+                }
+                if has_handle(operation, id) {
+                    let operation_name = operation.operation.clone();
+                    self.report(
+                        "E0428",
+                        format!(
+                            "kernel handle of `{operation_name}` is reused in `{name}` while the operation is in flight"
+                        ),
+                        span,
+                        &format!(
+                            "wait for completion with `{}` before reusing the handle",
+                            wait_name(&operation_name)
+                        ),
+                    );
+                    return;
+                }
             }
         }
     }
@@ -156,9 +212,9 @@ impl Rules<'_> {
         let Some(value) = other.and_then(constant_of) else {
             return;
         };
-        if !state.pending_waits.contains(&id) {
+        let Some(target) = state.pending_waits.get(&id).cloned() else {
             return;
-        }
+        };
         let matched = match op {
             BinaryOp::Equal => value == 1,
             BinaryOp::NotEqual => value == 0,
@@ -166,7 +222,7 @@ impl Rules<'_> {
         };
         if matched {
             state.pending_waits.remove(&id);
-            state.in_flight = None;
+            complete_one(state, &target);
         }
     }
 
@@ -177,27 +233,33 @@ impl Rules<'_> {
         state: &mut State,
         span: ByteSpan,
     ) {
-        let Some(operation) = &state.in_flight else {
-            return;
-        };
-        let frees_buffer =
-            matches!(name, "mem_free" | "mem_free_secret") && operation.buffer == released;
-        let closes_kernel = matches!(name, "net_close" | "io_uring_close")
-            && (operation.socket == Some(released) || operation.fd == Some(released));
-        if !frees_buffer && !closes_kernel {
-            return;
-        }
-        let buffer = self.def_name(operation.buffer);
-        let operation_name = operation.operation.clone();
-        let wait = wait_name(&operation_name);
-        self.report(
-            "E0423",
-            format!("buffer `{buffer}` is still in flight in `{operation_name}`"),
-            span,
-            &format!(
-                "prove completion with `{wait}` before freeing the buffer or closing the socket"
-            ),
+        let frees_buffer = matches!(name, "mem_free" | "mem_free_secret");
+        let closes_kernel = matches!(
+            name,
+            "net_close" | "raw_net_close" | "af_xdp_close" | "rio_close" | "io_uring_close"
         );
-        state.in_flight = None;
+        let matching: Vec<(DefId, InFlightOp)> = state
+            .in_flight
+            .iter()
+            .filter(|(_, operation)| {
+                (frees_buffer && operation.buffer == released)
+                    || (closes_kernel && has_handle(operation, released))
+            })
+            .map(|(buffer, operation)| (*buffer, operation.clone()))
+            .collect();
+        for (buffer, operation) in matching {
+            let buffer_name = self.def_name(operation.buffer);
+            let operation_name = operation.operation;
+            let wait = wait_name(&operation_name);
+            self.report(
+                "E0423",
+                format!("buffer `{buffer_name}` is still in flight in `{operation_name}`"),
+                span,
+                &format!(
+                    "prove completion with `{wait}` before freeing the buffer or closing the socket"
+                ),
+            );
+            state.in_flight.remove(&buffer);
+        }
     }
 }

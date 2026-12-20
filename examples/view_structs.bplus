@@ -1,0 +1,23 @@
+struct Packet {
+    kind: i64
+    size: i64
+}
+
+view struct PacketView {
+    kind: i64
+    size: i64
+}
+
+fn total(view: *PacketView) -> i64 {
+    return (*view).kind + (*view).size
+}
+
+fn main() {
+    var packet = Packet { kind: 40, size: 2 }
+    let view: *PacketView = (&mut packet) as *PacketView
+    print_i64((*view).kind)
+    print_i64(total(view))
+    print_bool(sizeof(PacketView) == sizeof(Packet))
+    let read_back: i64 = packet.kind
+    print_i64(read_back)
+}

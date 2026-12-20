@@ -42,6 +42,11 @@ impl Rules<'_> {
         } else {
             state.secret_vars.remove(&id);
         }
+        if value.tainted {
+            state.tainted_vars.insert(id);
+        } else {
+            state.tainted_vars.remove(&id);
+        }
         match value.ref_target {
             Some(target) => {
                 state.ptr_targets.insert(id, target);
@@ -60,7 +65,54 @@ impl Rules<'_> {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    pub(super) fn overwrite_resource(
+        &mut self,
+        id: DefId,
+        value: &Value,
+        state: &mut State,
+        span: bpc_diagnostics::ByteSpan,
+    ) {
+        let current = match state.resources.get(&id) {
+            Some(ResourceState::Owned(kind)) => Some(*kind),
+            _ => None,
+        };
+        let same_owned = matches!(value.resource, Some(ResourceRef::Owned(source)) if source == id);
+        if let Some(kind) = current
+            && !same_owned
+        {
+            self.report_leak(id, kind, span);
+        }
+        match &value.resource {
+            Some(ResourceRef::Owned(source)) => {
+                let kind = match state.resources.get(source) {
+                    Some(ResourceState::Owned(kind)) => Some(*kind),
+                    _ => None,
+                };
+                if *source != id
+                    && !self.is_global(*source)
+                    && matches!(state.resources.get(source), Some(ResourceState::Owned(_)))
+                {
+                    state.resources.insert(*source, ResourceState::Moved);
+                    state.alloc_sizes.remove(source);
+                }
+                match kind {
+                    Some(kind) => {
+                        state.resources.insert(id, ResourceState::Owned(kind));
+                    }
+                    None => {
+                        state.resources.remove(&id);
+                    }
+                }
+            }
+            Some(ResourceRef::Fresh(kind)) => {
+                state.resources.insert(id, ResourceState::Owned(*kind));
+            }
+            None => {
+                state.resources.remove(&id);
+            }
+        }
+    }
+
     pub(super) fn store_var_value(
         &mut self,
         id: DefId,
@@ -68,13 +120,13 @@ impl Rules<'_> {
         state: &mut State,
         span: bpc_diagnostics::ByteSpan,
         allow_unchecked: bool,
-        annotated: Option<&Ty>,
         range: Option<&Interval>,
     ) {
         state.initialized.insert(id);
         state.invalidate_relations(id);
+        self.overwrite_resource(id, &value, state, span);
         Self::store_value_links(id, &value, state);
-        let ty = annotated.cloned().unwrap_or(Ty::Any);
+        let ty = Ty::Any;
         if let Some(range) = range {
             self.check_range_value(value.interval.as_ref(), range, span, "assigned value");
             state.intervals.insert(id, range.clone());
@@ -90,29 +142,11 @@ impl Rules<'_> {
                 state.arrays.insert(id, shape.clone());
             }
         }
-        if let Some(resource) = &value.resource {
-            match resource {
-                ResourceRef::Owned(source) => {
-                    let kind = match state.resources.get(source) {
-                        Some(ResourceState::Owned(kind)) => Some(*kind),
-                        _ => None,
-                    };
-                    if *source != id {
-                        self.resource_transfer(*source, state);
-                    }
-                    if let Some(kind) = kind {
-                        state.resources.insert(id, ResourceState::Owned(kind));
-                    }
-                }
-                ResourceRef::Fresh(kind) => {
-                    state.resources.insert(id, ResourceState::Owned(*kind));
-                }
-            }
-        }
         state.unchecked.remove(&id);
         if let Some(kind) = value.unchecked {
             if allow_unchecked {
                 state.unchecked.insert(id, kind);
+                self.unchecked_seen.remove(&id);
             } else {
                 self.report(
                     "E0416",
@@ -133,8 +167,8 @@ impl Rules<'_> {
             state.pending_sends.insert(id, send);
         }
         state.pending_waits.remove(&id);
-        if value.wait_result {
-            state.pending_waits.insert(id);
+        if let Some(target) = value.wait_target {
+            state.pending_waits.insert(id, target);
         }
     }
 }

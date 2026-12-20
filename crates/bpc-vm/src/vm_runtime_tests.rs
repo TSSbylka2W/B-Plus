@@ -1,0 +1,35 @@
+use crate::vm_test_support::run;
+
+#[test]
+fn evaluates_threads_and_collects_results() {
+    let source = "fn square(x: i64) -> i64 {\n return x * x\n}\nfn main() {\n let first: i64 = thread_spawn(square, 3)\n let second: i64 = thread_spawn(square, 4)\n print_i64(thread_join(first) + thread_join(second))\n print_i64(thread_join(first))\n print_i64(thread_spawn(9999, 1))\n print_i64(thread_join(0))\n}\n";
+    assert_eq!(run(source), "25\n0\n0\n0\n");
+}
+
+#[test]
+fn evaluates_io_uring_lifecycle_and_completions() {
+    let source = "fn main() {\n print_bool(io_uring_create(0) < 0)\n print_bool(io_uring_create(32769) < 0)\n let ring: i64 = io_uring_create(64)\n print_bool(ring > 0)\n let buf: i64 = mem_alloc(16)\n print_i64(io_uring_wait(ring, 100))\n print_i64(io_uring_wait(ring, -1))\n print_i64(io_uring_recv(ring, 999, buf, 4))\n print_i64(io_uring_wait(ring, 100))\n print_i64(io_uring_wait(ring, 100))\n print_i64(io_uring_send(ring, -1, buf, 4))\n print_i64(io_uring_recv(ring, 999, buf, -1))\n print_i64(io_uring_close(ring))\n print_i64(io_uring_close(ring))\n print_i64(io_uring_wait(ring, 100))\n}\n";
+    assert_eq!(
+        run(source),
+        "true\ntrue\ntrue\n0\n-1\n0\n1\n0\n-1\n-1\n0\n-1\n-1\n"
+    );
+}
+
+#[test]
+fn evaluates_io_uring_over_loopback_sockets() {
+    let source = "fn main() {\n let listener: i64 = net_tcp_listen(0)\n let port: i64 = net_local_port(listener)\n let client: i64 = net_tcp_connect(port)\n let server: i64 = net_tcp_accept(listener)\n let ring: i64 = io_uring_create(8)\n let out: i64 = mem_alloc(4)\n let data: i64 = mem_alloc(4)\n mem_set(out, 65, 4)\n mem_set(data, 0, 4)\n print_i64(io_uring_send(ring, client, out, 4))\n print_i64(io_uring_recv(ring, server, data, 4))\n print_i64(io_uring_wait(ring, 1000))\n print_i64(io_uring_wait(ring, 1000))\n print_i64(mem_read_u8(data, 3))\n print_i64(io_uring_wait(ring, 1000))\n print_i64(io_uring_close(ring))\n}\n";
+    assert_eq!(run(source), "0\n0\n1\n1\n65\n0\n0\n");
+}
+
+#[test]
+fn mutex_rank_and_futex_results_are_stable() {
+    let source = "fn main() {\n let word: i64 = mem_alloc(8)\n if word == 0 { return }\n mutex_rank(0, 3)\n atomic_store(word, 7)\n print_i64(futex_wait(word, 8, 10))\n print_i64(futex_wait(word, 7, 10))\n print_i64(futex_wait(word, 7, 0))\n print_i64(futex_wait(0, 0, 0))\n print_i64(futex_wake(word, 1))\n print_i64(futex_wake(word, -1))\n print_i64(futex_wake(0, 1))\n mem_free(word)\n}\n";
+    assert_eq!(run(source), "1\n-1\n-1\n-2\n0\n0\n-2\n");
+}
+
+#[test]
+fn futex_wait_infinite_timeout_is_rejected_by_vm() {
+    let source = "fn main() {\n let word: i64 = mem_alloc(8)\n if word == 0 { return }\n atomic_store(word, 4)\n print_i64(futex_wait(word, 4, -1))\n mem_free(word)\n}\n";
+    let mir = crate::vm_test_support::lower_source(source, "test.bplus");
+    assert!(crate::run_program(&mir).is_err());
+}

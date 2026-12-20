@@ -15,13 +15,38 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
             kind,
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
         )),
-        BuiltinFunction::MemConstEq => Ok(mem_const_eq(module)),
+        BuiltinFunction::MemConstEq => Ok(mem_const_eq(module, false)),
+        BuiltinFunction::SecretEqCt => Ok(mem_const_eq(module, true)),
         BuiltinFunction::MemCopy => Ok(mem_copy(module)),
         BuiltinFunction::MemSet => Ok(mem_set(module)),
         BuiltinFunction::MemReadU8 => Ok(mem_read(false)),
         BuiltinFunction::MemReadI64 => Ok(mem_read(true)),
         BuiltinFunction::MemWriteU8 => Ok(mem_write(false)),
         BuiltinFunction::MemWriteI64 => Ok(mem_write(true)),
+        BuiltinFunction::TaintSliceChecked => Ok(crate::runtime_perf::taint_slice_checked()),
+        BuiltinFunction::NonceConsume => Ok(finish(
+            BuiltinFunction::NonceConsume,
+            vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
+        )),
+        BuiltinFunction::MemFindPattern => Ok(mem_find_pattern()),
+        BuiltinFunction::MemChecksum32 => Ok(crate::runtime_perf::mem_checksum32()),
+        BuiltinFunction::PinCurrentThread => Ok(finish(
+            BuiltinFunction::PinCurrentThread,
+            vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
+        )),
+        BuiltinFunction::MonotonicMs => Ok(crate::runtime_perf::monotonic_ms(module)),
+        BuiltinFunction::AfXdpOpen
+        | BuiltinFunction::AfXdpRecv
+        | BuiltinFunction::AfXdpSend
+        | BuiltinFunction::AfXdpClose
+        | BuiltinFunction::RioOpen
+        | BuiltinFunction::RioRecv
+        | BuiltinFunction::RioSend
+        | BuiltinFunction::RioWait
+        | BuiltinFunction::RioClose => Ok(finish(
+            kind,
+            vec!["entry:".to_owned(), "  ret i64 -1".to_owned()],
+        )),
         _ => Err(LlvmError::new(format!(
             "LLVM backend does not support builtin `{}`",
             kind.name()
@@ -29,7 +54,7 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
     }
 }
 
-fn finish(kind: BuiltinFunction, lines: Vec<String>) -> String {
+pub fn finish(kind: BuiltinFunction, lines: Vec<String>) -> String {
     let mut body = vec![crate::runtime::header(kind)];
     body.extend(lines);
     body.push("}".to_owned());
@@ -100,10 +125,15 @@ fn mem_free_secret(module: &mut Module) -> String {
     )
 }
 
-fn mem_const_eq(module: &mut Module) -> String {
+fn mem_const_eq(module: &mut Module, secret: bool) -> String {
     module.require_extern("memcmp", "declare i32 @memcmp(ptr, ptr, i64)");
+    let kind = if secret {
+        BuiltinFunction::SecretEqCt
+    } else {
+        BuiltinFunction::MemConstEq
+    };
     finish(
-        BuiltinFunction::MemConstEq,
+        kind,
         vec![
             "entry:".to_owned(),
             "  %neg = icmp slt i64 %a2, 0".to_owned(),
@@ -216,4 +246,50 @@ fn mem_write(wide: bool) -> String {
     body.push("fail:".to_owned());
     body.push("  ret i64 -1".to_owned());
     finish(kind, body)
+}
+
+fn mem_find_pattern() -> String {
+    finish(
+        BuiltinFunction::MemFindPattern,
+        vec![
+            "entry:".to_owned(),
+            "  %ptr = inttoptr i64 %a0 to ptr".to_owned(),
+            "  %pat = inttoptr i64 %a2 to ptr".to_owned(),
+            "  %lenbad = icmp sle i64 %a1, 0".to_owned(),
+            "  %patbad = icmp sle i64 %a3, 0".to_owned(),
+            "  %toobig = icmp sgt i64 %a3, %a1".to_owned(),
+            "  %bad1 = or i1 %lenbad, %patbad".to_owned(),
+            "  %bad = or i1 %bad1, %toobig".to_owned(),
+            "  br i1 %bad, label %notfound, label %init".to_owned(),
+            "init:".to_owned(),
+            "  %limit = sub i64 %a1, %a3".to_owned(),
+            "  br label %outer".to_owned(),
+            "outer:".to_owned(),
+            "  %i = phi i64 [0, %init], [%inext, %next]".to_owned(),
+            "  %done = icmp sgt i64 %i, %limit".to_owned(),
+            "  br i1 %done, label %notfound, label %inner".to_owned(),
+            "inner:".to_owned(),
+            "  %j = phi i64 [0, %outer], [%jnext, %cont]".to_owned(),
+            "  %jdone = icmp eq i64 %j, %a3".to_owned(),
+            "  br i1 %jdone, label %found, label %cmp".to_owned(),
+            "cmp:".to_owned(),
+            "  %at = add i64 %i, %j".to_owned(),
+            "  %hp = getelementptr i8, ptr %ptr, i64 %at".to_owned(),
+            "  %np = getelementptr i8, ptr %pat, i64 %j".to_owned(),
+            "  %hc = load i8, ptr %hp, align 1".to_owned(),
+            "  %nc = load i8, ptr %np, align 1".to_owned(),
+            "  %same = icmp eq i8 %hc, %nc".to_owned(),
+            "  br i1 %same, label %cont, label %next".to_owned(),
+            "cont:".to_owned(),
+            "  %jnext = add i64 %j, 1".to_owned(),
+            "  br label %inner".to_owned(),
+            "next:".to_owned(),
+            "  %inext = add i64 %i, 1".to_owned(),
+            "  br label %outer".to_owned(),
+            "found:".to_owned(),
+            "  ret i64 %i".to_owned(),
+            "notfound:".to_owned(),
+            "  ret i64 -1".to_owned(),
+        ],
+    )
 }

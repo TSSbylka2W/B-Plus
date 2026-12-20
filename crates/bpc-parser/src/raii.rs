@@ -11,6 +11,7 @@ pub struct Cleanup {
     pub var: String,
     pub action: &'static str,
     pub nonzero: bool,
+    pub arg: Option<Expr>,
 }
 
 pub fn insert(items: Vec<Item>) -> Vec<Item> {
@@ -104,6 +105,11 @@ fn manage_statements(statements: &mut Vec<Stmt>, counter: &mut usize) {
         if let Some(cleanup) = resource_of(&statement)
             && managed.contains(&cleanup.var)
         {
+            if cleanup.action == "mutex_unlock"
+                && let Some(target) = cleanup.arg.as_ref()
+            {
+                statement = super::raii_lock::acquire_statement(target, counter);
+            }
             active.insert(0, cleanup);
         }
         rewrite_stmt(&mut statement, &active, counter, true);
@@ -123,12 +129,15 @@ fn resource_of(statement: &Stmt) -> Option<Cleanup> {
         return None;
     };
     let init = let_stmt.init.as_ref()?;
-    let ExprKind::Call { callee, .. } = &init.kind else {
+    let ExprKind::Call { callee, args } = &init.kind else {
         return None;
     };
     let ExprKind::Identifier(name) = &callee.kind else {
         return None;
     };
+    if name == "lock_guard" {
+        return super::raii_lock::lock_cleanup(&let_stmt.name, args);
+    }
     let (action, nonzero) = match name.as_str() {
         "file_open" => ("file_close", false),
         "mem_alloc" | "mem_alloc_zeroed" => ("mem_free", true),
@@ -138,18 +147,23 @@ fn resource_of(statement: &Stmt) -> Option<Cleanup> {
         | "net_tcp_connect"
         | "net_tcp_connect_timeout"
         | "net_udp_bind"
-        | "net_iocp_create"
-        | "io_uring_create" => ("net_close", false),
+        | "net_iocp_create" => ("net_close", false),
+        "raw_net_open" => ("raw_net_close", false),
+        "io_uring_create" => ("io_uring_close", false),
         _ => return None,
     };
     Some(Cleanup {
         var: let_stmt.name.clone(),
         action,
         nonzero,
+        arg: None,
     })
 }
 
 pub fn cleanup_statements(cleanup: &Cleanup, counter: &mut usize) -> Vec<Stmt> {
+    if cleanup.action == "mutex_unlock" {
+        return super::raii_lock::unlock_statement(cleanup, counter);
+    }
     let let_span = gen_span(counter);
     let result = format!("__bplus_raii_result_{}", *counter);
     let var_span = gen_span(counter);

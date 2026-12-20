@@ -1,0 +1,13 @@
+import "../std/json.bplus"
+
+fn main() {
+    let text: string = "{\"ok\":true,\"n\":41,\"s\":\"hello\",\"list\":[1,2,3]}"
+    print_bool(json_valid(text))
+    print_bool(json_valid("{broken}"))
+    print_i64(json_get_i64(text, "n"))
+    print(json_get_string(text, "s"))
+    print_bool(json_get_bool(text, "ok"))
+    print_bool(json_has_key(text, "list"))
+    print_bool(json_has_key(text, "missing"))
+    print(json_escape("a\"b"))
+}

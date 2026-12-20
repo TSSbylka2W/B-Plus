@@ -30,6 +30,36 @@ fn explain_json(value: &str) -> Result<bool, String> {
     crate::explain::parse_format(value).map(|format| format == crate::explain::Format::Json)
 }
 
+pub fn graph_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut html = false;
+    let mut output: Option<String> = None;
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--mermaid" => html = false,
+            "--html" => html = true,
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
+                output = Some(value);
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => {
+                if path.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                }
+                path = Some(other.to_owned());
+            }
+        }
+    }
+    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    Ok(Command::Graph { path, html, output })
+}
+
 pub fn dll_command<I>(iter: &mut I) -> Result<Command, String>
 where
     I: Iterator<Item = String>,

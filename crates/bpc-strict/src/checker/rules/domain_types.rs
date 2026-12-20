@@ -67,6 +67,108 @@ pub struct InFlightOp {
     pub fd: Option<DefId>,
     pub buffer: DefId,
     pub operation: String,
+    pub sequence: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PendingWait {
+    pub handle: Option<DefId>,
+    pub uring: bool,
+    pub rio: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ThreadAccess {
+    bits: u8,
+}
+
+impl ThreadAccess {
+    const PLAIN_READ: u8 = 1;
+    const PLAIN_WRITE: u8 = 2;
+    const ATOMIC_READ: u8 = 4;
+    const ATOMIC_WRITE: u8 = 8;
+
+    pub const NONE: Self = Self { bits: 0 };
+
+    pub const fn read() -> Self {
+        Self {
+            bits: Self::PLAIN_READ,
+        }
+    }
+
+    pub const fn write() -> Self {
+        Self {
+            bits: Self::PLAIN_WRITE,
+        }
+    }
+
+    pub const fn exclusive() -> Self {
+        Self {
+            bits: Self::PLAIN_READ | Self::PLAIN_WRITE,
+        }
+    }
+
+    pub const fn atomic_read() -> Self {
+        Self {
+            bits: Self::ATOMIC_READ,
+        }
+    }
+
+    pub const fn atomic_write() -> Self {
+        Self {
+            bits: Self::ATOMIC_WRITE,
+        }
+    }
+
+    pub fn add_plain_read(&mut self) {
+        self.bits |= Self::PLAIN_READ;
+    }
+
+    pub fn add_plain_write(&mut self) {
+        self.bits |= Self::PLAIN_WRITE;
+    }
+
+    pub fn add_atomic_read(&mut self) {
+        self.bits |= Self::ATOMIC_READ;
+    }
+
+    pub fn add_atomic_write(&mut self) {
+        self.bits |= Self::ATOMIC_WRITE;
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.bits == 0
+    }
+
+    pub fn races(self, other: Self) -> bool {
+        if self.is_empty() || other.is_empty() {
+            return false;
+        }
+        if self.has_plain_write() || other.has_plain_write() {
+            return true;
+        }
+        (self.has_atomic_write() && other.has_plain_read())
+            || (other.has_atomic_write() && self.has_plain_read())
+    }
+
+    const fn has_plain_read(self) -> bool {
+        self.bits & Self::PLAIN_READ != 0
+    }
+
+    const fn has_plain_write(self) -> bool {
+        self.bits & Self::PLAIN_WRITE != 0
+    }
+
+    const fn has_atomic_write(self) -> bool {
+        self.bits & Self::ATOMIC_WRITE != 0
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ThreadBorrow {
+    pub target: DefId,
+    pub access: ThreadAccess,
+    pub allocation: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -100,14 +202,18 @@ pub struct State {
     pub alloc_roots: BTreeMap<DefId, DefId>,
     pub secret_vars: BTreeSet<DefId>,
     pub secret_allocs: BTreeSet<DefId>,
+    pub tainted_vars: BTreeSet<DefId>,
+    pub tainted_allocs: BTreeSet<DefId>,
+    pub csprng_allocs: BTreeSet<DefId>,
+    pub consumed_nonces: BTreeSet<DefId>,
     pub ptr_targets: BTreeMap<DefId, (DefId, bool)>,
-    pub thread_borrows: BTreeMap<u32, (DefId, bool)>,
+    pub thread_borrows: BTreeMap<u32, ThreadBorrow>,
     pub task_tokens: BTreeMap<DefId, u32>,
-    pub lock_depth: u32,
+    pub locks: BTreeMap<Option<DefId>, u32>,
     pub timeouts: BTreeSet<DefId>,
     pub pending_sends: BTreeMap<DefId, SendObligation>,
-    pub in_flight: Option<InFlightOp>,
-    pub pending_waits: BTreeSet<DefId>,
+    pub in_flight: BTreeMap<DefId, InFlightOp>,
+    pub pending_waits: BTreeMap<DefId, PendingWait>,
 }
 
 impl State {

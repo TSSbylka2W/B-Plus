@@ -1,0 +1,151 @@
+fn redis_bulk(text: string) -> string {
+    let len: i64 = strlen(text)
+    if len > 1000000 {
+        return ""
+    }
+    let header: string = str_concat("$", i64_to_string(len))
+    let head_end: string = str_concat(header, "\r\n")
+    let with_text: string = str_concat(head_end, text)
+    return str_concat(with_text, "\r\n")
+}
+
+fn redis_command1(command: string, first: string) -> string {
+    let count: string = str_concat("*2\r\n", redis_bulk(command))
+    return str_concat(count, redis_bulk(first))
+}
+
+fn redis_command2(command: string, first: string, second: string) -> string {
+    let head: string = str_concat("*3\r\n", redis_bulk(command))
+    let tail: string = str_concat(redis_bulk(first), redis_bulk(second))
+    return str_concat(head, tail)
+}
+
+fn redis_get(key: string) -> string {
+    return redis_command1("GET", key)
+}
+
+fn redis_set(key: string, value: string) -> string {
+    return redis_command2("SET", key, value)
+}
+
+fn redis_del(key: string) -> string {
+    return redis_command1("DEL", key)
+}
+
+fn redis_incr(key: string) -> string {
+    return redis_command1("INCR", key)
+}
+
+fn redis_parse_int(reply: string) -> i64 {
+    let len: i64 = strlen(reply)
+    if len < 2 || len > 1024 {
+        return 0
+    }
+    let src: *u8 = reply as *u8
+    if (src[0] as i64) != 58 {
+        return 0
+    }
+    var at: i64 = 1
+    var sign: i64 = 1
+    if at < len && (src[at] as i64) == 45 {
+        sign = -1
+        at = at + 1
+    }
+    var value: i64 = 0
+    var digits: i64 = 0
+    while at < len {
+        let c: i64 = src[at] as i64
+        if c < 48 || c > 57 {
+            return value * sign
+        }
+        value = value * 10 + (c - 48)
+        digits = digits + 1
+        at = at + 1
+    }
+    if digits == 0 {
+        return 0
+    }
+    return value * sign
+}
+
+fn redis_is_error(reply: string) -> bool {
+    return strlen(reply) > 0 && (reply as *u8)[0] as i64 == 45
+}
+
+fn redis_is_nil(reply: string) -> bool {
+    let len: i64 = strlen(reply)
+    if len < 3 || (reply as *u8)[0] as i64 != 36 {
+        return false
+    }
+    return (reply as *u8)[1] as i64 == 45 && (reply as *u8)[2] as i64 == 49
+}
+
+fn redis_bulk_value(reply: string) -> string {
+    let len: i64 = strlen(reply)
+    if len <= 0 || len > 1000000 || (reply as *u8)[0] as i64 != 36 {
+        return ""
+    }
+    let src: *u8 = reply as *u8
+    var at: i64 = 0
+    while at < len && (src[at] as i64) != 10 {
+        at = at + 1
+    }
+    if at >= len || (src[at - 1] as i64) != 13 {
+        return ""
+    }
+    at = at + 1
+    var end: i64 = at
+    while end < len && (src[end] as i64) != 13 {
+        end = end + 1
+    }
+    let value_len: i64 = end - at
+    if value_len < 0 || value_len > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(value_len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..value_len {
+        let written: i64 = mem_write_u8(out_addr, i, mem_read_u8(src as i64, at + i))
+        if written < 0 {
+            mem_free(out_addr)
+            return ""
+        }
+    }
+    let terminated: i64 = mem_write_u8(out_addr, value_len, 0)
+    if terminated < 0 {
+        mem_free(out_addr)
+        return ""
+    }
+    return out_addr as string
+}
+
+fn redis_array_count(reply: string) -> i64 {
+    if strlen(reply) < 2 || (reply as *u8)[0] as i64 != 42 {
+        return -1
+    }
+    let src: *u8 = reply as *u8
+    let len: i64 = strlen(reply)
+    var at: i64 = 1
+    var value: i64 = 0
+    var digits: i64 = 0
+    while at < len {
+        let c: i64 = src[at] as i64
+        if c < 48 || c > 57 {
+            if digits == 0 {
+                return -1
+            }
+            return value
+        }
+        value = value * 10 + (c - 48)
+        digits = digits + 1
+        at = at + 1
+    }
+    if digits == 0 {
+        return -1
+    }
+    return value
+}

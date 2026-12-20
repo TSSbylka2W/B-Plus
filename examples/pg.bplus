@@ -1,0 +1,15 @@
+import "../std/pg.bplus"
+
+fn main() {
+    let query: string = pg_query("SELECT 1")
+    print(query)
+    print_i64(pg_message_type(query))
+    print(pg_terminate())
+    print_bool(strlen(pg_startup("user", "db")) > 0)
+    let auth: string = "520000000c00000005"
+    print_i64(pg_auth_code(auth))
+    let error: string = "4500000012534552524f52004d626f6f6d0000"
+    print(pg_error_message(error))
+    let complete: string = "430000000d53454c454354203100"
+    print(pg_command_tag(complete))
+}

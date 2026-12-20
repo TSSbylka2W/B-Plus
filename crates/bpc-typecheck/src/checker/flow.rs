@@ -16,11 +16,12 @@ impl Checker<'_> {
                 "assign a value matching the target type",
             );
             if let ExprKind::Identifier(name) = &target.kind {
-                let origins = if type_may_hold_ref(&target_ty) {
-                    self.expr_origins(value.span)
-                } else {
-                    std::collections::BTreeSet::new()
-                };
+                let origins =
+                    if type_may_hold_ref(&target_ty) || self.tracks_view_origins(&target_ty) {
+                        self.expr_origins(value.span)
+                    } else {
+                        std::collections::BTreeSet::new()
+                    };
                 self.update_binding_origins(name, origins);
             }
             return Ty::Void;
@@ -151,6 +152,9 @@ impl Checker<'_> {
                 operand.span,
                 "cast between scalar, reference and pointer types",
             );
+        }
+        if matches!(&target_ty, Ty::Ptr(inner) if self.is_view_type(inner)) {
+            self.register_view_cast(operand.span, operand);
         }
         target_ty
     }

@@ -11,6 +11,14 @@ impl Checker<'_> {
     pub(crate) fn collect_struct_layouts(&mut self) {
         let program = self.program;
         for item in program.items() {
+            if let ItemKind::Struct(struct_item) = &item.kind
+                && struct_item.is_view
+                && let Some(def_id) = self.struct_def_id(&struct_item.name)
+            {
+                self.view_structs.insert(def_id);
+            }
+        }
+        for item in program.items() {
             if let ItemKind::Struct(struct_item) = &item.kind {
                 self.collect_struct_layout(struct_item);
             }
@@ -49,6 +57,7 @@ impl Checker<'_> {
         let mut fields = std::collections::BTreeMap::new();
         for field in &item.fields {
             let ty = self.resolve_type(&field.ty);
+            self.reject_view_storage(&ty, field.span);
             fields.insert(field.name.clone(), ty);
         }
         self.struct_fields.insert(def_id, fields);
@@ -65,7 +74,11 @@ impl Checker<'_> {
                 .iter()
                 .map(|param| self.resolve_type(&param.ty))
                 .collect();
+            for ty in &params {
+                self.reject_view_value(ty, function.body.span);
+            }
             let ret = self.resolve_type(&function.return_type);
+            self.reject_view_storage(&ret, function.body.span);
             let signature = Ty::Fn {
                 params,
                 ret: Box::new(ret),
@@ -87,6 +100,7 @@ impl Checker<'_> {
                     .as_ref()
                     .map(|init| self.check_expr(init, annotated.as_ref()));
                 let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
+                self.reject_view_storage(&ty, statement.span);
                 let origins = let_stmt
                     .init
                     .as_ref()

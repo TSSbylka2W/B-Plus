@@ -1,0 +1,14 @@
+import "../std/redis.bplus"
+
+fn main() {
+    print(redis_get("name"))
+    print(redis_set("name", "bplus"))
+    print(redis_incr("count"))
+    print_i64(redis_parse_int(":42\r\n"))
+    print_i64(redis_parse_int(":-7\r\n"))
+    print_i64(redis_parse_int("bad"))
+    print_bool(redis_is_error("-ERR bad\r\n"))
+    print_bool(redis_is_nil("$-1\r\n"))
+    print(redis_bulk_value("$5\r\nhello\r\n"))
+    print_i64(redis_array_count("*3\r\n"))
+}

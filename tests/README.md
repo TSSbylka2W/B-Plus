@@ -21,9 +21,11 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 ```
 
 По умолчанию раннер ищет legacy-бинарь `zig/zig-out/bin/bpc`, поэтому для
-Rust-компилятора передавайте `-Bpc`. В `cases.txt` 62 кейса: на Windows-цели
-выполняются все 62; на Linux-цели 4 Windows-only кейса (`ffi`, `threads`,
-`callbacks`, `atomics`) пропускаются, остальные 58 выполняются. На Windows-хосте
+Rust-компилятора передавайте `-Bpc`. В `cases.txt` 76 кейсов: на Windows-цели
+выполняются все 76; на Linux-цели 3 Windows-only кейса (`threads`,
+`atomics`, `thread_pool`) пропускаются, остальные 73 выполняются. Кейс `ffi_forbidden`
+(`tests/e2e/sources/ffi_forbidden.bplus`) проверяет отказ strict-проверки
+`E0450` на обоих хостах. На Windows-хосте
 Linux-образы не запускаются, а проверяются структурно (`Test-ElfImage`: ELF64,
 little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry` внутри
 загружаемого сегмента; `bpc run --target linux -o …` при этом возвращает код 1
@@ -34,7 +36,11 @@ little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry` внутри
 `stage9_unified_llvm`) при наличии `clang` исполняются через
 `bpc run --backend llvm`, без `clang` — проверяются через `bpc emit-llvm` по
 маркерам IR (`target triple =`, `define i32 @main`, `@bpc_rt_`,
-`nounwind willreturn`, `!range`, `noalias`, `alias.scope`).
+`nounwind willreturn`, `!range`, `noalias`, `alias.scope`). Кейс в режиме
+`freestanding` (`freestanding_kernel`) собирает ELF с `--base 0x200000`
+(проверяются `Test-ElfImage` и `e_entry == 0x200100` из файла эталона) и
+плоский бинарник с `--flat --base 0x100000` (без ELF-магии, размер равен
+`size(elf) - 0x100`).
 
 Добавить кейс:
 
@@ -44,5 +50,6 @@ little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry` внутри
    `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.
    Необязательные 4-е и 5-е поля — файл stdin и ожидаемый код выхода
    (по умолчанию `0`), например `bounds_fail|...||1`; 6-е поле — список целей
-   через запятую (`windows` — только Windows), 7-е — режим `llvm`. Пустые
-   поля сохраняют разделители: `name|src|exp||0||llvm`.
+   через запятую (`windows` — только Windows), 7-е — режим `llvm` или
+   `freestanding`. Пустые поля сохраняют разделители:
+   `name|src|exp||0||llvm`.

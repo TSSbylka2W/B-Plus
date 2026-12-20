@@ -1,9 +1,45 @@
-use crate::ast::{Block, Expr, ExprKind, Stmt, StmtKind};
+use crate::ast::{Block, Expr, ExprKind, Stmt, StmtKind, TypeExpr};
 
 pub fn escapes(statements: &[Stmt], var: &str, action: &str) -> bool {
     statements
         .iter()
         .any(|statement| stmt_escapes(statement, var, action))
+        || statements.last().is_some_and(|last| match &last.kind {
+            StmtKind::Expr(expr) => expr_returns_var(expr, var),
+            _ => false,
+        })
+}
+
+fn expr_returns_var(expr: &Expr, var: &str) -> bool {
+    match &expr.kind {
+        ExprKind::Identifier(name) => name == var,
+        ExprKind::Paren(inner) => expr_returns_var(inner, var),
+        ExprKind::Block(block) => block
+            .statements
+            .last()
+            .is_some_and(|last| match &last.kind {
+                StmtKind::Expr(expr) => expr_returns_var(expr, var),
+                _ => false,
+            }),
+        ExprKind::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            then_branch
+                .statements
+                .last()
+                .is_some_and(|last| match &last.kind {
+                    StmtKind::Expr(expr) => expr_returns_var(expr, var),
+                    _ => false,
+                })
+                || else_branch
+                    .as_ref()
+                    .is_some_and(|branch| expr_returns_var(branch, var))
+        }
+        ExprKind::Match { arms, .. } => arms.iter().any(|arm| expr_returns_var(&arm.body, var)),
+        _ => false,
+    }
 }
 
 fn stmt_escapes(statement: &Stmt, var: &str, action: &str) -> bool {
@@ -49,7 +85,7 @@ fn is_var(expr: &Expr, var: &str) -> bool {
 fn expr_escapes(expr: &Expr, var: &str, action: &str, returned: bool) -> bool {
     match &expr.kind {
         ExprKind::Identifier(name) => returned && name == var,
-        ExprKind::Paren(inner) => expr_escapes(inner, var, action, returned),
+        ExprKind::Paren(inner) | ExprKind::Try(inner) => expr_escapes(inner, var, action, returned),
         ExprKind::Call { callee, args } => {
             if let ExprKind::Identifier(name) = &callee.kind {
                 let is_var_arg = args.first().is_some_and(|arg| is_var(arg, var));
@@ -114,8 +150,10 @@ fn expr_escapes(expr: &Expr, var: &str, action: &str, returned: bool) -> bool {
                 || expr_escapes(target, var, action, returned)
                 || expr_escapes(value, var, action, returned)
         }
-        ExprKind::Try(inner) | ExprKind::Cast { operand: inner, .. } => {
-            expr_escapes(inner, var, action, returned)
+        ExprKind::Cast { operand, target } => {
+            let escaping = matches!(target, TypeExpr::Pointer(_))
+                || matches!(target, TypeExpr::Named(name) if name == "string");
+            expr_escapes(operand, var, action, returned || escaping)
         }
         _ => false,
     }

@@ -118,6 +118,12 @@ fn resolves_state_machine_events_and_targets() {
         resolve_error_codes("state A { on go -> Missing }"),
         vec!["E0101".to_owned()]
     );
+    assert_eq!(
+        resolve_error_codes(
+            "state A { var n: i64 = 0 on go -> B } state B { on back [n > 0] -> A }"
+        ),
+        vec!["E0101".to_owned()]
+    );
 }
 
 #[test]

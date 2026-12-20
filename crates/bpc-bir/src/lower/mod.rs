@@ -103,6 +103,7 @@ impl<'a> Lowerer<'a> {
             param_ranges: function.param_ranges.clone(),
             return_range: function.return_range,
             total: function.total,
+            secret: function.secret,
             return_type: function.return_type.clone(),
             regs: std::mem::take(&mut self.regs),
             blocks: std::mem::take(&mut self.blocks),

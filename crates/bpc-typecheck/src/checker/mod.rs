@@ -6,6 +6,7 @@ mod borrow_lifetime;
 mod borrow_path;
 mod borrow_scan;
 mod builtins;
+mod builtins_extra;
 mod expr;
 mod expr_control;
 mod flow;
@@ -14,6 +15,7 @@ mod items;
 mod ops;
 mod stmt;
 mod unary;
+mod view;
 
 use crate::checked::CheckedProgram;
 use crate::error::TypeCheckError;
@@ -52,6 +54,7 @@ pub struct Checker<'a> {
     pub(crate) coerced: HashMap<ByteSpan, Ty>,
     pub(crate) struct_fields: BTreeMap<DefId, BTreeMap<String, Ty>>,
     pub(crate) enum_variants: BTreeMap<DefId, Vec<(String, Vec<Ty>)>>,
+    pub(crate) view_structs: std::collections::BTreeSet<DefId>,
     pub(crate) layouts: LayoutEngine,
     pub(crate) env: Vec<BTreeMap<String, Binding>>,
     pub(crate) return_ty: Ty,
@@ -73,6 +76,7 @@ impl<'a> Checker<'a> {
             coerced: HashMap::new(),
             struct_fields: BTreeMap::new(),
             enum_variants: BTreeMap::new(),
+            view_structs: std::collections::BTreeSet::new(),
             layouts: LayoutEngine::default(),
             env: Vec::new(),
             return_ty: Ty::Void,

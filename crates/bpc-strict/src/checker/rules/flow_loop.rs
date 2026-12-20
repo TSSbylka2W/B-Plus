@@ -47,15 +47,9 @@ impl Rules<'_> {
             let mut body_in = input.clone();
             body_in.intervals.insert(var, var_interval.clone());
             body_in.initialized.insert(var);
-            self.loops.push(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            self.push_loop_frame();
             let outcome = self.analyze_block(&for_range.body, body_in, false);
-            let frame = self.loops.pop().unwrap_or(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            let frame = self.pop_loop_frame();
             breaks.extend(frame.breaks);
             let mut backs = Vec::new();
             if let Some(back) = outcome.state {
@@ -110,15 +104,9 @@ impl Rules<'_> {
         let mut breaks = Vec::new();
         for iteration in 0..8 {
             let (then_state, _else_state) = self.eval_condition(condition, input.clone());
-            self.loops.push(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            self.push_loop_frame();
             let outcome = self.analyze_block(body, then_state, false);
-            let frame = self.loops.pop().unwrap_or(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            let frame = self.pop_loop_frame();
             breaks.extend(frame.breaks);
             let mut backs = Vec::new();
             if let Some(back) = outcome.state {
@@ -169,15 +157,9 @@ impl Rules<'_> {
         let mut input = state;
         let mut breaks = Vec::new();
         for iteration in 0..8 {
-            self.loops.push(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            self.push_loop_frame();
             let outcome = self.analyze_block(body, input.clone(), false);
-            let frame = self.loops.pop().unwrap_or(super::LoopFrame {
-                breaks: Vec::new(),
-                continues: Vec::new(),
-            });
+            let frame = self.pop_loop_frame();
             breaks.extend(frame.breaks);
             let mut backs = Vec::new();
             if let Some(back) = outcome.state {

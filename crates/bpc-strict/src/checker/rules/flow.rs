@@ -10,11 +10,33 @@ pub struct Outcome {
 
 impl Rules<'_> {
     pub fn analyze_block(&mut self, block: &Block, state: State, keep_value: bool) -> Outcome {
-        self.analyze_statements_inner(&block.statements, state, keep_value)
+        self.push_scope(&state);
+        let mut outcome = self.analyze_statements_inner(&block.statements, state, keep_value);
+        if keep_value && outcome.state.is_some() {
+            self.detach_returned_resource(&outcome.value);
+        }
+        self.close_scope(outcome.state.as_mut(), block.span);
+        outcome
+    }
+
+    fn detach_returned_resource(&mut self, value: &super::expr::Value) {
+        if let Some(super::expr::ResourceRef::Owned(source)) = &value.resource
+            && let Some(frame) = self.scopes.last_mut()
+        {
+            frame.locals.remove(source);
+        }
     }
 
     pub fn analyze_statements(&mut self, statements: &[Stmt], state: State) -> Outcome {
-        self.analyze_statements_inner(statements, state, false)
+        let span = statements
+            .first()
+            .map_or(bpc_diagnostics::ByteSpan::saturating_new(0, 0), |stmt| {
+                stmt.span
+            });
+        self.push_scope(&state);
+        let mut outcome = self.analyze_statements_inner(statements, state, false);
+        self.close_scope(outcome.state.as_mut(), span);
+        outcome
     }
 
     fn analyze_statements_inner(

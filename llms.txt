@@ -1,0 +1,86 @@
+# B+ Language Guide for LLMs
+
+B+ (`.bplus`) is a systems language compiled by `bpc`. It combines strict memory and effect
+checking, explicit ownership resources, Arena/PLAN state machines, and native/LLVM backends.
+
+## Quick commands
+
+- `bpc run <file>` compile and execute a program
+- `bpc check <file>` parse, resolve, type-check, strict-check and lower
+- `bpc strict <file>` run the strict checker only
+- `bpc test <file>` compile and run inline test blocks
+- `bpc graph <file>` print the PLAN state-machine/pipeline graph
+- `bpc explain <code>` explain a diagnostic code (human or `--format=json`)
+- `bpc llms` print this guide
+- `bpc init [dir]` create a starter project (`main.bplus`)
+- `bpc mcp` run the Model Context Protocol server over stdio
+- `bpc fmt <file>` / `bpc fix <file>` format or apply safe fixes
+
+## Core language
+
+```bplus
+fn add(a: i64, b: i64) -> i64 {
+    return a + b
+}
+
+fn main() {
+    let value: i64 = add(20, 22)
+    print_i64(value)
+}
+```
+
+- Bindings use `let` (immutable) or `var` (mutable); types follow `name: Type`.
+- Functions declare parameter and return types. `main` is the entry point.
+- Structs: `struct Name { field: i64 }`; layouts respect ABI rules and `#[repr(C)]`.
+- View structs: `view struct Name { ... }` must be accessed through a rooted pointer
+  (`raw as *Name`). A view freezes and owns its source for the pointer's lifetime; view values
+  cannot be copied, returned, stored in fields or globals, and a source has only one view.
+- Enums, `match`, arrays, tuples, loops, `if`, `Result`/`Option` with `?` are supported.
+- Module imports use relative paths: `import "./std/string.bplus"`.
+
+## Strictness and safety
+
+- Strict diagnostics use codes `E04xx`; run `bpc strict` on every change.
+- No unchecked indexing, overflow, division by zero, null pointers, or allocation leaks.
+- Allocation results must be validated before use (for example `if raw <= 0 { return }`).
+- Resources are affine: ownership moves and must be released exactly once on every path.
+- Mutable borrowing is exclusive; conflicting borrows and escaping references are errors.
+- PLAN states, transitions, guards and pipelines are checked for totality and graph validity.
+- Network data is tainted until sanitized; secret data cannot reach network sinks (`E0461`), and nonce buffers are consumed once (`E0465`).
+- `#[hot_path]` implies `#[no_alloc]`, a 4096-byte stack budget and core pinning; `#[pin_core(N)]` pins the thread (`0 <= N <= 63`).
+- Use `bpc explain EXXXX` for message, help text, and a failing example.
+
+## Standard library (`std/`)
+
+- `std/string.bplus` dynamic strings
+- `std/vec.bplus` generic vectors
+- `std/iter.bplus` iterator helpers
+- `std/arena.bplus` typed arena allocation
+- `std/sync.bplus` mutex, atomics and thread pools
+- `std/mmio.bplus` memory-mapped I/O helpers
+- `std/crypto.bplus` SHA-256, HMAC, base64, constant-time compare, X25519, ChaCha20-Poly1305
+- `std/json.bplus` JSON parsing and building
+- `std/http.bplus` HTTP/1.1 request/response support
+- `std/redis.bplus` RESP client helpers
+- `std/pg.bplus` PostgreSQL wire-protocol helpers
+- `std/auth.bplus` token/HMAC authentication helpers
+- `std/tls.bplus` TLS 1.3 handshake and record helpers
+- `std/net.bplus` deadline-bounded send/recv helpers and endpoint validation
+- `std/raw_net.bplus` raw capture helpers with bounded buffers and deadlines
+- `std/packet.bplus` zero-copy packet parsing, pattern search and checksums
+
+## Documentation map
+
+- `AGENTS/ERROR_CODES.md` diagnostic catalog and cards
+- `AGENTS/STRICTNESS.md` strictness rules
+- `AGENTS/ARCHITECTURE.md` compiler pipeline
+- `AGENTS/COMMANDS.md` CLI reference
+- `docs/language/` language reference (English in `docs/language/en/`)
+
+## MCP tools
+
+`bpc mcp` exposes JSON-RPC tools over stdin/stdout:
+
+- `bpc_check` (`{"path":"file.bplus"}`) returns `ok` or diagnostics
+- `bpc_explain` (`{"code":"E0333"}`) returns diagnostic guidance
+- `bpc_guide` (`{"topic":"strict"}`) returns relevant guide sections

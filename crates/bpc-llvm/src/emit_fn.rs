@@ -108,7 +108,10 @@ impl<'a> FnEmitter<'a> {
         }
         header.push_str(&params.join(", "));
         header.push(')');
-        header.push_str(&function_attributes(self.function));
+        header.push_str(&function_attributes(
+            self.function,
+            self.module.is_secret(self.function.id),
+        ));
         header.push_str(" {");
         self.push(header);
     }

@@ -1,0 +1,5 @@
+fn main() {
+    let library: i64 = dll_open("kernel32.dll")
+    let symbol: i64 = dll_sym(library, "MulDiv")
+    print_i64(c_call(symbol, 0, 0))
+}

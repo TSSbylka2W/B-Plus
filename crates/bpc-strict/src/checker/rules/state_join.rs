@@ -69,12 +69,7 @@ pub(super) fn merge_common_fields(left: &State, right: &State, merged: &mut Stat
             merged.alloc_roots.insert(*id, *root);
         }
     }
-    for id in left.secret_vars.iter().chain(right.secret_vars.iter()) {
-        merged.secret_vars.insert(*id);
-    }
-    for id in left.secret_allocs.iter().chain(right.secret_allocs.iter()) {
-        merged.secret_allocs.insert(*id);
-    }
+    merge_security_sets(left, right, merged);
     for (id, target) in &left.ptr_targets {
         if right.ptr_targets.get(id) == Some(target) {
             merged.ptr_targets.insert(*id, *target);
@@ -92,8 +87,36 @@ pub(super) fn merge_common_fields(left: &State, right: &State, merged: &mut Stat
     }
 }
 
+fn merge_security_sets(left: &State, right: &State, merged: &mut State) {
+    merged
+        .secret_vars
+        .extend(left.secret_vars.iter().chain(&right.secret_vars));
+    merged
+        .secret_allocs
+        .extend(left.secret_allocs.iter().chain(&right.secret_allocs));
+    merged
+        .tainted_vars
+        .extend(left.tainted_vars.iter().chain(&right.tainted_vars));
+    merged
+        .tainted_allocs
+        .extend(left.tainted_allocs.iter().chain(&right.tainted_allocs));
+    merged
+        .csprng_allocs
+        .extend(left.csprng_allocs.iter().chain(&right.csprng_allocs));
+    merged
+        .consumed_nonces
+        .extend(left.consumed_nonces.iter().chain(&right.consumed_nonces));
+}
+
 pub(super) fn merge_common_runtime(left: &State, right: &State, merged: &mut State) {
-    merged.lock_depth = left.lock_depth.max(right.lock_depth);
+    for (key, depth) in &left.locks {
+        merged.locks.insert(*key, *depth);
+    }
+    for (key, depth) in &right.locks {
+        let merged_depth = merged.locks.get(key).copied().unwrap_or(0).max(*depth);
+        merged.locks.insert(*key, merged_depth);
+    }
+    merged.locks.retain(|_, depth| *depth > 0);
     for id in &left.timeouts {
         if right.timeouts.contains(id) {
             merged.timeouts.insert(*id);
@@ -105,12 +128,20 @@ pub(super) fn merge_common_runtime(left: &State, right: &State, merged: &mut Sta
     for (id, obligation) in &right.pending_sends {
         merged.pending_sends.insert(*id, obligation.clone());
     }
-    for id in &left.pending_waits {
-        if right.pending_waits.contains(id) {
-            merged.pending_waits.insert(*id);
+    for (id, target) in &left.pending_waits {
+        if right.pending_waits.get(id) == Some(target) {
+            merged.pending_waits.insert(*id, target.clone());
         }
     }
-    merged.in_flight = left.in_flight.clone().or_else(|| right.in_flight.clone());
+    for (buffer, operation) in &left.in_flight {
+        merged.in_flight.insert(*buffer, operation.clone());
+    }
+    for (buffer, operation) in &right.in_flight {
+        merged
+            .in_flight
+            .entry(*buffer)
+            .or_insert_with(|| operation.clone());
+    }
 }
 
 fn merge_silent_resources(left: &State, right: &State, merged: &mut State) {

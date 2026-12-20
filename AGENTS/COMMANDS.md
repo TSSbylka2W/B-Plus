@@ -52,13 +52,14 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```
 
 `cargo test --workspace` включает unit-тесты всех крейтов и интеграционные
-уроки `tests/lessons/` (14 исходников, каждый должен быть отклонён с ожидаемым
-кодом диагностики).
+тесты `tests/lessons/` (14 исходников, каждый должен быть отклонён с ожидаемым
+кодом диагностики) и `tests/tooling.rs` (`llms`/`init`/`mcp`).
 
 ## `bpc` — команды компилятора
 
 ```text
-bpc run <file> [--target windows|linux] [-o <output>] [--backend native|llvm] [--release]
+bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+        [--freestanding] [--flat] [--base <addr>] [--entry <name>]
 bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
@@ -69,12 +70,16 @@ bpc bir <file>        # псевдоним: bpc bpl <file>
 bpc cfg <file>
 bpc dom <file>
 bpc loops <file>
+bpc graph <file> [--mermaid|--html] [-o <output>]
 bpc fmt <file> [-w|--write]
 bpc fix <file> [-w|--write]
 bpc explain <code> [--format=human|json|agent]
 bpc dll <file> [-o <output.dll>] [-exports a,b]
 bpc hlsl <file> [-o <output.hlsl>]
 bpc doctor
+bpc llms
+bpc init [dir]
+bpc mcp
 bpc --version
 bpc --help
 ```
@@ -102,6 +107,15 @@ strict → HIR → BIR → MIR (оптимизация + verify) → native PE/E
 (код 1); без `-o` файл не пишется, ошибка та же. Это ожидаемое поведение, а не
 сбой компиляции. `--backend llvm` поддерживает только host-цель (иначе
 `LLVM backend supports only the host target, not <Target>`).
+
+`--freestanding` (или `--target x86_64-none`) собирает автономный образ без
+сисколлов и импортов и требует `-o`: без `--flat` это ELF64 с параметрами
+`--base <addr>` (страничное выравнивание, по умолчанию `0x100000`) и
+`--entry <name>`; с `--flat` — плоский бинарник по адресу `--base`. Точка входа
+по умолчанию — `_start`, `__bpc_main` или `main`. `--backend llvm` для
+freestanding отклоняется; сисколл-зависимые builtin'ы диагностируются как
+`... is not available in freestanding mode`. Команда всегда завершается кодом 1
+с сообщением `cannot run a freestanding image on this host` после записи файла.
 
 ### `bpc check` и `bpc strict`
 
@@ -147,6 +161,22 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 | `bpc cfg <file>` | CFG MIR |
 | `bpc dom <file>` | доминаторы MIR |
 | `bpc loops <file>` | естественные циклы MIR |
+| `bpc graph <file>` | PLAN и pipeline: Mermaid `stateDiagram-v2` / `flowchart` |
+
+### `bpc graph`
+
+Парсит файл и строит диаграммы без запуска проверок типов и strict. По
+умолчанию печатает Mermaid-исходник: состояния PLAN с переходами `on`/`always`
+(guard помечается `[guard]`), финальные состояния примечанием, `Self`-петли;
+для каждого `pipeline` — ресурсы, проходы и рёбра `read`/`write`.
+`--html` (с `-o out.html` или в stdout) пишет самодостаточную страницу со
+встроенным SVG, таблицей переходов/проходов, списком независимых пар проходов
+(общий `read`, разные и непротиворечивые `write`) и исходником Mermaid.
+
+```powershell
+.\target\debug\bpc.exe graph examples\plan\always.bplus
+.\target\debug\bpc.exe graph examples\stage9_unified.bplus --html -o frame.html
+```
 
 ### `bpc fmt`
 
@@ -173,7 +203,7 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 ошибка использования. `--format=human` (по умолчанию) печатает текст;
 `--format=json` и `--format=agent` дают одинаковый JSON (`bpc.explain/1`) с
 полями `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`.
-Всего 98 активных кодов. Это единственная команда с флагом `--format`.
+Всего 115 активных кодов. Это единственная команда с флагом `--format`.
 
 ### `bpc dll`
 
@@ -191,6 +221,38 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 Генерирует HLSL из `pipeline`-описания (ресурсы `input`/`transient`/`output`/
 `texture*`/`structured`, проходы, `dispatch`, `#include`, `tN`/`uN`). Без `-o`
 печатает в stdout.
+
+### `bpc llms`
+
+Печатает встроенный в бинарник `llms.txt` — краткий гайд по языку, командам,
+stdlib и MCP-инструментам. Используется агентом как быстрый контекст без
+чтения репозитория.
+
+### `bpc init [dir]`
+
+Создаёт стартовый проект в `dir` (по умолчанию текущий каталог): `main.bplus` с
+`print("hello from B+")` и `llms.txt` (если его ещё нет). Каталог создаётся при
+необходимости. Если `main.bplus` уже существует, команда завершается ошибкой и
+ничего не перезаписывает.
+
+```powershell
+.\target\debug\bpc.exe init C:\temp\starter
+.\target\debug\bpc.exe run C:\temp\starter\main.bplus
+```
+
+### `bpc mcp`
+
+Запускает MCP-сервер (JSON-RPC 2.0, newline-delimited JSON) на stdin/stdout.
+Поддерживаются методы `initialize`, `ping`, `tools/list`, `tools/call`;
+уведомления `notifications/*` не получают ответа. Инструменты:
+
+- `bpc_check` (`{"path":"file.bplus"}`) — frontend + strict + lowering;
+  возвращает `ok` или диагностики;
+- `bpc_explain` (`{"code":"E0333"}`) — карточка кода из каталога;
+- `bpc_guide` (`{"topic":"strict"}`) — разделы `llms.txt` по теме или весь гайд.
+
+Ошибки JSON разбираются как `-32700`, неизвестный метод — `-32601`. Сервер
+работает до EOF на stdin.
 
 ### `bpc doctor`
 
@@ -220,14 +282,15 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 ```
 
-Шестое поле — список целей через запятую (сейчас только `windows` у 4
-Windows-only кейсов `ffi`, `threads`, `callbacks`, `atomics`); седьмое поле —
-`llvm` у 2 кейсов (`stage6_llvm_hybrid`, `stage9_unified_llvm`). Пустые поля
-сохраняют разделители, например `||0||llvm`.
+Шестое поле — список целей через запятую (сейчас только `windows` у 3
+Windows-only кейсов `threads`, `atomics`, `thread_pool`); седьмое поле — `llvm` у 2 кейсов
+(`stage6_llvm_hybrid`, `stage9_unified_llvm`) или `freestanding`
+(`freestanding_kernel`). Пустые поля сохраняют разделители, например
+`||0||llvm`.
 
-Счётчики: в `cases.txt` 62 кейса. На Windows-цели выполняются все 62; на
-Linux-цели 4 Windows-only строки пропускаются, остальные 58 выполняются (из них
-2 LLVM-режима). На Windows-хосте Linux-образы не исполняются: раннер вызывает
+Счётчики: в `cases.txt` 76 кейсов. На Windows-цели выполняются все 76; на
+Linux-цели 3 Windows-only строки пропускаются, остальные 73 выполняются (из них
+2 LLVM-режима и 1 freestanding). На Windows-хосте Linux-образы не исполняются: раннер вызывает
 `bpc run ... --target linux -o <tmp>` и проверяет, что команда вернула код 1 с
 сообщением `cannot run`, а файл прошёл структурную проверку `Test-ElfImage`
 (ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry`

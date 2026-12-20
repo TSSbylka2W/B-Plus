@@ -19,7 +19,7 @@ state Ready {
     always -> Stable
 }
 
-state Stable {
+final state Stable {
     entry { print("stable") }
 }
 

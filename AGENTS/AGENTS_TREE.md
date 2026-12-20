@@ -1,6 +1,6 @@
 # Дерево папки `AGENTS/` и правила поддержки
 
-Актуально на 2026-12-19. Все файлы этой папки — рабочая документация для
+Актуально на 2026-12-20. Все файлы этой папки — рабочая документация для
 ИИ-агентов и разработчиков; источник истины по поведению — Rust-код в
 `crates/` и тесты.
 
@@ -17,7 +17,7 @@ C:\B-Plus\AGENTS\
 ├── PLATFORMS.md           Windows PE / Linux ELF, ABI, импорт, DLL, E2E
 ├── COMMANDS.md            сборка, проверки, все команды bpc, E2E, коды возврата
 ├── STRICTNESS.md          правила строгого чекера по группам и кодам
-├── ERROR_CODES.md         сгенерированный каталог: 98 активных кодов
+├── ERROR_CODES.md         сгенерированный каталог: 115 активных кодов
 ├── AI_ERRORS.md           диагностика как API, рендеры, JSON, explain, журнал
 ├── RUST_LAYER.md          крейты, границы, правила Rust-слоя
 ├── TREE.md                дерево всего репозитория
@@ -57,7 +57,7 @@ C:\B-Plus\AGENTS\
 3. **Каталог кодов.** `ERROR_CODES.md` и таблицы
    `docs/language[/en]/diagnostics.md` генерируются из `explain_*.rs`; руками
    их не правят. Полноту проверяет `crates/bpc-cli/src/explain_tests.rs`
-   (`ACTIVE_CODES` == множество карточек, 98 кодов).
+   (`ACTIVE_CODES` == множество карточек, 115 кодов).
 4. **Схемы.** Менять `diagnostic.schema.json`, `explain.schema.json` или
    `diag_log.schema.json` только вместе с кодом сериализации
    (`bpc-diagnostics::json`, `bpc-cli::explain`, `bpc-cli::diag_log`) и

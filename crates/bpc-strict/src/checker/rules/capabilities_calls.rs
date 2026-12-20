@@ -5,6 +5,15 @@ use bpc_resolver::DefId;
 
 impl CapabilityScanner<'_> {
     pub(super) fn check_builtin_call(&mut self, expr: &Expr, name: &str) {
+        if matches!(name, "dll_open" | "dll_sym" | "c_call") {
+            self.issue(
+                "E0450",
+                format!("native FFI builtin `{name}` is forbidden in B+ code"),
+                expr.span,
+                "remove the FFI call; use checked syscalls, files, sockets, or built-in drivers instead",
+            );
+            return;
+        }
         if Capability::from_constructor(name).is_some() {
             if !self.trusted {
                 self.issue(
@@ -29,6 +38,21 @@ impl CapabilityScanner<'_> {
                 ),
                 expr.span,
                 "add a capability parameter of this type and pass a capability value from the entry root",
+            );
+            return;
+        }
+        if matches!(
+            name,
+            "net_tcp_connect" | "net_tcp_connect_timeout" | "net_udp_send_to"
+        ) && !self.trusted
+            && !self.available.contains(&Capability::NetLocal)
+        {
+            self.issue(
+                "E0463",
+                "outbound connection to a local or private endpoint requires `NetLocal` capability"
+                    .to_owned(),
+                expr.span,
+                "add a `NetLocal` capability parameter; public-only clients must not pass local ranges",
             );
         }
     }

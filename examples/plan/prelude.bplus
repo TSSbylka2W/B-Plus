@@ -3,7 +3,7 @@ state Idle {
     always -> Done
 }
 
-state Done {
+final state Done {
     entry { print("done") }
 }
 

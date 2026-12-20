@@ -12,7 +12,6 @@ const FIONBIO: i32 = -2_147_195_266;
 const WAIT_TIMEOUT: i32 = 258;
 
 #[link(name = "ws2_32")]
-// SAFETY: the declarations match the ws2_32 ABI and wrappers pass valid buffers and handles.
 unsafe extern "system" {
     #[link_name = "WSAStartup"]
     fn raw_wsa_startup(version: u16, data: *mut u8) -> i32;
@@ -59,7 +58,6 @@ unsafe extern "system" {
 }
 
 #[link(name = "kernel32")]
-// SAFETY: the declarations match the kernel32 ABI and wrappers pass valid handles and pointers.
 unsafe extern "system" {
     #[link_name = "CreateIoCompletionPort"]
     fn raw_create_port(handle: usize, existing: usize, key: usize, threads: u32) -> usize;
@@ -80,12 +78,10 @@ unsafe extern "system" {
 }
 
 fn wsa_error() -> i32 {
-    // SAFETY: WSAGetLastError takes no arguments and only reads thread-local state.
     unsafe { raw_wsa_error() }
 }
 
 fn last_error() -> i32 {
-    // SAFETY: GetLastError takes no arguments and only reads thread-local state.
     unsafe { raw_last_error().cast_signed() }
 }
 
@@ -101,7 +97,6 @@ pub fn ensure_init() -> Result<(), SysError> {
     static INIT: OnceLock<Result<(), SysError>> = OnceLock::new();
     *INIT.get_or_init(|| {
         let mut data = [0_u64; 51];
-        // SAFETY: data is a 408-byte writable buffer valid for the duration of the call.
         let code = unsafe { raw_wsa_startup(0x0202, data.as_mut_ptr().cast()) };
         if code == 0 {
             Ok(())
@@ -114,7 +109,6 @@ pub fn ensure_init() -> Result<(), SysError> {
 pub fn create(stream: bool) -> Result<usize, SysError> {
     let ty = if stream { SOCK_STREAM } else { SOCK_DGRAM };
     let protocol = if stream { IPPROTO_TCP } else { IPPROTO_UDP };
-    // SAFETY: socket takes only integer arguments and returns a fresh handle or INVALID_SOCKET.
     let handle = unsafe { raw_socket(AF_INET, ty, protocol) };
     if handle == INVALID_SOCKET {
         Err(SysError::new("socket", wsa_error()))
@@ -124,7 +118,6 @@ pub fn create(stream: bool) -> Result<usize, SysError> {
 }
 
 pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
-    // SAFETY: socket takes only integer arguments and returns a fresh handle or INVALID_SOCKET.
     let handle = unsafe { raw_socket(AF_INET, SOCK_RAW, i32::from(protocol)) };
     if handle == INVALID_SOCKET {
         Err(SysError::new("socket", wsa_error()))
@@ -135,19 +128,16 @@ pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
 
 pub fn bind_fd(fd: usize, port: u16) -> Result<(), SysError> {
     let addr = loopback_addr(port);
-    // SAFETY: addr is a valid 16-byte sockaddr_in buffer for the duration of the call.
     let result = unsafe { raw_bind(fd, addr.as_ptr(), 16) };
     check_int(result, "bind")
 }
 
 pub fn listen_fd(fd: usize) -> Result<(), SysError> {
-    // SAFETY: fd is a live socket handle owned by the caller.
     let result = unsafe { raw_listen(fd, BACKLOG) };
     check_int(result, "listen")
 }
 
 pub fn accept_fd(fd: usize) -> Result<usize, SysError> {
-    // SAFETY: fd is a live listening socket and null address pointers are allowed.
     let handle = unsafe { raw_accept(fd, null_mut(), null_mut()) };
     if handle == INVALID_SOCKET {
         Err(SysError::new("accept", wsa_error()))
@@ -159,14 +149,12 @@ pub fn accept_fd(fd: usize) -> Result<usize, SysError> {
 
 pub fn connect_fd(fd: usize, port: u16) -> Result<(), SysError> {
     let addr = loopback_addr(port);
-    // SAFETY: addr is a valid 16-byte sockaddr_in buffer for the duration of the call.
     let result = unsafe { raw_connect(fd, addr.as_ptr(), 16) };
     check_int(result, "connect")
 }
 
 pub fn send_fd(fd: usize, bytes: &[u8]) -> Result<usize, SysError> {
     let len = len_i32(bytes.len(), "send")?;
-    // SAFETY: bytes is valid for len bytes and fd is a live socket handle.
     let result = unsafe { raw_send(fd, bytes.as_ptr(), len, 0) };
     check_int(result, "send")?;
     checked_len(result, "send")
@@ -174,7 +162,6 @@ pub fn send_fd(fd: usize, bytes: &[u8]) -> Result<usize, SysError> {
 
 pub fn recv_fd(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
     let len = len_i32(out.len(), "recv")?;
-    // SAFETY: out is valid writable memory for len bytes and fd is a live socket handle.
     let result = unsafe { raw_recv(fd, out.as_mut_ptr(), len, 0) };
     check_int(result, "recv")?;
     checked_len(result, "recv")
@@ -183,7 +170,6 @@ pub fn recv_fd(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
 pub fn send_to(fd: usize, bytes: &[u8], port: u16) -> Result<usize, SysError> {
     let len = len_i32(bytes.len(), "sendto")?;
     let addr = loopback_addr(port);
-    // SAFETY: bytes and addr are valid for their lengths and fd is a live socket handle.
     let result = unsafe { raw_sendto(fd, bytes.as_ptr(), len, 0, addr.as_ptr(), 16) };
     check_int(result, "sendto")?;
     checked_len(result, "sendto")
@@ -191,14 +177,12 @@ pub fn send_to(fd: usize, bytes: &[u8], port: u16) -> Result<usize, SysError> {
 
 pub fn recv_from(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
     let len = len_i32(out.len(), "recvfrom")?;
-    // SAFETY: out is writable for len bytes and null sender pointers are permitted.
     let result = unsafe { raw_recvfrom(fd, out.as_mut_ptr(), len, 0, null_mut(), null_mut()) };
     check_int(result, "recvfrom")?;
     checked_len(result, "recvfrom")
 }
 
 pub fn close_fd(fd: usize) -> Result<(), SysError> {
-    // SAFETY: fd is a live socket handle consumed by closesocket.
     let result = unsafe { raw_closesocket(fd) };
     check_int(result, "closesocket")
 }
@@ -206,7 +190,6 @@ pub fn close_fd(fd: usize) -> Result<(), SysError> {
 pub fn local_port(fd: usize) -> Result<u16, SysError> {
     let mut addr = [0_u8; 16];
     let mut len: i32 = 16;
-    // SAFETY: addr and len are valid writable buffers for getsockname.
     let result = unsafe { raw_getsockname(fd, addr.as_mut_ptr(), &raw mut len) };
     check_int(result, "getsockname")?;
     Ok(port_from_addr(&addr))
@@ -214,13 +197,11 @@ pub fn local_port(fd: usize) -> Result<u16, SysError> {
 
 pub fn set_nonblocking(fd: usize, enabled: bool) -> Result<(), SysError> {
     let mut mode = u32::from(enabled);
-    // SAFETY: mode is a valid pointer to a u32 expected by FIONBIO.
     let result = unsafe { raw_ioctlsocket(fd, FIONBIO, &raw mut mode) };
     check_int(result, "ioctlsocket")
 }
 
 pub fn event_new() -> Result<usize, SysError> {
-    // SAFETY: INVALID_HANDLE_VALUE with zero existing handle creates a new completion port.
     let handle = unsafe { raw_create_port(INVALID_HANDLE_VALUE, 0, 0, 0) };
     if handle == 0 {
         Err(SysError::new("CreateIoCompletionPort", last_error()))
@@ -230,7 +211,6 @@ pub fn event_new() -> Result<usize, SysError> {
 }
 
 pub fn event_post(handle: usize, key: usize) -> Result<(), SysError> {
-    // SAFETY: handle is a live completion port and a null overlapped pointer is allowed.
     let result = unsafe { raw_post_port(handle, 0, key, null_mut()) };
     if result == 0 {
         Err(SysError::new("PostQueuedCompletionStatus", last_error()))
@@ -243,7 +223,6 @@ pub fn event_wait(handle: usize, timeout_ms: u32) -> Result<Option<usize>, SysEr
     let mut bytes: u32 = 0;
     let mut key: usize = 0;
     let mut overlapped: *mut u8 = null_mut();
-    // SAFETY: all out-pointers are valid and handle is a live completion port.
     let result = unsafe {
         raw_get_port(
             handle,
@@ -265,6 +244,5 @@ pub fn event_wait(handle: usize, timeout_ms: u32) -> Result<Option<usize>, SysEr
 }
 
 pub fn event_drop(handle: usize) {
-    // SAFETY: handle is a live completion port consumed by CloseHandle.
     let _ = unsafe { raw_close_handle(handle) };
 }

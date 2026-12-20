@@ -1,11 +1,13 @@
 use super::Rules;
-use super::cond_refine::{refine_square, refine_var};
+use super::cond_refine::{IntervalPair, refine_square, refine_var};
 use super::cond_util::{
     constant_hi, constant_of, eval_int_compare, flip_op, is_comparison, negate_op,
 };
 use super::domain::State;
 use super::expr::Value;
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind, UnaryOp};
+use bpc_resolver::DefId;
+use bpc_typecheck::Ty;
 
 impl Rules<'_> {
     pub fn eval_condition(&mut self, expr: &Expr, state: State) -> (State, State) {
@@ -79,9 +81,11 @@ impl Rules<'_> {
             (Some(a), Some(b)) => Some(eval_int_compare(op, a, b)),
             _ => None,
         };
+        let tainted = left_value.tainted || right_value.tainted;
         Value {
             truth,
             secret,
+            tainted,
             ..Value::plain()
         }
     }
@@ -123,8 +127,7 @@ impl Rules<'_> {
             flip_op(op),
             &mut else_state,
         );
-        if let Some(id) = self.var_def_peeled(left) {
-            let ty = self.expr_ty(left);
+        if let Some((id, ty)) = self.guard_target(left, state) {
             refine_var(&mut then_state, id, &ty, op, right_value.interval.as_ref());
             refine_var(
                 &mut else_state,
@@ -134,8 +137,7 @@ impl Rules<'_> {
                 right_value.interval.as_ref(),
             );
         }
-        if let Some(id) = self.var_def_peeled(right) {
-            let ty = self.expr_ty(right);
+        if let Some((id, ty)) = self.guard_target(right, state) {
             let flipped = flip_op(op);
             refine_var(
                 &mut then_state,
@@ -156,8 +158,10 @@ impl Rules<'_> {
             op,
             left,
             right,
-            left_value.interval.as_ref(),
-            right_value.interval.as_ref(),
+            IntervalPair {
+                left: left_value.interval.as_ref(),
+                right: right_value.interval.as_ref(),
+            },
             &mut then_state,
             &mut else_state,
         );
@@ -174,5 +178,53 @@ impl Rules<'_> {
         self.refine_relation(op, left, right, &mut then_state);
         self.refine_relation(negate_op(op), left, right, &mut else_state);
         (then_state, else_state)
+    }
+
+    fn guard_target(&mut self, expr: &Expr, state: &State) -> Option<(DefId, Ty)> {
+        if let Some(id) = self.var_def_peeled(expr) {
+            return Some((id, self.expr_ty(expr)));
+        }
+        let peeled = peel(expr);
+        let ExprKind::Binary {
+            op: BinaryOp::BitAnd,
+            left,
+            right,
+        } = &peeled.kind
+        else {
+            return None;
+        };
+        let (var, mask) = if self.var_def_peeled(left).is_some() {
+            (left, right)
+        } else if self.var_def_peeled(right).is_some() {
+            (right, left)
+        } else {
+            return None;
+        };
+        let id = self.var_def_peeled(var)?;
+        let ty = self.expr_ty(var);
+        let mut mask_state = state.clone();
+        let mask_value = self
+            .eval_expr(mask, &mut mask_state, false)
+            .interval
+            .and_then(|interval| constant_of(&interval))?;
+        if mask_value < 0 {
+            return None;
+        }
+        let interval = state.interval_of(id, &ty);
+        if interval.const_lo()? < 0 {
+            return None;
+        }
+        let cover = super::bit_interval::cover_bits(interval.const_hi()?)?;
+        if cover & !mask_value != 0 {
+            return None;
+        }
+        Some((id, ty))
+    }
+}
+
+fn peel(expr: &Expr) -> &Expr {
+    match &expr.kind {
+        ExprKind::Paren(inner) => peel(inner),
+        _ => expr,
     }
 }

@@ -1,0 +1,23 @@
+import "../std/crypto.bplus"
+
+fn main() {
+    print(sha256_hex("abc"))
+    print(sha256_hex(""))
+    print(hmac_sha256_hex("key", "The quick brown fox jumps over the lazy dog"))
+    print(base64_encode("hello world"))
+    print(base64_decode("aGVsbG8gd29ybGQ="))
+    print_bool(constant_time_equal("abc", "abc"))
+    print_bool(constant_time_equal("abc", "abd"))
+    let key: string = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    let nonce: string = "000000000000004a00000000"
+    let sealed: string = chacha20_poly1305_encrypt_hex(key, nonce, "hello")
+    print(sealed)
+    print(chacha20_poly1305_decrypt_hex(key, nonce, sealed))
+    print(chacha20_poly1305_decrypt_hex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", nonce, sealed))
+    let alice: string = "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+    let bob: string = "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb"
+    let bob_public: string = x25519_base_hex(bob)
+    print(x25519_base_hex(alice))
+    print(bob_public)
+    print(x25519_shared_hex(alice, bob_public))
+}

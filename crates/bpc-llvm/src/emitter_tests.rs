@@ -195,6 +195,7 @@ fn main_function(
         param_ranges: Vec::new(),
         return_range: None,
         total: false,
+        secret: false,
         sret: None,
         return_type: Ty::Int(IntKind::I64),
         vregs,

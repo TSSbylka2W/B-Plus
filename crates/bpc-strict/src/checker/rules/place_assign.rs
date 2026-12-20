@@ -77,20 +77,20 @@ impl Rules<'_> {
         };
         let value = self.eval_expr(rhs, state, *overflow);
         if simple {
-            self.store_var_value(id, value, state, rhs.span, true, None, range.as_ref());
+            self.store_var_value(id, value, state, rhs.span, true, range.as_ref());
         } else {
             self.consume_value(&value, state, rhs.span);
             let old_value = old.unwrap_or_default();
             let ty = self.int_ty(target);
-            let interval = self.compound_interval(
-                *op,
-                old_value.interval,
-                value.interval,
-                &ty,
-                state,
-                context.expr.span,
+            let operands = super::place_compound::CompoundOperands {
+                op: *op,
+                left: old_value.interval,
+                right: value.interval,
+                ty: &ty,
+                span: context.expr.span,
                 rhs,
-            );
+            };
+            let interval = self.compound_interval(operands, state);
             if let Some(range) = &range {
                 self.check_range_value(interval.as_ref(), range, rhs.span, "assigned value");
                 state.intervals.insert(id, range.clone());
@@ -117,6 +117,12 @@ impl Rules<'_> {
         if let Some(root) = self.root_var_def(object) {
             self.check_thread_access(root, state, true, target.span);
             self.check_ptr_target_access(root, state, true, target.span);
+            self.check_alloc_var_access(
+                root,
+                super::domain::ThreadAccess::write(),
+                state,
+                target.span,
+            );
         }
         let _ = self.eval_index(target, object, index, state, true, read);
         let index_value = self.eval_expr(index, state, true);
@@ -158,8 +164,14 @@ impl Rules<'_> {
         if let Some(root) = self.root_var_def(object) {
             self.check_thread_access(root, state, true, context.target.span);
             self.check_ptr_target_access(root, state, true, context.target.span);
+            self.check_alloc_var_access(
+                root,
+                super::domain::ThreadAccess::write(),
+                state,
+                context.target.span,
+            );
             state.initialized.insert(root);
-            if self.def_kind(root) == Some(DefKind::Local) {
+            if self.def_kind(root) == Some(DefKind::Local) && !self.pointer_rooted_place(object) {
                 match state.structs.get_mut(&root) {
                     Some(InitState::Members(members)) => {
                         members.insert(name.to_owned());
@@ -200,6 +212,12 @@ impl Rules<'_> {
         if let Some(pointer) = self.root_var_def(operand) {
             self.check_thread_access(pointer, state, true, context.target.span);
             self.check_ptr_target_access(pointer, state, true, context.target.span);
+            self.check_alloc_var_access(
+                pointer,
+                super::domain::ThreadAccess::write(),
+                state,
+                context.target.span,
+            );
         }
         let pointer = self.eval_expr(operand, state, context.overflow);
         self.consume_value(&pointer, state, operand.span);

@@ -19,10 +19,17 @@ pub fn is_net_wait(name: &str) -> bool {
             | "net_recv"
             | "net_udp_send_to"
             | "net_udp_recv_from"
+            | "raw_net_recv"
+            | "raw_net_send"
+            | "af_xdp_recv"
+            | "af_xdp_send"
+            | "rio_recv"
+            | "rio_send"
             | "net_iocp_recv"
             | "net_iocp_send"
             | "net_iocp_wait"
             | "io_uring_wait"
+            | "rio_wait"
     )
 }
 
@@ -37,7 +44,10 @@ fn size_limit(name: &str) -> Option<i128> {
     match name {
         "mem_alloc" | "mem_alloc_zeroed" => Some(MAX_ALLOCATION_BYTES),
         "mem_copy" | "mem_set" | "net_send" | "net_recv" | "net_udp_send_to"
-        | "net_udp_recv_from" | "io_uring_recv" | "io_uring_send" => Some(MAX_NETWORK_BUFFER_BYTES),
+        | "net_udp_recv_from" | "raw_net_send" | "raw_net_recv" | "csprng_fill" | "af_xdp_recv"
+        | "af_xdp_send" | "rio_recv" | "rio_send" | "io_uring_recv" | "io_uring_send" => {
+            Some(MAX_NETWORK_BUFFER_BYTES)
+        }
         _ => None,
     }
 }
@@ -45,6 +55,7 @@ fn size_limit(name: &str) -> Option<i128> {
 fn size_arg(name: &str) -> usize {
     match name {
         "mem_alloc" | "mem_alloc_zeroed" => 0,
+        "csprng_fill" => 1,
         "io_uring_recv" | "io_uring_send" => 3,
         _ => 2,
     }
@@ -82,14 +93,10 @@ impl Rules<'_> {
         self.check_in_flight_reuse(name, args, state, span);
         self.check_secret_wipe(name, args, values, state, span);
         self.check_secret_builtin(name, args, values, state, span);
+        self.check_taint_builtin(name, args, values, state, span);
         self.check_thread_builtin(name, args, values, state, span);
-        if name == "mutex_lock" {
-            state.lock_depth = state.lock_depth.saturating_add(1);
-        }
-        if name == "mutex_unlock" {
-            state.lock_depth = state.lock_depth.saturating_sub(1);
-        }
-        if state.lock_depth > 0 && is_net_wait(name) {
+        self.apply_mutex_builtin(name, args, state, span);
+        if super::lifecycle::has_locks(state) && is_net_wait(name) {
             self.report(
                 "E0418",
                 "network wait is not allowed while a lock is held".to_owned(),
@@ -211,7 +218,10 @@ impl Rules<'_> {
         state: &mut State,
         span: ByteSpan,
     ) {
-        let closes_socket = name == "net_close";
+        let closes_socket = matches!(
+            name,
+            "net_close" | "raw_net_close" | "af_xdp_close" | "rio_close"
+        );
         let frees_memory = matches!(name, "mem_free" | "mem_free_secret");
         let abandoned = state.pending_sends.values().any(|obligation| {
             (closes_socket && obligation.socket == Some(released))

@@ -36,12 +36,12 @@
 
 | Платформа | Что использует образ |
 |-----------|----------------------|
-| Windows PE32+ (`.exe`/`.dll`) | только системные `kernel32.dll` (18 функций) и `ws2_32.dll` (19 функций), импорт через IAT; без CRT/MSVC |
-| Linux ELF64 | статический `ET_EXEC`, один загружаемый сегмент, raw syscall'ы; без libc и `PT_INTERP` |
+| Windows PE32+ (`.exe`/`.dll`) | только системные `kernel32.dll` (16 функций) и `ws2_32.dll` (19 функций), импорт через IAT; без CRT/MSVC |
+| Linux ELF64 | статический `ET_EXEC`, один загружаемый сегмент, raw syscall'ы (`io_uring`, `clone`/`wait4`); без libc и `PT_INTERP` |
 
 Windows-импорт: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`,
 `CreateFileA`, `CloseHandle`, `GetFileSizeEx`, `DeleteFileA`, `VirtualAlloc`,
-`SetConsoleOutputCP`, `LoadLibraryA`, `GetProcAddress`, `CreateThread`,
+`SetConsoleOutputCP`, `CreateThread`,
 `WaitForSingleObject`, `CreateIoCompletionPort`, `GetQueuedCompletionStatus`,
 `GetLastError`, `SetFileCompletionNotificationModes` (kernel32) и
 `WSAStartup`, `socket`, `bind`, `listen`, `accept`, `connect`, `send`, `recv`,
@@ -53,7 +53,8 @@ Windows-импорт: `GetStdHandle`, `WriteFile`, `ReadFile`, `ExitProcess`,
 `crates/bpc-sys` — Rust-обёртка над сокетами, таймаутами, событиями
 (IOCP/epoll/io_uring) и SIMD-контрольными суммами. Она использует `std` и
 платформенные API; в ней же единственное разрешённое место для `unsafe` —
-SIMD-интринсики AVX2/SSE2/SSE4.2 с `// SAFETY:`. Внешних C-библиотек нет.
+raw syscall'ы Linux `io_uring`/`clone`, SIMD-интринсики AVX2/SSE2/SSE4.2
+с `// SAFETY:`. Внешних C-библиотек нет.
 
 `crates/bpc-proto` содержит протокольные типы и функции (IP/TCP/UDP заголовки,
 HTTP, WebSocket, контрольные суммы) и используется тестами/инструментами.
@@ -65,8 +66,8 @@ HTTP, WebSocket, контрольные суммы) и используется 
 1. `cargo tree --workspace --edges normal` должен показывать только `bpc-*`.
 2. `bpc doctor` собирает самопроверочную программу в PE и ELF без внешних
    инструментов и проверяет непустые образы.
-3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 62 кейса на
-   Windows; `-Target linux` — 58 кейсов (4 Windows-only пропускаются),
+3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 76 кейсов на
+   Windows; `-Target linux` — 73 кейса (3 Windows-only пропускаются),
    проверяя ELF-образы структурно.
 4. `tools/check_dependencies.ps1` — вспомогательный legacy-скрипт проверки
    импортов PE/ELF; на него нельзя опираться как на часть текущего CI.

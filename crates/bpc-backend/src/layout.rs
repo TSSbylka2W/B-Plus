@@ -131,16 +131,7 @@ impl Layout {
     }
 
     pub fn bind_data(&self, asm: &mut Assembler, program: &MirProgram) {
-        for (text, label) in &self.strings {
-            asm.bind(*label);
-            asm.data(text);
-            asm.data(&[0]);
-        }
-        for (global, label) in program.globals.iter().zip(self.globals.iter()) {
-            asm.bind(*label);
-            let bytes = usize::try_from(global.bytes).unwrap_or(0).max(1);
-            asm.data(&vec![0; bytes]);
-        }
+        self.bind_program_data(asm, program);
         for (labels, label) in &self.events {
             asm.bind(*label);
             for target in labels {
@@ -151,5 +142,22 @@ impl Layout {
         asm.data(&[0; LINE_SIZE]);
         asm.bind(self.heap_state);
         asm.data(&[0; 16]);
+    }
+
+    pub fn bind_freestanding_data(&self, asm: &mut Assembler, program: &MirProgram) {
+        self.bind_program_data(asm, program);
+    }
+
+    fn bind_program_data(&self, asm: &mut Assembler, program: &MirProgram) {
+        for (text, label) in &self.strings {
+            asm.bind(*label);
+            asm.data(text);
+            asm.data(&[0]);
+        }
+        for (global, label) in program.globals.iter().zip(self.globals.iter()) {
+            asm.bind(*label);
+            let bytes = usize::try_from(global.bytes).unwrap_or(0).max(1);
+            asm.data(&vec![0; bytes]);
+        }
     }
 }

@@ -2,6 +2,7 @@
 
 mod args;
 mod args_extra;
+mod args_free;
 mod commands;
 mod diag_log;
 mod doctor;
@@ -16,10 +17,20 @@ mod explain_strict_ext;
 mod fixer;
 mod formatter;
 mod graph;
+mod graph_html;
+mod graph_pipeline;
+mod graph_plan;
+mod graph_svg;
+mod graph_svg_pipe;
+mod graph_svg_plan;
 mod hlsl;
 mod hlsl_gpu;
 mod hlsl_util;
 mod hybrid;
+mod init;
+mod llms;
+mod mcp;
+mod mcp_json;
 mod native;
 mod pipeline;
 mod render;

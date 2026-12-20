@@ -11,9 +11,12 @@ impl Rules<'_> {
     pub(super) fn check_function(&mut self, function: &FunctionItem, item_span: ByteSpan) {
         self.unchecked_seen.clear();
         self.declared_ranges.clear();
+        self.reset_scopes();
         self.current_clauses.clone_from(&function.clauses);
         self.current_params.clear();
         self.check_frame_budget(function, item_span);
+        self.check_performance_attributes(function, item_span);
+        self.check_heap_budget(function, item_span);
         self.return_ty = resolve_type_expr(&function.return_type, self.resolution);
         self.return_range = type_range(&function.return_type);
         self.generic = !function.type_params.is_empty();

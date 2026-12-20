@@ -1,0 +1,485 @@
+import "./crypto.bplus"
+
+fn tls_write8(addr: i64, at: i64, value: i64) {
+    crypto_write8(addr, at, value & 255)
+}
+
+fn tls_put16(addr: i64, at: i64, value: i64) {
+    tls_write8(addr, at, (value >> 8) & 255)
+    tls_write8(addr, at + 1, value)
+}
+
+fn tls_hex_byte(hex: string, index: i64) -> i64 {
+    let len: i64 = strlen(hex)
+    if len > 2000000 || index < 0 || index > 1000000 || index * 2 + 1 >= len {
+        return -1
+    }
+    let src: *u8 = hex as *u8
+    let high: i64 = crypto_hex_value(src[index * 2] as i64)
+    let low: i64 = crypto_hex_value(src[index * 2 + 1] as i64)
+    if high < 0 || low < 0 {
+        return -1
+    }
+    return (high << 4) | low
+}
+
+fn tls_hex_prefix(hex: string, chars: i64) -> string {
+    let len: i64 = strlen(hex)
+    if chars < 0 || chars > len || chars > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(chars + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let src: *u8 = hex as *u8
+    for i in 0..chars {
+        crypto_write8(out_addr, i, src[i] as i64)
+    }
+    crypto_write8(out_addr, chars, 0)
+    return out_addr as string
+}
+
+fn tls_record_hex(content_type: i64, payload_hex: string) -> string {
+    let payload_len: i64 = strlen(payload_hex) / 2
+    if content_type < 20 || content_type > 23 || strlen(payload_hex) % 2 != 0 || payload_len > 16384 {
+        return ""
+    }
+    let raw = mem_alloc_zeroed(payload_len + 5)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    tls_write8(base, 0, content_type)
+    tls_put16(base, 1, 771)
+    tls_put16(base, 3, payload_len)
+    if crypto_hex_decode(payload_hex, base + 5, payload_len) != payload_len {
+        mem_free(base)
+        return ""
+    }
+    let result: string = crypto_hex_encode(base, payload_len + 5)
+    mem_free(base)
+    return result
+}
+
+fn tls_record_type(record_hex: string) -> i64 {
+    return tls_hex_byte(record_hex, 0)
+}
+
+fn tls_record_length(record_hex: string) -> i64 {
+    let high: i64 = tls_hex_byte(record_hex, 3)
+    let low: i64 = tls_hex_byte(record_hex, 4)
+    if high < 0 || low < 0 {
+        return -1
+    }
+    return (high << 8) | low
+}
+
+fn tls_record_valid(record_hex: string) -> bool {
+    let len: i64 = strlen(record_hex)
+    if len < 10 || len % 2 != 0 {
+        return false
+    }
+    let kind: i64 = tls_hex_byte(record_hex, 0)
+    let major: i64 = tls_hex_byte(record_hex, 1)
+    let minor: i64 = tls_hex_byte(record_hex, 2)
+    let declared: i64 = tls_record_length(record_hex)
+    if kind < 20 || kind > 23 || major != 3 || minor > 4 || declared < 0 {
+        return false
+    }
+    return declared == len / 2 - 5
+}
+
+fn tls_record_payload_hex(record_hex: string) -> string {
+    let len: i64 = strlen(record_hex)
+    if len < 10 || len > 1000010 || !tls_record_valid(record_hex) {
+        return ""
+    }
+    let out_len: i64 = len - 10
+    let raw = mem_alloc(out_len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let src: *u8 = record_hex as *u8
+    for i in 0..out_len {
+        crypto_write8(out_addr, i, src[i + 10] as i64)
+    }
+    crypto_write8(out_addr, out_len, 0)
+    return out_addr as string
+}
+
+fn tls_handshake_type(handshake_hex: string) -> i64 {
+    return tls_hex_byte(handshake_hex, 0)
+}
+
+fn tls_handshake_length(handshake_hex: string) -> i64 {
+    let a: i64 = tls_hex_byte(handshake_hex, 1)
+    let b: i64 = tls_hex_byte(handshake_hex, 2)
+    let c: i64 = tls_hex_byte(handshake_hex, 3)
+    if a < 0 || b < 0 || c < 0 {
+        return -1
+    }
+    return (a << 16) | (b << 8) | c
+}
+
+fn tls_hmac_hex(key_hex: string, data_hex: string) -> string {
+    let key_len: i64 = strlen(key_hex) / 2
+    let data_len: i64 = strlen(data_hex) / 2
+    if strlen(key_hex) % 2 != 0 || strlen(data_hex) % 2 != 0 || key_len > 64 || data_len > 100000 {
+        return ""
+    }
+    let total: i64 = 256 + data_len
+    if total > 200000 {
+        return ""
+    }
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    let key_block: i64 = base
+    let inner: i64 = base + 64
+    let outer: i64 = inner + 64 + data_len
+    let digest: i64 = outer + 96
+    if crypto_hex_decode(key_hex, inner, key_len) != key_len || crypto_hex_decode(data_hex, inner + 64, data_len) != data_len {
+        mem_free(base)
+        return ""
+    }
+    for i in 0..key_len {
+        crypto_write8(key_block, i, mem_read_u8(inner, i))
+    }
+    for i in 0..64 {
+        crypto_write8(inner, i, mem_read_u8(key_block, i) ^ 54)
+    }
+    if !sha256_hash_into(inner, 64 + data_len, digest as *u8) {
+        mem_free(base)
+        return ""
+    }
+    for i in 0..64 {
+        crypto_write8(outer, i, mem_read_u8(key_block, i) ^ 92)
+    }
+    for i in 0..32 {
+        crypto_write8(outer + 64, i, mem_read_u8(digest, i))
+    }
+    if !sha256_hash_into(outer, 96, digest as *u8) {
+        mem_free(base)
+        return ""
+    }
+    let result: string = crypto_hex_encode(digest, 32)
+    mem_free(base)
+    return result
+}
+
+fn tls_hkdf_extract_hex(salt_hex: string, ikm_hex: string) -> string {
+    if strlen(ikm_hex) % 2 != 0 || strlen(ikm_hex) > 200000 {
+        return ""
+    }
+    if strlen(salt_hex) == 0 {
+        return tls_hmac_hex("0000000000000000000000000000000000000000000000000000000000000000", ikm_hex)
+    }
+    return tls_hmac_hex(salt_hex, ikm_hex)
+}
+
+fn tls_hkdf_expand_hex(prk_hex: string, info_hex: string, length: i64) -> string {
+    if length < 0 || length > 8160 || strlen(prk_hex) != 64 || strlen(info_hex) % 2 != 0 {
+        return ""
+    }
+    var output: string = ""
+    var previous: string = ""
+    var produced: i64 = 0
+    var counter: i64 = 1
+    let digits = "0123456789abcdef"
+    let table: *u8 = digits as *u8
+    while produced < length {
+        let high: i64 = counter >> 4
+        let low: i64 = counter & 15
+        let counter_hex_raw = mem_alloc(3)
+        if counter_hex_raw == 0 {
+            return ""
+        }
+        let counter_addr: i64 = (counter_hex_raw as *u8) as i64
+        crypto_write8(counter_addr, 0, mem_read_u8(table as i64, high))
+        crypto_write8(counter_addr, 1, mem_read_u8(table as i64, low))
+        crypto_write8(counter_addr, 2, 0)
+        let counter_hex: string = counter_addr as string
+        let message: string = str_concat(str_concat(previous, info_hex), counter_hex)
+        let block: string = tls_hmac_hex(prk_hex, message)
+        if strlen(block) != 64 {
+            return ""
+        }
+        let remaining: i64 = length - produced
+        let take: i64 = if remaining >= 32 { 32 } else { remaining }
+        output = str_concat(output, tls_hex_prefix(block, take * 2))
+        previous = block
+        produced = produced + take
+        counter = counter + 1
+    }
+    return output
+}
+
+fn tls_expand_label_hex(secret_hex: string, label: string, context_hex: string, length: i64) -> string {
+    let label_len: i64 = strlen(label)
+    let context_len: i64 = strlen(context_hex) / 2
+    if label_len > 249 || strlen(context_hex) % 2 != 0 || context_len > 255 || length < 0 || length > 8160 {
+        return ""
+    }
+    let full_label: i64 = 6 + label_len
+    let info_len: i64 = 2 + 1 + full_label + 1 + context_len
+    let raw = mem_alloc_zeroed(info_len)
+    if raw == 0 {
+        return ""
+    }
+    let info_addr: i64 = (raw as *u8) as i64
+    tls_put16(info_addr, 0, length)
+    tls_write8(info_addr, 2, full_label)
+    let prefix = "tls13 "
+    let prefix_src: *u8 = prefix as *u8
+    let label_src: *u8 = label as *u8
+    for i in 0..6 {
+        tls_write8(info_addr, 3 + i, prefix_src[i] as i64)
+    }
+    for i in 0..label_len {
+        tls_write8(info_addr, 9 + i, label_src[i] as i64)
+    }
+    tls_write8(info_addr, 3 + full_label, context_len)
+    if context_len > 0 && crypto_hex_decode(context_hex, info_addr + 4 + full_label, context_len) != context_len {
+        mem_free(info_addr)
+        return ""
+    }
+    let info_hex: string = crypto_hex_encode(info_addr, info_len)
+    mem_free(info_addr)
+    return tls_hkdf_expand_hex(secret_hex, info_hex, length)
+}
+
+fn tls_derive_secret_hex(secret_hex: string, label: string, transcript_hex: string) -> string {
+    return tls_expand_label_hex(secret_hex, label, transcript_hex, 32)
+}
+
+fn tls_put_hex_bytes(addr: i64, at: i64, hex: string, limit: i64) -> i64 {
+    let len: i64 = strlen(hex) / 2
+    if strlen(hex) % 2 != 0 || len > limit {
+        return -1
+    }
+    if crypto_hex_decode(hex, addr + at, len) != len {
+        return -1
+    }
+    return len
+}
+
+fn tls_client_hello_hex(server_name: string, random_hex: string, public_hex: string) -> string {
+    let name_len: i64 = strlen(server_name)
+    if strlen(random_hex) != 64 || strlen(public_hex) != 64 || name_len > 255 {
+        return ""
+    }
+    let name_ext: i64 = if name_len > 0 { name_len + 9 } else { 0 }
+    let extensions_len: i64 = 65 + name_ext
+    let body_len: i64 = 41 + extensions_len
+    let record_len: i64 = 5 + 4 + body_len
+    let raw = mem_alloc_zeroed(record_len)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    tls_write8(base, 0, 22)
+    tls_put16(base, 1, 769)
+    tls_put16(base, 3, body_len + 4)
+    tls_write8(base, 5, 1)
+    tls_write8(base, 6, (body_len >> 16) & 255)
+    tls_put16(base, 7, body_len)
+    tls_put16(base, 9, 771)
+    if tls_put_hex_bytes(base, 11, random_hex, 32) != 32 {
+        mem_free(base)
+        return ""
+    }
+    tls_write8(base, 43, 0)
+    tls_put16(base, 44, 2)
+    tls_put16(base, 46, 4865)
+    tls_write8(base, 48, 1)
+    tls_write8(base, 49, 0)
+    tls_put16(base, 50, extensions_len)
+    var at: i64 = 52
+    tls_put16(base, at, 43)
+    tls_put16(base, at + 2, 3)
+    tls_write8(base, at + 4, 2)
+    tls_put16(base, at + 5, 772)
+    at = at + 7
+    tls_put16(base, at, 10)
+    tls_put16(base, at + 2, 4)
+    tls_put16(base, at + 4, 2)
+    tls_put16(base, at + 6, 29)
+    at = at + 8
+    tls_put16(base, at, 13)
+    tls_put16(base, at + 2, 4)
+    tls_put16(base, at + 4, 2)
+    tls_put16(base, at + 6, 1027)
+    at = at + 8
+    tls_put16(base, at, 51)
+    tls_put16(base, at + 2, 38)
+    tls_put16(base, at + 4, 36)
+    tls_put16(base, at + 6, 29)
+    tls_put16(base, at + 8, 32)
+    var pub_raw = mem_alloc_zeroed(32)
+    if pub_raw == 0 {
+        mem_free(base)
+        return ""
+    }
+    let pub_addr: i64 = (pub_raw as *u8) as i64
+    if crypto_hex_decode(public_hex, pub_addr, 32) != 32 {
+        mem_free(pub_addr)
+        mem_free(base)
+        return ""
+    }
+    for i in 0..32 {
+        tls_write8(base, at + 10 + i, mem_read_u8(pub_addr, i))
+    }
+    mem_free(pub_addr)
+    at = at + 42
+    if name_len > 0 {
+        tls_put16(base, at, 0)
+        tls_put16(base, at + 2, name_len + 5)
+        tls_put16(base, at + 4, name_len + 3)
+        tls_write8(base, at + 6, 0)
+        tls_put16(base, at + 7, name_len)
+        let name_src: *u8 = server_name as *u8
+        for i in 0..name_len {
+            tls_write8(base, at + 9 + i, name_src[i] as i64)
+        }
+    }
+    let result: string = crypto_hex_encode(base, record_len)
+    mem_free(base)
+    return result
+}
+fn tls_put_hex_at(addr: i64, at: i64, hex: string) -> i64 {
+    let len: i64 = strlen(hex) / 2
+    if strlen(hex) % 2 != 0 || len <= 0 || len > 65535 {
+        return -1
+    }
+    if crypto_hex_decode(hex, addr + at, len) != len {
+        return -1
+    }
+    return len
+}
+
+fn tls_client_hello_realistic_hex(server_name: string, random_hex: string, session_hex: string, public_hex: string) -> string {
+    let name_len: i64 = strlen(server_name)
+    if strlen(random_hex) != 64 || strlen(session_hex) != 64 || strlen(public_hex) != 64 {
+        return ""
+    }
+    if name_len <= 0 || name_len > 200 {
+        return ""
+    }
+    let pad_len: i64 = 300 - name_len
+    let total: i64 = 490
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    tls_write8(base, 0, 22)
+    tls_put16(base, 1, 769)
+    tls_put16(base, 3, total - 5)
+    tls_write8(base, 5, 1)
+    tls_write8(base, 6, 0)
+    tls_put16(base, 7, total - 9)
+    tls_put16(base, 9, 771)
+    if tls_put_hex_at(base, 11, random_hex) != 32 {
+        mem_free(base)
+        return ""
+    }
+    tls_write8(base, 43, 32)
+    if tls_put_hex_at(base, 44, session_hex) != 32 {
+        mem_free(base)
+        return ""
+    }
+    tls_put16(base, 76, 8)
+    tls_put16(base, 78, 2570)
+    tls_put16(base, 80, 4865)
+    tls_put16(base, 82, 4866)
+    tls_put16(base, 84, 4867)
+    tls_write8(base, 86, 1)
+    tls_write8(base, 87, 0)
+    tls_put16(base, 88, total - 90)
+    var at: i64 = 90
+    tls_put16(base, at, 10794)
+    tls_put16(base, at + 2, 0)
+    at = at + 4
+    tls_put16(base, at, 0)
+    tls_put16(base, at + 2, name_len + 5)
+    tls_put16(base, at + 4, name_len + 3)
+    tls_write8(base, at + 6, 0)
+    tls_put16(base, at + 7, name_len)
+    let name_src: *u8 = server_name as *u8
+    for i in 0..name_len {
+        tls_write8(base, at + 9 + i, name_src[i] as i64)
+    }
+    at = at + 9 + name_len
+    tls_put16(base, at, 43)
+    tls_put16(base, at + 2, 3)
+    tls_write8(base, at + 4, 2)
+    tls_put16(base, at + 5, 772)
+    at = at + 7
+    tls_put16(base, at, 10)
+    tls_put16(base, at + 2, 4)
+    tls_put16(base, at + 4, 2)
+    tls_put16(base, at + 6, 29)
+    at = at + 8
+    tls_put16(base, at, 13)
+    tls_put16(base, at + 2, 4)
+    tls_put16(base, at + 4, 2)
+    tls_put16(base, at + 6, 1027)
+    at = at + 8
+    tls_put16(base, at, 51)
+    tls_put16(base, at + 2, 38)
+    tls_put16(base, at + 4, 36)
+    tls_put16(base, at + 6, 29)
+    tls_put16(base, at + 8, 32)
+    if tls_put_hex_at(base, at + 10, public_hex) != 32 {
+        mem_free(base)
+        return ""
+    }
+    at = at + 42
+    tls_put16(base, at, 16)
+    tls_put16(base, at + 2, 14)
+    tls_put16(base, at + 4, 12)
+    tls_write8(base, at + 6, 2)
+    tls_write8(base, at + 7, 104)
+    tls_write8(base, at + 8, 50)
+    tls_write8(base, at + 9, 8)
+    let alpn: string = "http/1.1"
+    let alpn_src: *u8 = alpn as *u8
+    for i in 0..8 {
+        tls_write8(base, at + 10 + i, alpn_src[i] as i64)
+    }
+    at = at + 18
+    tls_put16(base, at, 21)
+    tls_put16(base, at + 2, pad_len)
+    let result: string = crypto_hex_encode(base, total)
+    mem_free(base)
+    return result
+}
+
+fn tls_client_hello_csprng_hex(server_name: string) -> string {
+    let raw = mem_alloc_zeroed(96)
+    if raw == 0 {
+        return ""
+    }
+    let addr: i64 = (raw as *u8) as i64
+    if csprng_fill(addr as *u8, 96) != 0 {
+        mem_free(addr)
+        return ""
+    }
+    let random_hex: string = crypto_hex_encode(addr, 32)
+    let session_hex: string = crypto_hex_encode(addr + 32, 32)
+    let private_hex: string = crypto_hex_encode(addr + 64, 32)
+    mem_free(addr)
+    if strlen(random_hex) != 64 || strlen(session_hex) != 64 || strlen(private_hex) != 64 {
+        return ""
+    }
+    let public_hex: string = x25519_base_hex(private_hex)
+    if strlen(public_hex) != 64 {
+        return ""
+    }
+    return tls_client_hello_realistic_hex(server_name, random_hex, session_hex, public_hex)
+}
