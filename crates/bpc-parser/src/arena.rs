@@ -179,6 +179,9 @@ impl Rewriter {
     }
 
     fn transition(&mut self, transition: &mut Transition) {
+        if let Some(timeout) = &transition.timeout {
+            transition.timeout = Some(self.expr(timeout, &BTreeMap::new()));
+        }
         if let Some(guard) = &transition.guard {
             transition.guard = Some(self.expr(guard, &BTreeMap::new()));
         }

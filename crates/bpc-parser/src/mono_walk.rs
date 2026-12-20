@@ -172,6 +172,10 @@ impl Mono<'_> {
         subst: &Subst,
         span: bpc_diagnostics::ByteSpan,
     ) -> MResult<Transition> {
+        let timeout = match &transition.timeout {
+            Some(timeout) => Some(self.rewrite_expr(timeout, subst)?),
+            None => None,
+        };
         let guard = match &transition.guard {
             Some(guard) => Some(self.rewrite_expr(guard, subst)?),
             None => None,
@@ -183,6 +187,7 @@ impl Mono<'_> {
         let _ = span;
         Ok(Transition {
             event: transition.event.clone(),
+            timeout,
             guard,
             target: transition.target.clone(),
             body,

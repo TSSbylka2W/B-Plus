@@ -11,7 +11,7 @@
 | [../AGENTS/README.md](../AGENTS/README.md) | ИИ-агенты | точка входа, порядок чтения, запреты |
 | [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | актуальное состояние, проверки, что дальше |
 | [language/README.md](language/README.md) | все | справочник языка по темам |
-| [language/diagnostics.md](language/diagnostics.md) | все | диагностика и все 116 активных кодов |
+| [language/diagnostics.md](language/diagnostics.md) | все | диагностика и все 117 активных кодов |
 | [language/en/README.md](language/en/README.md) | English readers | English language reference |
 | [../AGENTS/ERROR_CODES.md](../AGENTS/ERROR_CODES.md) | все | полный каталог кодов с примерами и источниками |
 | [ROADMAP.md](ROADMAP.md) | все | дорожная карта и критерии готовности |
@@ -74,7 +74,7 @@
 | Где | Что |
 |-----|-----|
 | [`../examples/`](../examples/README.md) | примеры `.bplus`: METAL, PLAN, GPU, сеть, файлы, память, generics, closures, stage3–stage9 |
-| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt` (76 кейсов; на Linux-цели 73, 3 Windows-only пропускаются, 1 freestanding), `run.ps1`, `expected/` |
+| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt` (78 кейсов; на Linux-цели 75, 3 Windows-only пропускаются, 1 freestanding), `run.ps1`, `expected/` |
 | [`../tests/lessons/`](../tests/README.md) | 14 уроков-регрессий на коды диагностик |
 | [`../benchmarks/`](../benchmarks/RESULTS.md) | бенчмарки B+, C, C++, Zig, Rust и Python (исторические, Zig-эпоха) |
 

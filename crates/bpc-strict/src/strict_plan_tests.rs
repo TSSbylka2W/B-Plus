@@ -130,6 +130,19 @@ fn finds_unguarded_always_cycles_only() {
 }
 
 #[test]
+fn treats_timeout_transitions_as_state_edges() {
+    let plan = plan_graph("state A { timeout(5) -> B } final state B { }");
+    assert!(plan.states[1].reachable);
+    assert!(plan.states[0].transitions[0].timed);
+    assert!(!plan.states[0].transitions[0].guarded);
+    let many = plan_graph(
+        "state A { timeout(5) -> B timeout(10) -> C } final state B { } final state C { }",
+    );
+    assert_eq!(many.shadowed_transitions().len(), 0);
+    rejects("state A { timeout(5) -> B } state B { }", "E0455");
+}
+
+#[test]
 fn finds_transitions_shadowed_by_earlier_unguarded_events() {
     let plan = plan_graph(
         "state A { on go [true] -> B on go -> C on go -> B } \

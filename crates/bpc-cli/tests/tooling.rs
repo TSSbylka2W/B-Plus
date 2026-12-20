@@ -114,3 +114,36 @@ fn mcp_reports_parse_and_method_errors() {
     assert!(lines[0].contains("-32700"));
     assert!(lines[1].contains("-32601"));
 }
+
+#[test]
+fn graph_emits_mermaid_and_html_diagrams() {
+    let dir = temp_dir("graph");
+    let source = dir.join("plan.bplus");
+    std::fs::write(
+        &source,
+        "state Wait {\n    timeout(5) -> Done\n}\nfinal state Done { }\n",
+    )
+    .expect("write source");
+    let source_text = source.to_string_lossy().into_owned();
+    let output = bpc()
+        .args(["graph", &source_text])
+        .output()
+        .expect("run bpc graph");
+    assert!(output.status.success());
+    let mermaid = String::from_utf8_lossy(&output.stdout);
+    assert!(mermaid.contains("stateDiagram-v2"), "{mermaid}");
+    assert!(mermaid.contains("[*] --> Wait"), "{mermaid}");
+    assert!(mermaid.contains("timeout"), "{mermaid}");
+    let page = dir.join("plan.html");
+    let page_text = page.to_string_lossy().into_owned();
+    let html = bpc()
+        .args(["graph", &source_text, "--html", "-o", &page_text])
+        .output()
+        .expect("run bpc graph --html");
+    assert!(html.status.success());
+    let text = std::fs::read_to_string(&page).expect("read html");
+    assert!(text.starts_with("<!DOCTYPE html>"));
+    assert!(text.contains("<svg class=\"diagram\""), "{text}");
+    assert!(text.contains("PLAN state machine"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

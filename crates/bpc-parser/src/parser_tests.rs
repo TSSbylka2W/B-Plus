@@ -1,4 +1,4 @@
-use crate::ast::{ExprKind, ItemKind, StmtKind};
+use crate::ast::{ExprKind, ItemKind, StateMember, StmtKind};
 use crate::parse_program;
 
 fn parse_ok(source: &str) -> crate::ast::Program {
@@ -268,4 +268,25 @@ fn rejects_non_integer_const_parameter_type() {
     let error = parse_program("struct Buf<const N: bool> { data: [N]i64 }", "bad.bplus")
         .expect_err("must fail");
     assert_eq!(error.diagnostics()[0].id(), "E0001");
+}
+
+#[test]
+fn parses_timeout_state_transitions() {
+    let source = "state Wait { timeout(250) -> Done timeout(500) [ready] -> Self { print_i64(1) } } final state Done { }";
+    let program = parse_program(source, "timeout.bplus").expect("parse");
+    let ItemKind::State(state) = &program.items()[0].kind else {
+        panic!("expected state");
+    };
+    let StateMember::Transition(first) = &state.members[0] else {
+        panic!("expected transition");
+    };
+    assert_eq!(first.event, "timeout");
+    assert!(first.timeout.is_some());
+    assert!(first.guard.is_none());
+    let StateMember::Transition(second) = &state.members[1] else {
+        panic!("expected transition");
+    };
+    assert!(second.timeout.is_some());
+    assert!(second.guard.is_some());
+    assert!(second.body.is_some());
 }

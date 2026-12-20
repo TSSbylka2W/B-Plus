@@ -128,6 +128,7 @@ pub enum StateMember {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Transition {
     pub event: String,
+    pub timeout: Option<Expr>,
     pub guard: Option<Expr>,
     pub target: String,
     pub body: Option<Block>,

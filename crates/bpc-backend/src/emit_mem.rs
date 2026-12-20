@@ -65,14 +65,36 @@ impl Emitter<'_> {
         for (index, param) in params.iter().enumerate() {
             if let Some(register) = self.abi.param_regs.get(index) {
                 self.store_from(*param, source(*register))?;
+            } else {
+                let mem = self.stack_param_mem(index)?;
+                self.asm.mov_reg_mem(Reg::Rax, mem);
+                self.store(*param)?;
             }
         }
-        if let Some(sret) = self.function.sret
-            && let Some(register) = self.abi.param_regs.get(params.len())
-        {
-            self.store_from(sret, source(*register))?;
+        if let Some(sret) = self.function.sret {
+            if let Some(register) = self.abi.param_regs.get(params.len()) {
+                self.store_from(sret, source(*register))?;
+            } else {
+                let mem = self.stack_param_mem(params.len())?;
+                self.asm.mov_reg_mem(Reg::Rax, mem);
+                self.store(sret)?;
+            }
         }
         Ok(())
+    }
+
+    fn stack_param_mem(&self, index: usize) -> Result<Mem, BackendError> {
+        let slot = index
+            .checked_sub(self.abi.param_regs.len())
+            .ok_or_else(|| BackendError::new("invalid stack parameter index"))?;
+        let shadow = if self.abi.shadow { 32_i32 } else { 0 };
+        let offset = i32::try_from(slot)
+            .ok()
+            .and_then(|slot| slot.checked_mul(8))
+            .and_then(|bytes| bytes.checked_add(shadow))
+            .and_then(|bytes| bytes.checked_add(16))
+            .ok_or_else(|| BackendError::new("stack parameter offset overflow"))?;
+        Ok(Mem::new(Reg::Rbp, offset))
     }
 
     pub(super) fn emit_func_addr(

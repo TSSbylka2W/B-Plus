@@ -12,7 +12,7 @@ state Red {
 }
 ```
 
-A state can contain variables (`var`), transitions (`on`, `always`), and
+A state can contain variables (`var`), transitions (`on`, `always`, `timeout`), and
 `entry` / `exit` blocks.
 
 ## Event transition
@@ -126,6 +126,29 @@ the program loops forever; a guarded cycle re-checks the condition on every
 iteration.
 
 `fire` never triggers `always`: events are handled only by `on` transitions.
+
+## Timeout transition
+
+```bplus
+timeout(<milliseconds>) -> <TargetState>
+```
+
+`timeout(N)` fires when the state has stayed active for at least `N`
+milliseconds; `N` must be an integer literal from 1 to 600000, otherwise the
+strict checker reports `E0467`. A guard and transition body are allowed:
+
+```bplus
+state Wait {
+    timeout(5000) [connected] -> Ready {
+        print("timed out\n")
+    }
+}
+```
+
+Timeouts are checked during settle after `always` transitions and are
+restarted whenever the state is entered or a `Self` transition runs. With a
+static `fire` sequence a pending timeout only fires if its deadline has already
+passed; on the final settle the machine waits for the deadline.
 
 ## Entry and exit
 
@@ -247,6 +270,7 @@ fire close
 | `fire` | ✅ | deterministic order |
 | state variables across transitions | ✅ | slots, E2E covered |
 | `stdin` to events | ✅ | `fire stdin`, E2E covered |
+| `timeout(ms) -> State` | ✅ | monotonic deadlines, strict `E0467`, E2E covered |
 | `final state` | ✅ | terminal states and strict checks E0454–E0459 |
 | `bpc graph [--mermaid\|--html]` | ✅ | PLAN + pipeline diagrams |
 
@@ -264,7 +288,7 @@ final state Done {
 The strict checker builds the state graph at compile time and rejects:
 
 - `E0454` — a state that is unreachable from the initial state through
-  `on`/`always` transitions (`Self` loops back to the same state; guards are
+  `on`/`always`/`timeout` transitions (`Self` loops back to the same state; guards are
   treated as possibly true);
 - `E0455` — a non-`final` state that has no outgoing transitions;
 - `E0456` — a reachable cycle made entirely of unguarded `always` transitions
@@ -275,7 +299,8 @@ The strict checker builds the state graph at compile time and rejects:
   or calls an effectful builtin or transitively impure function; pure expressions
   and effect-free functions are accepted;
 - `E0459` — a `fire` with no `on` handler in any reachable state (`fire stdin` is
-  exempt because event names are read dynamically).
+  exempt because event names are read dynamically);
+- `E0467` — a `timeout(...)` duration is not a literal integer in `1..=600000`.
 
 The `always`-cycle, shadowed-transition, and `fire` checks consider only reachable
 states and executable transitions to avoid duplicating unreachable-code diagnostics.
@@ -285,7 +310,8 @@ Mermaid `stateDiagram-v2` / `flowchart` source; `bpc graph <file> --html
 [-o out.html]` writes a self-contained HTML page with inline SVG, transition
 tables and the pass dependency table. For pipelines the page lists
 independent pass pairs that share a read buffer and write disjoint buffers
-without hazards.
+without hazards. Dispatch between states uses a balanced comparison tree, and
+timeout state is allocated only for states that declare `timeout(...)`.
 
 State variables keep their values across transitions and separate `fire`
 calls. Variables declared inside one handler body are locals. A state variable

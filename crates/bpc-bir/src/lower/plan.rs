@@ -3,7 +3,7 @@ use super::plan_machine::PlanIndex;
 use super::plan_stdin::stdin_event_names;
 use crate::ids::RegId;
 use crate::ir::{BirConst, BirFunction, BirInstr, BirProgram, BirTerminator};
-use bpc_hir::{FunctionId, HirBlock, HirFunctionKind, HirLocal, HirProgram};
+use bpc_hir::{BuiltinFunction, FunctionId, HirBlock, HirFunctionKind, HirLocal, HirProgram};
 use bpc_resolver::DefId;
 use bpc_typecheck::{IntKind, Ty};
 
@@ -42,6 +42,21 @@ impl Lowerer<'_> {
             .map(|state| self.alloc_scope(&state.locals))
             .collect::<Vec<_>>();
         let state_reg = self.alloc_reg(Ty::Int(IntKind::I64));
+        let entered_reg = self.alloc_reg(Ty::Int(IntKind::I64));
+        let has_timeout = hir
+            .states
+            .iter()
+            .any(|state| state.transitions.iter().any(|item| item.timeout.is_some()));
+        let monotonic = has_timeout
+            .then(|| {
+                hir.functions
+                    .iter()
+                    .find(|function| {
+                        function.kind == HirFunctionKind::Builtin(BuiltinFunction::MonotonicMs)
+                    })
+                    .map(|function| function.id)
+            })
+            .flatten();
         let entry = self.new_block();
         self.current = Some(entry);
         self.emit_global_initializers(hir, &global_maps);
@@ -61,7 +76,6 @@ impl Lowerer<'_> {
         self.set_scope(&state_maps[0]);
         self.emit_blocks(&first_state.entries);
         let initial_settle = self.new_block();
-        self.emit_goto(initial_settle);
         let stdin_events = stdin_event_names(hir);
         let plan = PlanIndex {
             hir,
@@ -69,7 +83,11 @@ impl Lowerer<'_> {
             fire_maps,
             stdin_events,
             state_reg,
+            entered_reg,
+            monotonic,
         };
+        self.emit_entered_now(&plan);
+        self.emit_goto(initial_settle);
         self.emit_machine(&plan, initial_settle);
         self.build_function(hir, entry)
     }

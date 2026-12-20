@@ -8,7 +8,9 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 
 Включает unit-тесты всех крейтов и интеграционные уроки `tests/lessons/`
 (`crates/bpc-cli/tests/lessons.rs`): 14 исходников `.bplus`, каждый должен быть
-отклонён с ожидаемым кодом диагностики.
+отклонён с ожидаемым кодом диагностики. `crates/bpc-cli/tests/differential.rs`
+сравнивает stdout VM и native (а при наличии `clang` — и LLVM) на арифметике,
+стековых аргументах ABI, массивах/указателях и PLAN-машинах.
 
 ## E2E-тесты примеров
 
@@ -21,9 +23,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 ```
 
 По умолчанию раннер ищет legacy-бинарь `zig/zig-out/bin/bpc`, поэтому для
-Rust-компилятора передавайте `-Bpc`. В `cases.txt` 76 кейсов: на Windows-цели
-выполняются все 76; на Linux-цели 3 Windows-only кейса (`threads`,
-`atomics`, `thread_pool`) пропускаются, остальные 73 выполняются. Кейс `ffi_forbidden`
+Rust-компилятора передавайте `-Bpc`. В `cases.txt` 78 кейсов: на Windows-цели
+выполняются все 78; на Linux-цели 3 Windows-only кейса (`threads`,
+`atomics`, `thread_pool`) пропускаются, остальные 75 выполняются. Кейс `ffi_forbidden`
 (`tests/e2e/sources/ffi_forbidden.bplus`) проверяет отказ strict-проверки
 `E0450` на обоих хостах. На Windows-хосте
 Linux-образы не запускаются, а проверяются структурно (`Test-ElfImage`: ELF64,

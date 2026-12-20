@@ -5,6 +5,7 @@ mod place;
 mod plan;
 mod plan_machine;
 mod plan_stdin;
+mod plan_timeout;
 mod stmt;
 
 use crate::error::BirError;

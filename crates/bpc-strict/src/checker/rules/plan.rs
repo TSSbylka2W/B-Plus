@@ -1,6 +1,6 @@
 use crate::plan_graph::{PlanGraph, PlanState, build_plan_graph};
 use bpc_diagnostics::{Diagnostic, Severity, Stage};
-use bpc_parser::ast::Program;
+use bpc_parser::ast::{Expr, ExprKind, ItemKind, Literal, Program, StateMember, UnaryOp};
 
 pub(super) fn plan_diagnostics(program: &Program, file: &str) -> Vec<Diagnostic> {
     let Some(graph) = build_plan_graph(program) else {
@@ -15,7 +15,48 @@ pub(super) fn plan_diagnostics(program: &Program, file: &str) -> Vec<Diagnostic>
     push_always_cycles(&graph, file, &mut diagnostics);
     push_shadowed(&graph, file, &mut diagnostics);
     push_unhandled_fires(&graph, file, &mut diagnostics);
+    push_invalid_timeouts(program, file, &mut diagnostics);
     diagnostics
+}
+
+fn push_invalid_timeouts(program: &Program, file: &str, diagnostics: &mut Vec<Diagnostic>) {
+    for item in program.items() {
+        let ItemKind::State(state) = &item.kind else {
+            continue;
+        };
+        for member in &state.members {
+            let StateMember::Transition(transition) = member else {
+                continue;
+            };
+            let Some(timeout) = &transition.timeout else {
+                continue;
+            };
+            let valid = timeout_literal(timeout).is_some_and(|ms| (1..=600_000).contains(&ms));
+            if !valid {
+                push(
+                    diagnostics,
+                    "E0467",
+                    "state timeout must be a constant literal between 1 and 600000 milliseconds"
+                        .to_owned(),
+                    transition.span,
+                    "use `timeout(N)` with a literal 1 <= N <= 600000",
+                    file,
+                );
+            }
+        }
+    }
+}
+
+fn timeout_literal(expr: &Expr) -> Option<i64> {
+    match &expr.kind {
+        ExprKind::Literal(Literal::Int(text)) => text.replace('_', "").parse().ok(),
+        ExprKind::Paren(inner) => timeout_literal(inner),
+        ExprKind::Unary {
+            op: UnaryOp::Negate,
+            operand,
+        } => timeout_literal(operand).and_then(i64::checked_neg),
+        _ => None,
+    }
 }
 
 fn push_unreachable(
@@ -240,5 +281,18 @@ mod tests {
         );
         accepts("state A { on open -> A } fire stdin");
         accepts("state A { on go -> A } fire go");
+    }
+
+    #[test]
+    fn validates_state_timeouts() {
+        accepts("state A { timeout(100) -> B } final state B { }");
+        accepts("state A { always [true] -> Self timeout(600000) -> A }");
+        assert_eq!(ids("state A { timeout(0) -> Self }"), ["E0467"]);
+        assert_eq!(ids("state A { timeout(-5) -> Self }"), ["E0467"]);
+        assert_eq!(ids("state A { timeout(600001) -> Self }"), ["E0467"]);
+        assert_eq!(
+            ids("state A { var ms: i64 = 5 timeout(ms) -> Self }"),
+            ["E0467"]
+        );
     }
 }

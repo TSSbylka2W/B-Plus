@@ -31,7 +31,7 @@ C:\B-Plus\AGENTS\
 ├── PLATFORMS.md         Windows (PE) + Linux (ELF) в деталях
 ├── COMMANDS.md          все команды: сборка, тесты, запуск, отладка
 ├── STRICTNESS.md        правила строгого чекера
-├── ERROR_CODES.md       стабильные коды диагностик (116 активных)
+├── ERROR_CODES.md       стабильные коды диагностик (117 активных)
 ├── AI_ERRORS.md         диагностика как API и типичные ошибки агентов
 ├── RUST_LAYER.md        Rust-крейты, границы и правила
 ├── TREE.md              полное дерево всего репозитория
@@ -78,7 +78,7 @@ C:\B-Plus\AGENTS\
   CRT; PE/ELF пишутся собственным Rust-бэкендом.
 - **Один исходник → две платформы:** `bpc run hello.bplus --target windows` и
   `bpc run hello.bplus --target linux`.
-- **Диагностика:** 116 активных кодов, все в `bpc explain`, `AGENTS/ERROR_CODES.md`
+- **Диагностика:** 117 активных кодов, все в `bpc explain`, `AGENTS/ERROR_CODES.md`
   и `docs/language[/en]/diagnostics.md`.
 - **Код:** без комментариев, читаемый, с точными именами; `.rs` ≤ 300 строк.
 
@@ -93,8 +93,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-Ожидаемый результат E2E на Windows: `76 passed, 0 failed`. На Linux-цели
-(`-Target linux`) — 73 кейса (3 Windows-only пропускаются; 2 LLVM-кейса
+Ожидаемый результат E2E на Windows: `78 passed, 0 failed`. На Linux-цели
+(`-Target linux`) — 75 кейсов (3 Windows-only пропускаются; 2 LLVM-кейса
 проверяются через `emit-llvm`, а при наличии `clang` исполняются; freestanding
 проверяется как ELF/flat-образы).
 

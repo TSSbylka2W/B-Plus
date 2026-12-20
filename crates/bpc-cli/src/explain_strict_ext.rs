@@ -194,6 +194,14 @@ pub const STRICT_EXT: &[Entry] = &[
         example: "#[pin_core(64)] fn hot() -> i64 { return 1 } fn main() { print_i64(hot()) }",
     },
     Entry {
+        id: "E0467",
+        title: "invalid state timeout",
+        stage: "strict",
+        message: "state timeout must be a constant literal between 1 and 600000 milliseconds",
+        help: "use `timeout(N)` with a literal 1 <= N <= 600000",
+        example: "state Wait { timeout(0) -> Wait }",
+    },
+    Entry {
         id: "E0510",
         title: "non-exhaustive match",
         stage: "strict",

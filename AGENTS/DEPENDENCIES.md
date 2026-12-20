@@ -66,8 +66,8 @@ HTTP, WebSocket, контрольные суммы) и используется 
 1. `cargo tree --workspace --edges normal` должен показывать только `bpc-*`.
 2. `bpc doctor` собирает самопроверочную программу в PE и ELF без внешних
    инструментов и проверяет непустые образы.
-3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 76 кейсов на
-   Windows; `-Target linux` — 73 кейса (3 Windows-only пропускаются),
+3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 78 кейсов на
+   Windows; `-Target linux` — 75 кейсов (3 Windows-only пропускаются),
    проверяя ELF-образы структурно.
 4. `tools/check_dependencies.ps1` — вспомогательный legacy-скрипт проверки
    импортов PE/ELF; на него нельзя опираться как на часть текущего CI.

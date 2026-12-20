@@ -34,6 +34,7 @@ impl Resolver<'_> {
             for member in &state.members {
                 if let StateMember::Transition(transition) = member
                     && transition.event != "always"
+                    && transition.timeout.is_none()
                 {
                     events.entry(transition.event.clone()).or_insert(item.span);
                 }
@@ -159,12 +160,16 @@ impl Resolver<'_> {
     }
 
     fn resolve_transition(&mut self, transition: &Transition, span: ByteSpan) {
-        if transition.event != "always" {
-            if let Some(target) = self.lookup_in_scope(self.root_scope, &transition.event) {
-                self.record_reference(&transition.event, target, span);
-            } else {
-                self.unknown_name_error(&transition.event, span);
-            }
+        if transition.event != "always"
+            && transition.timeout.is_none()
+            && let Some(target) = self.lookup_in_scope(self.root_scope, &transition.event)
+        {
+            self.record_reference(&transition.event, target, span);
+        } else if transition.event != "always" && transition.timeout.is_none() {
+            self.unknown_name_error(&transition.event, span);
+        }
+        if let Some(timeout) = &transition.timeout {
+            self.resolve_expr(timeout);
         }
         if transition.target != "Self" {
             if let Some(target) = self.lookup_in_scope(self.root_scope, &transition.target) {

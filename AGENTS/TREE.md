@@ -65,7 +65,7 @@ crates/
 │                             heap_budget.rs, taint.rs, hot_path.rs (107 .rs)
 ├── bpc-hir/                  HIR, lower/, типы и PLAN, builtins.rs/builtins_names.rs,
 │                             lower/pin.rs (21 .rs)
-├── bpc-bir/                  BIR, lower/, verify (15 .rs)
+├── bpc-bir/                  BIR, lower/, verify (16 .rs)
 ├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength),
 │                             verify (35 .rs)
 ├── bpc-llvm/                 LLVM IR, аннотации памяти, secret.rs, runtime_perf.rs, driver (clang) (25 .rs)
@@ -82,14 +82,16 @@ crates/
 │                             formatter.rs, doctor.rs, tester.rs, dump.rs,
 │                             graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
 │                             render.rs, diag_log.rs, llms.rs, init.rs, mcp.rs,
-│                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs (43 .rs)
+│                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs,
+│                             tests/differential.rs (43 .rs)
 ├── bpc-proto/                checksum, http/, packet/, websocket; tests/, benches/ (16 .rs)
 └── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs, random.rs (17 .rs)
 ```
 
 Тестовые файлы `*_tests.rs` лежат рядом с модулями; `bpc-cli` дополнительно
-имеет интеграционные `tests/lessons.rs` (уроки кодов) и `tests/tooling.rs`
-(`llms`/`init`/`mcp`).
+имеет интеграционные `tests/lessons.rs` (уроки кодов), `tests/tooling.rs`
+(`llms`/`init`/`mcp`, `graph`) и `tests/differential.rs` (VM/native/LLVM
+дифференциальные прогоны).
 
 ## `docs/`
 
@@ -124,7 +126,7 @@ examples/
 │   memory_strings.bplus, async_io.bplus, stage10_safety.bplus,
 │   arena_handles.bplus, view_structs.bplus, crypto.bplus, json.bplus,
 │   http.bplus, redis.bplus, pg.bplus, auth.bplus, tls.bplus,
-│   net_helpers.bplus, div_edges.bplus, freestanding_kernel.bplus,
+│   net_helpers.bplus, div_edges.bplus, plan_timeout.bplus, freestanding_kernel.bplus,
 │   loop_invariants.bplus, backend_*.bplus, stdlib.bplus
 ├── imports/lib/math.bplus
 ├── plan/                     lock, counter, guard, guards_chain, body, statevar,
@@ -139,9 +141,9 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt             77 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
+│   ├── cases.txt             78 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
 │   ├── run.ps1               раннер (-Bpc обязателен для Rust-бинарника)
-│   ├── expected/             76 эталонных stdout/маркера
+│   ├── expected/             77 эталонных stdout/маркера
 │   ├── input/                1 файл stdin (stdin_events.txt)
 │   └── sources/              3 служебных .bplus-источника
 └── lessons/                  cases.txt + 14 .bplus (регрессии кодов ошибок)

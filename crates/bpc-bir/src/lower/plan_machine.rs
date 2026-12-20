@@ -1,7 +1,7 @@
 use crate::ids::{BlockId, RegId};
 use crate::ir::{BirConst, BirInstr, BirTerminator};
 use crate::lower::Lowerer;
-use bpc_hir::{HirProgram, HirStateTarget, HirTransition};
+use bpc_hir::{FunctionId, HirProgram, HirStateTarget, HirTransition};
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
@@ -11,6 +11,8 @@ pub struct PlanIndex<'a> {
     pub fire_maps: Vec<Vec<RegId>>,
     pub stdin_events: Vec<String>,
     pub state_reg: RegId,
+    pub entered_reg: RegId,
+    pub monotonic: Option<FunctionId>,
 }
 
 impl Lowerer<'_> {
@@ -58,8 +60,18 @@ impl Lowerer<'_> {
             };
             self.current = Some(dispatch[phase]);
             self.fill_dispatch(plan.state_reg, &settle[phase]);
+            let wait = phase == fires;
             for (state, block) in settle[phase].iter().enumerate() {
-                self.fill_settle(plan, state, *block, dispatch[phase], fallback);
+                let has_timeout = plan.hir.states[state]
+                    .transitions
+                    .iter()
+                    .any(|transition| transition.timeout.is_some());
+                let timeout = has_timeout.then(|| self.new_block());
+                let after = timeout.unwrap_or(fallback);
+                self.fill_settle(plan, state, *block, dispatch[phase], after);
+                if let Some(timeout) = timeout {
+                    self.fill_timeout(plan, state, timeout, dispatch[phase], fallback, wait);
+                }
             }
         }
         for (fire, target_row) in fire_targets.iter().enumerate() {
@@ -84,29 +96,39 @@ impl Lowerer<'_> {
     }
 
     pub fn fill_dispatch(&mut self, state_reg: RegId, targets: &[BlockId]) {
-        for (index, target) in targets.iter().enumerate() {
-            if index + 1 == targets.len() {
-                self.emit_goto(*target);
-                return;
+        self.emit_dispatch_range(state_reg, targets, 0);
+    }
+
+    fn emit_dispatch_range(&mut self, state_reg: RegId, targets: &[BlockId], offset: usize) {
+        match targets {
+            [] => {}
+            [target] => self.emit_goto(*target),
+            _ => {
+                let mid = targets.len() / 2;
+                let lower = self.new_block();
+                let upper = self.new_block();
+                let pivot = offset.saturating_add(mid);
+                let value = self.emit_const(
+                    BirConst::Int(u128::try_from(pivot).unwrap_or(u128::MAX)),
+                    Ty::Int(IntKind::I64),
+                );
+                let condition = self.alloc_reg(Ty::Bool);
+                self.emit(BirInstr::Binary {
+                    dest: condition,
+                    op: BinaryOp::Less,
+                    left: state_reg,
+                    right: value,
+                });
+                self.terminate(BirTerminator::Branch {
+                    condition,
+                    then_block: lower,
+                    else_block: upper,
+                });
+                self.current = Some(lower);
+                self.emit_dispatch_range(state_reg, &targets[..mid], offset);
+                self.current = Some(upper);
+                self.emit_dispatch_range(state_reg, &targets[mid..], pivot);
             }
-            let next = self.new_block();
-            let value = self.emit_const(
-                BirConst::Int(u128::try_from(index).unwrap_or(u128::MAX)),
-                Ty::Int(IntKind::I64),
-            );
-            let condition = self.alloc_reg(Ty::Bool);
-            self.emit(BirInstr::Binary {
-                dest: condition,
-                op: BinaryOp::Equal,
-                left: state_reg,
-                right: value,
-            });
-            self.terminate(BirTerminator::Branch {
-                condition,
-                then_block: *target,
-                else_block: next,
-            });
-            self.current = Some(next);
         }
     }
 
@@ -116,7 +138,7 @@ impl Lowerer<'_> {
         state: usize,
         block: BlockId,
         continuation: BlockId,
-        fallback: BlockId,
+        timeout: BlockId,
     ) {
         self.current = Some(block);
         let state_item = &plan.hir.states[state];
@@ -125,7 +147,7 @@ impl Lowerer<'_> {
             .iter()
             .filter(|transition| transition.event == "always")
             .collect::<Vec<_>>();
-        self.emit_candidates(plan, state, &candidates, continuation, fallback);
+        self.emit_candidates(plan, state, &candidates, continuation, timeout);
     }
 
     fn fill_fire(
@@ -207,7 +229,7 @@ impl Lowerer<'_> {
         self.emit_goto(fallback);
     }
 
-    fn emit_transition_body(
+    pub(super) fn emit_transition_body(
         &mut self,
         plan: &PlanIndex<'_>,
         state: usize,
@@ -218,6 +240,9 @@ impl Lowerer<'_> {
             || target_index(transition) == Some(state);
         if self_target {
             self.run_body(plan, state, transition);
+            if plan.monotonic.is_some() {
+                self.emit_entered_now(plan);
+            }
         } else {
             self.run_blocks(plan, state, &plan.hir.states[state].exits);
             self.run_body(plan, state, transition);
@@ -226,7 +251,7 @@ impl Lowerer<'_> {
                     HirStateTarget::SelfState => state,
                     HirStateTarget::State(id) => id.index(),
                 };
-                self.emit_state_assignment(plan.state_reg, target);
+                self.emit_state_assignment(plan, target);
                 if let Some(target_state) = plan.hir.states.get(target) {
                     self.run_blocks(plan, target, &target_state.entries);
                 }
@@ -249,15 +274,16 @@ impl Lowerer<'_> {
         self.emit_blocks(blocks);
     }
 
-    fn emit_state_assignment(&mut self, state_reg: RegId, target: usize) {
+    fn emit_state_assignment(&mut self, plan: &PlanIndex<'_>, target: usize) {
         let value = self.emit_const(
             BirConst::Int(u128::try_from(target).unwrap_or(u128::MAX)),
             Ty::Int(IntKind::I64),
         );
         self.emit(BirInstr::Copy {
-            dest: state_reg,
+            dest: plan.state_reg,
             source: value,
         });
+        self.emit_entered_now(plan);
     }
 }
 
