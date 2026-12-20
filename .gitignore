@@ -1,12 +1,5 @@
-.toolchain/
 target/
-.gitlab/token
-zig-out/
-dist/
-.zig-cache/
-**/.zig-cache/
-zig-cache/
-**/zig-cache/
+benchmarks/build/
 *.exe
 *.dll
 *.lib
@@ -15,7 +8,6 @@ zig-cache/
 *.exp
 *.ilk
 *.bin
-examples/hello
 .vscode/
 .vs/
 .idea/
@@ -24,11 +16,6 @@ node_modules/
 *.swo
 Thumbs.db
 .DS_Store
-zig/prof/
 test_tmp/
 *.log
 .bpc_*
-.out.txt
-.hello.obj
-
-benchmarks/build/

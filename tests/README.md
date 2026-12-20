@@ -22,10 +22,11 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-По умолчанию раннер ищет legacy-бинарь `zig/zig-out/bin/bpc`, поэтому для
-Rust-компилятора передавайте `-Bpc`. В `cases.txt` 78 кейсов: на Windows-цели
-выполняются все 78; на Linux-цели 3 Windows-only кейса (`threads`,
-`atomics`, `thread_pool`) пропускаются, остальные 75 выполняются. Кейс `ffi_forbidden`
+По умолчанию раннер ищет `target/debug/bpc.exe` (Windows) или
+`target/debug/bpc` (Linux), поэтому `-Bpc` нужен только для нестандартного
+пути. В `cases.txt` 79 кейсов: на Windows-цели
+выполняются все 79; на Linux-цели 3 Windows-only кейса (`threads`,
+`atomics`, `thread_pool`) пропускаются, остальные 76 выполняются. Кейс `ffi_forbidden`
 (`tests/e2e/sources/ffi_forbidden.bplus`) проверяет отказ strict-проверки
 `E0450` на обоих хостах. На Windows-хосте
 Linux-образы не запускаются, а проверяются структурно (`Test-ElfImage`: ELF64,

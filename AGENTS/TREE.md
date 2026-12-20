@@ -1,8 +1,7 @@
 # Дерево репозитория B+
 
 Актуально на 2026-12-20. Корень — `C:\B-Plus` (в Git может быть другой путь).
-Текущий компилятор — Rust workspace в `crates/`; `zig/`, `releases/`,
-`benchmarks/` (кроме `.bplus`-исходников) и часть `tools/` — legacy-эпоха.
+Текущий и единственный компилятор — Rust workspace в `crates/`.
 Сгенерированные каталоги `target/`, `benchmarks/build/`, `*.exe`, `*.dll` и
 `*.log` описаны в `.gitignore` и в дерево не входят.
 
@@ -10,21 +9,16 @@
 
 ```text
 C:\B-Plus\
-├── .github/workflows/        ci.yml, mirror.yml
-├── .gitlab/                  remotes.json (старый GitLab-ремоут)
-├── .gitlab-ci.yml            legacy CI Zig-эпохи
+├── .github/workflows/        ci.yml
 ├── .gitignore
 ├── AGENTS/                   документация для агентов (см. AGENTS_TREE.md)
 ├── Cargo.toml                workspace: 16 крейтов, edition 2024, lints
 ├── Cargo.lock                только bpc-* (внешних зависимостей в workspace нет)
 ├── CODE_RULES.md             правила кода, стека, сборки и диагностики
 ├── README.md                 обзор, быстрый старт, команды (RU + EN)
-├── CHANGELOG.md              история; ранние записи — Zig-эпохи
+├── CHANGELOG.md              история изменений
 ├── LICENSE                   MIT
 ├── llms.txt                  встроенный гайд для LLM (bpc llms / bpc init)
-├── bpc.bat                   legacy-обёртка Zig-эпохи
-├── build.ps1                 legacy-сборка Zig-эпохи
-├── push.ps1                  вспомогательный скрипт владельца
 │
 ├── crates/                   Rust-компилятор (см. ниже)
 ├── docs/                     пользовательская и справочная документация
@@ -32,13 +26,10 @@ C:\B-Plus\
 ├── std/                      iter, string, vec, arena, sync, mmio, crypto, json,
 │                             http, redis, pg, auth, tls, net, raw_net, packet (.bplus)
 ├── tests/                    e2e/ и lessons/
-├── benchmarks/               исторические бенчмарки (Zig-эпоха) и .bplus-исходники
+├── benchmarks/               бенчмарки B+ против Rust/C/C++/Python и .bplus-исходники
 ├── demo/                     сценарий демо ошибок E0418–E0428 и исправленные версии
 ├── fuzz/                     отдельный fuzz-крейт (libfuzzer-sys), исключён из workspace
-├── tools/                    legacy PowerShell-скрипты Zig-эпохи
-├── bplus-vscode/             расширение VS Code: подсветка .bplus
-├── releases/                 архивы bpc 0.1.0–0.2.2 (Zig-эпоха), HISTORY.md
-└── zig/                      legacy Zig 0.14.1-реализация (src/, tests/, build.zig)
+└── bplus-vscode/             расширение VS Code: подсветка .bplus
 ```
 
 ## `crates/` — Rust workspace
@@ -179,27 +170,17 @@ demo/
 
 benchmarks/
 ├── collatz.bplus, fib.bplus, loop_sum.bplus, matmul.bplus, sieve.bplus,
-│   sort.bplus (были .b+ в Zig-эпоху)
+│   sort.bplus
 ├── field_stream.bplus (потоково-полевой: field Packet : Bytes<32>,
 │   BitPlane<256>, ~>, when); rust/field_stream.rs — эквивалент на [u8; 32]
 ├── compare.ps1 (B+ vs Rust: время и память пика, backend/LLVM probe, 2026-12-20),
 │   run.ps1 (B+ vs Rust по времени), zero_copy.ps1, RESULTS.md (текущие честные
-│   замеры 2026-12-20 через LLVM bpc-llvm + исторические заметки)
-├── c/, cpp/, python/, rust/, zig/   исходники для сравнения
-└── build/                    игнорируется Git (кэши сборки, в т.ч. Zig)
+│   замеры 2026-12-20 через LLVM bpc-llvm)
+├── c/, cpp/, python/, rust/   исходники для сравнения
+└── build/                    игнорируется Git (кэши сборки)
 ```
 
-## `tools/` (legacy)
-
-```text
-tools/
-├── bootstrap.ps1, build_runtime.ps1, clone.ps1, dump_elf.ps1,
-├── dump_exe_elf.ps1, git-setup.ps1, package.ps1, release.ps1, sync.ps1
-│                             скрипты Zig-эпохи, текущей сборке не нужны
-└── check_dependencies.ps1    вспомогательная проверка импортов PE/ELF
-```
-
-## `fuzz/`, `bplus-vscode/`, `releases/`, `zig/`
+## `fuzz/`, `bplus-vscode/`
 
 ```text
 fuzz/                         [workspace] отдельный; libfuzzer-sys = "0.4";
@@ -208,18 +189,13 @@ fuzz/                         [workspace] отдельный; libfuzzer-sys = "0
 
 bplus-vscode/                 package.json, language-configuration.json,
                               src/extension.ts, syntaxes/bplus.tmLanguage.json, tsconfig.json
-
-releases/                     README.md, HISTORY.md, 0.1.0/, 0.2.0/, 0.2.1/, 0.2.2/ (Zig)
-
-zig/                          legacy Zig 0.14.1: build.zig, src/, tests/
-                              не собирается текущим bpc, не удаляется без решения
 ```
 
 ## Правила поддержки
 
 - Новые каталоги и файлы верхнего уровня сразу отражаются здесь и в
   `AGENTS/AGENTS_TREE.md`.
-- Legacy-деревья (`zig/`, `releases/`, `tools/`, `benchmarks/`-скрипты) не
-  смешиваются с Rust-компилятором и не описываются как текущие.
+- Единственная реализация компилятора — Rust-крейты в `crates/`; удалённые
+  Zig-пути и скрипты не возвращаются в сборку, CI или документацию.
 - Игнорируемые артефакты (`target/`, `benchmarks/build/`, `*.exe`, `*.dll`,
   `*.log`) в дерево не записываются.

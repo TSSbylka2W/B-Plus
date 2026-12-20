@@ -8,10 +8,9 @@
 ## Три вещи, которые надо понять сразу
 
 1. **Текущий компилятор написан на Rust.** Workspace в `crates/` собирается
-   Cargo (`bpc 1.0.0-dev`), исходники языка — `.bplus`. Старое дерево `zig/` и
-   скрипты `build.ps1` / `bpc.bat` относятся к устаревшей Zig-реализации и
-   сохранены как история. Подробности: [ARCHITECTURE.md](ARCHITECTURE.md),
-   [DEPENDENCIES.md](DEPENDENCIES.md).
+   Cargo (`bpc 1.0.0-dev`), исходники языка — `.bplus`. Это единственная
+   реализация компилятора в репозитории. Подробности:
+   [ARCHITECTURE.md](ARCHITECTURE.md), [DEPENDENCIES.md](DEPENDENCIES.md).
 2. **Один исходник — Windows и Linux одновременно.** `.bplus` не содержит
    `#ifdef`. Нативный бэкенд сам пишет PE32+ для Windows и ELF64 для Linux.
    Подробности: [PLATFORMS.md](PLATFORMS.md).
@@ -106,8 +105,6 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 - Вызывать внешний линкер/ассемблер из нативного пути компилятора.
 - Подключать libc/CRT в генерируемые программы; Windows-образ импортирует
   только `kernel32.dll` и `ws2_32.dll`, Linux-образ статический без `PT_INTERP`.
-- Удалять `zig/`, `build.ps1`, `bpc.bat` без отдельного решения: legacy
-  сохранён намеренно.
 - Скачивать что-либо во время сборки.
 
 ### Язык и код
@@ -138,12 +135,8 @@ C:\B-Plus\
 ├── std\             модули стандартной библиотеки
 ├── tests\           E2E: cases.txt, run.ps1, expected/; lessons/
 ├── docs\            README.md (индекс), LANGUAGE.md, ROADMAP.md, language/
-├── std\             модули: iter.bplus, string.bplus, vec.bplus
-├── benchmarks\      исторические бенчмарки Zig-эпохи
+├── benchmarks\      бенчмарки B+ против Rust/C/C++/Python
 ├── fuzz\            отдельный fuzz-крейт (libfuzzer-sys), исключён из workspace
-├── tools\           legacy-скрипты Zig-эпохи
-├── zig\             устаревшая Zig-реализация (legacy)
-├── build.ps1        legacy-скрипт сборки Zig (не текущий компилятор)
 ├── Cargo.toml       workspace Rust-компилятора
 └── README.md        актуальный обзор и быстрый старт
 ```

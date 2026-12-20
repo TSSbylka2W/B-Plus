@@ -13,8 +13,7 @@
 
 В workspace нет внешних крейтов: `Cargo.lock` содержит только 16 крейтов
 `bpc-*`. Каталог `fuzz/` исключён из workspace, использует `libfuzzer-sys`
-и не нужен для обычной сборки. Старая Zig-реализация в `zig/` и скрипты
-`build.ps1`/`bpc.bat` не требуются для сборки текущего `bpc`.
+и не нужен для обычной сборки.
 
 ## Что нужно для компиляции и запуска программ B+
 
@@ -75,9 +74,3 @@ HTTP, WebSocket, контрольные суммы) и используется 
 3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 79 кейсов на
    Windows; `-Target linux` — 76 (3 Windows-only пропускаются),
    проверяя ELF-образы структурно.
-4. `tools/check_dependencies.ps1` — вспомогательный legacy-скрипт проверки
-   импортов PE/ELF; на него нельзя опираться как на часть текущего CI.
-
-Legacy-скрипты `tools/bootstrap.ps1`, `tools/build_runtime.ps1`,
-`tools/release.ps1`, `tools/sync.ps1`, `tools/clone.ps1`, `tools/git-setup.ps1`
-относятся к Zig-эпохе и текущей сборке не нужны.
