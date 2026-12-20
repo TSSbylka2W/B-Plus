@@ -1,6 +1,6 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
-use crate::x64::Reg;
+use crate::x64::{AluOp, Mem, Reg};
 use bpc_mir::MirVReg;
 
 impl Emitter<'_> {
@@ -36,17 +36,19 @@ impl Emitter<'_> {
             return Ok(());
         }
         let total = args.len().saturating_add(usize::from(sret.is_some()));
-        if total > self.abi.param_regs.len() {
-            return Err(BackendError::new(
-                "native backend supports too many call arguments",
-            ));
-        }
         let mut values: Vec<MirVReg> = args.to_vec();
         if let Some(sret) = sret {
             values.push(sret);
         }
-        let targets: Vec<Reg> = self.abi.param_regs.iter().copied().take(total).collect();
-        let sources: Vec<Option<Reg>> = values
+        let register_count = total.min(self.abi.param_regs.len());
+        let targets: Vec<Reg> = self
+            .abi
+            .param_regs
+            .iter()
+            .copied()
+            .take(register_count)
+            .collect();
+        let sources: Vec<Option<Reg>> = values[..register_count]
             .iter()
             .map(|value| self.plain_param_source(*value))
             .collect();
@@ -59,12 +61,41 @@ impl Emitter<'_> {
         if let Some(source) = callee_stage {
             self.asm.mov_reg(Reg::R10, source);
         }
-        self.emit_call_arguments(&values, &targets, &sources)?;
+        let stack_area = self.emit_stack_arguments(&values[register_count..])?;
+        self.emit_call_arguments(&values[..register_count], &targets, &sources)?;
         self.emit_call_target(callee, direct, callee_stage.is_some())?;
+        if let Some(area) = stack_area {
+            self.asm.alu_imm32(AluOp::Add, Reg::Rsp, area);
+        }
         if let Some(dest) = dest {
             self.store(dest)?;
         }
         Ok(())
+    }
+
+    fn emit_stack_arguments(&mut self, values: &[MirVReg]) -> Result<Option<i32>, BackendError> {
+        if values.is_empty() {
+            return Ok(None);
+        }
+        let slots = values
+            .len()
+            .checked_mul(8)
+            .ok_or_else(|| BackendError::new("call stack arguments are too large"))?;
+        let shadow = if self.abi.shadow { 32 } else { 0 };
+        let total = slots
+            .checked_add(shadow)
+            .ok_or_else(|| BackendError::new("call stack arguments are too large"))?;
+        let area = crate::regalloc::align_frame(total)
+            .and_then(|bytes| i32::try_from(bytes).ok())
+            .ok_or_else(|| BackendError::new("call stack arguments are too large"))?;
+        self.asm.alu_imm32(AluOp::Subtract, Reg::Rsp, area);
+        for (index, value) in values.iter().enumerate() {
+            self.load_into(*value, Reg::Rax)?;
+            let disp = i32::try_from(shadow + index * 8)
+                .map_err(|_| BackendError::new("call stack arguments are too large"))?;
+            self.asm.mov_mem_reg(Mem::new(Reg::Rsp, disp), Reg::Rax);
+        }
+        Ok(Some(area))
     }
 
     fn emit_call_target(

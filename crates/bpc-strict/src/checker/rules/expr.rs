@@ -287,7 +287,6 @@ impl Rules<'_> {
             thread_token: state.task_tokens.get(&id).copied(),
         }
     }
-
     fn cast_value(value: Value, target: &Ty) -> Value {
         let interval = value.interval.map(|interval| {
             if fits_interval(&interval, target) {

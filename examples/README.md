@@ -48,6 +48,7 @@
 | `plan/statevar.bplus` | переменные состояния между переходами |
 | `plan/stdin_events.bplus` | `fire stdin` |
 | `plan/always.bplus` | `always` после `entry` и переходов |
+| `plan_timeout.bplus` | `timeout(ms) -> State` с дедлайном `monotonic_ms` |
 | `plan/prelude.bplus` | код до объявления состояний |
 
 ## Сеть и GPU

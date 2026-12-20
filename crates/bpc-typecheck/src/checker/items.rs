@@ -6,6 +6,8 @@ use bpc_parser::ast::{
 };
 
 const PIPELINE_SYMBOLS: &[&str] = &["dispatch", "input", "transient", "output"];
+const TIMEOUT_MSG: &str = "state timeout must be an integer number of milliseconds";
+const GUARD_MSG: &str = "use a boolean expression for the guard";
 
 impl Checker<'_> {
     pub(crate) fn collect_struct_layouts(&mut self) {
@@ -228,14 +230,13 @@ impl Checker<'_> {
     }
 
     fn check_transition(&mut self, transition: &Transition) {
+        let int_ty = Ty::Int(crate::ty::IntKind::I64);
+        if let Some(timeout) = &transition.timeout {
+            self.check_expr_with(timeout, Some(&int_ty), "E0301", TIMEOUT_MSG);
+        }
         let bool_ty = Ty::Bool;
         if let Some(guard) = &transition.guard {
-            self.check_expr_with(
-                guard,
-                Some(&bool_ty),
-                "E0313",
-                "use a boolean expression for the guard",
-            );
+            self.check_expr_with(guard, Some(&bool_ty), "E0313", GUARD_MSG);
         }
         if let Some(body) = &transition.body {
             self.check_block(body);
@@ -292,8 +293,5 @@ fn pipeline_property_value(statement: &Stmt) -> Option<&Expr> {
     let ExprKind::Assign { target, op, value } = &expr.kind else {
         return None;
     };
-    if *op != AssignOp::Assign || !matches!(&target.kind, ExprKind::Identifier(_)) {
-        return None;
-    }
-    Some(value)
+    (*op == AssignOp::Assign && matches!(&target.kind, ExprKind::Identifier(_))).then_some(value)
 }

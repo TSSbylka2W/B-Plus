@@ -4,7 +4,7 @@
 для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
 в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
-В компиляторе **116** активных кодов. Полноту каталога
+В компиляторе **117** активных кодов. Полноту каталога
 проверяет unit-тест `explain_tests.rs`: `ACTIVE_CODES` должен точно
 совпадать с множеством кодов в `explain_*.rs`, которое реально выдаёт
 компилятор. Если вы
@@ -168,6 +168,7 @@
 | [E0464](#E0464) | secret-dependent branch or comparison | `strict` |
 | [E0465](#E0465) | nonce reused or not generated | `strict` |
 | [E0466](#E0466) | invalid hot-path or core-pinning attribute | `strict` |
+| [E0467](#E0467) | invalid state timeout | `strict` |
 
 ### E05xx — Понижение HIR и расширенная строгая проверка
 
@@ -2215,6 +2216,26 @@ function has an invalid `#[pin_core(...)]` or `#[hot_path]` attribute or exceeds
 
 ```bplus
 #[pin_core(64)] fn hot() -> i64 { return 1 } fn main() { print_i64(hot()) }
+```
+
+<a id="E0467"></a>
+
+### E0467 - invalid state timeout
+
+- **Stage:** `strict`
+- **Source:** `crates/bpc-strict/src/checker/rules/plan.rs`
+- **Message:**
+
+```text
+state timeout must be a constant literal between 1 and 600000 milliseconds
+```
+
+**Help:** use `timeout(N)` with a literal 1 <= N <= 600000
+
+**Example:**
+
+```bplus
+state Wait { timeout(0) -> Wait }
 ```
 
 ## E05xx — Понижение HIR и расширенная строгая проверка

@@ -1,0 +1,17 @@
+state Wait {
+    var ticks: i64 = 0
+    entry { print("wait") }
+    timeout(5) -> Ready {
+        ticks += 1
+        print_i64(ticks)
+    }
+}
+
+state Ready {
+    entry { print("ready") }
+    always -> Done
+}
+
+final state Done {
+    entry { print("done") }
+}

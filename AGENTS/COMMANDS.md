@@ -53,7 +53,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 
 `cargo test --workspace` включает unit-тесты всех крейтов и интеграционные
 тесты `tests/lessons/` (14 исходников, каждый должен быть отклонён с ожидаемым
-кодом диагностики) и `tests/tooling.rs` (`llms`/`init`/`mcp`).
+кодом диагностики), `tests/tooling.rs` (`llms`/`init`/`mcp`/`graph`) и
+`tests/differential.rs` (VM/native/LLVM).
 
 ## `bpc` — команды компилятора
 
@@ -203,7 +204,7 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 ошибка использования. `--format=human` (по умолчанию) печатает текст;
 `--format=json` и `--format=agent` дают одинаковый JSON (`bpc.explain/1`) с
 полями `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`.
-Всего 116 активных кодов. Это единственная команда с флагом `--format`.
+Всего 117 активных кодов. Это единственная команда с флагом `--format`.
 
 ### `bpc dll`
 
@@ -288,8 +289,8 @@ Windows-only кейсов `threads`, `atomics`, `thread_pool`); седьмое �
 (`freestanding_kernel`). Пустые поля сохраняют разделители, например
 `||0||llvm`.
 
-Счётчики: в `cases.txt` 76 кейсов. На Windows-цели выполняются все 76; на
-Linux-цели 3 Windows-only строки пропускаются, остальные 73 выполняются (из них
+Счётчики: в `cases.txt` 78 кейсов. На Windows-цели выполняются все 78; на
+Linux-цели 3 Windows-only строки пропускаются, остальные 75 выполняются (из них
 2 LLVM-режима и 1 freestanding). На Windows-хосте Linux-образы не исполняются: раннер вызывает
 `bpc run ... --target linux -o <tmp>` и проверяет, что команда вернула код 1 с
 сообщением `cannot run`, а файл прошёл структурную проверку `Test-ElfImage`

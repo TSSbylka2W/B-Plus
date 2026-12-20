@@ -24,3 +24,6 @@ bpc-typecheck = { path = "../bpc-typecheck" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+bpc-vm = { path = "../bpc-vm" }

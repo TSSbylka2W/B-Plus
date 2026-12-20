@@ -27,7 +27,7 @@
   secret branch/compare (`E0464`), одноразовые нонсы (`E0465`),
   `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск и контрольные суммы,
   `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
-- **Диагностика как API.** 116 стабильных кодов `E0xxx`, байтовые спаны, `help`,
+- **Диагностика как API.** 117 стабильных кодов `E0xxx`, байтовые спаны, `help`,
   машинные `fixes`, команда `bpc explain`, безопасные автоисправления `bpc fix`,
   JSONL-журнал `BPC_DIAG_LOG`.
 - **Дополнительные цели.** `bpc emit-llvm` печатает аннотированный LLVM IR;
@@ -151,9 +151,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 
 `tests/lessons/` проверяются интеграционным тестом
 `crates/bpc-cli/tests/lessons.rs` в составе `cargo test --workspace`.
-В `tests/e2e/cases.txt` 76 кейсов: на Windows-цели выполняются все 76; на
+В `tests/e2e/cases.txt` 78 кейсов: на Windows-цели выполняются все 78; на
 Linux-цели 3 Windows-only кейса (`threads`, `atomics`, `thread_pool`) пропускаются, остальные
-73 выполняются (ELF-образы на Windows-хосте
+75 выполняются (ELF-образы на Windows-хосте
 проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
 `clang`).
 
@@ -227,7 +227,7 @@ source into Windows PE (`x64`) and Linux ELF64 (`x86-64`).
   (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD pattern search and
   checksums, `monotonic_ms`, and kernel-bypass `af_xdp_*`/`rio_*` with graceful
   `-1` fallback.
-- **Diagnostics as an API.** 116 stable `E0xxx` codes, byte spans, `help`,
+- **Diagnostics as an API.** 117 stable `E0xxx` codes, byte spans, `help`,
   machine-applicable `fixes`, `bpc explain`, safe autofixes via `bpc fix` and
   the `BPC_DIAG_LOG` JSONL log.
 - **Extra targets.** `bpc emit-llvm` prints annotated LLVM IR;
@@ -288,8 +288,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 ```
 
 `tests/lessons/` is verified by `crates/bpc-cli/tests/lessons.rs` and the
-`llms`/`init`/`mcp` commands by `crates/bpc-cli/tests/tooling.rs` as part of
-`cargo test --workspace`. `tests/e2e/cases.txt` has 76 cases: Windows runs all
+`llms`/`init`/`mcp` commands by `crates/bpc-cli/tests/tooling.rs`, and
+VM/native/LLVM bit-for-bit agreement (including stack-passed ABI arguments) by
+`crates/bpc-cli/tests/differential.rs`, all as part of `cargo test --workspace`. `tests/e2e/cases.txt` has 76 cases: Windows runs all
 76; the Linux target skips 3 Windows-only cases (`threads`, `atomics`,
 `thread_pool`) and runs 73 (ELF images are validated structurally on a Windows
 host; 2 LLVM cases use `emit-llvm` markers when `clang` is absent).
