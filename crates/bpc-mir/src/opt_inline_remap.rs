@@ -108,6 +108,9 @@ fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
 }
 
 fn remap_instr_rest(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
+    if let Some(mapped) = remap_vector(instr, map) {
+        return mapped;
+    }
     match instr {
         MirInstr::Call {
             dest,
@@ -199,5 +202,48 @@ fn remap_instr_rest(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirIns
             events: events.clone(),
         },
         other => other.clone(),
+    }
+}
+
+fn remap_vector(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> Option<MirInstr> {
+    match instr {
+        MirInstr::VectorBinary {
+            dest,
+            op,
+            left,
+            right,
+            ty,
+        } => Some(MirInstr::VectorBinary {
+            dest: remap_vreg(*dest, map),
+            op: *op,
+            left: remap_vreg(*left, map),
+            right: remap_vreg(*right, map),
+            ty: ty.clone(),
+        }),
+        MirInstr::VectorUnary {
+            dest,
+            op,
+            operand,
+            ty,
+        } => Some(MirInstr::VectorUnary {
+            dest: remap_vreg(*dest, map),
+            op: *op,
+            operand: remap_vreg(*operand, map),
+            ty: ty.clone(),
+        }),
+        MirInstr::VectorCompare {
+            dest,
+            op,
+            left,
+            right,
+            ty,
+        } => Some(MirInstr::VectorCompare {
+            dest: remap_vreg(*dest, map),
+            op: *op,
+            left: remap_vreg(*left, map),
+            right: remap_vreg(*right, map),
+            ty: ty.clone(),
+        }),
+        _ => None,
     }
 }

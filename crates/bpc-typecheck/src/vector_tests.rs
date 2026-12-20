@@ -53,6 +53,9 @@ const VECTOR_PROGRAM: &str = "fn main() {\n\
 fn accepts_vector_types_and_lane_operators() {
     accepts(VECTOR_PROGRAM);
     accepts(
+        "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let inv: u8x16 = ~va let same = va == ~inv let diff = va != inv print_bool(same) print_bool(diff) }",
+    );
+    accepts(
         "struct Holder { lanes: u16x8, count: i64 } fn mix(a: i32x4, b: i32x4) -> i32x4 { return (a + b) ^ (a & b) } fn main() { let a: [4]i32 = [1, 2, 3, 4] let b: [4]i32 = [5, 6, 7, 8] let v: i32x4 = mix(a as i32x4, b as i32x4); print_i64(sizeof(v)) }",
     );
 }
@@ -65,10 +68,6 @@ fn rejects_unsupported_vector_operators() {
     );
     rejects(
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va / va print_i64(sizeof(x)) }",
-        "E0302",
-    );
-    rejects(
-        "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va == va print_bool(x) }",
         "E0302",
     );
     rejects(
@@ -85,10 +84,6 @@ fn rejects_unsupported_vector_operators() {
 fn rejects_vector_unary_and_bad_casts() {
     rejects(
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = -va print_i64(sizeof(x)) }",
-        "E0303",
-    );
-    rejects(
-        "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = ~va print_i64(sizeof(x)) }",
         "E0303",
     );
     rejects(

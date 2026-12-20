@@ -81,13 +81,13 @@ impl Checker<'_> {
             }
             UnaryOp::BitNot => {
                 let ty = self.check_expr(operand, None);
-                if !ty.is_integer() && !matches!(ty, Ty::Any) {
+                if !ty.is_integer() && !ty.is_vector() && !matches!(ty, Ty::Any) {
                     let name = self.ty_name(&ty);
                     self.error(
                         "E0303",
                         format!("cannot apply bitwise not to type `{name}`"),
                         operand.span,
-                        "bitwise not requires an integer operand",
+                        "bitwise not requires an integer or vector operand",
                     );
                     return Ty::Any;
                 }

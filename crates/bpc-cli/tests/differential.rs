@@ -203,6 +203,12 @@ fn main() {\n\
     print_i64(r[0] as i64)\n\
     print_i64(r[7] as i64)\n\
     print_i64(r[15] as i64)\n\
+    let inv: [16]u8 = (~(a as u8x16)) as [16]u8\n\
+    print_i64(inv[0] as i64)\n\
+    print_i64(inv[15] as i64)\n\
+    print_bool((a as u8x16) == (a as u8x16))\n\
+    print_bool((a as u8x16) == (b as u8x16))\n\
+    print_bool((a as u8x16) != (b as u8x16))\n\
     let c: [32]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]\n\
     let d: [32]u8 = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]\n\
     let w: [32]u8 = ((c as u8x32) + (d as u8x32) - ((c as u8x32) | (d as u8x32))) as [32]u8\n\
@@ -210,6 +216,13 @@ fn main() {\n\
     print_i64(w[15] as i64)\n\
     print_i64(w[16] as i64)\n\
     print_i64(w[31] as i64)\n\
+    let winv: [32]u8 = (~(c as u8x32)) as [32]u8\n\
+    print_i64(winv[0] as i64)\n\
+    print_i64(winv[31] as i64)\n\
+    print_bool((c as u8x32) == (c as u8x32))\n\
+    print_bool((c as u8x32) != (c as u8x32))\n\
+    print_bool((c as u8x32) == (d as u8x32))\n\
+    print_bool((c as u8x32) != (d as u8x32))\n\
     let wa: [8]u16 = [1, 2, 3, 4, 5, 6, 7, 65535]\n\
     let wb: [8]u16 = [65535, 1, 2, 3, 4, 5, 6, 7]\n\
     let wc: [8]u16 = ((wa as u16x8) + (wb as u16x8) - ((wa as u16x8) & (wb as u16x8))) as [8]u16\n\
@@ -267,6 +280,10 @@ fn vm_native_and_llvm_agree_on_vectors() {
         "xor <4 x i32>",
         "and <8 x i16>",
         "or <4 x i64>",
+        "xor <16 x i8>",
+        "icmp eq <16 x i8>",
+        "bitcast <16 x i1>",
+        "icmp eq <32 x i8>",
     ] {
         assert!(text.contains(marker), "llvm ir missing `{marker}`");
     }

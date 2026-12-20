@@ -114,7 +114,7 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
         MirInstr::Copy { source, .. } => mark_use(*source, uses, defs),
-        MirInstr::Binary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
             mark_use(*left, uses, defs);
             mark_use(*right, uses, defs);
         }
@@ -155,6 +155,10 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
             mark_use(*left, uses, defs);
             mark_use(*right, uses, defs);
         }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            mark_use(*dest, uses, defs);
+            mark_use(*operand, uses, defs);
+        }
         MirInstr::Zero { address, .. } => mark_use(*address, uses, defs),
         MirInstr::BoundsCheck { index, length } => {
             mark_use(*index, uses, defs);
@@ -181,7 +185,8 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Load { dest, .. }
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
-        | MirInstr::ReadEvent { dest, .. } => Some(*dest),
+        | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         _ => None,
     }

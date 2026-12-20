@@ -107,12 +107,17 @@ impl Verifier<'_> {
             }
             | MirInstr::VectorBinary {
                 dest, left, right, ..
+            }
+            | MirInstr::VectorCompare {
+                dest, left, right, ..
             } => {
                 self.check_vreg(function, *dest, vreg_count);
                 self.check_vreg(function, *left, vreg_count);
                 self.check_vreg(function, *right, vreg_count);
             }
-            MirInstr::Unary { dest, operand, .. } | MirInstr::Cast { dest, operand, .. } => {
+            MirInstr::VectorUnary { dest, operand, .. }
+            | MirInstr::Unary { dest, operand, .. }
+            | MirInstr::Cast { dest, operand, .. } => {
                 self.check_vreg(function, *dest, vreg_count);
                 self.check_vreg(function, *operand, vreg_count);
             }

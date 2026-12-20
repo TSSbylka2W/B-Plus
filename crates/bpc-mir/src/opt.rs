@@ -241,12 +241,14 @@ pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Load { dest, .. }
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
-        | MirInstr::ReadEvent { dest, .. } => Some(*dest),
+        | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
+        | MirInstr::VectorUnary { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }

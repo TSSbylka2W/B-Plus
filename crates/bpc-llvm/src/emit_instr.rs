@@ -63,6 +63,19 @@ impl FnEmitter<'_> {
                 right,
                 ty,
             } => self.emit_vector_binary(*dest, *op, *left, *right, ty),
+            MirInstr::VectorUnary {
+                dest,
+                op,
+                operand,
+                ty,
+            } => self.emit_vector_unary(*dest, *op, *operand, ty),
+            MirInstr::VectorCompare {
+                dest,
+                op,
+                left,
+                right,
+                ty,
+            } => self.emit_vector_compare(*dest, *op, *left, *right, ty),
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),
             MirInstr::Call {
                 dest,
