@@ -174,9 +174,9 @@ enum WriteTarget {
 
 fn write_base(instr: &MirInstr, base_defs: &HashMap<MirVReg, BaseDef>) -> Option<WriteTarget> {
     match instr {
-        MirInstr::MemCopy { dest, .. } | MirInstr::VectorBinary { dest, .. } => {
-            Some(base_target(*dest, base_defs))
-        }
+        MirInstr::MemCopy { dest, .. }
+        | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorUnary { dest, .. } => Some(base_target(*dest, base_defs)),
         MirInstr::Zero { address, .. }
         | MirInstr::Store { address, .. }
         | MirInstr::StoreBe { address, .. } => Some(base_target(*address, base_defs)),
@@ -224,9 +224,20 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
     };
     match instr {
         MirInstr::Copy { source, .. } => fix(source),
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorBinary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
             fix(left);
             fix(right);
+        }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            fix(dest);
+            fix(left);
+            fix(right);
+        }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            fix(dest);
+            fix(operand);
         }
         MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => fix(operand),
         MirInstr::Call {

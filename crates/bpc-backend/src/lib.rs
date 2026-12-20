@@ -30,6 +30,7 @@ mod emit_typed;
 mod emit_util;
 mod emit_vector;
 mod emit_vector_cache;
+mod emit_vector_compare;
 mod error;
 mod event;
 mod exports;

@@ -91,6 +91,19 @@ pub enum MirInstr {
         right: MirVReg,
         ty: Ty,
     },
+    VectorUnary {
+        dest: MirVReg,
+        op: UnaryOp,
+        operand: MirVReg,
+        ty: Ty,
+    },
+    VectorCompare {
+        dest: MirVReg,
+        op: BinaryOp,
+        left: MirVReg,
+        right: MirVReg,
+        ty: Ty,
+    },
     Unary {
         dest: MirVReg,
         op: UnaryOp,

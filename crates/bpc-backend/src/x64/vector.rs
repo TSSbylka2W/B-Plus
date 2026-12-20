@@ -1,5 +1,5 @@
 use super::asm::Assembler;
-use super::reg::Mem;
+use super::reg::{Mem, Reg};
 use super::sse::Xmm;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -87,6 +87,41 @@ impl Assembler {
         );
     }
 
+    pub fn pcmpeqb_xmm_reg(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_66_reg(0x74, dest, source);
+    }
+
+    pub fn pcmpeqd_xmm_reg(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_66_reg(0x76, dest, source);
+    }
+
+    pub fn avx_pcmpeqb_mem(&mut self, dest: Xmm, first: Xmm, mem: Mem) {
+        self.vex(mem, dest.code(), first.code(), 1, 0x74);
+    }
+
+    pub fn avx_pcmpeqd_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
+        self.vex_reg(dest, first, second, 0x76);
+    }
+
+    pub fn avx_vpmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
+        self.byte(0xC4);
+        self.byte(if dest.high() { 0xC1 } else { 0xE1 });
+        self.byte(0x7D);
+        self.byte(0xD7);
+        self.modrm(3, source.code(), dest.code());
+    }
+
+    fn sse_66_reg(&mut self, opcode: u8, dest: Xmm, source: Xmm) {
+        self.byte(0x66);
+        let rex = 0x40 | (u8::from(dest.code() >= 8) << 2) | u8::from(source.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+        self.byte(0x0F);
+        self.byte(opcode);
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn avx_vector_reg(
         &mut self,
         op: VectorOp,
@@ -95,13 +130,17 @@ impl Assembler {
         first: Xmm,
         second: Xmm,
     ) {
+        self.vex_reg(dest, first, second, op.sse_opcode(element_bytes));
+    }
+
+    fn vex_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm, opcode: u8) {
         let byte1 = 0xE1;
         let inverted = u8::try_from((!first.code()) & 0x0F).unwrap_or(0);
         let byte2 = (inverted << 3) | 0x05;
         self.byte(0xC4);
         self.byte(byte1);
         self.byte(byte2);
-        self.byte(op.sse_opcode(element_bytes));
+        self.byte(opcode);
         self.modrm(3, dest.code(), second.code());
     }
 

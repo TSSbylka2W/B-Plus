@@ -129,8 +129,9 @@ Built-in fixed-size vector types (16 or 32 bytes): `u8x16`, `i8x16`, `u16x8`,
 `i16x8`, `u32x4`, `i32x4`, `u64x2`, `i64x2`, `u8x32`, `i8x32`, `u16x16`,
 `i16x16`, `u32x8`, `i32x8`, `u64x4`, `i64x4`.
 
-- `+`, `-`, `^`, `&`, `|` are element-wise (wrapping). `~` on vectors is not
-  supported yet (`E0303`).
+- `+`, `-`, `^`, `&`, `|`, `~` are element-wise (wrapping). `==` and `!=`
+  return `bool`: true when every byte (lane) of both vectors matches (or
+  differs for `!=`).
 - Create and read vectors with same-size casts:
   `let v: u8x32 = init as u8x32`, `let out: [32]u8 = v as [32]u8`.
   Cross-size casts are `E0303`, unsupported operations are `E0302`.
@@ -139,4 +140,4 @@ Built-in fixed-size vector types (16 or 32 bytes): `u8x16`, `i8x16`, `u16x8`,
 - VM, native and LLVM backends must agree (differential test and
   `examples/vectors.bplus`).
 
-Not supported yet: vector comparisons, shifts, gather/scatter, masked loads.
+Not supported yet: ordering comparisons, shifts, gather/scatter, masked loads.

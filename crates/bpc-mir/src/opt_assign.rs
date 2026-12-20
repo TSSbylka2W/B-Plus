@@ -22,6 +22,7 @@ fn coalesce_block(types: &[Ty], defs: &[u32], uses: &[u32], block: &mut crate::i
         };
         let temp = match &block.instrs[index] {
             MirInstr::Binary { dest, .. }
+            | MirInstr::VectorCompare { dest, .. }
             | MirInstr::Unary { dest, .. }
             | MirInstr::Cast { dest, .. } => *dest,
             _ => {
@@ -57,6 +58,7 @@ fn can_coalesce(types: &[Ty], defs: &[u32], uses: &[u32], temp: MirVReg, target:
 fn replace_dest(instr: &mut MirInstr, target: MirVReg) -> bool {
     match instr {
         MirInstr::Binary { dest, .. }
+        | MirInstr::VectorCompare { dest, .. }
         | MirInstr::Unary { dest, .. }
         | MirInstr::Cast { dest, .. } => {
             *dest = target;
@@ -107,9 +109,15 @@ fn count_uses(instr: &MirInstr, uses: &mut [u32]) {
             operand: source, ..
         } => add(*source),
         MirInstr::Cast { operand, .. } => add(*operand),
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorBinary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. }
+        | MirInstr::VectorBinary { left, right, .. }
+        | MirInstr::VectorCompare { left, right, .. } => {
             add(*left);
             add(*right);
+        }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            add(*dest);
+            add(*operand);
         }
         MirInstr::Call {
             callee, args, sret, ..

@@ -80,14 +80,25 @@ impl Lowerer<'_> {
     fn lower_binary(&mut self, dest: RegId, op: BinaryOp, left: RegId, right: RegId) {
         let ty = self.reg_type(left);
         if ty.is_vector() {
-            let left = self.storage_address(self.storage(left));
-            let right = self.storage_address(self.storage(right));
+            let left_address = self.storage_address(self.storage(left));
+            let right_address = self.storage_address(self.storage(right));
+            if matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) {
+                let dest = self.reg_vreg(dest);
+                self.emit(MirInstr::VectorCompare {
+                    dest,
+                    op,
+                    left: left_address,
+                    right: right_address,
+                    ty,
+                });
+                return;
+            }
             let dest = self.storage_address(self.storage(dest));
             self.emit(MirInstr::VectorBinary {
                 dest,
                 op,
-                left,
-                right,
+                left: left_address,
+                right: right_address,
                 ty,
             });
             return;
@@ -105,6 +116,18 @@ impl Lowerer<'_> {
     }
 
     fn lower_unary(&mut self, dest: RegId, op: UnaryOp, operand: RegId) {
+        let ty = self.reg_type(operand);
+        if ty.is_vector() && op == UnaryOp::BitNot {
+            let operand = self.storage_address(self.storage(operand));
+            let dest = self.storage_address(self.storage(dest));
+            self.emit(MirInstr::VectorUnary {
+                dest,
+                op,
+                operand,
+                ty,
+            });
+            return;
+        }
         let operand = self.reg_vreg(operand);
         self.emit_into(dest, |lower, dest| {
             lower.emit(MirInstr::Unary { dest, op, operand });

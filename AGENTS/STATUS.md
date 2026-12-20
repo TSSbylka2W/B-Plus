@@ -70,8 +70,9 @@
 потоки, `extern fn`, `#[stack_limit(N)]`, `#[heap_budget(N)]`, `#[hot_path]`,
 `#[pin_core(N)]`, taint сети/секреты/нонсы (`E0460`–`E0466`), SIMD-поиск и
 контрольные суммы (`mem_find_pattern`/`mem_checksum32`, `monotonic_ms`),
-векторные типы `u8x16`/`u8x32`/`i8x32`/`u16x8`/`u32x4`/`u64x2` с `+ - ^ & |`,
-кастами того же размера и runtime AVX2/SSE2 dispatch (CPUID+XGETBV), CMOV для
+векторные типы `u8x16`/`u8x32`/`i8x32`/`u16x8`/`u32x4`/`u64x2` с
+`+ - ^ & | ~ == !=`, кастами того же размера и runtime AVX2/SSE2 dispatch
+(CPUID+XGETBV), CMOV для
 простых select, `asm!`/привилегированные интринсики x86-64, типизированный MMIO
 (`std/mmio.bplus`), freestanding-цель `x86_64-none` (`--flat`/`--base`/
 `--entry`), `view struct`/`*View`, std-модули `arena`/`sync`/`crypto`/`json`/

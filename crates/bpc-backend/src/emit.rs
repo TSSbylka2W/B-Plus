@@ -269,6 +269,8 @@ impl<'a> Emitter<'a> {
                 bytes,
             } => self.emit_mem_copy(*dest, *source, *bytes),
             MirInstr::VectorBinary { .. } => self.emit_vector_binary(instr),
+            MirInstr::VectorUnary { .. } => self.emit_vector_unary(instr),
+            MirInstr::VectorCompare { .. } => self.emit_vector_compare(instr),
             MirInstr::Zero { address, bytes } => self.emit_zero(*address, *bytes),
             MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
                 "native backend does not support opaque operation `{name}`"

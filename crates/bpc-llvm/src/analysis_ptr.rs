@@ -193,6 +193,14 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             mark(state, *left);
             mark(state, *right);
         }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            mark(state, *dest);
+            mark(state, *operand);
+        }
+        MirInstr::VectorCompare { left, right, .. } => {
+            mark(state, *left);
+            mark(state, *right);
+        }
         MirInstr::Binary { .. }
         | MirInstr::Unary { .. }
         | MirInstr::BoundsCheck { .. }
