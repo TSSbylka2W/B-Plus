@@ -1,5 +1,5 @@
 use crate::regalloc::allocate;
-use crate::x64::{Assembler, Mem, Reg, Shift};
+use crate::x64::{Assembler, Mem, Reg, Shift, VectorOp, Xmm};
 use bpc_mir::{
     MirBlock, MirBlockId, MirConst, MirFunction, MirInstr, MirTerminator, MirVReg, MirVRegInfo,
 };
@@ -27,6 +27,38 @@ fn encodes_imul_and_shift_immediates() {
         vec![
             0x48, 0x0F, 0xAF, 0xC1, 0x4D, 0x0F, 0xAF, 0xCA, 0x48, 0xC1, 0xE2, 0x03, 0x49, 0xC1,
             0xF8, 0x05
+        ]
+    );
+}
+
+#[test]
+fn encodes_avx2_vptest_and_vpshufb() {
+    let mut asm = Assembler::new();
+    asm.avx_vptest_reg(Xmm::X0, Xmm::X1);
+    asm.avx_vpshufb_reg(Xmm::X0, Xmm::X1, Xmm::X2);
+    let code = asm.finish();
+    assert_eq!(
+        code.bytes,
+        vec![0xC4, 0xE2, 0x7D, 0x17, 0xC1, 0xC4, 0xE2, 0x75, 0x00, 0xC2]
+    );
+}
+
+#[test]
+fn encodes_avx2_ymm_scan_and_checksum_ops() {
+    let mut asm = Assembler::new();
+    asm.avx_vpbroadcastb_reg(Xmm::X0, Xmm::X0);
+    asm.avx_pcmpeqb_reg(Xmm::X1, Xmm::X1, Xmm::X0);
+    asm.avx_vpsadbw_reg(Xmm::X0, Xmm::X1, Xmm::X0);
+    asm.avx_vextracti128_high(Xmm::X0, Xmm::X2);
+    asm.paddq_xmm(Xmm::X2, Xmm::X0);
+    asm.avx_vector_reg(VectorOp::Add, 8, Xmm::X2, Xmm::X2, Xmm::X0);
+    let code = asm.finish();
+    assert_eq!(
+        code.bytes,
+        vec![
+            0xC4, 0xE2, 0x7D, 0x78, 0xC0, 0xC4, 0xE1, 0x75, 0x74, 0xC8, 0xC4, 0xE1, 0x75, 0xF6,
+            0xC0, 0xC4, 0xE3, 0x7D, 0x39, 0xD0, 0x01, 0x66, 0x0F, 0xD4, 0xD0, 0xC4, 0xE1, 0x6D,
+            0xD4, 0xD0
         ]
     );
 }

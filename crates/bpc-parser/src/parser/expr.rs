@@ -75,7 +75,19 @@ impl Parser {
     fn parse_binary(&mut self, min_precedence: u8) -> ParseResult<Expr> {
         let start = self.peek().start();
         let mut left = self.parse_unary()?;
-        while let Some((op, precedence)) = binary_op(self.kind()) {
+        loop {
+            if self.at(TokenKind::TildeArrow) {
+                if min_precedence > 0 {
+                    break;
+                }
+                self.advance();
+                let right = self.parse_binary(1)?;
+                left = self.pipe_expr(left, right, start)?;
+                continue;
+            }
+            let Some((op, precedence)) = binary_op(self.kind()) else {
+                break;
+            };
             if precedence < min_precedence {
                 break;
             }

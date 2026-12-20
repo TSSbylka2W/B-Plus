@@ -83,11 +83,10 @@ impl Emitter<'_> {
             16 => self.compare_sse(cond),
             32 if self.vec_avx => {
                 self.asm.avx_movdqu_load(Xmm::X0, Mem::new(Reg::R10, 0));
+                self.asm.avx_movdqu_load(Xmm::X1, Mem::new(Reg::R11, 0));
                 self.asm
-                    .avx_pcmpeqb_mem(Xmm::X0, Xmm::X0, Mem::new(Reg::R11, 0));
-                self.asm.avx_vpmovmskb_gp(Reg::Rax, Xmm::X0);
-                self.asm.movsxd_reg(Reg::Rax, Reg::Rax);
-                self.asm.alu_imm32(AluOp::Compare, Reg::Rax, -1);
+                    .avx_vector_reg(VectorOp::Xor, 1, Xmm::X0, Xmm::X0, Xmm::X1);
+                self.asm.avx_vptest_reg(Xmm::X0, Xmm::X0);
             }
             32 => {
                 self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 0));

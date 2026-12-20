@@ -14,7 +14,7 @@ impl FnEmitter<'_> {
         if let Some(result) = self.emit_memory_instr(instr) {
             return result;
         }
-        match instr {
+        let outcome = match instr {
             MirInstr::Const { dest, value } => {
                 let value = self.const_value(*dest, value)?;
                 self.store_reg(*dest, &value);
@@ -31,19 +31,7 @@ impl FnEmitter<'_> {
                 op,
                 left,
                 right,
-            } => {
-                let facts = self
-                    .facts
-                    .get(block)
-                    .and_then(|row| row.get(position))
-                    .copied()
-                    .unwrap_or(bpc_mir::InstrFacts {
-                        nsw: false,
-                        nuw: false,
-                        range: None,
-                    });
-                self.emit_binary(*dest, *op, *left, *right, facts)
-            }
+            } => self.emit_binary(block, position, *dest, *op, *left, *right),
             MirInstr::Unary { dest, op, operand } => {
                 self.emit_unary(*dest, *op, *operand);
                 Ok(())
@@ -76,6 +64,15 @@ impl FnEmitter<'_> {
                 right,
                 ty,
             } => self.emit_vector_compare(*dest, *op, *left, *right, ty),
+            MirInstr::Select {
+                dest,
+                condition,
+                then_value,
+                else_value,
+            } => {
+                self.emit_select(*dest, *condition, *then_value, *else_value);
+                Ok(())
+            }
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),
             MirInstr::Call {
                 dest,
@@ -90,7 +87,24 @@ impl FnEmitter<'_> {
                 "LLVM backend does not support event reading",
             )),
             _ => Ok(()),
+        };
+        outcome?;
+        if let Some(dest) = crate::analysis::dest_of(instr) {
+            self.assume_node_range(dest, block, position);
         }
+        Ok(())
+    }
+
+    pub fn instr_facts(&self, block: usize, position: usize) -> bpc_mir::InstrFacts {
+        self.facts
+            .get(block)
+            .and_then(|row| row.get(position))
+            .copied()
+            .unwrap_or(bpc_mir::InstrFacts {
+                nsw: false,
+                nuw: false,
+                range: None,
+            })
     }
 
     fn emit_memory_instr(&mut self, instr: &MirInstr) -> Option<Result<(), LlvmError>> {
@@ -241,5 +255,32 @@ impl FnEmitter<'_> {
         }
         self.store_reg(dest, &pointer);
         Ok(())
+    }
+
+    fn emit_select(
+        &mut self,
+        dest: bpc_mir::MirVReg,
+        condition: bpc_mir::MirVReg,
+        then_value: bpc_mir::MirVReg,
+        else_value: bpc_mir::MirVReg,
+    ) {
+        if self.vtype(dest) == VOID {
+            return;
+        }
+        let condition_value = self.load_i64(condition);
+        let flag = self.fresh();
+        self.push(format!("  {flag} = icmp ne i64 {condition_value}, 0"));
+        let dest_ty = self.vtype(dest);
+        let then_raw = self.load_reg(then_value);
+        let then_from = self.vtype(then_value);
+        let then_converted = self.coerce(then_raw, then_from, dest_ty);
+        let else_raw = self.load_reg(else_value);
+        let else_from = self.vtype(else_value);
+        let else_converted = self.coerce(else_raw, else_from, dest_ty);
+        let result = self.fresh();
+        self.push(format!(
+            "  {result} = select i1 {flag}, {dest_ty} {then_converted}, {dest_ty} {else_converted}"
+        ));
+        self.store_reg(dest, &result);
     }
 }

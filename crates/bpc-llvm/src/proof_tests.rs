@@ -1,0 +1,87 @@
+use crate::emit_with_triple;
+use crate::emitter_tests::{ir, lower};
+
+#[test]
+fn marks_internal_functions_and_calls_fastcc() {
+    let text = ir("#[secret]\n\
+         fn helper(x: i64) -> i64 { return x * 3 + 1 }\n\
+         fn main() { print_i64(helper(5)) }\n");
+    assert!(text.contains("define fastcc i64 @fn_"), "{text}");
+    assert!(text.contains("call fastcc i64 @fn_"), "{text}");
+}
+
+#[test]
+fn leaves_address_taken_functions_on_default_cc() {
+    let text = ir("fn inc(x: i64) -> i64 { return x + 1 }\n\
+         #[secret]\n\
+         fn apply(f: fn(i64) -> i64, x: i64) -> i64 { return f(x) }\n\
+         fn main() { print_i64(apply(inc, 4)) }\n");
+    assert!(text.contains("call fastcc i64 @fn_"), "{text}");
+    let default_user = text.lines().any(|line| {
+        line.starts_with("define ") && line.contains("@fn_") && !line.contains("fastcc")
+    });
+    assert!(default_user, "{text}");
+}
+
+#[test]
+fn assumes_param_and_call_return_ranges() {
+    let text = ir("#[secret]\n\
+         #[total]\n\
+         fn bounded(x: i64[0..32]) -> i64[1..33] { return x + 1 }\n\
+         fn main() { print_i64(bounded(3)) }\n");
+    assert!(text.contains("declare void @llvm.assume(i1)"), "{text}");
+    assert!(
+        text.matches("call void @llvm.assume(i1").count() >= 2,
+        "{text}"
+    );
+    assert!(text.contains("icmp sge i64"), "{text}");
+    assert!(text.contains("icmp sle i64"), "{text}");
+}
+
+#[test]
+fn emits_aligned_heap_allocations_for_host_target() {
+    let text = ir("fn main() {\n\
+         let p: i64 = mem_alloc(16)\n\
+         if p != 0 { mem_free(p) }\n\
+         }\n");
+    assert!(
+        text.contains("define fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
+        "{text}"
+    );
+    assert!(
+        text.contains("call fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
+        "{text}"
+    );
+    assert!(text.contains("call void @llvm.assume(i1"), "{text}");
+    assert!(
+        text.contains("_aligned_malloc") || text.contains("aligned_alloc"),
+        "{text}"
+    );
+}
+
+#[test]
+fn aligned_allocator_matches_target_triple() {
+    let program = lower(
+        "fn main() {\n\
+         let p: i64 = mem_alloc(16)\n\
+         if p != 0 { mem_free(p) }\n\
+         }\n",
+    );
+    let linux = match emit_with_triple(&program, "x86_64-unknown-linux-gnu") {
+        Ok(text) => text,
+        Err(error) => panic!("emit failed: {error}"),
+    };
+    assert!(linux.contains("@aligned_alloc(i64, i64)"), "{linux}");
+    assert!(linux.contains("declare void @free(ptr)"), "{linux}");
+    assert!(!linux.contains("_aligned_malloc"), "{linux}");
+    let windows = match emit_with_triple(&program, "x86_64-pc-windows-gnu") {
+        Ok(text) => text,
+        Err(error) => panic!("emit failed: {error}"),
+    };
+    assert!(windows.contains("@_aligned_malloc(i64, i64)"), "{windows}");
+    assert!(
+        windows.contains("declare void @_aligned_free(ptr)"),
+        "{windows}"
+    );
+    assert!(!windows.contains("@aligned_alloc"), "{windows}");
+}

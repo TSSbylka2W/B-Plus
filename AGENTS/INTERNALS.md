@@ -75,10 +75,11 @@ bpc-sys, bpc-proto, bpc-vm — отдельные библиотеки/утил�
    корректность IR (вызывается тестами; CLI-конвейер его не запускает).
 3. **MIR** (`bpc-mir`): `lower_program(&hir, &bir, file)` — MIR-функции,
    виртуальные регистры, слоты, глобалы, терминаторы. Затем
-   `optimize_program(&mut mir)` (свёртка констант, алгебраические упрощения,
-   удаление мёртвого кода, inline не-захватывающих замыканий, LICM, BCE по
-   доказанным индексам/диапазонам, strength reduction, copy/range-анализ и
-   др.) и `verify_program(&mir, file)`.
+   `optimize_program(&mut mir)` (inline, свёртка констант, алгебраические
+   упрощения, DCE, Select/CMOV, Loop/Stream Fusion, LICM, BCE по доказанным
+   индексам/диапазонам, strength reduction степеней двойки, copy/range-анализ и
+   др.) и `verify_program(&mir, file)`. Не-степенные делители на LLVM-пути
+   оптимизирует `clang -O3`, на нативном — `magic.rs`.
 
 `bpc ir` печатает MIR, `bpc hir` — HIR, `bpc bir`/`bpc bpl` — BIR; `bpc cfg`,
 `dom`, `loops` строят графы по MIR (`bpc-cli/src/graph.rs`).
@@ -138,23 +139,37 @@ bpc-sys, bpc-proto, bpc-vm — отдельные библиотеки/утил�
 `bpc_llvm::emit(&mir)` генерирует аннотированный LLVM IR для host-триплета
 (`x86_64-pc-windows-gnu` или `x86_64-unknown-linux-gnu`): `noalias`/alias
 scopes для памяти, `!range`/`nsw`/`nuw`/`willreturn`/`nounwind`, runtime
-`@bpc_rt_*`, проверки границ (кроме доказанных). `emit_with_triple` позволяет
-задать триплет явно.
+`@bpc_rt_*`, проверки границ (кроме доказанных). `signatures.rs` содержит
+сигнатуры, атрибуты параметров/возврата/функций и анализ address-taken
+builtin'ов; `fast_functions.rs` помечает внутренние функции `fastcc` (кроме
+реально взятых как значение); `emit_proof.rs` добавляет `@llvm.assume` для
+доказанных интервалов и `align 64` для слотов/буферов ≥ 32 байт и
+аллокаций; `emit_division.rs` генерирует деление с проверками переполнения и
+нуля; `runtime.rs`/`runtime_alloc.rs` дают `fastcc`-обёрткам `@bpc_rt_*`
+`nounwind willreturn` и `"target-features"="+avx2,+bmi2,+popcnt,+aes"` (для
+address-taken builtin'ов соглашение вызовов остаётся default). `emit_with_triple`
+позволяет задать триплет явно.
 
-`driver::compile_ir` проверяет наличие `clang` в `PATH`, пишет временный `.ll`
-и вызывает `clang -O3 -march=native -x ir ... -o <output>`. Если `clang` нет,
-возвращается ошибка `LLVM backend requires \`clang\`, but it was not found on
-PATH`. `bpc-cli/src/hybrid.rs` отвечает за `emit-llvm` и `run --backend llvm`;
-не-host `--target` с LLVM отклоняется ошибкой
-`LLVM backend supports only the host target, not <Target>`. `bpc run --release`
-выбирает LLVM только при явном отсутствии `--backend` и наличии `clang`.
+`driver::clang_program` ищет `clang` в `BPC_CLANG`, затем в `PATH`, затем в
+стандартных каталогах (`C:\tools\llvm-mingw\bin\clang.exe`,
+`C:\Program Files\LLVM\bin\clang.exe`, `/usr/bin/clang` и др.) и проверяет
+`clang --version`. `driver::compile_ir` пишет временный `.ll` и вызывает
+`clang -O3 -march=native -x ir ... -o <output>`. Если `clang` нет, возвращается
+ошибка `LLVM backend requires \`clang\`, but it was not found on PATH or in
+standard locations; set BPC_CLANG`. `bpc-cli/src/compile.rs` (через
+`args_compile.rs`) обслуживает `run` и `build`: debug всегда native;
+`--release` без `--backend` выбирает `bpc-llvm` для host-цели, если `clang`
+доступен, иначе автофолбэк на native; `--backend native` — ручной выбор;
+`--backend llvm` для не-host цели или freestanding отклоняется.
+`bpc-cli/src/hybrid.rs` отвечает за `emit-llvm`, `run_llvm` и `build_llvm`
+(`bpc build --release` пишет прямо в выходной файл).
 
 ## 6. Сервисные модули CLI
 
 | Файл | Задача |
 |------|--------|
-| `args.rs`, `args_extra.rs` | разбор команд и флагов |
-| `commands.rs` | диспетчер команд `bpc` |
+| `args.rs`, `args_compile.rs`, `args_extra.rs` | разбор команд и флагов (`run`/`build` — `args_compile.rs`) |
+| `commands.rs`, `compile.rs` | диспетчер команд `bpc`; выбор бэкенда, LLVM-фолбэк, запись/запуск |
 | `pipeline.rs` | проверенный конвейер до MIR |
 | `render.rs`, `diag_log.rs` | вывод диагностик и `BPC_DIAG_LOG` |
 | `fixer.rs` | безопасные правки frontend-диагностик, до 8 раундов |
@@ -162,7 +177,8 @@ PATH`. `bpc-cli/src/hybrid.rs` отвечает за `emit-llvm` и `run --backe
 | `tester.rs` | синтетический `main` для `test`-блоков, запуск на host |
 | `hlsl.rs`, `hlsl_gpu.rs` | генерация HLSL из `HirPipeline` |
 | `explain*.rs` | каталог кодов и тексты `bpc explain` |
-| `doctor.rs` | самопроверка: сборка PE и ELF из встроенного примера |
+| `hybrid.rs` | `emit-llvm`, `run_llvm`, `build_llvm` через `clang -O3 -march=native` |
+| `doctor.rs` | самопроверка: сборка PE и ELF из встроенного примера, строка `llvm:` |
 
 ## 7. Инварианты
 
@@ -171,6 +187,6 @@ PATH`. `bpc-cli/src/hybrid.rs` отвечает за `emit-llvm` и `run --backe
    `trace_id` без `fixes` у `internal`.
 3. MIR проходит верификацию до native/LLVM кодогенерации.
 4. Каталог `bpc explain` и `ACTIVE_CODES` в `explain_tests.rs` совпадают
-   (117 кодов); `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
+   (119 кодов); `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
 5. Нативный путь не вызывает внешних инструментов; исключение — явный
    LLVM-режим с `clang`.

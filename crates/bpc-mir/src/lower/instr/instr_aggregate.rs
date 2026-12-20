@@ -1,10 +1,58 @@
 use super::super::{Lowerer, Storage};
-use crate::ir::MirInstr;
+use crate::ir::{MirConst, MirInstr};
 use bpc_bir::RegId;
 use bpc_parser::ast::{AssignOp, BinaryOp};
 use bpc_typecheck::Ty;
 
 impl Lowerer<'_> {
+    pub(super) fn lower_enum_variant(
+        &mut self,
+        dest: RegId,
+        enum_id: bpc_hir::EnumId,
+        variant: u32,
+        fields: &[RegId],
+    ) {
+        let Some(def) = self.hir.enum_item(enum_id).map(|item| item.def) else {
+            return;
+        };
+        let Some(layout) = self.layouts.enum_layout(def).cloned() else {
+            return;
+        };
+        if !layout.has_payload {
+            self.emit_into(dest, |lower, dest| {
+                lower.emit(MirInstr::Const {
+                    dest,
+                    value: MirConst::Int(u64::from(variant)),
+                });
+            });
+            return;
+        }
+        let Storage::Slot(slot) = self.storage(dest) else {
+            return;
+        };
+        let base = self.slot_address(slot);
+        self.zero_at(base, layout.size);
+        let tag = self.alloc_vreg(Ty::Int(bpc_typecheck::IntKind::U64));
+        self.emit(MirInstr::Const {
+            dest: tag,
+            value: MirConst::Int(u64::from(variant)),
+        });
+        self.store_word(base, tag);
+        for (index, field) in fields.iter().enumerate() {
+            let Ok(field_index) = u32::try_from(index) else {
+                continue;
+            };
+            let Some(field_layout) = self.layouts.enum_field(def, variant, field_index).cloned()
+            else {
+                continue;
+            };
+            let offset = i64::try_from(field_layout.offset).unwrap_or(i64::MAX);
+            let address = self.offset_address(base, offset);
+            let storage = self.storage(*field);
+            self.store_value_at(address, storage, &field_layout.ty);
+        }
+    }
+
     pub(super) fn lower_assign_op(&mut self, dest: RegId, op: AssignOp, left: RegId, right: RegId) {
         if op == AssignOp::Assign {
             let dest_storage = self.storage(dest);

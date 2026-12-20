@@ -125,6 +125,7 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::GlobalAddr { dest, .. }
         | MirInstr::Offset { dest, .. }
         | MirInstr::Index { dest, .. }
+        | MirInstr::Select { dest, .. }
         | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         MirInstr::Opaque { .. }
         | MirInstr::Store { .. }
@@ -216,6 +217,16 @@ fn mark_uses(instr: &MirInstr, used: &mut [bool]) {
         MirInstr::BoundsCheck { index, length } => {
             mark_use(*index, used);
             mark_use(*length, used);
+        }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            mark_use(*condition, used);
+            mark_use(*then_value, used);
+            mark_use(*else_value, used);
         }
     }
 }

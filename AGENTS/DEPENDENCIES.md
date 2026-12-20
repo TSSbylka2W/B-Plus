@@ -5,7 +5,7 @@
 | Инструмент | Зачем | Обязателен |
 |------------|-------|------------|
 | Rust stable (edition 2024) + Cargo | сборка workspace `crates/` | да |
-| `clang` в `PATH` | `bpc run --backend llvm`, `bpc run --release` (LLVM-ветка), компиляция `.ll` | нет |
+| `clang` (`BPC_CLANG`, `PATH` или стандартные каталоги) | `bpc run/build --release` (LLVM-ветка по умолчанию), `--backend llvm`, компиляция `.ll` | нет |
 
 На Windows в этой среде используется тулчейн
 `stable-x86_64-pc-windows-gnu`; отдельных `rust-toolchain.toml` и внешних
@@ -28,9 +28,14 @@
   встроен в генерируемый образ.
 
 Исключение — опциональный LLVM-путь: `bpc emit-llvm` генерирует IR без
-`clang`, а `bpc run --backend llvm` вызывает `clang -O3 -march=native` и без
-него завершается ошибкой. `bpc run --release` выбирает LLVM только если
-`clang` найден в `PATH` и бэкенд не указан явно; иначе используется native.
+`clang`, а `bpc run/build --release` и явный `--backend llvm` вызывают
+`clang -O3 -march=native`. `clang` ищется в `BPC_CLANG`, затем в `PATH`, затем
+в стандартных местах (`C:\tools\llvm-mingw\bin\clang.exe`,
+`C:\Program Files\LLVM\bin\clang.exe`, `/usr/bin/clang` и др.). Если `clang`
+не найден, `--release` автоматически откатывается на нативный `bpc-backend`;
+явный `--backend llvm` без `clang` завершается ошибкой. Debug-режим всегда
+нативный. `bpc doctor` печатает строку `llvm: available (<path>)` или
+`llvm: unavailable (release falls back to native)`.
 
 ## Зависимости сгенерированных образов
 
@@ -65,7 +70,8 @@ HTTP, WebSocket, контрольные суммы) и используется 
 
 1. `cargo tree --workspace --edges normal` должен показывать только `bpc-*`.
 2. `bpc doctor` собирает самопроверочную программу в PE и ELF без внешних
-   инструментов и проверяет непустые образы.
+   инструментов, проверяет непустые образы и печатает доступность `clang`
+   строкой `llvm:`.
 3. `tests/e2e/run.ps1 -Bpc .\target\debug\bpc.exe` прогоняет 79 кейсов на
    Windows; `-Target linux` — 76 (3 Windows-only пропускаются),
    проверяя ELF-образы структурно.

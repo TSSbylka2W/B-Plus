@@ -111,6 +111,44 @@ impl Assembler {
         self.modrm(3, source.code(), dest.code());
     }
 
+    pub fn avx_vptest_reg(&mut self, first: Xmm, second: Xmm) {
+        self.vex_38_reg(first, Xmm::X0, second, 0x17);
+    }
+
+    pub fn avx_vpshufb_reg(&mut self, dest: Xmm, table: Xmm, indices: Xmm) {
+        self.vex_38_reg(dest, table, indices, 0x00);
+    }
+
+    pub fn avx_pcmpeqb_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
+        self.vex_reg(dest, first, second, 0x74);
+    }
+
+    pub fn avx_vpsadbw_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
+        self.vex_reg(dest, first, second, 0xF6);
+    }
+
+    pub fn avx_vpbroadcastb_reg(&mut self, dest: Xmm, source: Xmm) {
+        self.vex_38_reg(dest, Xmm::X0, source, 0x78);
+    }
+
+    pub fn avx_vextracti128_high(&mut self, dest: Xmm, source: Xmm) {
+        self.byte(0xC4);
+        self.byte(0xE3);
+        self.byte(0x7D);
+        self.byte(0x39);
+        self.modrm(3, source.code(), dest.code());
+        self.byte(1);
+    }
+
+    fn vex_38_reg(&mut self, dest: Xmm, vvvv: Xmm, second: Xmm, opcode: u8) {
+        let inverted = u8::try_from((!vvvv.code()) & 0x0F).unwrap_or(0);
+        self.byte(0xC4);
+        self.byte(0xE2);
+        self.byte((inverted << 3) | 0x05);
+        self.byte(opcode);
+        self.modrm(3, dest.code(), second.code());
+    }
+
     fn sse_66_reg(&mut self, opcode: u8, dest: Xmm, source: Xmm) {
         self.byte(0x66);
         let rex = 0x40 | (u8::from(dest.code() >= 8) << 2) | u8::from(source.code() >= 8);

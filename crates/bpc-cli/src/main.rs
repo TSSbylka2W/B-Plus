@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod args_compile;
 mod args_extra;
 mod args_free;
 mod commands;
+mod compile;
 mod diag_log;
 mod doctor;
 mod dump;

@@ -217,6 +217,16 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *index);
             bump(uses, *length);
         }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            bump(uses, *condition);
+            bump(uses, *then_value);
+            bump(uses, *else_value);
+        }
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
         | MirInstr::SlotAddr { .. }

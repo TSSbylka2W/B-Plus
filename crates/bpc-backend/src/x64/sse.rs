@@ -142,6 +142,10 @@ impl Assembler {
         self.sse_both(0x6C, dest, source);
     }
 
+    pub fn paddq_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0xD4, dest, source);
+    }
+
     pub fn pmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
         self.byte(0x66);
         if dest.high() {

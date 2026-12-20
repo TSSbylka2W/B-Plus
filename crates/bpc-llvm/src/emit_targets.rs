@@ -18,6 +18,11 @@ impl FnEmitter<'_> {
             .signature(target)
             .cloned()
             .ok_or_else(|| LlvmError::new("unknown function reference"))?;
+        let cc = if self.module.is_fast(target) {
+            "fastcc "
+        } else {
+            ""
+        };
         let expected = args.len() + usize::from(signature.sret);
         if expected != signature.params.len() {
             return Err(LlvmError::new(format!(
@@ -55,7 +60,7 @@ impl FnEmitter<'_> {
             String::new()
         };
         if signature.ret == VOID {
-            self.push(format!("  call void {}({arguments})", signature.name));
+            self.push(format!("  call {cc}void {}({arguments})", signature.name));
             if let Some(dest) = dest {
                 self.store_reg_typed(dest, "0".to_owned(), I64);
             }
@@ -68,9 +73,10 @@ impl FnEmitter<'_> {
             ""
         };
         self.push(format!(
-            "  {result} = call {noalias}{} {}({arguments}){range_meta}",
+            "  {result} = call {cc}{noalias}{} {}({arguments}){range_meta}",
             signature.ret, signature.name
         ));
+        self.assume_return_range(&result, signature.ret, signature.return_range);
         if let Some(dest) = dest {
             self.store_reg_typed(dest, result, signature.ret);
         }
@@ -111,20 +117,35 @@ impl FnEmitter<'_> {
         let arguments = values.join(", ");
         let return_type = runtime_return_type(kind);
         let name = runtime_name(kind);
+        let cc = if self.module.runtime_is_fast(kind) {
+            "fastcc "
+        } else {
+            ""
+        };
         let noalias = if return_type == PTR { "noalias " } else { "" };
+        let aligned = if crate::runtime::builtin_returns_ptr(kind) {
+            "align 64 "
+        } else {
+            ""
+        };
         if let Some(dest) = dest {
             if return_type == VOID {
-                self.push(format!("  call void {name}({arguments})"));
+                self.push(format!("  call {cc}void {name}({arguments})"));
                 self.store_reg_typed(dest, "0".to_owned(), I64);
             } else {
                 let result = self.fresh();
                 self.push(format!(
-                    "  {result} = call {noalias}{return_type} {name}({arguments})"
+                    "  {result} = call {cc}{aligned}{noalias}{return_type} {name}({arguments})"
                 ));
+                if crate::runtime::builtin_returns_ptr(kind) {
+                    self.assume_aligned(&result, 64);
+                }
                 self.store_reg_typed(dest, result, return_type);
             }
         } else {
-            self.push(format!("  call {noalias}{return_type} {name}({arguments})"));
+            self.push(format!(
+                "  call {cc}{aligned}{noalias}{return_type} {name}({arguments})"
+            ));
         }
         Ok(())
     }

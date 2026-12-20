@@ -9,6 +9,10 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     if emit_net_or_file(asm, kind, layout) {
         return;
     }
+    if unsupported_kind(kind) {
+        unsupported(asm);
+        return;
+    }
     match kind {
         BuiltinFunction::Print => crate::print_runtime::print(asm, layout),
         BuiltinFunction::PrintI64 => crate::print_runtime::print_i64(asm, layout),
@@ -43,10 +47,17 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
             crate::perf_runtime::taint_slice_checked(asm, Reg::Rsi, Reg::Rdx, Reg::Rcx);
         }
         BuiltinFunction::MemFindPattern => {
-            crate::perf_runtime::find_pattern(asm, Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx);
+            crate::perf_find::find_pattern(
+                asm,
+                Reg::Rdi,
+                Reg::Rsi,
+                Reg::Rdx,
+                Reg::Rcx,
+                layout.cpu_features(),
+            );
         }
         BuiltinFunction::MemChecksum32 => {
-            crate::perf_runtime::checksum32(asm, Reg::Rdi, Reg::Rsi);
+            crate::perf_checksum::checksum32(asm, Reg::Rdi, Reg::Rsi, layout.cpu_features());
         }
         BuiltinFunction::PinCurrentThread => {
             crate::perf_runtime::pin_current_thread(asm, Reg::Rdi);
@@ -61,23 +72,6 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::IoUringSend => crate::uring_io::send(asm),
         BuiltinFunction::IoUringWait => crate::uring_io::wait(asm),
         BuiltinFunction::IoUringClose => crate::uring_runtime::close(asm),
-        BuiltinFunction::DllOpen
-        | BuiltinFunction::DllSym
-        | BuiltinFunction::CCall
-        | BuiltinFunction::NetIocpCreate
-        | BuiltinFunction::NetIocpAssociate
-        | BuiltinFunction::NetIocpRecv
-        | BuiltinFunction::NetIocpSend
-        | BuiltinFunction::NetIocpWait
-        | BuiltinFunction::AfXdpOpen
-        | BuiltinFunction::AfXdpRecv
-        | BuiltinFunction::AfXdpSend
-        | BuiltinFunction::AfXdpClose
-        | BuiltinFunction::RioOpen
-        | BuiltinFunction::RioRecv
-        | BuiltinFunction::RioSend
-        | BuiltinFunction::RioWait
-        | BuiltinFunction::RioClose => unsupported(asm),
         BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
         BuiltinFunction::AtomicStore => crate::atomic_runtime::atomic_store(asm),
@@ -142,6 +136,29 @@ fn sanitize(asm: &mut Assembler) {
     asm.ret();
 }
 
+fn unsupported_kind(kind: BuiltinFunction) -> bool {
+    matches!(
+        kind,
+        BuiltinFunction::DllOpen
+            | BuiltinFunction::DllSym
+            | BuiltinFunction::CCall
+            | BuiltinFunction::NetIocpCreate
+            | BuiltinFunction::NetIocpAssociate
+            | BuiltinFunction::NetIocpRecv
+            | BuiltinFunction::NetIocpSend
+            | BuiltinFunction::NetIocpWait
+            | BuiltinFunction::AfXdpOpen
+            | BuiltinFunction::AfXdpRecv
+            | BuiltinFunction::AfXdpSend
+            | BuiltinFunction::AfXdpClose
+            | BuiltinFunction::RioOpen
+            | BuiltinFunction::RioRecv
+            | BuiltinFunction::RioSend
+            | BuiltinFunction::RioWait
+            | BuiltinFunction::RioClose
+    )
+}
+
 fn unsupported(asm: &mut Assembler) {
     asm.mov_imm64(Reg::Rax, u64::MAX);
     asm.ret();
@@ -181,8 +198,8 @@ pub fn emit_alloc(asm: &mut Assembler, label: usize, state: usize) {
     asm.mov_reg(Reg::Rbp, Reg::Rsp);
     asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
     asm.mov_reg(Reg::Rax, Reg::Rdi);
-    asm.alu_imm32(AluOp::Add, Reg::Rax, 15);
-    asm.alu_imm32(AluOp::And, Reg::Rax, -16);
+    asm.alu_imm32(AluOp::Add, Reg::Rax, 63);
+    asm.alu_imm32(AluOp::And, Reg::Rax, -64);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rax);
     asm.mov_imm_label(Reg::R11, state);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::R11);

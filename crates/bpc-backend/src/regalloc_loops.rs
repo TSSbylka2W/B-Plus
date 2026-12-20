@@ -164,6 +164,16 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
             mark_use(*index, uses, defs);
             mark_use(*length, uses, defs);
         }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            mark_use(*condition, uses, defs);
+            mark_use(*then_value, uses, defs);
+            mark_use(*else_value, uses, defs);
+        }
     }
     if let Some(dest) = destination(instr) {
         mark_def(dest, defs);
@@ -186,7 +196,8 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         _ => None,
     }

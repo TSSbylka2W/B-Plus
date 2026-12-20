@@ -1,7 +1,7 @@
 use crate::emit_fn::FnEmitter;
 use crate::error::LlvmError;
 use crate::support::{DOUBLE, I64};
-use bpc_mir::{InstrFacts, MirVReg};
+use bpc_mir::MirVReg;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 
 fn flags(nuw: bool, nsw: bool) -> String {
@@ -24,12 +24,14 @@ fn zero_extend_i1(emitter: &mut FnEmitter<'_>, condition: &str) -> String {
 impl FnEmitter<'_> {
     pub fn emit_binary(
         &mut self,
+        block: usize,
+        position: usize,
         dest: MirVReg,
         op: BinaryOp,
         left: MirVReg,
         right: MirVReg,
-        facts: InstrFacts,
     ) -> Result<(), LlvmError> {
+        let facts = self.instr_facts(block, position);
         let left_type = self.vtype(left);
         let right_type = self.vtype(right);
         if (left_type == DOUBLE || right_type == DOUBLE)
@@ -56,7 +58,10 @@ impl FnEmitter<'_> {
                 self.push(format!("  {value} = {opcode}{text} i64 {lhs}, {rhs}"));
                 value
             }
-            BinaryOp::Divide | BinaryOp::Remainder => self.emit_integer_division(op, &lhs, &rhs),
+            BinaryOp::Divide | BinaryOp::Remainder => {
+                let operands = (lhs.as_str(), rhs.as_str());
+                self.emit_integer_division(block, position, op, left, right, operands)
+            }
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
                 let opcode = match op {
                     BinaryOp::BitAnd => "and",
@@ -89,87 +94,42 @@ impl FnEmitter<'_> {
             | BinaryOp::Less
             | BinaryOp::LessEqual
             | BinaryOp::Greater
-            | BinaryOp::GreaterEqual => {
-                let predicate = match op {
-                    BinaryOp::Equal => "eq",
-                    BinaryOp::NotEqual => "ne",
-                    BinaryOp::Less => "slt",
-                    BinaryOp::LessEqual => "sle",
-                    BinaryOp::Greater => "sgt",
-                    _ => "sge",
-                };
-                let compare = self.fresh();
-                self.push(format!("  {compare} = icmp {predicate} i64 {lhs}, {rhs}"));
-                zero_extend_i1(self, &compare)
-            }
-            BinaryOp::LogicalAnd | BinaryOp::LogicalOr => {
-                let left_flag = self.fresh();
-                let right_flag = self.fresh();
-                self.push(format!("  {left_flag} = icmp ne i64 {lhs}, 0"));
-                self.push(format!("  {right_flag} = icmp ne i64 {rhs}, 0"));
-                let combined = self.fresh();
-                let opcode = if op == BinaryOp::LogicalAnd {
-                    "and"
-                } else {
-                    "or"
-                };
-                self.push(format!(
-                    "  {combined} = {opcode} i1 {left_flag}, {right_flag}"
-                ));
-                zero_extend_i1(self, &combined)
-            }
+            | BinaryOp::GreaterEqual => self.emit_compare(op, &lhs, &rhs),
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr => self.emit_logical(op, &lhs, &rhs),
         };
         self.store_reg_typed(dest, result, I64);
         Ok(())
     }
 
-    fn emit_integer_division(&mut self, op: BinaryOp, lhs: &str, rhs: &str) -> String {
-        self.module.require_extern("abort", "declare void @abort()");
-        let is_zero = self.fresh();
-        let check = self.fresh_label("div_check");
-        let zero = self.fresh_label("div_zero");
-        let overflow = self.fresh_label("div_overflow");
-        let regular = self.fresh_label("div_regular");
-        let merge = self.fresh_label("div_merge");
-        self.push(format!("  {is_zero} = icmp eq i64 {rhs}, 0"));
-        self.push(format!("  br i1 {is_zero}, label %{zero}, label %{check}"));
-        self.push(format!("{zero}:"));
-        self.push("  call void @abort()".to_owned());
-        self.push("  unreachable".to_owned());
-        self.push(format!("{check}:"));
-        let is_min = self.fresh();
-        let is_neg_one = self.fresh();
-        let both = self.fresh();
-        self.push(format!(
-            "  {is_min} = icmp eq i64 {lhs}, -9223372036854775808"
-        ));
-        self.push(format!("  {is_neg_one} = icmp eq i64 {rhs}, -1"));
-        self.push(format!("  {both} = and i1 {is_min}, {is_neg_one}"));
-        self.push(format!(
-            "  br i1 {both}, label %{overflow}, label %{regular}"
-        ));
-        self.push(format!("{overflow}:"));
-        self.push(format!("  br label %{merge}"));
-        self.push(format!("{regular}:"));
-        let opcode = if op == BinaryOp::Divide {
-            "sdiv"
-        } else {
-            "srem"
+    fn emit_compare(&mut self, op: BinaryOp, lhs: &str, rhs: &str) -> String {
+        let predicate = match op {
+            BinaryOp::Equal => "eq",
+            BinaryOp::NotEqual => "ne",
+            BinaryOp::Less => "slt",
+            BinaryOp::LessEqual => "sle",
+            BinaryOp::Greater => "sgt",
+            _ => "sge",
         };
-        let value = self.fresh();
-        self.push(format!("  {value} = {opcode} i64 {lhs}, {rhs}"));
-        self.push(format!("  br label %{merge}"));
-        self.push(format!("{merge}:"));
-        let fallback = if op == BinaryOp::Divide {
-            "-9223372036854775808"
+        let compare = self.fresh();
+        self.push(format!("  {compare} = icmp {predicate} i64 {lhs}, {rhs}"));
+        zero_extend_i1(self, &compare)
+    }
+
+    fn emit_logical(&mut self, op: BinaryOp, lhs: &str, rhs: &str) -> String {
+        let left_flag = self.fresh();
+        let right_flag = self.fresh();
+        self.push(format!("  {left_flag} = icmp ne i64 {lhs}, 0"));
+        self.push(format!("  {right_flag} = icmp ne i64 {rhs}, 0"));
+        let combined = self.fresh();
+        let opcode = if op == BinaryOp::LogicalAnd {
+            "and"
         } else {
-            "0"
+            "or"
         };
-        let result = self.fresh();
         self.push(format!(
-            "  {result} = phi i64 [ {fallback}, %{overflow} ], [ {value}, %{regular} ]"
+            "  {combined} = {opcode} i1 {left_flag}, {right_flag}"
         ));
-        result
+        zero_extend_i1(self, &combined)
     }
 
     fn emit_float_binary(
