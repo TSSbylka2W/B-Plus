@@ -1,3 +1,4 @@
+use super::vector_names::is_vector_type_name;
 use super::{BUILTIN_TYPES, Resolver};
 use crate::def::DefKind;
 use crate::ids::DefId;
@@ -249,7 +250,7 @@ impl Resolver<'_> {
     }
 
     fn resolve_named_type(&mut self, name: &str, span: ByteSpan) {
-        if BUILTIN_TYPES.contains(&name) || name == "Self" {
+        if BUILTIN_TYPES.contains(&name) || is_vector_type_name(name) || name == "Self" {
             return;
         }
         let root = name.split("::").next().unwrap_or(name);

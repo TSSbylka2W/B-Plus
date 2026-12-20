@@ -1,0 +1,138 @@
+use super::asm::Assembler;
+use super::reg::Mem;
+use super::sse::Xmm;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VectorOp {
+    Add,
+    Subtract,
+    Xor,
+    And,
+    Or,
+}
+
+impl VectorOp {
+    pub fn sse_opcode(self, element_bytes: u8) -> u8 {
+        match self {
+            Self::Add => match element_bytes {
+                1 => 0xFC,
+                2 => 0xFD,
+                4 => 0xFE,
+                _ => 0xD4,
+            },
+            Self::Subtract => match element_bytes {
+                1 => 0xF8,
+                2 => 0xF9,
+                4 => 0xFA,
+                _ => 0xFB,
+            },
+            Self::Xor => 0xEF,
+            Self::And => 0xDB,
+            Self::Or => 0xEB,
+        }
+    }
+}
+
+impl Assembler {
+    pub fn vector_sse_mem(&mut self, op: VectorOp, element_bytes: u8, dest: Xmm, mem: Mem) {
+        self.byte(0x66);
+        let rex = 0x40
+            | (u8::from(dest.code() >= 8) << 2)
+            | (u8::from(mem.index_code() >= 8) << 1)
+            | u8::from(mem.base.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+        self.byte(0x0F);
+        self.byte(op.sse_opcode(element_bytes));
+        self.memory(dest.code(), mem);
+    }
+
+    pub fn movdqu_mem_xmm(&mut self, mem: Mem, source: Xmm) {
+        self.byte(0xF3);
+        let rex = 0x40
+            | (u8::from(source.code() >= 8) << 2)
+            | (u8::from(mem.index_code() >= 8) << 1)
+            | u8::from(mem.base.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+        self.byte(0x0F);
+        self.byte(0x7F);
+        self.memory(source.code(), mem);
+    }
+
+    pub fn avx_movdqu_load(&mut self, dest: Xmm, mem: Mem) {
+        self.vex(mem, dest.code(), 0, 2, 0x6F);
+    }
+
+    pub fn avx_movdqu_store(&mut self, mem: Mem, source: Xmm) {
+        self.vex(mem, source.code(), 0, 2, 0x7F);
+    }
+
+    pub fn avx_vector_mem(
+        &mut self,
+        op: VectorOp,
+        element_bytes: u8,
+        dest: Xmm,
+        first: Xmm,
+        mem: Mem,
+    ) {
+        self.vex(
+            mem,
+            dest.code(),
+            first.code(),
+            1,
+            op.sse_opcode(element_bytes),
+        );
+    }
+
+    pub fn avx_vector_reg(
+        &mut self,
+        op: VectorOp,
+        element_bytes: u8,
+        dest: Xmm,
+        first: Xmm,
+        second: Xmm,
+    ) {
+        let byte1 = 0xE1;
+        let inverted = u8::try_from((!first.code()) & 0x0F).unwrap_or(0);
+        let byte2 = (inverted << 3) | 0x05;
+        self.byte(0xC4);
+        self.byte(byte1);
+        self.byte(byte2);
+        self.byte(op.sse_opcode(element_bytes));
+        self.modrm(3, dest.code(), second.code());
+    }
+
+    pub fn vzeroupper(&mut self) {
+        self.byte(0xC5);
+        self.byte(0xF8);
+        self.byte(0x77);
+    }
+
+    pub fn cpuid(&mut self) {
+        self.byte(0x0F);
+        self.byte(0xA2);
+    }
+
+    pub fn xgetbv(&mut self) {
+        self.byte(0x0F);
+        self.byte(0x01);
+        self.byte(0xD0);
+    }
+
+    fn vex(&mut self, mem: Mem, reg: usize, vvvv: usize, pp: u8, opcode: u8) {
+        let r = u8::from(reg >= 8);
+        let x = u8::from(mem.index_code() >= 8);
+        let b = u8::from(mem.base.code() >= 8);
+        let byte1 = ((r ^ 1) << 7) | ((x ^ 1) << 6) | ((b ^ 1) << 5) | 0x01;
+        let inverted = u8::try_from((!vvvv) & 0x0F).unwrap_or(0);
+        let byte2 = (inverted << 3) | 0x04 | (pp & 0x03);
+        self.byte(0xC4);
+        self.byte(byte1);
+        self.byte(byte2);
+        self.byte(opcode);
+        self.memory(reg, mem);
+    }
+}

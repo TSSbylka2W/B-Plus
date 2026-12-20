@@ -186,6 +186,13 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             let target = ctx.callee.get(call_callee.index()).copied().flatten();
             propagate_call(ctx, target, *dest, *call_callee, args, state);
         }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            mark(state, *dest);
+            mark(state, *left);
+            mark(state, *right);
+        }
         MirInstr::Binary { .. }
         | MirInstr::Unary { .. }
         | MirInstr::BoundsCheck { .. }

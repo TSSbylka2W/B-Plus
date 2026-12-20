@@ -182,6 +182,20 @@ impl Emitter<'_> {
         source: MirVReg,
         count: i32,
     ) -> Result<(), BackendError> {
+        if count == 32
+            && self.vec_avx
+            && let Some(disp) = self.vec_slot_disp(source)
+            && let Some(reg) = self.cached_vec(disp)
+        {
+            let target = if let Some(BlockTarget::Memory(mem)) = self.block_target(dest) {
+                mem
+            } else {
+                self.load_into(dest, Reg::R10)?;
+                Mem::new(Reg::R10, 0)
+            };
+            self.asm.avx_movdqu_store(target, reg);
+            return Ok(());
+        }
         let dest_target = self.block_target(dest);
         let source_target = self.block_target(source);
         match (dest_target, source_target) {
@@ -241,7 +255,7 @@ impl Emitter<'_> {
         Ok(())
     }
 
-    fn block_target(&self, address: MirVReg) -> Option<BlockTarget> {
+    pub(super) fn block_target(&self, address: MirVReg) -> Option<BlockTarget> {
         let desc = self.desc_of(address)?;
         if desc.index.is_some() {
             return None;

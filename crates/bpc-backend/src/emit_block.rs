@@ -1,6 +1,6 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
-use crate::x64::{Mem, Reg};
+use crate::x64::{Mem, Reg, Xmm};
 
 #[derive(Clone, Copy)]
 pub enum BlockTarget {
@@ -24,7 +24,23 @@ impl Emitter<'_> {
         mut count: i32,
     ) -> Result<(), BackendError> {
         let mut offset = 0_i32;
-        while count >= 8 {
+        while count >= 32 && self.vec_avx {
+            let source_mem = block_mem(source, offset)?;
+            let dest_mem = block_mem(dest, offset)?;
+            self.asm.avx_movdqu_load(Xmm::X0, source_mem);
+            self.asm.avx_movdqu_store(dest_mem, Xmm::X0);
+            offset = offset.saturating_add(32);
+            count -= 32;
+        }
+        while count >= 16 {
+            let source_mem = block_mem(source, offset)?;
+            let dest_mem = block_mem(dest, offset)?;
+            self.asm.movdqu_xmm_mem(Xmm::X0, source_mem);
+            self.asm.movdqu_mem_xmm(dest_mem, Xmm::X0);
+            offset = offset.saturating_add(16);
+            count -= 16;
+        }
+        if count >= 8 {
             self.load_block(source, offset, BlockWidth::Qword)?;
             self.store_block(dest, offset, BlockWidth::Qword)?;
             offset = offset.saturating_add(8);
@@ -146,4 +162,11 @@ fn add_offset(mem: Mem, offset: i32) -> Result<Mem, BackendError> {
         .checked_add(offset)
         .ok_or_else(|| BackendError::new("memory offset overflow"))?;
     Ok(Mem { disp, ..mem })
+}
+
+fn block_mem(target: BlockTarget, offset: i32) -> Result<Mem, BackendError> {
+    match target {
+        BlockTarget::Register(reg) => Ok(Mem::new(reg, offset)),
+        BlockTarget::Memory(mem) => add_offset(mem, offset),
+    }
 }

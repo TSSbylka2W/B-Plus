@@ -148,6 +148,13 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
             mark_use(*dest, uses, defs);
             mark_use(*source, uses, defs);
         }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            mark_use(*dest, uses, defs);
+            mark_use(*left, uses, defs);
+            mark_use(*right, uses, defs);
+        }
         MirInstr::Zero { address, .. } => mark_use(*address, uses, defs),
         MirInstr::BoundsCheck { index, length } => {
             mark_use(*index, uses, defs);

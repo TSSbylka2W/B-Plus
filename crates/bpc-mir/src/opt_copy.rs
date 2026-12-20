@@ -107,7 +107,7 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
     };
     match instr {
         MirInstr::Copy { source, .. } => fix(source),
-        MirInstr::Binary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. } | MirInstr::VectorBinary { left, right, .. } => {
             fix(left);
             fix(right);
         }

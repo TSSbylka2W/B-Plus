@@ -179,6 +179,13 @@ fn record_instr(
             use_reg!(*dest);
             use_reg!(*source);
         }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            use_reg!(*dest);
+            use_reg!(*left);
+            use_reg!(*right);
+        }
         MirInstr::Zero { address, .. } => use_reg!(*address),
         MirInstr::BoundsCheck { index, length } => {
             use_reg!(*index);

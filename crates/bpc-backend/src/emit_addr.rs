@@ -84,15 +84,12 @@ fn mark_address(reg: MirVReg, block: usize, def_block: &[usize], ok: &mut [bool]
     if index >= ok.len() {
         return;
     }
-    if def_block[index] != block {
-        ok[index] = false;
-    }
+    ok[index] &= def_block[index] == block;
 }
 
 fn mark_value(reg: MirVReg, _block: usize, _def_block: &[usize], ok: &mut [bool]) {
-    let index = reg.index();
-    if index < ok.len() {
-        ok[index] = false;
+    if let Some(slot) = ok.get_mut(reg.index()) {
+        *slot = false;
     }
 }
 
@@ -108,6 +105,13 @@ fn classify_uses(instr: &MirInstr, block: usize, def_block: &[usize], ok: &mut [
         MirInstr::MemCopy { dest, source, .. } => {
             mark_address(*dest, block, def_block, ok);
             mark_address(*source, block, def_block, ok);
+        }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            mark_address(*dest, block, def_block, ok);
+            mark_address(*left, block, def_block, ok);
+            mark_address(*right, block, def_block, ok);
         }
         MirInstr::Zero { address, .. } => mark_address(*address, block, def_block, ok),
         MirInstr::Copy { source, .. } => mark_value(*source, block, def_block, ok),

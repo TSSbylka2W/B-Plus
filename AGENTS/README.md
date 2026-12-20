@@ -93,8 +93,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-Ожидаемый результат E2E на Windows: `78 passed, 0 failed`. На Linux-цели
-(`-Target linux`) — 75 кейсов (3 Windows-only пропускаются; 2 LLVM-кейса
+Ожидаемый результат E2E на Windows: `79 passed, 0 failed`. На Linux-цели
+(`-Target linux`) — 76 кейсов (3 Windows-only пропускаются; 2 LLVM-кейса
 проверяются через `emit-llvm`, а при наличии `clang` исполняются; freestanding
 проверяется как ELF/flat-образы).
 

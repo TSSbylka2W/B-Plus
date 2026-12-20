@@ -107,7 +107,7 @@ impl LayoutEngine {
 
     pub fn is_aggregate(&self, ty: &Ty) -> bool {
         match ty {
-            Ty::Array { .. } => true,
+            Ty::Array { .. } | Ty::Vector { .. } => true,
             Ty::Named(def) => {
                 self.structs.contains_key(def)
                     || self.enums.get(def).is_some_and(|layout| layout.has_payload)
@@ -129,6 +129,7 @@ impl LayoutEngine {
             Ty::Int(kind) => (kind.size(), kind.size()),
             Ty::F32 => (4, 4),
             Ty::Bool => (1, 1),
+            Ty::Vector { element, lanes } => (u64::from(*lanes).saturating_mul(element.size()), 16),
             Ty::F64
             | Ty::String
             | Ty::Ref(_)

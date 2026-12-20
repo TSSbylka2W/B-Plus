@@ -33,6 +33,9 @@ pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
 }
 
 fn resolve_named(name: &str, resolution: &Resolution) -> Ty {
+    if let Some(vector) = bpc_typecheck::vector_type(name) {
+        return vector;
+    }
     if let Some(kind) = IntKind::from_name(name) {
         return Ty::Int(kind);
     }

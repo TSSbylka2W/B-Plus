@@ -1,3 +1,4 @@
+use crate::vector_ty::vector_type;
 use bpc_parser::ast::TypeExpr;
 use bpc_resolver::{DefId, Resolution};
 
@@ -86,6 +87,10 @@ pub enum Ty {
         length: Option<u64>,
         element: Box<Self>,
     },
+    Vector {
+        element: IntKind,
+        lanes: u8,
+    },
     Ref(Box<Self>),
     MutRef(Box<Self>),
     Ptr(Box<Self>),
@@ -131,7 +136,7 @@ impl Ty {
             | Self::Named(_)
             | Self::Fn { .. }
             | Self::Any => Some(8),
-            Self::Void | Self::Never | Self::Array { .. } => None,
+            Self::Void | Self::Never | Self::Array { .. } | Self::Vector { .. } => None,
         }
     }
 
@@ -202,6 +207,9 @@ pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
 }
 
 fn resolve_named_type(name: &str, resolution: &Resolution) -> Ty {
+    if let Some(vector) = vector_type(name) {
+        return vector;
+    }
     if let Some(kind) = IntKind::from_name(name) {
         return Ty::Int(kind);
     }
@@ -242,6 +250,7 @@ pub fn ty_display(ty: &Ty, resolution: &Resolution) -> String {
             let size = length.map_or_else(String::new, |value| value.to_string());
             format!("[{size}]{}", ty_display(element, resolution))
         }
+        Ty::Vector { element, lanes } => format!("{}x{}", element.name(), lanes),
         Ty::Ref(inner) => format!("&{}", ty_display(inner, resolution)),
         Ty::MutRef(inner) => format!("&mut {}", ty_display(inner, resolution)),
         Ty::Ptr(inner) => format!("*{}", ty_display(inner, resolution)),
