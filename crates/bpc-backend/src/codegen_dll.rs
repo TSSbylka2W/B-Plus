@@ -92,6 +92,7 @@ pub fn compile_dll(
 
 fn emit_dll_main(asm: &mut Assembler, layout: &Layout) {
     asm.bind(layout.start());
+    crate::cpu_features::emit_detect(asm, layout.cpu_features());
     asm.mov_imm64(Reg::Rax, 1);
     asm.ret();
 }

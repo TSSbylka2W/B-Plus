@@ -151,9 +151,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 
 `tests/lessons/` проверяются интеграционным тестом
 `crates/bpc-cli/tests/lessons.rs` в составе `cargo test --workspace`.
-В `tests/e2e/cases.txt` 78 кейсов: на Windows-цели выполняются все 78; на
+В `tests/e2e/cases.txt` 79 кейсов: на Windows-цели выполняются все 79; на
 Linux-цели 3 Windows-only кейса (`threads`, `atomics`, `thread_pool`) пропускаются, остальные
-75 выполняются (ELF-образы на Windows-хосте
+76 выполняются (ELF-образы на Windows-хосте
 проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
 `clang`).
 

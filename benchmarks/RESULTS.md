@@ -1,197 +1,111 @@
 # B+ benchmark results
 
-Generated: 2026-11-14 12:33  
-Compiler: `bpc 0.2.2`  
-1 warm-up run(s) discarded, 5 measured run(s) per cell.  
-Wall-clock of the whole process (startup and printing included), milliseconds.
+Updated: 2026-12-20. Earlier entries for `bpc 0.2.2` (Zig era) are historical
+and no longer describe the current compiler.
 
 ## Environment
 
 | Item | Value |
 |------|-------|
-| CPU | Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz |
-| Cores / threads | 22 / 44 |
-| RAM | 31.8 GB |
-| OS | Майкрософт Windows 10 Домашняя 10.0.19045 |
-| B+ | `bpc 0.2.2` (no optimization flags: 0.2.2 has none) |
-| C | `zig cc -O3` / `0.14.1` |
-| C++ | `zig c++ -O3 -std=c++17` / `0.14.1` |
-| Zig | `0.14.1`, `-O ReleaseFast` |
-| Rust | `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `-O` |
-| Python | `Python 3.12.8`, CPython |
+| CPU | Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz (AVX2, BMI2, AES, POPCNT) |
+| OS | Windows 10 10.0.19045 |
+| Compiler | workspace `bpc 1.0.0-dev` from `target\debug\bpc.exe` |
+| Native backend | x64 emitter, `bpc run --release` |
+| Rust baseline | `rustc 1.100.1`, `-O` (no `-C target-cpu=native`) |
+| Method | 1 warm-up run discarded, best and median of 7 runs, wall-clock of the process in ms |
+| Algorithm parity | `benchmarks/rust/fib.rs` was changed to the iterative algorithm used by `fib.bplus`; all other pairs already matched |
 
-C and C++ use the bundled Zig toolchain (LLVM) because no gcc/clang/MSVC is
-installed on the machine. Both are still compiled with full `-O3`, so they are
-not handicapped; the numbers are simply LLVM -O3. Python is CPython without
-PyPy, that is the honest baseline for the language.
+Run the same measurements with `benchmarks/run.ps1 -Bpc target\debug\bpc.exe`.
 
-## Summary
+## Main benchmarks
 
-Average time in milliseconds, lower is better. `-` means the language has no
-implementation of that benchmark.
+Lower is better. B+ and Rust sources compute the same checksum (verified).
 
-| Benchmark | B+ | C | C++ | Zig | Rust | Python |
-|-----------|------:|------:|------:|------:|------:|------:|
-| `collatz` | 2,615.3 | 157.3 | 154.3 | 415.4 | 140.5 | 27,582.5 |
-| `fib` | 28.2 | 17.3 | 15.8 | 14.1 | 16.2 | 632.0 |
-| `loop_sum` | 229.4 | 28.8 | 30.1 | 29.2 | 30.1 | 4,764.7 |
-| `matmul` | 9.6 | 7.5 | 7.2 | 5.6 | 12.4 | 148.2 |
-| `sieve` | 6.9 | 8.0 | 7.3 | 5.9 | 8.4 | 49.2 |
-| `sort` | 39.4 | 10.0 | 9.2 | 7.5 | 9.4 | 1,131.5 |
+| Benchmark | Output | B+ min | B+ median | Rust min | Rust median | B+ / Rust (min) |
+|-----------|--------|-------:|----------:|---------:|------------:|----------------:|
+| `collatz` | 525 | 560.06 | 582.77 | 133.61 | 139.25 | 4.19x |
+| `fib` | 2178309 | 6.21 | 6.98 | 5.69 | 7.60 | 1.09x |
+| `loop_sum` | 960000117 | 37.82 | 41.10 | 24.33 | 25.06 | 1.55x |
+| `matmul` | 1572090 | 7.97 | 9.35 | 6.59 | 8.52 | 1.21x |
+| `sieve` | 5133 | 6.66 | 7.24 | 7.00 | 9.28 | 0.95x |
+| `sort` | 627399385 | 13.74 | 14.49 | 7.88 | 8.72 | 1.74x |
 
-## Relative to C
+What the numbers say honestly:
 
-`Nx` = average time divided by the C average (`1.00x` = as fast as C,
-`10.00x` = ten times slower). `-` means no implementation or no C baseline.
+- B+ is faster than Rust on `sieve` in this run (6.66 vs 7.00 ms min).
+- `fib` is near parity (1.09x) and is dominated by process startup.
+- `collatz` is still 4.2x slower; the inner loop has unpredictable branches and
+  B+ does not yet have a branchless/BDD lowering for them.
+- `loop_sum` improved from 60.28 ms to 37.82 ms in this increment (see below)
+  and remains 1.55x slower than Rust.
+- `sort` is 1.74x slower (bounds checks and loop structure).
 
-| Benchmark | B+ | C++ | Zig | Rust | Python |
-|-----------|---:|----:|----:|-----:|-------:|
-| `collatz` | 16.62x | 0.98x | 2.64x | 0.89x | 175.32x |
-| `fib` | 1.63x | 0.91x | 0.82x | 0.93x | 36.44x |
-| `loop_sum` | 7.98x | 1.05x | 1.02x | 1.05x | 165.72x |
-| `matmul` | 1.28x | 0.96x | 0.75x | 1.65x | 19.74x |
-| `sieve` | 0.86x | 0.92x | 0.74x | 1.05x | 6.15x |
-| `sort` | 3.95x | 0.92x | 0.75x | 0.94x | 113.28x |
+## Vector kernel
 
-## `collatz`
+`vkern.bplus` applies 2000 rounds of `((v + seed) ^ (v & mask)) | (v - seed)`
+over 1024 `u8x32` values, then prints the sum of one resulting vector (`7568`).
 
-Output (all languages): `525`
+| Implementation | Output | Min (ms) | Median (ms) |
+|----------------|--------|---------:|------------:|
+| B+ `bpc run --release` | 7568 | 13.78 | 14.76 |
+| Rust explicit AVX2 (`std::arch`) | 7568 | 8.54 | 10.84 |
+| Rust safe scalar-looking loop (LLVM auto-vectorized) | 7568 | 10.57 | 11.14 |
 
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 2,615.3 | 2,608.4 | 2,626.0 | 0.7% |
-| C | 157.3 | 151.0 | 169.0 | 11.9% |
-| C++ | 154.3 | 152.5 | 156.7 | 2.8% |
-| Zig | 415.4 | 412.2 | 418.5 | 1.5% |
-| Rust | 140.5 | 138.7 | 144.4 | 4.1% |
-| Python | 27,582.5 | 24,632.2 | 33,589.2 | 36.4% |
+Disassembly of the B+ binary contains `vpaddb`, `vpand`, `vpxor`, `vpsubb`,
+`vpor` on `ymm` registers in the hot loop. The native backend checks CPUID and
+XGETBV at block entry and dispatches to an AVX2 body or an SSE2 fallback; this
+host takes the AVX2 path. B+ is ~1.6x slower than hand-written Rust AVX2
+because slot copies around the expression are only partly fused.
 
-## `fib`
+## Incremental improvements measured in this pass
 
-Output (all languages): `2178309`
+- **Slot-copy forwarding** (`crates/bpc-mir/src/opt_slot_copy.rs`): on
+  `vkern.bplus` the same-output kernel went from 24.67 ms (forwarding disabled
+  for comparison) to 14.29 ms, ~1.7x. A latent bug in the AVX2 `copy_block`
+  path (32-byte copies emitted as two overlapping 32-byte moves) was found
+  while validating this pass and fixed; before the fix the non-forwarded and
+  forwarded kernels produced the wrong checksum (`3857` instead of `7568`).
+- **Non-negative constant division** (`crates/bpc-backend/src/emit_div.rs`):
+  when MIR range analysis proves the dividend non-negative, division and
+  remainder by a positive constant skip the signed magic correction and use
+  logical shifts. `loop_sum` went from 60.28 ms to 37.82 ms min.
 
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 28.2 | 26.2 | 29.9 | 14.0% |
-| C | 17.3 | 15.5 | 22.7 | 46.6% |
-| C++ | 15.8 | 14.8 | 17.3 | 17.3% |
-| Zig | 14.1 | 13.9 | 14.8 | 6.6% |
-| Rust | 16.2 | 15.5 | 17.4 | 12.2% |
-| Python | 632.0 | 607.7 | 675.8 | 11.2% |
+## Roadmap status
 
-## `loop_sum`
+Implemented in the compiler today:
 
-Output (all languages): `960000117`
+- `u8x16/u8x32/i8x32/u16x8/u32x4/u64x2` vector types with `+ - ^ & |` and casts
+  between same-size vectors and arrays, runtime AVX2/SSE2 dispatch, per-block
+  vector cache.
+- CMOV lowering for simple conditional selects in the native backend.
+- CPUID/XGETBV feature detection.
+- MIR copy propagation, single-def copy coalescing, assignment coalescing into
+  the defining instruction, slot-copy forwarding.
+- Proven non-negative ranges used for bounds-check elision and division.
 
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 229.4 | 217.2 | 242.7 | 11.8% |
-| C | 28.8 | 27.9 | 30.0 | 7.4% |
-| C++ | 30.1 | 29.2 | 31.6 | 8.4% |
-| Zig | 29.2 | 28.0 | 31.5 | 12.6% |
-| Rust | 30.1 | 29.0 | 31.8 | 9.7% |
-| Python | 4,764.7 | 4,540.0 | 4,971.5 | 9.5% |
+Not implemented yet (no benchmark rows are invented for them):
 
-## `matmul`
+- `Field<T, N>` / `field` declaration with `E0467` bounds error and zero-copy
+  `view`.
+- `BitPlane<N>` type and bit-plane operations.
+- `~>` pipeline operator and Stream Fusion (YMM tiling/register pressure,
+  masked tails).
+- `when { cond => value, _ => value }` tables and exhaustiveness checks.
+- BDD synthesis for light branches and cold-branch thresholds.
+- Default SoA layout for internal struct arrays.
+- `VPSHUFB` lookup synthesis, `VPTEST` zero-skip, `VPGATHERDD` lowering.
+- LLVM proof propagation additions: `fastcc`, `@llvm.assume`, `align 64`,
+  `willreturn` on all emitted functions, `-mcpu=native` in `--release`.
+- `POPCNT`/`PDEP` builtins and `std/succinct.bplus` rank/select.
+- `Bijection<A, B>`, SIMD DFA parser, polyhedral/port-aware scheduling.
 
-Output (all languages): `1572090`
+## Historical notes
 
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 9.6 | 9.1 | 10.2 | 12.3% |
-| C | 7.5 | 7.0 | 8.7 | 25.2% |
-| C++ | 7.2 | 6.4 | 7.7 | 21.4% |
-| Zig | 5.6 | 5.4 | 6.0 | 11.1% |
-| Rust | 12.4 | 7.8 | 25.4 | 227.3% |
-| Python | 148.2 | 140.3 | 161.2 | 14.9% |
-
-## `sieve`
-
-Output (all languages): `5133`
-
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 6.9 | 6.2 | 8.5 | 37.6% |
-| C | 8.0 | 7.5 | 8.8 | 17.8% |
-| C++ | 7.3 | 5.7 | 8.9 | 55.1% |
-| Zig | 5.9 | 5.8 | 6.1 | 5.0% |
-| Rust | 8.4 | 7.9 | 9.5 | 19.5% |
-| Python | 49.2 | 45.2 | 52.4 | 15.8% |
-
-## `sort`
-
-Output (all languages): `627399385`
-
-| Language | Average (ms) | Min (ms) | Max (ms) | Spread |
-|----------|-------------:|---------:|---------:|-------:|
-| B+ | 39.4 | 35.7 | 45.0 | 25.9% |
-| C | 10.0 | 8.5 | 11.9 | 39.8% |
-| C++ | 9.2 | 8.8 | 9.4 | 7.3% |
-| Zig | 7.5 | 7.0 | 8.4 | 20.0% |
-| Rust | 9.4 | 9.2 | 9.9 | 7.1% |
-| Python | 1,131.5 | 1,079.1 | 1,181.0 | 9.4% |
-
-## Notes and caveats
-
-- `Spread` is `(max - min) / min` over the measured runs. Large spreads mean
-  the machine was noisy during that measurement, not that the language is
-  unstable; re-run before trusting a difference smaller than the spread.
-- Every benchmark prints a single integer checksum. The runner compares the
-  printed output of all languages and flags `(!)` when they disagree. A row
-  with `(!)` is not a valid comparison and must be fixed first.
-- B+ bounds-checks every array access through a runtime call
-  (`bpc_bounds_check`). That is deliberate and is part of the measured cost.
-- B+ has no optimizer in 0.2.2: no inlining, no loop transformations, no
-  constant folding across statements. C, C++, Zig and Rust above all have
-  LLVM -O3; the gap is mostly that, plus the bounds checks.
-- Registry and console output are not part of the timed region of interest, but
-  they are inside the measured process lifetime; that matters only for the
-  fastest cells (`fib`), where startup dominates.
-
-## Stage 5 optimizer (2026-12-19)
-
-Baseline = previous pass pipeline with no MIR range/strength/branch/chain/memory/
-inline passes and without proven-nonnegative offset hints. Optimized = current
-Stage 5 pipeline. Both binaries compiled the same benchmark sources and produced
-identical output (matmul: `1572090`, `sieve`: `5133`). Timings are
-wall-clock milliseconds on the local Windows host; stage timings are noisy, so
-the repeated-workload column runs each benchmark body 30 times in one process.
-
-| Benchmark | Whole process, 31 runs (base -> opt) | Repeated x30, 7 runs (base -> opt) | Speedup (repeated) |
-|-----------|-------------------------------------|-------------------------------------|--------------------|
-| `matmul` | 11.74 -> 11.15 avg (9.99 -> 9.83 min) | 73.78 -> 64.68 avg | 1.14x |
-| `sieve` | 10.08 -> 10.65 avg (9.04 -> 9.13 min) | 33.11 -> 30.84 avg | 1.07x |
-
-Whole-process numbers are dominated by process startup and run-to-run noise;
-the repeated workload amortizes startup and shows the compute-path gain.
-
-## Stage 6 hybrid LLVM pipeline (2026-12-19)
-
-Modes compared on the same host for `benchmarks/matmul.bplus` and
-`benchmarks/sieve.bplus` (all produce identical checksums, `1572090` and `5133`):
-
-1. **baseline** - native image built by a pre-Stage-5 compiler binary (no MIR
-   range/strength/branch/chain/memory/inline passes).
-2. **native + Stage 5** - native image built by the current compiler after the
-   full Stage 5 MIR pipeline (`--backend=native`).
-3. **hybrid LLVM** - `MIR (Stage 5) -> annotated LLVM IR -> clang -O3 -march=native`.
-
-31 measured runs per cell, wall-clock of the executable process in milliseconds.
-The host has no `clang`/`llc` in `PATH`, so the hybrid column could not be
-timed here; `bpc emit-llvm` output was verified textually instead (triple,
-`define i32 @main`, runtime helpers, `nounwind willreturn`, `range(...)`,
-`nsw`/`nuw`, `!range`, `noalias`, `!alias.scope`).
-
-| Benchmark | Mode | Average (ms) | Min (ms) | Max (ms) | Speedup vs baseline (avg) |
-|-----------|------|-------------:|---------:|---------:|--------------------------:|
-| `matmul` | baseline | 18.81 | 11.32 | 169.47 | 1.00x |
-| `matmul` | native + Stage 5 | 16.40 | 10.21 | 145.53 | 1.15x |
-| `matmul` | hybrid LLVM | n/a (no clang/llc on host) | n/a | n/a | n/a |
-| `sieve` | baseline | 12.84 | 9.30 | 86.17 | 1.00x |
-| `sieve` | native + Stage 5 | 12.73 | 9.30 | 82.87 | 1.01x |
-| `sieve` | hybrid LLVM | n/a (no clang/llc on host) | n/a | n/a | n/a |
-
-The host was noisy (large max outliers), so the minimum and average columns
-should be read together. `bpc run --release` selects the LLVM backend
-automatically when `clang` is available and otherwise falls back to the native
-Stage 5 backend, which is what the native numbers above measure.
+- The old `bpc 0.2.2` table (B+ vs C/C++/Zig/Python, where B+ had no optimizer)
+  was measured with the removed Zig implementation; keep it only as history in
+  git, not as a current comparison.
+- Earlier Stage 5/6 notes described the first MIR optimizer and LLVM hybrid
+  experiments; those passes are still present and are part of the current
+  pipeline.
+- B+ still bounds-checks array access unless range analysis proves it safe.
+- Process startup (a few ms) is inside every timing.

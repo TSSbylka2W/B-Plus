@@ -129,6 +129,7 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
+        | MirInstr::VectorBinary { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. }
         | MirInstr::Call { .. }
@@ -167,6 +168,13 @@ fn mark_uses(instr: &MirInstr, used: &mut [bool]) {
         MirInstr::MemCopy { dest, source, .. } => {
             mark_use(*dest, used);
             mark_use(*source, used);
+        }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            mark_use(*dest, used);
+            mark_use(*left, used);
+            mark_use(*right, used);
         }
         MirInstr::Binary { left, right, .. } => {
             mark_use(*left, used);

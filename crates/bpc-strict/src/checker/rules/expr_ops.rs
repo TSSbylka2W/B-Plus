@@ -111,8 +111,9 @@ impl Rules<'_> {
         result: Option<&Interval>,
         overflow: bool,
     ) {
-        let arithmetic = matches!(op, BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply)
-            || (self.total && matches!(op, BinaryOp::Divide | BinaryOp::Remainder));
+        let arithmetic = !ty.is_vector()
+            && (matches!(op, BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply)
+                || (self.total && matches!(op, BinaryOp::Divide | BinaryOp::Remainder)));
         if !((overflow || self.total) && !self.generic && arithmetic) {
             return;
         }

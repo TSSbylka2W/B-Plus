@@ -167,6 +167,7 @@ pub fn base_layout(ty: &Ty) -> (u64, u64) {
         Ty::Int(kind) => (kind.size(), kind.size()),
         Ty::F32 => (4, 4),
         Ty::Bool => (1, 1),
+        Ty::Vector { element, lanes } => (u64::from(*lanes).saturating_mul(element.size()), 16),
         Ty::F64
         | Ty::String
         | Ty::Ref(_)

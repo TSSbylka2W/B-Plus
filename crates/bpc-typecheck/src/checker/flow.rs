@@ -136,7 +136,8 @@ impl Checker<'_> {
     pub(crate) fn infer_cast(&mut self, operand: &Expr, target: &TypeExpr) -> Ty {
         let operand_ty = self.check_expr(operand, None);
         let target_ty = self.resolve_type(target);
-        let valid = castable(&operand_ty) && castable(&target_ty);
+        let valid = (castable(&operand_ty) && castable(&target_ty))
+            || reinterpretable(&operand_ty, &target_ty);
         if !valid {
             let from = self.ty_name(&operand_ty);
             let to = self.ty_name(&target_ty);
@@ -160,4 +161,10 @@ fn castable(ty: &Ty) -> bool {
             ty,
             Ty::Any | Ty::String | Ty::Ptr(_) | Ty::Null | Ty::Ref(_) | Ty::MutRef(_)
         )
+}
+
+fn reinterpretable(source: &Ty, target: &Ty) -> bool {
+    let aggregate_pair = matches!(source, Ty::Vector { .. } | Ty::Array { .. })
+        && matches!(target, Ty::Vector { .. } | Ty::Array { .. });
+    aggregate_pair && source.fixed_bytes().is_some() && source.fixed_bytes() == target.fixed_bytes()
 }

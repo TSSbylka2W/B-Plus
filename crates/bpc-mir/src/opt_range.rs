@@ -158,6 +158,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
+        | MirInstr::VectorBinary { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => {}
     }

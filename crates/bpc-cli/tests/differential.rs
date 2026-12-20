@@ -192,3 +192,83 @@ fn vm_native_and_llvm_agree_on_arithmetic_calls_and_state() {
         check_case(name, source);
     }
 }
+
+const VECTOR_SOURCE: &str = "fn blend(a: u8x16, b: u8x16) -> u8x16 {\n\
+    return (a + b) ^ (a & b)\n\
+}\n\
+fn main() {\n\
+    let a: [16]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]\n\
+    let b: [16]u8 = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]\n\
+    let r: [16]u8 = blend(a as u8x16, b as u8x16) as [16]u8\n\
+    print_i64(r[0] as i64)\n\
+    print_i64(r[7] as i64)\n\
+    print_i64(r[15] as i64)\n\
+    let c: [32]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]\n\
+    let d: [32]u8 = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]\n\
+    let w: [32]u8 = ((c as u8x32) + (d as u8x32) - ((c as u8x32) | (d as u8x32))) as [32]u8\n\
+    print_i64(w[0] as i64)\n\
+    print_i64(w[15] as i64)\n\
+    print_i64(w[16] as i64)\n\
+    print_i64(w[31] as i64)\n\
+    let wa: [8]u16 = [1, 2, 3, 4, 5, 6, 7, 65535]\n\
+    let wb: [8]u16 = [65535, 1, 2, 3, 4, 5, 6, 7]\n\
+    let wc: [8]u16 = ((wa as u16x8) + (wb as u16x8) - ((wa as u16x8) & (wb as u16x8))) as [8]u16\n\
+    print_i64(wc[0] as i64)\n\
+    print_i64(wc[7] as i64)\n\
+    let ha: [16]i16 = [1, -2, 3, -4, 5, -6, 7, -8, 9, -10, 11, -12, 13, -14, 15, -16]\n\
+    let hb: [16]i16 = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]\n\
+    let hc: [16]i16 = ((ha as i16x16) - (hb as i16x16)) as [16]i16\n\
+    print_i64(hc[0] as i64)\n\
+    print_i64(hc[15] as i64)\n\
+    let da: [4]u32 = [1, 4000000000, 3, 4]\n\
+    let db: [4]u32 = [5, 1000000000, 7, 8]\n\
+    let dc: [4]u32 = (((da as u32x4) + (db as u32x4)) ^ ((da as u32x4) - (db as u32x4))) as [4]u32\n\
+    print_i64(dc[0] as i64)\n\
+    print_i64(dc[1] as i64)\n\
+    let qa: [4]u64 = [1, 2, 3, 4000000000]\n\
+    let qb: [4]u64 = [10, 20, 30, 40]\n\
+    let qc: [4]u64 = ((qa as u64x4) + (qb as u64x4) - ((qa as u64x4) | (qb as u64x4))) as [4]u64\n\
+    print_i64(qc[0] as i64)\n\
+    print_i64(qc[3] as i64)\n\
+    let ia: [2]i64 = [-1, 9223372036854775807]\n\
+    let ib: [2]i64 = [1, 1]\n\
+    let ic: [2]i64 = ((ia as i64x2) + (ib as i64x2)) as [2]i64\n\
+    print_i64(ic[0])\n\
+    print_i64(ic[1])\n\
+    let sa: [16]i8 = [-128, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 127]\n\
+    let sb: [16]i8 = [-1, -1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1]\n\
+    let sc: [16]i8 = ((sa as i8x16) - (sb as i8x16)) as [16]i8\n\
+    print_i64(sc[0] as i64)\n\
+    print_i64(sc[15] as i64)\n\
+}\n";
+
+#[test]
+fn vm_native_and_llvm_agree_on_vectors() {
+    check_case("vectors", VECTOR_SOURCE);
+    let dir = temp_dir("vectors-ir");
+    let path = dir.join("vectors.bplus");
+    std::fs::write(&path, VECTOR_SOURCE).expect("write vector source");
+    let ir = bpc()
+        .args(["emit-llvm", &path.to_string_lossy()])
+        .output()
+        .expect("emit vector llvm ir");
+    assert!(ir.status.success());
+    let text = String::from_utf8_lossy(&ir.stdout);
+    for marker in [
+        "<16 x i8>",
+        "<32 x i8>",
+        "<16 x i16>",
+        "<8 x i16>",
+        "<4 x i32>",
+        "<4 x i64>",
+        "<2 x i64>",
+        "add <32 x i8>",
+        "sub <16 x i16>",
+        "xor <4 x i32>",
+        "and <8 x i16>",
+        "or <4 x i64>",
+    ] {
+        assert!(text.contains(marker), "llvm ir missing `{marker}`");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

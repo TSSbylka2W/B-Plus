@@ -226,6 +226,7 @@ fn emit_start(
         .code_label(entry.id)
         .ok_or_else(|| BackendError::new("missing entry function label"))?;
     asm.bind(layout.start());
+    crate::cpu_features::emit_detect(asm, layout.cpu_features());
     asm.call_label(label);
     let spin = asm.label();
     asm.cli();

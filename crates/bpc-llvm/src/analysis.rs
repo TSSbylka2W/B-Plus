@@ -33,6 +33,7 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
+        | MirInstr::VectorBinary { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }

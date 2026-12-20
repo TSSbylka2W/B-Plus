@@ -56,6 +56,13 @@ impl FnEmitter<'_> {
                 self.emit_cast(*dest, *operand, target);
                 Ok(())
             }
+            MirInstr::VectorBinary {
+                dest,
+                op,
+                left,
+                right,
+                ty,
+            } => self.emit_vector_binary(*dest, *op, *left, *right, ty),
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),
             MirInstr::Call {
                 dest,

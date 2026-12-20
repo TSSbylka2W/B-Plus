@@ -16,6 +16,7 @@ pub fn pointer_type(ty: &Ty) -> bool {
             | Ty::Null
             | Ty::Named(_)
             | Ty::Array { .. }
+            | Ty::Vector { .. }
     )
 }
 

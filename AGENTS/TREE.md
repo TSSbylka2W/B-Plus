@@ -57,41 +57,45 @@ crates/
 ├── bpc-parser/               AST, парсер, module_loader (load_program*), arena/,
 │                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!),
 │                             traits/, comptime, defer, RAII, try-десугаринг (74 .rs)
-├── bpc-resolver/             имена, области, импорты, Resolution (12 .rs)
+├── bpc-resolver/             имена, области, импорты, Resolution, vector_names.rs (13 .rs)
 ├── bpc-typecheck/            типы, вывод, borrow checker (включая view structs), match,
-│                             layout/, const_eval, CheckedProgram (37 .rs)
-├── bpc-strict/               строгий чекер: checker/rules/* (E04xx/E05xx), bit_interval.rs,
+│                             vectors (vector_ty.rs, vector_tests.rs), layout/, const_eval,
+│                             CheckedProgram (39 .rs)
+├── bpc-strict/               строгий чекер: checker/rules/* (E04xx/E05xx), expr_cast.rs, bit_interval.rs,
 │                             plan_graph.rs, lifecycle.rs, secret.rs, extended/effects*.rs,
-│                             heap_budget.rs, taint.rs, hot_path.rs (107 .rs)
+│                             heap_budget.rs, taint.rs, hot_path.rs (109 .rs)
 ├── bpc-hir/                  HIR, lower/, типы и PLAN, builtins.rs/builtins_names.rs,
 │                             lower/pin.rs (21 .rs)
 ├── bpc-bir/                  BIR, lower/, verify (16 .rs)
-├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength),
-│                             verify (35 .rs)
-├── bpc-llvm/                 LLVM IR, аннотации памяти, secret.rs, runtime_perf.rs, driver (clang) (25 .rs)
+├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength, assign,
+│                             slot_analysis, slot_copy), verify (38 .rs)
+├── bpc-llvm/                 LLVM IR, аннотации памяти, emit_vector.rs, secret.rs,
+│                             runtime_perf.rs, driver (clang) (27 .rs)
 ├── bpc-backend/              нативный x64: codegen*.rs, codegen_free.rs (freestanding),
-│                             emit*.rs, regalloc*, x64/ (asm_priv.rs), layout.rs, pe.rs,
-│                             elf.rs, imports.rs, runtime*.rs (asm_runtime, mmio_runtime,
+│                             emit*.rs, emit_vector*.rs, cpu_features.rs, CMOV, regalloc*,
+│                             x64/ (vector.rs, asm_priv.rs), layout.rs, pe.rs, elf.rs,
+│                             imports.rs, runtime*.rs (asm_runtime, mmio_runtime,
 │                             uring_runtime, uring_io, linux_thread, perf_runtime, raw_net_runtime,
 │                             csprng_runtime, futex_runtime), win_*.rs (win_perf, win_console),
-│                             freestanding_tests.rs, examples/ (87 .rs)
+│                             freestanding_tests.rs, examples/ (92 .rs)
 ├── bpc-vm/                   байткод-машина, uring.rs, threads.rs, hardware.rs,
-│                             stdlib_perf.rs, встроенные функции (22 .rs)
+│                             stdlib_perf.rs, exec_vector.rs, встроенные функции (25 .rs)
 ├── bpc-cli/                  бинарник bpc: main.rs, commands.rs, args*.rs,
 │                             pipeline.rs, native.rs, hybrid.rs, fixer.rs,
 │                             formatter.rs, doctor.rs, tester.rs, dump.rs,
 │                             graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
 │                             render.rs, diag_log.rs, llms.rs, init.rs, mcp.rs,
 │                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs,
-│                             tests/differential.rs (43 .rs)
+│                             tests/differential.rs, tests/vector_copy.rs (47 .rs)
 ├── bpc-proto/                checksum, http/, packet/, websocket; tests/, benches/ (16 .rs)
 └── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs, random.rs (17 .rs)
 ```
 
 Тестовые файлы `*_tests.rs` лежат рядом с модулями; `bpc-cli` дополнительно
 имеет интеграционные `tests/lessons.rs` (уроки кодов), `tests/tooling.rs`
-(`llms`/`init`/`mcp`, `graph`) и `tests/differential.rs` (VM/native/LLVM
-дифференциальные прогоны).
+(`llms`/`init`/`mcp`, `graph`), `tests/differential.rs` (VM/native/LLVM
+дифференциальные прогоны, включая векторы) и `tests/vector_copy.rs`
+(регрессия 32-байтовых копий в широких векторных блоках).
 
 ## `docs/`
 
@@ -127,7 +131,8 @@ examples/
 │   arena_handles.bplus, view_structs.bplus, crypto.bplus, json.bplus,
 │   http.bplus, redis.bplus, pg.bplus, auth.bplus, tls.bplus,
 │   net_helpers.bplus, div_edges.bplus, plan_timeout.bplus, freestanding_kernel.bplus,
-│   loop_invariants.bplus, backend_*.bplus, stdlib.bplus
+│   loop_invariants.bplus, backend_*.bplus, stdlib.bplus, vectors.bplus
+│   (векторы u8x16/u8x32/…: AVX2/SSE2)
 ├── imports/lib/math.bplus
 ├── plan/                     lock, counter, guard, guards_chain, body, statevar,
 │                             stdin_events, always, prelude (.bplus)
@@ -141,9 +146,9 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt             78 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
-│   ├── run.ps1               раннер (-Bpc обязателен для Rust-бинарника)
-│   ├── expected/             77 эталонных stdout/маркера
+│   ├── cases.txt             79 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
+│   ├── run.ps1               раннер (-Bpc, по умолчанию target/debug/bpc.exe)
+│   ├── expected/             78 эталонных stdout/маркера
 │   ├── input/                1 файл stdin (stdin_events.txt)
 │   └── sources/              3 служебных .bplus-источника
 └── lessons/                  cases.txt + 14 .bplus (регрессии кодов ошибок)
@@ -159,7 +164,8 @@ demo/
 benchmarks/
 ├── collatz.bplus, fib.bplus, loop_sum.bplus, matmul.bplus, sieve.bplus,
 │   sort.bplus (были .b+ в Zig-эпоху)
-├── compare.ps1, run.ps1, zero_copy.ps1, RESULTS.md (исторические замеры)
+├── compare.ps1 (legacy), run.ps1 (B+ vs Rust, rustc -O), zero_copy.ps1,
+│   RESULTS.md (текущие честные замеры 2026-12-20 + исторические заметки)
 ├── c/, cpp/, python/, rust/, zig/   исходники для сравнения
 └── build/                    игнорируется Git (кэши сборки, в т.ч. Zig)
 ```

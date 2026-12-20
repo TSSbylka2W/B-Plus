@@ -1,6 +1,6 @@
 use crate::emit::Emitter;
 use crate::error::BackendError;
-use crate::x64::{AluOp, Mem, Reg};
+use crate::x64::{AluOp, Mem, Reg, Shift};
 use bpc_mir::MirVReg;
 
 impl Emitter<'_> {
@@ -47,6 +47,17 @@ impl Emitter<'_> {
             );
             return Ok(());
         }
+        if let Some(shift) = power_shift(scale)
+            && let Some(dest_reg) = self.alloc_regs.get(dest.index()).copied().flatten()
+            && let Some(base_reg) = self.plain_alloc_source(base)
+            && let Some(index_reg) = self.plain_alloc_source(index)
+        {
+            self.asm.mov_reg(Reg::R10, index_reg);
+            self.asm.shift_imm8(Shift::Left, Reg::R10, shift);
+            self.asm
+                .lea(dest_reg, Mem::with_index(base_reg, Reg::R10, 0));
+            return Ok(());
+        }
         self.load(base)?;
         self.load_into(index, Reg::Rcx)?;
         match scale {
@@ -59,11 +70,23 @@ impl Emitter<'_> {
                 );
             }
             _ => {
-                self.asm.mov_imm64(Reg::R10, u64::from(scale));
-                self.asm.imul(Reg::Rcx, Reg::R10);
+                if let Some(shift) = power_shift(scale) {
+                    self.asm.shift_imm8(Shift::Left, Reg::Rcx, shift);
+                } else {
+                    self.asm.mov_imm64(Reg::R10, u64::from(scale));
+                    self.asm.imul(Reg::Rcx, Reg::R10);
+                }
                 self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx);
             }
         }
         self.store(dest)
+    }
+}
+
+fn power_shift(scale: u32) -> Option<u8> {
+    if scale > 8 && scale.is_power_of_two() {
+        u8::try_from(scale.trailing_zeros()).ok()
+    } else {
+        None
     }
 }

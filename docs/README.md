@@ -74,7 +74,7 @@
 | Где | Что |
 |-----|-----|
 | [`../examples/`](../examples/README.md) | примеры `.bplus`: METAL, PLAN, GPU, сеть, файлы, память, generics, closures, stage3–stage9 |
-| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt` (78 кейсов; на Linux-цели 75, 3 Windows-only пропускаются, 1 freestanding), `run.ps1`, `expected/` |
+| [`../tests/e2e/`](../tests/README.md) | E2E: `cases.txt` (79 кейсов; на Linux-цели 76, 3 Windows-only пропускаются, 1 freestanding), `run.ps1`, `expected/` |
 | [`../tests/lessons/`](../tests/README.md) | 14 уроков-регрессий на коды диагностик |
 | [`../benchmarks/`](../benchmarks/RESULTS.md) | бенчмарки B+, C, C++, Zig, Rust и Python (исторические, Zig-эпоха) |
 

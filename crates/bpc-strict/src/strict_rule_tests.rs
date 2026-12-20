@@ -121,6 +121,13 @@ fn definite_init_requires_writes_on_all_paths() {
         "struct P { x: i64 y: i64 } fn main() { var p: P; p.x = 1; print_i64(p.y) }",
         "E0414",
     );
+    rejects(
+        "fn main() { var xs: [16]u8 var i: i64 = 0 while i < 8 { xs[i] = 1 i += 1 } let v: u8x16 = xs as u8x16 print_i64(sizeof(v)) }",
+        "E0414",
+    );
+    accepts(
+        "fn main() { var xs: [16]u8 var i: i64 = 0 while i < 16 { xs[i] = 1 i += 1 } let v: u8x16 = xs as u8x16 print_i64(sizeof(v)) }",
+    );
     accepts("fn main() { var x: i64; if 1 < 2 { x = 1 } else { x = 2 } print_i64(x) }");
     accepts(
         "fn main() { var xs: [3]i64; var i: i64 = 0; while i < 3 { xs[i] = 1; i += 1 } print_i64(xs[2]) }",

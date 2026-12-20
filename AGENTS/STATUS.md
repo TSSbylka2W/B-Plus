@@ -5,8 +5,11 @@
 ## Коротко
 
 - Рабочая копия: `C:\B-Plus`, ветка `main`; последний коммит — `git log -1`.
-- Изменения итерации (PLAN timeouts, ABI stack args, дифференциальные тесты)
-  закоммичены и отправлены в `origin` и `github`.
+- Изменения итерации (векторы `u8x16`/`u8x32`/…, AVX2/SSE2 dispatch, CMOV,
+  copy-коалесинг, slot-copy forwarding, nonnegative division, фикс AVX2
+  `copy_block`) готовятся к коммиту после полного прогона проверок.
+- Предыдущие изменения (PLAN timeouts, ABI stack args, дифференциальные тесты)
+  закоммичены и отправлены в `origin` и `github` (`e95a731`).
 - Текущий компилятор: `bpc 1.0.0-dev` на Rust, workspace из 16 крейтов
   (`crates/`), edition 2024. Исходники языка — `.bplus`.
 - Старая Zig-реализация (`zig/`, `build.ps1`, `bpc.bat`, `.gitlab-ci.yml`,
@@ -22,20 +25,20 @@
 | `cargo test --workspace` | все тесты зелёные |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
-| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 78 passed, 0 failed |
-| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 75 passed, 0 failed (3 Windows-only пропущены) |
-| `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13327 байт) |
+| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 79 passed, 0 failed |
+| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 76 passed, 0 failed (3 Windows-only пропущены) |
+| `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13472 байта) |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | детерминированный тест без panic, 300 мутаций + 10 семян |
 | Каталог диагностик | 117 активных кодов, совпадает с `bpc explain` |
 | Лимиты кода | все `.rs` ≤ 300 строк, функции ≤ 100 строк, без BOM |
 
 Число тестов workspace по крейтам: `bpc-backend` 36, `bpc-bir` 6,
-`bpc-cli` 45 + уроки 1 + tooling 5 + differential 1, `bpc-diagnostics` 13,
-`bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 19, `bpc-parser` 60,
-`bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10, `bpc-source` 3,
-`bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 38, `bpc-vm` 38;
-doc-tests — 0.
+`bpc-cli` 45 + уроки 1 + tooling 5 + differential 2 + vector_copy 1,
+`bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 19,
+`bpc-parser` 60, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
+`bpc-source` 3, `bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 41,
+`bpc-vm` 38; всего 512 тестов, doc-tests — 0.
 
 ## Компилятор
 
@@ -67,7 +70,9 @@ doc-tests — 0.
 потоки, `extern fn`, `#[stack_limit(N)]`, `#[heap_budget(N)]`, `#[hot_path]`,
 `#[pin_core(N)]`, taint сети/секреты/нонсы (`E0460`–`E0466`), SIMD-поиск и
 контрольные суммы (`mem_find_pattern`/`mem_checksum32`, `monotonic_ms`),
-`asm!`/привилегированные интринсики x86-64, типизированный MMIO
+векторные типы `u8x16`/`u8x32`/`i8x32`/`u16x8`/`u32x4`/`u64x2` с `+ - ^ & |`,
+кастами того же размера и runtime AVX2/SSE2 dispatch (CPUID+XGETBV), CMOV для
+простых select, `asm!`/привилегированные интринсики x86-64, типизированный MMIO
 (`std/mmio.bplus`), freestanding-цель `x86_64-none` (`--flat`/`--base`/
 `--entry`), `view struct`/`*View`, std-модули `arena`/`sync`/`crypto`/`json`/
 `http`/`redis`/`pg`/`auth`/`tls`/`net`/`raw_net`/`packet`, команды
@@ -124,12 +129,23 @@ doc-tests — 0.
   `lidt`, `inb`/`outb`) нельзя запустить в этом окружении: нет Linux/WSL и ring
   0; проверяются байты инструкций, структура ELF/flat-образа и отказы VM/LLVM.
   VM явно отклоняет asm и MMIO.
-- Векторы/фиберы, единый сетевой поллер поверх IOCP/epoll/io_uring,
+- Фиберы, единый сетевой поллер поверх IOCP/epoll/io_uring,
   расширенные доказательства границ срезов, SoA/стабильный ABI/DLL-инструменты,
   захватывающие замыкания в `thread_spawn`, многоаргументные итераторы
   замыканий и self-host bootstrap остаются в roadmap.
-- Бенчмарки в `benchmarks/RESULTS.md` — исторические (Zig-эпоха); новых
-  сопоставимых замеров против C/Rust на Rust-бэкенде пока нет.
+- Бенчмарки `benchmarks/RESULTS.md` обновлены (2026-12-20): честные замеры
+  B+ против Rust (`rustc -O`, одинаковые алгоритмы) на `collatz`, `fib`,
+  `loop_sum`, `matmul`, `sieve`, `sort` и векторном ядре `vkern`. B+ быстрее
+  Rust на `sieve` (0.95x), близок на `fib`, отстаёт на `collatz` (4.19x) и
+  `sort` (1.74x). Скрипт `benchmarks/run.ps1` собирает B+ через
+  `bpc run --release` и Rust через `rustc -O`.
+- Из большой дорожной карты пока НЕ реализованы: `Field<T,N>`/`field` с `E0467`
+  и zero-copy `view`, `BitPlane<N>`, `~>`/Stream Fusion (YMM tiling, masked
+  tails), `when { ... => ... }`, BDD-синтез ветвей, SoA по умолчанию,
+  `VPSHUFB`-lut, `VPTEST` zero-skip, `VPGATHERDD`, новые LLVM-аннотации
+  (`fastcc`, `@llvm.assume`, `align 64`, `-mcpu=native`), `POPCNT`/`PDEP` и
+  `std/succinct.bplus`, `Bijection`, SIMD DFA, polyhedral scheduler. Никаких
+  фиктивных бенчмарков для них нет.
 
 ## Ближайшие шаги
 

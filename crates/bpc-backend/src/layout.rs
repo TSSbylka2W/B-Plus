@@ -18,6 +18,7 @@ pub struct Layout {
     arith: usize,
     alloc: usize,
     heap_state: usize,
+    cpu_features: usize,
 }
 
 impl Layout {
@@ -58,7 +59,12 @@ impl Layout {
             arith: asm.label(),
             alloc: asm.label(),
             heap_state: asm.label(),
+            cpu_features: asm.label(),
         }
+    }
+
+    pub fn cpu_features(&self) -> usize {
+        self.cpu_features
     }
 
     pub fn start(&self) -> usize {
@@ -165,5 +171,7 @@ impl Layout {
             let bytes = usize::try_from(global.bytes).unwrap_or(0).max(1);
             asm.data(&vec![0; bytes]);
         }
+        asm.bind(self.cpu_features);
+        asm.data(&[0; 8]);
     }
 }

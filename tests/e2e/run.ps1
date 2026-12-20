@@ -11,10 +11,10 @@ $root = Split-Path -Parent (Split-Path -Parent $e2eDir)
 if (-not $Bpc) {
     $hostIsWindows = -not [bool]$IsLinux
     $candidate = if ($hostIsWindows) { "bpc.exe" } else { "bpc" }
-    $Bpc = Join-Path $root "zig/zig-out/bin/$candidate"
+    $Bpc = Join-Path $root "target/debug/$candidate"
 }
 if (-not (Test-Path $Bpc)) {
-    throw "bpc not found: $Bpc`nBuild it first:  cd zig; zig build"
+    throw "bpc not found: $Bpc`nBuild it first: cargo build -p bpc-cli"
 }
 
 $hostIsWindows = -not [bool]$IsLinux

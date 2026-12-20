@@ -84,6 +84,13 @@ pub enum MirInstr {
         left: MirVReg,
         right: MirVReg,
     },
+    VectorBinary {
+        dest: MirVReg,
+        op: BinaryOp,
+        left: MirVReg,
+        right: MirVReg,
+        ty: Ty,
+    },
     Unary {
         dest: MirVReg,
         op: UnaryOp,

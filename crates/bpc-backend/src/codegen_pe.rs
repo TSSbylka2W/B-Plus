@@ -98,6 +98,7 @@ fn emit_start(
         .code_label(entry.id)
         .ok_or_else(|| BackendError::new("missing entry function label"))?;
     asm.bind(layout.start());
+    crate::cpu_features::emit_detect(asm, layout.cpu_features());
     asm.alu_imm32(AluOp::And, Reg::Rsp, -16);
     asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 544);
     asm.mov_imm64(Reg::Rcx, 65001);

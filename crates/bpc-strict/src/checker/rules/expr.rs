@@ -1,9 +1,8 @@
 use super::Rules;
 use super::domain::{
     CheckKind, InitState, Interval, PendingWait, ResourceKind, ResourceState, RootRef,
-    SendObligation, State, clamp_interval, fits_interval,
+    SendObligation, State,
 };
-use super::index::resolve_type_expr;
 use bpc_parser::ast::{Expr, ExprKind};
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
@@ -174,24 +173,7 @@ impl Rules<'_> {
             }
             ExprKind::Paren(inner) => self.eval_expr(inner, state, overflow),
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.eval_sizeof(operand),
-            ExprKind::Cast { operand, target } => {
-                let value = self.eval_expr(operand, state, overflow);
-                let target_ty = resolve_type_expr(target, self.resolution);
-                let escaping = matches!(target_ty, Ty::Ptr(_) | Ty::String);
-                let secret = value.secret
-                    || (matches!(target_ty, Ty::String) && self.secret_buffer_arg(operand, state));
-                self.consume_value_allowing_resource(&value, state, operand.span, escaping);
-                let resource = value.resource.clone();
-                let mut result = Self::cast_value(value, &target_ty);
-                result.secret = secret;
-                if escaping {
-                    if let Some(ResourceRef::Owned(source)) = resource {
-                        self.resource_transfer(source, state);
-                    }
-                    result.resource = None;
-                }
-                result
-            }
+            ExprKind::Cast { operand, target } => self.eval_cast(operand, target, state, overflow),
         }
     }
 
@@ -261,6 +243,7 @@ impl Rules<'_> {
         };
         let shape = match ty {
             Ty::Array { .. } => state.arrays.get(&id).cloned(),
+            Ty::Vector { .. } => Some(InitState::All),
             Ty::Named(_) => state.structs.get(&id).cloned(),
             _ => None,
         };
@@ -286,15 +269,5 @@ impl Rules<'_> {
             ref_target: state.ptr_targets.get(&id).copied(),
             thread_token: state.task_tokens.get(&id).copied(),
         }
-    }
-    fn cast_value(value: Value, target: &Ty) -> Value {
-        let interval = value.interval.map(|interval| {
-            if fits_interval(&interval, target) {
-                clamp_interval(interval, target)
-            } else {
-                Interval::from_type(target)
-            }
-        });
-        Value { interval, ..value }
     }
 }

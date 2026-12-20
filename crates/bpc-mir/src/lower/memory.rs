@@ -99,7 +99,7 @@ impl Lowerer<'_> {
         }
     }
 
-    fn storage_address(&mut self, storage: Storage) -> MirVReg {
+    pub fn storage_address(&mut self, storage: Storage) -> MirVReg {
         match storage {
             Storage::Slot(slot) => self.slot_address(slot),
             Storage::Reg(vreg) => vreg,

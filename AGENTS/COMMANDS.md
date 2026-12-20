@@ -273,9 +273,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 Параметры раннера:
 
 - `-Target host|windows|linux` — по умолчанию `host`;
-- `-Bpc <path>` — путь к компилятору. По умолчанию раннер ищет legacy-бинарь
-  `zig/zig-out/bin/bpc`, поэтому для текущего Rust-компилятора `-Bpc`
-  обязателен.
+- `-Bpc <path>` — путь к компилятору. По умолчанию раннер ищет
+  `target/debug/bpc(.exe)`; для явности передавайте
+  `-Bpc .\target\debug\bpc.exe`.
 
 Кейсы лежат в `tests/e2e/cases.txt`:
 
@@ -289,8 +289,8 @@ Windows-only кейсов `threads`, `atomics`, `thread_pool`); седьмое �
 (`freestanding_kernel`). Пустые поля сохраняют разделители, например
 `||0||llvm`.
 
-Счётчики: в `cases.txt` 78 кейсов. На Windows-цели выполняются все 78; на
-Linux-цели 3 Windows-only строки пропускаются, остальные 75 выполняются (из них
+Счётчики: в `cases.txt` 79 кейсов. На Windows-цели выполняются все 79; на
+Linux-цели 3 Windows-only строки пропускаются, остальные 76 выполняются (из них
 2 LLVM-режима и 1 freestanding). На Windows-хосте Linux-образы не исполняются: раннер вызывает
 `bpc run ... --target linux -o <tmp>` и проверяет, что команда вернула код 1 с
 сообщением `cannot run`, а файл прошёл структурную проверку `Test-ElfImage`
