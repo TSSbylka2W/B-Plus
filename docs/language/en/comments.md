@@ -1,20 +1,23 @@
 # Comments
 
-Two kinds of single-line comments are supported.
+## 1. Lexical rule
 
-## Slashes
+A comment starts with `//` or `--` and runs to the end of the line:
+
+```text
+comment ::= ("//" | "--") char* EOL
+```
 
 ```bplus
 // comment to end of line
-```
-
-## Double dash
-
-```bplus
 -- also a comment to end of line
 ```
 
-## Example
+Comments are allowed on any line, including trailing after statements. The
+lexer discards them: they do not affect syntax, types, code generation or the
+binary.
+
+## 2. Example
 
 ```bplus
 -- PLAN example
@@ -30,17 +33,19 @@ state Running {
 fire start
 ```
 
-Comments do not affect code generation and are not emitted into the binary.
+## 3. Limitations
 
-## Limitations
-
-| Feature | Status |
-|---------|--------|
+| Form | Status |
+|------|--------|
 | `// ...` | ✅ |
 | `-- ...` | ✅ |
-| block `/* ... */` | ⛔ |
+| block `/* ... */` | ⛔ (not supported) |
 
-## See also
+Comments are forbidden in the compiler sources (`crates/`) by `CODE_RULES.md`;
+that rule does not apply to user `.bplus` programs.
+
+## 4. See also
 
 - [PLAN](plan.md)
 - [Functions](functions.md)
+- [Lexer in FORMAL.md](../../FORMAL.md)

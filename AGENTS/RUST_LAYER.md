@@ -1,104 +1,112 @@
-# Rust-слой: устройство и правила
+# Rust-слой: границы и правила
 
-Текущий компилятор B+ полностью написан на Rust: workspace из 16 крейтов в
-`crates/`, edition 2024, версия `1.0.0-dev`.
+Компилятор B+ целиком реализован на Rust: workspace из 16 крейтов в
+`crates/`, edition 2024, `1.0.0-dev`. Внешних крейтов нет. Нативный путь
+не требует LLVM, libc, CRT или внешнего линкера; `clang` нужен только
+явному LLVM-режиму и `--release` на host-цели.
 
-## Роли
+## 1. Крейты
 
-| Компонент | Где | Задача |
-|-----------|-----|--------|
-| B+ | `.bplus` | язык пользователя |
-| Rust | `crates/` | frontend, проверки, IR, оптимизации, бэкенд, линкеры/PE/ELF, рантаймы, CLI |
+| Крейт | Ответственность | Ключевые инварианты |
+|-------|-----------------|---------------------|
+| `bpc-diagnostics` | коды, спаны, `Diagnostic`, `Edit`/`Fix`, `apply_edits`, рендер | `validate`; детерминированная сортировка |
+| `bpc-source` | `SourceFile`, `SourceMap`, `LineIndex` | `offset ↦ (row, col)` по `LineIndex` |
+| `bpc-lexer` | токенизация | максимальное поглощение; спаны монотонны |
+| `bpc-parser` | AST, парсер, `load_program`, десугаринги | фиксированная точка импортов; непересекающиеся спаны файлов |
+| `bpc-resolver` | имена, области, импорты | каждая ссылка имеет ровно один `DefId` |
+| `bpc-typecheck` | типы, вывод, borrow checker, layout, const-eval, `match` | займы по `perm : Place → 2^{R,W,F}` |
+| `bpc-strict` | правила `E04xx`/`E05xx`, PLAN/pipeline | абстрактная интерпретация `A = (E,C,Λ,T,K)` |
+| `bpc-hir` | HIR, `HirPipeline` | типы функций известны до понижения тел |
+| `bpc-bir` | BIR, PLAN-машина, верификатор | верификатор вызывается тестами, не CLI |
+| `bpc-mir` | MIR, оптимизации, верификатор | `verify_program` — структурный предикат |
+| `bpc-llvm` | LLVM IR, аннотации, запуск `clang` | только host-триплет |
+| `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, рантаймы | `TOTAL=40`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320` |
+| `bpc-vm` | байткод-VM, встроенные функции | эталон для дифференциальных тестов; нативный путь её не использует |
+| `bpc-proto` | IP/TCP/UDP, HTTP, WebSocket | общий код для тестов/инструментов |
+| `bpc-sys` | сокеты, IOCP/epoll/io_uring, SIMD | единственный крейт с `unsafe` |
+| `bpc-cli` | бинарник `bpc`, команды, `fmt`, `fix`, `explain`, `hlsl`, `graph` | единственный корень графа зависимостей |
 
-## Крейты
+Граф зависимостей — DAG, описан в [ARCHITECTURE.md](ARCHITECTURE.md) §2.
 
-| Крейт | Ответственность |
-|-------|-----------------|
-| `bpc-diagnostics` | коды, спаны, `Diagnostic`, `Edit`/`Fix`, `apply_edits`, рендер human/JSON |
-| `bpc-source` | `SourceFile`, `SourceMap`, `LineIndex` (байтовые смещения ↔ строки/колонки) |
-| `bpc-lexer` | токенизация |
-| `bpc-parser` | AST, парсер, загрузка `import` (`load_program`), generic/trait/derive rewrite |
-| `bpc-resolver` | имена, области видимости, импорты |
-| `bpc-typecheck` | типы, вывод, borrow checker, layout, const-eval, `match` |
-| `bpc-strict` | строгий чекер: все правила `E04xx`/`E05xx` и проверки PLAN/pipeline |
-| `bpc-hir` | HIR и понижение из AST |
-| `bpc-bir` | BIR, понижение HIR/PLAN, верификатор |
-| `bpc-mir` | MIR, понижение BIR, оптимизации, верификатор |
-| `bpc-llvm` | LLVM IR (`emit-llvm`), аннотации памяти, запуск через `clang` |
-| `bpc-backend` | нативный x64-кодоген, PE32+/ELF64/DLL, встроенные рантаймы |
-| `bpc-vm` | байткод-VM и встроенные функции; тесты семантики, нативный путь её не использует |
-| `bpc-proto` | протокольные типы (IP/TCP/UDP, HTTP, WebSocket); общий код для тестов/инструментов |
-| `bpc-sys` | системная граница: сокеты, события IOCP/epoll/io_uring, SIMD-суммы |
-| `bpc-cli` | бинарник `bpc`, команды, форматтер, фиксер, `explain`, `hlsl`, `graph` |
+## 2. Правила Rust-слоя
 
-## Границы и правила
+1. `#![forbid(unsafe_code)]` во всех крейтах, кроме `bpc-sys`. В `bpc-sys`
+   единственное место `unsafe` — SIMD-интринсики AVX2/SSE2/SSE4.2 в
+   `simd.rs`, локально, с `// SAFETY:`; у крейта собственный `[lints]`
+   вместо наследования `workspace = true`.
+2. В продакшене запрещены `unwrap()`, `expect()`, `panic!()`, `todo!()`;
+   ошибки передаются через `Result`/`Option` и `?`. В тестах
+   `expect("...")` допустим для предусловий.
+3. `#[allow(...)]` запрещён. `clippy::pedantic` и `clippy::nursery` включены
+   на уровне workspace как `deny`; в корневом `Cargo.toml` ослаблены только
+   doc- и `must_use`-правила.
+4. Комментарии в коде не пишутся: смысл выражается именами, разбиением и
+   тестами.
+5. `.rs` ≤ 300 строк; функция ≤ 100 строк; UTF-8 без BOM.
+6. Диагностика — структурированные данные; текст создаёт рендер.
+7. Новый код ошибки синхронно добавляется в `explain_*.rs`, `ACTIVE_CODES`
+   (`crates/bpc-cli/src/explain_tests.rs`), `AGENTS/ERROR_CODES.md` и таблицы
+   `docs/language[/en]/diagnostics.md`.
 
-- `#![forbid(unsafe_code)]` стоит во всех крейтах, кроме `bpc-sys`: там
-  единственное разрешённое место для `unsafe` — SIMD-интринсики AVX2/SSE2/
-  SSE4.2 в `simd.rs` (локально, с `// SAFETY:`), и у крейта свой `[lints]`
-  вместо наследования `workspace = true`. В остальных крейтах `unsafe` не
-  добавляется.
-- В продакшене запрещены `unwrap()`, `expect()`, `panic!()`, `todo!()`;
-  ошибки передаются через `Result`/`Option` и `?`.
-- Подавление линтов (`#[allow(...)]`) запрещено; `clippy::pedantic` и
-  `clippy::nursery` включены на уровне workspace (`deny`; в корневом
-  `Cargo.toml` отдельно ослаблены только doc- и `must_use`-правила).
-- Комментарии в коде не пишутся; имена и структура должны читаться сами.
-- Файл `.rs` — не длиннее 300 строк, функция — не длиннее 100 строк.
-- Исходники UTF-8 без BOM.
-- Диагностика — структурированные данные; текст формирует рендер.
-- Каждый новый код ошибки добавляется в `explain_*.rs`, `ACTIVE_CODES` в
-  `crates/bpc-cli/src/explain_tests.rs`, `AGENTS/ERROR_CODES.md` и таблицы
-  `docs/language[/en]/diagnostics.md`.
+Проверка лимитов:
 
-## Диагностика для ИИ-агентов
+```powershell
+Get-ChildItem crates -Recurse -Filter *.rs |
+  ForEach-Object { [pscustomobject]@{ Lines = (Get-Content $_.FullName).Count; Path = $_.FullName } } |
+  Where-Object Lines -gt 300
+```
 
-Источник правды — структурированная диагностика:
+## 3. Диагностика как контракт
 
-- `bpc-diagnostics::Diagnostic`: `id`, `severity`, `stage`, `message`, `file`,
-  `span`, `expected`, `found`, `help`, `fixes`, `related`, `docs`, `trace_id`;
-- `stage` — `Diagnostic::Stage` (`lexer|parser|frontend|hir|thir|bir|mir|
-  backend|linker|internal`), а `stage` в карточке `bpc explain` —
-  отдельная классификация каталога (`parse|sema|type|layout|strict|frontend|
-  hir|bir|mir`);
-- спаны байтовые, порядок детерминированный, каскадные ошибки запрещены;
-- `bpc explain <код> [--format=human|json|agent]` отдаёт карточку кода
-  (`bpc.explain/1`), `--format=json`/`agent` — одинаковый JSON с полями
-  `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`;
+`bpc_diagnostics::Diagnostic`:
+
+```text
+Diagnostic = {
+  id, severity, stage, message, file, span,
+  expected, found, help, fixes, related, docs, trace_id
+}
+```
+
+- `Diagnostic::Stage` (`severity`-независимо): `lexer|parser|frontend|hir|
+  thir|bir|mir|backend|linker|internal`.
+- `stage` в карточке `bpc explain` — другая классификация каталога:
+  `parse|sema|type|layout|strict|frontend|hir|bir|mir`. Не смешивать.
+- Спаны байтовые; каскадные ошибки запрещены.
+- `bpc explain <code> [--format=human|json|agent]` возвращает карточку
+  `bpc.explain/1`; `json` и `agent` дают одинаковый JSON.
 - `BPC_DIAG_LOG=<path>` дописывает JSONL-конверт
-  `{ts,event:"diagnostic",kind,args,diagnostic|message}` при неуспешном вызове
-  `bpc` (`Err`); поля кода возврата нет, ошибки записи журнала игнорируются.
+  `{ts,event:"diagnostic",kind,args,diagnostic|message}` только при
+  `Err`-выходе команды; ошибки записи игнорируются.
 
-Полная спецификация: [AI_ERRORS.md](AI_ERRORS.md), схемы: [schemas/](schemas/),
-каталог кодов: [ERROR_CODES.md](ERROR_CODES.md).
+Спецификация: [AI_ERRORS.md](AI_ERRORS.md), схемы:
+[schemas/](schemas/), каталог: [ERROR_CODES.md](ERROR_CODES.md).
 
-## Сборка
+## 4. Сборка
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
 cargo +stable-x86_64-pc-windows-gnu test --workspace
-cargo +stable-x86_64-pc-windows-gnu fmt --all
+cargo +stable-x86_64-pc-windows-gnu fmt --all -- --check
 cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings
 ```
 
-На Linux используется обычный `cargo` (без Windows-суффикса тулчейна).
-Результат сборки: `target/debug/bpc.exe` (Windows) или `target/debug/bpc`
-(Linux). Release-сборка — `--release`.
+На Linux — обычный `cargo`. Артефакты: `target/debug/bpc.exe` (Windows)
+или `target/debug/bpc` (Linux); release — `--release`.
 
-## История миграции
+## 5. История миграции
 
-Zig-реализация, её сборочные скрипты и CI удалены из рабочего дерева. Они не
-являются частью Cargo-workspace и не должны использоваться как источник истины
-по текущему поведению; исторические сведения остаются в `CHANGELOG.md` и
-истории Git.
+Zig-реализация, её сборочные скрипты и CI удалены из рабочего дерева и
+сохранены в ветке `archive/zig-legacy` и истории `CHANGELOG.md`. Они не
+входят в Cargo-workspace и не являются источником истины по текущему
+поведению.
 
-## Правила для агентов
+## 6. Правила для агентов
 
-1. Не возвращать удалённые Zig-пути и скрипты в сборку, CI или документацию.
+1. Не возвращать удалённые Zig-пути и скрипты в сборку, CI и документацию.
 2. Не добавлять `unsafe`, `unwrap`, `expect`, `panic!`, `todo!`, `#[allow]`.
-3. Не превышать лимиты 300 строк на файл и 100 строк на функцию.
+3. Не превышать 300 строк на файл и 100 строк на функцию.
 4. Не добавлять комментарии в код; документация живёт в `docs/` и `AGENTS/`.
 5. Не менять формат диагностики без обновления схем, тестов и документации.
-6. Любая новая возможность должна работать на Windows и Linux и быть покрыта
-   тестами (unit + E2E, если применимо).
-7. После изменений прогонять fmt, clippy, `cargo test --workspace` и E2E.
+6. Новая возможность обязана работать на Windows и Linux и быть покрыта
+   unit- и, если применимо, E2E-тестами.
+7. После изменений прогонять `fmt`, `clippy`, `cargo test --workspace` и E2E.

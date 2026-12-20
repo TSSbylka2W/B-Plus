@@ -1,87 +1,62 @@
-# AGENTS — стартовая точка для ИИ-агентов и новых разработчиков
+# AGENTS — точка входа для разработчиков и ИИ-агентов
 
-Эта папка — единственный источник правды о том, **что такое B+**, **как он
-устроен**, **какие команды использовать** и **что делать дальше**. Если ты
-агент, который только что получил доступ к репозиторию — прочитай файлы по
-порядку. Никакой другой контекст не нужен.
+Каталог фиксирует инварианты проекта: что такое B+, как устроен `bpc`, какие
+команды использовать и что запрещено. Формальная модель — в
+[../docs/FORMAL.md](../docs/FORMAL.md).
 
-## Три вещи, которые надо понять сразу
+## 1. Три базовых факта
 
-1. **Текущий компилятор написан на Rust.** Workspace в `crates/` собирается
-   Cargo (`bpc 1.0.0-dev`), исходники языка — `.bplus`. Это единственная
-   реализация компилятора в репозитории. Подробности:
-   [ARCHITECTURE.md](ARCHITECTURE.md), [DEPENDENCIES.md](DEPENDENCIES.md).
-2. **Один исходник — Windows и Linux одновременно.** `.bplus` не содержит
-   `#ifdef`. Нативный бэкенд сам пишет PE32+ для Windows и ELF64 для Linux.
-   Подробности: [PLATFORMS.md](PLATFORMS.md).
-3. **В коде нет комментариев. От слова совсем.** Код должен читаться сам.
-   Подробности: [CODE_STYLE.md](CODE_STYLE.md) и [../CODE_RULES.md](../CODE_RULES.md).
+1. **Компилятор — Rust-workspace.** `crates/`, 16 крейтов, edition 2024,
+   версия `1.0.0-dev`; исходники языка — `.bplus`. Единственная реализация
+   компилятора. Детали: [ARCHITECTURE.md](ARCHITECTURE.md),
+   [DEPENDENCIES.md](DEPENDENCIES.md).
+2. **Один исходник — Windows и Linux.** В `.bplus` нет `#ifdef`. Нативный
+   бэкенд пишет PE32+ и ELF64 сам, без линкера, ассемблера, libc и CRT.
+   Детали: [PLATFORMS.md](PLATFORMS.md).
+3. **В коде нет комментариев.** Смысл задаётся именами, декомпозицией и
+   тестами; исключение — `// SAFETY:` перед `unsafe` в `bpc-sys`. Детали:
+   [CODE_STYLE.md](CODE_STYLE.md), [../CODE_RULES.md](../CODE_RULES.md).
 
-## Полное дерево папки AGENTS
+## 2. Порядок чтения
 
-```
-C:\B-Plus\AGENTS\
-├── README.md            этот файл: точка входа и порядок чтения
-├── PHILOSOPHY.md        зачем язык, идеология, границы
-├── CODE_STYLE.md        правила кода, включая запрет комментариев
-├── DEPENDENCIES.md      автономность и отсутствие внешних зависимостей
-├── ARCHITECTURE.md      архитектура компилятора и слоёв
-├── INTERNALS.md         подробный пайплайн до файлов и функций
-├── PLATFORMS.md         Windows (PE) + Linux (ELF) в деталях
-├── COMMANDS.md          все команды: сборка, тесты, запуск, отладка
-├── STRICTNESS.md        правила строгого чекера
-├── ERROR_CODES.md       стабильные коды диагностик (119 активных)
-├── AI_ERRORS.md         диагностика как API и типичные ошибки агентов
-├── RUST_LAYER.md        Rust-крейты, границы и правила
-├── TREE.md              полное дерево всего репозитория
-├── AGENTS_TREE.md       полное дерево этой папки и правила поддержки
-├── STATUS.md            что сделано, что проверено, что дальше
-├── GOTCHAS.md           реальные грабли, которые уже были
-└── schemas\             JSON Schema контрактов и эталонные примеры
-    ├── README.md
-    ├── diagnostic.schema.json
-    ├── explain.schema.json
-    ├── diag_log.schema.json
-    └── examples\        diagnostic.json, explain.json, diag_log.jsonl
-```
+| # | Файл | Содержание |
+|---|------|------------|
+| 1 | [PHILOSOPHY.md](PHILOSOPHY.md) | инварианты и границы проекта |
+| 2 | [CODE_STYLE.md](CODE_STYLE.md) | правила кода |
+| 3 | [DEPENDENCIES.md](DEPENDENCIES.md) | зависимости и автономность |
+| 4 | [ARCHITECTURE.md](ARCHITECTURE.md) | конвейер, крейты, диагностика, платформы |
+| 5 | [PLATFORMS.md](PLATFORMS.md) | PE32+, ELF64, freestanding, выбор бэкенда |
+| 6 | [INTERNALS.md](INTERNALS.md) | карта исходников и инварианты проходов |
+| 7 | [COMMANDS.md](COMMANDS.md) | сборка, тесты, запуск, отладка |
+| 8 | [STRICTNESS.md](STRICTNESS.md) | абстрактная область и правила `bpc-strict` |
+| 9 | [ERROR_CODES.md](ERROR_CODES.md) | 119 активных кодов диагностик |
+| 10 | [RUST_LAYER.md](RUST_LAYER.md) | границы и правила Rust-слоя |
+| 11 | [TREE.md](TREE.md) | дерево репозитория |
+| 12 | [AGENTS_TREE.md](AGENTS_TREE.md) | дерево этого каталога |
+| 13 | [STATUS.md](STATUS.md) | проверенное состояние |
+| 14 | [GOTCHAS.md](GOTCHAS.md) | известные ловушки |
+| 15 | [AI_ERRORS.md](AI_ERRORS.md) | контракт структурированной диагностики |
+| 16 | [schemas/README.md](schemas/README.md) | JSON Schema контрактов и примеры |
 
-## Порядок чтения
+Остальная документация — [../docs/README.md](../docs/README.md).
 
-| # | Файл | О чём |
-|---|------|-------|
-| 1 | [PHILOSOPHY.md](PHILOSOPHY.md) | Зачем существует язык, его идеология, границы |
-| 2 | [CODE_STYLE.md](CODE_STYLE.md) | Жёсткие правила кода (в т.ч. **без комментариев**) |
-| 3 | [DEPENDENCIES.md](DEPENDENCIES.md) | Автономность, допустимые зависимости, как проверить |
-| 4 | [ARCHITECTURE.md](ARCHITECTURE.md) | Пайплайн компилятора, слои, бэкенды, рантаймы |
-| 5 | [PLATFORMS.md](PLATFORMS.md) | Windows и Linux: как один исходник даёт две платформы |
-| 6 | [INTERNALS.md](INTERNALS.md) | Глубокое погружение: от токена до машинного кода |
-| 7 | [COMMANDS.md](COMMANDS.md) | Все команды сборки, тестов, запуска, отладки |
-| 8 | [STRICTNESS.md](STRICTNESS.md) | Что запрещает строгий чекер и как читать диагностику |
-| 9 | [ERROR_CODES.md](ERROR_CODES.md) | Стабильные коды ошибок и примеры |
-| 10 | [RUST_LAYER.md](RUST_LAYER.md) | Крейты, границы и правила Rust-слоя |
-| 11 | [TREE.md](TREE.md) | Дерево каталогов: что где лежит |
-| 12 | [AGENTS_TREE.md](AGENTS_TREE.md) | Дерево этой папки и правила её поддержки |
-| 13 | [STATUS.md](STATUS.md) | Текущее состояние, проверки, дорожная карта |
-| 14 | [GOTCHAS.md](GOTCHAS.md) | Грабли, на которые уже наступали |
+## 3. TL;DR
 
-Остальная документация — в [../docs/README.md](../docs/README.md).
+- **Язык:** B+ — собственный синтаксис (`{}`-блоки, `fn`, `let`/`let mut`/
+  `var`, явные типы, `state`/`on`/`entry`/`pipeline`), два домена: METAL
+  (`fn`, типы, `pipeline`) и PLAN (`state`, события, `fire`).
+- **Компилятор:** `bpc 1.0.0-dev`, Rust, edition 2024, 16 крейтов.
+- **Конвейер:** `load → resolve → typecheck → strict → HIR → BIR → MIR →
+  optimize → verify → native x64 PE/ELF | LLVM IR`.
+- **Автономность:** нативный путь не требует LLVM, линкеров, libc, CRT;
+  PE/ELF пишутся байтами в `bpc-backend`.
+- **Один исходник — две платформы:** `bpc run hello.bplus --target windows`
+  и `--target linux`.
+- **Диагностика:** 119 активных кодов; источники синхронизированы:
+  `bpc explain`, `ERROR_CODES.md`, `docs/language[/en]/diagnostics.md`.
+- **Код:** без комментариев, точные имена, `.rs` ≤ 300 строк, функция ≤ 100.
 
-## TL;DR
-
-- **Язык:** B+ — Python-подобный синтаксис, нативная скорость, два поддомена:
-  `METAL` (императивный код + GPU `pipeline`) и `PLAN` (состояния/события).
-- **Компилятор:** `bpc 1.0.0-dev` на Rust (edition 2024, 16 крейтов).
-- **Пайплайн:** parser + imports → resolver → typecheck → strict → HIR → BIR →
-  MIR → оптимизация/верификация → native x64 PE/ELF или LLVM IR.
-- **Главная фишка:** нативный путь не требует LLVM, внешних линкеров, libc и
-  CRT; PE/ELF пишутся собственным Rust-бэкендом.
-- **Один исходник → две платформы:** `bpc run hello.bplus --target windows` и
-  `bpc run hello.bplus --target linux`.
-- **Диагностика:** 119 активных кодов, все в `bpc explain`, `AGENTS/ERROR_CODES.md`
-  и `docs/language[/en]/diagnostics.md`.
-- **Код:** без комментариев, читаемый, с точными именами; `.rs` ≤ 300 строк.
-
-## Быстрый старт (30 секунд)
+## 4. Быстрый старт
 
 ```powershell
 cd C:\B-Plus
@@ -92,63 +67,64 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-Ожидаемый результат E2E на Windows: `79 passed, 0 failed`. На Linux-цели
-(`-Target linux`) — 76 кейсов (3 Windows-only пропускаются; 2 LLVM-кейса
-проверяются через `emit-llvm`, а при наличии `clang` исполняются; freestanding
-проверяется как ELF/flat-образы).
+Ожидаемо: workspace — 550 тестов, E2E Windows — `79 passed, 0 failed`,
+E2E `-Target linux` — `76 passed, 0 failed` (3 Windows-only пропущены;
+2 LLVM-кейса без `clang` в `PATH` проверяются по маркерам IR; freestanding —
+ELF/flat-структурно).
 
-## Что НЕЛЬЗЯ делать
+## 5. Запреты
 
 ### Зависимости и платформа
 
-- Добавлять внешние крейты в обход правил `CODE_RULES.md` и ревью.
-- Вызывать внешний линкер/ассемблер из нативного пути компилятора.
-- Подключать libc/CRT в генерируемые программы; Windows-образ импортирует
-  только `kernel32.dll` и `ws2_32.dll`, Linux-образ статический без `PT_INTERP`.
-- Скачивать что-либо во время сборки.
+- Внешние крейты в workspace — только по правилам `CODE_RULES.md` и ревью;
+  сейчас внешних крейтов нет.
+- Внешний линкер/ассемблер в нативном пути запрещён.
+- libc/CRT в генерируемых образах запрещены: Windows импортирует
+  `kernel32.dll` (18), `kernelbase.dll` (3), `ws2_32.dll` (19); Linux-образ
+  статический, без `PT_INTERP`.
+- Скачивание чего-либо во время сборки запрещено.
 
 ### Язык и код
 
-- Писать комментарии в коде (см. [CODE_STYLE.md](CODE_STYLE.md)).
-- Оставлять `unwrap()`, `expect()`, `panic!()`, `todo!()` в продакшене.
-- Подавлять линты (`#[allow(...)]`) вместо исправления причины.
-- Добавлять UTF-8 BOM в исходники.
-- Оставлять файл `.rs` длиннее 300 строк или функцию длиннее 100 строк.
-- Ломать одну из платформ: возможность должна работать на Windows и Linux
-  (кроме явно Windows-only вещей вроде `bpc dll`).
+- Комментарии в коде (кроме `// SAFETY:` в `bpc-sys`).
+- `unwrap()`, `expect()`, `panic!()`, `todo!()` в продакшене.
+- `#[allow(...)]` вместо исправления предупреждения.
+- UTF-8 BOM; `.rs` > 300 строк; функция > 100 строк.
+- Поломка одной из платформ: возможность обязана работать на Windows и
+  Linux (исключение — явно Windows-only `bpc dll`).
 
 ### Процесс
 
-- Делать commit/push без явной просьбы пользователя.
-- Удалять незнакомые файлы/изменения: сначала выясни, чья это работа.
-- Забывать обновить `ERROR_CODES.md` и таблицы диагностик при добавлении или
-  удалении кода ошибки (полноту проверяет тест `explain_tests.rs`:
-  `ACTIVE_CODES` должен точно совпадать с каталогом `explain_*.rs`).
+- Commit/push без явной просьбы пользователя.
+- Удаление незнакомых файлов и изменений до выяснения авторства.
+- Правка диагностики без синхронизации `explain_*.rs`, `ACTIVE_CODES`
+  (`explain_tests.rs`), `ERROR_CODES.md` и таблиц `diagnostics.md`.
 
-## Карта репозитория (кратко)
+## 6. Карта репозитория
 
-```
+```text
 C:\B-Plus\
-├── AGENTS\          документация для агентов (эта папка)
-├── crates\          Rust workspace: 16 крейтов компилятора и CLI
-├── examples\        примеры .bplus (METAL, PLAN, GPU, сеть, stage3–9)
-├── std\             модули стандартной библиотеки
-├── tests\           E2E: cases.txt, run.ps1, expected/; lessons/
-├── docs\            README.md (индекс), LANGUAGE.md, ROADMAP.md, language/
-├── benchmarks\      бенчмарки B+ против Rust/C/C++/Python
-├── fuzz\            отдельный fuzz-крейт (libfuzzer-sys), исключён из workspace
-├── Cargo.toml       workspace Rust-компилятора
-└── README.md        актуальный обзор и быстрый старт
+├── AGENTS\      эта папка
+├── crates\      Rust workspace: 16 крейтов
+├── examples\    примеры .bplus
+├── std\         стандартная библиотека
+├── tests\       E2E (cases.txt, run.ps1, expected/), lessons/
+├── docs\        README.md, FORMAL.md, LANGUAGE.md, ROADMAP.md, language/
+├── benchmarks\  замеры B+ против Rust/C/C++/Python
+├── fuzz\        отдельный fuzz-крейт (libfuzzer-sys), вне workspace
+├── Cargo.toml   workspace компилятора
+└── README.md    обзор и быстрый старт
 ```
 
-Полное дерево — в [TREE.md](TREE.md).
+Полное дерево — [TREE.md](TREE.md).
 
-## Если ты агент и не знаешь, с чего начать
+## 7. Алгоритм работы агента
 
-1. Прочитай `PHILOSOPHY.md` и `CODE_STYLE.md` — это рамки.
-2. Прочитай `ARCHITECTURE.md` и `RUST_LAYER.md` — устройство текущего кода.
-3. Запусти `cargo test --workspace` и E2E с `-Bpc .\target\debug\bpc.exe` —
-   убедись, что база зелёная.
-4. Посмотри `STATUS.md` — там написано, что проверено и что дальше.
-5. Перед правкой кода открой `GOTCHAS.md` и `AGENTS/ERROR_CODES.md`.
-6. После правки прогони fmt, clippy, workspace-тесты и E2E.
+1. Прочитать `PHILOSOPHY.md`, `CODE_STYLE.md`.
+2. Прочитать `ARCHITECTURE.md`, `RUST_LAYER.md`, `GOTCHAS.md`.
+3. Прогнать `cargo test --workspace` и E2E с `-Bpc .\target\debug\bpc.exe`;
+   зафиксировать базовую линию.
+4. Сверить `STATUS.md`: что проверено, что в roadmap.
+5. Перед правкой кода — `GOTCHAS.md` и `ERROR_CODES.md`.
+6. После правки — `fmt`, `clippy -D warnings`, `cargo test --workspace`,
+   E2E обеих целей; обновить документацию, если изменились факты.

@@ -1,9 +1,12 @@
 # B+ Language Reference
 
-One index, split by topic. The large README sections are broken into small
-documents so each topic can be read on its own.
+Topic index. B+ is a compiled language with its own syntax: `{}` blocks, `fn`,
+`let`/`let mut`/`var`, explicit types, and the METAL and PLAN domains. The
+formal model and the limits of what is proven are in
+[../FORMAL.md](../../FORMAL.md); the language charter is
+[../LANGUAGE.md](../../LANGUAGE.md).
 
-## Start here
+## 1. Topics
 
 | Topic | Document | Status |
 |-------|----------|--------|
@@ -11,7 +14,7 @@ documents so each topic can be read on its own.
 | Variables and assignments | [variables.md](variables.md) | ✅ |
 | Types and literals | [types.md](types.md) | ✅ |
 | Operators and precedence | [operators.md](operators.md) | ✅ |
-| `if`, `while`, `for`, `break`, `continue` | [control-flow.md](control-flow.md) | ✅ |
+| `if`, `while`, `for`, `break`, `continue`, `match`, `when` | [control-flow.md](control-flow.md) | ✅ |
 | Functions, parameters, `return`, `extern fn` | [functions.md](functions.md) | ✅ |
 | Arrays and slices | [collections.md](collections.md) | ✅ |
 | Structs and enums | [structs-enums.md](structs-enums.md) | ✅ |
@@ -21,29 +24,30 @@ documents so each topic can be read on its own.
 
 Russian originals: [../README.md](../README.md).
 
-## Legend
+Legend: ✅ — implemented and covered by tests; 🟡 — syntax accepted, behaviour
+limited; ⛔ — not implemented, not for production use.
 
-| Mark | Meaning |
-|------|---------|
-| ✅ | works and is verified |
-| 🟡 | syntax is accepted, behavior is limited |
-| ⛔ | WIP: not implemented, do not use in production |
+## 2. Two domains
 
-## Two domains
+```text
+B+ = METAL ∪ PLAN
+METAL : fn, let/let mut/var, types, struct/enum, pipeline, HLSL
+PLAN  : state, on, always, timeout, entry, exit, fire, final state
+```
 
-B+ has exactly two domains in one syntax:
+- **METAL** — regular code: functions, variables, types, loops, `extern fn`,
+  `pipeline`/HLSL.
+- **PLAN** — deterministic state machines: `state`, transitions `on`/`always`/
+  `timeout`, `entry`/`exit`, `fire`.
 
-- **PLAN** — state machines: `state`, `on`, `always`, `entry`, `exit`, `fire`.
-- **METAL** — regular code: `fn`, `var`, `if`, `while`, `for`, `extern fn`.
-  GPU/pipeline (`pipeline`, HLSL generation) belongs to METAL, not to a
-  separate domain.
+The parser reads the whole file and classifies each declaration by its kind:
+`state` belongs to PLAN; `fn` and `pipeline` belong to METAL. One file may
+contain both domains.
 
-The parser reads the whole file and classifies each declaration by its kind.
+## 3. Verification baseline
 
-## Verified baseline
-
-The current implementation is the Rust compiler `bpc 1.0.0-dev`. Features are
-verified with:
+The implementation is the Rust compiler `bpc 1.0.0-dev`, 16 crates under
+`crates/`. Feature checks:
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu test --workspace
@@ -51,18 +55,22 @@ cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-`cargo test --workspace` includes all crate unit tests and the
-`tests/lessons/` diagnostics lessons; the E2E runner executes
-`tests/e2e/cases.txt`.
+`cargo test --workspace` includes crate unit tests and `tests/lessons/`; the
+E2E runner executes `tests/e2e/cases.txt` (79 cases on the Windows target, 76
+on the Linux target; 3 Windows-only cases are skipped). On an English-locale
+host use `cargo test --workspace` and `cargo build -p bpc-cli`.
 
-## Important
+## 4. Boundaries
 
-Limitations are documented honestly. A ⛔ construct may parse but does not
-produce correct code yet. Do not rely on it in working programs.
+The documentation states only verified properties. A ⛔ construct may parse
+but is not required to produce correct code; do not use it in working
+programs. Where this reference is silent, the source of truth is `crates/` and
+the tests.
 
-## Links
+## 5. Links
 
 - [Documentation index](../../README.md)
+- [Formal model](../../FORMAL.md)
 - [Roadmap](../../ROADMAP.md)
 - [Project status](../../../AGENTS/STATUS.md)
 - [Error codes](../../../AGENTS/ERROR_CODES.md)

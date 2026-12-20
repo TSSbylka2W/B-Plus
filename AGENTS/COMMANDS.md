@@ -1,9 +1,10 @@
 # Команды: сборка, тесты, запуск, отладка
 
-Все команды выполняются из `C:\B-Plus`, если не указано иное. Компилятор —
-Rust-workspace в `crates/`, сборка и проверки выполняются через Cargo.
+Рабочий каталог — `C:\B-Plus`. Компилятор — Rust-workspace в `crates/`;
+сборка и проверки — через Cargo. На Linux используется `cargo` без
+Windows-суффикса, бинарник — `./target/debug/bpc`.
 
-## Быстрая шпаргалка
+## 1. Шпаргалка
 
 | Задача | Команда |
 |--------|---------|
@@ -11,38 +12,30 @@ Rust-workspace в `crates/`, сборка и проверки выполняют
 | Собрать `bpc` (release) | `cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli --release` |
 | Unit-тесты + уроки | `cargo +stable-x86_64-pc-windows-gnu test --workspace` |
 | Форматирование | `cargo +stable-x86_64-pc-windows-gnu fmt --all` |
+| Проверка формата | `cargo +stable-x86_64-pc-windows-gnu fmt --all -- --check` |
 | Clippy | `cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warnings` |
 | E2E (Windows) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe` |
 | E2E (Linux-цель) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe` |
 | Запустить пример | `.\target\debug\bpc.exe run examples\hello.bplus` |
-| Собрать образ без запуска | `.\target\debug\bpc.exe build examples\hello.bplus --release -o hello.exe` |
+| Собрать без запуска | `.\target\debug\bpc.exe build examples\hello.bplus --release -o hello.exe` |
 | Проверить без кодогена | `.\target\debug\bpc.exe check examples\stage9_unified.bplus` |
 | Самодиагностика | `.\target\debug\bpc.exe doctor` |
 | Версия | `.\target\debug\bpc.exe --version` |
 
-На Linux используется `cargo` без `+stable-x86_64-pc-windows-gnu`; бинарник —
-`./target/debug/bpc`.
+## 2. Сборка компилятора
 
-## Сборка Rust-компилятора
-
-Workspace: `Cargo.toml`, 16 крейтов в `crates/`, edition 2024, версия
-`1.0.0-dev`. Отдельный `rust-toolchain.toml` не требуется; используйте
-установленный stable (на Windows в этой среде —
-`stable-x86_64-pc-windows-gnu`).
+Workspace: `Cargo.toml`, 16 крейтов, edition 2024, `1.0.0-dev`. Отдельный
+`rust-toolchain.toml` не требуется; используется установленный stable (на
+Windows в этой среде — `stable-x86_64-pc-windows-gnu`).
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
 .\target\debug\bpc.exe --version
-```
-
-Release-сборка:
-
-```powershell
 cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli --release
 .\target\release\bpc.exe run examples\hello.bplus
 ```
 
-## Проверки качества
+## 3. Проверки качества
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu fmt --all
@@ -51,18 +44,19 @@ cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warni
 cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```
 
-`cargo test --workspace` включает unit-тесты всех крейтов и интеграционные
-тесты `tests/lessons/` (14 исходников, каждый должен быть отклонён с ожидаемым
-кодом диагностики), `tests/tooling.rs` (`llms`/`init`/`mcp`/`graph`) и
-`tests/differential.rs` (VM/native/LLVM).
+`cargo test --workspace` включает unit-тесты 16 крейтов и интеграционные
+наборы: `tests/lessons.rs` (14 исходников `tests/lessons/`, каждый обязан
+быть отклонён с ожидаемым кодом), `tests/tooling.rs`
+(`llms`/`init`/`mcp`/`graph`), `tests/differential.rs` (VM/native/LLVM),
+`tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
+`tests/stream_fusion.rs`, `tests/select_inline.rs`. База: 550 тестов.
 
-## `bpc` — команды компилятора
+## 4. Команды `bpc`
 
 ```text
 bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
         [--freestanding] [--flat] [--base <addr>] [--entry <name>]
-bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
-        [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+bpc build <file> [те же флаги]
 bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
@@ -87,10 +81,14 @@ bpc --version
 bpc --help
 ```
 
-### `bpc run`
+### 4.1. `bpc run`
 
-Главная команда. Собирает образ для host-цели (или указанной `--target`) и
-запускает его, только если цель совпадает с хостом.
+```text
+run(file, flags) =
+  compile(file → MIR → verify) ▷
+  if target = host ∧ ¬freestanding: build(target) ▷ exec ▷ ExitCode
+  else: optionally write(-o) ▷ Err("cannot run <Target> image on this host", 1)
+```
 
 ```powershell
 .\target\debug\bpc.exe run examples\hello.bplus
@@ -99,194 +97,162 @@ bpc --help
 .\target\debug\bpc.exe run examples\stage9_unified.bplus --backend llvm
 ```
 
-Что происходит: чтение `.bplus` и импортов → AST → resolver → typecheck →
-strict → HIR → BIR → MIR (оптимизация + verify) → native PE/ELF или LLVM IR.
-Debug (`без --release`) всегда идёт через нативный `bpc-backend`. `--release`
-без явного `--backend` выбирает `bpc-llvm` (`clang -O3 -march=native`), если
-`clang` найден (`BPC_CLANG`, `PATH` или стандартные каталоги, например
-`C:\tools\llvm-mingw\bin\clang.exe`); если `clang` недоступен, происходит
-автофолбэк на нативный бэкенд. `--backend native` принудительно включает
-нативный путь, `--backend llvm` всегда требует `clang`. `--release` с
-не-host целью или freestanding автоматически остаётся нативным; явный
-`--backend llvm` для такой цели отклоняется ошибкой.
+- Debug (`¬--release`) всегда использует `bpc-backend`.
+- `--release` без `--backend` на host-цели с доступным `clang`
+  (`BPC_CLANG` → `PATH` → стандартные каталоги) идёт через `bpc-llvm`
+  (`clang -O3 -march=native`); без `clang` — откат на native.
+- `--backend native` — принудительный native; `--backend llvm` требует
+  `clang`, только host-цель, не freestanding:
+  - без `clang`: `LLVM backend requires \`clang\`, but it was not found on
+    PATH or in standard locations; set BPC_CLANG`
+  - не-host: `LLVM backend supports only the host target, not <Target>`
+- Не-host цель: с `-o`/`--output` образ записывается до возврата ошибки
+  `cannot run <Target> image on this host` (код 1); без `-o` не пишется.
+- `--freestanding`/`--target x86_64-none`: автономный образ без импортов и
+  сисколлов; `-o` обязателен. Без `--flat` — ELF64 с `--base` (страничное
+  выравнивание, по умолчанию `0x100000`) и `--entry`; с `--flat` — плоский
+  бинарник по `--base`. Точка входа по умолчанию — первая из `_start`,
+  `__bpc_main`, `main`. Сисколл-зависимые builtin'ы дают диагностику
+  `... is not available in freestanding mode`. После записи — код 1 и
+  `cannot run a freestanding image on this host`.
 
-Для не-host цели `bpc run` не запускает образ: с `-o`/`--output` файл
-записывается, затем возвращается ошибка `cannot run <Target> image on this host`
-(код 1); без `-o` файл не пишется, ошибка та же. Это ожидаемое поведение, а не
-сбой компиляции. `--backend llvm` поддерживает только host-цель (иначе
-`LLVM backend supports only the host target, not <Target>`).
+### 4.2. `bpc build`
 
-`--freestanding` (или `--target x86_64-none`) собирает автономный образ без
-сисколлов и импортов и требует `-o`: без `--flat` это ELF64 с параметрами
-`--base <addr>` (страничное выравнивание, по умолчанию `0x100000`) и
-`--entry <name>`; с `--flat` — плоский бинарник по адресу `--base`. Точка входа
-по умолчанию — `_start`, `__bpc_main` или `main`. `--backend llvm` для
-freestanding отклоняется; сисколл-зависимые builtin'ы диагностируются как
-`... is not available in freestanding mode`. Команда всегда завершается кодом 1
-с сообщением `cannot run a freestanding image on this host` после записи файла.
-
-### `bpc build`
-
-Собирает образ так же, как `bpc run`, но не запускает его. Без `-o` пишет
-рядом с исходником `<file>.exe` (Windows), `<file>.elf` (Linux) или
-`<file>.bin` (freestanding); `-o`/`--output` переопределяет путь. Поддерживает
-те же флаги `--target`, `--backend`, `--release`, `--freestanding`, `--flat`,
-`--base`, `--entry`. `--release` идёт через `bpc-llvm` с автофолбэком на
-native; `--freestanding --backend llvm` отклоняется с подсказкой использовать
-`--backend native`. На unix записанный образ получает права на исполнение.
+Компилирует без запуска. Без `-o` пишет рядом с исходником `<file>.exe`
+(Windows), `<file>.elf` (Linux) или `<file>.bin` (freestanding); `-o`
+переопределяет путь. Флаги те же: `--target`, `--backend`, `--release`,
+`--freestanding`, `--flat`, `--base`, `--entry`. `--freestanding
+--backend llvm` отклоняется с подсказкой `--backend native`. На Unix
+записанный образ получает права на исполнение.
 
 ```powershell
 .\target\debug\bpc.exe build examples\hello.bplus --release -o hello.exe
 .\target\debug\bpc.exe build examples\hello.bplus --backend native
 ```
 
-### `bpc check` и `bpc strict`
+### 4.3. `bpc check` и `bpc strict`
 
-`check` проходит парсер и импорты, resolver, typecheck, strict, HIR, BIR, MIR,
-оптимизацию и верификацию MIR без кодогенерации; `strict` останавливается после
-строгого чекера. Обе команды печатают `ok` и выходят с кодом `0` при успехе.
-BIR-верификатор `bpc_bir::verify_program` существует и тестируется отдельно, но
-CLI-конвейер его не вызывает. Флагов `--format`, `--max-errors`, `--baseline` у
-этих команд нет.
+- `check`: parser + imports → resolver → typecheck → strict → HIR → BIR →
+  MIR → optimize → `verify_program`; печатает `ok`, код 0; код не
+  генерирует; `bpc_bir::verify_program` не вызывает.
+- `strict`: останавливается после строгого чекера; печатает `ok`, код 0.
+- Флагов `--format`, `--max-errors`, `--baseline` нет.
 
 ```powershell
 .\target\debug\bpc.exe check examples\stage9_unified.bplus
 .\target\debug\bpc.exe strict examples\basics.bplus
 ```
 
-### `bpc emit-llvm`
+### 4.4. `bpc emit-llvm`
 
-Понижает программу до MIR и печатает аннотированный LLVM IR (`noalias`,
+Понижает до MIR и печатает аннотированный LLVM IR (`noalias`,
 `!alias.scope`, `fastcc`, `@llvm.assume`, `align 64`, `nounwind willreturn`,
-`"target-features"="+avx2,+bmi2,+popcnt,+aes"`). Без `-o` пишет в stdout.
+`"target-features"="+avx2,+bmi2,+popcnt,+aes"`). Без `-o` — stdout.
 
 ```powershell
 .\target\debug\bpc.exe emit-llvm examples\stage9_unified.bplus -o stage9.ll
 ```
 
-### `bpc test`
+### 4.5. `bpc test`
 
-Компилирует и запускает встроенные блоки `test "имя" { ... }` из `.bplus`.
-Если блоков `test` нет, команда возвращает ошибку `no inline tests found`.
-Каждый тест печатает `test <имя> ... ok`; при ненулевом коде возврата
-дочернего образа — `inline tests failed with exit code N` (код 1 у `bpc`).
+Компилирует и запускает блоки `test "имя" { ... }` на host. Нет блоков —
+ошибка `no inline tests found`. Каждый тест печатает
+`test <имя> ... ok`; при ненулевом коде дочернего образа —
+`inline tests failed with exit code N` (код `bpc` 1).
 
 ```powershell
 .\target\debug\bpc.exe test examples\inline_tests.bplus
 ```
 
-### Дампы IR и графов MIR
+### 4.6. Дампы IR и графов
 
-| Команда | Что показывает |
-|---------|----------------|
+| Команда | Вывод |
+|---------|-------|
 | `bpc hir <file>` | HIR |
 | `bpc bir <file>` / `bpc bpl <file>` | BIR |
 | `bpc ir <file>` | MIR после оптимизации |
 | `bpc cfg <file>` | CFG MIR |
 | `bpc dom <file>` | доминаторы MIR |
 | `bpc loops <file>` | естественные циклы MIR |
-| `bpc graph <file>` | PLAN и pipeline: Mermaid `stateDiagram-v2` / `flowchart` |
+| `bpc graph <file>` | PLAN/pipeline: Mermaid `stateDiagram-v2` / `flowchart` |
 
-### `bpc graph`
+### 4.7. `bpc graph`
 
-Парсит файл и строит диаграммы без запуска проверок типов и strict. По
-умолчанию печатает Mermaid-исходник: состояния PLAN с переходами `on`/`always`
-(guard помечается `[guard]`), финальные состояния примечанием, `Self`-петли;
-для каждого `pipeline` — ресурсы, проходы и рёбра `read`/`write`.
-`--html` (с `-o out.html` или в stdout) пишет самодостаточную страницу со
-встроенным SVG, таблицей переходов/проходов, списком независимых пар проходов
-(общий `read`, разные и непротиворечивые `write`) и исходником Mermaid.
+Парсит файл без typecheck/strict. По умолчанию — Mermaid: состояния PLAN с
+переходами `on`/`always` (guard помечается `[guard]`), финальные состояния
+примечанием, `Self`-петли; для каждого `pipeline` — ресурсы, проходы и рёбра
+`read`/`write`. `--html` (с `-o out.html` или в stdout) пишет
+самодостаточную страницу со встроенным SVG, таблицей переходов/проходов,
+списком независимых пар проходов (общий `read`, разные непротиворечивые
+`write`) и исходником Mermaid.
 
 ```powershell
 .\target\debug\bpc.exe graph examples\plan\always.bplus
 .\target\debug\bpc.exe graph examples\stage9_unified.bplus --html -o frame.html
 ```
 
-### `bpc fmt`
+### 4.8. `bpc fmt` и `bpc fix`
 
-Форматирует исходник по токенам: 4 пробела на уровень, пробелы вокруг
-операторов, пустые блоки `{}`, `} else {`, однострочные заголовки `for`;
-комментарии сохраняются, синтаксис проверяется парсером до форматирования. Без
-`-w` печатает результат в stdout; с `-w`/`--write` записывает файл и ничего не
-печатает.
+- `fmt`: по токенам, 4 пробела на уровень, пробелы вокруг операторов,
+  пустые блоки `{}`, `} else {`, однострочные заголовки `for`; комментарии
+  сохраняются; синтаксис проверяется парсером до форматирования. Без `-w`
+  печатает в stdout; с `-w`/`--write` пишет файл и молчит.
+- `fix`: только `safe`-правки frontend-диагностик, до 8 раундов: вставка
+  пропущенных `)`, `]`, `}`; удаление недостижимых операторов и ветвей
+  `match`; добавление `mut` к `let`-привязке с записью. Без `-w` печатает
+  исходник; с `-w` перезаписывает, только если исходник изменился. Ошибки
+  MIR/бэкенда не исправляет.
 
-### `bpc fix`
+### 4.9. `bpc explain`
 
-Применяет только безопасные (`safe`) правки из диагностик frontend-конвейера и
-повторяет проверку до 8 раундов. Поддерживаются вставка пропущенных `)`, `]`,
-`}`, удаление недостижимых операторов и ветвей `match`, добавление `mut` к
-`let`-привязке, в которую идёт запись. Без `-w` печатает исправленный исходник;
-с `-w`/`--write` перезаписывает файл, только если исходник изменился.
-Ошибки MIR/бэкенда `bpc fix` не исправляет.
+Карточка кода (синхронизирована с `AGENTS/ERROR_CODES.md`): заголовок, слой
+каталога, шаблон сообщения, подсказка, пример. Код: `E0301`, `e0301` или
+`301`; неизвестный/невалидный — ошибка использования. `--format=human`
+(по умолчанию) — текст; `--format=json` и `--format=agent` — одинаковый
+JSON `bpc.explain/1` (`schema`, `id`, `title`, `stage`, `message`, `help`,
+`example`, `docs`). Всего 119 активных кодов. Единственная команда с
+`--format`.
 
-### `bpc explain`
+### 4.10. `bpc dll`
 
-Печатает карточку кода из каталога (синхронизирован с `AGENTS/ERROR_CODES.md`):
-заголовок, слой каталога, шаблон сообщения, подсказку, пример. Код можно
-указывать как `E0301`, `e0301` или `301`; неизвестный или невалидный код —
-ошибка использования. `--format=human` (по умолчанию) печатает текст;
-`--format=json` и `--format=agent` дают одинаковый JSON (`bpc.explain/1`) с
-полями `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`.
-Всего 119 активных кодов. Это единственная команда с флагом `--format`.
-
-### `bpc dll`
-
-Собирает PE32+ DLL формата Windows на любом хосте (эксплуатировать её можно
-только на Windows): `DllMain`-заглушка возвращает 1, таблица экспорта —
-`export fn` плюс `-exports`/`--exports`; по умолчанию `<input>.dll`, имя модуля
-берётся из имени выходного файла.
+PE32+ DLL на любом хосте (исполнение — только Windows): `DllMain`-заглушка
+возвращает 1; таблица экспорта — `export fn` плюс `-exports`/`--exports`;
+по умолчанию `<input>.dll`; имя модуля — из имени выходного файла.
 
 ```powershell
 .\target\debug\bpc.exe dll examples\hello.bplus -o hello.dll -exports bplus_start
 ```
 
-### `bpc hlsl`
+### 4.11. `bpc hlsl`
 
-Генерирует HLSL из `pipeline`-описания (ресурсы `input`/`transient`/`output`/
-`texture*`/`structured`, проходы, `dispatch`, `#include`, `tN`/`uN`). Без `-o`
-печатает в stdout.
+HLSL из `pipeline`: ресурсы `input`/`transient`/`output`/`texture*`/
+`structured`, проходы, `dispatch`, `#include`, `tN`/`uN`. Без `-o` — stdout.
 
-### `bpc llms`
+### 4.12. `bpc llms`, `bpc init`, `bpc mcp`
 
-Печатает встроенный в бинарник `llms.txt` — краткий гайд по языку, командам,
-stdlib и MCP-инструментам. Используется агентом как быстрый контекст без
-чтения репозитория.
+- `llms` печатает встроенный `llms.txt` (язык, команды, stdlib, MCP).
+- `init [dir]` создаёт `main.bplus` (`print("hello from B+")`) и `llms.txt`
+  (если отсутствует); каталог создаётся при необходимости; существующий
+  `main.bplus` не перезаписывается — ошибка.
+- `mcp` — MCP-сервер (JSON-RPC 2.0, newline-delimited JSON) на
+  stdin/stdout: `initialize`, `ping`, `tools/list`, `tools/call`;
+  `notifications/*` без ответа. Инструменты:
+  - `bpc_check` (`{"path":"file.bplus"}`) — frontend + strict + lowering,
+    `ok` или диагностики;
+  - `bpc_explain` (`{"code":"E0333"}`) — карточка кода;
+  - `bpc_guide` (`{"topic":"strict"}`) — разделы `llms.txt` по теме или
+    весь гайд.
+  Ошибка JSON — `-32700`, неизвестный метод — `-32601`; сервер работает до
+  EOF на stdin.
 
-### `bpc init [dir]`
+### 4.13. `bpc doctor`
 
-Создаёт стартовый проект в `dir` (по умолчанию текущий каталог): `main.bplus` с
-`print("hello from B+")` и `llms.txt` (если его ещё нет). Каталог создаётся при
-необходимости. Если `main.bplus` уже существует, команда завершается ошибкой и
-ничего не перезаписывает.
+Собирает встроенный исходник в PE и ELF, проверяет размеры ≥ 64 байт,
+печатает версию, хост, цели, конвейер, `llvm:` и self-test. `llvm:` —
+`available (<path>)` или `unavailable (release falls back to native)`.
+Образы не исполняются.
 
-```powershell
-.\target\debug\bpc.exe init C:\temp\starter
-.\target\debug\bpc.exe run C:\temp\starter\main.bplus
-```
-
-### `bpc mcp`
-
-Запускает MCP-сервер (JSON-RPC 2.0, newline-delimited JSON) на stdin/stdout.
-Поддерживаются методы `initialize`, `ping`, `tools/list`, `tools/call`;
-уведомления `notifications/*` не получают ответа. Инструменты:
-
-- `bpc_check` (`{"path":"file.bplus"}`) — frontend + strict + lowering;
-  возвращает `ok` или диагностики;
-- `bpc_explain` (`{"code":"E0333"}`) — карточка кода из каталога;
-- `bpc_guide` (`{"topic":"strict"}`) — разделы `llms.txt` по теме или весь гайд.
-
-Ошибки JSON разбираются как `-32700`, неизвестный метод — `-32601`. Сервер
-работает до EOF на stdin.
-
-### `bpc doctor`
-
-Самопроверка компилятора и бэкендов: собирает один встроенный исходник в PE и
-ELF, проверяет, что образы созданы и имеют размер не меньше 64 байт, печатает
-строки о версии, хосте, целях, конвейере, `llvm:` и self-test. Строка `llvm:`
-показывает `available (<path>)` или
-`unavailable (release falls back to native)`. Образы не исполняются.
-
-## E2E-тесты
+## 5. E2E
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli
@@ -294,49 +260,41 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-Параметры раннера:
-
-- `-Target host|windows|linux` — по умолчанию `host`;
-- `-Bpc <path>` — путь к компилятору. По умолчанию раннер ищет
-  `target/debug/bpc(.exe)`; для явности передавайте
-  `-Bpc .\target\debug\bpc.exe`.
-
-Кейсы лежат в `tests/e2e/cases.txt`:
+Параметры: `-Target host|windows|linux` (по умолчанию `host`), `-Bpc <path>`
+(по умолчанию `target/debug/bpc(.exe)`).
 
 ```text
-name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
+cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 ```
 
-Шестое поле — список целей через запятую (сейчас только `windows` у 3
-Windows-only кейсов `threads`, `atomics`, `thread_pool`); седьмое поле — `llvm` у 2 кейсов
-(`stage6_llvm_hybrid`, `stage9_unified_llvm`) или `freestanding`
-(`freestanding_kernel`). Пустые поля сохраняют разделители, например
-`||0||llvm`.
+- 6-е поле — цели через запятую (`windows` у `threads`, `atomics`,
+  `thread_pool`); 7-е — `llvm` (`stage6_llvm_hybrid`, `stage9_unified_llvm`)
+  или `freestanding` (`freestanding_kernel`). Пустые поля сохраняют
+  разделители: `||0||llvm`.
+- 79 кейсов: Windows — все 79; Linux-цель — 76 (3 Windows-only
+  пропускаются).
+- На Windows-хосте Linux-образы не исполняются: `bpc run ... --target linux
+  -o <tmp>` должен вернуть код 1 `cannot run`, а файл — пройти
+  `Test-ElfImage` (ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program
+  headers, `e_entry` внутри `PT_LOAD`).
+- `bounds_fail` (ненулевой ожидаемый код): допустим compile-time отказ с
+  ожидаемым кодом и `error[E....]` без образа.
+- LLVM-кейсы: `clang` в `PATH` → `bpc run --backend llvm`; иначе
+  `bpc emit-llvm` и проверка маркеров IR (`target triple =`,
+  `define i32 @main`, `@bpc_rt_`, `nounwind willreturn`, `!range`,
+  `noalias`, `alias.scope`).
+- Временные файлы — в `target/e2e-tmp`; после успешного прогона каталог
+  пуст.
 
-Счётчики: в `cases.txt` 79 кейсов. На Windows-цели выполняются все 79; на
-Linux-цели 3 Windows-only строки пропускаются, остальные 76 выполняются (из них
-2 LLVM-режима и 1 freestanding). На Windows-хосте Linux-образы не исполняются: раннер вызывает
-`bpc run ... --target linux -o <tmp>` и проверяет, что команда вернула код 1 с
-сообщением `cannot run`, а файл прошёл структурную проверку `Test-ElfImage`
-(ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry`
-внутри загружаемого сегмента). Для кейса с ненулевым ожидаемым кодом возврата
-(`bounds_fail`) раннер принимает также compile-time отказ: ожидаемый код и
-диагностика `error[E....]` без созданного образа. Для LLVM-кейсов раннер
-проверяет наличие `clang` в `PATH`: при наличии запускает
-`bpc run --backend llvm`; без `clang` в `PATH` — `bpc emit-llvm` и проверяет
-маркеры IR (`target triple =`, `define i32 @main`, `@bpc_rt_`, `nounwind
-willreturn`, `!range`, `noalias`, `alias.scope`).
-
-## Переменные окружения
+## 6. Переменные окружения и коды возврата
 
 | Переменная | Значение | Назначение |
 |------------|----------|------------|
-| `BPC_DIAG_LOG` | путь к файлу | JSONL-журнал неуспешных вызовов `bpc` |
+| `BPC_DIAG_LOG` | путь к файлу | JSONL-журнал неуспешных (`Err`) вызовов `bpc` |
+| `BPC_CLANG` | путь к `clang` | приоритетный поиск компилятора LLVM |
 
-## Коды возврата `bpc`
-
-| Код | Значение |
-|-----|----------|
+| Код `bpc` | Значение |
+|-----------|----------|
 | 0 | успех |
-| 1 | ошибка использования, компиляции или проверки; провал `bpc test` |
-| другое | код завершения скомпилированной программы (`bpc run`) |
+| 1 | ошибка использования/компиляции/проверки; провал `bpc test`; не-host или freestanding `run` |
+| другое | код завершения скомпилированной программы (`bpc run` на host) |

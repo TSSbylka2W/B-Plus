@@ -1,25 +1,48 @@
 # Variables and assignments
 
-## Declaration
+## 1. Declaration
 
-```bplus
-var <name>: <type> [= <value>]
+```text
+var_decl ::= "var" ident ":" type ("=" expr)? ("," ident ":" type)*
 ```
 
-The type may be omitted; it is inferred from the value:
+The type may be omitted when an initializer is present; it is inferred from the
+value.
 
 ```bplus
 var x: i64 = 42
 var y = 10
+var a: int, b: int, name: int
 ```
 
-Several variables separated by commas:
+Without an initializer a variable receives the zero value of its type.
+
+### 1.1. `let` and `let mut`
+
+```text
+let_decl ::= "let" "mut"? ident (":" type)? "=" expr
+```
+
+- `let x` — immutable binding;
+- `let mut x` — mutable binding;
+- `var x` — mutable variable (explicit or inferred type).
 
 ```bplus
-var x: int, y: int, name: int
+fn main() {
+    let x: i64 = 42
+    let mut y: i64 = 10
+    y += x
+    print_i64(y)
+}
 ```
 
-## PLAN state variables
+Invariant: assignment to a `let` without `mut`, writing through `&T`, or
+assigning to an invalid target produces `E0315`. `bpc fix` can add `mut` to
+such a binding.
+
+## 2. PLAN state variables
+
+Inside a `state`, variables use the same syntax as in METAL:
 
 ```bplus
 state Counter {
@@ -30,7 +53,7 @@ state Counter {
 }
 ```
 
-Bare identifiers are accepted in state bodies:
+A bare identifier is shorthand:
 
 ```bplus
 state S {
@@ -38,11 +61,11 @@ state S {
 }
 ```
 
-Such an identifier is registered as an `i64` variable.
+It registers an `i64` variable.
 
-State variable values live in slots that `main` allocates once and passes to
-every handler, so a value persists across transitions and separate `fire`
-calls:
+Storage semantics: state variable values live in slots that the entry point
+allocates once and passes to every handler. The value therefore persists
+across transitions and separate `fire` calls:
 
 ```bplus
 state Idle {
@@ -55,7 +78,11 @@ state Idle {
 }
 ```
 
-## METAL variables
+A state variable is visible only inside its own `state`; cross-state access is
+rejected by resolver scopes. Variables declared inside one handler body are
+local and do not survive the handler call.
+
+## 3. METAL variables and scope
 
 ```bplus
 fn main() {
@@ -66,30 +93,21 @@ fn main() {
 }
 ```
 
-`let` declares an immutable variable; `let mut` declares a mutable one:
+Scope rules:
 
-```bplus
-fn main() {
-    let x: i64 = 42
-    let mut y: i64 = 10
-    y += x
-    print_i64(y)
-}
+- a function local is visible below its declaration to the end of the body;
+- a variable declared in a `{ ... }` block is visible inside that block;
+- a state variable is visible in its `entry`/`exit`/guards/transition bodies.
+
+## 4. Assignment
+
+```text
+assign ::= place ("=" | "+=" | "-=" | "*=" | "/=" | "%=") expr
+place  ::= ident | place "." ident | place "[" expr "]" | "*" expr
 ```
-
-Assigning to a `let` without `mut` (as well as writing through `&T` or using an
-invalid assignment target) produces `E0315`; `bpc fix` can add `mut` to such a
-binding.
-
-## Assignment
 
 ```bplus
 x = 42
-```
-
-Compound operators:
-
-```bplus
 x += 1
 x -= 5
 x *= 2
@@ -97,20 +115,30 @@ x /= 3
 x %= 2
 ```
 
-## Scope
+A compound operator expands to `x = x <op> value`:
 
-- a function local is visible below its declaration;
-- a variable declared in a block is visible inside that block;
-- a state variable is visible in its handlers.
+| Form | Equivalent |
+|------|------------|
+| `x += y` | `x = x + y` |
+| `x -= y` | `x = x - y` |
+| `x *= y` | `x = x * y` |
+| `x /= y` | `x = x / y` |
+| `x %= y` | `x = x % y` |
 
-## Printing
+Pointer assignment: `*p = x` (`examples/pointers.bplus`). Writing through `&T`
+is rejected (`E0315`); mutation requires `&mut T` or ownership.
+
+## 5. Printing
 
 ```bplus
 print("text\n")
 print_i64(42)
 ```
 
-## Example
+`print` prints a string, `print_i64` an integer, `print_bool` `true` or
+`false`.
+
+## 6. Example
 
 ```bplus
 fn main() {
@@ -123,18 +151,18 @@ fn main() {
 }
 ```
 
-## Limitations
+## 7. Status
 
-| Feature | Status | Note |
-|---------|--------|------|
-| `var` with type and inference | ✅ | verified |
+| Feature | Status | Check |
+|---------|--------|-------|
+| `var` with type and inference | ✅ | unit/E2E |
 | comma-separated `var` | 🟡 | in PLAN states |
-| `=`, `+=`, `-=`, `*=`, `/=`, `%=` | ✅ | verified |
-| `let`, `let mut` | ✅ | verified, `let` is immutable |
-| state values across `fire` | ✅ | state slots, `examples/plan/statevar.bplus` |
+| `=`, `+=`, `-=`, `*=`, `/=`, `%=` | ✅ | unit/E2E |
+| `let`, `let mut` | ✅ | `E0315`, `bpc fix` |
+| state values across `fire` | ✅ | `examples/plan/statevar.bplus` |
 | pointer assignment `*p = x` | ✅ | `examples/pointers.bplus` |
 
-## See also
+## 8. See also
 
 - [Types](types.md)
 - [Operators](operators.md)
