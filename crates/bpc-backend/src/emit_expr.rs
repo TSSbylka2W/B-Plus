@@ -48,15 +48,8 @@ impl Emitter<'_> {
             BinaryOp::Add => self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx),
             BinaryOp::Subtract => self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rcx),
             BinaryOp::Multiply => self.asm.imul(Reg::Rax, Reg::Rcx),
-            BinaryOp::Divide => {
-                self.asm.cqo();
-                self.asm.idiv(Reg::Rcx);
-            }
-            BinaryOp::Remainder => {
-                self.asm.cqo();
-                self.asm.idiv(Reg::Rcx);
-                self.asm.mov_reg(Reg::Rax, Reg::Rdx);
-            }
+            BinaryOp::Divide => self.emit_runtime_division(false),
+            BinaryOp::Remainder => self.emit_runtime_division(true),
             BinaryOp::BitAnd => self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx),
             BinaryOp::BitOr => self.asm.alu_reg(AluOp::Or, Reg::Rax, Reg::Rcx),
             BinaryOp::BitXor => self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::Rcx),

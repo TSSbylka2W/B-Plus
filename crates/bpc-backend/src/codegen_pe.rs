@@ -44,6 +44,9 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
     let abort_message = layout.string_label(&mut asm, runtime::BOUNDS_MESSAGE);
     let abort_len = u64::try_from(runtime::BOUNDS_MESSAGE.len()).unwrap_or(0);
     win_runtime::emit_abort(&mut asm, &imports, layout.abort(), abort_message, abort_len);
+    let arith_message = layout.string_label(&mut asm, runtime::ARITH_MESSAGE);
+    let arith_len = u64::try_from(runtime::ARITH_MESSAGE.len()).unwrap_or(0);
+    win_runtime::emit_abort(&mut asm, &imports, layout.arith(), arith_message, arith_len);
     event::emit(
         &mut asm,
         layout.read_event(),

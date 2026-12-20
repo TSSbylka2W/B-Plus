@@ -26,6 +26,8 @@ mod strict_enum_tests;
 #[cfg(test)]
 mod strict_ergonomics_tests;
 #[cfg(test)]
+mod strict_escape_tests;
+#[cfg(test)]
 mod strict_extended_tests;
 #[cfg(test)]
 mod strict_inflight_tests;

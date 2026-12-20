@@ -21,14 +21,6 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn tracks_view_origins(&self, ty: &Ty) -> bool {
-        match ty {
-            Ty::Ptr(inner) => self.is_view_type(inner),
-            Ty::Array { element, .. } => self.tracks_view_origins(element),
-            _ => false,
-        }
-    }
-
     pub(crate) fn reject_view_storage(&mut self, ty: &Ty, span: ByteSpan) {
         if self.contains_view_value(ty) || matches!(ty, Ty::Ptr(inner) if self.is_view_type(inner))
         {
@@ -72,17 +64,14 @@ impl Checker<'_> {
             }
         }
         let paths = self.place_paths(place);
-        if paths.len() != 1 {
+        if !borrowed_by_operand || paths.len() != 1 {
             self.error(
                 "E0333",
-                "view pointer must be created from a single rooted owner".to_owned(),
+                "view pointer must be created from a borrowed rooted owner".to_owned(),
                 span,
-                "cast a variable, field or element rooted in one owner to a view pointer",
+                "cast a borrow of a variable, field or element rooted in one owner to a view pointer",
             );
             return;
-        }
-        if !borrowed_by_operand {
-            self.register_borrow_creation(true, &paths, span);
         }
         self.set_origins(span, paths);
     }

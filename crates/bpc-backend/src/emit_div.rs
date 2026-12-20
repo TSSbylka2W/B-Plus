@@ -1,9 +1,38 @@
 use crate::emit::Emitter;
 use crate::magic::{self, Division};
-use crate::x64::{AluOp, Reg, Shift};
+use crate::x64::{AluOp, Cond, Reg, Shift};
 use bpc_parser::ast::BinaryOp;
 
 impl Emitter<'_> {
+    pub(super) fn emit_runtime_division(&mut self, remainder: bool) {
+        let nonzero = self.asm.label();
+        let regular = self.asm.label();
+        let done = self.asm.label();
+        self.asm.test(Reg::Rcx, Reg::Rcx);
+        self.asm.jump_if(Cond::NotEqual, nonzero);
+        let abort = self.layout.arith();
+        self.asm.call_label(abort);
+        self.asm.bind(nonzero);
+        self.asm.mov_imm64(Reg::R10, i64::MIN.cast_unsigned());
+        self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);
+        self.asm.jump_if(Cond::NotEqual, regular);
+        self.asm.alu_imm32(AluOp::Compare, Reg::Rcx, -1);
+        self.asm.jump_if(Cond::NotEqual, regular);
+        if remainder {
+            self.asm.mov_imm64(Reg::Rax, 0);
+        } else {
+            self.asm.mov_imm64(Reg::Rax, i64::MIN.cast_unsigned());
+        }
+        self.asm.jump(done);
+        self.asm.bind(regular);
+        self.asm.cqo();
+        self.asm.idiv(Reg::Rcx);
+        if remainder {
+            self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+        }
+        self.asm.bind(done);
+    }
+
     pub(super) fn emit_binary_instr(
         &mut self,
         dest: bpc_mir::MirVReg,

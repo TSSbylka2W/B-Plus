@@ -158,6 +158,7 @@ fn len(asm: &mut Assembler) {
 }
 
 pub const BOUNDS_MESSAGE: &[u8] = b"panic: index out of bounds\n";
+pub const ARITH_MESSAGE: &[u8] = b"panic: division by zero\n";
 
 pub fn emit_abort(asm: &mut Assembler, label: usize, message: usize, len: u64) {
     asm.bind(label);

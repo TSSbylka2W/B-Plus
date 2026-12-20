@@ -23,6 +23,10 @@ pub use error::VmError;
 pub use exec::{VmOutput, run_program, run_program_with_input, uses_stdin};
 
 #[cfg(test)]
+mod std_parser_fuzz_tests;
+#[cfg(test)]
+mod vm_div_tests;
+#[cfg(test)]
 mod vm_runtime_tests;
 #[cfg(test)]
 mod vm_test_support;

@@ -20,7 +20,7 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
   `clang`, 1 freestanding-кейс — по ELF/flat-образу);
 - `cargo fmt --all -- --check` — форматирование без расхождений;
-- 115 активных кодов диагностик, все покрыты `bpc explain` и
+- 116 активных кодов диагностик, все покрыты `bpc explain` и
   `AGENTS/ERROR_CODES.md`.
 
 ## Definition of done
@@ -68,7 +68,7 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   заморозкой записи в источник и запретом копирования/хранения view-значений.
 - Borrow checker `&`/`&mut` (`E0333`, `E0334`), layout-атрибуты
   `#[repr(C)]`/`#[packed]`/`#[align(N)]`, big-endian типы, `sizeof`/`alignof`.
-- Диагностика: 115 кодов, байтовые спаны, `help`, машинные `fixes`,
+- Диагностика: 116 кодов, байтовые спаны, `help`, машинные `fixes`,
   `bpc explain` (human/json/agent), `bpc fix`, `BPC_DIAG_LOG`.
 - Вывод: нативный x64 PE/ELF, `bpc dll`, LLVM IR (`bpc emit-llvm`,
   `bpc run --backend llvm`), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`,

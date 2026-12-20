@@ -20,12 +20,12 @@ impl Rules<'_> {
                     "returned value",
                 );
             }
-            if matches!(self.return_ty, Ty::Ref(_) | Ty::MutRef(_))
+            if matches!(self.return_ty, Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_))
                 && result.ref_root == Some(RootRef::Local)
             {
                 self.report(
                     "E0417",
-                    "cannot return a reference to a local value".to_owned(),
+                    "cannot return a reference or pointer to a local value".to_owned(),
                     value_expr.span,
                     "return an owned value or a reference passed into the function",
                 );

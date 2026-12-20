@@ -7,6 +7,10 @@ use bpc_lexer::TokenKind;
 
 impl Parser {
     pub(crate) fn parse_block(&mut self) -> ParseResult<Block> {
+        self.nested(Self::parse_block_inner)
+    }
+
+    fn parse_block_inner(&mut self) -> ParseResult<Block> {
         let open = self.expect(TokenKind::LBrace, "expected { to start block")?;
         let start = open.start();
         let mut statements = Vec::new();

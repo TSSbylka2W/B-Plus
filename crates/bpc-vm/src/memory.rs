@@ -1,6 +1,8 @@
 use crate::error::VmError;
 use bpc_typecheck::Ty;
 
+const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+
 #[derive(Clone, Debug, Default)]
 pub struct Memory {
     bytes: Vec<u8>,
@@ -11,11 +13,17 @@ impl Memory {
         Self { bytes: vec![0] }
     }
 
-    pub fn alloc_bytes(&mut self, count: usize) -> u64 {
-        self.alloc_bytes_aligned(count.max(8), 8)
+    fn extend_to(&mut self, end: usize) -> Result<(), VmError> {
+        if end > MEMORY_LIMIT {
+            return Err(VmError::new("VM memory limit exceeded"));
+        }
+        if end > self.bytes.len() {
+            self.bytes.resize(end, 0);
+        }
+        Ok(())
     }
 
-    pub fn alloc_bytes_aligned(&mut self, count: usize, align: usize) -> u64 {
+    pub fn try_alloc_bytes_aligned(&mut self, count: usize, align: usize) -> Result<u64, VmError> {
         let align = align.max(1);
         let remainder = self.bytes.len() % align;
         let aligned = if remainder == 0 {
@@ -23,11 +31,19 @@ impl Memory {
         } else {
             self.bytes.len().saturating_add(align - remainder)
         };
-        let total = aligned.saturating_add(count.max(1));
-        if total > self.bytes.len() {
-            self.bytes.resize(total, 0);
-        }
-        u64::try_from(aligned).unwrap_or(u64::MAX)
+        let total = aligned
+            .checked_add(count.max(1))
+            .ok_or_else(|| VmError::new("VM memory limit exceeded"))?;
+        self.extend_to(total)?;
+        Ok(u64::try_from(aligned).unwrap_or(u64::MAX))
+    }
+
+    pub fn alloc_bytes(&mut self, count: usize) -> u64 {
+        self.alloc_bytes_aligned(count.max(8), 8)
+    }
+
+    pub fn alloc_bytes_aligned(&mut self, count: usize, align: usize) -> u64 {
+        self.try_alloc_bytes_aligned(count, align).unwrap_or(0)
     }
 
     fn offset(&mut self, address: u64, extra: usize) -> Result<usize, VmError> {
@@ -37,7 +53,10 @@ impl Memory {
             .checked_add(extra)
             .ok_or_else(|| VmError::new("address overflow"))?;
         if total >= self.bytes.len() {
-            self.bytes.resize(total.saturating_add(1), 0);
+            let end = total
+                .checked_add(1)
+                .ok_or_else(|| VmError::new("address overflow"))?;
+            self.extend_to(end)?;
         }
         Ok(base)
     }
@@ -52,9 +71,7 @@ impl Memory {
         let end = base
             .checked_add(size)
             .ok_or_else(|| VmError::new("address overflow"))?;
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
+        self.extend_to(end)?;
         let slice = &self.bytes[base..end];
         let mut value = 0_u64;
         if force_be {
@@ -89,9 +106,7 @@ impl Memory {
         let end = base
             .checked_add(size)
             .ok_or_else(|| VmError::new("address overflow"))?;
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
+        self.extend_to(end)?;
         let value = if matches!(ty, Ty::F32) {
             u64::from(crate::f32_bits::from_f64_bits(value))
         } else {
@@ -120,9 +135,7 @@ impl Memory {
             .checked_add(count)
             .ok_or_else(|| VmError::new("copy source overflow"))?;
         let end = dest_end.max(source_end);
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
+        self.extend_to(end)?;
         self.bytes.copy_within(source..source_end, dest);
         Ok(())
     }
@@ -135,9 +148,7 @@ impl Memory {
         let end = base
             .checked_add(count)
             .ok_or_else(|| VmError::new("zero address overflow"))?;
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
+        self.extend_to(end)?;
         self.bytes[base..end].fill(0);
         Ok(())
     }
@@ -169,10 +180,10 @@ impl Memory {
 
     pub fn write_bytes(&mut self, address: u64, bytes: &[u8]) -> Result<(), VmError> {
         let base = self.offset(address, bytes.len())?;
-        let end = base + bytes.len();
-        if end > self.bytes.len() {
-            self.bytes.resize(end, 0);
-        }
+        let end = base
+            .checked_add(bytes.len())
+            .ok_or_else(|| VmError::new("address overflow"))?;
+        self.extend_to(end)?;
         self.bytes[base..end].copy_from_slice(bytes);
         Ok(())
     }

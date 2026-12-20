@@ -27,7 +27,7 @@
   secret branch/compare (`E0464`), одноразовые нонсы (`E0465`),
   `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск и контрольные суммы,
   `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
-- **Диагностика как API.** 115 стабильных кодов `E0xxx`, байтовые спаны, `help`,
+- **Диагностика как API.** 116 стабильных кодов `E0xxx`, байтовые спаны, `help`,
   машинные `fixes`, команда `bpc explain`, безопасные автоисправления `bpc fix`,
   JSONL-журнал `BPC_DIAG_LOG`.
 - **Дополнительные цели.** `bpc emit-llvm` печатает аннотированный LLVM IR;
@@ -227,7 +227,7 @@ source into Windows PE (`x64`) and Linux ELF64 (`x86-64`).
   (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD pattern search and
   checksums, `monotonic_ms`, and kernel-bypass `af_xdp_*`/`rio_*` with graceful
   `-1` fallback.
-- **Diagnostics as an API.** 115 stable `E0xxx` codes, byte spans, `help`,
+- **Diagnostics as an API.** 116 stable `E0xxx` codes, byte spans, `help`,
   machine-applicable `fixes`, `bpc explain`, safe autofixes via `bpc fix` and
   the `BPC_DIAG_LOG` JSONL log.
 - **Extra targets.** `bpc emit-llvm` prints annotated LLVM IR;

@@ -247,14 +247,15 @@ impl Rules<'_> {
         if unchecked.is_some() {
             self.unchecked_seen.insert(id);
         }
-        let ref_root = if matches!(ty, Ty::Ref(_) | Ty::MutRef(_)) {
-            Some(match kind {
-                Some(bpc_resolver::DefKind::Parameter) => RootRef::Param,
+        let ref_root = if matches!(ty, Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_)) {
+            match kind {
+                Some(bpc_resolver::DefKind::Parameter) => Some(RootRef::Param),
                 Some(bpc_resolver::DefKind::Global | bpc_resolver::DefKind::StateVariable) => {
-                    RootRef::Global
+                    Some(RootRef::Global)
                 }
-                _ => state.ref_roots.get(&id).copied().unwrap_or(RootRef::Local),
-            })
+                _ if matches!(ty, Ty::Ptr(_)) => state.ref_roots.get(&id).copied(),
+                _ => Some(state.ref_roots.get(&id).copied().unwrap_or(RootRef::Local)),
+            }
         } else {
             None
         };

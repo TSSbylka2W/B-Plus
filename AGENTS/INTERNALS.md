@@ -171,6 +171,6 @@ PATH`. `bpc-cli/src/hybrid.rs` отвечает за `emit-llvm` и `run --backe
    `trace_id` без `fixes` у `internal`.
 3. MIR проходит верификацию до native/LLVM кодогенерации.
 4. Каталог `bpc explain` и `ACTIVE_CODES` в `explain_tests.rs` совпадают
-   (115 кодов); `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
+   (116 кодов); `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
 5. Нативный путь не вызывает внешних инструментов; исключение — явный
    LLVM-режим с `clang`.

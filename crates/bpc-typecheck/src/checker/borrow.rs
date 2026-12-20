@@ -100,6 +100,11 @@ impl Checker<'_> {
                 let Some(info) = self.borrow.vars.get(&binding.id) else {
                     continue;
                 };
+                let enforced = matches!(&binding.ty, Ty::Ref(_) | Ty::MutRef(_))
+                    || matches!(&binding.ty, Ty::Ptr(inner) if self.is_view_type(inner));
+                if !enforced {
+                    continue;
+                }
                 let end = self.borrow.last_use.get(&info.name).copied().unwrap_or(0);
                 if pos >= end {
                     continue;
@@ -219,8 +224,8 @@ impl Checker<'_> {
 
 pub(super) fn type_may_hold_ref(ty: &Ty) -> bool {
     match ty {
-        Ty::Ref(_) | Ty::MutRef(_) | Ty::Any | Ty::Named(_) => true,
-        Ty::Array { element, .. } => type_may_hold_ref(element),
+        Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_) | Ty::Any | Ty::Named(_) => true,
+        Ty::Array { length, element } => length.is_none() || type_may_hold_ref(element),
         _ => false,
     }
 }

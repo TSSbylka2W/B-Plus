@@ -77,9 +77,9 @@ pub fn print_i64(asm: &mut Assembler, layout: &mut Layout) {
     asm.jump(digits_done);
     asm.bind(digits);
     asm.mov_reg(Reg::Rax, Reg::R8);
-    asm.cqo();
+    asm.mov_imm64(Reg::Rdx, 0);
     asm.mov_imm64(Reg::Rcx, 10);
-    asm.idiv(Reg::Rcx);
+    asm.div(Reg::Rcx);
     asm.alu_imm32(AluOp::Add, Reg::Rdx, i32::from(b'0'));
     asm.mov_mem_reg8(Mem::new(Reg::R10, 0), Reg::Rdx);
     asm.dec(Reg::R10);

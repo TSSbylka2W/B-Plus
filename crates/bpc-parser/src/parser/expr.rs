@@ -5,10 +5,14 @@ use bpc_lexer::TokenKind;
 
 impl Parser {
     pub(crate) fn parse_expr(&mut self) -> ParseResult<Expr> {
-        self.parse_assign()
+        self.nested(Self::parse_assign)
     }
 
     fn parse_assign(&mut self) -> ParseResult<Expr> {
+        self.nested(Self::parse_assign_inner)
+    }
+
+    fn parse_assign_inner(&mut self) -> ParseResult<Expr> {
         let start = self.peek().start();
         let target = self.parse_range()?;
         let Some(op) = assign_op(self.kind()) else {
@@ -90,6 +94,10 @@ impl Parser {
     }
 
     fn parse_unary(&mut self) -> ParseResult<Expr> {
+        self.nested(Self::parse_unary_inner)
+    }
+
+    fn parse_unary_inner(&mut self) -> ParseResult<Expr> {
         let start = self.peek().start();
         let op = match self.kind() {
             TokenKind::Minus => Some(UnaryOp::Negate),

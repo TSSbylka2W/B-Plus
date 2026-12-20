@@ -86,4 +86,6 @@ mod backend_tests;
 #[cfg(test)]
 mod backend_unit_tests;
 #[cfg(test)]
+mod div_tests;
+#[cfg(test)]
 mod freestanding_tests;

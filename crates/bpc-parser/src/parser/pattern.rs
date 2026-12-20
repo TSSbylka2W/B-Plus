@@ -4,6 +4,10 @@ use bpc_lexer::TokenKind;
 
 impl Parser {
     pub(crate) fn parse_pattern(&mut self) -> ParseResult<Pattern> {
+        self.nested(Self::parse_pattern_inner)
+    }
+
+    fn parse_pattern_inner(&mut self) -> ParseResult<Pattern> {
         match self.kind() {
             TokenKind::Identifier | TokenKind::KwSelf => self.parse_path_or_binding(),
             TokenKind::Minus => {
