@@ -152,3 +152,26 @@ fn folds_comptime_function_calls() {
     };
     assert_eq!(text, "42");
 }
+
+#[test]
+fn parses_field_view_and_view_pointer_types() {
+    let source = "field Header : Bytes<8> { kind: u16 @ 0, len: u32 @ 2 } fn read(header: view Header) -> u32 { return (*header).len }";
+    let program = parse_ok(source);
+    let ItemKind::Struct(item) = &program.items()[0].kind else {
+        panic!("expected field view as struct item");
+    };
+    assert_eq!(item.name, "Header");
+    assert!(item.is_view);
+    assert_eq!(item.attributes[0].name, "field");
+    assert_eq!(item.attributes[0].arg.as_deref(), Some("8"));
+    assert_eq!(item.fields.len(), 2);
+    assert_eq!(item.fields[0].offset, Some(0));
+    assert_eq!(item.fields[1].offset, Some(2));
+    let ItemKind::Function(function) = &program.items()[1].kind else {
+        panic!("expected function");
+    };
+    assert!(matches!(
+        function.params[0].ty,
+        crate::ast::TypeExpr::Pointer(_)
+    ));
+}

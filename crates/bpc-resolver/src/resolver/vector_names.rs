@@ -1,3 +1,23 @@
+pub(super) fn is_builtin_type_name(name: &str) -> bool {
+    if is_vector_type_name(name) {
+        return true;
+    }
+    if let Some(value) = generic_arg(name, "Bytes") {
+        return value > 0;
+    }
+    generic_arg(name, "BitPlane").is_some_and(|bits| {
+        bits > 0 && bits.is_multiple_of(8) && matches!(bits / 8, 1 | 2 | 4 | 8 | 16 | 32)
+    })
+}
+
+fn generic_arg(name: &str, base: &str) -> Option<u64> {
+    let inner = name
+        .strip_prefix(base)?
+        .strip_prefix('<')?
+        .strip_suffix('>')?;
+    inner.parse::<u64>().ok()
+}
+
 pub(super) fn is_vector_type_name(name: &str) -> bool {
     let Some((base, count)) = name.split_once('x') else {
         return false;

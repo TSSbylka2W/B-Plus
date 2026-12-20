@@ -61,6 +61,14 @@ impl Parser {
                 item.is_view = is_view;
                 ItemKind::Struct(item)
             }
+            TokenKind::Identifier
+                if self.text(self.peek()) == "field"
+                    && self.kind_at(1) == TokenKind::Identifier =>
+            {
+                let mut item = self.parse_field_item()?;
+                item.attributes.extend(attributes);
+                ItemKind::Struct(item)
+            }
             TokenKind::KwEnum => {
                 let mut item = self.parse_enum()?;
                 item.attributes = attributes;
@@ -176,6 +184,7 @@ impl Parser {
                 ty,
                 attributes,
                 span: self.span(field_start),
+                offset: None,
             });
             let _ = self.eat(TokenKind::Comma);
             let _ = self.eat(TokenKind::Semicolon);

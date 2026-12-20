@@ -13,7 +13,7 @@ pub use checker::check_program;
 pub use error::TypeCheckError;
 pub use layout::{FieldLayout, LayoutEngine, StructLayout};
 pub use ty::{IntKind, Ty};
-pub use vector_ty::vector_type;
+pub use vector_ty::{builtin_type, vector_type};
 
 #[cfg(test)]
 mod compile_error_tests;

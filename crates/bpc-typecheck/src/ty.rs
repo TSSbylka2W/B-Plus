@@ -1,4 +1,4 @@
-use crate::vector_ty::vector_type;
+use crate::vector_ty::builtin_type;
 use bpc_parser::ast::TypeExpr;
 use bpc_resolver::{DefId, Resolution};
 
@@ -207,8 +207,8 @@ pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
 }
 
 fn resolve_named_type(name: &str, resolution: &Resolution) -> Ty {
-    if let Some(vector) = vector_type(name) {
-        return vector;
+    if let Some(builtin) = builtin_type(name) {
+        return builtin;
     }
     if let Some(kind) = IntKind::from_name(name) {
         return Ty::Int(kind);

@@ -33,6 +33,52 @@ impl Ty {
     }
 }
 
+pub fn builtin_type(name: &str) -> Option<Ty> {
+    if let Some(vector) = vector_type(name) {
+        return Some(vector);
+    }
+    if let Some(count) = generic_arg(name, "Bytes") {
+        return Some(Ty::Array {
+            length: Some(count),
+            element: Box::new(Ty::Int(IntKind::U8)),
+        });
+    }
+    if let Some(bits) = generic_arg(name, "BitPlane") {
+        return bitplane_type(bits);
+    }
+    None
+}
+
+fn generic_arg(name: &str, base: &str) -> Option<u64> {
+    let inner = name
+        .strip_prefix(base)?
+        .strip_prefix('<')?
+        .strip_suffix('>')?;
+    let value = inner.parse::<u64>().ok()?;
+    (value > 0).then_some(value)
+}
+
+fn bitplane_type(bits: u64) -> Option<Ty> {
+    if !bits.is_multiple_of(8) {
+        return None;
+    }
+    match bits / 8 {
+        1 => Some(Ty::Int(IntKind::U8)),
+        2 => Some(Ty::Int(IntKind::U16)),
+        4 => Some(Ty::Int(IntKind::U32)),
+        8 => Some(Ty::Int(IntKind::U64)),
+        16 => Some(Ty::Vector {
+            element: IntKind::U8,
+            lanes: 16,
+        }),
+        32 => Some(Ty::Vector {
+            element: IntKind::U8,
+            lanes: 32,
+        }),
+        _ => None,
+    }
+}
+
 pub fn vector_type(name: &str) -> Option<Ty> {
     let (base, count) = name.split_once('x')?;
     let element = IntKind::from_name(base)?;
