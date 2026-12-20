@@ -44,10 +44,10 @@ pub fn html(program: &Program, title: &str) -> String {
     let mut out = String::new();
     out.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n");
     out.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-    let _ = writeln!(out, "<title>B+ graph: {}</title>", escape(title));
+    let _ = writeln!(out, "<title>B-Plus graph: {}</title>", escape(title));
     out.push_str("<style>\n");
     out.push_str(STYLE);
-    out.push_str("</style>\n</head>\n<body>\n<header><h1>B+ architecture graph</h1>");
+    out.push_str("</style>\n</head>\n<body>\n<header><h1>B-Plus architecture graph</h1>");
     let _ = writeln!(out, "<p class=\"source\">{}</p></header>", escape(title));
     if let Some(plan) = &plan {
         out.push_str(&plan_section(plan));

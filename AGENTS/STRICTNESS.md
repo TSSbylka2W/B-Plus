@@ -1,4 +1,4 @@
-# Строгий анализ B+
+# Строгий анализ B-Plus
 
 Строгий чекер `bpc-strict` получает `(AST, Resolution, CheckedProgram)` и
 либо возвращает `StrictAnalysis`, либо `Vec<Diagnostic>` с кодами

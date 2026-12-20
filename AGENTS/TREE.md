@@ -24,7 +24,7 @@ C:\B-Plus\
 ├── examples/               примеры .bplus
 ├── std/                    стандартная библиотека .bplus
 ├── tests/                  e2e/ и lessons/
-├── benchmarks/             замеры B+ против Rust/C/C++/Python
+├── benchmarks/             замеры B-Plus против Rust/C/C++/Python
 ├── demo/                   демонстрация ошибок E0418–E0428 и исправлений
 ├── fuzz/                   fuzz-крейт (libfuzzer-sys), вне workspace
 └── bplus-vscode/           расширение VS Code (подсветка .bplus)

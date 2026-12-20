@@ -48,7 +48,7 @@ foreach ($src in $bplusSources) {
     $name = $src.BaseName
     $bpcExe = Join-Path $build "${name}_bpc.exe"
 
-    Write-Host "[build] $name (B+)"
+    Write-Host "[build] $name (B-Plus)"
     & $Bpc run --release $src.FullName -o $bpcExe | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "bpc failed for $name" }
 
@@ -88,9 +88,9 @@ foreach ($src in $bplusSources) {
 $rows | Format-Table -AutoSize
 
 Write-Host ""
-Write-Host "Ratio = B+ time / Rust time (lower is better, < 1.00 beats Rust)."
+Write-Host "Ratio = B-Plus time / Rust time (lower is better, < 1.00 beats Rust)."
 Write-Host "Best of $Runs run(s), process startup included."
-Write-Host "Note: Rust sources use the same algorithm as the B+ sources."
+Write-Host "Note: Rust sources use the same algorithm as the B-Plus sources."
 
 $mismatch = $rows | Where-Object { $_.Status -ne "ok" }
 if ($mismatch) {

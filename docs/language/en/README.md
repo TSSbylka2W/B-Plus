@@ -1,6 +1,6 @@
-# B+ Language Reference
+# B-Plus Language Reference
 
-Topic index. B+ is a compiled language with its own syntax: `{}` blocks, `fn`,
+Topic index. B-Plus is a compiled language with its own syntax: `{}` blocks, `fn`,
 `let`/`let mut`/`var`, explicit types, and the METAL and PLAN domains. The
 formal model and the limits of what is proven are in
 [../FORMAL.md](../../FORMAL.md); the language charter is
@@ -30,7 +30,7 @@ limited; ⛔ — not implemented, not for production use.
 ## 2. Two domains
 
 ```text
-B+ = METAL ∪ PLAN
+B-Plus = METAL ∪ PLAN
 METAL : fn, let/let mut/var, types, struct/enum, pipeline, HLSL
 PLAN  : state, on, always, timeout, entry, exit, fire, final state
 ```

@@ -4,7 +4,7 @@ fn main() {
     print_bool(false)
     print_i64(strlen("hello"))
     print_i64(strlen(""))
-    print_i64(strlen("B+ language"))
+    print_i64(strlen("B-Plus language"))
     print_i64(strcmp("abc", "abc"))
     print_i64(strcmp("abc", "abd"))
     print_i64(strcmp("abd", "abc"))

@@ -110,7 +110,7 @@ extern fn bplus_exit(code: i64);
 ```
 
 `extern fn` declares a function implemented by the runtime or a library. Dynamic
-calls to C functions (`dll_open`, `dll_sym`, `c_call`) are forbidden in B+ code:
+calls to C functions (`dll_open`, `dll_sym`, `c_call`) are forbidden in B-Plus code:
 any use is rejected by the strict checker with `E0450`. OS/hardware interaction
 happens only through checked syscalls and builtin drivers (network, files,
 `io_uring`, METAL).
@@ -123,7 +123,7 @@ shared with the caller. The strict checker requires `thread_join` on every path
 (`E0420`), forbids writes to shared globals from workers (`E0415`), and rejects
 non-`Send`/`Sync` or secret values (`E0436`). See `examples/threads.bplus`.
 
-Atomics: `func_addr(fn)` returns the in-process address of a B+ function
+Atomics: `func_addr(fn)` returns the in-process address of a B-Plus function
 (passing the address to C is blocked by `E0450`);
 `atomic_load(addr)`, `atomic_store(addr, value)`, `atomic_add(addr, value)`
 (returns the old value), `atomic_cas(addr, expected, desired)` (returns the old

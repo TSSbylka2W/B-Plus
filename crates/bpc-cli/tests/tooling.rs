@@ -18,7 +18,7 @@ fn llms_prints_embedded_guide() {
     let output = bpc().arg("llms").output().expect("run bpc llms");
     assert!(output.status.success());
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains("# B+ Language Guide for LLMs"));
+    assert!(text.contains("# B-Plus Language Guide for LLMs"));
     assert!(text.contains("bpc mcp"));
 }
 
@@ -37,7 +37,7 @@ fn init_creates_and_runs_starter_project() {
     assert!(project.join("llms.txt").exists());
     let run = bpc().arg("run").arg(&source).output().expect("run starter");
     assert!(run.status.success());
-    assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "hello from B+");
+    assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "hello from B-Plus");
     let again = bpc()
         .args(["init", &project_text])
         .output()

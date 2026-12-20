@@ -1,4 +1,4 @@
-# Примеры B+
+# Примеры B-Plus
 
 Исходники — `.bplus`. Большинство входит в E2E (`tests/e2e/cases.txt`) и
 проверяется на Windows и Linux-цели. Исключения: 3 Windows-only кейса

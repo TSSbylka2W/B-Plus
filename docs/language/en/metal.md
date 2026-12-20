@@ -9,7 +9,7 @@ METAL; there is no separate GPU domain.
 
 ```bplus
 fn main() {
-    print("Hello, B+\n")
+    print("Hello, B-Plus\n")
 }
 ```
 

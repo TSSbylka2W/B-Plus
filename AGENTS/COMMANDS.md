@@ -231,7 +231,7 @@ HLSL из `pipeline`: ресурсы `input`/`transient`/`output`/`texture*`/
 ### 4.12. `bpc llms`, `bpc init`, `bpc mcp`
 
 - `llms` печатает встроенный `llms.txt` (язык, команды, stdlib, MCP).
-- `init [dir]` создаёт `main.bplus` (`print("hello from B+")`) и `llms.txt`
+- `init [dir]` создаёт `main.bplus` (`print("hello from B-Plus")`) и `llms.txt`
   (если отсутствует); каталог создаётся при необходимости; существующий
   `main.bplus` не перезаписывается — ошибка.
 - `mcp` — MCP-сервер (JSON-RPC 2.0, newline-delimited JSON) на

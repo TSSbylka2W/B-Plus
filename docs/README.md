@@ -1,4 +1,4 @@
-# Документация B+
+# Документация B-Plus
 
 Индекс документов. Ссылки относительные; каждый новый документ добавляется
 сюда и в [../AGENTS/README.md](../AGENTS/README.md).
@@ -59,8 +59,8 @@
 |----------|------------|
 | [ROADMAP.md](ROADMAP.md) | дорожная карта и критерии готовности |
 | [defense/THESES.md](defense/THESES.md) | тезисы доклада |
-| [defense/RUST_VS_BPLUS.md](defense/RUST_VS_BPLUS.md) | сравнение Rust и B+ |
+| [defense/RUST_VS_BPLUS.md](defense/RUST_VS_BPLUS.md) | сравнение Rust и B-Plus |
 | [defense/DEMO.md](defense/DEMO.md) | сценарий демо `E0418`–`E0428` |
 | [../examples/README.md](../examples/README.md) | примеры `.bplus` |
 | [../tests/README.md](../tests/README.md) | E2E, уроки, формат `cases.txt` |
-| [../benchmarks/RESULTS.md](../benchmarks/RESULTS.md) | замеры B+ против Rust |
+| [../benchmarks/RESULTS.md](../benchmarks/RESULTS.md) | замеры B-Plus против Rust |

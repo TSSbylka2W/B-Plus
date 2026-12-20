@@ -174,11 +174,11 @@ LLVM-пути, `magic.rs` на нативном.
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-20 22:16, B+ (`bpc-llvm`,
+`benchmarks/RESULTS.md` — генерация 2026-12-20 22:16, B-Plus (`bpc-llvm`,
 `clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
 7 измерений после прогрева, `min`/`median` в мс:
 
-| Задача | B+ min | B+ median | Rust min | Rust median | B+/Rust (min) | Память B+/Rust |
+| Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
 | `collatz` | 238.79 | 244.57 | 126.77 | 128.29 | 1.88 | 0.91 |
 | `fib` | 4.07 | 4.61 | 5.19 | 6.12 | 0.78 | 0.91 |
@@ -188,8 +188,8 @@ LLVM-пути, `magic.rs` на нативном.
 | `sieve` | 5.02 | 5.34 | 5.62 | 5.78 | 0.89 | 0.96 |
 | `sort` | 6.61 | 7.00 | 6.93 | 7.29 | 0.95 | 0.91 |
 
-Пик памяти B+ 3.18–3.39 MiB против 3.48–3.58 MiB у Rust.
-`benchmarks/compare.ps1` собирает B+ через `bpc run --release`, печатает
+Пик памяти B-Plus 3.18–3.39 MiB против 3.48–3.58 MiB у Rust.
+`benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
 выбранный backend и probe `llvm:`.
 
 ## 8. Ближайшие шаги

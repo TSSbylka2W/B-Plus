@@ -1,6 +1,6 @@
-# Каталог кодов ошибок B+
+# Каталог кодов ошибок B-Plus
 
-Актуальный справочник диагностик Rust-компилятора B+ (`bpc 1.0.0-dev`)
+Актуальный справочник диагностик Rust-компилятора B-Plus (`bpc 1.0.0-dev`)
 для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
 в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
@@ -1929,7 +1929,7 @@ divisor of `/` may be zero in a total function
 - **Шаблон сообщения:**
 
 ```text
-native FFI builtin `{name}` is forbidden in B+ code
+native FFI builtin `{name}` is forbidden in B-Plus code
 ```
 
 **Подсказка:** remove the FFI call; use checked syscalls, files, sockets, or built-in drivers instead

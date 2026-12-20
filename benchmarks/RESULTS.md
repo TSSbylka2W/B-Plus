@@ -1,4 +1,4 @@
-# Замеры производительности B+
+# Замеры производительности B-Plus
 
 Генерация: 2026-12-20 22:16. Компилятор: `bpc 1.0.0-dev`.
 Методика: 1 прогревочный прогон отбрасывается, далее 7 измерений на ячейку.
@@ -13,8 +13,8 @@
 | Ядра / потоки | 22 / 44 |
 | RAM | 31.9 GB |
 | ОС | Windows 10 Домашняя 10.0.19045 |
-| B+ | `bpc 1.0.0-dev`, `bpc run --release` |
-| Backend B+ | LLVM `bpc-llvm` (`clang -O3 -march=native`), выбран автоматически `--release` |
+| B-Plus | `bpc 1.0.0-dev`, `bpc run --release` |
+| Backend B-Plus | LLVM `bpc-llvm` (`clang -O3 -march=native`), выбран автоматически `--release` |
 | LLVM probe | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)` |
 | Rust | `rustc 1.100.1 (20ddd0171 2026-11-25)`, `rustc -O` |
 
@@ -24,11 +24,11 @@
 `min`:
 
 ```text
-time_ratio(b)   = min_B+(b)   / min_Rust(b)
-memory_ratio(b) = peak_B+(b)  / peak_Rust(b)
+time_ratio(b)   = min_B-Plus(b)   / min_Rust(b)
+memory_ratio(b) = peak_B-Plus(b)  / peak_Rust(b)
 ```
 
-| Benchmark | Output | B+ min, мс | B+ median, мс | B+ peak, MiB | Rust min, мс | Rust median, мс | Rust peak, MiB | time ratio | memory ratio |
+| Benchmark | Output | B-Plus min, мс | B-Plus median, мс | B-Plus peak, MiB | Rust min, мс | Rust median, мс | Rust peak, MiB | time ratio | memory ratio |
 |-----------|--------|-----------:|--------------:|-------------:|-------------:|----------------:|---------------:|-----------:|-------------:|
 | `collatz` | `525` | 238.79 | 244.57 | 3.18 | 126.77 | 128.29 | 3.48 | 1.88 | 0.91 |
 | `fib` | `2178309` | 4.07 | 4.61 | 3.19 | 5.19 | 6.12 | 3.48 | 0.78 | 0.91 |
@@ -38,25 +38,25 @@ memory_ratio(b) = peak_B+(b)  / peak_Rust(b)
 | `sieve` | `5133` | 5.02 | 5.34 | 3.39 | 5.62 | 5.78 | 3.54 | 0.89 | 0.96 |
 | `sort` | `627399385` | 6.61 | 7.00 | 3.22 | 6.93 | 7.29 | 3.53 | 0.95 | 0.91 |
 
-Сводка: B+ выигрывает по `min` на `fib` (0.78), `field_stream` (0.24),
+Сводка: B-Plus выигрывает по `min` на `fib` (0.78), `field_stream` (0.24),
 `matmul` (0.86), `sieve` (0.89), `sort` (0.95); проигрывает на `collatz`
-(1.88) и `loop_sum` (1.47). Пик памяти B+ ниже Rust на 4–9 % во всех
+(1.88) и `loop_sum` (1.47). Пик памяти B-Plus ниже Rust на 4–9 % во всех
 ячейках. Это эмпирические факты (`Emp`) для данной машины и данной ревизии,
 а не теоретическая оценка.
 
 ## 3. Условия и оговорки
 
 - Каждый бенчмарк печатает один целочисленный контрольной суммой; раннер
-  сравнивает вывод B+ и Rust и помечает строку `(!)` при расхождении (скрипт
+  сравнивает вывод B-Plus и Rust и помечает строку `(!)` при расхождении (скрипт
   завершается кодом 2).
-- B+ собирается `bpc run --release`: MIR-оптимизатор, затем `bpc-llvm`
+- B-Plus собирается `bpc run --release`: MIR-оптимизатор, затем `bpc-llvm`
   (`clang -O3 -march=native`) при наличии `clang`, иначе — нативный
-  x64 `bpc-backend`. Строки `B+ backend` и `LLVM probe` фиксируют
+  x64 `bpc-backend`. Строки `B-Plus backend` и `LLVM probe` фиксируют
   фактический путь; в этом прогоне использован LLVM-backend.
 - Rust собирается `rustc -O`. Алгоритмы на обеих сторонах совпадают.
 - `field_stream` использует `field ... @ offset`, `BitPlane<256>`, `~>` и
   `when`. Rust-эквивалент работает с `[u8; 32]` побайтово, так как
-  безопасный переносимый SIMD в Rust не стабилен; B+ использует
+  безопасный переносимый SIMD в Rust не стабилен; B-Plus использует
   языковой 256-битный `BitPlane`.
 - Пиковый working set снимается с хендла процесса после завершения через
   `GetProcessMemoryInfo`; включает старт рантайма, округляется только при
@@ -65,6 +65,6 @@ memory_ratio(b) = peak_B+(b)  / peak_Rust(b)
   самых быстрых ячеек (`fib`).
 - Более ранние результаты в истории Git получены удалённым Zig-компилятором
   и с этими числами несопоставимы.
-- Воспроизведение: `benchmarks/compare.ps1` (B+ vs Rust, время, память,
+- Воспроизведение: `benchmarks/compare.ps1` (B-Plus vs Rust, время, память,
   backend, LLVM probe), `benchmarks/run.ps1` (только время),
   `benchmarks/zero_copy.ps1` (`bpc-proto`).

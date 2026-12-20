@@ -102,19 +102,19 @@ fn tools_list() -> Json {
         Json::Array(vec![
             tool(
                 "bpc_check",
-                "Type-check and strict-check a B+ source file",
+                "Type-check and strict-check a B-Plus source file",
                 "path",
                 true,
             ),
             tool(
                 "bpc_explain",
-                "Explain a B+ diagnostic code such as E0333",
+                "Explain a B-Plus diagnostic code such as E0333",
                 "code",
                 true,
             ),
             tool(
                 "bpc_guide",
-                "Return B+ language guidance, optionally filtered by topic",
+                "Return B-Plus language guidance, optionally filtered by topic",
                 "topic",
                 false,
             ),

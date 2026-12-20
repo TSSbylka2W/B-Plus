@@ -8,7 +8,7 @@ impl CapabilityScanner<'_> {
         if matches!(name, "dll_open" | "dll_sym" | "c_call") {
             self.issue(
                 "E0450",
-                format!("native FFI builtin `{name}` is forbidden in B+ code"),
+                format!("native FFI builtin `{name}` is forbidden in B-Plus code"),
                 expr.span,
                 "remove the FFI call; use checked syscalls, files, sockets, or built-in drivers instead",
             );

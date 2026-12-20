@@ -61,7 +61,7 @@ pub const STRICT_EXT: &[Entry] = &[
         id: "E0450",
         title: "native FFI forbidden",
         stage: "strict",
-        message: "native FFI builtins `dll_open`, `dll_sym`, and `c_call` are forbidden in B+ code",
+        message: "native FFI builtins `dll_open`, `dll_sym`, and `c_call` are forbidden in B-Plus code",
         help: "remove the FFI call; use checked syscalls, files, sockets, or built-in drivers instead",
         example: "fn main() { let h: i64 = dll_open(\"kernel32.dll\") }",
     },
