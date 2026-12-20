@@ -1,6 +1,6 @@
 mod mono_helpers;
 use crate::ast::{Item, ItemKind, RangeBound, TestItem, TypeExpr};
-use crate::mono_names::{mangle_named, split_generic, split_turbofish};
+use crate::mono_names::{is_builtin_arena_args, mangle_named, split_generic, split_turbofish};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use mono_helpers::inject_builtins;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -217,7 +217,7 @@ impl<'a> Mono<'a> {
                 let Some((base, arg_texts)) = split_generic(name) else {
                     return Ok(ty.clone());
                 };
-                if base == "Arena" || base == "arena" {
+                if (base == "Arena" || base == "arena") && is_builtin_arena_args(&arg_texts) {
                     return Ok(ty.clone());
                 }
                 let args = self.canonical_args(&arg_texts, subst, span)?;

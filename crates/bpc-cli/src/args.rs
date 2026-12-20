@@ -2,6 +2,7 @@
 pub enum Target {
     Windows,
     Linux,
+    X86_64None,
 }
 
 impl Target {
@@ -9,8 +10,9 @@ impl Target {
         match value {
             "windows" | "win" => Ok(Self::Windows),
             "linux" => Ok(Self::Linux),
+            "x86_64-none" | "none" | "freestanding" => Ok(Self::X86_64None),
             other => Err(format!(
-                "unknown target `{other}` (expected `windows` or `linux`)"
+                "unknown target `{other}` (expected `windows`, `linux`, or `x86_64-none`)"
             )),
         }
     }
@@ -55,6 +57,7 @@ pub enum Command {
         output: Option<String>,
         backend: Option<Backend>,
         release: bool,
+        freestanding: Option<crate::args_free::FreeOptions>,
     },
     EmitLlvm {
         path: String,
@@ -70,6 +73,11 @@ pub enum Command {
     Cfg(String),
     Dom(String),
     Loops(String),
+    Graph {
+        path: String,
+        html: bool,
+        output: Option<String>,
+    },
     Fmt {
         path: String,
         write: bool,
@@ -91,6 +99,11 @@ pub enum Command {
         path: String,
         output: Option<String>,
     },
+    Init {
+        path: Option<String>,
+    },
+    Llms,
+    Mcp,
     Help,
     Version,
 }
@@ -114,12 +127,16 @@ where
         "cfg" => path_command(&mut iter, Command::Cfg),
         "dom" => path_command(&mut iter, Command::Dom),
         "loops" => path_command(&mut iter, Command::Loops),
+        "graph" => crate::args_extra::graph_command(&mut iter),
         "fmt" => write_command(&mut iter, |path, write| Command::Fmt { path, write }),
         "fix" => write_command(&mut iter, |path, write| Command::Fix { path, write }),
         "explain" => crate::args_extra::explain_command(&mut iter),
         "dll" => crate::args_extra::dll_command(&mut iter),
         "hlsl" => crate::args_extra::hlsl_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
+        "llms" => reject_extra(&mut iter, Command::Llms),
+        "init" => init_command(&mut iter),
+        "mcp" => reject_extra(&mut iter, Command::Mcp),
         "doctor" => reject_extra(&mut iter, Command::Doctor),
         "--version" | "-V" | "version" => reject_extra(&mut iter, Command::Version),
         "--help" | "-h" | "help" => reject_extra(&mut iter, Command::Help),
@@ -137,9 +154,19 @@ where
     let mut output: Option<String> = None;
     let mut backend: Option<Backend> = None;
     let mut release = false;
+    let mut freestanding = false;
+    let mut free = crate::args_free::FreeOptions::default();
     while let Some(arg) = iter.next() {
         if let Some(value) = arg.strip_prefix("--backend=") {
             backend = Some(Backend::parse(value)?);
+            continue;
+        }
+        if let Some(value) = arg.strip_prefix("--base=") {
+            free.base = Some(crate::args_free::parse_base(value)?);
+            continue;
+        }
+        if let Some(value) = arg.strip_prefix("--entry=") {
+            free.entry = Some(crate::args_free::parse_entry(value)?);
             continue;
         }
         match arg.as_str() {
@@ -150,6 +177,20 @@ where
                 backend = Some(Backend::parse(&value)?);
             }
             "--release" => release = true,
+            "--freestanding" => freestanding = true,
+            "--flat" => free.flat = true,
+            "--base" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--base`".to_owned())?;
+                free.base = Some(crate::args_free::parse_base(&value)?);
+            }
+            "--entry" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--entry`".to_owned())?;
+                free.entry = Some(crate::args_free::parse_entry(&value)?);
+            }
             "--target" => {
                 let value = iter
                     .next()
@@ -172,12 +213,29 @@ where
         }
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    let free_flags = free.flat || free.base.is_some() || free.entry.is_some();
+    if freestanding && matches!(target, Some(Target::Windows | Target::Linux)) {
+        return Err("`--freestanding` conflicts with an OS target".to_owned());
+    }
+    if free_flags && !(freestanding || matches!(target, Some(Target::X86_64None))) {
+        return Err(
+            "`--flat`, `--base` and `--entry` require `--freestanding` or `--target x86_64-none`"
+                .to_owned(),
+        );
+    }
+    let freestanding = if freestanding || matches!(target, Some(Target::X86_64None)) {
+        target = Some(Target::X86_64None);
+        Some(free)
+    } else {
+        None
+    };
     Ok(Command::Run {
         path,
         target,
         output,
         backend,
         release,
+        freestanding,
     })
 }
 
@@ -211,6 +269,22 @@ where
         return Err("missing source file path".to_owned());
     };
     reject_extra(iter, build(path))
+}
+
+fn init_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let path = iter.next();
+    if let Some(extra) = iter.next() {
+        return Err(format!("unexpected argument `{extra}`"));
+    }
+    if let Some(path) = &path
+        && path.starts_with('-')
+    {
+        return Err(format!("unknown option `{path}`"));
+    }
+    Ok(Command::Init { path })
 }
 
 fn reject_extra<I>(iter: &mut I, command: Command) -> Result<Command, String>

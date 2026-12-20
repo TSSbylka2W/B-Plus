@@ -38,25 +38,39 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => mem_alloc(vm, args)?,
         BuiltinFunction::MemFreeSecret => mem_free_secret(vm, args)?,
         BuiltinFunction::MemMarkSecret => mem_mark_secret(args),
-        BuiltinFunction::MemConstEq => mem_const_eq(vm, args)?,
+        BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt => mem_const_eq(vm, args)?,
         BuiltinFunction::MemFree
         | BuiltinFunction::AtomicFence
         | BuiltinFunction::CapNet
+        | BuiltinFunction::CapNetRaw
+        | BuiltinFunction::CapNetLocal
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
-        | BuiltinFunction::CapFfi => 0,
+        | BuiltinFunction::CapFfi
+        | BuiltinFunction::MutexRank
+        | BuiltinFunction::NonceConsume
+        | BuiltinFunction::PinCurrentThread => 0,
+        BuiltinFunction::SanitizeString
+        | BuiltinFunction::SanitizeI64
+        | BuiltinFunction::FuncAddr => arg(args, 0)?,
+        BuiltinFunction::CsprngFill => super::stdlib_perf::csprng_fill(vm, args)?,
         BuiltinFunction::MutexLock => mutex_lock(vm, args)?,
         BuiltinFunction::MutexUnlock => mutex_unlock(vm, args)?,
+        BuiltinFunction::FutexWait => futex_wait(vm, args)?,
+        BuiltinFunction::FutexWake => futex_wake(args)?,
         BuiltinFunction::MemCopy => mem_copy(vm, args)?,
         BuiltinFunction::MemSet => mem_set(vm, args)?,
         BuiltinFunction::MemReadU8 => mem_read_u8(vm, args)?,
         BuiltinFunction::MemWriteU8 => mem_write_u8(vm, args)?,
         BuiltinFunction::MemReadI64 => mem_read_i64(vm, args)?,
         BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
-        BuiltinFunction::MemFindHeaderEnd => find_header_end(vm, args)?,
+        BuiltinFunction::MemFindHeaderEnd => super::stdlib_perf::find_header_end(vm, args)?,
+        BuiltinFunction::TaintSliceChecked => super::stdlib_perf::taint_slice_checked(args),
+        BuiltinFunction::MonotonicMs => super::stdlib_perf::monotonic_ms(),
+        BuiltinFunction::MemFindPattern => super::stdlib_perf::find_pattern(vm, args)?,
+        BuiltinFunction::MemChecksum32 => checksum32(vm, args)?,
         BuiltinFunction::StrConcat => str_concat(vm, args)?,
         BuiltinFunction::I64ToString => i64_to_string(vm, args)?,
-        BuiltinFunction::FuncAddr => arg(args, 0)?,
         BuiltinFunction::AtomicLoad => vm.memory.load(arg(args, 0)?)?,
         BuiltinFunction::AtomicStore => {
             let address = arg(args, 0)?;
@@ -72,13 +86,12 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             }
             0
         }
-        BuiltinFunction::DllOpen
-        | BuiltinFunction::DllSym
-        | BuiltinFunction::CCall
-        | BuiltinFunction::ThreadSpawn
-        | BuiltinFunction::ThreadJoin => {
+        BuiltinFunction::ThreadSpawn | BuiltinFunction::ThreadJoin => {
+            return crate::threads::builtin(vm, kind, args);
+        }
+        BuiltinFunction::DllOpen | BuiltinFunction::DllSym | BuiltinFunction::CCall => {
             return Err(VmError::new(
-                "native FFI and threads are unavailable in the VM",
+                "native FFI is forbidden and unavailable in the VM",
             ));
         }
         _ => {
@@ -127,18 +140,15 @@ fn read_i64(vm: &mut Vm<'_>) -> u64 {
     value.cast_unsigned()
 }
 
-fn find_header_end(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+fn checksum32(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     let Some(len) = non_negative_len(args, 1)? else {
         return Ok((-1_i64).cast_unsigned());
     };
     let bytes = vm.memory.read_bytes(arg(args, 0)?, len)?;
-    let found = bytes
-        .windows(4)
-        .position(|window| window == b"\r\n\r\n")
-        .map_or((-1_i64).cast_unsigned(), |index| {
-            u64::try_from(index).unwrap_or(u64::MAX)
-        });
-    Ok(found)
+    let sum = bytes
+        .iter()
+        .fold(0_u32, |acc, byte| acc.wrapping_add(u32::from(*byte)));
+    Ok(u64::from(sum))
 }
 
 fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {
@@ -202,6 +212,34 @@ fn mutex_lock(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
         return Err(VmError::new("mutex address is null"));
     }
     vm.memory.write_bytes(address, &1_u64.to_le_bytes())?;
+    Ok(0)
+}
+
+fn futex_wait(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    if address == 0 {
+        return Ok((-2_i64).cast_unsigned());
+    }
+    let expected = arg(args, 1)?;
+    let timeout = arg(args, 2)?.cast_signed();
+    let current = vm.memory.load(address)?;
+    if current != expected {
+        return Ok(1);
+    }
+    if timeout < 0 {
+        return Err(VmError::new(
+            "futex_wait with an infinite timeout cannot block in the single-threaded VM",
+        ));
+    }
+    Ok((-1_i64).cast_unsigned())
+}
+
+fn futex_wake(args: &[u64]) -> Result<u64, VmError> {
+    let address = arg(args, 0)?;
+    let _count = arg(args, 1)?;
+    if address == 0 {
+        return Ok((-2_i64).cast_unsigned());
+    }
     Ok(0)
 }
 

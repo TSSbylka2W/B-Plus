@@ -1,0 +1,23 @@
+import "../std/arena.bplus"
+
+fn main() {
+    var arena: Arena<i64> = arena_new::<i64>(2)
+    let token: i64 = arena_alloc::<i64>(&mut arena, 10)
+    let first: Handle<i64> = handle_new::<i64>(token)
+    match arena_get::<i64>(&arena, first) {
+        Option::<i64>.Some(value) => print_i64(value),
+        Option::<i64>.None => print_i64(-1),
+    }
+    print_i64(arena_get_or::<i64>(&arena, first, 99))
+    print_bool(arena_remove::<i64>(&mut arena, first))
+    print_bool(arena_is_valid::<i64>(&arena, first))
+    print_i64(arena_get_or::<i64>(&arena, first, -1))
+    let fresh_token: i64 = arena_alloc::<i64>(&mut arena, 20)
+    let fresh: Handle<i64> = handle_new::<i64>(fresh_token)
+    print_bool(fresh.generation == first.generation)
+    print_i64(arena_get_or::<i64>(&arena, fresh, -1))
+    print_bool(arena_remove::<i64>(&mut arena, first))
+    print_i64(arena_len::<i64>(&arena))
+    arena_free::<i64>(&mut arena)
+    print_i64(arena_len::<i64>(&arena))
+}

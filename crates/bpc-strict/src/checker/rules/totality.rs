@@ -8,6 +8,8 @@ use bpc_typecheck::Ty;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_STACK_FRAME_BYTES: i128 = 64 * 1024;
+pub const HOT_PATH_STACK_BYTES: i128 = 4096;
+pub const MAX_RECURSION_DEPTH: i64 = 4096;
 
 impl Rules<'_> {
     pub(super) fn check_totality(&mut self) {
@@ -31,7 +33,8 @@ impl Rules<'_> {
                 .clauses
                 .iter()
                 .any(|clause| clause.kind == bpc_parser::ast::ContractKind::Decreases);
-            functions.push((id, function.name.clone(), item.span, total && decreases));
+            let allowed = total && decreases || self.check_depth_attribute(function);
+            functions.push((id, function.name.clone(), item.span, allowed));
         }
         let mut graph: BTreeMap<DefId, BTreeSet<DefId>> = BTreeMap::new();
         for item in self.program.items() {
@@ -51,23 +54,91 @@ impl Rules<'_> {
                     "E0425",
                     format!("function `{name}` is recursive and cannot be proven to terminate"),
                     span,
-                    "replace recursion with a bounded loop or add `#[total]` with `decreases(...)`",
+                    "replace recursion with a bounded loop, add `#[depth(N)]`, or add `#[total]` with `decreases(...)`",
                 );
             }
         }
     }
 
+    fn check_depth_attribute(&mut self, function: &FunctionItem) -> bool {
+        let Some(attribute) = function
+            .attributes
+            .iter()
+            .find(|attribute| attribute.name == "depth")
+        else {
+            return false;
+        };
+        let valid = attribute
+            .arg
+            .as_deref()
+            .and_then(|arg| arg.replace('_', "").parse::<i64>().ok())
+            .is_some_and(|value| (1..=MAX_RECURSION_DEPTH).contains(&value));
+        if valid {
+            return true;
+        }
+        self.report(
+            "E0425",
+            format!(
+                "function `{}` has an invalid `#[depth(...)]` bound",
+                function.name
+            ),
+            attribute.span,
+            &format!("use `#[depth(N)]` with 1 <= N <= {MAX_RECURSION_DEPTH}"),
+        );
+        true
+    }
+
     pub(super) fn check_frame_budget(&mut self, function: &FunctionItem, item_span: ByteSpan) {
+        let limit = self.stack_limit(function);
         let bytes = frame_bytes_function(function, self.checked, self.resolution);
-        if bytes > MAX_STACK_FRAME_BYTES {
+        if bytes > limit {
+            let bound = if limit == MAX_STACK_FRAME_BYTES {
+                format!("{MAX_STACK_FRAME_BYTES}-byte hard limit")
+            } else {
+                format!("{limit}-byte `#[stack_limit]` bound")
+            };
             self.report(
                 "E0426",
-                format!(
-                    "function stack frame needs {bytes} bytes, above the {MAX_STACK_FRAME_BYTES}-byte hard limit"
-                ),
+                format!("function stack frame needs {bytes} bytes, above the {bound}"),
                 item_span,
-                "move large arrays and structs to bounded heap allocations",
+                "move large arrays and structs to bounded heap allocations or raise `#[stack_limit(N)]`",
             );
+        }
+    }
+
+    fn stack_limit(&mut self, function: &FunctionItem) -> i128 {
+        let mut attributes = function
+            .attributes
+            .iter()
+            .filter(|attribute| attribute.name == "stack_limit");
+        let Some(attribute) = attributes.next() else {
+            return if super::hot_path::is_hot_path(&function.attributes) {
+                HOT_PATH_STACK_BYTES
+            } else {
+                MAX_STACK_FRAME_BYTES
+            };
+        };
+        let duplicate = attributes.next().is_some();
+        let value = attribute
+            .arg
+            .as_deref()
+            .and_then(|arg| arg.replace('_', "").parse::<i128>().ok());
+        match value {
+            Some(limit) if !duplicate && (1..=MAX_STACK_FRAME_BYTES).contains(&limit) => limit,
+            _ => {
+                self.report(
+                    "E0452",
+                    format!(
+                        "function `{}` has an invalid `#[stack_limit(...)]` bound",
+                        function.name
+                    ),
+                    attribute.span,
+                    &format!(
+                        "use one `#[stack_limit(N)]` attribute with 1 <= N <= {MAX_STACK_FRAME_BYTES}"
+                    ),
+                );
+                MAX_STACK_FRAME_BYTES
+            }
         }
     }
 

@@ -10,10 +10,16 @@ use std::collections::HashMap;
 
 pub fn optimize_program(program: &mut MirProgram) {
     for function in &mut program.functions {
+        if function.secret {
+            continue;
+        }
         optimize_function(function);
     }
     crate::opt_inline::inline_program(program);
     for function in &mut program.functions {
+        if function.secret {
+            continue;
+        }
         optimize_function(function);
     }
 }

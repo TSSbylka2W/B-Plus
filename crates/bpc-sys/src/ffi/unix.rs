@@ -9,7 +9,6 @@ const F_GETFL: i32 = 3;
 const F_SETFL: i32 = 4;
 const O_NONBLOCK: i32 = 0x800;
 
-// SAFETY: the declarations match the Linux libc ABI and wrappers pass valid buffers and descriptors.
 unsafe extern "C" {
     #[link_name = "socket"]
     fn raw_socket(af: i32, ty: i32, protocol: i32) -> i32;
@@ -80,7 +79,6 @@ pub fn ensure_init() -> Result<(), SysError> {
 pub fn create(stream: bool) -> Result<usize, SysError> {
     let ty = if stream { SOCK_STREAM } else { SOCK_DGRAM };
     let protocol = if stream { IPPROTO_TCP } else { IPPROTO_UDP };
-    // SAFETY: socket takes only integer arguments and returns a new descriptor or -1.
     let fd = unsafe { raw_socket(AF_INET, ty, protocol) };
     if fd < 0 {
         Err(SysError::new("socket", last_error()))
@@ -90,7 +88,6 @@ pub fn create(stream: bool) -> Result<usize, SysError> {
 }
 
 pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
-    // SAFETY: socket takes only integer arguments and returns a new descriptor or -1.
     let fd = unsafe { raw_socket(AF_INET, SOCK_RAW, i32::from(protocol)) };
     if fd < 0 {
         Err(SysError::new("socket", last_error()))
@@ -101,19 +98,16 @@ pub fn create_raw(protocol: u8) -> Result<usize, SysError> {
 
 pub fn bind_fd(fd: usize, port: u16) -> Result<(), SysError> {
     let addr = loopback_addr(port);
-    // SAFETY: addr is a valid sockaddr_in buffer and fd is a live descriptor.
     let result = unsafe { raw_bind(descriptor(fd)?, addr.as_ptr(), 16) };
     check_zero(result, "bind")
 }
 
 pub fn listen_fd(fd: usize) -> Result<(), SysError> {
-    // SAFETY: fd is a live socket descriptor.
     let result = unsafe { raw_listen(descriptor(fd)?, BACKLOG) };
     check_zero(result, "listen")
 }
 
 pub fn accept_fd(fd: usize) -> Result<usize, SysError> {
-    // SAFETY: fd is a live listening descriptor and null address pointers are allowed.
     let result = unsafe { raw_accept(descriptor(fd)?, null_mut(), null_mut()) };
     if result < 0 {
         Err(SysError::new("accept", last_error()))
@@ -124,13 +118,11 @@ pub fn accept_fd(fd: usize) -> Result<usize, SysError> {
 
 pub fn connect_fd(fd: usize, port: u16) -> Result<(), SysError> {
     let addr = loopback_addr(port);
-    // SAFETY: addr is a valid sockaddr_in buffer and fd is a live descriptor.
     let result = unsafe { raw_connect(descriptor(fd)?, addr.as_ptr(), 16) };
     check_zero(result, "connect")
 }
 
 pub fn send_fd(fd: usize, bytes: &[u8]) -> Result<usize, SysError> {
-    // SAFETY: bytes is valid for its length and fd is a live descriptor.
     let result = unsafe { raw_send(descriptor(fd)?, bytes.as_ptr(), bytes.len(), 0) };
     if result < 0 {
         Err(SysError::new("send", last_error()))
@@ -140,7 +132,6 @@ pub fn send_fd(fd: usize, bytes: &[u8]) -> Result<usize, SysError> {
 }
 
 pub fn recv_fd(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
-    // SAFETY: out is writable for its length and fd is a live descriptor.
     let result = unsafe { raw_recv(descriptor(fd)?, out.as_mut_ptr(), out.len(), 0) };
     if result < 0 {
         Err(SysError::new("recv", last_error()))
@@ -151,7 +142,6 @@ pub fn recv_fd(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
 
 pub fn send_to(fd: usize, bytes: &[u8], port: u16) -> Result<usize, SysError> {
     let addr = loopback_addr(port);
-    // SAFETY: bytes and addr are valid buffers and fd is a live descriptor.
     let result = unsafe {
         raw_sendto(
             descriptor(fd)?,
@@ -170,7 +160,6 @@ pub fn send_to(fd: usize, bytes: &[u8], port: u16) -> Result<usize, SysError> {
 }
 
 pub fn recv_from(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
-    // SAFETY: out is writable and null sender pointers are permitted.
     let result = unsafe {
         raw_recvfrom(
             descriptor(fd)?,
@@ -189,7 +178,6 @@ pub fn recv_from(fd: usize, out: &mut [u8]) -> Result<usize, SysError> {
 }
 
 pub fn close_fd(fd: usize) -> Result<(), SysError> {
-    // SAFETY: fd is a live descriptor consumed by close.
     let result = unsafe { raw_close(descriptor(fd)?) };
     check_zero(result, "close")
 }
@@ -197,7 +185,6 @@ pub fn close_fd(fd: usize) -> Result<(), SysError> {
 pub fn local_port(fd: usize) -> Result<u16, SysError> {
     let mut addr = [0_u8; 16];
     let mut len: u32 = 16;
-    // SAFETY: addr and len are valid writable buffers for getsockname.
     let result = unsafe { raw_getsockname(descriptor(fd)?, addr.as_mut_ptr(), &raw mut len) };
     check_zero(result, "getsockname")?;
     Ok(port_from_addr(&addr))
@@ -205,7 +192,6 @@ pub fn local_port(fd: usize) -> Result<u16, SysError> {
 
 pub fn set_nonblocking(fd: usize, enabled: bool) -> Result<(), SysError> {
     let fd = descriptor(fd)?;
-    // SAFETY: fcntl F_GETFL with no extra argument on a live descriptor.
     let flags = unsafe { raw_fcntl(fd, F_GETFL, 0) };
     if flags < 0 {
         return Err(SysError::new("fcntl", last_error()));
@@ -215,13 +201,11 @@ pub fn set_nonblocking(fd: usize, enabled: bool) -> Result<(), SysError> {
     } else {
         flags & !O_NONBLOCK
     };
-    // SAFETY: fcntl F_SETFL on a live descriptor with an integer flags argument.
     let result = unsafe { raw_fcntl(fd, F_SETFL, next) };
     check_zero(result, "fcntl")
 }
 
 pub fn event_new() -> Result<usize, SysError> {
-    // SAFETY: epoll_create1 with flag zero has no pointer arguments.
     let fd = unsafe { raw_epoll_create(0) };
     if fd < 0 {
         Err(SysError::new("epoll_create1", last_error()))
@@ -234,7 +218,6 @@ pub fn event_add(epfd: usize, fd: usize, token: u64) -> Result<(), SysError> {
     let mut event = [0_u8; 12];
     event[0..4].copy_from_slice(&1_u32.to_ne_bytes());
     event[4..12].copy_from_slice(&token.to_ne_bytes());
-    // SAFETY: event is a valid epoll_event buffer and both descriptors are live.
     let result =
         unsafe { raw_epoll_ctl(descriptor(epfd)?, 1, descriptor(fd)?, event.as_mut_ptr()) };
     check_zero(result, "epoll_ctl")
@@ -243,7 +226,6 @@ pub fn event_add(epfd: usize, fd: usize, token: u64) -> Result<(), SysError> {
 pub fn event_wait(epfd: usize, out: &mut [(u64, u32)], timeout_ms: i32) -> Result<usize, SysError> {
     let max = i32::try_from(out.len()).map_err(|_| SysError::new("epoll_wait", 22))?;
     let mut raw = vec![[0_u8; 12]; out.len()];
-    // SAFETY: raw is writable for max epoll_event entries and epfd is a live descriptor.
     let count =
         unsafe { raw_epoll_wait(descriptor(epfd)?, raw.as_mut_ptr().cast(), max, timeout_ms) };
     check_zero(count, "epoll_wait")?;
@@ -259,7 +241,6 @@ pub fn event_wait(epfd: usize, out: &mut [(u64, u32)], timeout_ms: i32) -> Resul
 }
 
 pub fn event_drop(handle: usize) {
-    // SAFETY: handle is a live epoll descriptor consumed by close.
     if let Ok(fd) = descriptor(handle) {
         let _ = unsafe { raw_close(fd) };
     }

@@ -148,6 +148,12 @@ impl Effects {
                 if let Some(cap) = Capability::from_effect(name) {
                     self.caps.insert(cap);
                 }
+                if matches!(
+                    name.as_str(),
+                    "net_tcp_connect" | "net_tcp_connect_timeout" | "net_udp_send_to"
+                ) {
+                    self.caps.insert(Capability::NetLocal);
+                }
             }
             Some(DefKind::Function) => {
                 self.callees.insert(id);

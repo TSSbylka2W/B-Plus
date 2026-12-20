@@ -46,21 +46,7 @@ impl Rules<'_> {
         let base = state.clone();
         let mut outcomes = Vec::new();
         for arm in arms {
-            let mut arm_state = base.clone();
-            self.mark_pattern_bindings(&arm.pattern, arm.span, &mut arm_state, &scrutinee_value);
-            if let Some(guard) = &arm.guard {
-                let (then_state, else_state) = self.eval_condition(guard, arm_state);
-                let _ = else_state;
-                arm_state = then_state;
-            }
-            let value = self.eval_expr(&arm.body, &mut arm_state, false);
-            outcomes.push(Outcome {
-                state: Some(arm_state),
-                value,
-            });
-        }
-        if outcomes.is_empty() {
-            return Value::plain();
+            outcomes.push(self.eval_match_arm(arm, &base, &scrutinee_value));
         }
         let mut iter = outcomes.into_iter();
         let Some(first) = iter.next() else {
@@ -68,18 +54,42 @@ impl Rules<'_> {
         };
         let mut merged = first;
         for outcome in iter {
-            let mut dummy = state.clone();
+            let merged_state = match (merged.state, outcome.state) {
+                (Some(left), Some(right)) => Some(self.merge_states(&left, &right, expr.span)),
+                (Some(only), None) | (None, Some(only)) => Some(only),
+                (None, None) => None,
+            };
             merged = Outcome {
-                state: match (merged.state, outcome.state) {
-                    (Some(left), Some(right)) => Some(self.merge_states(&left, &right, expr.span)),
-                    (Some(only), None) | (None, Some(only)) => Some(only),
-                    (None, None) => None,
-                },
+                state: merged_state,
                 value: merged.value.join(&outcome.value),
             };
-            let _ = &mut dummy;
         }
         Self::apply_outcome(merged, state)
+    }
+
+    fn eval_match_arm(
+        &mut self,
+        arm: &bpc_parser::ast::MatchArm,
+        base: &State,
+        scrutinee: &Value,
+    ) -> Outcome {
+        let mut arm_state = base.clone();
+        self.push_scope(&arm_state);
+        self.mark_pattern_bindings(&arm.pattern, arm.span, &mut arm_state, scrutinee);
+        if let Some(guard) = &arm.guard {
+            let (then_state, _else_state) = self.eval_condition(guard, arm_state);
+            arm_state = then_state;
+        }
+        let value = self.eval_expr(&arm.body, &mut arm_state, false);
+        if value.diverged {
+            self.close_scope(None, arm.span);
+            return Outcome { state: None, value };
+        }
+        self.close_scope(Some(&mut arm_state), arm.span);
+        Outcome {
+            state: Some(arm_state),
+            value,
+        }
     }
 
     fn mark_pattern_bindings(
@@ -94,6 +104,7 @@ impl Rules<'_> {
                 let Some(id) = self.index.local_at(span, name) else {
                     return;
                 };
+                self.register_local(id);
                 state.initialized.insert(id);
                 if let Some(interval) = &source.interval {
                     state.intervals.insert(id, interval.clone());

@@ -16,18 +16,27 @@
 - **Проверяемый конвейер.** `bpc check` проходит парсер и импорты, resolver,
   typecheck, strict-проверки, HIR, BIR, MIR, оптимизацию и верификацию MIR.
 - **Строгие проверки.** Конечные автоматы `state`, GPU-пайплайны `pipeline`,
-  заимствования `&`/`&mut`, статические диапазоны `i64[0..N]`, `#[total]` и
-  автоматический вывод `decreases`, контракты `requires`/`ensures`, эффекты
-  `pure`/`#[no_alloc]`/`#![forbid(unsafe)]`, `#[must_use]`, трейты, обобщения и
-  const generic'и, арены, `defer`, `comptime`, замыкания, `#[derive(...)]`.
-- **Диагностика как API.** 98 стабильных кодов `E0xxx`, байтовые спаны, `help`,
+  заимствования `&`/`&mut`, view-структуры `view struct`/`*View`, статические
+  диапазоны `i64[0..N]`, `#[total]` и автоматический вывод `decreases`,
+  контракты `requires`/`ensures`, эффекты `pure`/`#[no_alloc]`/
+  `#![forbid(unsafe)]`, `#[must_use]`, трейты, обобщения и const generic'и,
+  арены, `defer`, `comptime`, замыкания, `#[derive(...)]`.
+- **Безопасность сети и hot-path.** Taint сетевых данных до `sanitize_*` или
+  доказанного `taint_slice_checked` (`E0460`), запрет секретов в сеть (`E0461`),
+  `#[heap_budget]` (`E0462`), `NetLocal` для локальных адресов (`E0463`),
+  secret branch/compare (`E0464`), одноразовые нонсы (`E0465`),
+  `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск и контрольные суммы,
+  `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
+- **Диагностика как API.** 115 стабильных кодов `E0xxx`, байтовые спаны, `help`,
   машинные `fixes`, команда `bpc explain`, безопасные автоисправления `bpc fix`,
   JSONL-журнал `BPC_DIAG_LOG`.
 - **Дополнительные цели.** `bpc emit-llvm` печатает аннотированный LLVM IR;
   `bpc run --backend llvm` использует LLVM-путь, если в `PATH` есть `clang`;
   `bpc hlsl` генерирует HLSL из `pipeline`; `bpc dll` собирает Windows DLL.
-- **Инструменты качества.** Форматтер `bpc fmt`, `bpc doctor`, unit-тесты
-  workspace, E2E на Windows и Linux, уроки-регрессии на коды ошибок.
+- **Инструменты качества.** Форматтер `bpc fmt`, `bpc doctor`, `bpc llms`,
+  `bpc init`, MCP-сервер `bpc mcp`, стандартная библиотека `std/` (arena,
+  sync, crypto, json, http, redis, pg, auth, tls, net, raw_net, packet),
+  unit-тесты workspace, E2E на Windows и Linux, уроки-регрессии на коды ошибок.
 
 ## Документация
 
@@ -88,7 +97,8 @@ state Opened {
 ## Команды `bpc`
 
 ```text
-bpc run <file> [--target windows|linux] [-o <output>] [--backend native|llvm] [--release]
+bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+        [--freestanding] [--flat] [--base <addr>] [--entry <name>]
 bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
@@ -99,12 +109,16 @@ bpc bir <file>       # BIR (псевдоним: bpc bpl)
 bpc cfg <file>       # CFG MIR
 bpc dom <file>       # доминаторы MIR
 bpc loops <file>     # циклы MIR
+bpc graph <file> [--mermaid|--html] [-o <output>]  # PLAN + pipeline
 bpc fmt <file> [-w]
 bpc fix <file> [-w]
 bpc explain <code> [--format=human|json|agent]
 bpc dll <file> [-o <output.dll>] [-exports a,b]
 bpc hlsl <file> [-o <output.hlsl>]
 bpc doctor
+bpc llms             # встроенный гайд для LLM (llms.txt)
+bpc init [dir]       # стартовый проект: main.bplus + llms.txt
+bpc mcp              # MCP-сервер (JSON-RPC 2.0) на stdin/stdout
 bpc --version
 bpc --help
 ```
@@ -113,7 +127,10 @@ bpc --help
 совпадает с хостом. Для не-host цели (`--target linux` на Windows) команда не
 запускает образ: с `-o` файл записывается, затем возвращается ошибка
 `cannot run <Target> image on this host` (код 1); без `-o` файл не пишется и
-возвращается та же ошибка. `bpc check` печатает `ok` и выходит с кодом `0` при
+возвращается та же ошибка. `--freestanding`/`--target x86_64-none` собирает
+автономный образ без сисколлов и импортов (`--flat` — плоский бинарник, `--base`
+задаёт адрес загрузки, `--entry` — точку входа); LLVM для freestanding не
+используется, а образ только записывается в `-o`. `bpc check` печатает `ok` и выходит с кодом `0` при
 успехе; ошибки диагностики печатаются в формате
 `{file}:{start}:{end}: {severity}[{id}]: {message}` (байтовый диапазон, затем
 опционально `help` и `fix [safety]: title`).
@@ -134,9 +151,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 
 `tests/lessons/` проверяются интеграционным тестом
 `crates/bpc-cli/tests/lessons.rs` в составе `cargo test --workspace`.
-В `tests/e2e/cases.txt` 62 кейса: на Windows-цели выполняются все 62; на
-Linux-цели 4 Windows-only кейса (`ffi`, `threads`, `callbacks`, `atomics`)
-пропускаются, остальные 58 выполняются (ELF-образы на Windows-хосте
+В `tests/e2e/cases.txt` 76 кейсов: на Windows-цели выполняются все 76; на
+Linux-цели 3 Windows-only кейса (`threads`, `atomics`, `thread_pool`) пропускаются, остальные
+73 выполняются (ELF-образы на Windows-хосте
 проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
 `clang`).
 
@@ -198,18 +215,28 @@ source into Windows PE (`x64`) and Linux ELF64 (`x86-64`).
 - **Verified pipeline.** `bpc check` runs parser and import loading, resolver,
   typecheck, strict checks, HIR, BIR, MIR, MIR optimization and verification.
 - **Strict checks.** `state` machines, `pipeline` GPU declarations, `&`/`&mut`
-  borrow checking, static ranges `i64[0..N]`, `#[total]` with automatic
-  `decreases` inference, `requires`/`ensures` contracts, `pure`/`#[no_alloc]`/
-  `#![forbid(unsafe)]` effects, `#[must_use]`, traits, generics and const
-  generics, arenas, `defer`, `comptime`, closures and `#[derive(...)]`.
-- **Diagnostics as an API.** 98 stable `E0xxx` codes, byte spans, `help`,
+  borrow checking, `view struct`/`*View` view pointers, static ranges
+  `i64[0..N]`, `#[total]` with automatic `decreases` inference,
+  `requires`/`ensures` contracts, `pure`/`#[no_alloc]`/`#![forbid(unsafe)]`
+  effects, `#[must_use]`, traits, generics and const generics, arenas, `defer`,
+  `comptime`, closures and `#[derive(...)]`.
+- **Network and hot-path safety.** Network taint until `sanitize_*` or proven
+  `taint_slice_checked` (`E0460`), secrets blocked from network sinks
+  (`E0461`), `#[heap_budget]` (`E0462`), `NetLocal` for local endpoints
+  (`E0463`), secret branch/comparison checks (`E0464`), single-use nonces
+  (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD pattern search and
+  checksums, `monotonic_ms`, and kernel-bypass `af_xdp_*`/`rio_*` with graceful
+  `-1` fallback.
+- **Diagnostics as an API.** 115 stable `E0xxx` codes, byte spans, `help`,
   machine-applicable `fixes`, `bpc explain`, safe autofixes via `bpc fix` and
   the `BPC_DIAG_LOG` JSONL log.
 - **Extra targets.** `bpc emit-llvm` prints annotated LLVM IR;
   `bpc run --backend llvm` uses the LLVM path when `clang` is on `PATH`;
   `bpc hlsl` generates HLSL from a `pipeline`; `bpc dll` builds a Windows DLL.
-- **Quality tools.** `bpc fmt`, `bpc doctor`, workspace unit tests, Windows and
-  Linux E2E, and diagnostic-code lessons.
+- **Quality tools.** `bpc fmt`, `bpc doctor`, `bpc llms`, `bpc init`, the
+  `bpc mcp` server, the `std/` library (arena, sync, crypto, json, http, redis,
+  pg, auth, tls, net, raw_net, packet), workspace unit tests, Windows and Linux
+  E2E, and diagnostic-code lessons.
 
 ## Building and running
 
@@ -242,6 +269,10 @@ See the command list above; the CLI is the same on both platforms.
 non-host target (`--target linux` on Windows) it does not run the image: with
 `-o` it writes the file and then returns `cannot run <Target> image on this
 host` (exit 1); without `-o` it writes nothing and returns the same error.
+`--freestanding`/`--target x86_64-none` builds a standalone image with no
+syscalls or imports (`--flat` for a flat binary, `--base` for the load address,
+`--entry` for the entry function); LLVM is rejected for freestanding and the
+image is only written to `-o`.
 `bpc check` prints `ok` and exits with `0` when the pipeline succeeds.
 Diagnostics are printed as `{file}:{start}:{end}: {severity}[{id}]: {message}`
 (byte range, then optional `help` and `fix [safety]: title` lines).
@@ -256,10 +287,11 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-`tests/lessons/` is verified by `crates/bpc-cli/tests/lessons.rs` as part of
-`cargo test --workspace`. `tests/e2e/cases.txt` has 62 cases: Windows runs all
-62; the Linux target skips 4 Windows-only cases (`ffi`, `threads`, `callbacks`,
-`atomics`) and runs 58 (ELF images are validated structurally on a Windows
+`tests/lessons/` is verified by `crates/bpc-cli/tests/lessons.rs` and the
+`llms`/`init`/`mcp` commands by `crates/bpc-cli/tests/tooling.rs` as part of
+`cargo test --workspace`. `tests/e2e/cases.txt` has 76 cases: Windows runs all
+76; the Linux target skips 3 Windows-only cases (`threads`, `atomics`,
+`thread_pool`) and runs 73 (ELF images are validated structurally on a Windows
 host; 2 LLVM cases use `emit-llvm` markers when `clang` is absent).
 
 ## Legacy Zig implementation

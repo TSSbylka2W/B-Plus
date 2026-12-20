@@ -158,6 +158,7 @@ impl Lowerer<'_> {
             param_ranges: Vec::new(),
             return_range: None,
             total: false,
+            secret: false,
             return_type: Ty::Void,
             regs: std::mem::take(&mut self.regs),
             blocks: std::mem::take(&mut self.blocks),

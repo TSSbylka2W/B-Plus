@@ -2,9 +2,6 @@ use super::decreases_linear::{Form, linear_form};
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind};
 use std::collections::BTreeSet;
 
-/// Infers loop measures from a `while` condition such as `i > 0` or `i < n`.
-/// The returned forms are candidates: the caller still verifies that the loop
-/// body strictly decreases each candidate.
 pub(super) fn infer_condition_forms(condition: &Expr, vars: &BTreeSet<String>) -> Vec<Form> {
     let mut forms = Vec::new();
     collect_condition_forms(condition, vars, &mut forms);
@@ -42,8 +39,6 @@ fn comparison_form(
         BinaryOp::Greater | BinaryOp::GreaterEqual => (right, left),
         _ => return None,
     };
-    // Measure is `right - left`: while `left < right`, it is positive, and a
-    // loop moving `left` up or `right` down strictly decreases it.
     let right_form = linear_form(right, vars)?;
     let left_form = linear_form(left, vars)?;
     let mut form = right_form;

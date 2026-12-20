@@ -1,0 +1,33 @@
+import "../std/sync.bplus"
+
+fn locked_value(m: &Mutex) -> i64 {
+    let _g = lock_guard(m.addr)
+    if m.addr == 0 {
+        return -1
+    }
+    return 7
+}
+
+fn main() {
+    var m = mutex_new()
+    mutex_rank(m.addr, 1)
+    print_i64(locked_value(&m))
+    print_i64(atomic_load(m.addr))
+    mutex_free(&mut m)
+    var cv = condvar_new()
+    print_i64(condvar_wait(&cv, 1))
+    condvar_notify_one(&cv)
+    condvar_free(&mut cv)
+    var ch = channel_new::<i64>(4)
+    print_bool(channel_send::<i64>(&ch, 41))
+    print_bool(channel_send::<i64>(&ch, 42))
+    print_i64(channel_len::<i64>(&ch))
+    let a = channel_recv::<i64>(&ch)
+    match a {
+        Option::<i64>.Some(v) => print_i64(v),
+        Option::<i64>.None => print_i64(-1),
+    }
+    channel_close::<i64>(&ch)
+    print_bool(channel_is_closed::<i64>(&ch))
+    channel_free::<i64>(&mut ch)
+}

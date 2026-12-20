@@ -14,6 +14,7 @@ pub struct Index {
     pub globals: BTreeSet<DefId>,
     pub forbidden: BTreeSet<DefId>,
     pub net_waiters: BTreeSet<DefId>,
+    pub lock_ranks: super::lock_rank::LockRanks,
 }
 
 impl Index {
@@ -67,6 +68,7 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
     };
     let forbidden = analyze_threads(&input);
     let net_waiters = analyze_net_waiters(program, &refs, &functions, &function_ids);
+    let lock_ranks = super::lock_rank::analyze_lock_ranks(program, &refs);
     Index {
         refs,
         defs,
@@ -75,6 +77,7 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
         globals,
         forbidden,
         net_waiters,
+        lock_ranks,
     }
 }
 

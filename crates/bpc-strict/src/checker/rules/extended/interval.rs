@@ -28,6 +28,13 @@ pub fn eval_expr(expr: &Expr, env: &Env) -> Option<Interval> {
                 BinaryOp::Multiply => mul_interval(&left, &right),
                 BinaryOp::Divide => div_interval(&left, &right),
                 BinaryOp::Remainder => rem_interval(&left, &right),
+                BinaryOp::BitAnd
+                | BinaryOp::BitOr
+                | BinaryOp::BitXor
+                | BinaryOp::ShiftLeft
+                | BinaryOp::ShiftRight => {
+                    super::super::bit_interval::eval_bitwise(*op, &left, &right)
+                }
                 _ => None,
             }
         }

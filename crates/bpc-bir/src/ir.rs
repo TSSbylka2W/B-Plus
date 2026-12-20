@@ -28,6 +28,7 @@ pub struct BirFunction {
     pub param_ranges: Vec<Option<(i64, i64)>>,
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
+    pub secret: bool,
     pub return_type: Ty,
     pub regs: Vec<BirReg>,
     pub blocks: Vec<BirBlock>,

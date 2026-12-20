@@ -1,6 +1,6 @@
 use super::Rules;
-use super::domain::{InitState, Interval, ResourceState, State};
-use super::expr::{ResourceRef, Value};
+use super::domain::{InitState, Interval, State};
+use super::expr::Value;
 use super::flow::Outcome;
 use super::index::resolve_type_expr;
 use bpc_parser::ast::{Expr, ExprKind, Stmt};
@@ -24,6 +24,7 @@ impl Rules<'_> {
                 value: Value::plain(),
             };
         };
+        self.register_local(id);
         let annotated = let_stmt
             .ty
             .as_ref()
@@ -70,7 +71,7 @@ impl Rules<'_> {
     }
 
     fn install_local(
-        &self,
+        &mut self,
         id: DefId,
         value: &Value,
         ty: &Ty,
@@ -88,7 +89,7 @@ impl Rules<'_> {
             state.intervals.insert(id, Interval::from_type(ty));
         }
         self.install_local_shape(id, value, ty, state, init);
-        self.install_local_resource(id, value, state);
+        self.overwrite_resource(id, value, state, init.span);
         if let Some(kind) = value.unchecked {
             state.unchecked.insert(id, kind);
         }
@@ -97,8 +98,8 @@ impl Rules<'_> {
             state.pending_sends.insert(id, send.clone());
         }
         state.pending_waits.remove(&id);
-        if value.wait_result {
-            state.pending_waits.insert(id);
+        if let Some(target) = &value.wait_target {
+            state.pending_waits.insert(id, target.clone());
         }
         if let Some(source) = self.root_var_def(init)
             && state.timeouts.contains(&source)
@@ -164,31 +165,6 @@ impl Rules<'_> {
                 state.structs.insert(id, shape);
             }
             _ => {}
-        }
-    }
-
-    fn install_local_resource(&self, id: DefId, value: &Value, state: &mut State) {
-        match &value.resource {
-            Some(ResourceRef::Owned(source)) => {
-                let kind = match state.resources.get(source) {
-                    Some(ResourceState::Owned(kind)) => Some(*kind),
-                    _ => None,
-                };
-                if *source != id
-                    && !self.is_global(*source)
-                    && matches!(state.resources.get(source), Some(ResourceState::Owned(_)))
-                {
-                    state.resources.insert(*source, ResourceState::Moved);
-                    state.alloc_sizes.remove(source);
-                }
-                if let Some(kind) = kind {
-                    state.resources.insert(id, ResourceState::Owned(kind));
-                }
-            }
-            Some(ResourceRef::Fresh(kind)) => {
-                state.resources.insert(id, ResourceState::Owned(*kind));
-            }
-            None => {}
         }
     }
 }

@@ -1,0 +1,10 @@
+10
+10
+true
+false
+-1
+false
+20
+false
+1
+0

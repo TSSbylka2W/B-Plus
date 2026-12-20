@@ -122,6 +122,22 @@ impl Assembler {
         self.sse_both(0xEB, dest, source);
     }
 
+    pub fn pxor_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0xEF, dest, source);
+    }
+
+    pub fn psadbw_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0xF6, dest, source);
+    }
+
+    pub fn psrldq_xmm(&mut self, dest: Xmm, count: u8) {
+        self.byte(0x66);
+        self.byte(0x0F);
+        self.byte(0x73);
+        self.modrm(3, 3, dest.code());
+        self.byte(count);
+    }
+
     pub fn punpcklqdq(&mut self, dest: Xmm, source: Xmm) {
         self.sse_both(0x6C, dest, source);
     }

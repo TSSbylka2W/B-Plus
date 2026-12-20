@@ -2,6 +2,7 @@ use super::super::{ParseResult, Parser};
 use crate::ast::{
     PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, Transition,
 };
+
 use bpc_lexer::TokenKind;
 
 impl Parser {
@@ -17,7 +18,11 @@ impl Parser {
             members.push(self.parse_state_member()?);
         }
         self.expect(TokenKind::RBrace, "expected } after state body")?;
-        Ok(StateItem { name, members })
+        Ok(StateItem {
+            name,
+            final_state: false,
+            members,
+        })
     }
 
     pub(super) fn parse_state_member(&mut self) -> ParseResult<StateMember> {
@@ -49,6 +54,7 @@ impl Parser {
     }
 
     fn parse_transition(&mut self) -> ParseResult<Transition> {
+        let start = self.peek().start();
         let always = self.eat(TokenKind::KwAlways).is_some();
         let event = if always {
             "always".to_owned()
@@ -74,11 +80,13 @@ impl Parser {
         } else {
             None
         };
+        let span = self.span(start);
         Ok(Transition {
             event,
             guard,
             target,
             body,
+            span,
         })
     }
 

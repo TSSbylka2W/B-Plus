@@ -1,0 +1,16 @@
+import "../std/auth.bplus"
+
+fn main() {
+    let token: string = auth_token_issue("secret", "alice", 100)
+    print(auth_token_verify("secret", token, 50))
+    print_bool(strlen(auth_token_verify("secret", token, 50)) == 5)
+    print(auth_token_verify("wrong", token, 50))
+    print(auth_token_verify("secret", token, 100))
+    print(auth_bearer("abc"))
+    print(auth_bearer_value("Bearer abc"))
+    let hash: string = auth_password_hash("pepper", "hunter2", "salt")
+    print_bool(auth_password_verify("pepper", "hunter2", "salt", hash))
+    print_bool(auth_password_verify("pepper", "wrong", "salt", hash))
+    print(auth_b64url_encode("hello"))
+    print(auth_b64url_decode("aGVsbG8"))
+}

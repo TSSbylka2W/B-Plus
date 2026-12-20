@@ -22,7 +22,11 @@ impl Checker<'_> {
             return ty;
         }
         let ty = self.infer_unary(op, operand, expected);
-        if op == UnaryOp::Dereference && type_may_hold_ref(&ty) {
+        let view_access = matches!(
+            self.types.get(&operand.span),
+            Some(Ty::Ptr(inner)) if self.is_view_type(inner)
+        );
+        if op == UnaryOp::Dereference && type_may_hold_ref(&ty) && !view_access {
             let origins = self.expr_origins(operand.span);
             self.set_origins(span, origins);
         }

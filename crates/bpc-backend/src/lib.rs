@@ -1,10 +1,13 @@
 #![forbid(unsafe_code)]
 
 mod abi;
+mod asm_runtime;
 mod atomic_runtime;
 mod codegen;
 mod codegen_dll;
+mod codegen_free;
 mod codegen_pe;
+mod csprng_runtime;
 mod elf;
 mod emit;
 mod emit_addr;
@@ -28,16 +31,21 @@ mod error;
 mod event;
 mod exports;
 mod file_runtime;
+mod futex_runtime;
 mod imports;
 mod input_runtime;
 mod layout;
+mod linux_thread;
 mod magic;
 mod memory_runtime;
+mod mmio_runtime;
 mod net_runtime;
 mod net_timeout;
 mod net_udp;
 mod pe;
+mod perf_runtime;
 mod print_runtime;
+mod raw_net_runtime;
 mod regalloc;
 mod regalloc_loops;
 mod regalloc_scan;
@@ -46,9 +54,12 @@ mod simd_runtime;
 mod stdlib_runtime;
 mod string_runtime;
 mod text;
+mod uring_io;
+mod uring_runtime;
 mod win_assert;
 mod win_atomics;
-mod win_ffi;
+mod win_console;
+mod win_crypto;
 mod win_file;
 mod win_iocp;
 mod win_memory;
@@ -56,6 +67,8 @@ mod win_net;
 mod win_net_io;
 mod win_net_timeout;
 mod win_net_udp;
+mod win_perf;
+mod win_raw_net;
 mod win_runtime;
 mod win_stdlib;
 mod win_string;
@@ -64,6 +77,7 @@ pub mod x64;
 
 pub use codegen::compile_elf;
 pub use codegen_dll::compile_dll;
+pub use codegen_free::{FreestandingOptions, compile as compile_freestanding};
 pub use codegen_pe::compile_pe;
 pub use error::BackendError;
 
@@ -71,3 +85,5 @@ pub use error::BackendError;
 mod backend_tests;
 #[cfg(test)]
 mod backend_unit_tests;
+#[cfg(test)]
+mod freestanding_tests;

@@ -15,11 +15,12 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
 
 - `cargo test --workspace` — unit-тесты всех крейтов + `tests/lessons/`;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без предупреждений;
-- `tests/e2e/run.ps1` — 62 кейса на Windows-цели; на Linux-цели 58 кейсов
-  (4 Windows-only пропускаются; ELF-образы на Windows проверяются структурно,
-  2 LLVM-кейса — через `emit-llvm` при отсутствии `clang`);
+- `tests/e2e/run.ps1` — 76 кейсов (все 76 выполняются на Windows-цели; на
+  Linux-цели 73 кейса, 3 Windows-only пропускаются; ELF-образы на Windows
+  проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
+  `clang`, 1 freestanding-кейс — по ELF/flat-образу);
 - `cargo fmt --all -- --check` — форматирование без расхождений;
-- 98 активных кодов диагностик, все покрыты `bpc explain` и
+- 115 активных кодов диагностик, все покрыты `bpc explain` и
   `AGENTS/ERROR_CODES.md`.
 
 ## Definition of done
@@ -50,7 +51,8 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
 - Расширение исходников `.bplus`; импорт модулей с дедупликацией и защитой от
   циклов.
 - `state`: переходы по событиям, guard-цепочки, `entry`/`exit`, тела переходов,
-  `Self`, `always`, `fire stdin`, переменные состояния между `fire`.
+  `Self`, `always`, `fire stdin`, переменные состояния между `fire`,
+  `final state`; строгий анализ графа (`E0454`–`E0459`).
 - `pipeline`: ресурсы и проходы, генерация HLSL (`bpc hlsl`), проверки
   `#[no_alloc]` и бюджета стека (`E0513`, `E0426`).
 - Строгий чекер: исчерпываемость `match`, провоцируемые границы, деление,
@@ -62,17 +64,38 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   `defer`, обобщения, const generics, трейты и inline-ограничения,
   `#[derive(Clone, Eq, Debug)]`, замыкания без кучи (включая `move`-снимки).
 - Арены `Arena<N>` с проверкой побега указателей и бюджета.
+- `view struct`/`*View`: view-указатели на одного корневого владельца с
+  заморозкой записи в источник и запретом копирования/хранения view-значений.
 - Borrow checker `&`/`&mut` (`E0333`, `E0334`), layout-атрибуты
   `#[repr(C)]`/`#[packed]`/`#[align(N)]`, big-endian типы, `sizeof`/`alignof`.
-- Диагностика: 98 кодов, байтовые спаны, `help`, машинные `fixes`,
+- Диагностика: 115 кодов, байтовые спаны, `help`, машинные `fixes`,
   `bpc explain` (human/json/agent), `bpc fix`, `BPC_DIAG_LOG`.
 - Вывод: нативный x64 PE/ELF, `bpc dll`, LLVM IR (`bpc emit-llvm`,
-  `bpc run --backend llvm`), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`.
-- Инструменты: `bpc fmt`, `bpc test`, `bpc doctor`, тесты и уроки.
+  `bpc run --backend llvm`), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`,
+  `bpc graph` (Mermaid/HTML + SVG для PLAN и pipeline).
+- Инструменты: `bpc fmt`, `bpc test`, `bpc doctor`, `bpc graph`, `bpc llms`,
+  `bpc init`, `bpc mcp`, тесты и уроки.
+- Стандартная библиотека `std/`: строки/векторы/итераторы, `arena`, `sync`,
+  `mmio`, `crypto` (SHA-256, HMAC, base64, X25519, ChaCha20-Poly1305), `json`,
+  `http`, `redis`, `pg`, `auth`, `tls` (TLS 1.3 record и key-schedule helpers),
+  `net` (дедлайны и валидация эндпоинтов), `raw_net`, `packet` (zero-copy
+  разбор и контрольные суммы).
+- Безопасность сети и hot-path: taint сетевых данных (`E0460`), запрет
+  секретов в сеть (`E0461`), `#[heap_budget]` (`E0462`), `NetLocal` для
+  локальных эндпоинтов (`E0463`), secret branch/compare (`E0464`), одноразовые
+  нонсы (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск/чексуммы
+  и `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
 
 ## Дальше (не входит в текущий срез)
 
-- `std/sync.bplus`: типизированные lock-free каналы.
+- Полный TLS 1.3 handshake с проверкой сертификатов в `std/tls.bplus`
+  (сейчас реализованы record/ClientHello и HKDF/expand-label helpers).
+- Реальные AF_XDP/RIO кольца и NIC-тесты на Linux/Windows-хостах с
+  соответствующими привилегиями; сейчас рантайм возвращает `-1` (graceful
+  fallback), а strict/capability/linearity-правила и тесты готовы.
+- AVX2/SSE4.2 runtime CPUID-dispatch для `mem_find_pattern`/`mem_checksum32`,
+  декларативный `bitstruct`/`net_header`, `#[total]`+`deadline_ms` для
+  PLAN-машин и опциональный Linux seccomp.
 - Файберы/зелёные потоки и единый сетевой поллер поверх IOCP/epoll.
 - Расширенные доказательства границ срезов и реляционных связей.
 - SoA-раскладка, стабильный ABI и инструменты для DLL.

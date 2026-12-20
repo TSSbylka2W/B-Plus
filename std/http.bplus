@@ -1,0 +1,377 @@
+import "./net.bplus"
+
+fn http_read(src: *u8, at: i64) -> i64 {
+    return mem_read_u8(src as i64, at)
+}
+
+fn http_write(dst: *u8, at: i64, value: i64) {
+    let written: i64 = mem_write_u8(dst as i64, at, value)
+    if written < 0 {
+        return
+    }
+}
+
+fn http_lower(c: i64) -> i64 {
+    if c >= 65 && c <= 90 {
+        return c + 32
+    }
+    return c
+}
+
+fn http_status_text(code: i64) -> string {
+    if code == 200 {
+        return "OK"
+    }
+    if code == 201 {
+        return "Created"
+    }
+    if code == 204 {
+        return "No Content"
+    }
+    if code == 400 {
+        return "Bad Request"
+    }
+    if code == 401 {
+        return "Unauthorized"
+    }
+    if code == 403 {
+        return "Forbidden"
+    }
+    if code == 404 {
+        return "Not Found"
+    }
+    if code == 409 {
+        return "Conflict"
+    }
+    if code == 422 {
+        return "Unprocessable Entity"
+    }
+    if code == 429 {
+        return "Too Many Requests"
+    }
+    if code == 500 {
+        return "Internal Server Error"
+    }
+    if code == 502 {
+        return "Bad Gateway"
+    }
+    if code == 503 {
+        return "Service Unavailable"
+    }
+    return "Unknown"
+}
+
+fn http_header_value(request: string, name: string) -> string {
+    let len: i64 = strlen(request)
+    let name_len: i64 = strlen(name)
+    if len <= 0 || len > 1000000 || name_len <= 0 || name_len > 256 {
+        return ""
+    }
+    let src: *u8 = request as *u8
+    let key: *u8 = name as *u8
+    var at: i64 = 0
+    while at + name_len + 1 < len {
+        let line_start: i64 = at
+        while at < len && http_read(src, at) != 10 {
+            at = at + 1
+        }
+        let line_end: i64 = at
+        if at < len {
+            at = at + 1
+        }
+        if line_end - line_start > name_len + 1 {
+            var matched: bool = true
+            for i in 0..name_len {
+                if http_lower(http_read(src, line_start + i)) != http_lower(http_read(key, i)) {
+                    matched = false
+                }
+            }
+            if matched && http_read(src, line_start + name_len) == 58 {
+                var value_start: i64 = line_start + name_len + 1
+                while value_start < line_end && http_read(src, value_start) == 32 {
+                    value_start = value_start + 1
+                }
+                var value_end: i64 = line_end
+                while value_end > value_start && http_read(src, value_end - 1) == 13 {
+                    value_end = value_end - 1
+                }
+                let value_len: i64 = value_end - value_start
+                if value_len < 0 || value_len > 65536 {
+                    return ""
+                }
+                let raw = mem_alloc(value_len + 1)
+                if raw == 0 {
+                    return ""
+                }
+                let out_addr: i64 = (raw as *u8) as i64
+                let out: *u8 = out_addr as *u8
+                for i in 0..value_len {
+                    http_write(out, i, http_read(src, value_start + i))
+                }
+                http_write(out, value_len, 0)
+                return out_addr as string
+            }
+        }
+        if line_end - line_start == 0 {
+            return ""
+        }
+    }
+    return ""
+}
+
+fn http_method(request: string) -> string {
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1000000 {
+        return ""
+    }
+    let src: *u8 = request as *u8
+    var end: i64 = 0
+    while end < len && http_read(src, end) != 32 && http_read(src, end) != 10 {
+        end = end + 1
+    }
+    if end <= 0 || end > 32 {
+        return ""
+    }
+    let raw = mem_alloc(end + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..end {
+        http_write(out, i, http_read(src, i))
+    }
+    http_write(out, end, 0)
+    return out_addr as string
+}
+
+fn http_request_path(request: string) -> string {
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1000000 {
+        return ""
+    }
+    let src: *u8 = request as *u8
+    var start: i64 = 0
+    while start < len && http_read(src, start) != 32 {
+        start = start + 1
+    }
+    if start >= len {
+        return ""
+    }
+    start = start + 1
+    var end: i64 = start
+    while end < len && http_read(src, end) != 32 && http_read(src, end) != 10 {
+        end = end + 1
+    }
+    let path_len: i64 = end - start
+    if path_len <= 0 || path_len > 65536 {
+        return ""
+    }
+    let raw = mem_alloc(path_len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..path_len {
+        http_write(out, i, http_read(src, start + i))
+    }
+    http_write(out, path_len, 0)
+    return out_addr as string
+}
+
+fn http_body(response: string) -> string {
+    let len: i64 = strlen(response)
+    let src: *u8 = response as *u8
+    var at: i64 = 0
+    while at + 3 < len {
+        if http_read(src, at) == 13 && http_read(src, at + 1) == 10 && http_read(src, at + 2) == 13 && http_read(src, at + 3) == 10 {
+            let start: i64 = at + 4
+            let body_len: i64 = len - start
+            if body_len < 0 || body_len > 1000000 {
+                return ""
+            }
+            let raw = mem_alloc(body_len + 1)
+            if raw == 0 {
+                return ""
+            }
+            let out_addr: i64 = (raw as *u8) as i64
+            let out: *u8 = out_addr as *u8
+            for i in 0..body_len {
+                http_write(out, i, http_read(src, start + i))
+            }
+            http_write(out, body_len, 0)
+            return out_addr as string
+        }
+        at = at + 1
+    }
+    return ""
+}
+
+fn http_response(code: i64, content_type: string, payload: string) -> string {
+    let body_len: i64 = strlen(payload)
+    if body_len > 1000000 || code < 100 || code > 999 {
+        return ""
+    }
+    let head: string = str_concat("HTTP/1.1 ", i64_to_string(code))
+    let with_reason: string = str_concat(head, " ")
+    let with_text: string = str_concat(with_reason, http_status_text(code))
+    let with_type: string = str_concat(with_text, "\r\nContent-Type: ")
+    let type_line: string = str_concat(with_type, content_type)
+    let length_line: string = str_concat(type_line, "\r\nContent-Length: ")
+    let length_value: string = str_concat(length_line, i64_to_string(body_len))
+    let separator: string = str_concat(length_value, "\r\nConnection: close\r\n\r\n")
+    return str_concat(separator, payload)
+}
+
+fn http_request(method: string, path: string, payload: string) -> string {
+    let body_len: i64 = strlen(payload)
+    if body_len > 1000000 {
+        return ""
+    }
+    let line: string = str_concat(method, " ")
+    let target: string = str_concat(line, path)
+    let version: string = str_concat(target, " HTTP/1.1\r\nHost: localhost\r\nContent-Length: ")
+    let length: string = str_concat(version, i64_to_string(body_len))
+    let separator: string = str_concat(length, "\r\nConnection: close\r\n\r\n")
+    return str_concat(separator, payload)
+}
+
+fn http_status_code(response: string) -> i64 {
+    let len: i64 = strlen(response)
+    if len < 12 || len > 1000000 {
+        return 0
+    }
+    let src: *u8 = response as *u8
+    if http_read(src, 0) != 72 || http_read(src, 1) != 84 || http_read(src, 2) != 84 || http_read(src, 3) != 80 {
+        return 0
+    }
+    var at: i64 = 0
+    while at + 2 < len && http_read(src, at) != 32 {
+        at = at + 1
+    }
+    if at + 3 >= len {
+        return 0
+    }
+    let a: i64 = http_read(src, at + 1) - 48
+    let b: i64 = http_read(src, at + 2) - 48
+    let c: i64 = http_read(src, at + 3) - 48
+    if a < 0 || a > 9 || b < 0 || b > 9 || c < 0 || c > 9 {
+        return 0
+    }
+    return a * 100 + b * 10 + c
+}
+struct HttpRecvIo {
+    fd: i64,
+    buf_addr: i64,
+    len: i64,
+    timeout_ms: i64,
+}
+
+struct HttpChunk {
+    fd: i64,
+    response_addr: i64,
+    cap_len: i64,
+    at: i64,
+}
+
+struct HttpRoundtrip {
+    fd: i64,
+    request: string,
+    response_addr: i64,
+    cap_len: i64,
+    timeout_ms: i64,
+}
+
+fn http_deadline_start(timeout_ms: i64) -> i64 {
+    if timeout_ms <= 0 || timeout_ms > 600000 {
+        return -1
+    }
+    return net_deadline_ms(timeout_ms)
+}
+
+fn http_send_deadline(cap: Net, fd: i64, request: string, timeout_ms: i64) -> i64 {
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 {
+        return -1
+    }
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: (request as *u8) as i64, len: len, deadline_ms: deadline }
+    return net_send_all(cap, io)
+}
+
+fn http_recv_deadline(cap: Net, cfg: HttpRecvIo) -> i64 {
+    let timeout_ms: i64 = cfg.timeout_ms
+    let fd: i64 = cfg.fd
+    let len: i64 = cfg.len
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 || len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: cfg.buf_addr, len: len, deadline_ms: deadline }
+    return net_recv_exact(cap, io)
+}
+
+fn response_read_chunk(cap: Net, cfg: HttpChunk) -> i64 {
+    let fd: i64 = cfg.fd
+    let response: *u8 = cfg.response_addr as *u8
+    let cap_len: i64 = cfg.cap_len
+    let at: i64 = cfg.at
+    let set: i64 = net_set_timeout(fd, 1)
+    if set < 0 {
+        return -1
+    }
+    let ptr: *u8 = ((response as i64) + at) as *u8
+    if cap_len - at >= 64 {
+        let got: i64 = net_recv(fd, ptr, 64)
+        if got < 0 {
+            return -1
+        }
+        return got
+    }
+    let got: i64 = net_recv(fd, ptr, 1)
+    if got < 0 {
+        return -1
+    }
+    return got
+}
+
+fn http_roundtrip_deadline(cap: Net, cfg: HttpRoundtrip) -> i64 {
+    let fd: i64 = cfg.fd
+    let request: string = cfg.request
+    let response: *u8 = cfg.response_addr as *u8
+    let cap_len: i64 = cfg.cap_len
+    let timeout_ms: i64 = cfg.timeout_ms
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 || cap_len <= 0 || cap_len > 1048576 {
+        return -1
+    }
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: (request as *u8) as i64, len: len, deadline_ms: deadline }
+    if net_send_all(cap, io) != len {
+        return -2
+    }
+    var at: i64 = 0
+    while at < cap_len {
+        let now: i64 = net_deadline_remaining(deadline)
+        if now <= 0 {
+            return at
+        }
+        let chunk_cfg: HttpChunk = HttpChunk { fd: fd, response_addr: response as i64, cap_len: cap_len, at: at }
+        let chunk: i64 = response_read_chunk(cap, chunk_cfg)
+        if chunk < 0 {
+            return -3
+        }
+        if chunk == 0 {
+            return at
+        }
+        at = at + chunk
+    }
+    return at
+}

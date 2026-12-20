@@ -1,0 +1,37 @@
+import "../std/arena.bplus"
+
+#[depth(16)]
+fn count_down(n: i64) -> i64 {
+    if n <= 0 {
+        return 0
+    }
+    return n + count_down(n - 1)
+}
+
+fn slot(buf: [8]i64, flags: i64) -> i64 {
+    return buf[flags & 7]
+}
+
+fn guarded(buf: [8]i64, x: i64[0..64]) -> i64 {
+    if (x & 63) < 8 {
+        return buf[x]
+    }
+    return 0
+}
+
+fn main() {
+    print_i64(count_down(5))
+    let buf: [8]i64 = [10, 20, 30, 40, 50, 60, 70, 80]
+    print_i64(slot(buf, 10))
+    print_i64(guarded(buf, 5))
+    var arena: Arena<i64> = arena_new::<i64>(2)
+    let first_token: i64 = arena_alloc::<i64>(&mut arena, 7)
+    let first: Handle<i64> = handle_new::<i64>(first_token)
+    print_bool(arena_remove::<i64>(&mut arena, first))
+    let second_token: i64 = arena_alloc::<i64>(&mut arena, 9)
+    let second: Handle<i64> = handle_new::<i64>(second_token)
+    print_bool(arena_is_valid::<i64>(&arena, first))
+    print_i64(arena_get_or::<i64>(&arena, first, -1))
+    print_i64(arena_get_or::<i64>(&arena, second, -1))
+    arena_free::<i64>(&mut arena)
+}

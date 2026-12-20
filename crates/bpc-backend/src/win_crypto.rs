@@ -1,0 +1,48 @@
+use crate::imports::Imports;
+use crate::layout::Layout;
+use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+
+pub fn csprng_fill(asm: &mut Assembler, imports: &Imports, layout: &mut Layout) {
+    let dll_name = layout.string_label(asm, b"bcrypt.dll\0");
+    let fn_name = layout.string_label(asm, b"BCryptGenRandom\0");
+    let fail = asm.label();
+    let done = asm.label();
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 96);
+    asm.alu_imm32(AluOp::Compare, Reg::Rdx, 0);
+    asm.jump_if(Cond::LessEqual, done);
+    asm.alu_imm32(AluOp::Compare, Reg::Rdx, 1024 * 1024);
+    asm.jump_if(Cond::Greater, fail);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rcx);
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rdx);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, -24), 0);
+    asm.lea_rip(Reg::Rcx, dll_name);
+    asm.call_import(imports.load_library);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, fail);
+    asm.mov_reg(Reg::Rcx, Reg::Rax);
+    asm.lea_rip(Reg::Rdx, fn_name);
+    asm.call_import(imports.get_proc_address);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, fail);
+    asm.mov_reg(Reg::R10, Reg::Rax);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.mov_reg_mem(Reg::Rdx, Mem::new(Reg::Rbp, -8));
+    asm.mov_reg_mem(Reg::R8, Mem::new(Reg::Rbp, -16));
+    asm.mov_imm64(Reg::R9, 2);
+    asm.call_reg(Reg::R10);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::NotEqual, fail);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.leave();
+    asm.ret();
+    asm.bind(fail);
+    asm.mov_imm64(Reg::Rax, u64::MAX);
+    asm.leave();
+    asm.ret();
+    asm.bind(done);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.leave();
+    asm.ret();
+}

@@ -1,7 +1,7 @@
 use super::Rules;
 use super::domain::{
-    CheckKind, InitState, Interval, ResourceKind, ResourceState, RootRef, SendObligation, State,
-    clamp_interval, fits_interval,
+    CheckKind, InitState, Interval, PendingWait, ResourceKind, ResourceState, RootRef,
+    SendObligation, State, clamp_interval, fits_interval,
 };
 use super::index::resolve_type_expr;
 use bpc_parser::ast::{Expr, ExprKind};
@@ -24,9 +24,10 @@ pub struct Value {
     pub truth: Option<bool>,
     pub diverged: bool,
     pub send: Option<SendObligation>,
-    pub wait_result: bool,
+    pub wait_target: Option<PendingWait>,
     pub alloc_size: Option<Interval>,
     pub secret: bool,
+    pub tainted: bool,
     pub alloc_root: Option<DefId>,
     pub ref_target: Option<(DefId, bool)>,
     pub thread_token: Option<u32>,
@@ -39,7 +40,6 @@ impl Value {
             ..Self::default()
         }
     }
-
     pub const fn plain() -> Self {
         Self {
             interval: None,
@@ -50,9 +50,10 @@ impl Value {
             truth: None,
             diverged: false,
             send: None,
-            wait_result: false,
+            wait_target: None,
             alloc_size: None,
             secret: false,
+            tainted: false,
             alloc_root: None,
             ref_target: None,
             thread_token: None,
@@ -78,11 +79,15 @@ impl Value {
             truth,
             diverged: self.diverged && other.diverged,
             send: self.send.clone().or_else(|| other.send.clone()),
-            wait_result: self.wait_result && other.wait_result,
+            wait_target: self
+                .wait_target
+                .clone()
+                .filter(|target| other.wait_target.as_ref() == Some(target)),
             alloc_size: (self.alloc_size == other.alloc_size)
                 .then(|| self.alloc_size.clone())
                 .flatten(),
             secret: self.secret || other.secret,
+            tainted: self.tainted || other.tainted,
             alloc_root: self
                 .alloc_root
                 .filter(|root| other.alloc_root == Some(*root)),
@@ -149,24 +154,25 @@ impl Rules<'_> {
                 }
             }
             ExprKind::Break => {
-                if let Some(frame) = self.loops.last_mut() {
-                    frame.breaks.push(state.clone());
-                }
+                self.record_loop_exit(state, expr.span, true);
                 Value {
                     diverged: true,
                     ..Value::plain()
                 }
             }
             ExprKind::Continue => {
-                if let Some(frame) = self.loops.last_mut() {
-                    frame.continues.push(state.clone());
-                }
+                self.record_loop_exit(state, expr.span, false);
                 Value {
                     diverged: true,
                     ..Value::plain()
                 }
             }
-            ExprKind::Try(inner) | ExprKind::Paren(inner) => self.eval_expr(inner, state, overflow),
+            ExprKind::Try(inner) => {
+                let value = self.eval_expr(inner, state, overflow);
+                self.check_leaks(state, expr.span);
+                value
+            }
+            ExprKind::Paren(inner) => self.eval_expr(inner, state, overflow),
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.eval_sizeof(operand),
             ExprKind::Cast { operand, target } => {
                 let value = self.eval_expr(operand, state, overflow);
@@ -266,9 +272,15 @@ impl Rules<'_> {
             truth: None,
             diverged: false,
             send: None,
-            wait_result: false,
+            wait_target: None,
             alloc_size: state.alloc_sizes.get(&id).cloned(),
             secret: state.secret_vars.contains(&id),
+            tainted: state.tainted_vars.contains(&id)
+                || state
+                    .alloc_roots
+                    .get(&id)
+                    .is_some_and(|root| state.tainted_allocs.contains(root))
+                || state.tainted_allocs.contains(&id),
             alloc_root: state.alloc_roots.get(&id).copied(),
             ref_target: state.ptr_targets.get(&id).copied(),
             thread_token: state.task_tokens.get(&id).copied(),

@@ -1,13 +1,13 @@
 use crate::args::{self, Backend, Command, Target};
 use crate::error::CliError;
-use crate::native;
+use crate::native::{self, write_stdout};
 use crate::pipeline;
-use std::io::Write;
 
 pub const HELP: &str = "bpc - the B+ compiler
 
 Usage:
-  bpc run <file> [--target windows|linux] [-o <output>] [--backend native|llvm] [--release]
+  bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>]
                       build a B+ program and run it when the target matches
   bpc emit-llvm <file> [-o <output.ll>]
                       emit annotated LLVM IR for a B+ program
@@ -21,6 +21,9 @@ Usage:
   bpc cfg <file>      print the MIR control-flow graph
   bpc dom <file>      print the MIR dominator sets and tree
   bpc loops <file>    print natural loops of the MIR
+  bpc graph <file> [--mermaid|--html] [-o <output>]
+                      render the PLAN state machine and pipeline stages
+                      as Mermaid source (default) or a self-contained HTML page
   bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
   bpc fix <file> [-w] apply safe diagnostic fixes (print it, or rewrite with -w)
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
@@ -29,6 +32,9 @@ Usage:
   bpc hlsl <file> [-o <output.hlsl>]
                       generate HLSL from a B+ pipeline
   bpc doctor          run compiler and backend self-checks
+  bpc llms            print the LLM-oriented B+ guide (llms.txt)
+  bpc init [dir]      create a starter B+ project (main.bplus and llms.txt)
+  bpc mcp             run the Model Context Protocol server on stdin/stdout
   bpc --version       print the compiler version
   bpc --help          print this help
 ";
@@ -37,7 +43,11 @@ pub fn dispatch<I>(args: I) -> Result<u8, CliError>
 where
     I: IntoIterator<Item = String>,
 {
-    match args::parse(args).map_err(CliError::usage)? {
+    let command = args::parse(args).map_err(CliError::usage)?;
+    if let Some(result) = dispatch_tooling(&command) {
+        return result;
+    }
+    match command {
         Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
             write_stdout(concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()).map(|()| 0)
@@ -86,6 +96,9 @@ where
             let program = pipeline::lower_file(&path)?;
             write_stdout(crate::graph::loops(&program).as_bytes()).map(|()| 0)
         }
+        Command::Graph { path, html, output } => {
+            build_diagram(&path, html, output.as_deref()).map(|()| 0)
+        }
         Command::Fmt { path, write } => {
             let formatted = pipeline::with_source(&path, crate::formatter::format_source)?;
             if write {
@@ -119,8 +132,46 @@ where
             output,
             backend,
             release,
-        } => run_command(&path, target, output.as_deref(), backend, release),
+            freestanding,
+        } => run_command(
+            &path,
+            target,
+            output.as_deref(),
+            backend,
+            release,
+            freestanding.as_ref(),
+        ),
+        Command::Llms | Command::Init { .. } | Command::Mcp => Ok(0),
     }
+}
+
+fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
+    match command {
+        Command::Llms => Some(write_stdout(crate::llms::render().as_bytes()).map(|()| 0)),
+        Command::Init { path } => Some(
+            crate::init::run(path.as_deref())
+                .map_err(CliError::io)
+                .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
+        ),
+        Command::Mcp => Some(crate::mcp::serve().map_err(CliError::Runtime).map(|()| 0)),
+        _ => None,
+    }
+}
+
+fn build_diagram(path: &str, html: bool, output: Option<&str>) -> Result<(), CliError> {
+    let program = pipeline::with_source(path, bpc_parser::load_program)?;
+    let text = if html {
+        crate::graph_html::html(&program, path)
+    } else {
+        crate::graph_plan::mermaid(&program)
+    };
+    output.map_or_else(
+        || write_stdout(text.as_bytes()),
+        |output| {
+            std::fs::write(output, text.as_bytes())
+                .map_err(|error| CliError::io(format!("cannot write `{output}`: {error}")))
+        },
+    )
 }
 
 fn emit_llvm(path: &str, output: Option<&str>) -> Result<(), CliError> {
@@ -141,10 +192,16 @@ fn run_command(
     output: Option<&str>,
     backend: Option<Backend>,
     release: bool,
+    freestanding: Option<&crate::args_free::FreeOptions>,
 ) -> Result<u8, CliError> {
     let program = pipeline::lower_file(path)?;
+    if freestanding.is_some() && backend == Some(Backend::Llvm) {
+        return Err(CliError::Runtime(
+            "LLVM backend does not support freestanding mode; use `--backend native`".to_owned(),
+        ));
+    }
     let chosen = backend.unwrap_or_else(|| {
-        if release && bpc_llvm::clang_available() {
+        if release && freestanding.is_none() && bpc_llvm::clang_available() {
             Backend::Llvm
         } else {
             Backend::Native
@@ -161,7 +218,17 @@ fn run_command(
         return crate::hybrid::run_llvm(&program, output);
     }
     let target = target.unwrap_or_else(Target::host);
-    let bytes = native::image(&program, target)?;
+    if freestanding.is_some() {
+        let output = output.ok_or_else(|| {
+            CliError::Runtime("freestanding builds require `-o <output>`".to_owned())
+        })?;
+        let bytes = native::image(&program, target, freestanding)?;
+        native::write_image(&bytes, output)?;
+        return Err(CliError::Runtime(format!(
+            "cannot run a freestanding image on this host; image written to `{output}`"
+        )));
+    }
+    let bytes = native::image(&program, target, freestanding)?;
     if let Some(output) = output {
         native::write_image(&bytes, output)?;
     }
@@ -217,18 +284,9 @@ fn default_dll_path(path: &str) -> String {
 }
 
 fn module_name(path: &str) -> String {
-    std::path::Path::new(path)
+    let name = std::path::Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("module.dll")
-        .to_owned()
-}
-
-fn write_stdout(bytes: &[u8]) -> Result<(), CliError> {
-    let stdout = std::io::stdout();
-    let mut handle = stdout.lock();
-    handle
-        .write_all(bytes)
-        .and_then(|()| handle.flush())
-        .map_err(|error| CliError::io(format!("cannot write to stdout: {error}")))
+        .unwrap_or("module.dll");
+    name.to_owned()
 }

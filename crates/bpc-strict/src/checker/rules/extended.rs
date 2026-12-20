@@ -5,12 +5,14 @@ mod decreases_infer;
 mod decreases_linear;
 mod decreases_scan;
 mod effects;
+mod effects_builtins;
+mod effects_guard;
 mod helpers;
 mod interval;
 mod match_check;
 mod must_use;
 mod unsafe_check;
-mod walk;
+pub(super) mod walk;
 
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{FunctionItem, ItemKind, Program};

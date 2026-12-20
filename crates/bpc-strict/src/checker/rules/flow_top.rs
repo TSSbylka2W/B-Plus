@@ -6,6 +6,7 @@ use bpc_typecheck::Ty;
 
 impl Rules<'_> {
     pub(super) fn check_state(&mut self, state_item: &StateItem) {
+        self.reset_scopes();
         self.return_ty = Ty::Void;
         self.return_range = None;
         self.declared_ranges.clear();
@@ -90,6 +91,7 @@ impl Rules<'_> {
     }
 
     pub(super) fn check_pipeline(&mut self, pipeline: &PipelineItem) {
+        self.reset_scopes();
         self.return_ty = Ty::Void;
         self.return_range = None;
         self.declared_ranges.clear();

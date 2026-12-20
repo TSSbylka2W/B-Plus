@@ -19,6 +19,7 @@ pub mod parser_entry;
 mod raii;
 mod raii_escape;
 mod raii_expr;
+mod raii_lock;
 mod raii_nested;
 mod span_shift;
 mod traits;
@@ -33,6 +34,8 @@ pub use parser_entry::{ParseError, parse_program};
 mod closures_tests;
 #[cfg(test)]
 mod derive_tests;
+#[cfg(test)]
+mod ergonomics_tests;
 #[cfg(test)]
 mod module_loader_tests;
 #[cfg(test)]

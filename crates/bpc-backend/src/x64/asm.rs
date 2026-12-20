@@ -155,6 +155,13 @@ impl Assembler {
         self.byte(0xAA);
     }
 
+    pub fn rdrand64(&mut self, dest: Reg) {
+        self.rex_opt(true, 0, 0, dest.code());
+        self.byte(0x0F);
+        self.byte(0xC7);
+        self.modrm(3, 6, dest.code());
+    }
+
     pub fn lea_rip(&mut self, dest: Reg, label: usize) {
         self.rex(dest.code(), 0, 0);
         self.byte(0x8D);

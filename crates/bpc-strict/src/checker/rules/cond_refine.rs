@@ -6,20 +6,24 @@ use super::domain::{
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind};
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
+#[derive(Clone, Copy)]
+pub(super) struct IntervalPair<'a> {
+    pub left: Option<&'a Interval>,
+    pub right: Option<&'a Interval>,
+}
+
 impl Rules<'_> {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn refine_resource(
         &self,
         op: BinaryOp,
         left: &Expr,
         right: &Expr,
-        left_interval: Option<&Interval>,
-        right_interval: Option<&Interval>,
+        intervals: IntervalPair<'_>,
         then_state: &mut State,
         else_state: &mut State,
     ) {
-        let left_single = left_interval.and_then(constant_of);
-        let right_single = right_interval.and_then(constant_of);
+        let left_single = intervals.left.and_then(constant_of);
+        let right_single = intervals.right.and_then(constant_of);
         let (var, var_op) = if let (Some(id), Some(0)) = (self.var_def_peeled(left), right_single) {
             (id, op)
         } else if let (Some(0), Some(id)) = (left_single, self.var_def_peeled(right)) {

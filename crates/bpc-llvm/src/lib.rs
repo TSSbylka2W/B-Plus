@@ -19,6 +19,8 @@ mod error;
 mod runtime;
 mod runtime_defs;
 mod runtime_mem;
+mod runtime_perf;
+mod secret;
 mod support;
 
 pub use driver::{clang_available, compile_ir};
@@ -42,3 +44,5 @@ pub fn emit_with_triple(program: &bpc_mir::MirProgram, triple: &str) -> Result<S
 
 #[cfg(test)]
 mod emitter_tests;
+#[cfg(test)]
+mod secret_tests;

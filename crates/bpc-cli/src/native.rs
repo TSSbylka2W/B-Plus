@@ -1,4 +1,5 @@
 use crate::args::Target;
+use crate::args_free::FreeOptions;
 use crate::error::CliError;
 use bpc_mir::MirProgram;
 #[cfg(unix)]
@@ -7,10 +8,22 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn image(program: &MirProgram, target: Target) -> Result<Vec<u8>, CliError> {
+pub fn image(
+    program: &MirProgram,
+    target: Target,
+    freestanding: Option<&FreeOptions>,
+) -> Result<Vec<u8>, CliError> {
     let result = match target {
         Target::Windows => bpc_backend::compile_pe(program),
         Target::Linux => bpc_backend::compile_elf(program),
+        Target::X86_64None => {
+            let options = bpc_backend::FreestandingOptions {
+                flat: freestanding.is_some_and(|options| options.flat),
+                base: freestanding.and_then(|options| options.base),
+                entry: freestanding.and_then(|options| options.entry.as_deref()),
+            };
+            bpc_backend::compile_freestanding(program, &options)
+        }
     };
     result.map_err(|error| CliError::Runtime(format!("backend error: {error}")))
 }
@@ -18,6 +31,16 @@ pub fn image(program: &MirProgram, target: Target) -> Result<Vec<u8>, CliError> 
 pub fn write_image(bytes: &[u8], path: &str) -> Result<(), CliError> {
     std::fs::write(path, bytes)
         .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))
+}
+
+pub fn write_stdout(bytes: &[u8]) -> Result<(), CliError> {
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut handle = stdout.lock();
+    handle
+        .write_all(bytes)
+        .and_then(|()| handle.flush())
+        .map_err(|error| CliError::io(format!("cannot write to stdout: {error}")))
 }
 
 pub fn run_image(bytes: &[u8], target: Target) -> Result<u8, CliError> {
@@ -47,6 +70,7 @@ fn temp_path(target: Target) -> PathBuf {
     let name = match target {
         Target::Windows => format!("bpc_run_{}_{nanos}.exe", std::process::id()),
         Target::Linux => format!("bpc_run_{}_{nanos}.elf", std::process::id()),
+        Target::X86_64None => format!("bpc_run_{}_{nanos}.bin", std::process::id()),
     };
     std::env::temp_dir().join(name)
 }

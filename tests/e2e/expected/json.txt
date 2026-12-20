@@ -1,0 +1,8 @@
+true
+false
+41
+hello
+true
+true
+false
+"a\"b"

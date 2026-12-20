@@ -8,18 +8,29 @@ use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
 use std::collections::BTreeSet;
 
+pub(super) struct CompoundOperands<'a> {
+    pub(super) op: AssignOp,
+    pub(super) left: Option<Interval>,
+    pub(super) right: Option<Interval>,
+    pub(super) ty: &'a Ty,
+    pub(super) span: bpc_diagnostics::ByteSpan,
+    pub(super) rhs: &'a Expr,
+}
+
 impl Rules<'_> {
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn compound_interval(
         &mut self,
-        op: AssignOp,
-        left: Option<Interval>,
-        right: Option<Interval>,
-        ty: &Ty,
+        operands: CompoundOperands<'_>,
         state: &State,
-        span: bpc_diagnostics::ByteSpan,
-        rhs: &Expr,
     ) -> Option<Interval> {
+        let CompoundOperands {
+            op,
+            left,
+            right,
+            ty,
+            span,
+            rhs,
+        } = operands;
         let binary = match op {
             AssignOp::AddAssign => BinaryOp::Add,
             AssignOp::SubtractAssign => BinaryOp::Subtract,

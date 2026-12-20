@@ -1,58 +1,4 @@
-use bpc_parser::load_program;
-use bpc_resolver::resolve_program;
-use bpc_typecheck::check_program;
-
-fn lower_source(source: &str, file: &str) -> bpc_mir::MirProgram {
-    let parsed = match load_program(source, file) {
-        Ok(program) => program,
-        Err(diagnostics) => panic!("parse failed: {diagnostics:?}"),
-    };
-    let resolution = match resolve_program(&parsed, file) {
-        Ok(resolution) => resolution,
-        Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
-    };
-    let checked = match check_program(&parsed, &resolution, file) {
-        Ok(checked) => checked,
-        Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
-    };
-    let hir = match bpc_hir::lower_program(&parsed, &resolution, &checked, file) {
-        Ok(hir) => hir,
-        Err(error) => panic!("hir failed: {:?}", error.diagnostics()),
-    };
-    let bir = match bpc_bir::lower_program(&hir, file) {
-        Ok(bir) => bir,
-        Err(error) => panic!("bir failed: {:?}", error.diagnostics()),
-    };
-    let mir = match bpc_mir::lower_program(&hir, &bir, file) {
-        Ok(mir) => mir,
-        Err(error) => panic!("mir failed: {:?}", error.diagnostics()),
-    };
-    if let Err(error) = bpc_mir::verify_program(&mir, file) {
-        panic!("verify failed: {:?}", error.diagnostics());
-    }
-    mir
-}
-
-fn run(source: &str) -> String {
-    let mir = lower_source(source, "test.bplus");
-    match crate::run_program(&mir) {
-        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
-        Err(error) => panic!("vm failed: {error}"),
-    }
-}
-
-fn normalize(text: &str) -> String {
-    text.replace("\r\n", "\n")
-}
-
-fn run_with_input(source: &str, input: &[u8]) -> String {
-    let mir = lower_source(source, "test.bplus");
-    match crate::run_program_with_input(&mir, input) {
-        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
-        Err(error) => panic!("vm failed: {error}"),
-    }
-}
-
+use crate::vm_test_support::{lower_source, normalize, run, run_with_input};
 #[test]
 fn evaluates_raw_pointers() {
     let source = "struct Pair {\n a: i64,\n b: i64,\n}\nfn store(p: *i64, v: i64) {\n *p = v\n}\nfn bump(p: *Pair) {\n p.a += 1\n}\nfn main() {\n var x: i64 = 5\n let p: *i64 = (&mut x) as *i64\n store(p, 12)\n print_i64(x)\n let n: *i64 = null\n print_bool(p != null)\n print_bool(n == null)\n print_bool((p as i64) != 0)\n print_i64(sizeof(p))\n var pair = Pair { a: 1, b: 2 }\n let pp: *Pair = (&mut pair) as *Pair\n bump(pp)\n print_i64(pair.a)\n print_i64((*pp).b)\n let bad: *i32 = 7 as *i32\n print_bool(bad == null)\n}\n";
@@ -183,7 +129,10 @@ fn evaluates_every_example() {
         let Some(stem) = path.file_stem().and_then(std::ffi::OsStr::to_str) else {
             continue;
         };
-        if matches!(stem, "blur" | "ffi" | "threads" | "callbacks" | "atomics") {
+        if matches!(
+            stem,
+            "blur" | "crypto" | "freestanding_kernel" | "thread_pool"
+        ) {
             continue;
         }
         let expected_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

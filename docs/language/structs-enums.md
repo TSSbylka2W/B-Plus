@@ -70,6 +70,43 @@ var q: Point = Point { y: 7, x: 3 }
 набора типов создаётся отдельная структура (мономорфизация). Пример:
 `examples/generics.bplus`.
 
+## View-структуры
+
+`view struct` описывает типизированное представление над памятью другого
+владельца. Раскладка полей совпадает с обычной структурой, но значение view
+нельзя хранить, копировать, возвращать или передавать по значению:
+
+```bplus
+struct Packet {
+    kind: i64
+    size: i64
+}
+
+view struct PacketView {
+    kind: i64
+    size: i64
+}
+
+fn total(view: *PacketView) -> i64 {
+    return (*view).kind + (*view).size
+}
+
+fn main() {
+    var packet = Packet { kind: 40, size: 2 }
+    let view: *PacketView = (&mut packet) as *PacketView
+    print_i64(total(view))
+}
+```
+
+Доступ к view возможен только через указатель `*View`; каст `(&mut owner) as
+*View` создаёт view из одного корневого владельца (переменной, поля или
+элемента). Активный view замораживает прямое изменение источника и не даёт
+создать второй view на тот же корень до окончания использования первого;
+чтение источника разрешено. Нарушения отклоняются как `E0333`: локальные
+значения `View`, поля/глобалы типа `View`/`*View`, возврат `*View` из функции,
+второй view и запись в источник при активном view. Пример:
+`examples/view_structs.bplus`.
+
 ## Выводимые трейты (derive)
 
 Для структур и перечислений можно вывести встроенные трейты `Clone`, `Eq` и
@@ -157,6 +194,7 @@ fn score(c: Color) -> i64 {
 | Возможность | Статус |
 |-------------|--------|
 | разбор `struct` | ✅ |
+| `view struct` и view-указатели `*View` | ✅ |
 | разбор `enum` | ✅ |
 | доступ к полю `p.x` (любые типы полей) | ✅ |
 | запись в поле `p.x = v` | ✅ |
@@ -188,6 +226,7 @@ fn score(c: Color) -> i64 {
 - [Массивы и срезы](collections.md)
 - [Управляющие конструкции](control-flow.md)
 - [Дорожная карта](../ROADMAP.md)
+- Пример: `examples/view_structs.bplus`
 - Пример: `examples/types_lite.bplus`
 - Пример: `examples/struct_literals.bplus`
 - Пример: `examples/mixed_structs.bplus`

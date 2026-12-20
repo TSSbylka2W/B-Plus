@@ -38,7 +38,13 @@ impl Rules<'_> {
             "E0434",
             format!("{what} of secret data is not allowed"),
             span,
-            "use `mem_const_eq` for secret comparisons and keep secret values out of branches",
+            "use `secret_eq_ct`, `mem_eq_secret`, or `constant_time_equal` for secret comparisons and keep secret values out of branches",
+        );
+        self.report(
+            "E0464",
+            format!("secret-dependent {what} leaks timing information"),
+            span,
+            "route secret checks through `secret_eq_ct` or `mem_eq_secret` instead of branches or ordinary comparisons",
         );
     }
 
@@ -77,6 +83,21 @@ impl Rules<'_> {
                 {
                     let alloc = state.alloc_roots.get(&root).copied().unwrap_or(root);
                     state.secret_allocs.insert(alloc);
+                }
+            }
+            "net_send" | "net_udp_send_to" | "raw_net_send" | "io_uring_send" | "net_iocp_send"
+            | "af_xdp_send" | "rio_send" => {
+                let leaks = args
+                    .iter()
+                    .enumerate()
+                    .any(|(index, arg)| self.arg_is_secret(Some(arg), values.get(index), state));
+                if leaks {
+                    self.report(
+                        "E0461",
+                        "secret data cannot be sent over the network".to_owned(),
+                        span,
+                        "encrypt secret material first and send only the ciphertext, or keep it local",
+                    );
                 }
             }
             _ => {}

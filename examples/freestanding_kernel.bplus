@@ -1,0 +1,40 @@
+import "../std/mmio.bplus"
+
+#[stack_limit(4096)]
+fn trap_gate(port: i64, value: i64) -> i64 {
+    if port < 0 || port > 65535 {
+        return -1
+    }
+    outb(port, value & 255)
+    return inb(port)
+}
+
+#[stack_limit(4096)]
+fn serial_putc(ch: i64) -> i64 {
+    let com1: MmioU8 = mmio_u8_new(1008)
+    if !mmio_u8_valid(&com1) {
+        return -1
+    }
+    if !mmio_u8_write(&com1, ch & 127) {
+        return -1
+    }
+    return 0
+}
+
+#[stack_limit(8192)]
+fn kernel_main() -> i64 {
+    let scratch: [512]i64
+    let cr0: i64 = read_cr0()
+    asm!("cli")
+    let status: i64 = serial_putc(65)
+    if status < 0 || cr0 < 0 || len(scratch) != 512 {
+        asm!("hlt")
+        return 1
+    }
+    let echoed: i64 = trap_gate(1008, 66)
+    asm!("sti")
+    if echoed < 0 {
+        return 2
+    }
+    return 0
+}

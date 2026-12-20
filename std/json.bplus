@@ -1,0 +1,377 @@
+fn json_read(text: *u8, at: i64) -> i64 {
+    return mem_read_u8(text as i64, at)
+}
+
+fn json_write(target: *u8, at: i64, value: i64) {
+    let written: i64 = mem_write_u8(target as i64, at, value)
+    if written < 0 {
+        return
+    }
+}
+
+fn json_ws(text: *u8, len: i64, pos: *i64) {
+    while pos[0] < len {
+        let c: i64 = json_read(text, pos[0])
+        if c == 32 || c == 9 || c == 10 || c == 13 {
+            pos[0] = pos[0] + 1
+        } else {
+            return
+        }
+    }
+}
+
+fn json_hex_digit(value: i64) -> i64 {
+    if value < 10 {
+        return 48 + value
+    }
+    return 87 + value
+}
+
+fn json_escape(text: string) -> string {
+    let len: i64 = strlen(text)
+    if len > 1000000 {
+        return "\"\""
+    }
+    let cap: i64 = len * 6 + 3
+    let raw = mem_alloc(cap)
+    if raw == 0 {
+        return "\"\""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    let src: *u8 = text as *u8
+    var at: i64 = 0
+    json_write(out, at, 34)
+    at = at + 1
+    for i in 0..len {
+        let c: i64 = json_read(src, i)
+        if c == 34 || c == 92 {
+            json_write(out, at, 92)
+            json_write(out, at + 1, c)
+            at = at + 2
+        } else if c == 10 {
+            json_write(out, at, 92)
+            json_write(out, at + 1, 110)
+            at = at + 2
+        } else if c == 13 {
+            json_write(out, at, 92)
+            json_write(out, at + 1, 114)
+            at = at + 2
+        } else if c == 9 {
+            json_write(out, at, 92)
+            json_write(out, at + 1, 116)
+            at = at + 2
+        } else if c < 32 {
+            json_write(out, at, 92)
+            json_write(out, at + 1, 117)
+            json_write(out, at + 2, 48)
+            json_write(out, at + 3, 48)
+            json_write(out, at + 4, json_hex_digit((c >> 4) & 15))
+            json_write(out, at + 5, json_hex_digit(c & 15))
+            at = at + 6
+        } else {
+            json_write(out, at, c)
+            at = at + 1
+        }
+    }
+    json_write(out, at, 34)
+    json_write(out, at + 1, 0)
+    return out_addr as string
+}
+
+fn json_skip_string(src: *u8, len: i64, pos: *i64) -> bool {
+    if pos[0] >= len || json_read(src, pos[0]) != 34 {
+        return false
+    }
+    pos[0] = pos[0] + 1
+    while pos[0] < len {
+        let c: i64 = json_read(src, pos[0])
+        pos[0] = pos[0] + 1
+        if c == 34 {
+            return true
+        }
+        if c == 92 {
+            if pos[0] >= len {
+                return false
+            }
+            pos[0] = pos[0] + 1
+        }
+    }
+    return false
+}
+
+#[depth(64)]
+fn json_skip_value(src: *u8, len: i64, pos: *i64) -> bool {
+    json_ws(src, len, pos)
+    if pos[0] >= len {
+        return false
+    }
+    let c: i64 = json_read(src, pos[0])
+    if c == 34 {
+        return json_skip_string(src, len, pos)
+    }
+    if c == 123 {
+        pos[0] = pos[0] + 1
+        json_ws(src, len, pos)
+        if pos[0] < len && json_read(src, pos[0]) == 125 {
+            pos[0] = pos[0] + 1
+            return true
+        }
+        while pos[0] < len {
+            if !json_skip_string(src, len, pos) {
+                return false
+            }
+            json_ws(src, len, pos)
+            if pos[0] >= len || json_read(src, pos[0]) != 58 {
+                return false
+            }
+            pos[0] = pos[0] + 1
+            if !json_skip_value(src, len, pos) {
+                return false
+            }
+            json_ws(src, len, pos)
+            if pos[0] >= len {
+                return false
+            }
+            let sep: i64 = json_read(src, pos[0])
+            pos[0] = pos[0] + 1
+            if sep == 125 {
+                return true
+            }
+            if sep != 44 {
+                return false
+            }
+            json_ws(src, len, pos)
+        }
+        return false
+    }
+    if c == 91 {
+        pos[0] = pos[0] + 1
+        json_ws(src, len, pos)
+        if pos[0] < len && json_read(src, pos[0]) == 93 {
+            pos[0] = pos[0] + 1
+            return true
+        }
+        while pos[0] < len {
+            if !json_skip_value(src, len, pos) {
+                return false
+            }
+            json_ws(src, len, pos)
+            if pos[0] >= len {
+                return false
+            }
+            let sep: i64 = json_read(src, pos[0])
+            pos[0] = pos[0] + 1
+            if sep == 93 {
+                return true
+            }
+            if sep != 44 {
+                return false
+            }
+        }
+        return false
+    }
+    let start: i64 = pos[0]
+    while pos[0] < len {
+        let b: i64 = json_read(src, pos[0])
+        if b == 44 || b == 93 || b == 125 || b == 32 || b == 9 || b == 10 || b == 13 {
+            return pos[0] > start
+        }
+        if b == 34 || b == 91 || b == 123 || b == 58 {
+            return false
+        }
+        pos[0] = pos[0] + 1
+    }
+    return true
+}
+
+fn json_cursor() -> *i64 {
+    let raw = mem_alloc_zeroed(8)
+    if raw == 0 {
+        return null
+    }
+    let addr: i64 = (raw as *i64) as i64
+    let cursor: *i64 = addr as *i64
+    cursor[0] = 0
+    return cursor
+}
+
+fn json_valid(text: string) -> bool {
+    let len: i64 = strlen(text)
+    if len == 0 || len > 1000000 {
+        return false
+    }
+    let pos: *i64 = json_cursor()
+    if pos == null {
+        return false
+    }
+    let src: *u8 = text as *u8
+    json_ws(src, len, pos)
+    let valid: bool = if pos[0] < len {
+        json_skip_value(src, len, pos)
+    } else {
+        false
+    }
+    json_ws(src, len, pos)
+    let done: bool = valid && pos[0] == len
+    mem_free(pos as i64)
+    return done
+}
+
+fn json_key_matches(src: *u8, start: i64, end: i64, key: string) -> bool {
+    let key_len: i64 = strlen(key)
+    let key_src: *u8 = key as *u8
+    if end - start - 2 != key_len {
+        return false
+    }
+    for i in 0..key_len {
+        if json_read(src, start + 1 + i) != json_read(key_src, i) {
+            return false
+        }
+    }
+    return true
+}
+
+fn json_find_value(text: string, key: string) -> i64 {
+    let len: i64 = strlen(text)
+    if len == 0 || len > 1000000 {
+        return 0
+    }
+    let pos: *i64 = json_cursor()
+    if pos == null {
+        return 0
+    }
+    let src: *u8 = text as *u8
+    json_ws(src, len, pos)
+    if pos[0] >= len || json_read(src, pos[0]) != 123 {
+        mem_free(pos as i64)
+        return 0
+    }
+    pos[0] = pos[0] + 1
+    json_ws(src, len, pos)
+    var found: i64 = 0
+    while pos[0] < len && json_read(src, pos[0]) != 125 && found == 0 {
+        let key_start: i64 = pos[0]
+        if !json_skip_string(src, len, pos) {
+            pos[0] = len
+        } else {
+            let key_end: i64 = pos[0]
+            let match_key: bool = json_key_matches(src, key_start, key_end, key)
+            json_ws(src, len, pos)
+            if pos[0] < len && json_read(src, pos[0]) == 58 {
+                pos[0] = pos[0] + 1
+                json_ws(src, len, pos)
+                if match_key {
+                    found = pos[0]
+                } else if !json_skip_value(src, len, pos) {
+                    pos[0] = len
+                }
+            } else {
+                pos[0] = len
+            }
+        }
+        if found == 0 {
+            json_ws(src, len, pos)
+            if pos[0] < len && json_read(src, pos[0]) == 44 {
+                pos[0] = pos[0] + 1
+                json_ws(src, len, pos)
+            } else if pos[0] < len && json_read(src, pos[0]) != 125 {
+                pos[0] = len
+            }
+        }
+    }
+    mem_free(pos as i64)
+    return found
+}
+
+fn json_get_string(text: string, key: string) -> string {
+    let start: i64 = json_find_value(text, key)
+    if start <= 0 {
+        return ""
+    }
+    let len: i64 = strlen(text)
+    let src: *u8 = text as *u8
+    let pos: *i64 = json_cursor()
+    if pos == null {
+        return ""
+    }
+    if start >= len || json_read(src, start) != 34 {
+        mem_free(pos as i64)
+        return ""
+    }
+    pos[0] = start
+    if !json_skip_string(src, len, pos) {
+        mem_free(pos as i64)
+        return ""
+    }
+    let begin: i64 = start + 1
+    let out_len: i64 = pos[0] - 1 - begin
+    mem_free(pos as i64)
+    if out_len < 0 || out_len > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(out_len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    var i: i64 = 0
+    while i < out_len {
+        let c: i64 = json_read(src, begin + i)
+        if c == 92 && i + 1 < out_len {
+            let next: i64 = json_read(src, begin + i + 1)
+            let decoded: i64 = if next == 110 { 10 } else if next == 114 { 13 } else if next == 116 { 9 } else { next }
+            json_write(out, i, decoded)
+            i = i + 1
+        } else {
+            json_write(out, i, c)
+        }
+        i = i + 1
+    }
+    json_write(out, out_len, 0)
+    return out_addr as string
+}
+
+fn json_get_i64(text: string, key: string) -> i64 {
+    let start: i64 = json_find_value(text, key)
+    if start <= 0 {
+        return 0
+    }
+    let len: i64 = strlen(text)
+    let src: *u8 = text as *u8
+    var at: i64 = start
+    var sign: i64 = 1
+    if at < len && json_read(src, at) == 45 {
+        sign = -1
+        at = at + 1
+    }
+    var value: i64 = 0
+    var digits: i64 = 0
+    while at < len {
+        let c: i64 = json_read(src, at)
+        if c < 48 || c > 57 {
+            return value * sign
+        }
+        value = value * 10 + (c - 48)
+        digits = digits + 1
+        at = at + 1
+    }
+    if digits == 0 {
+        return 0
+    }
+    return value * sign
+}
+
+fn json_get_bool(text: string, key: string) -> bool {
+    let start: i64 = json_find_value(text, key)
+    if start <= 0 || start + 4 > strlen(text) {
+        return false
+    }
+    let src: *u8 = text as *u8
+    return json_read(src, start) == 116
+}
+
+fn json_has_key(text: string, key: string) -> bool {
+    return json_find_value(text, key) > 0
+}

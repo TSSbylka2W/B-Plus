@@ -33,6 +33,7 @@ impl Mono<'_> {
                 name: item_struct.name.clone(),
                 type_params: item_struct.type_params.clone(),
                 const_params: item_struct.const_params.clone(),
+                is_view: item_struct.is_view,
                 attributes: item_struct.attributes.clone(),
                 fields: item_struct
                     .fields
@@ -160,6 +161,7 @@ impl Mono<'_> {
         }
         Ok(StateItem {
             name: state.name.clone(),
+            final_state: state.final_state,
             members,
         })
     }
@@ -184,6 +186,7 @@ impl Mono<'_> {
             guard,
             target: transition.target.clone(),
             body,
+            span: transition.span,
         })
     }
 

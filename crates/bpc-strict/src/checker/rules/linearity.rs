@@ -57,7 +57,10 @@ pub fn fresh_kind(name: &str) -> Option<ResourceKind> {
         | "net_tcp_connect_timeout"
         | "net_udp_bind"
         | "net_iocp_create"
-        | "io_uring_create" => Some(ResourceKind::Socket),
+        | "io_uring_create"
+        | "af_xdp_open"
+        | "rio_open"
+        | "raw_net_open" => Some(ResourceKind::Socket),
         _ => None,
     }
 }
@@ -67,6 +70,9 @@ pub fn is_release_builtin(name: &str) -> bool {
         name,
         "file_close"
             | "net_close"
+            | "raw_net_close"
+            | "af_xdp_close"
+            | "rio_close"
             | "io_uring_close"
             | "mem_free"
             | "mem_free_secret"

@@ -1,0 +1,32 @@
+import "../std/packet.bplus"
+import "../std/net.bplus"
+import "../std/raw_net.bplus"
+
+fn main() {
+    var pkt: [20]u8
+    for i in 0..20 {
+        pkt[i] = 0
+    }
+    pkt[0] = 69
+    pkt[2] = 0
+    pkt[3] = 20
+    pkt[9] = 17
+    let ptr: *u8 = (&mut pkt[0]) as *u8
+    print_bool(packet_ipv4_valid(ptr, 20))
+    print_i64(packet_ipv4_protocol(ptr, 20))
+    print_i64(packet_ipv4_l4_offset(ptr, 20))
+    print_i64(packet_read_be16(ptr, 2, 20))
+    print_i64(packet_checksum16(ptr, 0, 20))
+    print_i64(packet_udp_dport(ptr, 20))
+    print_i64(packet_sum32(ptr, 20))
+    let needle: string = "bc"
+    let q: PacketNeedle = PacketNeedle { offset: 0, len: 20, pattern_addr: (needle as *u8) as i64, pattern_len: 2 }
+    print_i64(packet_find(ptr, q))
+    let public_addr: i64 = net_addr_dotted(93, 184, 216, 34)
+    print_bool(net_addr_is_public(93, 184, 216, 34))
+    print_bool(net_addr_is_private(192, 168, 1, 2))
+    print_bool(net_addr_is_loopback(127, 0, 0, 1))
+    print_i64(net_addr_validate_public(public_addr, 443))
+    print_i64(net_addr_validate_public(net_addr_dotted(127, 0, 0, 1), 80))
+    print_bool(net_deadline_remaining(net_deadline_ms(50)) > 0)
+}

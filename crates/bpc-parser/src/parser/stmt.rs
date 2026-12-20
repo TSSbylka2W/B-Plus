@@ -1,6 +1,7 @@
+use super::names::can_start_expr;
 use super::{ParseResult, Parser};
 use crate::ast::{
-    Block, Expr, ExprKind, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind,
+    Block, Expr, ExprKind, ForCStmt, ForRangeStmt, LetKeyword, LetStmt, Stmt, StmtKind, UnaryOp,
 };
 use bpc_lexer::TokenKind;
 
@@ -39,6 +40,11 @@ impl Parser {
                 self.advance();
                 StmtKind::Loop(self.parse_block()?)
             }
+            TokenKind::Identifier
+                if self.text(self.peek()) == "guard" && can_start_expr(self.kind_at(1)) =>
+            {
+                self.parse_guard()?
+            }
             TokenKind::KwDefer if self.kind_at(1) == TokenKind::LBrace => {
                 let keyword = self.advance();
                 let block = self.parse_block()?;
@@ -62,6 +68,32 @@ impl Parser {
             }
         };
         Ok(Stmt::new(kind, self.span(start)))
+    }
+
+    fn parse_guard(&mut self) -> ParseResult<StmtKind> {
+        self.advance();
+        let condition = self.with_struct_literal(false, Self::parse_expr)?;
+        self.expect(TokenKind::KwElse, "expected else after guard condition")?;
+        let block = self.parse_block()?;
+        let _ = self.eat(TokenKind::Semicolon);
+        let condition_span = condition.span;
+        let negated = Expr::new(
+            ExprKind::Unary {
+                op: UnaryOp::Not,
+                operand: Box::new(condition),
+            },
+            condition_span,
+        );
+        let branch_span = block.span;
+        let guard = Expr::new(
+            ExprKind::If {
+                condition: Box::new(negated),
+                then_branch: block,
+                else_branch: None,
+            },
+            condition_span.merge(branch_span),
+        );
+        Ok(StmtKind::Expr(guard))
     }
 
     fn parse_let(&mut self) -> ParseResult<Stmt> {

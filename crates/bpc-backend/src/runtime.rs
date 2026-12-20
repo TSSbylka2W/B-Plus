@@ -3,6 +3,12 @@ use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 use bpc_hir::BuiltinFunction;
 
 pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
+    if crate::asm_runtime::emit_io(asm, kind, Reg::Rdi, Reg::Rsi) {
+        return;
+    }
+    if emit_net_or_file(asm, kind, layout) {
+        return;
+    }
     match kind {
         BuiltinFunction::Print => crate::print_runtime::print(asm, layout),
         BuiltinFunction::PrintI64 => crate::print_runtime::print_i64(asm, layout),
@@ -14,6 +20,89 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
+        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
+            crate::memory_runtime::mem_alloc(asm, layout.alloc());
+        }
+        BuiltinFunction::ArenaAlloc => crate::memory_runtime::arena_alloc(asm),
+        BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
+        BuiltinFunction::MemFreeSecret => crate::memory_runtime::mem_free_secret(asm),
+        BuiltinFunction::MemMarkSecret => crate::memory_runtime::mem_mark_secret(asm),
+        BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt => {
+            crate::memory_runtime::mem_const_eq(asm);
+        }
+        BuiltinFunction::MemCopy => crate::memory_runtime::mem_copy(asm),
+        BuiltinFunction::MemSet => crate::memory_runtime::mem_set(asm),
+        BuiltinFunction::MemReadU8 => crate::memory_runtime::mem_read_u8(asm),
+        BuiltinFunction::MemWriteU8 => crate::memory_runtime::mem_write_u8(asm),
+        BuiltinFunction::MemReadI64 => crate::memory_runtime::mem_read_i64(asm),
+        BuiltinFunction::MemWriteI64 => crate::memory_runtime::mem_write_i64(asm),
+        BuiltinFunction::MemFindHeaderEnd => {
+            crate::simd_runtime::find_header_end(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::TaintSliceChecked => {
+            crate::perf_runtime::taint_slice_checked(asm, Reg::Rsi, Reg::Rdx, Reg::Rcx);
+        }
+        BuiltinFunction::MemFindPattern => {
+            crate::perf_runtime::find_pattern(asm, Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx);
+        }
+        BuiltinFunction::MemChecksum32 => {
+            crate::perf_runtime::checksum32(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::PinCurrentThread => {
+            crate::perf_runtime::pin_current_thread(asm, Reg::Rdi);
+        }
+        BuiltinFunction::MonotonicMs => crate::perf_runtime::monotonic_ms(asm),
+        BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
+        BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
+        BuiltinFunction::ThreadSpawn => crate::linux_thread::spawn(asm),
+        BuiltinFunction::ThreadJoin => crate::linux_thread::join(asm),
+        BuiltinFunction::IoUringCreate => crate::uring_runtime::create(asm),
+        BuiltinFunction::IoUringRecv => crate::uring_io::recv(asm),
+        BuiltinFunction::IoUringSend => crate::uring_io::send(asm),
+        BuiltinFunction::IoUringWait => crate::uring_io::wait(asm),
+        BuiltinFunction::IoUringClose => crate::uring_runtime::close(asm),
+        BuiltinFunction::DllOpen
+        | BuiltinFunction::DllSym
+        | BuiltinFunction::CCall
+        | BuiltinFunction::NetIocpCreate
+        | BuiltinFunction::NetIocpAssociate
+        | BuiltinFunction::NetIocpRecv
+        | BuiltinFunction::NetIocpSend
+        | BuiltinFunction::NetIocpWait
+        | BuiltinFunction::AfXdpOpen
+        | BuiltinFunction::AfXdpRecv
+        | BuiltinFunction::AfXdpSend
+        | BuiltinFunction::AfXdpClose
+        | BuiltinFunction::RioOpen
+        | BuiltinFunction::RioRecv
+        | BuiltinFunction::RioSend
+        | BuiltinFunction::RioWait
+        | BuiltinFunction::RioClose => unsupported(asm),
+        BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
+        BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
+        BuiltinFunction::AtomicStore => crate::atomic_runtime::atomic_store(asm),
+        BuiltinFunction::AtomicAdd => crate::atomic_runtime::atomic_add(asm),
+        BuiltinFunction::AtomicCas => crate::atomic_runtime::atomic_cas(asm),
+        BuiltinFunction::AtomicFence => crate::atomic_runtime::atomic_fence(asm),
+        BuiltinFunction::MutexLock => crate::atomic_runtime::mutex_lock(asm),
+        BuiltinFunction::MutexUnlock => crate::atomic_runtime::mutex_unlock(asm),
+        BuiltinFunction::FutexWait => crate::futex_runtime::wait(asm),
+        BuiltinFunction::FutexWake => crate::futex_runtime::wake(asm),
+        BuiltinFunction::Assert => assert(asm),
+        BuiltinFunction::NonceConsume
+        | BuiltinFunction::MutexRank
+        | BuiltinFunction::CapNet
+        | BuiltinFunction::CapNetRaw
+        | BuiltinFunction::CapNetLocal
+        | BuiltinFunction::CapFs
+        | BuiltinFunction::CapGlobal
+        | BuiltinFunction::CapFfi => zero(asm),
+        _ => {}
+    }
+}
+
+fn emit_net_or_file(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) -> bool {
+    match kind {
         BuiltinFunction::NetTcpListen => crate::net_runtime::tcp_listen(asm),
         BuiltinFunction::NetTcpAccept => crate::net_runtime::tcp_accept(asm),
         BuiltinFunction::NetTcpConnect => crate::net_runtime::tcp_connect(asm),
@@ -27,6 +116,12 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::NetSetNonblocking => crate::net_runtime::set_nonblocking(asm),
         BuiltinFunction::NetSetTimeout => crate::net_runtime::set_timeout(asm),
         BuiltinFunction::NetTcpConnectTimeout => crate::net_runtime::tcp_connect_timeout(asm),
+        BuiltinFunction::RawNetOpen => crate::raw_net_runtime::open(asm),
+        BuiltinFunction::RawNetRecv => crate::raw_net_runtime::recv(asm),
+        BuiltinFunction::RawNetSend => crate::raw_net_runtime::send(asm),
+        BuiltinFunction::RawNetClose => crate::raw_net_runtime::close(asm),
+        BuiltinFunction::CsprngFill => crate::csprng_runtime::csprng_fill(asm),
+        BuiltinFunction::SanitizeString | BuiltinFunction::SanitizeI64 => sanitize(asm),
         BuiltinFunction::FileOpen => crate::file_runtime::file_open(asm),
         BuiltinFunction::FileRead => crate::file_runtime::file_read(asm),
         BuiltinFunction::FileWrite => crate::file_runtime::file_write(asm),
@@ -37,54 +132,14 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::ReadFile => crate::file_runtime::read_file(asm, layout),
         BuiltinFunction::WriteFile => crate::file_runtime::write_file(asm, false),
         BuiltinFunction::AppendFile => crate::file_runtime::write_file(asm, true),
-        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
-            crate::memory_runtime::mem_alloc(asm, layout.alloc());
-        }
-        BuiltinFunction::ArenaAlloc => crate::memory_runtime::arena_alloc(asm),
-        BuiltinFunction::MemFree => crate::memory_runtime::mem_free(asm),
-        BuiltinFunction::MemFreeSecret => crate::memory_runtime::mem_free_secret(asm),
-        BuiltinFunction::MemMarkSecret => crate::memory_runtime::mem_mark_secret(asm),
-        BuiltinFunction::MemConstEq => crate::memory_runtime::mem_const_eq(asm),
-        BuiltinFunction::MemCopy => crate::memory_runtime::mem_copy(asm),
-        BuiltinFunction::MemSet => crate::memory_runtime::mem_set(asm),
-        BuiltinFunction::MemReadU8 => crate::memory_runtime::mem_read_u8(asm),
-        BuiltinFunction::MemWriteU8 => crate::memory_runtime::mem_write_u8(asm),
-        BuiltinFunction::MemReadI64 => crate::memory_runtime::mem_read_i64(asm),
-        BuiltinFunction::MemWriteI64 => crate::memory_runtime::mem_write_i64(asm),
-        BuiltinFunction::MemFindHeaderEnd => {
-            crate::simd_runtime::find_header_end(asm, Reg::Rdi, Reg::Rsi);
-        }
-        BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
-        BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
-        BuiltinFunction::DllOpen
-        | BuiltinFunction::DllSym
-        | BuiltinFunction::CCall
-        | BuiltinFunction::ThreadSpawn
-        | BuiltinFunction::NetIocpCreate
-        | BuiltinFunction::NetIocpAssociate
-        | BuiltinFunction::NetIocpRecv
-        | BuiltinFunction::NetIocpSend
-        | BuiltinFunction::NetIocpWait
-        | BuiltinFunction::IoUringCreate
-        | BuiltinFunction::IoUringRecv
-        | BuiltinFunction::IoUringSend
-        | BuiltinFunction::IoUringWait
-        | BuiltinFunction::IoUringClose => unsupported(asm),
-        BuiltinFunction::FuncAddr => crate::atomic_runtime::func_addr(asm),
-        BuiltinFunction::AtomicLoad => crate::atomic_runtime::atomic_load(asm),
-        BuiltinFunction::AtomicStore => crate::atomic_runtime::atomic_store(asm),
-        BuiltinFunction::AtomicAdd => crate::atomic_runtime::atomic_add(asm),
-        BuiltinFunction::AtomicCas => crate::atomic_runtime::atomic_cas(asm),
-        BuiltinFunction::AtomicFence => crate::atomic_runtime::atomic_fence(asm),
-        BuiltinFunction::MutexLock => crate::atomic_runtime::mutex_lock(asm),
-        BuiltinFunction::MutexUnlock => crate::atomic_runtime::mutex_unlock(asm),
-        BuiltinFunction::Assert => assert(asm),
-        BuiltinFunction::ThreadJoin
-        | BuiltinFunction::CapNet
-        | BuiltinFunction::CapFs
-        | BuiltinFunction::CapGlobal
-        | BuiltinFunction::CapFfi => zero(asm),
+        _ => return false,
     }
+    true
+}
+
+fn sanitize(asm: &mut Assembler) {
+    asm.mov_reg(Reg::Rax, Reg::Rdi);
+    asm.ret();
 }
 
 fn unsupported(asm: &mut Assembler) {

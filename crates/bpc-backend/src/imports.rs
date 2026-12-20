@@ -1,9 +1,11 @@
 use crate::x64::Assembler;
 
-pub const DESCRIPTOR_SIZE: u32 = 60;
-pub const IAT_SIZE: u32 = 296;
+pub const DESCRIPTOR_SIZE: u32 = 80;
+pub const IAT_SIZE: u32 = 320;
 const KERNEL32_COUNT: usize = 18;
-const TOTAL: usize = 37;
+const KERNELBASE_COUNT: usize = 3;
+const KERNELBASE_END: usize = KERNEL32_COUNT + KERNELBASE_COUNT;
+const TOTAL: usize = 40;
 
 const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
@@ -16,14 +18,17 @@ const NAMES: [&[u8]; TOTAL] = [
     b"DeleteFileA",
     b"VirtualAlloc",
     b"SetConsoleOutputCP",
-    b"LoadLibraryA",
-    b"GetProcAddress",
     b"CreateThread",
     b"WaitForSingleObject",
     b"CreateIoCompletionPort",
     b"GetQueuedCompletionStatus",
     b"GetLastError",
     b"SetFileCompletionNotificationModes",
+    b"LoadLibraryA",
+    b"GetProcAddress",
+    b"WaitOnAddress",
+    b"WakeByAddressSingle",
+    b"WakeByAddressAll",
     b"WSAStartup",
     b"socket",
     b"bind",
@@ -56,14 +61,17 @@ pub struct Imports {
     pub delete_file: usize,
     pub virtual_alloc: usize,
     pub set_console_output_cp: usize,
-    pub load_library: usize,
-    pub get_proc_address: usize,
     pub create_thread: usize,
     pub wait_for_single_object: usize,
     pub create_iocp: usize,
     pub get_queued_completion: usize,
     pub get_last_error: usize,
     pub set_completion_modes: usize,
+    pub load_library: usize,
+    pub get_proc_address: usize,
+    pub wait_on_address: usize,
+    pub wake_by_address_single: usize,
+    pub wake_by_address_all: usize,
     pub wsa_startup: usize,
     pub socket: usize,
     pub bind: usize,
@@ -84,9 +92,11 @@ pub struct Imports {
     pub select: usize,
     pub getsockopt: usize,
     ilt: usize,
+    kb_ilt: usize,
     ws_ilt: usize,
     pub descriptor: usize,
     dll: usize,
+    kb_dll: usize,
     ws_dll: usize,
     names: [usize; TOTAL],
 }
@@ -104,14 +114,17 @@ impl Imports {
             delete_file: asm.label(),
             virtual_alloc: asm.label(),
             set_console_output_cp: asm.label(),
-            load_library: asm.label(),
-            get_proc_address: asm.label(),
             create_thread: asm.label(),
             wait_for_single_object: asm.label(),
             create_iocp: asm.label(),
             get_queued_completion: asm.label(),
             get_last_error: asm.label(),
             set_completion_modes: asm.label(),
+            load_library: asm.label(),
+            get_proc_address: asm.label(),
+            wait_on_address: asm.label(),
+            wake_by_address_single: asm.label(),
+            wake_by_address_all: asm.label(),
             wsa_startup: asm.label(),
             socket: asm.label(),
             bind: asm.label(),
@@ -132,9 +145,11 @@ impl Imports {
             select: asm.label(),
             getsockopt: asm.label(),
             ilt: asm.label(),
+            kb_ilt: asm.label(),
             ws_ilt: asm.label(),
             descriptor: asm.label(),
             dll: asm.label(),
+            kb_dll: asm.label(),
             ws_dll: asm.label(),
             names: std::array::from_fn(|_| asm.label()),
         }
@@ -152,14 +167,17 @@ impl Imports {
             self.delete_file,
             self.virtual_alloc,
             self.set_console_output_cp,
-            self.load_library,
-            self.get_proc_address,
             self.create_thread,
             self.wait_for_single_object,
             self.create_iocp,
             self.get_queued_completion,
             self.get_last_error,
             self.set_completion_modes,
+            self.load_library,
+            self.get_proc_address,
+            self.wait_on_address,
+            self.wake_by_address_single,
+            self.wake_by_address_all,
             self.wsa_startup,
             self.socket,
             self.bind,
@@ -189,8 +207,14 @@ impl Imports {
             asm.data(&[0; 4]);
         }
         asm.data(&[0; 8]);
+        asm.bind(self.kb_ilt);
+        for name in &self.names[KERNEL32_COUNT..KERNELBASE_END] {
+            asm.address32(*name);
+            asm.data(&[0; 4]);
+        }
+        asm.data(&[0; 8]);
         asm.bind(self.ws_ilt);
-        for name in &self.names[KERNEL32_COUNT..] {
+        for name in &self.names[KERNELBASE_END..] {
             asm.address32(*name);
             asm.data(&[0; 4]);
         }
@@ -202,6 +226,7 @@ impl Imports {
         }
         asm.bind(self.descriptor);
         Self::descriptor_entry(asm, self.ilt, self.dll, self.get_std_handle);
+        Self::descriptor_entry(asm, self.kb_ilt, self.kb_dll, self.wait_on_address);
         Self::descriptor_entry(asm, self.ws_ilt, self.ws_dll, self.wsa_startup);
         asm.data(&[0; 20]);
         for (label, name) in self.names.iter().zip(NAMES.iter()) {
@@ -215,6 +240,9 @@ impl Imports {
         }
         asm.bind(self.dll);
         asm.data(b"kernel32.dll");
+        asm.data(&[0]);
+        asm.bind(self.kb_dll);
+        asm.data(b"kernelbase.dll");
         asm.data(&[0]);
         asm.bind(self.ws_dll);
         asm.data(b"ws2_32.dll");

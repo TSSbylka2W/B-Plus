@@ -61,4 +61,6 @@ pub use unix::{
 pub use unix_timeout::{accept_fd_timeout, connect_fd_timeout, set_timeout};
 
 #[cfg(target_os = "linux")]
-pub use unix_uring::{uring_close, uring_setup};
+pub use unix_uring::{
+    RingSetup, uring_close, uring_enter, uring_mmap, uring_munmap, uring_register, uring_setup,
+};

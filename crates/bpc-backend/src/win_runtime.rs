@@ -14,6 +14,12 @@ pub fn emit(
     layout: &mut Layout,
     imports: &Imports,
 ) {
+    if crate::asm_runtime::emit_io(asm, kind, Reg::Rcx, Reg::Rdx) {
+        return;
+    }
+    if crate::win_perf::emit(asm, kind, layout, imports) || emit_file(asm, kind, layout, imports) {
+        return;
+    }
     match kind {
         BuiltinFunction::Print => print(asm, helper, layout),
         BuiltinFunction::PrintI64 => print_i64(asm, helper, layout),
@@ -25,16 +31,6 @@ pub fn emit(
         BuiltinFunction::MinI64 => crate::win_stdlib::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::win_stdlib::max_i64(asm),
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
-        BuiltinFunction::FileOpen => crate::win_file::file_open(asm, imports),
-        BuiltinFunction::FileRead => crate::win_file::file_read(asm, imports),
-        BuiltinFunction::FileWrite => crate::win_file::file_write(asm, imports),
-        BuiltinFunction::FileClose => crate::win_file::file_close(asm, imports),
-        BuiltinFunction::FileSize => crate::win_file::file_size(asm, imports),
-        BuiltinFunction::FileExists => crate::win_file::file_exists(asm, imports),
-        BuiltinFunction::FileRemove => crate::win_file::file_remove(asm, imports),
-        BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
-        BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
-        BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
             crate::win_memory::mem_alloc(asm, layout.alloc());
         }
@@ -42,7 +38,9 @@ pub fn emit(
         BuiltinFunction::MemFree => crate::win_memory::mem_free(asm),
         BuiltinFunction::MemFreeSecret => crate::win_memory::mem_free_secret(asm),
         BuiltinFunction::MemMarkSecret => crate::win_memory::mem_mark_secret(asm),
-        BuiltinFunction::MemConstEq => crate::win_memory::mem_const_eq(asm),
+        BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt => {
+            crate::win_memory::mem_const_eq(asm);
+        }
         BuiltinFunction::MemCopy => crate::win_memory::mem_copy(asm),
         BuiltinFunction::MemSet => crate::win_memory::mem_set(asm),
         BuiltinFunction::MemReadU8 => crate::win_memory::mem_read_u8(asm),
@@ -54,9 +52,26 @@ pub fn emit(
         }
         BuiltinFunction::StrConcat => crate::win_string::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::win_string::i64_to_string(asm, layout),
-        BuiltinFunction::DllOpen => crate::win_ffi::dll_open(asm, imports),
-        BuiltinFunction::DllSym => crate::win_ffi::dll_sym(asm, imports),
-        BuiltinFunction::CCall => crate::win_ffi::c_call(asm),
+        BuiltinFunction::DllOpen
+        | BuiltinFunction::DllSym
+        | BuiltinFunction::CCall
+        | BuiltinFunction::IoUringCreate
+        | BuiltinFunction::IoUringRecv
+        | BuiltinFunction::IoUringSend
+        | BuiltinFunction::IoUringWait
+        | BuiltinFunction::IoUringClose
+        | BuiltinFunction::AfXdpOpen
+        | BuiltinFunction::AfXdpRecv
+        | BuiltinFunction::AfXdpSend
+        | BuiltinFunction::AfXdpClose
+        | BuiltinFunction::RioOpen
+        | BuiltinFunction::RioRecv
+        | BuiltinFunction::RioSend
+        | BuiltinFunction::RioWait
+        | BuiltinFunction::RioClose => {
+            asm.mov_imm64(Reg::Rax, u64::MAX);
+            asm.ret();
+        }
         BuiltinFunction::ThreadSpawn => crate::win_thread::spawn(asm, imports),
         BuiltinFunction::ThreadJoin => crate::win_thread::join(asm, imports),
         BuiltinFunction::NetIocpCreate => crate::win_iocp::create(asm, imports),
@@ -64,14 +79,6 @@ pub fn emit(
         BuiltinFunction::NetIocpRecv => crate::win_iocp::recv(asm, imports),
         BuiltinFunction::NetIocpSend => crate::win_iocp::send(asm, imports),
         BuiltinFunction::NetIocpWait => crate::win_iocp::wait(asm, imports),
-        BuiltinFunction::IoUringCreate
-        | BuiltinFunction::IoUringRecv
-        | BuiltinFunction::IoUringSend
-        | BuiltinFunction::IoUringWait
-        | BuiltinFunction::IoUringClose => {
-            asm.mov_imm64(Reg::Rax, u64::MAX);
-            asm.ret();
-        }
         BuiltinFunction::FuncAddr => crate::win_atomics::func_addr(asm),
         BuiltinFunction::AtomicLoad => crate::win_atomics::atomic_load(asm),
         BuiltinFunction::AtomicStore => crate::win_atomics::atomic_store(asm),
@@ -80,8 +87,22 @@ pub fn emit(
         BuiltinFunction::AtomicFence => crate::win_atomics::atomic_fence(asm),
         BuiltinFunction::MutexLock => crate::win_atomics::mutex_lock(asm),
         BuiltinFunction::MutexUnlock => crate::win_atomics::mutex_unlock(asm),
+        BuiltinFunction::MutexRank => crate::win_atomics::mutex_rank(asm),
+        BuiltinFunction::FutexWait => crate::win_atomics::futex_wait(asm, imports),
+        BuiltinFunction::FutexWake => crate::win_atomics::futex_wake(asm, imports),
         BuiltinFunction::Assert => crate::win_assert::assert(asm, imports),
-        BuiltinFunction::CapNet
+        BuiltinFunction::RawNetOpen
+        | BuiltinFunction::RawNetRecv
+        | BuiltinFunction::RawNetSend
+        | BuiltinFunction::RawNetClose => {
+            crate::win_raw_net::emit(asm, imports, layout, kind);
+        }
+        BuiltinFunction::CsprngFill => crate::win_crypto::csprng_fill(asm, imports, layout),
+        BuiltinFunction::SanitizeString | BuiltinFunction::SanitizeI64 => sanitize(asm),
+        BuiltinFunction::NonceConsume
+        | BuiltinFunction::CapNet
+        | BuiltinFunction::CapNetRaw
+        | BuiltinFunction::CapNetLocal
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
         | BuiltinFunction::CapFfi => {
@@ -90,6 +111,33 @@ pub fn emit(
         }
         _ => crate::win_net::emit(asm, imports, kind),
     }
+}
+
+fn emit_file(
+    asm: &mut Assembler,
+    kind: BuiltinFunction,
+    layout: &mut Layout,
+    imports: &Imports,
+) -> bool {
+    match kind {
+        BuiltinFunction::FileOpen => crate::win_file::file_open(asm, imports),
+        BuiltinFunction::FileRead => crate::win_file::file_read(asm, imports),
+        BuiltinFunction::FileWrite => crate::win_file::file_write(asm, imports),
+        BuiltinFunction::FileClose => crate::win_file::file_close(asm, imports),
+        BuiltinFunction::FileSize => crate::win_file::file_size(asm, imports),
+        BuiltinFunction::FileExists => crate::win_file::file_exists(asm, imports),
+        BuiltinFunction::FileRemove => crate::win_file::file_remove(asm, imports),
+        BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
+        BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
+        BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
+        _ => return false,
+    }
+    true
+}
+
+fn sanitize(asm: &mut Assembler) {
+    asm.mov_reg(Reg::Rax, Reg::Rcx);
+    asm.ret();
 }
 
 pub fn emit_alloc(asm: &mut Assembler, imports: &Imports, label: usize) {
@@ -236,55 +284,4 @@ fn print_i64(asm: &mut Assembler, helper: usize, layout: &mut Layout) {
     asm.ret();
 }
 
-pub fn emit_abort(asm: &mut Assembler, imports: &Imports, label: usize, message: usize, len: u64) {
-    asm.bind(label);
-    asm.push(Reg::Rbp);
-    asm.mov_reg(Reg::Rbp, Reg::Rsp);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 64);
-    asm.mov_imm64(Reg::Rcx, u64::MAX - 11);
-    asm.call_import(imports.get_std_handle);
-    asm.mov_reg(Reg::Rcx, Reg::Rax);
-    asm.lea_rip(Reg::Rdx, message);
-    asm.mov_imm64(Reg::R8, len);
-    asm.lea(Reg::R9, Mem::new(Reg::Rbp, -8));
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.mov_mem_reg(Mem::new(Reg::Rsp, 32), Reg::Rax);
-    asm.call_import(imports.write_file);
-    asm.mov_imm64(Reg::Rcx, 134);
-    asm.call_import(imports.exit_process);
-    asm.leave();
-    asm.ret();
-}
-
-pub fn emit_read_byte(asm: &mut Assembler, imports: &Imports, label: usize) {
-    let none = asm.label();
-    let ok = asm.label();
-    asm.bind(label);
-    asm.push(Reg::Rbp);
-    asm.mov_reg(Reg::Rbp, Reg::Rsp);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 64);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rcx);
-    asm.mov_imm64(Reg::Rcx, u64::MAX - 9);
-    asm.call_import(imports.get_std_handle);
-    asm.mov_reg(Reg::Rcx, Reg::Rax);
-    asm.mov_reg_mem(Reg::Rdx, Mem::new(Reg::Rbp, -8));
-    asm.mov_imm64(Reg::R8, 1);
-    asm.lea(Reg::R9, Mem::new(Reg::Rbp, -16));
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::Rax);
-    asm.mov_mem_reg(Mem::new(Reg::Rsp, 32), Reg::Rax);
-    asm.call_import(imports.read_file);
-    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, -16));
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::Equal, none);
-    asm.jump_if(Cond::NotSign, ok);
-    asm.jump(none);
-    asm.bind(ok);
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.leave();
-    asm.ret();
-    asm.bind(none);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.leave();
-    asm.ret();
-}
+pub use crate::win_console::{emit_abort, emit_read_byte};

@@ -90,6 +90,7 @@ pub struct StructItem {
     pub name: String,
     pub type_params: Vec<String>,
     pub const_params: Vec<String>,
+    pub is_view: bool,
     pub attributes: Vec<Attribute>,
     pub fields: Vec<FieldDef>,
 }
@@ -112,6 +113,7 @@ pub struct EnumVariantDef {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StateItem {
     pub name: String,
+    pub final_state: bool,
     pub members: Vec<StateMember>,
 }
 
@@ -129,6 +131,7 @@ pub struct Transition {
     pub guard: Option<Expr>,
     pub target: String,
     pub body: Option<Block>,
+    pub span: ByteSpan,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

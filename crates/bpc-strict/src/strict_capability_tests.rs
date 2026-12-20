@@ -99,24 +99,29 @@ fn capability_constructors_are_restricted_to_roots() {
 }
 
 #[test]
-fn ffi_effects_require_capability() {
+fn ffi_effects_are_forbidden_even_with_capability() {
     rejects(
         "fn f() { let h: i64 = dll_open(\"x\") } fn main() { }",
-        "E0430",
+        "E0450",
     );
     rejects(
         "fn f() { let s: i64 = dll_sym(1, \"x\") } fn main() { }",
-        "E0430",
+        "E0450",
     );
     rejects(
         "fn f() { let r: i64 = c_call(1, 0, 0) } fn main() { }",
-        "E0430",
+        "E0450",
     );
-    accepts(
+    rejects(
         "fn f(cap: Ffi) { let h: i64 = dll_open(\"x\"); if h < 0 { return } let s: i64 = dll_sym(h, \"x\"); if s < 0 { return } let r: i64 = c_call(s, 0, 0); print_i64(r) } fn main() { f(cap_ffi()) }",
+        "E0450",
+    );
+    rejects(
+        "fn main() { let h: i64 = dll_open(\"x\"); print_i64(h) }",
+        "E0450",
     );
     rejects(
         "fn f(cap: Global) { let h: i64 = dll_open(\"x\"); print_i64(h) } fn main() { }",
-        "E0430",
+        "E0450",
     );
 }

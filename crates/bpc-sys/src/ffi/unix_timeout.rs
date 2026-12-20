@@ -28,7 +28,6 @@ struct PollFd {
     revents: i16,
 }
 
-// SAFETY: declarations match the Linux libc ABI and wrappers pass valid buffers.
 unsafe extern "C" {
     #[link_name = "setsockopt"]
     fn raw_setsockopt(fd: i32, level: i32, name: i32, value: *const u8, len: u32) -> i32;
@@ -87,7 +86,6 @@ fn poll_wait(fd: i32, events: i16, deadline: Instant) -> Result<(), SysError> {
             events,
             revents: 0,
         };
-        // SAFETY: slot is a valid pollfd structure and count is one.
         let ready = unsafe { raw_poll(&raw mut slot, 1, timeout) };
         if ready > 0 {
             return Ok(());
@@ -110,7 +108,6 @@ pub fn set_timeout(fd: usize, timeout_ms: u32) -> Result<(), SysError> {
         usec: i64::from((timeout_ms % 1000) * 1000),
     };
     for name in [SO_RCVTIMEO, SO_SNDTIMEO] {
-        // SAFETY: value is a readable timeval and fd is a live descriptor.
         let result = unsafe {
             raw_setsockopt(
                 fd,
@@ -132,7 +129,6 @@ pub fn connect_fd_timeout(fd: usize, port: u16, timeout_ms: u32) -> Result<(), S
     let descriptor = descriptor(fd)?;
     set_nonblocking(fd, true)?;
     let addr = loopback(port);
-    // SAFETY: addr is a valid sockaddr_in buffer and descriptor is live.
     let result = unsafe { raw_connect(descriptor, addr.as_ptr(), 16) };
     if result < 0 {
         let code = error();
@@ -148,7 +144,6 @@ pub fn connect_fd_timeout(fd: usize, port: u16, timeout_ms: u32) -> Result<(), S
     }
     let mut code: i32 = 0;
     let mut len: u32 = 4;
-    // SAFETY: code and len are valid writable buffers for getsockopt.
     let result = unsafe {
         raw_getsockopt(
             descriptor,
@@ -174,7 +169,6 @@ pub fn accept_fd_timeout(fd: usize, timeout_ms: u32) -> Result<usize, SysError> 
     set_nonblocking(fd, true)?;
     let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms));
     loop {
-        // SAFETY: descriptor is a live listening descriptor and null pointers are allowed.
         let handle = unsafe { raw_accept(descriptor, null_mut(), null_mut()) };
         if handle >= 0 {
             set_nonblocking(fd, false)?;

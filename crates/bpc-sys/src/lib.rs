@@ -1,20 +1,24 @@
 mod error;
 mod event;
 mod ffi;
+mod random;
 mod raw;
 pub mod simd;
 mod socket;
 mod udp;
 mod uring;
+#[cfg(target_os = "linux")]
+mod uring_ops;
 
 pub use error::SysError;
 pub use event::EventLoop;
+pub use random::fill_random;
 pub use raw::RawSocket;
 pub use socket::{TcpListener, TcpStream};
 pub use udp::UdpSocket;
-#[cfg(target_os = "linux")]
-pub use uring::IoUring;
 pub use uring::{EventBackend, io_uring_supported, preferred_backend};
+#[cfg(target_os = "linux")]
+pub use uring::{IoUring, IoVec};
 
 #[cfg(test)]
 mod tests;

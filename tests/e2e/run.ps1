@@ -122,6 +122,61 @@ foreach ($line in $cases) {
     if (-not (Test-Path $exp)) { $failed++; Write-Host "[FAIL] $name - expected output not found: $exp" -ForegroundColor Red; continue }
     if ($stdinPath -and -not (Test-Path $stdinPath)) { $failed++; Write-Host "[FAIL] $name - stdin file not found: $stdinPath" -ForegroundColor Red; continue }
 
+    if ($mode -eq "freestanding") {
+        $elf = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".elf")
+        $flat = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".bin")
+        $problems = @()
+        try {
+            $proc = Start-Process -FilePath $Bpc `
+                -ArgumentList @("run", $src, "--freestanding", "--base", "0x200000", "-o", $elf) `
+                -NoNewWindow -Wait -PassThru -RedirectStandardOutput "${elf}.out" -RedirectStandardError "${elf}.err"
+            if ($proc.ExitCode -ne 1) { $problems += "ELF build exit code $($proc.ExitCode)" }
+            $err = Get-Content "${elf}.err" -Raw
+            if ($err -notmatch "cannot run a freestanding image") { $problems += "ELF build did not report freestanding image" }
+            $problem = Test-ElfImage $elf
+            if ($problem) {
+                $problems += "ELF: $problem"
+            } else {
+                $bytes = [System.IO.File]::ReadAllBytes($elf)
+                $entry = [BitConverter]::ToUInt64($bytes, 24)
+                $entryHex = "0x{0:X}" -f $entry
+                $expectedEntry = ([IO.File]::ReadAllText($exp)).Trim()
+                if ($entryHex -ne $expectedEntry) {
+                    $problems += "entry $entryHex (expected $expectedEntry)"
+                }
+            }
+            $proc = Start-Process -FilePath $Bpc `
+                -ArgumentList @("run", $src, "--freestanding", "--flat", "--base", "0x100000", "-o", $flat) `
+                -NoNewWindow -Wait -PassThru -RedirectStandardOutput "${flat}.out" -RedirectStandardError "${flat}.err"
+            if ($proc.ExitCode -ne 1) { $problems += "flat build exit code $($proc.ExitCode)" }
+            $err = Get-Content "${flat}.err" -Raw
+            if ($err -notmatch "cannot run a freestanding image") { $problems += "flat build did not report freestanding image" }
+            if (-not (Test-Path $flat)) {
+                $problems += "flat file not produced"
+            } else {
+                $flatBytes = [System.IO.File]::ReadAllBytes($flat)
+                if ($flatBytes.Length -lt 128) { $problems += "flat image too small" }
+                if ($flatBytes[0] -eq 0x7F -and $flatBytes[1] -eq 0x45 -and $flatBytes[2] -eq 0x4C -and $flatBytes[3] -eq 0x46) {
+                    $problems += "flat image has ELF magic"
+                }
+                if ((Test-Path $elf) -and ($flatBytes.Length -ne ([System.IO.File]::ReadAllBytes($elf)).Length - 0x100)) {
+                    $problems += "flat image size does not match ELF payload"
+                }
+            }
+        } finally {
+            Remove-Item $elf, $flat, "${elf}.out", "${elf}.err", "${flat}.out", "${flat}.err" -Force -ErrorAction SilentlyContinue
+        }
+        if ($problems.Count -eq 0) {
+            $passed++
+            Write-Host "[ OK ] $name (freestanding ELF + flat image verified)" -ForegroundColor Green
+        } else {
+            $failed++
+            Write-Host "[FAIL] $name (freestanding)" -ForegroundColor Red
+            foreach ($problem in $problems) { Write-Host "  $problem" }
+        }
+        continue
+    }
+
     if ($mode -eq "llvm") {
         $outFile = [System.IO.Path]::GetTempFileName()
         $errFile = [System.IO.Path]::GetTempFileName()

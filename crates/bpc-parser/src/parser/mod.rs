@@ -1,6 +1,7 @@
 mod attr;
 mod closure;
 mod expr;
+mod expr_asm;
 mod expr_primary;
 mod import_item;
 mod item;

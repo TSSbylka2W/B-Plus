@@ -132,6 +132,10 @@ impl Lowerer<'_> {
                 .attributes
                 .iter()
                 .any(|attribute| attribute.name == "total");
+            let secret = function
+                .attributes
+                .iter()
+                .any(|attribute| attribute.name == "secret");
             let id = self.push_function(
                 def,
                 function.name.clone(),
@@ -142,6 +146,7 @@ impl Lowerer<'_> {
             if let Some(slot) = self.functions.get_mut(id.index()) {
                 slot.return_range = return_range;
                 slot.total = total;
+                slot.secret = secret;
             }
         }
     }
@@ -165,6 +170,7 @@ impl Lowerer<'_> {
             param_ranges: Vec::new(),
             return_range: None,
             total: false,
+            secret: false,
             return_type,
             locals: Vec::new(),
             body: Self::empty_block(span),
@@ -275,7 +281,10 @@ impl Lowerer<'_> {
                 params.push(local);
                 param_ranges.push(crate::lower::types::range_bounds(&param.ty));
             }
-            let body = self.lower_block(&function.body);
+            let mut body = self.lower_block(&function.body);
+            if let Some(core) = super::pin::pin_core(function) {
+                super::pin::prepend_pin(&self.functions, &mut body, core, item.span);
+            }
             let locals = std::mem::take(&mut self.locals);
             if let Some(slot) = self.functions.get_mut(id.index()) {
                 slot.params = params;

@@ -1,6 +1,7 @@
-﻿mod alu;
+mod alu;
 mod asm;
 mod asm_mem;
+mod asm_priv;
 mod ops;
 mod reg;
 mod sse;

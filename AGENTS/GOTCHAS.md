@@ -114,15 +114,15 @@
 
 ## E2E и документация
 
-- **Счётчики E2E.** В `tests/e2e/cases.txt` 62 кейса. 4 Windows-only
-  (`ffi`, `threads`, `callbacks`, `atomics`) пропускаются на `-Target linux`;
-  остальные 58 выполняются (2 из них — LLVM-режим). На Windows-цели идут все
-  62. Формулировка «6 Windows-only» неверна: шестое поле — `windows` только у
-  четырёх строк.
+- **Счётчики E2E.** В `tests/e2e/cases.txt` 76 кейсов. 3 Windows-only
+  (`threads`, `atomics`, `thread_pool`) пропускаются на `-Target linux`;
+  остальные 73 выполняются (из них 2 — LLVM-режим, 1 — freestanding). На
+  Windows-цели идут все 76. Кейс `ffi_forbidden` проверяет `E0450` на обеих
+  целях.
 - **Формат `cases.txt`:**
   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.
-  Шестое поле — список целей через запятую (`windows`), седьмое — `llvm`.
-  Пустые поля сохраняют разделители: `||0||llvm`.
+  Шестое поле — список целей через запятую (`windows`), седьмое — `llvm` или
+  `freestanding`. Пустые поля сохраняют разделители: `||0||llvm`.
 - **`targets` фильтрует, а не выбирает режим.** Если в 6-м поле `windows`, а
   раннер запущен с `-Target linux`, строка просто пропускается (`continue`).
 - **Legacy-документы.** `CHANGELOG.md`, `releases/`, `benchmarks/RESULTS.md`,

@@ -1,4 +1,4 @@
-﻿use crate::emit::Emitter;
+use crate::emit::Emitter;
 use crate::error::BackendError;
 use crate::x64::Reg;
 use bpc_mir::MirVReg;

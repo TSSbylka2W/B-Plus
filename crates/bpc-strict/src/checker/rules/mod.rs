@@ -1,6 +1,8 @@
 mod arena;
+mod bit_interval;
 mod calls;
 mod calls_meta;
+mod calls_values;
 mod capabilities;
 mod capabilities_calls;
 mod capabilities_effects;
@@ -20,11 +22,15 @@ mod flow_let;
 mod flow_loop;
 mod flow_top;
 mod function;
+mod heap_budget;
 mod helpers;
+mod hot_path;
 mod index;
+mod lifecycle;
 mod linearity;
 mod linearity_taint;
 mod linearity_usage;
+mod lock_rank;
 mod net_inflight;
 mod net_rules;
 mod net_wait;
@@ -34,11 +40,13 @@ mod place_bounds;
 mod place_compound;
 mod place_return;
 mod place_store;
+mod plan;
 mod ranges;
 mod relations;
 mod secret;
 mod state;
 mod state_join;
+mod taint;
 mod thread;
 mod thread_scan;
 mod thread_scope;
@@ -60,6 +68,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 pub struct LoopFrame {
     pub breaks: Vec<State>,
     pub continues: Vec<State>,
+    pub scope_base: usize,
 }
 
 pub fn rule_diagnostics(
@@ -89,6 +98,7 @@ pub struct Rules<'a> {
     pub capabilities: CapabilityInfo,
     pub reported: BTreeSet<(String, u32)>,
     pub loops: Vec<LoopFrame>,
+    pub scopes: Vec<lifecycle::ScopeFrame>,
     pub return_ty: Ty,
     pub return_range: Option<Interval>,
     pub declared_ranges: BTreeMap<DefId, Interval>,
@@ -122,6 +132,7 @@ impl<'a> Rules<'a> {
             capabilities,
             reported: BTreeSet::new(),
             loops: Vec::new(),
+            scopes: Vec::new(),
             return_ty: Ty::Void,
             return_range: None,
             declared_ranges: BTreeMap::new(),
@@ -176,6 +187,8 @@ impl<'a> Rules<'a> {
                 | ItemKind::Impl(_) => {}
             }
         }
+        self.errors
+            .extend(plan::plan_diagnostics(self.program, &self.file));
     }
 
     fn check_entry(&mut self, entry: &EntryItem) {

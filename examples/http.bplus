@@ -1,0 +1,15 @@
+import "../std/http.bplus"
+
+fn main() {
+    let request: string = http_request("POST", "/items", "hello")
+    print(http_method(request))
+    print(http_request_path(request))
+    print(http_header_value(request, "Content-Length"))
+    let response: string = http_response(201, "text/plain", "created")
+    print_i64(http_status_code(response))
+    print(http_body(response))
+    print(http_status_text(404))
+    print_bool(http_deadline_start(50) > 0)
+    print_i64(http_deadline_start(0))
+    print_i64(http_deadline_start(600001))
+}

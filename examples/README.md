@@ -1,8 +1,9 @@
 # Примеры B+
 
 Исходники примеров — `.bplus`. Большинство из них входит в E2E
-(`tests/e2e/cases.txt`) и проверяется на Windows и Linux-цели (4 Windows-only
-кейса — `ffi`, `threads`, `callbacks`, `atomics` — только на Windows-цели).
+(`tests/e2e/cases.txt`) и проверяется на Windows и Linux-цели (3 Windows-only
+кейса - `threads`, `atomics`, `thread_pool` - только на Windows-цели; `freestanding_kernel`
+проверяется как образ, без запуска).
 
 ## METAL
 
@@ -24,9 +25,16 @@
 | `static_ranges.bplus`, `stage3_ranges.bplus`, `stage4_const_arith.bplus` | статические диапазоны и арифметика границ |
 | `stage5_optimizer.bplus`, `stage6_llvm_hybrid.bplus` | оптимизатор и LLVM IR |
 | `stage9_unified.bplus` | `pipeline` + `state` + `#[total]`/`decreases` (native и LLVM) |
+| `stage10_safety.bplus`, `arena_handles.bplus` | `#[depth(N)]`, битовые маски/guard, `Arena<T>` (`std/arena.bplus`) |
+| `freestanding_kernel.bplus` | `--freestanding`/`--flat`, `asm!`, `cr0`, `inb`/`outb`, `std/mmio.bplus`, `#[stack_limit(N)]` |
 | `comptime.bplus`, `try_operator.bplus` | `comptime`, `?` |
-| `ffi.bplus`, `callbacks.bplus`, `atomics.bplus`, `threads.bplus` | внешние вызовы, колбэки, атомики, потоки |
+| `atomics.bplus`, `threads.bplus` | атомики, потоки |
 | `file_io.bplus`, `memory_strings.bplus`, `async_io.bplus` | файлы, память/строки, сетевой I/O |
+| `view_structs.bplus` | `view struct`, `*View`, заморозка источника |
+| `json.bplus`, `http.bplus`, `redis.bplus`, `pg.bplus`, `auth.bplus`, `tls.bplus`, `net_helpers.bplus` | модули `std/json`, `std/http`, `std/redis`, `std/pg`, `std/auth`, `std/tls`, `std/net`, `std/raw_net`, `std/packet` |
+| `crypto.bplus` | SHA/HMAC/base64, ChaCha20-Poly1305, X25519 |
+| `net_helpers.bplus` | `std/net.bplus`, `std/raw_net.bplus`, `std/packet.bplus`: адреса, дедлайны, zero-copy разбор пакетов |
+| `sync.bplus`, `thread_pool.bplus` | `std/sync.bplus`: мьютекс, атомики, пул потоков |
 | `loop_invariants.bplus`, `backend_*.bplus` | оптимизации и проверки бэкенда |
 
 ## PLAN
@@ -56,6 +64,7 @@
 .\target\debug\bpc.exe check examples\stage9_unified.bplus
 .\target\debug\bpc.exe emit-llvm examples\stage9_unified.bplus -o stage9.ll
 .\target\debug\bpc.exe hlsl examples\gpu\blur.bplus
+.\target\debug\bpc.exe run examples\freestanding_kernel.bplus --freestanding --flat --base 0x100000 -o kernel.bin
 ```
 
 Сборка компилятора и тесты описаны в корневом [README.md](../README.md).

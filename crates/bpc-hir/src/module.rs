@@ -93,6 +93,7 @@ pub struct HirFunction {
     pub param_ranges: Vec<Option<(i64, i64)>>,
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
+    pub secret: bool,
     pub return_type: Ty,
     pub locals: Vec<HirLocal>,
     pub body: HirBlock,

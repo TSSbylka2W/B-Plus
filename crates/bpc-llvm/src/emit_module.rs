@@ -48,6 +48,7 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
     output.push(main);
     output.push(String::new());
     output.push("attributes #0 = { nounwind willreturn }".to_owned());
+    output.push("attributes #1 = { nounwind willreturn optnone noinline }".to_owned());
     for meta in &module.meta {
         output.push(meta.clone());
     }

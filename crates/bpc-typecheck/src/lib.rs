@@ -23,3 +23,5 @@ mod layout_tests;
 mod typecheck_borrow_tests;
 #[cfg(test)]
 mod typecheck_tests;
+#[cfg(test)]
+mod typecheck_view_tests;

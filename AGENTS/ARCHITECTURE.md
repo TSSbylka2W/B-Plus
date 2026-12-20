@@ -108,7 +108,8 @@ CLI печатает диагностику так:
 
 `crates/bpc-cli/src/commands.rs`:
 
-- `bpc run <file.bplus> [--target windows|linux] [-o out] [--backend native|llvm] [--release]`
+- `bpc run <file.bplus> [--target windows|linux|x86_64-none] [-o out] [--backend native|llvm] [--release]`
+  (а также `--freestanding [--flat] [--base addr] [--entry name]`)
   — собрать и запустить (host-цель по умолчанию; LLVM только для host-цели);
 - `bpc emit-llvm <file.bplus> [-o out.ll]` — LLVM IR;
 - `bpc check <file>` / `bpc strict <file>` — проверка без кодогенерации;
@@ -124,7 +125,7 @@ CLI печатает диагностику так:
 
 | Платформа | Формат | Рантайм |
 |-----------|--------|---------|
-| Windows | PE32+ (`.exe`/`.dll`) | встроенный в `bpc-backend` Win64-рантайм; импорт `kernel32.dll` (18 функций) и `ws2_32.dll` (19 функций) |
+| Windows | PE32+ (`.exe`/`.dll`) | встроенный в `bpc-backend` Win64-рантайм; импорт `kernel32.dll` (16 функций) и `ws2_32.dll` (19 функций) |
 | Linux | ELF64 статический `ET_EXEC` | встроенный в `bpc-backend` рантайм на raw syscall'ах, без libc и `PT_INTERP` |
 
 Бэкенд использует Win64-соглашение вызовов (`rcx`, `rdx`, `r8`, `r9` + shadow
@@ -150,6 +151,6 @@ x64, линкеры, рантаймы) и её тесты. Она сохране
 4. Диагностика детерминирована, спаны байтовые, без абсолютных путей и
    каскадных ошибок.
 5. Покрытие каталога `bpc explain` совпадает с реально выдаваемыми кодами
-   (98 активных кодов; проверяется тестом).
+   (115 активных кодов; проверяется тестом).
 6. `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`,
    `cargo test --workspace` и E2E обеих платформ остаются зелёными.

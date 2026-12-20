@@ -31,6 +31,7 @@ pub struct MirFunction {
     pub param_ranges: Vec<Option<(i64, i64)>>,
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
+    pub secret: bool,
     pub sret: Option<MirVReg>,
     pub return_type: Ty,
     pub vregs: Vec<MirVRegInfo>,

@@ -1,32 +1,35 @@
-use bpc_parser::ast::{Block, Expr, ExprKind, ItemKind, Program, SizeofOperand, Stmt, StmtKind};
+use super::domain::ThreadAccess;
+use bpc_parser::ast::{
+    Block, Expr, ExprKind, ItemKind, Program, SizeofOperand, Stmt, StmtKind, UnaryOp,
+};
 
-pub(super) fn thread_writes_param(callee: &Expr, program: &Program) -> bool {
+pub(super) fn thread_param_access(callee: &Expr, program: &Program) -> ThreadAccess {
     let ExprKind::Identifier(name) = &callee.kind else {
-        return true;
+        return ThreadAccess::exclusive();
     };
     let Some(function) = program.items().iter().find_map(|item| match &item.kind {
         ItemKind::Function(function) if &function.name == name => Some(function),
         _ => None,
     }) else {
-        return true;
+        return ThreadAccess::exclusive();
     };
     let Some(param) = function.params.first() else {
-        return false;
+        return ThreadAccess::NONE;
     };
-    let mut scan = ParamWriteScan {
+    let mut scan = ParamScan {
         param: &param.name,
-        writes: false,
+        access: ThreadAccess::NONE,
     };
     scan.block(&function.body);
-    scan.writes
+    scan.access
 }
 
-struct ParamWriteScan<'a> {
+struct ParamScan<'a> {
     param: &'a str,
-    writes: bool,
+    access: ThreadAccess,
 }
 
-impl ParamWriteScan<'_> {
+impl ParamScan<'_> {
     fn block(&mut self, block: &Block) {
         for statement in &block.statements {
             self.stmt(statement);
@@ -61,13 +64,10 @@ impl ParamWriteScan<'_> {
     }
 
     fn expr(&mut self, expr: &Expr) {
-        if self.writes {
-            return;
-        }
         match &expr.kind {
             ExprKind::Assign { target, value, .. } => {
                 if self.contains_param(target) {
-                    self.writes = true;
+                    self.access.add_plain_write();
                 }
                 self.expr(target);
                 self.expr(value);
@@ -76,21 +76,18 @@ impl ParamWriteScan<'_> {
                 self.expr(left);
                 self.expr(right);
             }
-            ExprKind::Unary { operand, .. } => self.expr(operand),
-            ExprKind::Call { callee, args } => {
-                if let ExprKind::Identifier(name) = &callee.kind
-                    && is_mutating_builtin(name)
-                    && args.iter().any(|arg| self.contains_param(arg))
-                {
-                    self.writes = true;
+            ExprKind::Unary { op, operand } => {
+                if matches!(op, UnaryOp::Dereference) && self.contains_param(operand) {
+                    self.access.add_plain_read();
                 }
-                self.expr(callee);
-                for arg in args {
-                    self.expr(arg);
-                }
+                self.expr(operand);
             }
+            ExprKind::Call { callee, args } => self.call(callee, args),
             ExprKind::Member { object, .. } => self.expr(object),
             ExprKind::Index { object, index } => {
+                if self.contains_param(object) {
+                    self.access.add_plain_read();
+                }
                 self.expr(object);
                 self.expr(index);
             }
@@ -143,6 +140,18 @@ impl ParamWriteScan<'_> {
         }
     }
 
+    fn call(&mut self, callee: &Expr, args: &[Expr]) {
+        if let ExprKind::Identifier(name) = &callee.kind
+            && args.iter().any(|arg| self.contains_param(arg))
+        {
+            classify_call(&mut self.access, name);
+        }
+        self.expr(callee);
+        for arg in args {
+            self.expr(arg);
+        }
+    }
+
     fn contains_param(&self, expr: &Expr) -> bool {
         match &expr.kind {
             ExprKind::Identifier(name) => name == self.param,
@@ -157,22 +166,27 @@ impl ParamWriteScan<'_> {
             ExprKind::Binary { left, right, .. } => {
                 self.contains_param(left) || self.contains_param(right)
             }
+            ExprKind::Call { args, .. } => args.iter().any(|arg| self.contains_param(arg)),
             _ => false,
         }
     }
 }
 
-fn is_mutating_builtin(name: &str) -> bool {
-    matches!(
-        name,
-        "mem_set"
-            | "mem_copy"
-            | "mem_write_u8"
-            | "mem_write_i64"
-            | "file_read"
-            | "net_recv"
-            | "net_udp_recv_from"
-            | "io_uring_recv"
-            | "net_iocp_recv"
-    )
+fn classify_call(access: &mut ThreadAccess, name: &str) {
+    match name {
+        "atomic_load" | "futex_wait" | "futex_wake" => access.add_atomic_read(),
+        "atomic_store" | "atomic_add" | "atomic_cas" | "mutex_lock" | "mutex_unlock" => {
+            access.add_atomic_write();
+        }
+        "mem_set" | "mem_copy" | "mem_write_u8" | "mem_write_i64" | "mem_free"
+        | "mem_free_secret" | "mem_mark_secret" | "file_read" | "net_recv"
+        | "net_udp_recv_from" | "io_uring_recv" | "net_iocp_recv" => {
+            access.add_plain_write();
+        }
+        "mem_read_u8" | "mem_read_i64" | "mem_const_eq" | "strlen" | "strcmp" | "str_concat"
+        | "file_write" | "net_send" | "net_udp_send_to" | "io_uring_send" | "net_iocp_send" => {
+            access.add_plain_read();
+        }
+        _ => access.add_plain_write(),
+    }
 }

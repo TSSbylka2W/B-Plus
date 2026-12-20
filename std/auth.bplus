@@ -1,0 +1,247 @@
+import "./crypto.bplus"
+
+fn auth_put(dst: *u8, at: i64, value: i64) {
+    let written: i64 = mem_write_u8(dst as i64, at, value)
+    if written < 0 {
+        return
+    }
+}
+
+fn auth_b64url_encode(text: string) -> string {
+    let encoded: string = base64_encode(text)
+    let len: i64 = strlen(encoded)
+    if len <= 0 || len > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    let src: *u8 = encoded as *u8
+    var at: i64 = 0
+    for i in 0..len {
+        let c: i64 = src[i] as i64
+        if c != 61 {
+            if c == 43 {
+                auth_put(out, at, 45)
+            } else if c == 47 {
+                auth_put(out, at, 95)
+            } else {
+                auth_put(out, at, c)
+            }
+            at = at + 1
+        }
+    }
+    auth_put(out, at, 0)
+    return out_addr as string
+}
+
+fn auth_b64url_decode(text: string) -> string {
+    let len: i64 = strlen(text)
+    if len <= 0 || len > 1000000 {
+        return ""
+    }
+    let src: *u8 = text as *u8
+    let raw = mem_alloc(len + 8)
+    if raw == 0 {
+        return ""
+    }
+    let buf_addr: i64 = (raw as *u8) as i64
+    let buf: *u8 = buf_addr as *u8
+    for i in 0..len {
+        let c: i64 = src[i] as i64
+        if c == 45 {
+            auth_put(buf, i, 43)
+        } else if c == 95 {
+            auth_put(buf, i, 47)
+        } else {
+            auth_put(buf, i, c)
+        }
+    }
+    var pad: i64 = len
+    while pad % 4 != 0 {
+        auth_put(buf, pad, 61)
+        pad = pad + 1
+    }
+    auth_put(buf, pad, 0)
+    return base64_decode(buf_addr as string)
+}
+
+fn auth_nonce_hex() -> string {
+    let raw = mem_alloc_zeroed(16)
+    if raw == 0 {
+        return ""
+    }
+    let addr: i64 = (raw as *u8) as i64
+    if csprng_fill(addr as *u8, 16) != 0 {
+        mem_free(addr)
+        return ""
+    }
+    let text: string = crypto_hex_encode(addr, 16)
+    mem_free(addr)
+    return text
+}
+
+fn auth_token_issue_with_nonce(secret: string, subject: string, expires_at: i64, nonce: string) -> string {
+    let core: string = str_concat(str_concat(subject, "|"), i64_to_string(expires_at))
+    let payload: string = str_concat(str_concat(core, "|"), nonce)
+    let encoded: string = auth_b64url_encode(payload)
+    let signature: string = hmac_sha256_hex(secret, encoded)
+    return str_concat(str_concat(encoded, "."), signature)
+}
+
+fn auth_token_issue(secret: string, subject: string, expires_at: i64) -> string {
+    let nonce: string = auth_nonce_hex()
+    if strlen(nonce) == 0 {
+        let fallback: string = str_concat(str_concat(subject, "|"), i64_to_string(expires_at))
+        let encoded: string = auth_b64url_encode(fallback)
+        let signature: string = hmac_sha256_hex(secret, encoded)
+        return str_concat(str_concat(encoded, "."), signature)
+    }
+    return auth_token_issue_with_nonce(secret, subject, expires_at, nonce)
+}
+
+fn auth_parse_i64(text: *u8, len: i64) -> i64 {
+    var at: i64 = 0
+    while at < len && (text[at] as i64) != 124 {
+        at = at + 1
+    }
+    if at >= len {
+        return -1
+    }
+    at = at + 1
+    var sign: i64 = 1
+    if at < len && (text[at] as i64) == 45 {
+        sign = -1
+        at = at + 1
+    }
+    var value: i64 = 0
+    var digits: i64 = 0
+    while at < len {
+        let c: i64 = text[at] as i64
+        if c < 48 || c > 57 {
+            break
+        }
+        value = value * 10 + (c - 48)
+        digits = digits + 1
+        at = at + 1
+    }
+    if digits == 0 {
+        return 0
+    }
+    return value * sign
+}
+
+fn auth_token_verify(secret: string, token: string, now: i64) -> string {
+    let len: i64 = strlen(token)
+    if len <= 2 || len > 1000000 {
+        return ""
+    }
+    let src: *u8 = token as *u8
+    var dot: i64 = -1
+    for i in 0..len {
+        if (src[i] as i64) == 46 {
+            if dot >= 0 {
+                return ""
+            }
+            dot = i
+        }
+    }
+    if dot <= 0 || dot + 1 >= len {
+        return ""
+    }
+    let encoded_raw = mem_alloc(dot + 1)
+    if encoded_raw == 0 {
+        return ""
+    }
+    let encoded_addr: i64 = (encoded_raw as *u8) as i64
+    let encoded: *u8 = encoded_addr as *u8
+    for i in 0..dot {
+        auth_put(encoded, i, src[i] as i64)
+    }
+    auth_put(encoded, dot, 0)
+    let encoded_text: string = encoded_addr as string
+    let expected: string = hmac_sha256_hex(secret, encoded_text)
+    let sig_len: i64 = len - dot - 1
+    let sig_raw = mem_alloc(sig_len + 1)
+    if sig_raw == 0 {
+        return ""
+    }
+    let sig_addr: i64 = (sig_raw as *u8) as i64
+    let sig: *u8 = sig_addr as *u8
+    for i in 0..sig_len {
+        auth_put(sig, i, src[dot + 1 + i] as i64)
+    }
+    auth_put(sig, sig_len, 0)
+    if !constant_time_equal(sig_addr as string, expected) {
+        return ""
+    }
+    let payload: string = auth_b64url_decode(encoded_text)
+    let payload_len: i64 = strlen(payload)
+    let payload_src: *u8 = payload as *u8
+    var bar: i64 = -1
+    for i in 0..payload_len {
+        if (payload_src[i] as i64) == 124 && bar < 0 {
+            bar = i
+        }
+    }
+    if bar <= 0 || bar + 1 >= payload_len || bar > 1000000 {
+        return ""
+    }
+    let expires_at: i64 = auth_parse_i64(payload_src, payload_len)
+    if expires_at <= now {
+        return ""
+    }
+    let raw = mem_alloc(bar + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..bar {
+        auth_put(out, i, payload_src[i] as i64)
+    }
+    auth_put(out, bar, 0)
+    return out_addr as string
+}
+
+fn auth_bearer(token: string) -> string {
+    return str_concat("Bearer ", token)
+}
+
+fn auth_bearer_value(header: string) -> string {
+    let len: i64 = strlen(header)
+    if len <= 7 || len > 1000000 {
+        return ""
+    }
+    let src: *u8 = header as *u8
+    let prefix: string = "Bearer "
+    let key: *u8 = prefix as *u8
+    for i in 0..7 {
+        if (src[i] as i64) != (key[i] as i64) {
+            return ""
+        }
+    }
+    let raw = mem_alloc(len - 6)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..len - 7 {
+        auth_put(out, i, src[i + 7] as i64)
+    }
+    auth_put(out, len - 7, 0)
+    return out_addr as string
+}
+
+fn auth_password_hash(secret: string, password: string, salt: string) -> string {
+    return hmac_sha256_hex(secret, str_concat(salt, password))
+}
+
+fn auth_password_verify(secret: string, password: string, salt: string, expected: string) -> bool {
+    let actual: string = hmac_sha256_hex(secret, str_concat(salt, password))
+    return constant_time_equal(actual, expected)
+}

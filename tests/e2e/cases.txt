@@ -25,6 +25,7 @@ slices|examples/slices.bplus|tests/e2e/expected/slices.txt
 endian|examples/endian.bplus|tests/e2e/expected/endian.txt
 imports|examples/imports.bplus|tests/e2e/expected/imports.txt
 bounds_fail|examples/bounds_fail.bplus|tests/e2e/expected/bounds_fail.txt||1
+ffi_forbidden|tests/e2e/sources/ffi_forbidden.bplus|tests/e2e/expected/ffi_forbidden.txt||1
 echo_tcp|examples/net/echo_tcp.bplus|tests/e2e/expected/echo_tcp.txt
 echo_udp|examples/net/echo_udp.bplus|tests/e2e/expected/echo_udp.txt
 file_io|examples/file_io.bplus|tests/e2e/expected/file_io.txt
@@ -34,9 +35,8 @@ memory_const_eq|tests/e2e/sources/memory_const_eq.bplus|tests/e2e/expected/memor
 sizeof|examples/sizeof.bplus|tests/e2e/expected/sizeof.txt
 pointers|examples/pointers.bplus|tests/e2e/expected/pointers.txt
 borrow|examples/borrow.bplus|tests/e2e/expected/borrow.txt
-ffi|examples/ffi.bplus|tests/e2e/expected/ffi.txt||0|windows
+freestanding_kernel|examples/freestanding_kernel.bplus|tests/e2e/expected/freestanding_kernel.txt||||freestanding
 threads|examples/threads.bplus|tests/e2e/expected/threads.txt||0|windows
-callbacks|examples/callbacks.bplus|tests/e2e/expected/callbacks.txt||0|windows
 atomics|examples/atomics.bplus|tests/e2e/expected/atomics.txt||0|windows
 generics|examples/generics.bplus|tests/e2e/expected/generics.txt
 defer|examples/defer.bplus|tests/e2e/expected/defer.txt
@@ -62,3 +62,17 @@ async_io|examples/async_io.bplus|tests/e2e/expected/async_io.txt
 comptime|examples/comptime.bplus|tests/e2e/expected/comptime.txt
 stage9_unified|examples/stage9_unified.bplus|tests/e2e/expected/stage9_unified.txt
 stage9_unified_llvm|examples/stage9_unified.bplus|tests/e2e/expected/stage9_unified.txt||0||llvm
+stage10_safety|examples/stage10_safety.bplus|tests/e2e/expected/stage10_safety.txt
+ergonomics|examples/ergonomics.bplus|tests/e2e/expected/ergonomics.txt
+sync|examples/sync.bplus|tests/e2e/expected/sync.txt
+thread_pool|examples/thread_pool.bplus|tests/e2e/expected/thread_pool.txt||0|windows
+crypto|examples/crypto.bplus|tests/e2e/expected/crypto.txt
+view_structs|examples/view_structs.bplus|tests/e2e/expected/view_structs.txt
+json|examples/json.bplus|tests/e2e/expected/json.txt
+http|examples/http.bplus|tests/e2e/expected/http.txt
+redis|examples/redis.bplus|tests/e2e/expected/redis.txt
+pg|examples/pg.bplus|tests/e2e/expected/pg.txt
+auth|examples/auth.bplus|tests/e2e/expected/auth.txt
+tls|examples/tls.bplus|tests/e2e/expected/tls.txt
+arena_handles|examples/arena_handles.bplus|tests/e2e/expected/arena_handles.txt
+net_helpers|examples/net_helpers.bplus|tests/e2e/expected/net_helpers.txt

@@ -2,7 +2,7 @@ use super::Rules;
 use super::domain::{self, State};
 use super::expr::{ResourceRef, Value};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
-use bpc_parser::ast::{Expr, ExprKind};
+use bpc_parser::ast::{Expr, ExprKind, UnaryOp};
 use bpc_resolver::{DefId, DefKind};
 use bpc_typecheck::{IntKind, Ty};
 
@@ -55,6 +55,20 @@ impl Rules<'_> {
         match self.expr_ty(expr) {
             Ty::Int(_) => self.expr_ty(expr),
             _ => Ty::Int(IntKind::I64),
+        }
+    }
+
+    pub fn pointer_rooted_place(&self, expr: &Expr) -> bool {
+        match &expr.kind {
+            ExprKind::Member { object, .. } | ExprKind::Index { object, .. } => {
+                self.pointer_rooted_place(object)
+            }
+            ExprKind::Unary {
+                op: UnaryOp::Dereference,
+                ..
+            } => true,
+            ExprKind::Paren(inner) => self.pointer_rooted_place(inner),
+            _ => matches!(self.expr_ty(expr), Ty::Ptr(_)),
         }
     }
 

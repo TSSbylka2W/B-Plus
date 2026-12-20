@@ -34,6 +34,7 @@ impl Checker<'_> {
                     .as_ref()
                     .map(|init| self.check_expr(init, annotated.as_ref()));
                 let ty = annotated.or(init_ty).unwrap_or(Ty::Any);
+                self.reject_view_value(&ty, statement.span);
                 let origins = let_stmt
                     .init
                     .as_ref()

@@ -92,3 +92,12 @@ fn main() {
 
 Эталонный пример: `examples/stage9_unified.bplus` (проверяется в native и
 `emit-llvm`).
+
+## Голое железо (freestanding)
+
+`--freestanding` (или `--target x86_64-none`) отключает сисколлы, импорты и
+рантайм PE/ELF: доступны `asm!`/привилегированные встроенные функции,
+типизированный MMIO (`std/mmio.bplus`), `#[stack_limit(N)]` и не-сисколл
+builtin'ы (арифметика, память/арены, атомики, `mmio_*`). `--flat` выдаёт
+плоский бинарник, `--base` задаёт адрес загрузки, `--entry` — точку входа.
+Пример: `examples/freestanding_kernel.bplus`.

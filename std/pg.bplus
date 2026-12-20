@@ -1,0 +1,241 @@
+fn pg_write(dst: *u8, at: i64, value: i64) {
+    let written: i64 = mem_write_u8(dst as i64, at, value)
+    if written < 0 {
+        return
+    }
+}
+
+fn pg_put_u32(dst: *u8, at: i64, value: i64) {
+    pg_write(dst, at, (value >> 24) & 255)
+    pg_write(dst, at + 1, (value >> 16) & 255)
+    pg_write(dst, at + 2, (value >> 8) & 255)
+    pg_write(dst, at + 3, value & 255)
+}
+
+fn pg_hex_char(value: i64) -> i64 {
+    let digits = "0123456789abcdef"
+    return mem_read_u8(digits as i64, value & 15)
+}
+
+fn pg_hex_encode(addr: i64, len: i64) -> string {
+    if len < 0 || len > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(len * 2 + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    for i in 0..len {
+        let byte: i64 = mem_read_u8(addr, i)
+        pg_write(out, i * 2, pg_hex_char(byte >> 4))
+        pg_write(out, i * 2 + 1, pg_hex_char(byte))
+    }
+    pg_write(out, len * 2, 0)
+    return out_addr as string
+}
+
+fn pg_hex_nibble(ch: i64) -> i64 {
+    if ch >= 48 && ch <= 57 {
+        return ch - 48
+    }
+    if ch >= 97 && ch <= 102 {
+        return ch - 87
+    }
+    if ch >= 65 && ch <= 70 {
+        return ch - 55
+    }
+    return 0
+}
+
+fn pg_hex_at_byte(hex: string, index: i64) -> i64 {
+    let len: i64 = strlen(hex) / 2
+    if index < 0 || index >= len {
+        return 0
+    }
+    let src: *u8 = hex as *u8
+    let high: i64 = pg_hex_nibble(src[index * 2] as i64)
+    let low: i64 = pg_hex_nibble(src[index * 2 + 1] as i64)
+    return (high << 4) | low
+}
+
+fn pg_startup(user: string, database: string) -> string {
+    let user_len: i64 = strlen(user)
+    let db_len: i64 = strlen(database)
+    if user_len > 10000 || db_len > 10000 {
+        return ""
+    }
+    let total: i64 = 4 + 4 + 5 + user_len + 1 + 9 + db_len + 2
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let buf_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = buf_addr as *u8
+    pg_put_u32(out, 0, total)
+    pg_put_u32(out, 4, 196608)
+    let user_src: *u8 = user as *u8
+    let db_src: *u8 = database as *u8
+    let user_key = "user"
+    let db_key = "database"
+    let user_k: *u8 = user_key as *u8
+    let db_k: *u8 = db_key as *u8
+    var at: i64 = 8
+    for i in 0..4 {
+        pg_write(out, at + i, mem_read_u8(user_k as i64, i))
+    }
+    at = at + 4
+    pg_write(out, at, 0)
+    at = at + 1
+    for i in 0..user_len {
+        pg_write(out, at + i, mem_read_u8(user_src as i64, i))
+    }
+    at = at + user_len
+    pg_write(out, at, 0)
+    at = at + 1
+    for i in 0..8 {
+        pg_write(out, at + i, mem_read_u8(db_k as i64, i))
+    }
+    at = at + 8
+    pg_write(out, at, 0)
+    at = at + 1
+    for i in 0..db_len {
+        pg_write(out, at + i, mem_read_u8(db_src as i64, i))
+    }
+    at = at + db_len
+    pg_write(out, at, 0)
+    pg_write(out, at + 1, 0)
+    return pg_hex_encode(buf_addr, total)
+}
+
+fn pg_query(sql: string) -> string {
+    let len: i64 = strlen(sql)
+    if len > 1000000 {
+        return ""
+    }
+    let total: i64 = 5 + len
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let buf_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = buf_addr as *u8
+    let src: *u8 = sql as *u8
+    pg_write(out, 0, 81)
+    pg_put_u32(out, 1, len + 4)
+    for i in 0..len {
+        pg_write(out, 5 + i, mem_read_u8(src as i64, i))
+    }
+    pg_write(out, 5 + len, 0)
+    return pg_hex_encode(buf_addr, total)
+}
+
+fn pg_password(password: string) -> string {
+    let len: i64 = strlen(password)
+    if len > 1000000 {
+        return ""
+    }
+    let total: i64 = 6 + len
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let buf_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = buf_addr as *u8
+    let src: *u8 = password as *u8
+    pg_write(out, 0, 112)
+    pg_put_u32(out, 1, len + 4)
+    for i in 0..len {
+        pg_write(out, 5 + i, mem_read_u8(src as i64, i))
+    }
+    pg_write(out, 5 + len, 0)
+    return pg_hex_encode(buf_addr, total)
+}
+
+fn pg_terminate() -> string {
+    return "5800000004"
+}
+
+fn pg_message_type(message: string) -> i64 {
+    if strlen(message) < 2 {
+        return 0
+    }
+    return pg_hex_at_byte(message, 0)
+}
+
+fn pg_auth_code(message: string) -> i64 {
+    if strlen(message) < 18 {
+        return -1
+    }
+    let a: i64 = pg_hex_at_byte(message, 5)
+    let b: i64 = pg_hex_at_byte(message, 6)
+    let c: i64 = pg_hex_at_byte(message, 7)
+    let d: i64 = pg_hex_at_byte(message, 8)
+    return (a << 24) | (b << 16) | (c << 8) | d
+}
+
+fn pg_field_text(message: string, field: i64) -> string {
+    let len: i64 = strlen(message) / 2
+    if len < 2 || len > 1000000 {
+        return ""
+    }
+    var at: i64 = 1
+    while at + 5 < len {
+        let size: i64 = pg_hex_at_byte(message, at) * 16777216 + pg_hex_at_byte(message, at + 1) * 65536 + pg_hex_at_byte(message, at + 2) * 256 + pg_hex_at_byte(message, at + 3)
+        if size < 4 || at + size > len {
+            return ""
+        }
+        var scan: i64 = at + 4
+        let end: i64 = at + size
+        while scan < end {
+            let tag: i64 = pg_hex_at_byte(message, scan)
+            if tag == field {
+                let start: i64 = scan + 1
+                var stop: i64 = start
+                while stop < end && pg_hex_at_byte(message, stop) != 0 {
+                    stop = stop + 1
+                }
+                let value_len: i64 = stop - start
+                if value_len < 0 || value_len > 1000000 {
+                    return ""
+                }
+                let raw = mem_alloc(value_len + 1)
+                if raw == 0 {
+                    return ""
+                }
+                let out_addr: i64 = (raw as *u8) as i64
+                let out: *u8 = out_addr as *u8
+                for i in 0..value_len {
+                    pg_write(out, i, pg_hex_at_byte(message, start + i))
+                }
+                pg_write(out, value_len, 0)
+                return out_addr as string
+            }
+            var skip: i64 = scan + 1
+            while skip < end && pg_hex_at_byte(message, skip) != 0 {
+                skip = skip + 1
+            }
+            if skip >= end {
+                return ""
+            }
+            scan = skip + 1
+        }
+        at = at + size
+    }
+    return ""
+}
+
+fn pg_error_message(message: string) -> string {
+    if pg_message_type(message) != 69 {
+        return ""
+    }
+    return pg_field_text(message, 77)
+}
+
+fn pg_command_tag(message: string) -> string {
+    if pg_message_type(message) != 67 {
+        return ""
+    }
+    return pg_field_text(message, 67)
+}

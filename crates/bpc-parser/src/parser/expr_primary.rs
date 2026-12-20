@@ -43,6 +43,11 @@ impl Parser {
             {
                 self.parse_closure()
             }
+            TokenKind::Identifier
+                if self.text(token) == "asm" && self.kind_at(1) == TokenKind::Bang =>
+            {
+                self.parse_asm_macro()
+            }
             TokenKind::Identifier | TokenKind::KwSelf => self.parse_name_expression(),
             kind if is_name_keyword(kind) => self.parse_name_expression(),
             TokenKind::LParen => self.parse_parenthesized(),
@@ -169,9 +174,8 @@ impl Parser {
                 name: field_name,
                 value,
             });
-            if self.eat(TokenKind::Comma).is_none() {
-                break;
-            }
+            let _ = self.eat(TokenKind::Comma);
+            let _ = self.eat(TokenKind::Semicolon);
         }
         self.expect(TokenKind::RBrace, "expected } after struct literal")?;
         Ok(Expr::new(
