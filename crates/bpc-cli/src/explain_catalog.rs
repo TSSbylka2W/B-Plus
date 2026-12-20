@@ -10,6 +10,14 @@ pub const FRONTEND: &[Entry] = &[
         example: "fn main( {",
     },
     Entry {
+        id: "E0002",
+        title: "source nesting too deep",
+        stage: "parse",
+        message: "source nesting is too deep",
+        help: "simplify deeply nested expressions, blocks, types or patterns",
+        example: "fn main() { (((((1))))) }",
+    },
+    Entry {
         id: "E0101",
         title: "unknown name",
         stage: "sema",

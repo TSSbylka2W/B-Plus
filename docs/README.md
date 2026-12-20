@@ -11,7 +11,7 @@
 | [../AGENTS/README.md](../AGENTS/README.md) | ИИ-агенты | точка входа, порядок чтения, запреты |
 | [../AGENTS/STATUS.md](../AGENTS/STATUS.md) | агенты | актуальное состояние, проверки, что дальше |
 | [language/README.md](language/README.md) | все | справочник языка по темам |
-| [language/diagnostics.md](language/diagnostics.md) | все | диагностика и все 115 активных кодов |
+| [language/diagnostics.md](language/diagnostics.md) | все | диагностика и все 116 активных кодов |
 | [language/en/README.md](language/en/README.md) | English readers | English language reference |
 | [../AGENTS/ERROR_CODES.md](../AGENTS/ERROR_CODES.md) | все | полный каталог кодов с примерами и источниками |
 | [ROADMAP.md](ROADMAP.md) | все | дорожная карта и критерии готовности |

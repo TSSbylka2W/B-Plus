@@ -16,11 +16,11 @@ impl Checker<'_> {
                 self.error(
                     "E0334",
                     format!(
-                        "cannot return a reference to local variable `{}`",
+                        "cannot return a reference, pointer, or slice to local variable `{}`",
                         info.name
                     ),
                     expr.span,
-                    "return an owned value or a reference with a longer lifetime",
+                    "return an owned value or a borrow with a longer lifetime",
                 );
             }
         }

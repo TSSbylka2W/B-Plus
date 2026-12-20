@@ -92,7 +92,6 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         BuiltinFunction::PrintI64
         | BuiltinFunction::PrintBool
         | BuiltinFunction::AbsI64
-        | BuiltinFunction::ReadI64
         | BuiltinFunction::MemAlloc
         | BuiltinFunction::MemAllocZeroed
         | BuiltinFunction::MemFindPattern

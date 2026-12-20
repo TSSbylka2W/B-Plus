@@ -1,0 +1,16 @@
+fn main() {
+    let a: i64 = read_i64()
+    let b: i64 = read_i64()
+    print_i64(a)
+    print(i64_to_string(a))
+    if b != 0 {
+        let q: i64 = a / b
+        let r: i64 = a % b
+        print_i64(q)
+        print_i64(r)
+        print(i64_to_string(q))
+        print(i64_to_string(r))
+    } else {
+        print_i64(0)
+    }
+}

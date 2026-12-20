@@ -56,16 +56,7 @@ impl FnEmitter<'_> {
                 self.push(format!("  {value} = {opcode}{text} i64 {lhs}, {rhs}"));
                 value
             }
-            BinaryOp::Divide | BinaryOp::Remainder => {
-                let opcode = if op == BinaryOp::Divide {
-                    "sdiv"
-                } else {
-                    "srem"
-                };
-                let value = self.fresh();
-                self.push(format!("  {value} = {opcode} i64 {lhs}, {rhs}"));
-                value
-            }
+            BinaryOp::Divide | BinaryOp::Remainder => self.emit_integer_division(op, &lhs, &rhs),
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
                 let opcode = match op {
                     BinaryOp::BitAnd => "and",
@@ -130,6 +121,55 @@ impl FnEmitter<'_> {
         };
         self.store_reg_typed(dest, result, I64);
         Ok(())
+    }
+
+    fn emit_integer_division(&mut self, op: BinaryOp, lhs: &str, rhs: &str) -> String {
+        self.module.require_extern("abort", "declare void @abort()");
+        let is_zero = self.fresh();
+        let check = self.fresh_label("div_check");
+        let zero = self.fresh_label("div_zero");
+        let overflow = self.fresh_label("div_overflow");
+        let regular = self.fresh_label("div_regular");
+        let merge = self.fresh_label("div_merge");
+        self.push(format!("  {is_zero} = icmp eq i64 {rhs}, 0"));
+        self.push(format!("  br i1 {is_zero}, label %{zero}, label %{check}"));
+        self.push(format!("{zero}:"));
+        self.push("  call void @abort()".to_owned());
+        self.push("  unreachable".to_owned());
+        self.push(format!("{check}:"));
+        let is_min = self.fresh();
+        let is_neg_one = self.fresh();
+        let both = self.fresh();
+        self.push(format!(
+            "  {is_min} = icmp eq i64 {lhs}, -9223372036854775808"
+        ));
+        self.push(format!("  {is_neg_one} = icmp eq i64 {rhs}, -1"));
+        self.push(format!("  {both} = and i1 {is_min}, {is_neg_one}"));
+        self.push(format!(
+            "  br i1 {both}, label %{overflow}, label %{regular}"
+        ));
+        self.push(format!("{overflow}:"));
+        self.push(format!("  br label %{merge}"));
+        self.push(format!("{regular}:"));
+        let opcode = if op == BinaryOp::Divide {
+            "sdiv"
+        } else {
+            "srem"
+        };
+        let value = self.fresh();
+        self.push(format!("  {value} = {opcode} i64 {lhs}, {rhs}"));
+        self.push(format!("  br label %{merge}"));
+        self.push(format!("{merge}:"));
+        let fallback = if op == BinaryOp::Divide {
+            "-9223372036854775808"
+        } else {
+            "0"
+        };
+        let result = self.fresh();
+        self.push(format!(
+            "  {result} = phi i64 [ {fallback}, %{overflow} ], [ {value}, %{regular} ]"
+        ));
+        result
     }
 
     fn emit_float_binary(

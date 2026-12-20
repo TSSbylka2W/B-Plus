@@ -124,7 +124,7 @@ examples/
 │   memory_strings.bplus, async_io.bplus, stage10_safety.bplus,
 │   arena_handles.bplus, view_structs.bplus, crypto.bplus, json.bplus,
 │   http.bplus, redis.bplus, pg.bplus, auth.bplus, tls.bplus,
-│   net_helpers.bplus, freestanding_kernel.bplus,
+│   net_helpers.bplus, div_edges.bplus, freestanding_kernel.bplus,
 │   loop_invariants.bplus, backend_*.bplus, stdlib.bplus
 ├── imports/lib/math.bplus
 ├── plan/                     lock, counter, guard, guards_chain, body, statevar,
@@ -139,9 +139,9 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt             76 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
+│   ├── cases.txt             77 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
 │   ├── run.ps1               раннер (-Bpc обязателен для Rust-бинарника)
-│   ├── expected/             75 эталонных stdout/маркера
+│   ├── expected/             76 эталонных stdout/маркера
 │   ├── input/                1 файл stdin (stdin_events.txt)
 │   └── sources/              3 служебных .bplus-источника
 └── lessons/                  cases.txt + 14 .bplus (регрессии кодов ошибок)

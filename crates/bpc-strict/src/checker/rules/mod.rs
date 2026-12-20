@@ -165,7 +165,7 @@ impl<'a> Rules<'a> {
                         if type_contains_ref(&field.ty) {
                             self.report(
                                 "E0417",
-                                "reference fields are not allowed in structs".to_owned(),
+                                "reference and slice fields are not allowed in structs".to_owned(),
                                 field.span,
                                 "store an owned value or a raw pointer instead",
                             );

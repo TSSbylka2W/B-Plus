@@ -21,6 +21,10 @@ const TYPE_KEYWORDS: &[TokenKind] = &[
 
 impl Parser {
     pub(crate) fn parse_type(&mut self) -> ParseResult<TypeExpr> {
+        self.nested(Self::parse_type_inner)
+    }
+
+    fn parse_type_inner(&mut self) -> ParseResult<TypeExpr> {
         match self.kind() {
             TokenKind::KwFn => self.parse_function_type(),
             TokenKind::LBracket => self.parse_array_type(),
