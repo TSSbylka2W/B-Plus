@@ -37,6 +37,7 @@ fn optimize_function(function: &mut MirFunction) {
     forward_slot_copies(function);
     crate::opt_bce::eliminate_bounds_checks(function);
     crate::opt_strength::reduce_strength(function);
+    crate::opt_algebra::simplify_algebra(function);
     crate::opt_branch::fold_proven_branches(function);
     remove_unreachable(function);
     crate::opt_chain::simplify_address_chains(function);
