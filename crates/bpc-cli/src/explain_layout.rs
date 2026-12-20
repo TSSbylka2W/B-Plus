@@ -26,6 +26,14 @@ pub const LAYOUT: &[Entry] = &[
         example: "#[repr(C)] struct A { b: B }",
     },
     Entry {
+        id: "E0323",
+        title: "field view bounds violation",
+        stage: "layout",
+        message: "field `{field}` at offset {offset} with size {size} exceeds Bytes<{limit}>",
+        help: "keep every field within the declared Bytes<N> bounds",
+        example: "field Header : Bytes<8> { wide: u64 @ 4 }",
+    },
+    Entry {
         id: "E0324",
         title: "implicit endian conversion",
         stage: "type",

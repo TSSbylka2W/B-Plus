@@ -58,7 +58,7 @@ fn fill(p: *u8, n: i64) {
 - `fn`, типизированные параметры, возврат значения через `return`;
 - `let`/`let mut`/`var` с выводом типа и явной аннотацией;
 - `i8..i64`, `u8..u64`, `f32/f64`, `bool`, строки, массивы `[N]T`, срезы `[]T`;
-- `struct`, `view struct` (`*View` через корневой указатель), `enum`, `match`, сырые указатели `*T`, ссылки `&T`/`&mut T`;
+- `struct`, `view struct` (`*View` через корневой указатель), `field Name : Bytes<N>` с явными смещениями `@` и `view Name`, `enum`, `match`, сырые указатели `*T`, ссылки `&T`/`&mut T`;
 - обобщения `fn f<T>(x: T) -> T`, `struct Box<T>`, вызов `f::<i64>(...)` с
   мономорфизацией; const generics `Buf::<3>`, `count::<5>()`;
 - трейты и inline-ограничения `T: Score + Clone`, `pure`/`total`-трейты и

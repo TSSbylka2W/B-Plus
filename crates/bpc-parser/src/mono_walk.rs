@@ -44,6 +44,7 @@ impl Mono<'_> {
                             ty: self.rewrite_type(&field.ty, subst, field.span)?,
                             attributes: field.attributes.clone(),
                             span: field.span,
+                            offset: field.offset,
                         })
                     })
                     .collect::<MResult<Vec<_>>>()?,

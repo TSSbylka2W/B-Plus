@@ -30,15 +30,15 @@
 | `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13472 байта) |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | детерминированный тест без panic, 300 мутаций + 10 семян |
-| Каталог диагностик | 118 активных кодов, совпадает с `bpc explain` |
+| Каталог диагностик | 119 активных кодов, совпадает с `bpc explain` |
 | Лимиты кода | все `.rs` ≤ 300 строк, функции ≤ 100 строк, без BOM |
 
 Число тестов workspace по крейтам: `bpc-backend` 36, `bpc-bir` 6,
-`bpc-cli` 45 + уроки 1 + tooling 5 + differential 2 + vector_copy 1,
+`bpc-cli` 45 + уроки 1 + tooling 5 + differential 2 + vector_copy 1 + field_diff 1,
 `bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 21,
-`bpc-parser` 62, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
-`bpc-source` 3, `bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 41,
-`bpc-vm` 38; всего 516 тестов, doc-tests — 0.
+`bpc-parser` 63, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
+`bpc-source` 3, `bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 45,
+`bpc-vm` 38; всего 522 теста, doc-tests — 0.
 
 ## Компилятор
 
@@ -75,14 +75,15 @@
 (CPUID+XGETBV), CMOV для
 простых select, `asm!`/привилегированные интринсики x86-64, типизированный MMIO
 (`std/mmio.bplus`), freestanding-цель `x86_64-none` (`--flat`/`--base`/
-`--entry`), `view struct`/`*View`, std-модули `arena`/`sync`/`crypto`/`json`/
+`--entry`), `view struct`/`*View`, `field Name : Bytes<N>` с явными смещениями,
+`view Name`, `Bytes<N>`, `BitPlane<8..256>` с `+ - ^ & | ~ ==`, std-модули `arena`/`sync`/`crypto`/`json`/
 `http`/`redis`/`pg`/`auth`/`tls`/`net`/`raw_net`/`packet`, команды
 `bpc llms`/`bpc init`/`bpc mcp`; `dll_open`/`dll_sym`/`c_call` запрещены
 (`E0450`).
 
 ## Диагностика и документация
 
-- Каталог `bpc explain` содержит 117 кодов (`E0001`…`E0702`); коды Zig-эпохи
+- Каталог `bpc explain` содержит 119 кодов (`E0001`…`E0702`); коды Zig-эпохи
   (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
   `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) выведены из активного набора.
 - `AGENTS/ERROR_CODES.md` и таблицы `docs/language[/en]/diagnostics.md`
@@ -140,13 +141,14 @@
   Rust на `sieve` (0.95x), близок на `fib`, отстаёт на `collatz` (4.19x) и
   `sort` (1.74x). Скрипт `benchmarks/run.ps1` собирает B+ через
   `bpc run --release` и Rust через `rustc -O`.
-- Из большой дорожной карты пока НЕ реализованы: `Field<T,N>`/`field` с `E0467`
-  и zero-copy `view`, `BitPlane<N>`, `~>`/Stream Fusion (YMM tiling, masked
-  tails), `when { ... => ... }`, BDD-синтез ветвей, SoA по умолчанию,
+- Из большой дорожной карты пока НЕ реализованы: `~>`/Stream Fusion (YMM
+  tiling, masked tails), BDD-синтез ветвей, SoA по умолчанию,
   `VPSHUFB`-lut, `VPTEST` zero-skip, `VPGATHERDD`, новые LLVM-аннотации
   (`fastcc`, `@llvm.assume`, `align 64`, `-mcpu=native`), `POPCNT`/`PDEP` и
   `std/succinct.bplus`, `Bijection`, SIMD DFA, polyhedral scheduler. Никаких
-  фиктивных бенчмарков для них нет.
+  фиктивных бенчмарков для них нет. `BitPlane<N>` пока поддержан для размеров
+  8/16/32/64/128/256 бит, а `field` bounds использует свободный код `E0323`
+  (код `E0467` уже занят PLAN timeouts).
 
 ## Ближайшие шаги
 

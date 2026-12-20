@@ -118,6 +118,7 @@ bpc fix broken.bplus -w       # перезаписать файл
 | [E0320](../../AGENTS/ERROR_CODES.md#E0320) | invalid layout attribute | `layout` | unknown, duplicate or malformed layout attribute |
 | [E0321](../../AGENTS/ERROR_CODES.md#E0321) | invalid alignment | `layout` | alignment is not a power of two or lowers the natural alignment |
 | [E0322](../../AGENTS/ERROR_CODES.md#E0322) | layout overflow or recursion | `layout` | struct layout size overflows 64-bit size or is recursive |
+| [E0323](../../AGENTS/ERROR_CODES.md#E0323) | field view bounds violation | `layout` | field view offset or size exceeds Bytes<N> bounds |
 | [E0324](../../AGENTS/ERROR_CODES.md#E0324) | implicit endian conversion | `type` | cannot implicitly convert between big-endian and native integers |
 | [E0325](../../AGENTS/ERROR_CODES.md#E0325) | packed struct in GPU resource | `layout` | packed struct cannot be used in a GPU resource |
 | [E0326](../../AGENTS/ERROR_CODES.md#E0326) | big-endian field in GPU resource | `layout` | big-endian type is not allowed in a GPU resource |
