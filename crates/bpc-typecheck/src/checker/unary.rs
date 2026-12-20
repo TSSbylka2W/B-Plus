@@ -37,11 +37,11 @@ impl Checker<'_> {
         match op {
             UnaryOp::Negate => {
                 let numeric_expected = match expected {
-                    Some(ty) if ty.is_numeric() => Some(ty),
+                    Some(ty) if ty.is_numeric() || ty.is_float_vector() => Some(ty),
                     _ => None,
                 };
                 let ty = self.check_expr(operand, numeric_expected);
-                if !ty.is_numeric() && !matches!(ty, Ty::Any) {
+                if !ty.is_numeric() && !ty.is_float_vector() && !matches!(ty, Ty::Any) {
                     let name = self.ty_name(&ty);
                     self.error(
                         "E0303",
@@ -81,13 +81,13 @@ impl Checker<'_> {
             }
             UnaryOp::BitNot => {
                 let ty = self.check_expr(operand, None);
-                if !ty.is_integer() && !ty.is_vector() && !matches!(ty, Ty::Any) {
+                if !ty.is_integer() && !ty.is_integer_vector() && !matches!(ty, Ty::Any) {
                     let name = self.ty_name(&ty);
                     self.error(
                         "E0303",
                         format!("cannot apply bitwise not to type `{name}`"),
                         operand.span,
-                        "bitwise not requires an integer or vector operand",
+                        "bitwise not requires an integer or integer vector operand",
                     );
                     return Ty::Any;
                 }

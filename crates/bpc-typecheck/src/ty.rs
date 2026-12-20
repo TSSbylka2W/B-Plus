@@ -1,3 +1,4 @@
+use crate::vector_element::VectorElement;
 use crate::vector_ty::builtin_type;
 use bpc_parser::ast::TypeExpr;
 use bpc_resolver::{DefId, Resolution};
@@ -88,7 +89,7 @@ pub enum Ty {
         element: Box<Self>,
     },
     Vector {
-        element: IntKind,
+        element: VectorElement,
         lanes: u8,
     },
     Ref(Box<Self>),
@@ -105,6 +106,20 @@ pub enum Ty {
 impl Ty {
     pub const fn is_integer(&self) -> bool {
         matches!(self, Self::Int(_))
+    }
+
+    pub const fn is_float_vector(&self) -> bool {
+        matches!(
+            self,
+            Self::Vector { element, .. } if element.is_float()
+        )
+    }
+
+    pub const fn is_integer_vector(&self) -> bool {
+        matches!(
+            self,
+            Self::Vector { element, .. } if element.int_kind().is_some()
+        )
     }
 
     pub const fn is_numeric(&self) -> bool {

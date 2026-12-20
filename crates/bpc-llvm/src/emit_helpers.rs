@@ -1,7 +1,7 @@
 use crate::emit_fn::FnEmitter;
 use crate::error::LlvmError;
 use crate::support::{DOUBLE, I64, PTR, VOID};
-use bpc_mir::{MirConst, MirVReg};
+use bpc_mir::{MirConst, MirVReg, Range};
 use std::fmt::Write as _;
 
 impl FnEmitter<'_> {
@@ -48,13 +48,17 @@ impl FnEmitter<'_> {
     }
 
     pub fn nonneg(&self, block: usize, position: usize, reg: MirVReg) -> bool {
+        self.range_at(block, position, reg)
+            .is_some_and(|range| range.lo >= 0)
+    }
+
+    pub fn range_at(&self, block: usize, position: usize, reg: MirVReg) -> Option<Range> {
         self.analysis
-            .nonneg
+            .position_ranges
             .get(block)
             .and_then(|row| row.get(position))
-            .and_then(|flags| flags.get(reg.index()))
+            .and_then(|values| values.get(reg.index()))
             .copied()
-            .unwrap_or(false)
     }
 
     pub fn dest_range_meta(&mut self, reg: MirVReg) -> String {

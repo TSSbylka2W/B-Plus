@@ -56,7 +56,11 @@ impl Vm<'_> {
             let start = lane.saturating_mul(width);
             let left_bits = decode_lane(&left_bytes, start, width);
             let right_bits = decode_lane(&right_bytes, start, width);
-            let result = apply(op, left_bits, right_bits)?;
+            let result = if element.is_float() {
+                apply_float(op, left_bits, right_bits, element)?
+            } else {
+                apply(op, left_bits, right_bits)?
+            };
             let bytes = result.to_le_bytes();
             if let Some(slot) = output.get_mut(start..start.saturating_add(width)) {
                 slot.copy_from_slice(&bytes[..width]);
@@ -73,13 +77,17 @@ impl Vm<'_> {
         ty: &bpc_typecheck::Ty,
         regs: &[u64],
     ) -> Result<(), VmError> {
-        if op != UnaryOp::BitNot {
-            return Err(VmError::new("unsupported vector unary operator"));
-        }
+        let Some((element, lanes)) = ty.vector_parts() else {
+            return Err(VmError::new("vector operation on non-vector type"));
+        };
         let total = vector_bytes(ty)?;
         let dest = reg(regs, dest)?;
         let source = self.memory.read_bytes(reg(regs, operand)?, total)?;
-        let output: Vec<u8> = source.into_iter().map(|byte| !byte).collect();
+        let output: Vec<u8> = match (op, element.is_float()) {
+            (UnaryOp::BitNot, false) => source.into_iter().map(|byte| !byte).collect(),
+            (UnaryOp::Negate, true) => flip_sign_bits(&source, element, usize::from(lanes))?,
+            _ => return Err(VmError::new("unsupported vector unary operator")),
+        };
         self.memory.write_bytes(dest, &output)
     }
 
@@ -95,7 +103,21 @@ impl Vm<'_> {
         let total = vector_bytes(ty)?;
         let left_bytes = self.memory.read_bytes(reg(regs, left)?, total)?;
         let right_bytes = self.memory.read_bytes(reg(regs, right)?, total)?;
-        let equal = left_bytes == right_bytes;
+        let equal = if ty.is_float_vector() {
+            let Some((element, lanes)) = ty.vector_parts() else {
+                return Err(VmError::new("vector operation on non-vector type"));
+            };
+            let width =
+                usize::try_from(element.size()).map_err(|_| VmError::new("vector width"))?;
+            (0..usize::from(lanes)).all(|lane| {
+                let start = lane.saturating_mul(width);
+                let left_bits = decode_lane(&left_bytes, start, width);
+                let right_bits = decode_lane(&right_bytes, start, width);
+                float_lane_equal(element, left_bits, right_bits)
+            })
+        } else {
+            left_bytes == right_bytes
+        };
         let value = match op {
             BinaryOp::Equal => equal,
             BinaryOp::NotEqual => !equal,
@@ -133,4 +155,86 @@ fn apply(op: BinaryOp, left: u64, right: u64) -> Result<u64, VmError> {
         BinaryOp::BitXor => Ok(left ^ right),
         _ => Err(VmError::new("unsupported vector operator")),
     }
+}
+
+fn apply_float(
+    op: BinaryOp,
+    left: u64,
+    right: u64,
+    element: bpc_typecheck::VectorElement,
+) -> Result<u64, VmError> {
+    match element {
+        bpc_typecheck::VectorElement::F32 => {
+            let a = f32::from_bits(
+                u32::try_from(left).map_err(|_| VmError::new("f32 vector lane width"))?,
+            );
+            let b = f32::from_bits(
+                u32::try_from(right).map_err(|_| VmError::new("f32 vector lane width"))?,
+            );
+            let result = match op {
+                BinaryOp::Add => a + b,
+                BinaryOp::Subtract => a - b,
+                BinaryOp::Multiply => a * b,
+                BinaryOp::Divide => a / b,
+                _ => return Err(VmError::new("unsupported vector operator")),
+            };
+            Ok(u64::from(result.to_bits()))
+        }
+        bpc_typecheck::VectorElement::F64 => {
+            let a = f64::from_bits(left);
+            let b = f64::from_bits(right);
+            let result = match op {
+                BinaryOp::Add => a + b,
+                BinaryOp::Subtract => a - b,
+                BinaryOp::Multiply => a * b,
+                BinaryOp::Divide => a / b,
+                _ => return Err(VmError::new("unsupported vector operator")),
+            };
+            Ok(result.to_bits())
+        }
+        bpc_typecheck::VectorElement::Int(_) => Err(VmError::new("integer vector float operation")),
+    }
+}
+
+fn float_lane_equal(element: bpc_typecheck::VectorElement, left: u64, right: u64) -> bool {
+    use std::cmp::Ordering;
+    match element {
+        bpc_typecheck::VectorElement::F32 => {
+            let (Ok(left_bits), Ok(right_bits)) = (u32::try_from(left), u32::try_from(right))
+            else {
+                return false;
+            };
+            f32::from_bits(left_bits).partial_cmp(&f32::from_bits(right_bits))
+                == Some(Ordering::Equal)
+        }
+        bpc_typecheck::VectorElement::F64 => {
+            f64::from_bits(left).partial_cmp(&f64::from_bits(right)) == Some(Ordering::Equal)
+        }
+        bpc_typecheck::VectorElement::Int(_) => left == right,
+    }
+}
+
+fn flip_sign_bits(
+    source: &[u8],
+    element: bpc_typecheck::VectorElement,
+    lanes: usize,
+) -> Result<Vec<u8>, VmError> {
+    let width = usize::try_from(element.size()).map_err(|_| VmError::new("vector width"))?;
+    let sign_mask: u64 = match element {
+        bpc_typecheck::VectorElement::F32 => 0x8000_0000,
+        bpc_typecheck::VectorElement::F64 => 0x8000_0000_0000_0000,
+        bpc_typecheck::VectorElement::Int(_) => {
+            return Err(VmError::new("unsupported vector unary operator"));
+        }
+    };
+    let mut output = source.to_vec();
+    for lane in 0..lanes {
+        let start = lane.saturating_mul(width);
+        let bits = decode_lane(source, start, width) ^ sign_mask;
+        let bytes = bits.to_le_bytes();
+        if let Some(slot) = output.get_mut(start..start.saturating_add(width)) {
+            slot.copy_from_slice(&bytes[..width]);
+        }
+    }
+    Ok(output)
 }

@@ -74,6 +74,18 @@ pub fn entry_state(function: &MirFunction) -> Vec<Range> {
 }
 
 pub fn nonnegative_positions(function: &MirFunction) -> Vec<Vec<Vec<bool>>> {
+    position_ranges(function)
+        .into_iter()
+        .map(|block| {
+            block
+                .into_iter()
+                .map(|row| row.into_iter().map(|range| range.lo >= 0).collect())
+                .collect()
+        })
+        .collect()
+}
+
+pub fn position_ranges(function: &MirFunction) -> Vec<Vec<Vec<Range>>> {
     let count = function.vregs.len();
     let states = crate::opt_bce::range_states(function);
     function
@@ -86,10 +98,9 @@ pub fn nonnegative_positions(function: &MirFunction) -> Vec<Vec<Vec<bool>>> {
                 .instrs
                 .iter()
                 .map(|instr| {
-                    let row = state.as_ref().map_or_else(
-                        || vec![false; count],
-                        |values| values.iter().map(|range| range.lo >= 0).collect(),
-                    );
+                    let row = state
+                        .as_ref()
+                        .map_or_else(|| vec![Range::top(); count], Clone::clone);
                     if let Some(values) = state.as_mut() {
                         transfer_instr(instr, values);
                     }

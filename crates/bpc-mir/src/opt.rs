@@ -1,4 +1,4 @@
-use crate::ids::MirVReg;
+﻿use crate::ids::MirVReg;
 use crate::ir::{MirBlock, MirConst, MirFunction, MirInstr, MirProgram, MirTerminator};
 use crate::opt_assign::coalesce_into_def;
 use crate::opt_cfg::{eliminate_dead_code, remove_unreachable};
@@ -27,27 +27,53 @@ pub fn optimize_program(program: &mut MirProgram) {
     }
 }
 
+fn verify_after_pass(function: &MirFunction, stage: &str) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    #[cfg(debug_assertions)]
+    debug_assert!(
+        crate::verify::verify_one(function),
+        "MIR verifier rejected `{}` after {stage}",
+        function.name
+    );
+    #[cfg(not(debug_assertions))]
+    let _ = (function, stage);
+}
+
 fn optimize_function(function: &mut MirFunction) {
     fold_constants(function);
+    verify_after_pass(function, "fold_constants");
     remove_unreachable(function);
     crate::opt_cast::lower_noop_casts(function);
+    verify_after_pass(function, "lower_noop_casts");
     propagate_copies(function);
     coalesce_into_def(function);
     coalesce_single_def_copies(function);
     forward_slot_copies(function);
     crate::opt_bce::eliminate_bounds_checks(function);
+    verify_after_pass(function, "eliminate_bounds_checks");
     crate::opt_strength::reduce_strength(function);
     crate::opt_algebra::simplify_algebra(function);
     crate::opt_branch::fold_proven_branches(function);
     remove_unreachable(function);
     crate::opt_select::select_diamonds(function);
+    verify_after_pass(function, "select_diamonds");
+    crate::opt_select_div::specialize_select_divisions(function);
     crate::opt_chain::simplify_address_chains(function);
     crate::opt_mem::forward_memory(function);
     propagate_copies(function);
     coalesce_single_def_copies(function);
+    verify_after_pass(function, "forward_memory");
     crate::opt_licm::hoist_invariants(function);
+    verify_after_pass(function, "hoist_invariants");
     crate::opt_stream_fusion::fuse_streams(function);
+    verify_after_pass(function, "fuse_streams");
+    crate::opt_ctfe::fold_constant_loops(function);
+    verify_after_pass(function, "fold_constant_loops");
+    crate::opt_dse::eliminate_dead_stores(function);
     eliminate_dead_code(function);
+    verify_after_pass(function, "eliminate_dead_stores");
 }
 
 fn vreg_ty(function: &MirFunction, reg: MirVReg) -> &Ty {

@@ -31,6 +31,7 @@ pub struct Module {
     fast: HashSet<FunctionId>,
     runtime_default_cc: Vec<BuiltinFunction>,
     alias_domain: Option<usize>,
+    loop_meta: Option<usize>,
     triple: String,
 }
 
@@ -85,6 +86,7 @@ impl Module {
             fast: crate::fast_functions::fast_functions(program),
             runtime_default_cc,
             alias_domain: None,
+            loop_meta: None,
             triple: triple.to_owned(),
         }
     }
@@ -170,6 +172,26 @@ impl Module {
         self.meta.push(format!(
             "!{id} = distinct !{{!{id}, !{domain}, !\"slot{id}\"}}"
         ));
+        id
+    }
+
+    pub fn loop_metadata(&mut self) -> usize {
+        if let Some(id) = self.loop_meta {
+            return id;
+        }
+        let vectorize = self.meta.len();
+        self.meta.push(format!(
+            "!{vectorize} = !{{!\"llvm.loop.vectorize.enable\", i1 true}}"
+        ));
+        let interleave = self.meta.len();
+        self.meta.push(format!(
+            "!{interleave} = !{{!\"llvm.loop.interleave.count\", i32 4}}"
+        ));
+        let id = self.meta.len();
+        self.meta.push(format!(
+            "!{id} = distinct !{{!{id}, !{vectorize}, !{interleave}}}"
+        ));
+        self.loop_meta = Some(id);
         id
     }
 

@@ -32,6 +32,30 @@ fn encodes_imul_and_shift_immediates() {
 }
 
 #[test]
+fn encodes_float_vector_sse_and_avx_ops() {
+    let mut asm = Assembler::new();
+    asm.avx_pslld_imm(Xmm::X1, 31);
+    asm.avx_psllq_imm(Xmm::X2, 63);
+    asm.avx_vector_reg(VectorOp::FloatMultiply, 4, Xmm::X0, Xmm::X0, Xmm::X1);
+    asm.avx_cmpps_reg(Xmm::X0, Xmm::X0, Xmm::X1);
+    asm.cmpps_xmm(Xmm::X0, Xmm::X1);
+    asm.cmppd_xmm(Xmm::X0, Xmm::X1);
+    asm.movmskps_gp(Reg::Rax, Xmm::X0);
+    asm.movmskpd_gp(Reg::Rax, Xmm::X0);
+    asm.pslld_xmm(Xmm::X0, 31);
+    let code = asm.finish();
+    assert_eq!(
+        code.bytes,
+        vec![
+            0xC4, 0xE1, 0x75, 0x72, 0xF1, 0x1F, 0xC4, 0xE1, 0x6D, 0x73, 0xF2, 0x3F, 0xC4, 0xE1,
+            0x7C, 0x59, 0xC1, 0xC4, 0xE1, 0x7C, 0xC2, 0xC1, 0x00, 0x0F, 0xC2, 0xC1, 0x00, 0x66,
+            0x0F, 0xC2, 0xC1, 0x00, 0x0F, 0x50, 0xC0, 0x66, 0x0F, 0x50, 0xC0, 0x66, 0x0F, 0x72,
+            0xF0, 0x1F
+        ]
+    );
+}
+
+#[test]
 fn encodes_avx2_vptest_and_vpshufb() {
     let mut asm = Assembler::new();
     asm.avx_vptest_reg(Xmm::X0, Xmm::X1);

@@ -6,6 +6,7 @@ struct DivisionInfo {
     rhs_nonzero: bool,
     overflow_free: bool,
     unsigned: bool,
+    narrow_bits: Option<u8>,
 }
 
 impl FnEmitter<'_> {
@@ -38,6 +39,20 @@ impl FnEmitter<'_> {
             self.push("  call void @abort()".to_owned());
             self.push("  unreachable".to_owned());
             self.push(format!("{check}:"));
+        }
+        if let Some(bits) = info.narrow_bits {
+            let truncated_lhs = self.fresh();
+            let truncated_rhs = self.fresh();
+            let narrow = self.fresh();
+            let wide = self.fresh();
+            let narrow_opcode = if remainder { "urem" } else { "udiv" };
+            self.push(format!("  {truncated_lhs} = trunc i64 {lhs} to i{bits}"));
+            self.push(format!("  {truncated_rhs} = trunc i64 {rhs} to i{bits}"));
+            self.push(format!(
+                "  {narrow} = {narrow_opcode} i{bits} {truncated_lhs}, {truncated_rhs}"
+            ));
+            self.push(format!("  {wide} = zext i{bits} {narrow} to i64"));
+            return wide;
         }
         if info.overflow_free {
             let value = self.fresh();
@@ -111,10 +126,30 @@ impl FnEmitter<'_> {
         let divisor_not_neg_one = rhs_positive || const_right.is_some_and(|value| value != -1);
         let dividend_not_min =
             left_nonneg || const_left.is_some() || left_range.is_some_and(|r| r.lo > i64::MIN);
+        let narrow_bits = self
+            .range_at(block, position, left)
+            .and_then(|range| narrow_width(range, const_right?));
         DivisionInfo {
             rhs_nonzero,
             overflow_free: divisor_not_neg_one || dividend_not_min,
             unsigned: left_nonneg && rhs_positive,
+            narrow_bits,
         }
+    }
+}
+
+fn narrow_width(range: bpc_mir::Range, divisor: i64) -> Option<u8> {
+    if range.lo < 0 || divisor < 1 {
+        return None;
+    }
+    let limit = range.hi.cast_unsigned().max(divisor.cast_unsigned());
+    if u8::try_from(limit).is_ok() {
+        Some(8)
+    } else if u16::try_from(limit).is_ok() {
+        Some(16)
+    } else if u32::try_from(limit).is_ok() {
+        Some(32)
+    } else {
+        None
     }
 }

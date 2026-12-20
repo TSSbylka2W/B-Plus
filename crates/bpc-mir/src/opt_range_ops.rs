@@ -39,6 +39,10 @@ fn pair(lo: Option<i64>, hi: Option<i64>) -> Range {
 }
 
 fn multiply_range(left: Range, right: Range) -> Range {
+    checked_multiply_range(left, right).unwrap_or_else(Range::top)
+}
+
+pub fn checked_multiply_range(left: Range, right: Range) -> Option<Range> {
     let products = [
         left.lo.checked_mul(right.lo),
         left.lo.checked_mul(right.hi),
@@ -48,13 +52,11 @@ fn multiply_range(left: Range, right: Range) -> Range {
     let mut lo = MAX_VALUE;
     let mut hi = MIN_VALUE;
     for product in products {
-        let Some(value) = product else {
-            return Range::top();
-        };
+        let value = product?;
         lo = lo.min(value);
         hi = hi.max(value);
     }
-    Range { lo, hi }
+    Some(Range { lo, hi })
 }
 
 fn divide_range(left: Range, right: Range) -> Range {

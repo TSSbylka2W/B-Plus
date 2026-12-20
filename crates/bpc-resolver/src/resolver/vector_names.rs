@@ -25,8 +25,8 @@ pub(super) fn is_vector_type_name(name: &str) -> bool {
     let element = match base {
         "i8" | "u8" => 1_u64,
         "i16" | "u16" => 2,
-        "i32" | "u32" => 4,
-        "i64" | "u64" => 8,
+        "i32" | "u32" | "f32" => 4,
+        "i64" | "u64" | "f64" => 8,
         _ => return false,
     };
     let lanes: u8 = match count {

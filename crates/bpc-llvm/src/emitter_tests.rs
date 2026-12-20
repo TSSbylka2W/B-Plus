@@ -138,8 +138,14 @@ fn emits_noalias_params_and_slot_alias_metadata() {
              add_to(&mut a, &mut b)\n\
              print_i64(a + b)\n\
          }\n");
-    assert!(text.contains("ptr noalias %p0"), "{text}");
-    assert!(text.contains("ptr noalias %p1"), "{text}");
+    assert!(
+        text.contains("ptr noalias dereferenceable(8) %p0"),
+        "{text}"
+    );
+    assert!(
+        text.contains("ptr noalias dereferenceable(8) %p1"),
+        "{text}"
+    );
     assert!(text.contains("!alias.scope !"), "{text}");
     assert!(text.contains("!noalias !"), "{text}");
     assert!(text.contains("distinct !{!"), "{text}");

@@ -48,38 +48,51 @@ crates/
 │                      parser/{expr_asm,expr_when,item_field,pipe}.rs (78)
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
-│                      vectors, layout/, const_eval, CheckedProgram (39)
+│                      vectors, vector_element, layout/, const_eval,
+│                      CheckedProgram (40)
 ├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
 │                      secret, effects, heap_budget, taint, hot_path (109)
 ├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs (21)
 ├── bpc-bir/           BIR, lower/, verify (16)
 ├── bpc-mir/           MIR, lower/, opt* (inline, LICM, BCE, strength, algebra,
-│                      assign, slot_*, range_ops, select*, stream_fusion*),
-│                      verify (52)
-├── bpc-llvm/          LLVM IR, аннотации, emit_{vector,proof,division},
+│                      assign, slot_*, range_ops, select*, stream_fusion*,
+│                      ctfe*, dse), verify, fuzz_gen/ops/shrink (62)
+├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division},
 │                      fast_functions, signatures, secret, runtime_*,
-│                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests (33)
+│                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
+│                      optimization_tests (35)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, regalloc*,
-│                      x64/{vector,sse,asm_priv}, layout, pe, elf, imports,
-│                      exports, runtime* (asm, mmio, uring, linux_thread,
-│                      perf, raw_net, csprng, futex), win_* (96)
+│                      x64/{vector,vector_float,sse,asm_priv}, layout, pe, elf,
+│                      imports, exports, runtime* (asm, mmio, uring, linux_thread,
+│                      perf, raw_net, csprng, futex), win_* (97)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
 │                      exec_* (26)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
 │                      fixer, formatter, doctor, tester, dump, graph*, hlsl*,
 │                      explain*, render, diag_log, llms, init, mcp*;
 │                      tests/{build_command,lessons,tooling,differential,
-│                      vector_copy,field_diff,stream_fusion,select_inline} (53)
+│                      differential_float_vectors,support,vector_copy,
+│                      field_diff,stream_fusion,select_inline} (55)
 ├── bpc-proto/         checksum, http/, packet/, websocket, tests/, benches/ (16)
 └── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random (17)
 ```
 
 Интеграционные тесты `bpc-cli`: `build_command` (`bpc build` native и
 release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`graph`),
-`differential` (VM/native/LLVM, включая векторы), `vector_copy`
+`differential` (VM/native/LLVM, включая векторы),
+`differential_float_vectors` (плавающие векторы и `contract` для FMA; общий
+`support`), `vector_copy`
 (32-байтовые копии в широких векторных блоках), `field_diff`
 (zero-copy `field`/`view`), `stream_fusion` (Stream Fusion и `~>`),
 `select_inline` (ремап операндов `Select` при инлайне).
+
+В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
+после ключевых проходов; `opt_ctfe_tests` и `opt_fuzz_tests` (детерминированный
+генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное сравнение VM до/после
+оптимизаций) дополнены сворачиванием константных циклов, DSE и минимизатором
+`opt_fuzz_shrink`. В `bpc-llvm` `optimization_tests` проверяют метаданные
+циклов, fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)` и
+векторный `select`.
 
 ## 3. `docs/`
 

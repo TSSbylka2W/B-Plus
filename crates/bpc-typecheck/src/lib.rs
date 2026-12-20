@@ -6,6 +6,7 @@ mod const_eval;
 mod error;
 mod layout;
 mod ty;
+mod vector_element;
 mod vector_ty;
 
 pub use checked::CheckedProgram;
@@ -13,6 +14,7 @@ pub use checker::check_program;
 pub use error::TypeCheckError;
 pub use layout::{FieldLayout, LayoutEngine, StructLayout};
 pub use ty::{IntKind, Ty};
+pub use vector_element::VectorElement;
 pub use vector_ty::{builtin_type, vector_type};
 
 #[cfg(test)]

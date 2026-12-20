@@ -61,6 +61,36 @@ fn accepts_vector_types_and_lane_operators() {
 }
 
 #[test]
+fn accepts_float_vector_arithmetic_and_comparisons() {
+    accepts(
+        "fn mix(a: f32x8, b: f32x8) -> f32x8 { return (a + b) * b - a / b } fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let r: [8]f32 = mix(va, va) as [8]f32 let n: f32x8 = -va print_i64(r[0] as i64) print_bool(va == n) print_bool(va != n) }",
+    );
+    accepts(
+        "fn scale(a: f64x4, b: f64x4) -> f64x4 { return a * b + a } fn main() { let a: [4]f64 = [1.0, 2.0, 3.0, 4.0] let v: f64x4 = scale(a as f64x4, a as f64x4) }",
+    );
+}
+
+#[test]
+fn rejects_unsupported_float_vector_operators() {
+    rejects(
+        "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let x = va & va print_i64(sizeof(x)) }",
+        "E0302",
+    );
+    rejects(
+        "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let x = ~va print_i64(sizeof(x)) }",
+        "E0303",
+    );
+    rejects(
+        "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let x = va < va print_bool(x) }",
+        "E0302",
+    );
+    rejects(
+        "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let b: [4]f64 = [1.0, 2.0, 3.0, 4.0] let c = (a as f32x8) + (b as f64x4) print_i64(sizeof(c)) }",
+        "E0302",
+    );
+}
+
+#[test]
 fn rejects_unsupported_vector_operators() {
     rejects(
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va * va print_i64(sizeof(x)) }",

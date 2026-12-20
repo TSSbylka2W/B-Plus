@@ -37,7 +37,10 @@ fn init_creates_and_runs_starter_project() {
     assert!(project.join("llms.txt").exists());
     let run = bpc().arg("run").arg(&source).output().expect("run starter");
     assert!(run.status.success());
-    assert_eq!(String::from_utf8_lossy(&run.stdout).trim(), "hello from B-Plus");
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout).trim(),
+        "hello from B-Plus"
+    );
     let again = bpc()
         .args(["init", &project_text])
         .output()

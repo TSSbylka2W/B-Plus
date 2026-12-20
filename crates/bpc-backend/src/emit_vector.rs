@@ -16,10 +16,13 @@ impl Emitter<'_> {
         else {
             return Err(BackendError::new("vector instruction expected"));
         };
-        let vector_op =
-            vector_op(*op).ok_or_else(|| BackendError::new("unsupported vector operator"))?;
         let Some((element, lanes)) = ty.vector_parts() else {
             return Err(BackendError::new("vector operation on non-vector type"));
+        };
+        let vector_op = if element.is_float() {
+            float_vector_op(*op)?
+        } else {
+            vector_op(*op).ok_or_else(|| BackendError::new("unsupported vector operator"))?
         };
         let element_bytes =
             u8::try_from(element.size()).map_err(|_| BackendError::new("vector width"))?;
@@ -202,5 +205,15 @@ fn vector_op(op: BinaryOp) -> Option<VectorOp> {
         BinaryOp::BitAnd => Some(VectorOp::And),
         BinaryOp::BitOr => Some(VectorOp::Or),
         _ => None,
+    }
+}
+
+fn float_vector_op(op: BinaryOp) -> Result<VectorOp, BackendError> {
+    match op {
+        BinaryOp::Add => Ok(VectorOp::FloatAdd),
+        BinaryOp::Subtract => Ok(VectorOp::FloatSubtract),
+        BinaryOp::Multiply => Ok(VectorOp::FloatMultiply),
+        BinaryOp::Divide => Ok(VectorOp::FloatDivide),
+        _ => Err(BackendError::new("unsupported vector operator")),
     }
 }

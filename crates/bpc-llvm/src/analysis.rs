@@ -9,7 +9,7 @@ pub struct FunctionAnalysis {
     pub callee: Vec<Option<FunctionId>>,
     pub const_int: Vec<Option<u64>>,
     pub single_range: Vec<Option<Range>>,
-    pub nonneg: Vec<Vec<Vec<bool>>>,
+    pub position_ranges: Vec<Vec<Vec<Range>>>,
     pub slot_origin: Vec<Option<usize>>,
 }
 
@@ -210,7 +210,7 @@ impl FunctionAnalysis {
         }
         let facts = bpc_mir::range_facts(function);
         let single_range = compute_ranges(function, &def_count, &facts);
-        let nonneg = bpc_mir::nonnegative_positions(function);
+        let position_ranges = bpc_mir::position_ranges(function);
         let callee = compute_callees(function);
         let slot_origin = compute_slot_origin(function, &def_count);
         Self {
@@ -218,7 +218,7 @@ impl FunctionAnalysis {
             callee,
             const_int,
             single_range,
-            nonneg,
+            position_ranges,
             slot_origin,
         }
     }
