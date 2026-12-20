@@ -30,15 +30,15 @@
 | `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13472 байта) |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | детерминированный тест без panic, 300 мутаций + 10 семян |
-| Каталог диагностик | 117 активных кодов, совпадает с `bpc explain` |
+| Каталог диагностик | 118 активных кодов, совпадает с `bpc explain` |
 | Лимиты кода | все `.rs` ≤ 300 строк, функции ≤ 100 строк, без BOM |
 
 Число тестов workspace по крейтам: `bpc-backend` 36, `bpc-bir` 6,
 `bpc-cli` 45 + уроки 1 + tooling 5 + differential 2 + vector_copy 1,
 `bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 21,
-`bpc-parser` 60, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
+`bpc-parser` 62, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10,
 `bpc-source` 3, `bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 41,
-`bpc-vm` 38; всего 514 тестов, doc-tests — 0.
+`bpc-vm` 38; всего 516 тестов, doc-tests — 0.
 
 ## Компилятор
 

@@ -57,6 +57,40 @@ fn parses_pure_keyword_as_attribute() {
 }
 
 #[test]
+fn parses_when_expression_into_nested_if() {
+    use crate::ast::{ExprKind, StmtKind};
+    let program =
+        parse_ok("fn classify(x: i64) -> i64 { return when { x < 0 => -1, x == 0 => 0, _ => 1 } }");
+    let engine = first_function(&program);
+    let StmtKind::Expr(ret) = &engine.body.statements[0].kind else {
+        panic!("expected return");
+    };
+    let ExprKind::Return(Some(value)) = &ret.kind else {
+        panic!("expected return value");
+    };
+    let ExprKind::If { else_branch, .. } = &value.kind else {
+        panic!("expected if");
+    };
+    let Some(inner) = else_branch else {
+        panic!("expected chained else");
+    };
+    assert!(matches!(inner.kind, ExprKind::If { .. }));
+}
+
+#[test]
+fn rejects_when_without_fallback_arm() {
+    let error = parse_program("fn main() { let x = when { 1 < 2 => 3 } }", "test.bplus")
+        .expect_err("missing fallback must fail");
+    assert_eq!(error.diagnostics()[0].id(), "E0335");
+    let early = parse_program(
+        "fn main() { let x = when { _ => 1, 1 < 2 => 3 } }",
+        "test.bplus",
+    )
+    .expect_err("wildcard before last arm must fail");
+    assert_eq!(early.diagnostics()[0].id(), "E0335");
+}
+
+#[test]
 fn parses_forbid_unsafe_inner_attributes() {
     let program = parse_ok("#![forbid(unsafe)] fn main() { }");
     assert!(program.forbid_unsafe());

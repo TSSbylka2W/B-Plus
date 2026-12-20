@@ -38,6 +38,7 @@ impl TokenKind {
             Self::KwBreak => "break",
             Self::KwContinue => "continue",
             Self::KwMatch => "match",
+            Self::KwWhen => "when",
             Self::KwStruct => "struct",
             Self::KwEnum => "enum",
             Self::KwTrait => "trait",
