@@ -144,6 +144,7 @@ pub enum HirStateTarget {
 pub struct HirTransition {
     pub event: String,
     pub event_def: Option<DefId>,
+    pub timeout: Option<HirExpr>,
     pub guard: Option<HirExpr>,
     pub target: HirStateTarget,
     pub body: Option<HirBlock>,

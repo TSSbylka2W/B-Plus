@@ -60,6 +60,9 @@ pub fn shift_item(item: &mut Item, base: u32) {
                         shift_block(block, base);
                     }
                     StateMember::Transition(transition) => {
+                        if let Some(timeout) = &mut transition.timeout {
+                            shift_expr(timeout, base);
+                        }
                         if let Some(guard) = &mut transition.guard {
                             shift_expr(guard, base);
                         }

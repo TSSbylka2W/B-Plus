@@ -108,6 +108,15 @@ fn compile_elf_supports_arithmetic_and_calls() {
 }
 
 #[test]
+fn compile_stack_arguments_for_both_targets() {
+    let source = "fn sum10(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64, g: i64, h: i64, i: i64, j: i64) -> i64 { return a + b * 2 + c * 3 + d * 4 + e * 5 + f * 6 + g * 7 + h * 8 + i * 9 + j * 10 } fn main() { print_i64(sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) }";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7FELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+}
+
+#[test]
 fn emits_pe_header_for_hello() {
     let image = compile_windows("fn main() { print(\"Hello, B+\") }");
     assert_eq!(&image[..2], b"MZ");
@@ -136,21 +145,7 @@ fn compile_pe_supports_arithmetic_and_calls() {
 
 #[test]
 fn compile_file_io_builtins_for_both_targets() {
-    let source = "fn main() {\n\
-        let p: string = \"x.tmp\"\n\
-        let ok: bool = file_exists(p)\n\
-        let n: i64 = file_size(p)\n\
-        let w: i64 = write_file(p, \"abc\")\n\
-        let a: i64 = append_file(p, \"def\")\n\
-        let t: string = read_file(p)\n\
-        let fd: i64 = file_open(p, 0)\n\
-        var buf: [3]u8\n\
-        let r: i64 = file_read(fd, &mut buf[0], 3)\n\
-        let c: i64 = file_close(fd)\n\
-        let d: i64 = file_remove(p)\n\
-        print_bool(ok)\n\
-        print_i64(n + w + a + strlen(t) + r + c + d)\n\
-    }";
+    let source = "fn main() { let p: string = \"x.tmp\" let ok: bool = file_exists(p) let n: i64 = file_size(p) let w: i64 = write_file(p, \"abc\") let a: i64 = append_file(p, \"def\") let t: string = read_file(p) let fd: i64 = file_open(p, 0) var buf: [3]u8 let r: i64 = file_read(fd, &mut buf[0], 3) let c: i64 = file_close(fd) let d: i64 = file_remove(p) print_bool(ok) print_i64(n + w + a + strlen(t) + r + c + d) }";
     let elf = compile(source);
     assert_eq!(&elf[..4], b"\x7fELF");
     let pe = compile_windows(source);
@@ -184,7 +179,7 @@ fn compile_memory_and_string_builtins_for_both_targets() {
 
 #[test]
 fn compile_sizeof_and_alignof_for_both_targets() {
-    let source = "struct Pair {\n a: i64,\n b: i32,\n}\nfn main() {\n let x: i64 = sizeof(Pair) + alignof([4]u16) + sizeof(1)\n print_i64(x)\n}\n";
+    let source = "struct Pair { a: i64, b: i32 } fn main() { let x: i64 = sizeof(Pair) + alignof([4]u16) + sizeof(1) print_i64(x) }";
     let elf = compile(source);
     assert_eq!(&elf[..4], b"\x7fELF");
     let pe = compile_windows(source);
@@ -193,7 +188,7 @@ fn compile_sizeof_and_alignof_for_both_targets() {
 
 #[test]
 fn compile_read_i64_for_both_targets() {
-    let source = "fn main() {\n let x: i64 = read_i64()\n print_i64(x + 1)\n}\n";
+    let source = "fn main() { let x: i64 = read_i64() print_i64(x + 1) }";
     let elf = compile(source);
     assert_eq!(&elf[..4], b"\x7fELF");
     let pe = compile_windows(source);

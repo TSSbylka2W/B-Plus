@@ -15,12 +15,12 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
 
 - `cargo test --workspace` — unit-тесты всех крейтов + `tests/lessons/`;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без предупреждений;
-- `tests/e2e/run.ps1` — 76 кейсов (все 76 выполняются на Windows-цели; на
-  Linux-цели 73 кейса, 3 Windows-only пропускаются; ELF-образы на Windows
+- `tests/e2e/run.ps1` — 78 кейсов (все 78 выполняются на Windows-цели; на
+  Linux-цели 75 кейсов, 3 Windows-only пропускаются; ELF-образы на Windows
   проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
   `clang`, 1 freestanding-кейс — по ELF/flat-образу);
 - `cargo fmt --all -- --check` — форматирование без расхождений;
-- 116 активных кодов диагностик, все покрыты `bpc explain` и
+- 117 активных кодов диагностик, все покрыты `bpc explain` и
   `AGENTS/ERROR_CODES.md`.
 
 ## Definition of done
@@ -68,7 +68,7 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
   заморозкой записи в источник и запретом копирования/хранения view-значений.
 - Borrow checker `&`/`&mut` (`E0333`, `E0334`), layout-атрибуты
   `#[repr(C)]`/`#[packed]`/`#[align(N)]`, big-endian типы, `sizeof`/`alignof`.
-- Диагностика: 116 кодов, байтовые спаны, `help`, машинные `fixes`,
+- Диагностика: 117 кодов, байтовые спаны, `help`, машинные `fixes`,
   `bpc explain` (human/json/agent), `bpc fix`, `BPC_DIAG_LOG`.
 - Вывод: нативный x64 PE/ELF, `bpc dll`, LLVM IR (`bpc emit-llvm`,
   `bpc run --backend llvm`), дампы `ir`/`hir`/`bir`/`cfg`/`dom`/`loops`,

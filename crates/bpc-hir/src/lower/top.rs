@@ -185,6 +185,10 @@ impl Lowerer<'_> {
         transition: &Transition,
         fallback_span: ByteSpan,
     ) -> HirTransition {
+        let timeout = transition
+            .timeout
+            .as_ref()
+            .map(|timeout| self.lower_expr(timeout));
         let guard = transition
             .guard
             .as_ref()
@@ -210,7 +214,7 @@ impl Lowerer<'_> {
                 HirStateTarget::State,
             )
         };
-        let event_def = if transition.event == "always" {
+        let event_def = if transition.event == "always" || transition.timeout.is_some() {
             None
         } else {
             self.resolution.lookup_from_root(&transition.event)
@@ -222,6 +226,7 @@ impl Lowerer<'_> {
         HirTransition {
             event: transition.event.clone(),
             event_def,
+            timeout,
             guard,
             target,
             body,

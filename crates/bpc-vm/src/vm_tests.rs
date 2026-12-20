@@ -107,6 +107,18 @@ fn evaluates_always_transitions_and_guards() {
 }
 
 #[test]
+fn evaluates_state_timeout_transitions() {
+    let source = "state Wait {\n entry { print(\"wait\") }\n timeout(5) -> Done\n}\nstate Done {\n entry { print(\"done\") }\n}\n";
+    assert_eq!(run(source), "wait\ndone\n");
+    let guarded = "state Wait {\n var ready = false\n timeout(2) [ready] -> Lost\n timeout(3) -> Done { print_i64(7) }\n}\nfinal state Lost { }\nstate Done {\n entry { print(\"done\") }\n}\n";
+    assert_eq!(run(guarded), "7\ndone\n");
+    let fired = "state Wait { on go -> Ready timeout(1) -> Lost }\nfinal state Lost { entry { print(\"lost\") } }\nstate Ready { on back -> Wait }\nfire go\nfire back\n";
+    assert_eq!(run(fired), "lost\n");
+    let ticker = "state Ticker {\n var n = 0\n timeout(1) -> Self { n += 1 print_i64(n) }\n always [n >= 2] -> Done\n}\nfinal state Done { }\n";
+    assert_eq!(run(ticker), "1\n2\n");
+}
+
+#[test]
 fn evaluates_every_example() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let Ok(entries) = std::fs::read_dir(&root) else {

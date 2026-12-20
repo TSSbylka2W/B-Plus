@@ -4,9 +4,9 @@
 
 ## Коротко
 
-- Рабочая копия: `C:\B-Plus`, ветка `main`, HEAD `34bc87a`.
-- В рабочем дереве есть незакоммиченные изменения Rust-компилятора, документации
-  и тестов; они сохранены, коммиты и push не делались.
+- Рабочая копия: `C:\B-Plus`, ветка `main`; последний коммит — `git log -1`.
+- Изменения итерации (PLAN timeouts, ABI stack args, дифференциальные тесты)
+  закоммичены и отправлены в `origin` и `github`.
 - Текущий компилятор: `bpc 1.0.0-dev` на Rust, workspace из 16 крейтов
   (`crates/`), edition 2024. Исходники языка — `.bplus`.
 - Старая Zig-реализация (`zig/`, `build.ps1`, `bpc.bat`, `.gitlab-ci.yml`,
@@ -22,19 +22,19 @@
 | `cargo test --workspace` | все тесты зелёные |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
-| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 76 passed, 0 failed |
-| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 73 passed, 0 failed (3 Windows-only пропущены) |
-| `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13260 байт) |
+| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 78 passed, 0 failed |
+| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 75 passed, 0 failed (3 Windows-only пропущены) |
+| `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13327 байт) |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | детерминированный тест без panic, 300 мутаций + 10 семян |
-| Каталог диагностик | 116 активных кодов, совпадает с `bpc explain` |
+| Каталог диагностик | 117 активных кодов, совпадает с `bpc explain` |
 | Лимиты кода | все `.rs` ≤ 300 строк, функции ≤ 100 строк, без BOM |
 
-Число тестов workspace по крейтам: `bpc-backend` 32, `bpc-bir` 6,
-`bpc-cli` 45 + уроки 1 + tooling 4, `bpc-diagnostics` 13, `bpc-hir` 8,
-`bpc-lexer` 9, `bpc-llvm` 9, `bpc-mir` 19, `bpc-parser` 58,
+Число тестов workspace по крейтам: `bpc-backend` 36, `bpc-bir` 6,
+`bpc-cli` 45 + уроки 1 + tooling 5 + differential 1, `bpc-diagnostics` 13,
+`bpc-hir` 8, `bpc-lexer` 9, `bpc-llvm` 11, `bpc-mir` 19, `bpc-parser` 60,
 `bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10, `bpc-source` 3,
-`bpc-strict` 172, `bpc-sys` 12, `bpc-typecheck` 38, `bpc-vm` 29;
+`bpc-strict` 177, `bpc-sys` 12, `bpc-typecheck` 38, `bpc-vm` 38;
 doc-tests — 0.
 
 ## Компилятор
@@ -76,7 +76,7 @@ doc-tests — 0.
 
 ## Диагностика и документация
 
-- Каталог `bpc explain` содержит 116 кодов (`E0001`…`E0702`); коды Zig-эпохи
+- Каталог `bpc explain` содержит 117 кодов (`E0001`…`E0702`); коды Zig-эпохи
   (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
   `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) выведены из активного набора.
 - `AGENTS/ERROR_CODES.md` и таблицы `docs/language[/en]/diagnostics.md`

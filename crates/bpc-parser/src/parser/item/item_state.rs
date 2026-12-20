@@ -1,6 +1,6 @@
 use super::super::{ParseResult, Parser};
 use crate::ast::{
-    PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, Transition,
+    Expr, PipelineItem, PipelinePass, PipelineResource, StateItem, StateMember, Transition,
 };
 
 use bpc_lexer::TokenKind;
@@ -41,12 +41,16 @@ impl Parser {
             TokenKind::KwOn | TokenKind::KwAlways => {
                 Ok(StateMember::Transition(self.parse_transition()?))
             }
+            TokenKind::Identifier if self.text(self.peek()) == "timeout" => {
+                self.advance();
+                Ok(StateMember::Transition(self.parse_timeout_transition()?))
+            }
             other => {
                 let token = self.peek();
                 self.error_at(
                     token,
                     format!("unexpected token in state: {}", other.name()),
-                    "state members are var, entry, exit, on or always",
+                    "state members are var, entry, exit, on, always or timeout(ms)",
                 );
                 Err(())
             }
@@ -62,6 +66,23 @@ impl Parser {
             self.expect(TokenKind::KwOn, "expected on or always")?;
             self.expect_name("transition needs an event name")?.0
         };
+        self.parse_transition_tail(start, event, None)
+    }
+
+    fn parse_timeout_transition(&mut self) -> ParseResult<Transition> {
+        let start = self.peek().start();
+        self.expect(TokenKind::LParen, "expected ( after timeout")?;
+        let timeout = self.with_struct_literal(false, Self::parse_expr)?;
+        self.expect(TokenKind::RParen, "expected ) after timeout duration")?;
+        self.parse_transition_tail(start, "timeout".to_owned(), Some(timeout))
+    }
+
+    fn parse_transition_tail(
+        &mut self,
+        start: u32,
+        event: String,
+        timeout: Option<Expr>,
+    ) -> ParseResult<Transition> {
         let guard = if self.eat(TokenKind::LBracket).is_some() {
             let expression = self.with_struct_literal(false, Self::parse_expr)?;
             self.expect(TokenKind::RBracket, "expected ] after guard expression")?;
@@ -83,6 +104,7 @@ impl Parser {
         let span = self.span(start);
         Ok(Transition {
             event,
+            timeout,
             guard,
             target,
             body,

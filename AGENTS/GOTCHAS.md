@@ -114,10 +114,10 @@
 
 ## E2E и документация
 
-- **Счётчики E2E.** В `tests/e2e/cases.txt` 76 кейсов. 3 Windows-only
+- **Счётчики E2E.** В `tests/e2e/cases.txt` 78 кейсов. 3 Windows-only
   (`threads`, `atomics`, `thread_pool`) пропускаются на `-Target linux`;
-  остальные 73 выполняются (из них 2 — LLVM-режим, 1 — freestanding). На
-  Windows-цели идут все 76. Кейс `ffi_forbidden` проверяет `E0450` на обеих
+  остальные 75 выполняются (из них 2 — LLVM-режим, 1 — freestanding). На
+  Windows-цели идут все 78. Кейс `ffi_forbidden` проверяет `E0450` на обеих
   целях.
 - **Формат `cases.txt`:**
   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.

@@ -53,6 +53,9 @@ pub(super) fn rewrite_item(
                         rewrite_block(block, mapping, traits, calls, dispatch, &mut locals);
                     }
                     crate::ast::StateMember::Transition(transition) => {
+                        if let Some(timeout) = &mut transition.timeout {
+                            rewrite_expr(timeout, mapping, traits, calls, dispatch, &mut locals);
+                        }
                         if let Some(guard) = &mut transition.guard {
                             rewrite_expr(guard, mapping, traits, calls, dispatch, &mut locals);
                         }

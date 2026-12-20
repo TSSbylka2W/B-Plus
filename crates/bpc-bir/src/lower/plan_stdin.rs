@@ -19,7 +19,10 @@ pub fn stdin_event_names(hir: &HirProgram) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for state in &hir.states {
         for transition in &state.transitions {
-            if transition.event == "always" || transition.event == "stdin" {
+            if transition.event == "always"
+                || transition.event == "stdin"
+                || transition.timeout.is_some()
+            {
                 continue;
             }
             if !names.contains(&transition.event) {

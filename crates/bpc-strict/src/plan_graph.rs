@@ -7,6 +7,7 @@ pub struct PlanTransition {
     pub event: String,
     pub target: usize,
     pub guarded: bool,
+    pub timed: bool,
     pub span: ByteSpan,
 }
 
@@ -94,7 +95,7 @@ impl PlanGraph {
             for transition in &state.transitions {
                 if blocking.contains(transition.event.as_str()) {
                     shadowed.push((index, transition));
-                } else if !transition.guarded {
+                } else if !transition.guarded && !transition.timed {
                     blocking.insert(transition.event.as_str());
                 }
             }
@@ -188,6 +189,7 @@ fn collect_transitions(
             event: transition.event.clone(),
             target,
             guarded: transition.guard.is_some(),
+            timed: transition.timeout.is_some(),
             span: transition.span,
         });
     }
