@@ -113,6 +113,14 @@ fn classify_uses(instr: &MirInstr, block: usize, def_block: &[usize], ok: &mut [
             mark_address(*left, block, def_block, ok);
             mark_address(*right, block, def_block, ok);
         }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            mark_address(*dest, block, def_block, ok);
+            mark_address(*operand, block, def_block, ok);
+        }
+        MirInstr::VectorCompare { left, right, .. } => {
+            mark_address(*left, block, def_block, ok);
+            mark_address(*right, block, def_block, ok);
+        }
         MirInstr::Zero { address, .. } => mark_address(*address, block, def_block, ok),
         MirInstr::Copy { source, .. } => mark_value(*source, block, def_block, ok),
         MirInstr::Binary { left, right, .. } => {

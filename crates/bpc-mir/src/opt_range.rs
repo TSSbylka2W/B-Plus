@@ -134,6 +134,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
             };
             set(state, *dest, range);
         }
+        MirInstr::VectorCompare { dest, .. } => set(state, *dest, Range { lo: 0, hi: 1 }),
         MirInstr::FuncAddr { dest, .. }
         | MirInstr::SlotAddr { dest, .. }
         | MirInstr::GlobalAddr { dest, .. }
@@ -159,6 +160,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
+        | MirInstr::VectorUnary { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => {}
     }

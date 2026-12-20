@@ -169,7 +169,7 @@ fn count_terminator(terminator: &MirTerminator, uses: &mut [usize]) {
 fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
     match instr {
         MirInstr::Copy { source, .. } => bump(uses, *source),
-        MirInstr::Binary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
             bump(uses, *left);
             bump(uses, *right);
         }
@@ -207,6 +207,10 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *dest);
             bump(uses, *left);
             bump(uses, *right);
+        }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            bump(uses, *dest);
+            bump(uses, *operand);
         }
         MirInstr::Zero { address, .. } => bump(uses, *address),
         MirInstr::BoundsCheck { index, length } => {

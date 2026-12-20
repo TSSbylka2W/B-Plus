@@ -130,6 +130,9 @@ fn record_instr(
         }
         MirInstr::Binary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorCompare {
+            dest, left, right, ..
         } => {
             use_reg!(*left);
             use_reg!(*right);
@@ -185,6 +188,10 @@ fn record_instr(
             use_reg!(*dest);
             use_reg!(*left);
             use_reg!(*right);
+        }
+        MirInstr::VectorUnary { dest, operand, .. } => {
+            use_reg!(*dest);
+            use_reg!(*operand);
         }
         MirInstr::Zero { address, .. } => use_reg!(*address),
         MirInstr::BoundsCheck { index, length } => {

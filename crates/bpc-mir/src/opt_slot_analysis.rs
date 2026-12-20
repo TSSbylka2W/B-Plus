@@ -123,6 +123,14 @@ impl Analysis {
                 self.add_use(*left, block, pos, UseKind::Read);
                 self.add_use(*right, block, pos, UseKind::Read);
             }
+            MirInstr::VectorUnary { dest, operand, .. } => {
+                self.add_use(*dest, block, pos, UseKind::Write);
+                self.add_use(*operand, block, pos, UseKind::Read);
+            }
+            MirInstr::VectorCompare { left, right, .. } => {
+                self.add_use(*left, block, pos, UseKind::Read);
+                self.add_use(*right, block, pos, UseKind::Read);
+            }
             MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
                 self.add_use(*address, block, pos, UseKind::Read);
             }

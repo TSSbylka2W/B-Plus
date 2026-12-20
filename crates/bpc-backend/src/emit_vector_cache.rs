@@ -23,7 +23,9 @@ impl Emitter<'_> {
             | MirInstr::StoreBe { .. }
             | MirInstr::Zero { .. }
             | MirInstr::Opaque { .. }
-            | MirInstr::ReadEvent { .. } => true,
+            | MirInstr::ReadEvent { .. }
+            | MirInstr::VectorUnary { .. }
+            | MirInstr::VectorCompare { .. } => true,
             MirInstr::Load { ty, .. } => matches!(ty, Ty::F32),
             MirInstr::Binary { left, .. } => {
                 matches!(self.vreg_ty(*left), Ty::F32 | Ty::F64)

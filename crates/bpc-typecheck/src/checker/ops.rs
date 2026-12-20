@@ -40,7 +40,6 @@ impl Checker<'_> {
                     "E0302",
                     "compare values of the same type",
                 );
-                self.reject_vector_compare(op, &left_ty, span);
                 Ty::Bool
             }
             BinaryOp::Less | BinaryOp::LessEqual | BinaryOp::Greater | BinaryOp::GreaterEqual => {
@@ -111,20 +110,6 @@ impl Checker<'_> {
         }
     }
 
-    fn reject_vector_compare(&mut self, op: BinaryOp, ty: &Ty, span: ByteSpan) {
-        if !ty.is_vector() {
-            return;
-        }
-        let symbol = Self::binary_op_symbol(op);
-        let name = self.ty_name(ty);
-        self.error(
-            "E0302",
-            format!("operator `{symbol}` cannot compare values of vector type `{name}`"),
-            span,
-            "cast the vector to an array and compare lanes explicitly",
-        );
-    }
-
     fn infer_arith(
         &mut self,
         op: BinaryOp,
@@ -149,7 +134,7 @@ impl Checker<'_> {
                 let symbol = Self::binary_op_symbol(op);
                 let name = self.ty_name(&left_ty);
                 let help = format!(
-                    "vectors of type `{name}` support `+`, `-`, `&`, `|` and `^`; cast to an array for other operations"
+                    "vectors of type `{name}` support `+`, `-`, `&`, `|`, `^`, `~`, `==` and `!=`; cast to an array for other operations"
                 );
                 self.error(
                     "E0302",

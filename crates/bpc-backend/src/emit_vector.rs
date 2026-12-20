@@ -180,16 +180,17 @@ impl Emitter<'_> {
 }
 
 pub fn block_has_wide_vector(block: &bpc_mir::MirBlock) -> bool {
-    block.instrs.iter().any(|instr| {
-        matches!(
-            instr,
-            MirInstr::VectorBinary { ty, .. }
-                if ty.vector_parts().is_some_and(|(element, lanes)| {
-                    u64::from(lanes)
-                        .checked_mul(element.size())
-                        .is_some_and(|bytes| bytes == 32)
-                })
-        )
+    block.instrs.iter().any(|instr| match instr {
+        MirInstr::VectorBinary { ty, .. }
+        | MirInstr::VectorUnary { ty, .. }
+        | MirInstr::VectorCompare { ty, .. } => {
+            ty.vector_parts().is_some_and(|(element, lanes)| {
+                u64::from(lanes)
+                    .checked_mul(element.size())
+                    .is_some_and(|bytes| bytes == 32)
+            })
+        }
+        _ => false,
     })
 }
 
