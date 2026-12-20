@@ -4,14 +4,27 @@ use crate::support::{DOUBLE, I64, PTR, VOID};
 use bpc_mir::{MirBlockId, MirTerminator, MirVReg};
 
 impl FnEmitter<'_> {
-    pub fn emit_terminator(&mut self, terminator: Option<&MirTerminator>) -> Result<(), LlvmError> {
+    pub fn emit_terminator(
+        &mut self,
+        block_index: usize,
+        terminator: Option<&MirTerminator>,
+    ) -> Result<(), LlvmError> {
         let Some(terminator) = terminator else {
             return Err(LlvmError::new("MIR block has no terminator"));
         };
         match terminator {
             MirTerminator::Goto(target) => {
                 self.check_block(*target)?;
-                self.push(format!("  br label %b{}", target.index()));
+                if target.index() <= block_index {
+                    let metadata = self.module.loop_metadata();
+                    self.push(format!(
+                        "  br label %b{}, !llvm.loop !{}",
+                        target.index(),
+                        metadata
+                    ));
+                } else {
+                    self.push(format!("  br label %b{}", target.index()));
+                }
             }
             MirTerminator::Branch {
                 condition,

@@ -1,15 +1,17 @@
 use crate::ids::MirVReg;
-use crate::ir::{MirConst, MirFunction, MirInstr};
+use crate::ir::{MirFunction, MirInstr, MirVRegInfo};
 use crate::opt_const::{const_u64, is_float};
 use crate::opt_range::{Range, get, transfer_instr};
+use crate::opt_range_ops::checked_multiply_range;
 use bpc_parser::ast::BinaryOp;
-use bpc_typecheck::Ty;
+use bpc_typecheck::{IntKind, Ty};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
 enum Expr {
     Xor(MirVReg, MirVReg),
     ShiftLeft(MirVReg, MirVReg),
+    Multiply(MirVReg, MirVReg),
 }
 
 #[derive(Default)]
@@ -18,19 +20,44 @@ struct Facts {
     exprs: HashMap<MirVReg, Expr>,
 }
 
+struct RewriteContext {
+    base: usize,
+    extra: Vec<MirVRegInfo>,
+}
+
 pub fn simplify_algebra(function: &mut MirFunction) {
     let states = crate::opt_bce::range_states(function);
     let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
+    let mut context = RewriteContext {
+        base: function.vregs.len(),
+        extra: Vec::new(),
+    };
     for (index, block) in function.blocks.iter_mut().enumerate() {
         let mut state = states.get(index).cloned().flatten();
         let mut facts = Facts::default();
-        for instr in &mut block.instrs {
-            if let Some(next) = simplify_instr(instr, &facts, state.as_deref(), &types) {
-                *instr = next;
+        let mut kept = Vec::with_capacity(block.instrs.len());
+        for instr in block.instrs.drain(..) {
+            let Some(replacements) =
+                simplify_instr(&instr, &facts, state.as_deref(), &types, &mut context)
+            else {
+                facts.record(&instr, &mut state);
+                kept.push(instr);
+                continue;
+            };
+            for replacement in replacements {
+                let total = context.base.saturating_add(context.extra.len());
+                if let Some(values) = state.as_mut()
+                    && values.len() < total
+                {
+                    values.resize(total, Range::top());
+                }
+                facts.record(&replacement, &mut state);
+                kept.push(replacement);
             }
-            facts.record(instr, &mut state);
         }
+        block.instrs = kept;
     }
+    function.vregs.extend(context.extra);
 }
 
 impl Facts {
@@ -41,8 +68,7 @@ impl Facts {
                 self.exprs.remove(dest);
             }
             MirInstr::Copy { dest, source } => {
-                let value = self.constant(*source);
-                self.set_const(*dest, value);
+                self.set_const(*dest, self.constant(*source));
                 self.exprs.remove(dest);
             }
             MirInstr::Binary {
@@ -54,14 +80,11 @@ impl Facts {
                 self.set_const(*dest, None);
                 self.exprs.remove(dest);
                 match op {
-                    BinaryOp::BitXor => {
-                        self.exprs.insert(*dest, Expr::Xor(*left, *right));
-                    }
-                    BinaryOp::ShiftLeft => {
-                        self.exprs.insert(*dest, Expr::ShiftLeft(*left, *right));
-                    }
-                    _ => {}
-                }
+                    BinaryOp::BitXor => self.exprs.insert(*dest, Expr::Xor(*left, *right)),
+                    BinaryOp::ShiftLeft => self.exprs.insert(*dest, Expr::ShiftLeft(*left, *right)),
+                    BinaryOp::Multiply => self.exprs.insert(*dest, Expr::Multiply(*left, *right)),
+                    _ => None,
+                };
             }
             _ => {
                 if let Some(dest) = crate::opt::defined_vreg(instr) {
@@ -76,11 +99,10 @@ impl Facts {
     }
 
     fn set_const(&mut self, dest: MirVReg, value: Option<u64>) {
-        if let Some(bits) = value {
-            self.consts.insert(dest, bits);
-        } else {
-            self.consts.remove(&dest);
-        }
+        match value {
+            Some(bits) => self.consts.insert(dest, bits),
+            None => self.consts.remove(&dest),
+        };
     }
 
     fn constant(&self, reg: MirVReg) -> Option<u64> {
@@ -93,7 +115,8 @@ fn simplify_instr(
     facts: &Facts,
     state: Option<&[Range]>,
     types: &[Ty],
-) -> Option<MirInstr> {
+    context: &mut RewriteContext,
+) -> Option<Vec<MirInstr>> {
     let MirInstr::Binary {
         dest,
         op,
@@ -107,13 +130,16 @@ fn simplify_instr(
     if is_float(ty) || !matches!(ty, Ty::Int(_)) {
         return None;
     }
-    if left == right {
-        return same_operand(*dest, *op, *left);
+    if *op == BinaryOp::Remainder {
+        return reduce_product_remainder(*dest, *left, *right, facts, state, ty, context);
     }
-    match op {
+    if left == right {
+        return same_operand(*dest, *op, *left).map(|next| vec![next]);
+    }
+    let next = match op {
         BinaryOp::BitAnd => {
             let zero = facts.constant(*left) == Some(0) || facts.constant(*right) == Some(0);
-            zero.then(|| zero_const(*dest))
+            zero.then(|| crate::opt::const_instr(*dest, 0))
         }
         BinaryOp::BitOr => neutral(*dest, *left, *right, facts),
         BinaryOp::BitXor => {
@@ -121,29 +147,88 @@ fn simplify_instr(
         }
         BinaryOp::ShiftRight => cancel_shift(*dest, *left, *right, facts, state),
         _ => None,
+    };
+    next.map(|item| vec![item])
+}
+
+fn reduce_product_remainder(
+    dest: MirVReg,
+    left: MirVReg,
+    right: MirVReg,
+    facts: &Facts,
+    state: Option<&[Range]>,
+    ty: &Ty,
+    context: &mut RewriteContext,
+) -> Option<Vec<MirInstr>> {
+    if !matches!(ty, Ty::Int(IntKind::I64)) {
+        return None;
     }
+    let modulus = facts.constant(right)?;
+    if !(2..=3_037_000_500).contains(&modulus) {
+        return None;
+    }
+    let Expr::Multiply(first, second) = *facts.exprs.get(&left)? else {
+        return None;
+    };
+    let first_range = get(state?, first);
+    let second_range = get(state?, second);
+    checked_multiply_range(first_range, second_range)?;
+    let bound = i64::try_from(modulus - 1).ok()?;
+    if within_residue(first_range, bound) && within_residue(second_range, bound) {
+        return None;
+    }
+    let left_rem = alloc_reg(context, ty);
+    let mut sequence = vec![binary(left_rem, BinaryOp::Remainder, first, right)];
+    let right_rem = if second == first {
+        left_rem
+    } else {
+        let reg = alloc_reg(context, ty);
+        sequence.push(binary(reg, BinaryOp::Remainder, second, right));
+        reg
+    };
+    let product = alloc_reg(context, ty);
+    sequence.push(binary(product, BinaryOp::Multiply, left_rem, right_rem));
+    sequence.push(binary(dest, BinaryOp::Remainder, product, right));
+    Some(sequence)
+}
+
+fn alloc_reg(context: &mut RewriteContext, ty: &Ty) -> MirVReg {
+    let reg = MirVReg::new(context.base.saturating_add(context.extra.len()));
+    context.extra.push(MirVRegInfo { ty: ty.clone() });
+    reg
+}
+
+fn binary(dest: MirVReg, op: BinaryOp, left: MirVReg, right: MirVReg) -> MirInstr {
+    MirInstr::Binary {
+        dest,
+        op,
+        left,
+        right,
+    }
+}
+
+fn within_residue(range: Range, bound: i64) -> bool {
+    range.lo >= -bound && range.hi <= bound
+}
+
+fn copy_reg(dest: MirVReg, source: MirVReg) -> MirInstr {
+    MirInstr::Copy { dest, source }
 }
 
 fn same_operand(dest: MirVReg, op: BinaryOp, operand: MirVReg) -> Option<MirInstr> {
     match op {
-        BinaryOp::BitAnd | BinaryOp::BitOr => Some(MirInstr::Copy {
-            dest,
-            source: operand,
-        }),
-        BinaryOp::BitXor => Some(zero_const(dest)),
+        BinaryOp::BitAnd | BinaryOp::BitOr => Some(copy_reg(dest, operand)),
+        BinaryOp::BitXor => Some(crate::opt::const_instr(dest, 0)),
         _ => None,
     }
 }
 
 fn neutral(dest: MirVReg, left: MirVReg, right: MirVReg, facts: &Facts) -> Option<MirInstr> {
     if facts.constant(right) == Some(0) {
-        return Some(MirInstr::Copy { dest, source: left });
+        return Some(copy_reg(dest, left));
     }
     if facts.constant(left) == Some(0) {
-        return Some(MirInstr::Copy {
-            dest,
-            source: right,
-        });
+        return Some(copy_reg(dest, right));
     }
     None
 }
@@ -153,12 +238,12 @@ fn cancel_xor(dest: MirVReg, left: MirVReg, right: MirVReg, facts: &Facts) -> Op
         .constant(right)
         .and_then(|mask| xor_other(facts, left, mask));
     if let Some(source) = from_right {
-        return Some(MirInstr::Copy { dest, source });
+        return Some(copy_reg(dest, source));
     }
     let from_left = facts
         .constant(left)
         .and_then(|mask| xor_other(facts, right, mask));
-    from_left.map(|source| MirInstr::Copy { dest, source })
+    from_left.map(|source| copy_reg(dest, source))
 }
 
 fn xor_other(facts: &Facts, reg: MirVReg, mask: u64) -> Option<MirVReg> {
@@ -190,16 +275,10 @@ fn cancel_shift(
         return None;
     }
     if amount == 0 {
-        return Some(MirInstr::Copy {
-            dest,
-            source: inner,
-        });
+        return Some(copy_reg(dest, inner));
     }
     let range = get(state?, inner);
-    fits_roundtrip(range, amount).then_some(MirInstr::Copy {
-        dest,
-        source: inner,
-    })
+    fits_roundtrip(range, amount).then_some(copy_reg(dest, inner))
 }
 
 fn shift_amount(value: u64) -> u32 {
@@ -216,11 +295,4 @@ fn fits_roundtrip(range: Range, amount: u32) -> bool {
     let low = limit.wrapping_neg();
     let high = limit.wrapping_sub(1);
     range.lo >= low && range.hi <= high
-}
-
-fn zero_const(dest: MirVReg) -> MirInstr {
-    MirInstr::Const {
-        dest,
-        value: MirConst::Int(0),
-    }
 }

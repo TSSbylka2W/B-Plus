@@ -9,6 +9,10 @@ pub enum VectorOp {
     Xor,
     And,
     Or,
+    FloatAdd,
+    FloatSubtract,
+    FloatMultiply,
+    FloatDivide,
 }
 
 impl VectorOp {
@@ -29,13 +33,32 @@ impl VectorOp {
             Self::Xor => 0xEF,
             Self::And => 0xDB,
             Self::Or => 0xEB,
+            Self::FloatAdd => 0x58,
+            Self::FloatSubtract => 0x5C,
+            Self::FloatMultiply => 0x59,
+            Self::FloatDivide => 0x5E,
         }
+    }
+
+    pub fn sse_prefix_66(self, element_bytes: u8) -> bool {
+        match self {
+            Self::FloatAdd | Self::FloatSubtract | Self::FloatMultiply | Self::FloatDivide => {
+                element_bytes == 8
+            }
+            _ => true,
+        }
+    }
+
+    pub fn vex_pp(self, element_bytes: u8) -> u8 {
+        u8::from(self.sse_prefix_66(element_bytes))
     }
 }
 
 impl Assembler {
     pub fn vector_sse_mem(&mut self, op: VectorOp, element_bytes: u8, dest: Xmm, mem: Mem) {
-        self.byte(0x66);
+        if op.sse_prefix_66(element_bytes) {
+            self.byte(0x66);
+        }
         let rex = 0x40
             | (u8::from(dest.code() >= 8) << 2)
             | (u8::from(mem.index_code() >= 8) << 1)
@@ -82,7 +105,7 @@ impl Assembler {
             mem,
             dest.code(),
             first.code(),
-            1,
+            op.vex_pp(element_bytes),
             op.sse_opcode(element_bytes),
         );
     }
@@ -100,7 +123,7 @@ impl Assembler {
     }
 
     pub fn avx_pcmpeqd_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
-        self.vex_reg(dest, first, second, 0x76);
+        self.vex_reg(dest, first, second, 1, 0x76);
     }
 
     pub fn avx_vpmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
@@ -120,11 +143,11 @@ impl Assembler {
     }
 
     pub fn avx_pcmpeqb_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
-        self.vex_reg(dest, first, second, 0x74);
+        self.vex_reg(dest, first, second, 1, 0x74);
     }
 
     pub fn avx_vpsadbw_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
-        self.vex_reg(dest, first, second, 0xF6);
+        self.vex_reg(dest, first, second, 1, 0xF6);
     }
 
     pub fn avx_vpbroadcastb_reg(&mut self, dest: Xmm, source: Xmm) {
@@ -168,13 +191,19 @@ impl Assembler {
         first: Xmm,
         second: Xmm,
     ) {
-        self.vex_reg(dest, first, second, op.sse_opcode(element_bytes));
+        self.vex_reg(
+            dest,
+            first,
+            second,
+            op.vex_pp(element_bytes),
+            op.sse_opcode(element_bytes),
+        );
     }
 
-    fn vex_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm, opcode: u8) {
+    fn vex_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm, pp: u8, opcode: u8) {
         let byte1 = 0xE1;
         let inverted = u8::try_from((!first.code()) & 0x0F).unwrap_or(0);
-        let byte2 = (inverted << 3) | 0x05;
+        let byte2 = (inverted << 3) | 0x04 | (pp & 0x03);
         self.byte(0xC4);
         self.byte(byte1);
         self.byte(byte2);

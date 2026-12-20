@@ -76,7 +76,7 @@ impl<'a> FnEmitter<'a> {
             for (position, instr) in block.instrs.iter().enumerate() {
                 self.emit_instr(block_index, position, instr)?;
             }
-            self.emit_terminator(block.terminator.as_ref())?;
+            self.emit_terminator(block_index, block.terminator.as_ref())?;
         }
         Ok(())
     }

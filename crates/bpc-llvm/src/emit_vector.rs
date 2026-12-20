@@ -4,7 +4,7 @@ use bpc_mir::MirVReg;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
 
-fn lane_text(ty: &Ty) -> Result<(&'static str, u32, u64), LlvmError> {
+pub fn lane_text(ty: &Ty) -> Result<(&'static str, u32, bool), LlvmError> {
     let Some((element, lanes)) = ty.vector_parts() else {
         return Err(LlvmError::new("vector operation on non-vector type"));
     };
@@ -13,12 +13,11 @@ fn lane_text(ty: &Ty) -> Result<(&'static str, u32, u64), LlvmError> {
         "i16" | "u16" => "i16",
         "i32" | "u32" => "i32",
         "i64" | "u64" => "i64",
+        "f32" => "float",
+        "f64" => "double",
         _ => return Err(LlvmError::new("unsupported vector element type")),
     };
-    let bits = u64::from(lanes)
-        .checked_mul(element.size())
-        .ok_or_else(|| LlvmError::new("vector size overflow"))?;
-    Ok((lane, u32::from(lanes), bits))
+    Ok((lane, u32::from(lanes), element.is_float()))
 }
 
 fn splat_ones(lane: &str, lanes: u32) -> String {
@@ -47,15 +46,19 @@ impl FnEmitter<'_> {
         right: MirVReg,
         ty: &Ty,
     ) -> Result<(), LlvmError> {
-        let symbol = match op {
-            BinaryOp::Add => "add",
-            BinaryOp::Subtract => "sub",
-            BinaryOp::BitXor => "xor",
-            BinaryOp::BitAnd => "and",
-            BinaryOp::BitOr => "or",
+        let (lane, lanes, float) = lane_text(ty)?;
+        let symbol = match (float, op) {
+            (true, BinaryOp::Add) => "fadd",
+            (true, BinaryOp::Subtract) => "fsub",
+            (true, BinaryOp::Multiply) => "fmul",
+            (true, BinaryOp::Divide) => "fdiv",
+            (false, BinaryOp::Add) => "add",
+            (false, BinaryOp::Subtract) => "sub",
+            (false, BinaryOp::BitXor) => "xor",
+            (false, BinaryOp::BitAnd) => "and",
+            (false, BinaryOp::BitOr) => "or",
             _ => return Err(LlvmError::new("unsupported vector operator")),
         };
-        let (lane, lanes, _) = lane_text(ty)?;
         let vector = format!("<{lanes} x {lane}>");
         let dest_ptr = self.load_ptr(dest);
         let left_ptr = self.load_ptr(left);
@@ -70,7 +73,10 @@ impl FnEmitter<'_> {
             "  {second} = load {vector}, ptr {right_ptr}, align 16"
         ));
         let result = self.fresh();
-        self.push(format!("  {result} = {symbol} {vector} {first}, {second}"));
+        let contract = if float { " contract reassoc" } else { "" };
+        self.push(format!(
+            "  {result} = {symbol}{contract} {vector} {first}, {second}"
+        ));
         self.push(format!(
             "  store {vector} {result}, ptr {dest_ptr}, align 16"
         ));
@@ -84,10 +90,7 @@ impl FnEmitter<'_> {
         operand: MirVReg,
         ty: &Ty,
     ) -> Result<(), LlvmError> {
-        if op != UnaryOp::BitNot {
-            return Err(LlvmError::new("unsupported vector unary operator"));
-        }
-        let (lane, lanes, _) = lane_text(ty)?;
+        let (lane, lanes, float) = lane_text(ty)?;
         let vector = format!("<{lanes} x {lane}>");
         let dest_ptr = self.load_ptr(dest);
         let operand_ptr = self.load_ptr(operand);
@@ -97,8 +100,16 @@ impl FnEmitter<'_> {
             "  {value} = load {vector}, ptr {operand_ptr}, align 16{alias}"
         ));
         let result = self.fresh();
-        let ones = splat_ones(lane, lanes);
-        self.push(format!("  {result} = xor {vector} {value}, {ones}"));
+        match (op, float) {
+            (UnaryOp::Negate, true) => {
+                self.push(format!("  {result} = fneg {vector} {value}"));
+            }
+            (UnaryOp::BitNot, false) => {
+                let ones = splat_ones(lane, lanes);
+                self.push(format!("  {result} = xor {vector} {value}, {ones}"));
+            }
+            _ => return Err(LlvmError::new("unsupported vector unary operator")),
+        }
         self.push(format!(
             "  store {vector} {result}, ptr {dest_ptr}, align 16"
         ));
@@ -113,12 +124,12 @@ impl FnEmitter<'_> {
         right: MirVReg,
         ty: &Ty,
     ) -> Result<(), LlvmError> {
-        let predicate = match op {
-            BinaryOp::Equal => "eq",
-            BinaryOp::NotEqual => "ne",
+        let (lane, lanes, float) = lane_text(ty)?;
+        let (compare, predicate) = match (float, op) {
+            (true, BinaryOp::Equal | BinaryOp::NotEqual) => ("fcmp", "oeq"),
+            (false, BinaryOp::Equal | BinaryOp::NotEqual) => ("icmp", "eq"),
             _ => return Err(LlvmError::new("unsupported vector comparison operator")),
         };
-        let (lane, lanes, bits) = lane_text(ty)?;
         let vector = format!("<{lanes} x {lane}>");
         let left_ptr = self.load_ptr(left);
         let right_ptr = self.load_ptr(right);
@@ -132,13 +143,23 @@ impl FnEmitter<'_> {
             "  {second} = load {vector}, ptr {right_ptr}, align 16"
         ));
         let compared = self.fresh();
-        self.push(format!("  {compared} = icmp eq {vector} {first}, {second}"));
-        let mask = self.fresh();
         self.push(format!(
-            "  {mask} = bitcast <{lanes} x i1> {compared} to i{bits}"
+            "  {compared} = {compare} {predicate} {vector} {first}, {second}"
         ));
-        let verdict = self.fresh();
-        self.push(format!("  {verdict} = icmp {predicate} i{bits} {mask}, -1"));
+        let mask = self.fresh();
+        let mask_type = format!("i{lanes}");
+        self.push(format!(
+            "  {mask} = bitcast <{lanes} x i1> {compared} to {mask_type}"
+        ));
+        let equal = self.fresh();
+        self.push(format!("  {equal} = icmp eq {mask_type} {mask}, -1"));
+        let verdict = if op == BinaryOp::NotEqual {
+            let inverted = self.fresh();
+            self.push(format!("  {inverted} = xor i1 {equal}, true"));
+            inverted
+        } else {
+            equal
+        };
         let widened = self.fresh();
         self.push(format!("  {widened} = zext i1 {verdict} to i64"));
         self.store_reg_typed(dest, widened, crate::support::I64);

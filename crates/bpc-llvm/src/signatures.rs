@@ -190,6 +190,9 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
         if matches!(ty, Ty::MutRef(_)) {
             parts.push("noalias".to_owned());
         }
+        if let Some(bytes) = pointee_bytes(ty) {
+            parts.push(format!("dereferenceable({bytes})"));
+        }
         if signature.params.get(index).copied() == Some(I64)
             && let Some(range) = function.param_ranges.get(index).copied().flatten()
             && let Some(attribute) = range_attribute(range)
@@ -202,6 +205,14 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
         attributes.push("noalias".to_owned());
     }
     attributes
+}
+
+fn pointee_bytes(ty: &Ty) -> Option<u64> {
+    match ty {
+        Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => inner.fixed_bytes(),
+        Ty::Array { .. } | Ty::Vector { .. } => ty.fixed_bytes(),
+        _ => None,
+    }
 }
 
 pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String {

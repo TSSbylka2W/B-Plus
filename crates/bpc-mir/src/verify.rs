@@ -18,6 +18,16 @@ pub fn verify_program(program: &MirProgram, file: &str) -> Result<(), MirError> 
     }
 }
 
+#[cfg(debug_assertions)]
+pub fn verify_one(function: &MirFunction) -> bool {
+    let mut verifier = Verifier {
+        file: "optimized",
+        errors: Vec::new(),
+    };
+    verifier.verify_function(function);
+    verifier.errors.is_empty()
+}
+
 struct Verifier<'a> {
     file: &'a str,
     errors: Vec<Diagnostic>,

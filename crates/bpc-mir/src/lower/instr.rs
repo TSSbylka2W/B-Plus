@@ -117,7 +117,9 @@ impl Lowerer<'_> {
 
     fn lower_unary(&mut self, dest: RegId, op: UnaryOp, operand: RegId) {
         let ty = self.reg_type(operand);
-        if ty.is_vector() && op == UnaryOp::BitNot {
+        let vector_unary = ty.is_vector()
+            && (op == UnaryOp::BitNot || (op == UnaryOp::Negate && ty.is_float_vector()));
+        if vector_unary {
             let operand = self.storage_address(self.storage(operand));
             let dest = self.storage_address(self.storage(dest));
             self.emit(MirInstr::VectorUnary {

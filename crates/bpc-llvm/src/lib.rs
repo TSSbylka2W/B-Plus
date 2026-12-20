@@ -15,6 +15,7 @@ mod emit_mem;
 mod emit_module;
 mod emit_ops;
 mod emit_proof;
+mod emit_select;
 mod emit_targets;
 mod emit_term;
 mod emit_vector;
@@ -52,6 +53,8 @@ pub fn emit_with_triple(program: &bpc_mir::MirProgram, triple: &str) -> Result<S
 mod emitter_div_tests;
 #[cfg(test)]
 mod emitter_tests;
+#[cfg(test)]
+mod optimization_tests;
 #[cfg(test)]
 mod proof_tests;
 #[cfg(test)]

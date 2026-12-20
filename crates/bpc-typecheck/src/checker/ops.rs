@@ -64,7 +64,7 @@ impl Checker<'_> {
             | BinaryOp::Remainder => self.infer_arith(op, left, right, expected, span),
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
                 let integer_expected = match expected {
-                    Some(ty) if ty.is_integer() || ty.is_vector() => Some(ty),
+                    Some(ty) if ty.is_integer() || ty.is_integer_vector() => Some(ty),
                     _ => None,
                 };
                 let left_ty = self.check_expr(left, integer_expected);
@@ -72,9 +72,12 @@ impl Checker<'_> {
                     right,
                     Some(&left_ty),
                     "E0302",
-                    "bitwise operators require integers or vectors of the same type",
+                    "bitwise operators require integers or integer vectors of the same type",
                 );
-                if !left_ty.is_integer() && !left_ty.is_vector() && !matches!(left_ty, Ty::Any) {
+                if !left_ty.is_integer()
+                    && !left_ty.is_integer_vector()
+                    && !matches!(left_ty, Ty::Any)
+                {
                     self.binary_error(op, &left_ty, &right_ty, span);
                 }
                 left_ty
@@ -130,12 +133,26 @@ impl Checker<'_> {
             "both operands must have the same type",
         );
         if left_ty.is_vector() {
-            if !matches!(op, BinaryOp::Add | BinaryOp::Subtract) {
+            let supported = if left_ty.is_float_vector() {
+                matches!(
+                    op,
+                    BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide
+                )
+            } else {
+                matches!(op, BinaryOp::Add | BinaryOp::Subtract)
+            };
+            if !supported {
                 let symbol = Self::binary_op_symbol(op);
                 let name = self.ty_name(&left_ty);
-                let help = format!(
-                    "vectors of type `{name}` support `+`, `-`, `&`, `|`, `^`, `~`, `==` and `!=`; cast to an array for other operations"
-                );
+                let help = if left_ty.is_float_vector() {
+                    format!(
+                        "vectors of type `{name}` support `+`, `-`, `*`, `/`, `==` and `!=`; cast to an array for other operations"
+                    )
+                } else {
+                    format!(
+                        "vectors of type `{name}` support `+`, `-`, `&`, `|`, `^`, `~`, `==` and `!=`; cast to an array for other operations"
+                    )
+                };
                 self.error(
                     "E0302",
                     format!("operator `{symbol}` is not supported on vector operands"),

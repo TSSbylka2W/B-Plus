@@ -1,15 +1,22 @@
 use crate::ty::{IntKind, Ty};
 
+use crate::vector_element::VectorElement;
+
 impl Ty {
     pub const fn is_vector(&self) -> bool {
         matches!(self, Self::Vector { .. })
     }
 
-    pub fn vector_parts(&self) -> Option<(IntKind, u8)> {
+    pub fn vector_parts(&self) -> Option<(VectorElement, u8)> {
         match self {
             Self::Vector { element, lanes } => Some((*element, *lanes)),
             _ => None,
         }
+    }
+
+    pub fn vector_int_parts(&self) -> Option<(IntKind, u8)> {
+        let (element, lanes) = self.vector_parts()?;
+        Some((element.int_kind()?, lanes))
     }
 
     pub fn vector_bytes(&self) -> Option<u64> {
@@ -68,11 +75,11 @@ fn bitplane_type(bits: u64) -> Option<Ty> {
         4 => Some(Ty::Int(IntKind::U32)),
         8 => Some(Ty::Int(IntKind::U64)),
         16 => Some(Ty::Vector {
-            element: IntKind::U8,
+            element: IntKind::U8.into(),
             lanes: 16,
         }),
         32 => Some(Ty::Vector {
-            element: IntKind::U8,
+            element: IntKind::U8.into(),
             lanes: 32,
         }),
         _ => None,
@@ -81,8 +88,8 @@ fn bitplane_type(bits: u64) -> Option<Ty> {
 
 pub fn vector_type(name: &str) -> Option<Ty> {
     let (base, count) = name.split_once('x')?;
-    let element = IntKind::from_name(base)?;
-    if element.is_big_endian() {
+    let element = VectorElement::from_name(base)?;
+    if element.int_kind().is_some_and(IntKind::is_big_endian) {
         return None;
     }
     let lanes: u8 = count.parse().ok()?;

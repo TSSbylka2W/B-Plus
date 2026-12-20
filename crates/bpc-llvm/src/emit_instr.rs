@@ -256,31 +256,4 @@ impl FnEmitter<'_> {
         self.store_reg(dest, &pointer);
         Ok(())
     }
-
-    fn emit_select(
-        &mut self,
-        dest: bpc_mir::MirVReg,
-        condition: bpc_mir::MirVReg,
-        then_value: bpc_mir::MirVReg,
-        else_value: bpc_mir::MirVReg,
-    ) {
-        if self.vtype(dest) == VOID {
-            return;
-        }
-        let condition_value = self.load_i64(condition);
-        let flag = self.fresh();
-        self.push(format!("  {flag} = icmp ne i64 {condition_value}, 0"));
-        let dest_ty = self.vtype(dest);
-        let then_raw = self.load_reg(then_value);
-        let then_from = self.vtype(then_value);
-        let then_converted = self.coerce(then_raw, then_from, dest_ty);
-        let else_raw = self.load_reg(else_value);
-        let else_from = self.vtype(else_value);
-        let else_converted = self.coerce(else_raw, else_from, dest_ty);
-        let result = self.fresh();
-        self.push(format!(
-            "  {result} = select i1 {flag}, {dest_ty} {then_converted}, {dest_ty} {else_converted}"
-        ));
-        self.store_reg(dest, &result);
-    }
 }

@@ -127,3 +127,39 @@ fn keeps_checked_division_in_one_merge_block() {
     assert!(text.contains(" = sdiv i64 "), "{text}");
     assert!(text.contains(" = srem i64 "), "{text}");
 }
+
+#[test]
+fn narrows_small_unsigned_remainder_to_i32() {
+    let source = "fn main() {\n\
+        var i: i64 = 1\n\
+        var sum: i64 = 0\n\
+        while i <= 1000 {\n\
+            sum += i % 97\n\
+            i += 1\n\
+        }\n\
+        print_i64(sum)\n\
+        }\n";
+    let text = ir(source);
+    assert!(text.contains(" = trunc i64 "), "{text}");
+    assert!(text.contains(" = urem i16 "), "{text}");
+    assert!(text.contains(" = zext i16 "), "{text}");
+    assert!(!text.contains(" = urem i64 "), "{text}");
+}
+
+#[test]
+fn narrows_large_unsigned_remainder_to_i32() {
+    let source = "fn main() {\n\
+        var i: i64 = 1\n\
+        var sum: i64 = 0\n\
+        while i <= 100000 {\n\
+            sum += i % 97\n\
+            i += 1\n\
+        }\n\
+        print_i64(sum)\n\
+        }\n";
+    let text = ir(source);
+    assert!(text.contains(" = trunc i64 "), "{text}");
+    assert!(text.contains(" = urem i32 "), "{text}");
+    assert!(text.contains(" = zext i32 "), "{text}");
+    assert!(!text.contains(" = urem i64 "), "{text}");
+}
