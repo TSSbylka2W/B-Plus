@@ -61,13 +61,15 @@ fn emits_optnone_for_secret_functions() {
              print_i64(w)\n\
          }\n");
     assert!(
-        text.contains("attributes #1 = { nounwind willreturn optnone noinline }"),
+        text.contains(
+            "attributes #1 = { nounwind willreturn optnone noinline \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
+        ),
         "{text}"
     );
     for runtime in [
-        "define i64 @bpc_rt_mem_free_secret(",
-        "define i64 @bpc_rt_mem_const_eq(",
-        "define i64 @bpc_rt_mem_mark_secret(",
+        "define fastcc i64 @bpc_rt_mem_free_secret(",
+        "define fastcc i64 @bpc_rt_mem_const_eq(",
+        "define fastcc i64 @bpc_rt_mem_mark_secret(",
     ] {
         let line = text
             .lines()
@@ -82,7 +84,7 @@ fn emits_optnone_for_secret_functions() {
     assert!(secret_defs >= 6, "{secret_defs}: {text}");
     let print_line = text
         .lines()
-        .find(|line| line.starts_with("define i64 @bpc_rt_print_i64"))
+        .find(|line| line.starts_with("define fastcc i64 @bpc_rt_print_i64"))
         .unwrap_or("");
     assert!(!print_line.contains("#1"), "{text}");
 }

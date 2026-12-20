@@ -7,24 +7,29 @@ pub mod driver;
 mod emit_bounds;
 mod emit_call;
 mod emit_cast;
+mod emit_division;
 mod emit_fn;
 mod emit_helpers;
 mod emit_instr;
 mod emit_mem;
 mod emit_module;
 mod emit_ops;
+mod emit_proof;
 mod emit_targets;
 mod emit_term;
 mod emit_vector;
 mod error;
+mod fast_functions;
 mod runtime;
+mod runtime_alloc;
 mod runtime_defs;
 mod runtime_mem;
 mod runtime_perf;
 mod secret;
+mod signatures;
 mod support;
 
-pub use driver::{clang_available, compile_ir};
+pub use driver::{clang_available, clang_program, compile_ir};
 pub use error::LlvmError;
 
 pub fn emit(program: &bpc_mir::MirProgram) -> Result<String, LlvmError> {
@@ -47,5 +52,7 @@ pub fn emit_with_triple(program: &bpc_mir::MirProgram, triple: &str) -> Result<S
 mod emitter_div_tests;
 #[cfg(test)]
 mod emitter_tests;
+#[cfg(test)]
+mod proof_tests;
 #[cfg(test)]
 mod secret_tests;

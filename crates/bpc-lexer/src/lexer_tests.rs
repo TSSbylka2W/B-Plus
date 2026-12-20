@@ -75,6 +75,23 @@ fn lexes_operators_and_ranges() {
 }
 
 #[test]
+fn lexes_pipeline_arrow_apart_from_tilde() {
+    assert_eq!(
+        kinds("~x ~> f"),
+        vec![
+            TokenKind::Tilde,
+            TokenKind::Identifier,
+            TokenKind::TildeArrow,
+            TokenKind::Identifier,
+            TokenKind::Eof,
+        ]
+    );
+    assert_eq!(TokenKind::TildeArrow.name(), "~>");
+    assert_eq!(TokenKind::TildeArrow.spelling(), "~>");
+    assert!(TokenKind::TildeArrow.is_operator());
+}
+
+#[test]
 fn lexes_literals_and_comments() {
     let source = "0xFF 0b1010 0o77 1_000 3.14 1e10 2.5f64 \"hi\\n\" 'a' b'x' b\"bytes\" // line\n-- dash\n/* block /* nested */ */ @/ doc\n@* doc */ \"\"\"multi\"\"\"";
     let kinds = kinds(source);

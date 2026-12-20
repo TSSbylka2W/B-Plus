@@ -16,6 +16,7 @@
 | E2E (Windows) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe` |
 | E2E (Linux-цель) | `powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe` |
 | Запустить пример | `.\target\debug\bpc.exe run examples\hello.bplus` |
+| Собрать образ без запуска | `.\target\debug\bpc.exe build examples\hello.bplus --release -o hello.exe` |
 | Проверить без кодогена | `.\target\debug\bpc.exe check examples\stage9_unified.bplus` |
 | Самодиагностика | `.\target\debug\bpc.exe doctor` |
 | Версия | `.\target\debug\bpc.exe --version` |
@@ -61,6 +62,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```text
 bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
         [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+        [--freestanding] [--flat] [--base <addr>] [--entry <name>]
 bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
@@ -99,9 +102,14 @@ bpc --help
 
 Что происходит: чтение `.bplus` и импортов → AST → resolver → typecheck →
 strict → HIR → BIR → MIR (оптимизация + verify) → native PE/ELF или LLVM IR.
-`--release` выбирает LLVM-бэкенд, только если `clang` есть в `PATH` и
-`--backend` не задан явно; иначе используется native. Явный `--backend llvm`
-всегда требует `clang`.
+Debug (`без --release`) всегда идёт через нативный `bpc-backend`. `--release`
+без явного `--backend` выбирает `bpc-llvm` (`clang -O3 -march=native`), если
+`clang` найден (`BPC_CLANG`, `PATH` или стандартные каталоги, например
+`C:\tools\llvm-mingw\bin\clang.exe`); если `clang` недоступен, происходит
+автофолбэк на нативный бэкенд. `--backend native` принудительно включает
+нативный путь, `--backend llvm` всегда требует `clang`. `--release` с
+не-host целью или freestanding автоматически остаётся нативным; явный
+`--backend llvm` для такой цели отклоняется ошибкой.
 
 Для не-host цели `bpc run` не запускает образ: с `-o`/`--output` файл
 записывается, затем возвращается ошибка `cannot run <Target> image on this host`
@@ -117,6 +125,21 @@ strict → HIR → BIR → MIR (оптимизация + verify) → native PE/E
 freestanding отклоняется; сисколл-зависимые builtin'ы диагностируются как
 `... is not available in freestanding mode`. Команда всегда завершается кодом 1
 с сообщением `cannot run a freestanding image on this host` после записи файла.
+
+### `bpc build`
+
+Собирает образ так же, как `bpc run`, но не запускает его. Без `-o` пишет
+рядом с исходником `<file>.exe` (Windows), `<file>.elf` (Linux) или
+`<file>.bin` (freestanding); `-o`/`--output` переопределяет путь. Поддерживает
+те же флаги `--target`, `--backend`, `--release`, `--freestanding`, `--flat`,
+`--base`, `--entry`. `--release` идёт через `bpc-llvm` с автофолбэком на
+native; `--freestanding --backend llvm` отклоняется с подсказкой использовать
+`--backend native`. На unix записанный образ получает права на исполнение.
+
+```powershell
+.\target\debug\bpc.exe build examples\hello.bplus --release -o hello.exe
+.\target\debug\bpc.exe build examples\hello.bplus --backend native
+```
 
 ### `bpc check` и `bpc strict`
 
@@ -135,7 +158,8 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 ### `bpc emit-llvm`
 
 Понижает программу до MIR и печатает аннотированный LLVM IR (`noalias`,
-`!alias.scope` для анализа памяти). Без `-o` пишет в stdout.
+`!alias.scope`, `fastcc`, `@llvm.assume`, `align 64`, `nounwind willreturn`,
+`"target-features"="+avx2,+bmi2,+popcnt,+aes"`). Без `-o` пишет в stdout.
 
 ```powershell
 .\target\debug\bpc.exe emit-llvm examples\stage9_unified.bplus -o stage9.ll
@@ -204,7 +228,7 @@ CLI-конвейер его не вызывает. Флагов `--format`, `--m
 ошибка использования. `--format=human` (по умолчанию) печатает текст;
 `--format=json` и `--format=agent` дают одинаковый JSON (`bpc.explain/1`) с
 полями `schema`, `id`, `title`, `stage`, `message`, `help`, `example`, `docs`.
-Всего 117 активных кодов. Это единственная команда с флагом `--format`.
+Всего 119 активных кодов. Это единственная команда с флагом `--format`.
 
 ### `bpc dll`
 
@@ -259,8 +283,9 @@ stdlib и MCP-инструментам. Используется агентом 
 
 Самопроверка компилятора и бэкендов: собирает один встроенный исходник в PE и
 ELF, проверяет, что образы созданы и имеют размер не меньше 64 байт, печатает
-строки о версии, хосте, целях, конвейере и self-test. Образы не исполняются,
-внешние инструменты (`clang` и т. п.) не проверяются.
+строки о версии, хосте, целях, конвейере, `llvm:` и self-test. Строка `llvm:`
+показывает `available (<path>)` или
+`unavailable (release falls back to native)`. Образы не исполняются.
 
 ## E2E-тесты
 
@@ -297,9 +322,9 @@ Linux-цели 3 Windows-only строки пропускаются, остал�
 (ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program headers, `e_entry`
 внутри загружаемого сегмента). Для кейса с ненулевым ожидаемым кодом возврата
 (`bounds_fail`) раннер принимает также compile-time отказ: ожидаемый код и
-диагностика `error[E....]` без созданного образа. Для LLVM-кейсов при наличии
-`clang` раннер
-запускает `bpc run --backend llvm`; без `clang` — `bpc emit-llvm` и проверяет
+диагностика `error[E....]` без созданного образа. Для LLVM-кейсов раннер
+проверяет наличие `clang` в `PATH`: при наличии запускает
+`bpc run --backend llvm`; без `clang` в `PATH` — `bpc emit-llvm` и проверяет
 маркеры IR (`target triple =`, `define i32 @main`, `@bpc_rt_`, `nounwind
 willreturn`, `!range`, `noalias`, `alias.scope`).
 

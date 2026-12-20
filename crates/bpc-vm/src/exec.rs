@@ -1,10 +1,11 @@
 use crate::error::VmError;
+use crate::exec_ops::{bounds_check, select_instr};
 use crate::float::{float_binary, float_negate};
 use crate::frame::{self, Frame};
 use crate::memory::Memory;
 use crate::value::{binary, cast, reg, reg_type, set, unary};
 use bpc_hir::FunctionId;
-use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
+use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator};
 use bpc_parser::ast::UnaryOp;
 
 const MAX_CALL_DEPTH: usize = 256;
@@ -272,16 +273,13 @@ impl<'a> Vm<'a> {
             MirInstr::VectorBinary { .. }
             | MirInstr::VectorUnary { .. }
             | MirInstr::VectorCompare { .. } => self.exec_vector(instr, regs),
+            MirInstr::Select {
+                dest,
+                condition,
+                then_value,
+                else_value,
+            } => select_instr(regs, *dest, *condition, *then_value, *else_value),
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
         }
     }
-}
-
-fn bounds_check(regs: &[u64], index: MirVReg, length: MirVReg) -> Result<(), VmError> {
-    let value = reg(regs, index)?;
-    let bound = reg(regs, length)?;
-    if value >= bound {
-        return Err(VmError::new("index out of bounds"));
-    }
-    Ok(())
 }

@@ -276,14 +276,22 @@ impl<'a> Emitter<'a> {
                 "native backend does not support opaque operation `{name}`"
             ))),
             MirInstr::BoundsCheck { index, length } => self.emit_bounds_check(*index, *length),
-            MirInstr::ReadEvent { dest, events } => {
-                let (table, count) = self.layout.event_table(self.asm, events);
-                self.asm.lea_rip(Reg::R10, table);
-                self.asm.mov_imm64(Reg::R11, count);
-                let read_event = self.layout.read_event();
-                self.asm.call_label(read_event);
-                self.store(*dest)
-            }
+            MirInstr::Select {
+                dest,
+                condition,
+                then_value,
+                else_value,
+            } => self.emit_select(*dest, *condition, *then_value, *else_value),
+            MirInstr::ReadEvent { dest, events } => self.emit_read_event(*dest, events),
         }
+    }
+
+    fn emit_read_event(&mut self, dest: MirVReg, events: &[String]) -> Result<(), BackendError> {
+        let (table, count) = self.layout.event_table(self.asm, events);
+        self.asm.lea_rip(Reg::R10, table);
+        self.asm.mov_imm64(Reg::R11, count);
+        let read_event = self.layout.read_event();
+        self.asm.call_label(read_event);
+        self.store(dest)
     }
 }

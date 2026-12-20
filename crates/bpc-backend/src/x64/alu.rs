@@ -136,14 +136,14 @@ impl Assembler {
     }
 
     pub fn cmov(&mut self, cond: Cond, dest: Reg, source: Reg) {
-        self.rex(source.code(), 0, dest.code());
+        self.rex(dest.code(), 0, source.code());
         self.byte(0x0F);
         self.byte(0x40 | cond.code());
         self.modrm(3, dest.code(), source.code());
     }
 
     pub fn cmov_sign(&mut self, dest: Reg, source: Reg) {
-        self.rex(source.code(), 0, dest.code());
+        self.rex(dest.code(), 0, source.code());
         self.byte(0x0F);
         self.byte(0x48);
         self.modrm(3, dest.code(), source.code());

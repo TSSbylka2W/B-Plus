@@ -48,7 +48,7 @@
 ```
 
 Все восемь полей обязательны; `schema` всегда `"bpc.explain/1"`. Каталог
-содержит 117 кодов, `docs` всегда `AGENTS/ERROR_CODES.md#<id>`.
+содержит 119 кодов, `docs` всегда `AGENTS/ERROR_CODES.md#<id>`.
 
 ## `BPC_DIAG_LOG`
 

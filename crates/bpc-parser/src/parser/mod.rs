@@ -11,6 +11,7 @@ mod item_prefix;
 mod item_trait;
 mod names;
 mod pattern;
+mod pipe;
 mod stmt;
 mod test_item;
 mod ty;

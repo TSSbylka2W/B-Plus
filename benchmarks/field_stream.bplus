@@ -1,0 +1,41 @@
+field Packet : Bytes<32> {
+    tag: u16 @ 0
+    count: u16 @ 2
+    seed: u32 @ 4
+    value: u64 @ 8
+}
+
+fn mix(a: BitPlane<256>, b: BitPlane<256>) -> BitPlane<256> {
+    return (a ^ b) + (a & b)
+}
+
+fn bump(x: i64) -> i64 {
+    return x * 3 + 1
+}
+
+fn main() {
+    var raw: [32]u8 = [17, 0, 4, 0, 9, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    let packet: view Packet = (&mut raw) as view Packet
+    var plane: BitPlane<256> = raw as BitPlane<256>
+    var acc: i64 = 0
+    var i: i64 = 0
+    while i < 3000000 {
+        let tag: i64 = (*packet).tag as i64
+        let count: i64 = (*packet).count as i64
+        let seed: i64 = (*packet).seed as i64
+        let value: i64 = (*packet).value as i64
+        plane = mix(plane, (plane ^ ~plane) + plane)
+        let bytes: [32]u8 = plane as [32]u8
+        let lane: i64 = bytes[(i & 31) as i64] as i64
+        let pipe: i64 = (value + tag + count + seed + i) ~> bump ~> bump
+        let bucket: i64 = when {
+            pipe % 5 == 0 => 7,
+            pipe % 3 == 0 => 3,
+            pipe > 50000 => 2,
+            _ => 1
+        }
+        acc += lane + bucket + (pipe & 255)
+        i += 1
+    }
+    print_i64(acc)
+}

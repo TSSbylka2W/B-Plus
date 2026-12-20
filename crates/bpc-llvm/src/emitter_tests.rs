@@ -29,7 +29,7 @@ fn check(program: &Program, resolution: &Resolution) -> CheckedProgram {
     }
 }
 
-fn lower(source: &str) -> MirProgram {
+pub fn lower(source: &str) -> MirProgram {
     let parsed = parse(source);
     let resolution = resolve(&parsed);
     let checked = check(&parsed, &resolution);
@@ -67,7 +67,7 @@ fn lower(source: &str) -> MirProgram {
     mir
 }
 
-fn ir(source: &str) -> String {
+pub fn ir(source: &str) -> String {
     let program = lower(source);
     match emit(&program) {
         Ok(text) => text,
@@ -87,13 +87,17 @@ fn emits_nsw_nuw_range_and_total_attributes() {
     assert!(text.contains("mul nuw nsw i64"), "{text}");
     assert!(text.contains("add nuw nsw i64"), "{text}");
     assert!(
-        text.contains("define range(i64 1, 1025) i64 @fn_"),
+        text.contains("define fastcc range(i64 1, 1025) i64 @fn_"),
         "{text}"
     );
     assert!(text.contains("i64 range(i64 0, 32) %p0"), "{text}");
     assert!(text.contains("i64 range(i64 0, 32) %p1"), "{text}");
-    assert!(text.contains("attribute"), "{}", text);
-    assert!(text.contains("#0 = { nounwind willreturn }"), "{text}");
+    assert!(
+        text.contains(
+            "#0 = { nounwind willreturn \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
+        ),
+        "{text}"
+    );
 }
 
 #[test]
@@ -115,7 +119,7 @@ fn emits_range_metadata_on_direct_calls() {
     );
     let text = ir(&source);
     assert!(
-        text.contains("define range(i64 1, 2049) i64 @fn_"),
+        text.contains("define fastcc range(i64 1, 2049) i64 @fn_"),
         "{text}"
     );
     assert!(text.contains(", !range !"), "{text}");
@@ -150,11 +154,11 @@ fn emits_noalias_memory_alloc_results() {
              }\n\
          }\n");
     assert!(
-        text.contains("call noalias ptr @bpc_rt_mem_alloc(i64"),
+        text.contains("call fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
     assert!(
-        text.contains("define noalias ptr @bpc_rt_mem_alloc(i64"),
+        text.contains("define fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
 }

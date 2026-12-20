@@ -31,7 +31,7 @@ C:\B-Plus\AGENTS\
 ├── PLATFORMS.md         Windows (PE) + Linux (ELF) в деталях
 ├── COMMANDS.md          все команды: сборка, тесты, запуск, отладка
 ├── STRICTNESS.md        правила строгого чекера
-├── ERROR_CODES.md       стабильные коды диагностик (117 активных)
+├── ERROR_CODES.md       стабильные коды диагностик (119 активных)
 ├── AI_ERRORS.md         диагностика как API и типичные ошибки агентов
 ├── RUST_LAYER.md        Rust-крейты, границы и правила
 ├── TREE.md              полное дерево всего репозитория
@@ -78,7 +78,7 @@ C:\B-Plus\AGENTS\
   CRT; PE/ELF пишутся собственным Rust-бэкендом.
 - **Один исходник → две платформы:** `bpc run hello.bplus --target windows` и
   `bpc run hello.bplus --target linux`.
-- **Диагностика:** 117 активных кодов, все в `bpc explain`, `AGENTS/ERROR_CODES.md`
+- **Диагностика:** 119 активных кодов, все в `bpc explain`, `AGENTS/ERROR_CODES.md`
   и `docs/language[/en]/diagnostics.md`.
 - **Код:** без комментариев, читаемый, с точными именами; `.rs` ≤ 300 строк.
 

@@ -89,6 +89,7 @@ fn continues_after_brace(kind: TokenKind) -> bool {
             | TokenKind::ColonColon
             | TokenKind::KwElse
             | TokenKind::Question
+            | TokenKind::TildeArrow
     )
 }
 

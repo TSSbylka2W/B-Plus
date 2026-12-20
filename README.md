@@ -27,11 +27,14 @@
   secret branch/compare (`E0464`), одноразовые нонсы (`E0465`),
   `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск и контрольные суммы,
   `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
-- **Диагностика как API.** 117 стабильных кодов `E0xxx`, байтовые спаны, `help`,
+- **Диагностика как API.** 119 стабильных кодов `E0xxx`, байтовые спаны, `help`,
   машинные `fixes`, команда `bpc explain`, безопасные автоисправления `bpc fix`,
   JSONL-журнал `BPC_DIAG_LOG`.
-- **Дополнительные цели.** `bpc emit-llvm` печатает аннотированный LLVM IR;
-  `bpc run --backend llvm` использует LLVM-путь, если в `PATH` есть `clang`;
+- **Дополнительные цели.** `bpc emit-llvm` печатает аннотированный LLVM IR
+  (`fastcc`, `@llvm.assume`, `align 64`, `noalias`); `bpc run --release` и
+  `bpc build --release` по умолчанию идут через `bpc-llvm`
+  (`clang -O3 -march=native`, поиск в `BPC_CLANG`, `PATH` и стандартных
+  каталогах) с автофолбэком на нативный бэкенд, если `clang` недоступен;
   `bpc hlsl` генерирует HLSL из `pipeline`; `bpc dll` собирает Windows DLL.
 - **Инструменты качества.** Форматтер `bpc fmt`, `bpc doctor`, `bpc llms`,
   `bpc init`, MCP-сервер `bpc mcp`, стандартная библиотека `std/` (arena,
@@ -99,6 +102,8 @@ state Opened {
 ```text
 bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
         [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+        [--freestanding] [--flat] [--base <addr>] [--entry <name>]
 bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
@@ -124,7 +129,12 @@ bpc --help
 ```
 
 `bpc run` собирает образ для host-цели и запускает его, только если цель
-совпадает с хостом. Для не-host цели (`--target linux` на Windows) команда не
+совпадает с хостом. `bpc build` собирает образ без запуска (по умолчанию
+`<file>.exe`/`.elf`/`.bin`, `-o` переопределяет путь). Debug-режим всегда
+использует нативный `bpc-backend`; `--release` без явного `--backend` идёт
+через `bpc-llvm` (`clang -O3 -march=native`), если `clang` найден, иначе
+автоматически откатывается на native; `--backend native` — ручной выбор,
+`--backend llvm` всегда требует `clang`. Для не-host цели (`--target linux` на Windows) команда не
 запускает образ: с `-o` файл записывается, затем возвращается ошибка
 `cannot run <Target> image on this host` (код 1); без `-o` файл не пишется и
 возвращается та же ошибка. `--freestanding`/`--target x86_64-none` собирает
@@ -171,7 +181,7 @@ crates/
   bpc-hir           HIR и понижение из AST
   bpc-bir           BIR, понижение HIR, верификатор
   bpc-mir           MIR, оптимизатор, верификатор
-  bpc-llvm          генерация LLVM IR и запуск через clang (если доступен)
+  bpc-llvm          генерация LLVM IR; `--release` через `clang -O3 -march=native` с фолбэком
   bpc-backend       нативный x64-бэкенд, PE/ELF/DLL writer, встроенные рантаймы
   bpc-vm            байткод-виртуальная машина (тесты семантики)
   bpc-cli           бинарник bpc и команды
@@ -227,12 +237,15 @@ source into Windows PE (`x64`) and Linux ELF64 (`x86-64`).
   (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD pattern search and
   checksums, `monotonic_ms`, and kernel-bypass `af_xdp_*`/`rio_*` with graceful
   `-1` fallback.
-- **Diagnostics as an API.** 117 stable `E0xxx` codes, byte spans, `help`,
+- **Diagnostics as an API.** 119 stable `E0xxx` codes, byte spans, `help`,
   machine-applicable `fixes`, `bpc explain`, safe autofixes via `bpc fix` and
   the `BPC_DIAG_LOG` JSONL log.
-- **Extra targets.** `bpc emit-llvm` prints annotated LLVM IR;
-  `bpc run --backend llvm` uses the LLVM path when `clang` is on `PATH`;
-  `bpc hlsl` generates HLSL from a `pipeline`; `bpc dll` builds a Windows DLL.
+- **Extra targets.** `bpc emit-llvm` prints annotated LLVM IR (`fastcc`,
+  `@llvm.assume`, `align 64`, `noalias`); `bpc run --release` and
+  `bpc build --release` default to `bpc-llvm` (`clang -O3 -march=native`,
+  found via `BPC_CLANG`, `PATH` or standard locations) and fall back to the
+  native backend when `clang` is unavailable; `bpc hlsl` generates HLSL from a
+  `pipeline`; `bpc dll` builds a Windows DLL.
 - **Quality tools.** `bpc fmt`, `bpc doctor`, `bpc llms`, `bpc init`, the
   `bpc mcp` server, the `std/` library (arena, sync, crypto, json, http, redis,
   pg, auth, tls, net, raw_net, packet), workspace unit tests, Windows and Linux
@@ -290,10 +303,11 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 `tests/lessons/` is verified by `crates/bpc-cli/tests/lessons.rs` and the
 `llms`/`init`/`mcp` commands by `crates/bpc-cli/tests/tooling.rs`, and
 VM/native/LLVM bit-for-bit agreement (including stack-passed ABI arguments) by
-`crates/bpc-cli/tests/differential.rs`, all as part of `cargo test --workspace`. `tests/e2e/cases.txt` has 76 cases: Windows runs all
-76; the Linux target skips 3 Windows-only cases (`threads`, `atomics`,
-`thread_pool`) and runs 73 (ELF images are validated structurally on a Windows
-host; 2 LLVM cases use `emit-llvm` markers when `clang` is absent).
+`crates/bpc-cli/tests/differential.rs`, all as part of `cargo test --workspace`.
+`tests/e2e/cases.txt` has 79 cases: Windows runs all 79; the Linux target skips
+3 Windows-only cases (`threads`, `atomics`, `thread_pool`) and runs 76 (ELF
+images are validated structurally on a Windows host; 2 LLVM cases use
+`emit-llvm` markers when `clang` is absent from `PATH`).
 
 ## Legacy Zig implementation
 

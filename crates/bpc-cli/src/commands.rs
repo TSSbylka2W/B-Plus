@@ -1,4 +1,4 @@
-use crate::args::{self, Backend, Command, Target};
+use crate::args::Command;
 use crate::error::CliError;
 use crate::native::{self, write_stdout};
 use crate::pipeline;
@@ -9,6 +9,9 @@ Usage:
   bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
           [--freestanding] [--flat] [--base <addr>] [--entry <name>]
                       build a B+ program and run it when the target matches
+  bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+                      build a B+ program to an executable or firmware image
   bpc emit-llvm <file> [-o <output.ll>]
                       emit annotated LLVM IR for a B+ program
   bpc check <file>    parse, check and lower a B+ program
@@ -43,15 +46,52 @@ pub fn dispatch<I>(args: I) -> Result<u8, CliError>
 where
     I: IntoIterator<Item = String>,
 {
-    let command = args::parse(args).map_err(CliError::usage)?;
+    let command = crate::args::parse(args).map_err(CliError::usage)?;
     if let Some(result) = dispatch_tooling(&command) {
         return result;
     }
     match command {
+        Command::Run {
+            path,
+            target,
+            output,
+            backend,
+            release,
+            freestanding,
+        } => crate::compile::run(
+            &path,
+            target,
+            output.as_deref(),
+            backend,
+            release,
+            freestanding.as_ref(),
+        ),
+        Command::Build {
+            path,
+            target,
+            output,
+            backend,
+            release,
+            freestanding,
+        } => crate::compile::build(
+            &path,
+            target,
+            output.as_deref(),
+            backend,
+            release,
+            freestanding.as_ref(),
+        ),
         Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
             write_stdout(concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()).map(|()| 0)
         }
+        Command::Llms | Command::Init { .. } | Command::Mcp => Ok(0),
+        other => dispatch_inspect(other),
+    }
+}
+
+fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
+    match command {
         Command::Check(path) => {
             let _program = pipeline::lower_file(&path)?;
             write_stdout(b"ok\n").map(|()| 0)
@@ -71,18 +111,15 @@ where
         }
         Command::Ir(path) => {
             let program = pipeline::lower_file(&path)?;
-            let text = crate::dump::program(&program);
-            write_stdout(text.as_bytes()).map(|()| 0)
+            write_stdout(crate::dump::program(&program).as_bytes()).map(|()| 0)
         }
         Command::Hir(path) => {
             let program = pipeline::with_source(&path, pipeline::lower_hir_source)?;
-            let text = crate::dump::hir(&program);
-            write_stdout(text.as_bytes()).map(|()| 0)
+            write_stdout(crate::dump::hir(&program).as_bytes()).map(|()| 0)
         }
         Command::Bir(path) => {
             let program = pipeline::with_source(&path, pipeline::lower_bir_source)?;
-            let text = crate::dump::bir(&program);
-            write_stdout(text.as_bytes()).map(|()| 0)
+            write_stdout(crate::dump::bir(&program).as_bytes()).map(|()| 0)
         }
         Command::Cfg(path) => {
             let program = pipeline::lower_file(&path)?;
@@ -99,26 +136,9 @@ where
         Command::Graph { path, html, output } => {
             build_diagram(&path, html, output.as_deref()).map(|()| 0)
         }
-        Command::Fmt { path, write } => {
-            let formatted = pipeline::with_source(&path, crate::formatter::format_source)?;
-            if write {
-                std::fs::write(&path, formatted.as_bytes())
-                    .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
-                Ok(0)
-            } else {
-                write_stdout(formatted.as_bytes()).map(|()| 0)
-            }
-        }
+        Command::Fmt { path, write } => format_source(&path, write).map(|()| 0),
         Command::Fix { path, write } => fix_source_file(&path, write).map(|()| 0),
-        Command::Explain { code, json } => {
-            let entry = crate::explain::lookup(&code).map_err(CliError::usage)?;
-            let format = if json {
-                crate::explain::Format::Json
-            } else {
-                crate::explain::Format::Human
-            };
-            write_stdout(crate::explain::render(entry, format).as_bytes()).map(|()| 0)
-        }
+        Command::Explain { code, json } => explain_code(&code, json).map(|()| 0),
         Command::Dll {
             path,
             output,
@@ -126,23 +146,29 @@ where
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
         Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
-        Command::Run {
-            path,
-            target,
-            output,
-            backend,
-            release,
-            freestanding,
-        } => run_command(
-            &path,
-            target,
-            output.as_deref(),
-            backend,
-            release,
-            freestanding.as_ref(),
-        ),
-        Command::Llms | Command::Init { .. } | Command::Mcp => Ok(0),
+        _ => Ok(0),
     }
+}
+
+fn format_source(path: &str, write: bool) -> Result<(), CliError> {
+    let formatted = pipeline::with_source(path, crate::formatter::format_source)?;
+    if write {
+        std::fs::write(path, formatted.as_bytes())
+            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+        Ok(())
+    } else {
+        write_stdout(formatted.as_bytes())
+    }
+}
+
+fn explain_code(code: &str, json: bool) -> Result<(), CliError> {
+    let entry = crate::explain::lookup(code).map_err(CliError::usage)?;
+    let format = if json {
+        crate::explain::Format::Json
+    } else {
+        crate::explain::Format::Human
+    };
+    write_stdout(crate::explain::render(entry, format).as_bytes())
 }
 
 fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
@@ -184,60 +210,6 @@ fn emit_llvm(path: &str, output: Option<&str>) -> Result<(), CliError> {
                 .map_err(|error| CliError::io(format!("cannot write `{output}`: {error}")))
         },
     )
-}
-
-fn run_command(
-    path: &str,
-    target: Option<Target>,
-    output: Option<&str>,
-    backend: Option<Backend>,
-    release: bool,
-    freestanding: Option<&crate::args_free::FreeOptions>,
-) -> Result<u8, CliError> {
-    let program = pipeline::lower_file(path)?;
-    if freestanding.is_some() && backend == Some(Backend::Llvm) {
-        return Err(CliError::Runtime(
-            "LLVM backend does not support freestanding mode; use `--backend native`".to_owned(),
-        ));
-    }
-    let chosen = backend.unwrap_or_else(|| {
-        if release && freestanding.is_none() && bpc_llvm::clang_available() {
-            Backend::Llvm
-        } else {
-            Backend::Native
-        }
-    });
-    if chosen == Backend::Llvm {
-        if let Some(target) = target
-            && !target.is_host()
-        {
-            return Err(CliError::Runtime(format!(
-                "LLVM backend supports only the host target, not {target:?}"
-            )));
-        }
-        return crate::hybrid::run_llvm(&program, output);
-    }
-    let target = target.unwrap_or_else(Target::host);
-    if freestanding.is_some() {
-        let output = output.ok_or_else(|| {
-            CliError::Runtime("freestanding builds require `-o <output>`".to_owned())
-        })?;
-        let bytes = native::image(&program, target, freestanding)?;
-        native::write_image(&bytes, output)?;
-        return Err(CliError::Runtime(format!(
-            "cannot run a freestanding image on this host; image written to `{output}`"
-        )));
-    }
-    let bytes = native::image(&program, target, freestanding)?;
-    if let Some(output) = output {
-        native::write_image(&bytes, output)?;
-    }
-    if !target.is_host() {
-        return Err(CliError::Runtime(format!(
-            "cannot run {target:?} image on this host"
-        )));
-    }
-    native::run_image(&bytes, target)
 }
 
 fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {

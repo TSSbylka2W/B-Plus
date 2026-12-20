@@ -15,7 +15,7 @@ pub fn is_keyword(text: &str) -> bool {
 }
 
 fn lookup_ascii_keyword(text: &str) -> Option<TokenKind> {
-    let kind = match text {
+    Some(match text {
         "fn" => TokenKind::KwFn,
         "let" => TokenKind::KwLet,
         "var" => TokenKind::KwVar,
@@ -112,8 +112,7 @@ fn lookup_ascii_keyword(text: &str) -> Option<TokenKind> {
         "metal" => TokenKind::KwMetal,
         "cxx" => TokenKind::KwCxx,
         _ => return None,
-    };
-    Some(kind)
+    })
 }
 
 fn lookup_cyrillic_keyword(text: &str) -> Option<TokenKind> {

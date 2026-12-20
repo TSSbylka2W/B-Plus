@@ -141,7 +141,8 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
