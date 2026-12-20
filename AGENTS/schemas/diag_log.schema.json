@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://b-plus.dev/schemas/diag_log.schema.json",
-  "title": "B+ BPC_DIAG_LOG line",
+  "title": "B-Plus BPC_DIAG_LOG line",
   "description": "One JSONL line appended to the file named by BPC_DIAG_LOG for each failed bpc invocation.",
   "type": "object",
   "additionalProperties": false,

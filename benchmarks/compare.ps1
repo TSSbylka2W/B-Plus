@@ -124,14 +124,14 @@ $results = [ordered]@{}
 $mismatches = @()
 
 foreach ($name in $names) {
-    Write-Host "[build] $name (B+)"
+    Write-Host "[build] $name (B-Plus)"
     $bpcExe = Join-Path $build "${name}_bpc.exe"
     & $Bpc run --release (Join-Path $bench "$name.bplus") -o $bpcExe | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "bpc failed for $name" }
 
     $entry = [ordered]@{}
     $entry["bplus"] = Invoke-Sample $bpcExe $Runs $Warmup
-    if ($entry["bplus"].Code -ne 0) { throw "B+ binary failed for $name" }
+    if ($entry["bplus"].Code -ne 0) { throw "B-Plus binary failed for $name" }
 
     if ($rustc) {
         $rs = Join-Path $bench "rust/$name.rs"
@@ -169,7 +169,7 @@ Write-Host "[backend] $backendNote"
 $sb = [System.Text.StringBuilder]::new()
 function W([string]$s) { [void]$sb.AppendLine($s) }
 
-W "# B+ benchmark results"
+W "# B-Plus benchmark results"
 W ""
 W "Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))  "
 W "Compiler: ``$bpcVer``  "
@@ -185,8 +185,8 @@ W "| CPU | $($cpu.Name.Trim()) |"
 W "| Cores / threads | $($cpu.NumberOfCores) / $($cpu.NumberOfLogicalProcessors) |"
 W "| RAM | $ramGb GB |"
 W "| OS | $($os.Caption) $($os.Version) |"
-W "| B+ compiler | ``$bpcVer``, ``bpc run --release`` |"
-W "| B+ backend | $backendLabel |"
+W "| B-Plus compiler | ``$bpcVer``, ``bpc run --release`` |"
+W "| B-Plus backend | $backendLabel |"
 W "| LLVM probe | ``$llvmLine`` |"
 W "| Rust | ``$rsVer``, ``rustc -O`` |"
 W ""
@@ -194,7 +194,7 @@ W "## Summary"
 W ""
 W "Lower is better. ``-`` means no implementation for that benchmark."
 W ""
-W "| Benchmark | Output | B+ min (ms) | B+ median (ms) | B+ peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |"
+W "| Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |"
 W "|-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|"
 foreach ($name in $names) {
     $b = $results[$name]["bplus"]
@@ -211,22 +211,22 @@ foreach ($name in $names) {
     W $row
 }
 W ""
-W "Time ratio = B+ min / Rust min (below 1.00 means B+ is faster)."
-W "Memory ratio = B+ peak / Rust peak (below 1.00 means B+ uses less memory)."
+W "Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster)."
+W "Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory)."
 W ""
 W "## Notes and caveats"
 W ""
-W "- Every benchmark prints a single integer checksum; the runner compares B+ and"
+W "- Every benchmark prints a single integer checksum; the runner compares B-Plus and"
 W "  Rust output and marks a row with ``(!)`` on mismatch (the script exits 2)."
-W "- B+ programs are built with ``bpc run --release``: the release pipeline runs"
+W "- B-Plus programs are built with ``bpc run --release``: the release pipeline runs"
 W "  the MIR optimizer, then ``bpc-llvm`` (``clang -O3 -march=native``) when clang"
 W "  is available, and otherwise falls back to the native x64 ``bpc-backend``."
-W "  The ``B+ backend`` and ``LLVM probe`` rows record which path was used; this"
+W "  The ``B-Plus backend`` and ``LLVM probe`` rows record which path was used; this"
 W "  run used: **$backendNote**."
 W "- Rust programs are built with ``rustc -O``. Both sides use the same algorithms."
 W "- ``field_stream`` exercises field views (``field ... @ offset``),"
 W "  ``BitPlane<256>``, ``~>`` and ``when``. Its Rust equivalent uses ``[u8; 32]``"
-W "  byte loops because safe portable SIMD is not stable in Rust; the B+ side"
+W "  byte loops because safe portable SIMD is not stable in Rust; the B-Plus side"
 W "  uses the language-level 256-bit ``BitPlane`` type."
 W "- Peak working set is read from the process handle after exit via"
 W "  ``GetProcessMemoryInfo``; it includes runtime startup overhead and is rounded"

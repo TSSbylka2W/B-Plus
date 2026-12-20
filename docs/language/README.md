@@ -1,6 +1,6 @@
-# Справочник языка B+
+# Справочник языка B-Plus
 
-Индекс тем справочника. B+ — компилируемый язык с собственным синтаксисом:
+Индекс тем справочника. B-Plus — компилируемый язык с собственным синтаксисом:
 `{}`-блоки, `fn`, `let`/`let mut`/`var`, явные типы, домены METAL и PLAN.
 Формальная модель и границы утверждений — [docs/FORMAL.md](../FORMAL.md);
 обзор языка — [docs/LANGUAGE.md](../LANGUAGE.md).
@@ -30,7 +30,7 @@
 ## 2. Два домена
 
 ```text
-B+ = METAL ∪ PLAN
+B-Plus = METAL ∪ PLAN
 METAL : fn, let/let mut/var, типы, struct/enum, pipeline, HLSL
 PLAN  : state, on, always, timeout, entry, exit, fire, final state
 ```

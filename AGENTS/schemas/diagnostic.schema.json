@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://b-plus.dev/schemas/diagnostic.schema.json",
-  "title": "B+ diagnostic",
+  "title": "B-Plus diagnostic",
   "description": "One structured bpc_diagnostics::Diagnostic as serialized by bpc_diagnostics::to_json_line.",
   "type": "object",
   "additionalProperties": false,

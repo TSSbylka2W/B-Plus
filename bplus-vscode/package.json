@@ -1,7 +1,7 @@
 {
   "name": "bplus",
-  "displayName": "B+",
-  "description": "B+ language support: syntax highlighting, language configuration, compiler integration (build/run/test/check) and LSP diagnostics",
+  "displayName": "B-Plus",
+  "description": "B-Plus language support: syntax highlighting, language configuration, compiler integration (build/run/test/check) and LSP diagnostics",
   "version": "0.2.0",
   "publisher": "bplus",
   "license": "MIT",
@@ -37,7 +37,7 @@
     "languages": [
       {
         "id": "bplus",
-        "aliases": ["B+", "bplus"],
+        "aliases": ["B-Plus", "bplus"],
         "extensions": [".bplus", ".bplus", ".plan", ".metal"],
         "configuration": "./language-configuration.json"
       }
@@ -52,19 +52,19 @@
     "commands": [
       {
         "command": "bplus.build",
-        "title": "B+: Build"
+        "title": "B-Plus: Build"
       },
       {
         "command": "bplus.run",
-        "title": "B+: Run"
+        "title": "B-Plus: Run"
       },
       {
         "command": "bplus.test",
-        "title": "B+: Run tests"
+        "title": "B-Plus: Run tests"
       },
       {
         "command": "bplus.check",
-        "title": "B+: Check (verify all layers)"
+        "title": "B-Plus: Check (verify all layers)"
       }
     ],
     "menus": {
@@ -80,7 +80,7 @@
       ]
     },
     "configuration": {
-      "title": "B+",
+      "title": "B-Plus",
       "properties": {
         "bplus.bpcPath": {
           "type": "string",
@@ -90,7 +90,7 @@
         "bplus.lspPath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to the B+ language server executable; leave empty to disable"
+          "description": "Optional path to the B-Plus language server executable; leave empty to disable"
         },
         "bplus.diagnostics": {
           "type": "boolean",

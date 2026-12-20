@@ -1,18 +1,19 @@
-# B+ — язык и компилятор `bpc`
+# B-Plus — язык и компилятор `bpc`
 
-**B+** — компилируемый системный язык с собственным синтаксисом (`{}`-блоки,
+**B-Plus** — компилируемый системный язык с собственным синтаксисом (`{}`-блоки,
 `fn`, `let`/`let mut`/`var`, явные типы, `state`/`on`/`entry`/`pipeline`),
-статической проверкой и формальной моделью. Исходники — `.bplus`. Компилятор
+статической проверкой и формальной моделью. Название языка пишется **B-Plus**
+(не `B+`); исходники — `.bplus`. Компилятор
 `bpc` (`1.0.0-dev`) написан на Rust (workspace из 16 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
 внешнего линкера, libc и CRT.
 
 ## 1. Определение и математическая модель
 
-`Def 1 (язык).` B+ задаётся кортежем
+`Def 1 (язык).` B-Plus задаётся кортежем
 
 ```text
-B+ = (Σ, G, Γ, ⊢, C, ⟦·⟧, Compile)
+B-Plus = (Σ, G, Γ, ⊢, C, ⟦·⟧, Compile)
 Σ  — конечный алфавит (Unicode-символы, лексер bpc-lexer)
 G  — грамматика (bpc-parser; ядро — FORMAL.md, §2.1)
 Γ  — контекст типов; ⊢ — суждение типизации
@@ -88,10 +89,10 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 Emp 1.  550 workspace-тестов; E2E: 79 кейсов на Windows-цели,
         76 — на Linux-цели (3 Windows-only). Коммит bc03699.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
-Emp 3.  Бенчмарки B+ / Rust (отношение по min, benchmarks/RESULTS.md):
+Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, benchmarks/RESULTS.md):
         collatz 1.88 · fib 0.78 · field_stream 0.24 · loop_sum 1.47
         matmul 0.86 · sieve 0.89 · sort 0.95;
-        пик памяти B+ 3.18–3.39 MiB против Rust 3.48–3.58 MiB.
+        пик памяти B-Plus 3.18–3.39 MiB против Rust 3.48–3.58 MiB.
 ```
 
 ## 2. Примеры языка
@@ -100,7 +101,7 @@ Emp 3.  Бенчмарки B+ / Rust (отношение по min, benchmarks/RE
 
 ```bplus
 fn main() {
-    print("Hello, B+\n")
+    print("Hello, B-Plus\n")
 }
 ```
 
@@ -176,9 +177,9 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 [examples/threads.bplus](examples/threads.bplus),
 [benchmarks/field_stream.bplus](benchmarks/field_stream.bplus).
 
-## 3. B+ и Rust: сопоставление по конструкциям
+## 3. B-Plus и Rust: сопоставление по конструкциям
 
-| Конструкция | B+ | Rust |
+| Конструкция | B-Plus | Rust |
 |---|---|---|
 | Целые | `i8..i64`, `u8..u64`, `int`=`i64`, `uint`=`u64` | `i8..i64`, `u8..u64`, `isize`/`usize` |
 | Float | `f32`/`float`, `f64`; SSE2 (`addsd`, `ucomisd`), `%` запрещён (`E0302`) | `f32`, `f64`, IEEE-754 |
@@ -341,11 +342,12 @@ MIT. См. [LICENSE](LICENSE).
 
 ---
 
-# B+ — language and `bpc` compiler
+# B-Plus — language and `bpc` compiler
 
-**B+** is a compiled systems language with its own syntax (`{}` blocks, `fn`,
+**B-Plus** is a compiled systems language with its own syntax (`{}` blocks, `fn`,
 `let`/`let mut`/`var`, explicit types, `state`/`on`/`entry`/`pipeline`),
-static checking and a formal model. Sources are `.bplus`. `bpc` (`1.0.0-dev`)
+static checking and a formal model. The language name is written **B-Plus**
+(not `B+`); sources are `.bplus`. `bpc` (`1.0.0-dev`)
 is written in Rust (16-crate workspace, edition 2024) and builds one source
 into Windows PE32+ (`x64`) and Linux ELF64 (`x86-64`) without an external
 linker, libc or CRT.
@@ -374,14 +376,14 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 
 No mechanical formal proof exists; the limits are listed in
 [docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 550 workspace tests;
-E2E 79 on Windows and 76 on the Linux target; benchmarks (B+/Rust by min):
+E2E 79 on Windows and 76 on the Linux target; benchmarks (B-Plus/Rust by min):
 collatz 1.88, fib 0.78, field_stream 0.24, loop_sum 1.47, matmul 0.86,
-sieve 0.89, sort 0.95; B+ peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 MiB
+sieve 0.89, sort 0.95; B-Plus peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 MiB
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
-## B+ vs Rust
+## B-Plus vs Rust
 
-| Construct | B+ | Rust |
+| Construct | B-Plus | Rust |
 |---|---|---|
 | Integers | `i8..i64`, `u8..u64`, `int`=`i64`, `uint`=`u64` | `i8..i64`, `u8..u64`, `isize`/`usize` |
 | Float | `f32`/`float`, `f64`; SSE2, `%` rejected (`E0302`) | `f32`, `f64` |

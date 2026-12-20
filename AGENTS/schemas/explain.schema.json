@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://b-plus.dev/schemas/explain.schema.json",
-  "title": "B+ explain card",
+  "title": "B-Plus explain card",
   "description": "Output of bpc explain <code> --format=json and --format=agent (identical JSON).",
   "type": "object",
   "additionalProperties": false,

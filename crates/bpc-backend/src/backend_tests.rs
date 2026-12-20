@@ -86,7 +86,7 @@ fn assembler_patches_relative_jump() {
 
 #[test]
 fn emits_elf_header_for_hello() {
-    let image = compile("fn main() { print(\"Hello, B+\") }");
+    let image = compile("fn main() { print(\"Hello, B-Plus\") }");
     assert_eq!(&image[..4], b"\x7FELF");
     assert_eq!(image.get(4).copied(), Some(2));
     assert_eq!(image.get(5).copied(), Some(1));
@@ -118,7 +118,7 @@ fn compile_stack_arguments_for_both_targets() {
 
 #[test]
 fn emits_pe_header_for_hello() {
-    let image = compile_windows("fn main() { print(\"Hello, B+\") }");
+    let image = compile_windows("fn main() { print(\"Hello, B-Plus\") }");
     assert_eq!(&image[..2], b"MZ");
     assert_eq!(u32::from_le_bytes(read::<4>(&image, 0x3C)), 0x40);
     assert_eq!(&image[0x40..0x44], b"PE\0\0");

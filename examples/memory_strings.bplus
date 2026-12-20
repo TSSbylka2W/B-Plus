@@ -37,7 +37,7 @@ fn main() {
     print(joined)
     print_i64(strlen(joined))
     print_i64(strcmp(joined, "hello world"))
-    print(str_concat("B", "+"))
+    print(str_concat("B", "-Plus"))
     print(i64_to_string(42))
     print_i64(strlen(i64_to_string(0)))
     print(i64_to_string(-12345))

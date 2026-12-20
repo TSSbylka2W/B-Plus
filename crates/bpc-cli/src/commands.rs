@@ -3,40 +3,40 @@ use crate::error::CliError;
 use crate::native::{self, write_stdout};
 use crate::pipeline;
 
-pub const HELP: &str = "bpc - the B+ compiler
+pub const HELP: &str = "bpc - the B-Plus compiler
 
 Usage:
   bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
           [--freestanding] [--flat] [--base <addr>] [--entry <name>]
-                      build a B+ program and run it when the target matches
+                      build a B-Plus program and run it when the target matches
   bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
           [--freestanding] [--flat] [--base <addr>] [--entry <name>]
-                      build a B+ program to an executable or firmware image
+                      build a B-Plus program to an executable or firmware image
   bpc emit-llvm <file> [-o <output.ll>]
-                      emit annotated LLVM IR for a B+ program
-  bpc check <file>    parse, check and lower a B+ program
-  bpc strict <file>   run the strict checker on a B+ program
-  bpc test <file>     compile and run inline test blocks from a B+ program
-  bpc ir <file>       print the lowered MIR for a B+ program
-  bpc hir <file>      print the lowered HIR for a B+ program
-  bpc bir <file>      print the lowered BIR for a B+ program
-  bpc bpl <file>      alias for bpc bir (B+ to BIR lowering dump)
+                      emit annotated LLVM IR for a B-Plus program
+  bpc check <file>    parse, check and lower a B-Plus program
+  bpc strict <file>   run the strict checker on a B-Plus program
+  bpc test <file>     compile and run inline test blocks from a B-Plus program
+  bpc ir <file>       print the lowered MIR for a B-Plus program
+  bpc hir <file>      print the lowered HIR for a B-Plus program
+  bpc bir <file>      print the lowered BIR for a B-Plus program
+  bpc bpl <file>      alias for bpc bir (B-Plus to BIR lowering dump)
   bpc cfg <file>      print the MIR control-flow graph
   bpc dom <file>      print the MIR dominator sets and tree
   bpc loops <file>    print natural loops of the MIR
   bpc graph <file> [--mermaid|--html] [-o <output>]
                       render the PLAN state machine and pipeline stages
                       as Mermaid source (default) or a self-contained HTML page
-  bpc fmt <file> [-w] format a B+ source file (print it, or rewrite with -w)
+  bpc fmt <file> [-w] format a B-Plus source file (print it, or rewrite with -w)
   bpc fix <file> [-w] apply safe diagnostic fixes (print it, or rewrite with -w)
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
   bpc dll <file> [-o <output.dll>] [-exports a,b]
                       compile to a Windows DLL with an export table
   bpc hlsl <file> [-o <output.hlsl>]
-                      generate HLSL from a B+ pipeline
+                      generate HLSL from a B-Plus pipeline
   bpc doctor          run compiler and backend self-checks
-  bpc llms            print the LLM-oriented B+ guide (llms.txt)
-  bpc init [dir]      create a starter B+ project (main.bplus and llms.txt)
+  bpc llms            print the LLM-oriented B-Plus guide (llms.txt)
+  bpc init [dir]      create a starter B-Plus project (main.bplus and llms.txt)
   bpc mcp             run the Model Context Protocol server on stdin/stdout
   bpc --version       print the compiler version
   bpc --help          print this help

@@ -69,6 +69,6 @@
 | Что | Чем проверяется |
 |-----|-----------------|
 | Rust | `cargo fmt --all -- --check`, `clippy -D warnings`, `cargo test --workspace` |
-| B+ (`.bplus`) | `bpc check`, `bpc strict`, E2E, `tests/lessons/` |
+| B-Plus (`.bplus`) | `bpc check`, `bpc strict`, E2E, `tests/lessons/` |
 | PowerShell | корректные пути, коды возврата, UTF-8 без BOM |
 | Документация | факты из кода, относительные ссылки, без устаревших команд и форматов |

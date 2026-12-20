@@ -1,6 +1,6 @@
 # AGENTS — точка входа для разработчиков и ИИ-агентов
 
-Каталог фиксирует инварианты проекта: что такое B+, как устроен `bpc`, какие
+Каталог фиксирует инварианты проекта: что такое B-Plus, как устроен `bpc`, какие
 команды использовать и что запрещено. Формальная модель — в
 [../docs/FORMAL.md](../docs/FORMAL.md).
 
@@ -42,7 +42,7 @@
 
 ## 3. TL;DR
 
-- **Язык:** B+ — собственный синтаксис (`{}`-блоки, `fn`, `let`/`let mut`/
+- **Язык:** B-Plus — собственный синтаксис (`{}`-блоки, `fn`, `let`/`let mut`/
   `var`, явные типы, `state`/`on`/`entry`/`pipeline`), два домена: METAL
   (`fn`, типы, `pipeline`) и PLAN (`state`, события, `fire`).
 - **Компилятор:** `bpc 1.0.0-dev`, Rust, edition 2024, 16 крейтов.
@@ -110,7 +110,7 @@ C:\B-Plus\
 ├── std\         стандартная библиотека
 ├── tests\       E2E (cases.txt, run.ps1, expected/), lessons/
 ├── docs\        README.md, FORMAL.md, LANGUAGE.md, ROADMAP.md, language/
-├── benchmarks\  замеры B+ против Rust/C/C++/Python
+├── benchmarks\  замеры B-Plus против Rust/C/C++/Python
 ├── fuzz\        отдельный fuzz-крейт (libfuzzer-sys), вне workspace
 ├── Cargo.toml   workspace компилятора
 └── README.md    обзор и быстрый старт

@@ -136,7 +136,7 @@ impl Checker<'_> {
         }
         self.error(
             "E0436",
-            format!("aborting unwrap call `.{name}()` is forbidden in strict B+"),
+            format!("aborting unwrap call `.{name}()` is forbidden in strict B-Plus"),
             callee.span,
             "handle the variant explicitly with `match` or propagate the error status",
         );

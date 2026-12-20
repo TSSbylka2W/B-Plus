@@ -1,6 +1,6 @@
-# B+ Language Guide for LLMs
+# B-Plus Language Guide for LLMs
 
-B+ (`.bplus`) is a systems language compiled by `bpc`. It combines strict memory and effect
+B-Plus (`.bplus`) is a systems language compiled by `bpc`. It combines strict memory and effect
 checking, explicit ownership resources, Arena/PLAN state machines, and native/LLVM backends.
 
 ## Quick commands

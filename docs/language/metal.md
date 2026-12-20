@@ -9,7 +9,7 @@ METAL — домен функций, переменных, типов, стру�
 
 ```bplus
 fn main() {
-    print("Hello, B+\n")
+    print("Hello, B-Plus\n")
 }
 ```
 

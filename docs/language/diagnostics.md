@@ -1,6 +1,6 @@
 # Ошибки и диагностика
 
-Компилятор B+ (`bpc 1.0.0-dev`) проверяет `.bplus` последовательно:
+Компилятор B-Plus (`bpc 1.0.0-dev`) проверяет `.bplus` последовательно:
 парсер и загрузка импортов → resolver → typecheck → strict → HIR → BIR →
 MIR (оптимизация и верификация). Исполняемые `fn` и `state` затем
 понижаются в native x64 PE/ELF или в LLVM IR; `pipeline` понижается в
@@ -176,7 +176,7 @@ bpc fix broken.bplus -w       # перезаписать файл
 | [E0447](../../AGENTS/ERROR_CODES.md#E0447) | total function calls non-total function | `strict` | total function calls `{name}` which is not marked total |
 | [E0448](../../AGENTS/ERROR_CODES.md#E0448) | unproven index in total function | `strict` | cannot prove this index is within bounds in a total function |
 | [E0449](../../AGENTS/ERROR_CODES.md#E0449) | unsafe division in total function | `strict` | divisor of `/` may be zero in a total function |
-| [E0450](../../AGENTS/ERROR_CODES.md#E0450) | native FFI forbidden | `strict` | native FFI builtins `dll_open`, `dll_sym`, and `c_call` are forbidden in B+ code |
+| [E0450](../../AGENTS/ERROR_CODES.md#E0450) | native FFI forbidden | `strict` | native FFI builtins `dll_open`, `dll_sym`, and `c_call` are forbidden in B-Plus code |
 | [E0451](../../AGENTS/ERROR_CODES.md#E0451) | mutex locked twice | `strict` | mutex is already locked in this scope |
 | [E0452](../../AGENTS/ERROR_CODES.md#E0452) | invalid stack limit attribute | `strict` | invalid `#[stack_limit(...)]` bound |
 | [E0453](../../AGENTS/ERROR_CODES.md#E0453) | mutex lock order violation | `strict` | mutexes are not acquired in strictly increasing rank order |

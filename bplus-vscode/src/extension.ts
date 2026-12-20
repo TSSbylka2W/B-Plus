@@ -41,7 +41,7 @@ function runInTerminal(bpc: string, command: string): void {
         vscode.window.showInformationMessage("Open a .bplus file first.");
         return;
     }
-    const t = vscode.window.createTerminal("B+");
+    const t = vscode.window.createTerminal("B-Plus");
     t.show();
     t.sendText(`cmd /c ""${bpc}" ${command} "${doc.uri.fsPath}""`);
 }
@@ -58,7 +58,7 @@ function startLsp(ctx: vscode.ExtensionContext, lspPath: string): void {
             vscode.workspace.onDidCloseTextDocument(d => { if (d.languageId === "bplus") lsp?.close(d.uri.toString()); }),
         );
     } catch {
-        vscode.window.showWarningMessage("B+ LSP server could not be started. Diagnostics disabled.");
+        vscode.window.showWarningMessage("B-Plus LSP server could not be started. Diagnostics disabled.");
     }
 }
 

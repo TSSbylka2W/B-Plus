@@ -20,7 +20,7 @@ workspace нет. `fuzz/` исключён из workspace и для обычно
 На Windows используется `+stable-x86_64-pc-windows-gnu`; на Linux — обычный
 `stable`.
 
-## 2. Что нужно для программ B+
+## 2. Что нужно для программ B-Plus
 
 Нативный путь (`bpc run`, `build`, `check`, `strict`, `dll`, `hlsl`,
 `emit-llvm` без компиляции) не вызывает внешних инструментов:

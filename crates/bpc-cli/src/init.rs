@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-const STARTER: &str = "fn main() {\n    print(\"hello from B+\")\n}\n";
+const STARTER: &str = "fn main() {\n    print(\"hello from B-Plus\")\n}\n";
 
 pub fn run(target: Option<&str>) -> Result<String, String> {
     let directory = target.unwrap_or(".");
