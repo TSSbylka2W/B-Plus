@@ -56,8 +56,9 @@ crates/
 ├── bpc-lexer/                токены, курсор, ключевые слова, литералы (11 .rs)
 ├── bpc-parser/               AST, парсер, module_loader (load_program*), arena/,
 │                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!,
-│                             expr_when.rs для when), traits/, comptime, defer, RAII,
-│                             try-десугаринг (75 .rs)
+│                             expr_when.rs для when, item_field.rs для field),
+│                             traits/, comptime, defer, RAII,
+│                             try-десугаринг (76 .rs)
 ├── bpc-resolver/             имена, области, импорты, Resolution, vector_names.rs (13 .rs)
 ├── bpc-typecheck/            типы, вывод, borrow checker (включая view structs), match,
 │                             vectors (vector_ty.rs, vector_tests.rs), layout/, const_eval,
@@ -87,7 +88,8 @@ crates/
 │                             graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
 │                             render.rs, diag_log.rs, llms.rs, init.rs, mcp.rs,
 │                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs,
-│                             tests/differential.rs, tests/vector_copy.rs (47 .rs)
+│                             tests/differential.rs, tests/vector_copy.rs,
+│                             tests/field_diff.rs (48 .rs)
 ├── bpc-proto/                checksum, http/, packet/, websocket; tests/, benches/ (16 .rs)
 └── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs, random.rs (17 .rs)
 ```
@@ -95,8 +97,9 @@ crates/
 Тестовые файлы `*_tests.rs` лежат рядом с модулями; `bpc-cli` дополнительно
 имеет интеграционные `tests/lessons.rs` (уроки кодов), `tests/tooling.rs`
 (`llms`/`init`/`mcp`, `graph`), `tests/differential.rs` (VM/native/LLVM
-дифференциальные прогоны, включая векторы) и `tests/vector_copy.rs`
-(регрессия 32-байтовых копий в широких векторных блоках).
+дифференциальные прогоны, включая векторы), `tests/vector_copy.rs`
+(регрессия 32-байтовых копий в широких векторных блоках) и
+`tests/field_diff.rs` (zero-copy `field`/`view` в VM/native/LLVM).
 
 ## `docs/`
 

@@ -8,6 +8,7 @@ pub struct StructAttrs {
     pub repr_c: bool,
     pub packed: bool,
     pub align: Option<u64>,
+    pub field_size: Option<u64>,
 }
 
 pub fn parse_struct_attrs(
@@ -40,6 +41,7 @@ pub fn parse_struct_attrs(
                 }
             }
             "align" => attrs.align = parse_align(attribute, file, errors),
+            "field" => attrs.field_size = parse_field_size(attribute, file, errors),
             other => unknown_attribute(errors, file, attribute.span, other),
         }
     }
@@ -76,6 +78,43 @@ pub fn parse_field_attrs(
         }
     }
     attrs
+}
+
+fn parse_field_size(
+    attribute: &Attribute,
+    file: &str,
+    errors: &mut Vec<Diagnostic>,
+) -> Option<u64> {
+    let Some(raw) = attribute.arg.as_deref() else {
+        bad_argument(
+            errors,
+            file,
+            attribute.span,
+            "#[field] needs a byte size argument",
+        );
+        return None;
+    };
+    let Some(value) = parse_u64(raw) else {
+        bad_argument(
+            errors,
+            file,
+            attribute.span,
+            "#[field] expects an integer byte count",
+        );
+        return None;
+    };
+    if value == 0 {
+        push_error(
+            errors,
+            file,
+            "E0323",
+            "field view size must be positive".to_owned(),
+            attribute.span,
+            "declare the backing memory as Bytes<N> with N greater than zero",
+        );
+        return None;
+    }
+    Some(value)
 }
 
 fn parse_align(attribute: &Attribute, file: &str, errors: &mut Vec<Diagnostic>) -> Option<u64> {

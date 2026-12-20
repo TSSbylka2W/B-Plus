@@ -43,6 +43,13 @@ impl Parser {
                     Ok(TypeExpr::Reference(inner))
                 }
             }
+            TokenKind::Identifier
+                if self.text(self.peek()) == "view" && self.kind_at(1) == TokenKind::Identifier =>
+            {
+                self.advance();
+                let inner = Box::new(self.parse_type()?);
+                Ok(TypeExpr::Pointer(inner))
+            }
             TokenKind::KwSelf => {
                 self.advance();
                 Ok(TypeExpr::Named("Self".to_owned()))

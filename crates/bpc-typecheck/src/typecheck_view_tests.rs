@@ -56,3 +56,26 @@ fn keeps_view_and_plain_layout_identical() {
     );
     assert!(!checked.is_empty());
 }
+
+#[test]
+fn accepts_field_views_and_zero_copy_view_pointer() {
+    check(
+        "field Header : Bytes<16> { kind: u16 @ 0 len: u32 @ 4 } fn read(header: view Header) -> u32 { return (*header).len } fn main() { var raw: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; let header: view Header = (&mut raw) as view Header; print_i64(read(header) as i64); }",
+    );
+}
+
+#[test]
+fn rejects_field_view_bounds_and_storage() {
+    let bounds = check_error_codes("field Bad : Bytes<8> { wide: u64 @ 4 } fn main() {}");
+    assert!(bounds.iter().any(|code| code == "E0323"));
+    let zero = check_error_codes("field Empty : Bytes<0> {} fn main() {}");
+    assert!(zero.iter().any(|code| code == "E0323"));
+    let stored = check_error_codes(
+        "field Header : Bytes<8> { kind: u16 @ 0 } struct Holder { header: view Header } fn main() {}",
+    );
+    assert!(stored.iter().any(|code| code == "E0333"));
+    let detached = check_error_codes(
+        "field Header : Bytes<8> { kind: u16 @ 0 } fn main() { var raw: [8]u8 = [0, 0, 0, 0, 0, 0, 0, 0]; let header: view Header = raw as view Header; print_i64((*header).kind as i64) }",
+    );
+    assert!(detached.iter().any(|code| code == "E0333"));
+}

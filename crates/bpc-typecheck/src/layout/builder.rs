@@ -72,6 +72,19 @@ impl<'a> Builder<'a> {
                 self.visiting.remove(&def);
                 return None;
             };
+            if let Some(limit) = attrs.field_size
+                && next > limit
+            {
+                self.error(
+                    "E0323",
+                    format!(
+                        "field `{}` at offset {} with size {} exceeds Bytes<{limit}>",
+                        layout.name, layout.offset, layout.size
+                    ),
+                    field.span,
+                    "keep every field within the declared Bytes<N> bounds",
+                );
+            }
             fields.push(layout);
             cursor = next;
         }
@@ -80,8 +93,15 @@ impl<'a> Builder<'a> {
         } else {
             natural_align.max(1)
         };
-        let struct_align = self.struct_align(&attrs, base_align, item_span);
-        let size = self.struct_size(&attrs, cursor, struct_align, item_span)?;
+        let struct_align = if attrs.field_size.is_some() {
+            1
+        } else {
+            self.struct_align(&attrs, base_align, item_span)
+        };
+        let size = match attrs.field_size {
+            Some(limit) => limit,
+            None => self.struct_size(&attrs, cursor, struct_align, item_span)?,
+        };
         let layout = StructLayout {
             def,
             size,
@@ -131,13 +151,22 @@ impl<'a> Builder<'a> {
         } else {
             explicit.map_or(natural, |value| value.max(natural))
         };
-        let Some(offset) = align_up(cursor, field_align) else {
-            self.overflow(field.span);
-            return None;
-        };
-        let Some(next) = offset.checked_add(size) else {
-            self.overflow(field.span);
-            return None;
+        let (offset, next) = if let Some(explicit) = field.offset {
+            let Some(next) = explicit.checked_add(size) else {
+                self.overflow(field.span);
+                return None;
+            };
+            (explicit, next)
+        } else {
+            let Some(offset) = align_up(cursor, field_align) else {
+                self.overflow(field.span);
+                return None;
+            };
+            let Some(next) = offset.checked_add(size) else {
+                self.overflow(field.span);
+                return None;
+            };
+            (offset, next)
         };
         *natural_align = (*natural_align).max(field_align);
         let unaligned = natural > 1 && offset % natural != 0;

@@ -83,6 +83,7 @@ pub struct FieldDef {
     pub ty: TypeExpr,
     pub attributes: Vec<Attribute>,
     pub span: ByteSpan,
+    pub offset: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

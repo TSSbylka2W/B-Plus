@@ -181,3 +181,28 @@ fn lays_out_big_endian_types_and_checks_conversions() {
     );
     check_ok("fn f(x: be_u32) -> u32 { return x as u32 }\nfn main() {}");
 }
+
+#[test]
+fn lays_out_field_views_with_explicit_offsets_and_bounds() {
+    let source = "field Header : Bytes<16> { tag: u16 @ 0, flags: u8 @ 3, value: u32 @ 4, big: be_u64 @ 8 }\nfn main() {}\n";
+    let layout = layout_of(source, "Header");
+    assert_eq!(layout.size, 16);
+    assert_eq!(layout.align, 1);
+    let offsets: Vec<u64> = layout.fields.iter().map(|field| field.offset).collect();
+    assert_eq!(offsets, vec![0, 3, 4, 8]);
+    let sizes: Vec<u64> = layout.fields.iter().map(|field| field.size).collect();
+    assert_eq!(sizes, vec![2, 1, 4, 8]);
+    assert!(!layout.fields[1].unaligned);
+    assert_eq!(
+        check_error_codes("field Bad : Bytes<8> { wide: u64 @ 4 }\nfn main() {}"),
+        vec!["E0323".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("field Bad : Bytes<8> { tail: u16 @ 7 }\nfn main() {}"),
+        vec!["E0323".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("field Empty : Bytes<0> {}\nfn main() {}"),
+        vec!["E0323".to_owned()]
+    );
+}

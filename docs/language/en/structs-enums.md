@@ -85,6 +85,37 @@ source remains allowed. Violations are reported as `E0333`: local `View`
 values, `View`/`*View` fields or globals, returning `*View`, a second view, and
 writing the source while a view is active. Example: `examples/view_structs.bplus`.
 
+### Field views and `Bytes<N>`
+
+`field Name : Bytes<N> { field: type @ offset ... }` declares a fixed-size
+zero-copy view struct of exactly `N` bytes with explicit field offsets. Layout
+checking reports `E0323` when a field crosses the `Bytes<N>` bounds; the struct
+has size `N` and alignment 1. Access it through `view Name` (equivalent to
+`*Name`) from a rooted owner:
+
+```bplus
+field Header : Bytes<8> {
+    kind: u16 @ 0
+    len: u16 @ 2
+    payload: u32 @ 4
+}
+
+fn total(header: view Header) -> i64 {
+    return ((*header).kind as i64) + ((*header).payload as i64)
+}
+
+fn main() {
+    var raw: [8]u8 = [1, 0, 2, 0, 5, 0, 0, 0]
+    let header: view Header = (&mut raw) as view Header
+    print_i64(total(header))
+}
+```
+
+`Bytes<N>` is an alias for `[N]u8` and also works as an ordinary type.
+`BitPlane<N>` is a dense N-bit plane (`N` a multiple of 8; 8/16/32/64 bits map
+to an unsigned integer of that size, 128/256 bits map to `u8x16`/`u8x32`) with
+`+ - ^ & | ~ == !=`.
+
 ## Derived traits
 
 Structs and enums can derive the built-in traits `Clone`, `Eq` and `Debug`:

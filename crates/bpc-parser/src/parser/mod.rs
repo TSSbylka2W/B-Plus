@@ -6,6 +6,7 @@ mod expr_primary;
 mod expr_when;
 mod import_item;
 mod item;
+mod item_field;
 mod item_prefix;
 mod item_trait;
 mod names;

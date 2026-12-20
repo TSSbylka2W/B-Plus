@@ -90,6 +90,7 @@
 | [E0320](#E0320) | invalid layout attribute | `layout` |
 | [E0321](#E0321) | invalid alignment | `layout` |
 | [E0322](#E0322) | layout overflow or recursion | `layout` |
+| [E0323](#E0323) | field view bounds violation | `layout` |
 | [E0324](#E0324) | implicit endian conversion | `type` |
 | [E0325](#E0325) | packed struct in GPU resource | `layout` |
 | [E0326](#E0326) | big-endian field in GPU resource | `layout` |
@@ -752,6 +753,26 @@ struct layout size overflows 64-bit size or is recursive
 
 ```bplus
 #[repr(C)] struct A { b: B }
+```
+
+<a id="E0323"></a>
+
+### E0323 — field view bounds violation
+
+- **Слой:** `layout`
+- **Где выдаётся:** `crates/bpc-typecheck/src/layout/builder.rs`
+- **Шаблон сообщения:**
+
+```text
+field `{field}` at offset {offset} with size {size} exceeds Bytes<{limit}>
+```
+
+**Подсказка:** keep every field within the declared Bytes<N> bounds
+
+**Пример:**
+
+```bplus
+field Header : Bytes<8> { wide: u64 @ 4 }
 ```
 
 <a id="E0324"></a>

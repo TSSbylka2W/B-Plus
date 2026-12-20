@@ -94,7 +94,7 @@ impl Parser {
     }
 }
 
-fn parse_bound_number(raw: &str) -> Option<i128> {
+pub(super) fn parse_bound_number(raw: &str) -> Option<i128> {
     let clean = raw.replace('_', "");
     let (radix, digits) = clean
         .strip_prefix("0x")

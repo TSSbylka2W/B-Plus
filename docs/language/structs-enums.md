@@ -107,6 +107,38 @@ fn main() {
 второй view и запись в источник при активном view. Пример:
 `examples/view_structs.bplus`.
 
+### Field-views и `Bytes<N>`
+
+Объявление `field Name : Bytes<N> { поле: тип @ offset ... }` создаёт
+zero-copy view-структуру фиксированного размера `N` байт с явными смещениями
+полей. Размер и смещения проверяются на этапе layout: выход поля за границы
+`Bytes<N>` даёт `E0323`, struct имеет размер ровно `N` байт (`sizeof(Name) ==
+N`) и alignment 1. Обращение выполняется через `view Name` (синоним `*Name`)
+от корневого владельца:
+
+```bplus
+field Header : Bytes<8> {
+    kind: u16 @ 0
+    len: u16 @ 2
+    payload: u32 @ 4
+}
+
+fn total(header: view Header) -> i64 {
+    return ((*header).kind as i64) + ((*header).payload as i64)
+}
+
+fn main() {
+    var raw: [8]u8 = [1, 0, 2, 0, 5, 0, 0, 0]
+    let header: view Header = (&mut raw) as view Header
+    print_i64(total(header))
+}
+```
+
+`Bytes<N>` — синоним `[N]u8`, доступен и как обычный тип. `BitPlane<N>` —
+плотная битовая плоскость из `N` бит (`N` кратно 8; для 8/16/32/64 бит
+представлена целым беззнаковым типом соответствующего размера, для 128/256
+бит — `u8x16`/`u8x32`) с операторами `+ - ^ & | ~ == !=`.
+
 ## Выводимые трейты (derive)
 
 Для структур и перечислений можно вывести встроенные трейты `Clone`, `Eq` и

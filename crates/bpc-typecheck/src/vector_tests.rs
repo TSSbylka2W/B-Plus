@@ -95,3 +95,16 @@ fn rejects_vector_unary_and_bad_casts() {
         "E0302",
     );
 }
+
+#[test]
+fn accepts_bitplane_types_and_operators() {
+    accepts(
+        "fn mix(a: BitPlane<8>, b: BitPlane<8>) -> BitPlane<8> { return (a + b) ^ (a - b) & (a | b) } fn main() { let a: BitPlane<8> = 5 as BitPlane<8>; let b: BitPlane<8> = 3 as BitPlane<8>; let x = mix(a, b); let y = ~x; let same = x == y; print_bool(same); print_i64(sizeof(x)) }",
+    );
+    accepts(
+        "fn mix(a: BitPlane<128>, b: BitPlane<128>) -> BitPlane<128> { return (a ^ b) | (a & ~b) } fn main() { let raw: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; let a: BitPlane<128> = raw as BitPlane<128>; let b: BitPlane<128> = mix(a, ~a); let same = a == b; print_bool(same); let bytes: [16]u8 = b as [16]u8; print_i64(bytes[0] as i64) }",
+    );
+    accepts(
+        "fn main() { let raw: [32]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]; let p: BitPlane<256> = raw as BitPlane<256>; let q: BitPlane<256> = (p + p) ^ p; print_i64(sizeof(q)) }",
+    );
+}
