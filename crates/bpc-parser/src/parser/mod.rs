@@ -20,6 +20,8 @@ use bpc_lexer::{Lexer, Token, TokenKind};
 
 pub type ParseResult<T> = Result<T, ()>;
 
+const MAX_PARSE_DEPTH: usize = 128;
+
 pub struct Parser {
     source: String,
     file: String,
@@ -31,6 +33,7 @@ pub struct Parser {
     pending_functions: Vec<crate::ast::Item>,
     closure_counter: usize,
     async_depth: usize,
+    depth: usize,
 }
 
 impl Parser {
@@ -52,7 +55,28 @@ impl Parser {
             pending_functions: Vec::new(),
             closure_counter: 0,
             async_depth: 0,
+            depth: 0,
         }
+    }
+
+    pub(crate) fn nested<T>(
+        &mut self,
+        action: impl FnOnce(&mut Self) -> ParseResult<T>,
+    ) -> ParseResult<T> {
+        if self.depth >= MAX_PARSE_DEPTH {
+            let span = self.peek().span();
+            self.error_code(
+                "E0002",
+                span,
+                "source nesting is too deep".to_owned(),
+                "simplify deeply nested expressions, blocks, types or patterns",
+            );
+            return Err(());
+        }
+        self.depth += 1;
+        let result = action(self);
+        self.depth -= 1;
+        result
     }
 
     pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {

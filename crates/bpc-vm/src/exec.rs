@@ -7,6 +7,8 @@ use bpc_hir::FunctionId;
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
 use bpc_parser::ast::UnaryOp;
 
+const MAX_CALL_DEPTH: usize = 256;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VmOutput {
     pub stdout: Vec<u8>,
@@ -57,6 +59,7 @@ pub struct Vm<'a> {
     pub(crate) files: crate::file_io::FileState,
     pub(crate) threads: crate::threads::ThreadState,
     steps: u64,
+    depth: usize,
 }
 
 impl<'a> Vm<'a> {
@@ -73,6 +76,7 @@ impl<'a> Vm<'a> {
             files: crate::file_io::FileState::new(),
             threads: crate::threads::ThreadState::new(),
             steps: 0,
+            depth: 0,
         }
     }
 
@@ -86,6 +90,21 @@ impl<'a> Vm<'a> {
     }
 
     pub fn call(
+        &mut self,
+        id: FunctionId,
+        args: &[u64],
+        sret: Option<u64>,
+    ) -> Result<Option<u64>, VmError> {
+        if self.depth >= MAX_CALL_DEPTH {
+            return Err(VmError::new("call depth limit exceeded"));
+        }
+        self.depth += 1;
+        let result = self.call_inner(id, args, sret);
+        self.depth -= 1;
+        result
+    }
+
+    fn call_inner(
         &mut self,
         id: FunctionId,
         args: &[u64],

@@ -240,6 +240,30 @@ fn parses_const_generic_params_and_symbolic_array_length() {
 }
 
 #[test]
+fn rejects_excessive_nesting_with_diagnostic() {
+    let cases = [
+        format!("fn main() {{ {}1{} }}", "(".repeat(500), ")".repeat(500)),
+        format!("fn main() {{ {}true {{ 1; }} }}", "if true { ".repeat(500)),
+        format!("fn main() {{ {}1; }}", "while true { ".repeat(500)),
+        format!("fn f(x: {}i64) {{}}", "*".repeat(500)),
+        format!("fn main() {{ let x = {}; }}", "!".repeat(500)),
+        format!(
+            "fn main() {{ match 1 {{ {}1{} => 1 }} }}",
+            "Option::Some(".repeat(500),
+            ")".repeat(500)
+        ),
+    ];
+    for source in cases {
+        let error = parse_program(&source, "deep.bplus").expect_err("must fail cleanly");
+        assert!(
+            error.diagnostics().iter().any(|d| d.id() == "E0002"),
+            "expected E0002, got {:?}",
+            error.diagnostics()
+        );
+    }
+}
+
+#[test]
 fn rejects_non_integer_const_parameter_type() {
     let error = parse_program("struct Buf<const N: bool> { data: [N]i64 }", "bad.bplus")
         .expect_err("must fail");

@@ -62,6 +62,7 @@ pub fn compile(
         }
     }
     emit_trap(&mut asm, layout.abort());
+    emit_trap(&mut asm, layout.arith());
     layout.bind_freestanding_data(&mut asm, program);
     let start = layout.start();
     let mut code = asm.finish();

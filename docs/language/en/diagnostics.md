@@ -84,7 +84,7 @@ does not change the command exit code. Log open/write failures are ignored.
 
 ## Complete list of active codes
 
-The table below contains all **115** codes currently emitted by the
+The table below contains all **116** codes currently emitted by the
 compiler. Stage is the value of `stage` in `bpc explain`; message templates
 may be refined by substitutions. Retired Zig-era codes (`E0003`, `E0004`,
 `E0103`, `E0105`, `E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`,
@@ -93,6 +93,7 @@ may be refined by substitutions. Retired Zig-era codes (`E0003`, `E0004`,
 | Code | Title | Stage | Message template |
 |------|-------|-------|------------------|
 | [E0001](../../../AGENTS/ERROR_CODES.md#E0001) | unexpected token | `parse` | expected {expected}, found {found} |
+| [E0002](../../../AGENTS/ERROR_CODES.md#E0002) | source nesting too deep | `parse` | source nesting is too deep |
 | [E0101](../../../AGENTS/ERROR_CODES.md#E0101) | unknown name | `sema` | cannot find '{name}' in this scope |
 | [E0102](../../../AGENTS/ERROR_CODES.md#E0102) | duplicate declaration | `sema` | '{name}' is already declared |
 | [E0104](../../../AGENTS/ERROR_CODES.md#E0104) | unresolved import | `sema` | cannot resolve import '{path}' |

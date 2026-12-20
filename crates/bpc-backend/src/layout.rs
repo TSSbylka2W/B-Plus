@@ -15,6 +15,7 @@ pub struct Layout {
     read_byte: usize,
     line: usize,
     abort: usize,
+    arith: usize,
     alloc: usize,
     heap_state: usize,
 }
@@ -54,6 +55,7 @@ impl Layout {
             read_byte: asm.label(),
             line: asm.label(),
             abort: asm.label(),
+            arith: asm.label(),
             alloc: asm.label(),
             heap_state: asm.label(),
         }
@@ -81,6 +83,10 @@ impl Layout {
 
     pub fn abort(&self) -> usize {
         self.abort
+    }
+
+    pub fn arith(&self) -> usize {
+        self.arith
     }
 
     pub fn alloc(&self) -> usize {

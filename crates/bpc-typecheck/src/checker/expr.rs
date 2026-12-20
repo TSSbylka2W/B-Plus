@@ -26,6 +26,19 @@ impl Checker<'_> {
         let actual = self.infer_expr(expr, expected);
         if let Some(expected_ty) = expected {
             if expected_ty.coerces_from_array(&actual) {
+                if matches!(expected_ty, Ty::Array { length: None, .. }) {
+                    let origins = self.place_paths(expr);
+                    if origins.is_empty() && !self.declaring_global {
+                        self.error(
+                            "E0334",
+                            "slice must borrow a named array value".to_owned(),
+                            expr.span,
+                            "create a slice from a local or global array variable",
+                        );
+                    } else {
+                        self.set_origins(expr.span, origins);
+                    }
+                }
                 self.types.insert(expr.span, actual);
                 self.coerced.insert(expr.span, expected_ty.clone());
                 return expected_ty.clone();
@@ -51,7 +64,7 @@ impl Checker<'_> {
     }
 
     fn with_origins(&mut self, span: ByteSpan, ty: Ty, origins: BTreeSet<BorrowPath>) -> Ty {
-        if type_may_hold_ref(&ty) || self.tracks_view_origins(&ty) {
+        if type_may_hold_ref(&ty) {
             self.set_origins(span, origins);
         }
         ty
@@ -98,8 +111,16 @@ impl Checker<'_> {
             }
             ExprKind::Call { callee, args } => {
                 let ty = self.infer_call(callee, args);
-                let spans: Vec<ByteSpan> = args.iter().map(|arg| arg.span).collect();
-                let origins = self.origins_from(&spans);
+                let arena = matches!(
+                    &callee.kind,
+                    ExprKind::Identifier(name) if name == "__bpc_arena_alloc"
+                );
+                let origins = if arena {
+                    BTreeSet::new()
+                } else {
+                    let spans: Vec<ByteSpan> = args.iter().map(|arg| arg.span).collect();
+                    self.origins_from(&spans)
+                };
                 self.with_origins(expr.span, ty, origins)
             }
             ExprKind::Member { object, name } => self.infer_member_place(expr, object, name),
@@ -162,18 +183,7 @@ impl Checker<'_> {
                 }
                 Ty::Never
             }
-            ExprKind::Try(inner) => {
-                self.error(
-                    "E0311",
-                    "`?` may only be used in a function returning `Result` or `Option`"
-                        .to_owned(),
-                    expr.span,
-                    "return `Result` or `Option` from this function, or handle the error with `match`",
-                );
-                let ty = self.check_expr(inner, expected);
-                self.copy_origins(inner.span, expr.span);
-                ty
-            }
+            ExprKind::Try(inner) => self.infer_try(inner, expected, expr.span),
             ExprKind::Paren(inner) => {
                 let ty = self.check_expr(inner, expected);
                 self.copy_origins(inner.span, expr.span);
@@ -181,10 +191,24 @@ impl Checker<'_> {
             }
             ExprKind::Cast { operand, target } => {
                 let ty = self.infer_cast(operand, target);
-                self.origin_from_one(expr.span, ty, operand.span)
+                let origins = self.expr_origins(operand.span);
+                self.set_origins(expr.span, origins);
+                ty
             }
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
+    }
+
+    fn infer_try(&mut self, inner: &Expr, expected: Option<&Ty>, span: ByteSpan) -> Ty {
+        self.error(
+            "E0311",
+            "`?` may only be used in a function returning `Result` or `Option`".to_owned(),
+            span,
+            "return `Result` or `Option` from this function, or handle the error with `match`",
+        );
+        let ty = self.check_expr(inner, expected);
+        self.copy_origins(inner.span, span);
+        ty
     }
 
     fn infer_identifier_read(&mut self, name: &str, span: ByteSpan) -> Ty {
@@ -196,7 +220,8 @@ impl Checker<'_> {
             self.check_read_conflict(name, span);
         }
         let origins = self.lookup(name).map_or_default(|binding| binding.origins);
-        self.with_origins(span, ty, origins)
+        self.set_origins(span, origins);
+        ty
     }
 
     fn infer_member_place(&mut self, expr: &Expr, object: &Expr, name: &str) -> Ty {

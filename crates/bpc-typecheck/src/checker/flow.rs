@@ -1,5 +1,4 @@
 use super::Checker;
-use super::borrow::type_may_hold_ref;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{AssignOp, Expr, ExprKind, TypeExpr, UnaryOp};
@@ -16,12 +15,7 @@ impl Checker<'_> {
                 "assign a value matching the target type",
             );
             if let ExprKind::Identifier(name) = &target.kind {
-                let origins =
-                    if type_may_hold_ref(&target_ty) || self.tracks_view_origins(&target_ty) {
-                        self.expr_origins(value.span)
-                    } else {
-                        std::collections::BTreeSet::new()
-                    };
+                let origins = self.expr_origins(value.span);
                 self.update_binding_origins(name, origins);
             }
             return Ty::Void;

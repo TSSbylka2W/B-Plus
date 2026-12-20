@@ -83,7 +83,7 @@ bpc fix broken.bplus -w       # перезаписать файл
 
 ## Полный список активных кодов
 
-Ниже перечислены все **115** кодов, которые сейчас выдаёт компилятор.
+Ниже перечислены все **116** кодов, которые сейчас выдаёт компилятор.
 Слой — значение `stage` в `bpc explain`; шаблон может уточняться
 подстановками. Устаревшие коды Zig-эпохи (`E0003`, `E0004`, `E0103`,
 `E0105`, `E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`,
@@ -92,6 +92,7 @@ bpc fix broken.bplus -w       # перезаписать файл
 | Код | Название | Слой | Шаблон сообщения |
 |-----|----------|------|------------------|
 | [E0001](../../AGENTS/ERROR_CODES.md#E0001) | unexpected token | `parse` | expected {expected}, found {found} |
+| [E0002](../../AGENTS/ERROR_CODES.md#E0002) | source nesting too deep | `parse` | source nesting is too deep |
 | [E0101](../../AGENTS/ERROR_CODES.md#E0101) | unknown name | `sema` | cannot find '{name}' in this scope |
 | [E0102](../../AGENTS/ERROR_CODES.md#E0102) | duplicate declaration | `sema` | '{name}' is already declared |
 | [E0104](../../AGENTS/ERROR_CODES.md#E0104) | unresolved import | `sema` | cannot resolve import '{path}' |

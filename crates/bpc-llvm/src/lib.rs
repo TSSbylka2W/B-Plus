@@ -43,6 +43,8 @@ pub fn emit_with_triple(program: &bpc_mir::MirProgram, triple: &str) -> Result<S
 }
 
 #[cfg(test)]
+mod emitter_div_tests;
+#[cfg(test)]
 mod emitter_tests;
 #[cfg(test)]
 mod secret_tests;

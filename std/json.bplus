@@ -101,7 +101,10 @@ fn json_skip_string(src: *u8, len: i64, pos: *i64) -> bool {
 }
 
 #[depth(64)]
-fn json_skip_value(src: *u8, len: i64, pos: *i64) -> bool {
+fn json_skip_value(src: *u8, len: i64, pos: *i64, depth: i64) -> bool {
+    if depth > 64 {
+        return false
+    }
     json_ws(src, len, pos)
     if pos[0] >= len {
         return false
@@ -126,7 +129,7 @@ fn json_skip_value(src: *u8, len: i64, pos: *i64) -> bool {
                 return false
             }
             pos[0] = pos[0] + 1
-            if !json_skip_value(src, len, pos) {
+            if !json_skip_value(src, len, pos, depth + 1) {
                 return false
             }
             json_ws(src, len, pos)
@@ -153,7 +156,7 @@ fn json_skip_value(src: *u8, len: i64, pos: *i64) -> bool {
             return true
         }
         while pos[0] < len {
-            if !json_skip_value(src, len, pos) {
+            if !json_skip_value(src, len, pos, depth + 1) {
                 return false
             }
             json_ws(src, len, pos)
@@ -208,7 +211,7 @@ fn json_valid(text: string) -> bool {
     let src: *u8 = text as *u8
     json_ws(src, len, pos)
     let valid: bool = if pos[0] < len {
-        json_skip_value(src, len, pos)
+        json_skip_value(src, len, pos, 0)
     } else {
         false
     }
@@ -263,7 +266,7 @@ fn json_find_value(text: string, key: string) -> i64 {
                 json_ws(src, len, pos)
                 if match_key {
                     found = pos[0]
-                } else if !json_skip_value(src, len, pos) {
+                } else if !json_skip_value(src, len, pos, 0) {
                     pos[0] = len
                 }
             } else {

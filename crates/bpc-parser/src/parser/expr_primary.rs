@@ -214,6 +214,10 @@ impl Parser {
     }
 
     fn parse_if_expression(&mut self) -> ParseResult<Expr> {
+        self.nested(Self::parse_if_expression_inner)
+    }
+
+    fn parse_if_expression_inner(&mut self) -> ParseResult<Expr> {
         let keyword = self.expect(TokenKind::KwIf, "expected if")?;
         let condition = self.with_struct_literal(false, Self::parse_expr)?;
         let then_branch = self.parse_block()?;

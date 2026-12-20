@@ -134,9 +134,9 @@ impl Rules<'_> {
         {
             self.report(
                 "E0417",
-                "references cannot be stored in globals".to_owned(),
+                "references and slices cannot be stored in globals".to_owned(),
                 statement.span,
-                "store an owned value or pass the reference to a function",
+                "store an owned value or pass the borrow to a function",
             );
         }
         if let Some(init) = &let_stmt.init {
