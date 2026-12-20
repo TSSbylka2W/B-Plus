@@ -5,9 +5,6 @@ All notable changes to B+ are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Release archives and per-version notes live in [`releases/`](releases/README.md);
-the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
-
 ## [Unreleased]
 
 ### Added
@@ -318,8 +315,4 @@ the version-by-version overview is [`releases/HISTORY.md`](releases/HISTORY.md).
 - E2E runner detects the host platform and validates both PE and ELF images.
 - `build.ps1` works on Windows and Linux and adds `release` and `package`.
 
-[Unreleased]: https://gitlab.com/vibecodersru/B-Plus/-/commits/main
-[0.2.2]: releases/0.2.2/NOTES.md
-[0.2.1]: releases/0.2.1/NOTES.md
-[0.2.0]: releases/0.2.0/NOTES.md
-[0.1.0]: releases/0.1.0/NOTES.md
+[Unreleased]: https://gitlab.com/bylka2W/B-Plus/-/commits/main

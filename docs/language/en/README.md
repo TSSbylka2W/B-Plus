@@ -53,8 +53,7 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 
 `cargo test --workspace` includes all crate unit tests and the
 `tests/lessons/` diagnostics lessons; the E2E runner executes
-`tests/e2e/cases.txt`. The `zig/` tree and `build.ps1` belong to the legacy Zig
-implementation.
+`tests/e2e/cases.txt`.
 
 ## Important
 

@@ -54,7 +54,6 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 
 `cargo test --workspace` включает unit-тесты всех крейтов и уроки
 `tests/lessons/`; E2E-раннер прогоняет кейсы из `tests/e2e/cases.txt`.
-Дерево `zig/` и `build.ps1` относятся к устаревшей Zig-реализации.
 
 ## Важно
 
