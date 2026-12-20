@@ -11,7 +11,7 @@ state Opened {
     exit { print("lock") }
 }
 
-state Broken {
+final state Broken {
     entry { print("broken") }
 }
 

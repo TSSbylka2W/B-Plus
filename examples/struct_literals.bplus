@@ -10,17 +10,13 @@ struct Triple {
 }
 
 fn main() {
-    -- Both comment styles work inside function bodies.
-    // Type is inferred from the literal.
     var p = Point { x: 10, y: 20 }
     print_i64(p.x + p.y)
 
-    // Fields may be listed in any order.
     var q: Point = Point { y: 7, x: 3 }
     print_i64(q.x)
     print_i64(q.y)
 
-    // Omitted fields are zero-filled.
     var t = Triple { c: 30, a: 10 }
     print_i64(t.a + t.b + t.c)
 }

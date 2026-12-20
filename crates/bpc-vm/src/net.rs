@@ -14,6 +14,7 @@ pub struct NetState {
     next: i64,
     sockets: BTreeMap<i64, Handle>,
     timeouts: BTreeMap<i64, u32>,
+    pub(crate) rings: BTreeMap<i64, crate::uring::RingState>,
 }
 
 impl NetState {
@@ -22,12 +23,18 @@ impl NetState {
             next: 3,
             sockets: BTreeMap::new(),
             timeouts: BTreeMap::new(),
+            rings: BTreeMap::new(),
         }
     }
 
-    fn insert(&mut self, handle: Handle) -> i64 {
+    pub(crate) fn alloc_id(&mut self) -> i64 {
         let id = self.next;
         self.next = self.next.saturating_add(1);
+        id
+    }
+
+    fn insert(&mut self, handle: Handle) -> i64 {
+        let id = self.alloc_id();
         self.sockets.insert(id, handle);
         id
     }
@@ -48,6 +55,19 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::NetSetNonblocking => set_nonblocking(vm, args)?,
         BuiltinFunction::NetSetTimeout => set_timeout(vm, args)?,
         BuiltinFunction::NetTcpConnectTimeout => tcp_connect_timeout(vm, args)?,
+        BuiltinFunction::RawNetOpen
+        | BuiltinFunction::RawNetRecv
+        | BuiltinFunction::RawNetSend
+        | BuiltinFunction::RawNetClose
+        | BuiltinFunction::AfXdpOpen
+        | BuiltinFunction::AfXdpRecv
+        | BuiltinFunction::AfXdpSend
+        | BuiltinFunction::AfXdpClose
+        | BuiltinFunction::RioOpen
+        | BuiltinFunction::RioRecv
+        | BuiltinFunction::RioSend
+        | BuiltinFunction::RioWait
+        | BuiltinFunction::RioClose => -1,
         BuiltinFunction::NetIocpCreate
         | BuiltinFunction::NetIocpAssociate
         | BuiltinFunction::NetIocpRecv
@@ -61,9 +81,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         | BuiltinFunction::IoUringRecv
         | BuiltinFunction::IoUringSend
         | BuiltinFunction::IoUringWait
-        | BuiltinFunction::IoUringClose => {
-            return Err(VmError::new("io_uring is unavailable in the VM"));
-        }
+        | BuiltinFunction::IoUringClose => crate::uring::builtin(vm, kind, args)?,
         _ => return Err(VmError::new("non-network builtin reached network runtime")),
     };
     Ok(value.cast_unsigned())
@@ -137,7 +155,7 @@ fn udp_bind(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     })
 }
 
-fn send(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
+pub fn send(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let fd = signed(args, 0)?;
     let address = arg(args, 1)?;
     let Some(len) = length(args, 2)? else {
@@ -151,7 +169,7 @@ fn send(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     Ok(result.map_or(-1, result_i64))
 }
 
-fn recv(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
+pub fn recv(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let fd = signed(args, 0)?;
     let address = arg(args, 1)?;
     let Some(len) = length(args, 2)? else {

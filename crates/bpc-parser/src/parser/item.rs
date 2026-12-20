@@ -15,6 +15,8 @@ impl Parser {
             exported,
             async_token,
             comptime_token,
+            final_state,
+            is_view,
         } = self.parse_item_prefix()?;
         let mut kind = match self.kind() {
             TokenKind::KwFn => {
@@ -56,6 +58,7 @@ impl Parser {
             TokenKind::KwStruct => {
                 let mut item = self.parse_struct()?;
                 item.attributes = attributes;
+                item.is_view = is_view;
                 ItemKind::Struct(item)
             }
             TokenKind::KwEnum => {
@@ -63,7 +66,11 @@ impl Parser {
                 item.attributes = attributes;
                 ItemKind::Enum(item)
             }
-            TokenKind::KwState => ItemKind::State(self.parse_state()?),
+            TokenKind::KwState => {
+                let mut state = self.parse_state()?;
+                state.final_state = final_state;
+                ItemKind::State(state)
+            }
             TokenKind::KwEntry => ItemKind::Entry(self.parse_entry()?),
             TokenKind::KwFire => ItemKind::Fire(self.parse_fire()?),
             TokenKind::KwPipeline => ItemKind::Pipeline(self.parse_pipeline()?),
@@ -178,6 +185,7 @@ impl Parser {
             name,
             type_params,
             const_params,
+            is_view: false,
             attributes: Vec::new(),
             fields,
         })

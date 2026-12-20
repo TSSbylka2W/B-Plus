@@ -6,6 +6,8 @@ pub(super) struct ItemPrefix {
     pub(super) exported: bool,
     pub(super) async_token: Option<Token>,
     pub(super) comptime_token: Option<Token>,
+    pub(super) final_state: bool,
+    pub(super) is_view: bool,
 }
 
 impl Parser {
@@ -35,6 +37,18 @@ impl Parser {
                 span: token.span(),
             });
         }
+        let final_state = self.at(TokenKind::Identifier)
+            && self.text(self.peek()) == "final"
+            && self.kind_at(1) == TokenKind::KwState;
+        if final_state {
+            self.advance();
+        }
+        let is_view = self.at(TokenKind::Identifier)
+            && self.text(self.peek()) == "view"
+            && self.kind_at(1) == TokenKind::KwStruct;
+        if is_view {
+            self.advance();
+        }
         if !attributes.is_empty()
             && !matches!(
                 self.kind(),
@@ -63,6 +77,8 @@ impl Parser {
             exported,
             async_token,
             comptime_token,
+            final_state,
+            is_view,
         })
     }
 }

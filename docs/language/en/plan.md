@@ -56,7 +56,7 @@ state Opened {
     entry { print("opened\n") }
 }
 
-state Broken {
+final state Broken {
     entry { print("broken\n") }
 }
 
@@ -226,7 +226,7 @@ state Opened {
     on close -> Locked
 }
 
-state Broken {
+final state Broken {
     entry { print("broken\n") }
 }
 
@@ -247,9 +247,50 @@ fire close
 | `fire` | ✅ | deterministic order |
 | state variables across transitions | ✅ | slots, E2E covered |
 | `stdin` to events | ✅ | `fire stdin`, E2E covered |
+| `final state` | ✅ | terminal states and strict checks E0454–E0459 |
+| `bpc graph [--mermaid\|--html]` | ✅ | PLAN + pipeline diagrams |
+
+## Final states and graph checks
+
+The first declared state is the initial state. A state with no outgoing
+transitions is a terminal state only when it is declared `final`:
+
+```b+
+final state Done {
+    entry { print("done\n") }
+}
+```
+
+The strict checker builds the state graph at compile time and rejects:
+
+- `E0454` — a state that is unreachable from the initial state through
+  `on`/`always` transitions (`Self` loops back to the same state; guards are
+  treated as possibly true);
+- `E0455` — a non-`final` state that has no outgoing transitions;
+- `E0456` — a reachable cycle made entirely of unguarded `always` transitions
+  (including `always -> Self`): add a guard, a fallback event, or break the cycle;
+- `E0457` — a transition for an event after an earlier unguarded transition for
+  the same event in the same state can never be selected (shadowed);
+- `E0458` — a transition guard is impure: it assigns, accesses a global variable,
+  or calls an effectful builtin or transitively impure function; pure expressions
+  and effect-free functions are accepted;
+- `E0459` — a `fire` with no `on` handler in any reachable state (`fire stdin` is
+  exempt because event names are read dynamically).
+
+The `always`-cycle, shadowed-transition, and `fire` checks consider only reachable
+states and executable transitions to avoid duplicating unreachable-code diagnostics.
+
+`bpc graph <file>` prints the PLAN state diagram and pipeline stages as
+Mermaid `stateDiagram-v2` / `flowchart` source; `bpc graph <file> --html
+[-o out.html]` writes a self-contained HTML page with inline SVG, transition
+tables and the pass dependency table. For pipelines the page lists
+independent pass pairs that share a read buffer and write disjoint buffers
+without hazards.
 
 State variables keep their values across transitions and separate `fire`
-calls. Variables declared inside one handler body are locals.
+calls. Variables declared inside one handler body are locals. A state variable
+is visible only inside its own `state`; cross-state access is rejected by
+resolver scopes.
 
 ## See also
 

@@ -51,7 +51,7 @@ impl Checker<'_> {
     }
 
     fn with_origins(&mut self, span: ByteSpan, ty: Ty, origins: BTreeSet<BorrowPath>) -> Ty {
-        if type_may_hold_ref(&ty) {
+        if type_may_hold_ref(&ty) || self.tracks_view_origins(&ty) {
             self.set_origins(span, origins);
         }
         ty

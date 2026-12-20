@@ -17,7 +17,7 @@ use bpc_parser::ast::{ItemKind, Program, StmtKind};
 
 const BUILTIN_TYPES: &[&str] = &[
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "be_u16", "be_u32", "be_u64", "f32",
-    "f64", "bool", "string", "void", "any", "Net", "Fs", "Global", "Ffi",
+    "f64", "bool", "string", "void", "any", "Net", "NetRaw", "NetLocal", "Fs", "Global", "Ffi",
 ];
 
 pub fn resolve_program(program: &Program, file: &str) -> Result<Resolution, ResolveError> {

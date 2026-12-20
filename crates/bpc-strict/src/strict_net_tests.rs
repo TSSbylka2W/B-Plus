@@ -33,12 +33,12 @@ fn codes(source: &str) -> Vec<String> {
     }
 }
 
-fn accepts(source: &str) {
+pub fn accepts(source: &str) {
     let found = codes(source);
     assert!(found.is_empty(), "expected clean check, got {found:?}");
 }
 
-fn rejects(source: &str, expected: &str) {
+pub fn rejects(source: &str, expected: &str) {
     let found = codes(source);
     assert!(
         found.iter().any(|code| code.starts_with(expected)),

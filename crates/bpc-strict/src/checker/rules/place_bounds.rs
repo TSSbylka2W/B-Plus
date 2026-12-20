@@ -100,7 +100,7 @@ impl Rules<'_> {
         let Some(root) = self.root_var_def(object) else {
             return;
         };
-        if self.def_kind(root) != Some(DefKind::Local) {
+        if self.def_kind(root) != Some(DefKind::Local) || self.pointer_rooted_place(object) {
             return;
         }
         if let Some(InitState::Members(members)) = state.structs.get(&root)
@@ -166,13 +166,30 @@ impl Rules<'_> {
         let mut secret = self
             .root_var_def(object)
             .is_some_and(|id| Self::is_secret_alloc(state, id));
+        let mut tainted = self.root_var_def(object).is_some_and(|id| {
+            state.tainted_vars.contains(&id)
+                || state
+                    .alloc_roots
+                    .get(&id)
+                    .is_some_and(|root| state.tainted_allocs.contains(root))
+                || state.tainted_allocs.contains(&id)
+        });
         if let Some(root) = self.root_var_def(object) {
             self.check_thread_access(root, state, false, expr.span);
             self.check_ptr_target_access(root, state, false, expr.span);
+            if read {
+                self.check_alloc_var_access(
+                    root,
+                    super::domain::ThreadAccess::read(),
+                    state,
+                    expr.span,
+                );
+            }
         }
         if !(is_array && self.root_var_def(object).is_some()) {
             let value = self.eval_expr(object, state, overflow);
             secret |= value.secret;
+            tainted |= value.tainted;
             self.consume_value(&value, state, object.span);
         }
         let index_value = self.eval_expr(index, state, true);
@@ -193,6 +210,7 @@ impl Rules<'_> {
                 interval: Some(Interval::from_type(&ty)),
                 shape,
                 secret,
+                tainted,
                 ..Value::plain()
             };
         }
@@ -200,6 +218,7 @@ impl Rules<'_> {
         Value {
             shape,
             secret,
+            tainted,
             ..Value::plain()
         }
     }

@@ -62,6 +62,28 @@ fn recursion_without_a_budget_is_rejected() {
 }
 
 #[test]
+fn bounded_depth_attribute_allows_recursion() {
+    accepts(
+        "#[depth(64)] fn rec(n: i64) -> i64 { if n <= 0 { return 0 } return rec(n - 1) } fn main() { }",
+    );
+    accepts(
+        "#[depth(8)] fn a(n: i64) -> i64 { if n <= 0 { return 0 } return b(n - 1) } #[depth(8)] fn b(n: i64) -> i64 { if n <= 0 { return 0 } return a(n - 1) } fn main() { }",
+    );
+    rejects(
+        "#[depth(0)] fn rec(n: i64) -> i64 { if n <= 0 { return 0 } return rec(n - 1) } fn main() { }",
+        "E0425",
+    );
+    rejects(
+        "#[depth] fn rec(n: i64) -> i64 { if n <= 0 { return 0 } return rec(n - 1) } fn main() { }",
+        "E0425",
+    );
+    rejects(
+        "#[depth(5000)] fn rec(n: i64) -> i64 { if n <= 0 { return 0 } return rec(n - 1) } fn main() { }",
+        "E0425",
+    );
+}
+
+#[test]
 fn unconditioned_loops_are_rejected() {
     rejects("fn main() { loop { print_i64(1) } }", "E0425");
     rejects("fn main() { while true { print_i64(1) } }", "E0425");
@@ -112,4 +134,25 @@ fn oversized_stack_frames_are_rejected() {
 #[test]
 fn abort_builtins_are_rejected_in_total_functions() {
     rejects("fn main() { let ok: bool = true; assert(ok) }", "E0427");
+}
+
+#[test]
+fn stack_limit_attribute_sets_custom_frame_budget() {
+    accepts("#[stack_limit(8192)] fn isr() { let buf: [1024]i64 } fn main() { }");
+    rejects(
+        "#[stack_limit(8192)] fn isr() { let buf: [1025]i64 } fn main() { }",
+        "E0426",
+    );
+    accepts("fn main() { let buf: [1024]i64 }");
+    rejects(
+        "#[stack_limit(4096)] fn isr() { let buf: [513]i64 } fn main() { }",
+        "E0426",
+    );
+    rejects("#[stack_limit(0)] fn isr() { } fn main() { }", "E0452");
+    rejects("#[stack_limit(70000)] fn isr() { } fn main() { }", "E0452");
+    rejects("#[stack_limit] fn isr() { } fn main() { }", "E0452");
+    rejects(
+        "#[stack_limit(4096)] #[stack_limit(8192)] fn isr() { } fn main() { }",
+        "E0452",
+    );
 }

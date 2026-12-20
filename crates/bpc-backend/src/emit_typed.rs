@@ -1,4 +1,4 @@
-﻿use crate::emit::Emitter;
+use crate::emit::Emitter;
 use crate::emit_addr::DescBase;
 use crate::emit_block::BlockTarget;
 use crate::error::BackendError;

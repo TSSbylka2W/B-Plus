@@ -16,10 +16,14 @@ pub fn inline_program(program: &mut MirProgram) {
         let targets: HashMap<FunctionId, usize> = snapshot
             .iter()
             .enumerate()
+            .filter(|(_, function)| !function.secret)
             .map(|(index, function)| (function.id, index))
             .collect();
         let mut changed = false;
         for caller in &mut program.functions {
+            if caller.secret {
+                continue;
+            }
             if inline_calls(caller, &snapshot, &targets, &builtins) {
                 changed = true;
             }
@@ -131,7 +135,7 @@ fn bump(counts: &mut [u32], reg: MirVReg) {
 }
 
 fn inlineable(callee: &MirFunction, builtins: &HashSet<FunctionId>) -> bool {
-    if callee.sret.is_some() || !callee.slots.is_empty() {
+    if callee.secret || callee.sret.is_some() || !callee.slots.is_empty() {
         return false;
     }
     if callee.blocks.len() > MAX_CALLEE_BLOCKS {

@@ -1,10 +1,10 @@
 # Текущее состояние проекта
 
-Обновлено: 2026-12-19.
+Обновлено: 2026-12-20.
 
 ## Коротко
 
-- Рабочая копия: `C:\B-Plus`, ветка `main`, HEAD `fdcdbb4`.
+- Рабочая копия: `C:\B-Plus`, ветка `main`, HEAD `34bc87a`.
 - В рабочем дереве есть незакоммиченные изменения Rust-компилятора, документации
   и тестов; они сохранены, коммиты и push не делались.
 - Текущий компилятор: `bpc 1.0.0-dev` на Rust, workspace из 16 крейтов
@@ -12,25 +12,30 @@
 - Старая Zig-реализация (`zig/`, `build.ps1`, `bpc.bat`, `.gitlab-ci.yml`,
   часть `tools/*`) сохранена как legacy и в сборке `bpc` не участвует.
 - Внешних крейтов в workspace нет; нативный путь не требует LLVM, libc, CRT
-  или внешнего линкера.
+  или внешнего линкера. `unsafe` разрешён только в `bpc-sys`, остальные
+  крейты — `#![forbid(unsafe_code)]`.
 
-## Что проверено (2026-12-19)
+## Что проверено (2026-12-20)
 
 | Проверка | Результат |
 |----------|-----------|
 | `cargo test --workspace` | все тесты зелёные |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
-| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 62 passed, 0 failed |
-| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 58 passed, 0 failed (4 Windows-only пропущены) |
-| Каталог диагностик | 98 активных кодов, совпадает с `bpc explain` |
+| E2E Windows (`run.ps1 -Bpc .\target\debug\bpc.exe`) | 76 passed, 0 failed |
+| E2E Linux-цель (`run.ps1 -Target linux -Bpc ...`) | 73 passed, 0 failed (3 Windows-only пропущены) |
+| `bpc doctor` | self-test: ok (PE 14336 байт, ELF 13260 байт) |
+| `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
+| Fuzz-корпус парсера/strict | детерминированный тест без panic, 300 мутаций + 10 семян |
+| Каталог диагностик | 115 активных кодов, совпадает с `bpc explain` |
 | Лимиты кода | все `.rs` ≤ 300 строк, функции ≤ 100 строк, без BOM |
 
-Число тестов workspace по крейтам: `bpc-backend` 26, `bpc-bir` 6,
-`bpc-cli` 37 + уроки 1, `bpc-diagnostics` 13, `bpc-hir` 8, `bpc-lexer` 9,
-`bpc-llvm` 8, `bpc-mir` 19, `bpc-parser` 53, `bpc-proto` 15 (0 + 1 + 2 + 4 + 8),
-`bpc-resolver` 10, `bpc-source` 3, `bpc-strict` 108, `bpc-sys` 12,
-`bpc-typecheck` 34, `bpc-vm` 24; doc-tests — 0.
+Число тестов workspace по крейтам: `bpc-backend` 32, `bpc-bir` 6,
+`bpc-cli` 45 + уроки 1 + tooling 4, `bpc-diagnostics` 13, `bpc-hir` 8,
+`bpc-lexer` 9, `bpc-llvm` 9, `bpc-mir` 19, `bpc-parser` 58,
+`bpc-proto` 15 (0 + 1 + 2 + 4 + 8), `bpc-resolver` 10, `bpc-source` 3,
+`bpc-strict` 172, `bpc-sys` 12, `bpc-typecheck` 38, `bpc-vm` 29;
+doc-tests — 0.
 
 ## Компилятор
 
@@ -46,22 +51,32 @@
   → bpc-mir::lower_program
   → bpc-mir::optimize_program
   → bpc-mir::verify_program
-  → bpc-backend (PE32+ / ELF64 / DLL) или bpc-llvm (clang, если есть)
+  → bpc-backend (PE32+ / ELF64 / freestanding / DLL) или bpc-llvm (clang, если есть)
 ```
 
 Команды: `run`, `emit-llvm`, `check`, `strict`, `test`, `ir`, `hir`, `bir`/
-`bpl`, `cfg`, `dom`, `loops`, `fmt`, `fix`, `explain`, `dll`, `hlsl`,
-`doctor`, `--version`, `--help`. Подробности — [COMMANDS.md](COMMANDS.md).
+`bpl`, `cfg`, `dom`, `loops`, `graph`, `fmt`, `fix`, `explain`, `dll`, `hlsl`,
+`doctor`, `llms`, `init`, `mcp`, `--version`, `--help`. Подробности —
+[COMMANDS.md](COMMANDS.md).
 
 Возможности языка и проверок: два домена PLAN/METAL, `state`-машины,
 `pipeline`/HLSL, статические диапазоны и `#[total]`/`decreases`, контракты,
 эффекты, трейты/обобщения/const generics, `#[derive]`, замыкания без кучи,
 `defer`, `comptime`, `async`/`await` для файловых операций, арены, секреты,
-линейные ресурсы, сеть (TCP/UDP, IOCP/epoll/io_uring), потоки, `extern fn`.
+линейные ресурсы, сеть (TCP/UDP, IOCP/epoll/io_uring, raw_net/af_xdp/rio),
+потоки, `extern fn`, `#[stack_limit(N)]`, `#[heap_budget(N)]`, `#[hot_path]`,
+`#[pin_core(N)]`, taint сети/секреты/нонсы (`E0460`–`E0466`), SIMD-поиск и
+контрольные суммы (`mem_find_pattern`/`mem_checksum32`, `monotonic_ms`),
+`asm!`/привилегированные интринсики x86-64, типизированный MMIO
+(`std/mmio.bplus`), freestanding-цель `x86_64-none` (`--flat`/`--base`/
+`--entry`), `view struct`/`*View`, std-модули `arena`/`sync`/`crypto`/`json`/
+`http`/`redis`/`pg`/`auth`/`tls`/`net`/`raw_net`/`packet`, команды
+`bpc llms`/`bpc init`/`bpc mcp`; `dll_open`/`dll_sym`/`c_call` запрещены
+(`E0450`).
 
 ## Диагностика и документация
 
-- Каталог `bpc explain` содержит 98 кодов (`E0001`…`E0702`); коды Zig-эпохи
+- Каталог `bpc explain` содержит 115 кодов (`E0001`…`E0702`); коды Zig-эпохи
   (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
   `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) выведены из активного набора.
 - `AGENTS/ERROR_CODES.md` и таблицы `docs/language[/en]/diagnostics.md`
@@ -69,6 +84,8 @@
   точное равенство `ACTIVE_CODES` и каталога.
 - Форматы `Diagnostic` JSON и `BPC_DIAG_LOG` описаны в
   [AI_ERRORS.md](AI_ERRORS.md) и [schemas/README.md](schemas/README.md).
+- Встроенный гайд `llms.txt` доступен через `bpc llms`, `bpc init` и MCP-сервер
+  `bpc mcp` (`bpc_check`, `bpc_explain`, `bpc_guide`).
 - Языковой справочник — `docs/language/README.md` (RU) и
   `docs/language/en/README.md` (EN); обзор — `docs/LANGUAGE.md`.
 
@@ -84,10 +101,29 @@
   `cannot run <Target> image on this host` (код 1); без `-o` файл не пишется,
   ошибка та же. Linux-цель на Windows-хосте проверяется E2E структурно (ELF
   заголовок, `ET_EXEC`, `EM_X86_64`, program headers, entry в сегменте).
-- Windows-образы импортируют `kernel32.dll` (18 функций) и `ws2_32.dll`
-  (19 функций); Linux-образы — статический `ET_EXEC` без libc/`PT_INTERP`.
-- В `std/` есть `iter.bplus`, `string.bplus`, `vec.bplus`; `std/sync.bplus`
-  и типизированные lock-free каналы пока не реализованы.
+- Windows-образы импортируют `kernel32.dll` (16 функций) и `ws2_32.dll`
+  (19 функций); Linux-образы — статический `ET_EXEC` без libc/`PT_INTERP`,
+  `io_uring` и потоки работают через raw syscall'ы (`mmap`/`clone`/`wait4`).
+- В `std/` есть `iter.bplus`, `string.bplus`, `vec.bplus`, `arena.bplus`,
+  `sync.bplus`, `mmio.bplus`, `crypto.bplus` (SHA-256, HMAC, base64,
+  ChaCha20-Poly1305, X25519), `json.bplus`, `http.bplus`, `redis.bplus`,
+  `pg.bplus`, `auth.bplus`, `tls.bplus`, `net.bplus`, `raw_net.bplus`,
+  `packet.bplus`. `std/tls.bplus` реализует TLS 1.3 record/ClientHello и
+  HKDF/expand-label helpers; полный handshake с проверкой сертификатов пока не
+  входит в срез.
+- `af_xdp_*`/`rio_*` в рантайме пока возвращают `-1` на неподдерживаемых
+  платформах/хостах (graceful fallback); strict-правила, capability-гейтинг и
+  in-flight защита (`E0423`/`E0428`) реализованы и покрыты тестами. Реальные
+  NIC/RIO-тесты требуют Linux BPF/AF_XDP или Windows RIO-хоста. `std/tls.bplus`
+  и сетевые хелперы покрыты детерминированными и loopback-тестами.
+- `mem_find_pattern`/`mem_checksum32` используют SSE2-путь в нативном x64
+  рантайме; AVX2/SSE4.2 runtime CPUID-dispatch, декларативный `bitstruct`/
+  `net_header`, `#[total]`+`deadline_ms` для PLAN-машин и опциональный Linux
+  seccomp остаются в roadmap.
+- Freestanding-образы и привилегированные инструкции (`asm!`, `cr*`, `lgdt`/
+  `lidt`, `inb`/`outb`) нельзя запустить в этом окружении: нет Linux/WSL и ring
+  0; проверяются байты инструкций, структура ELF/flat-образа и отказы VM/LLVM.
+  VM явно отклоняет asm и MMIO.
 - Векторы/фиберы, единый сетевой поллер поверх IOCP/epoll/io_uring,
   расширенные доказательства границ срезов, SoA/стабильный ABI/DLL-инструменты,
   захватывающие замыкания в `thread_spawn`, многоаргументные итераторы

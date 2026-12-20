@@ -266,6 +266,12 @@ fn remainder_range(left: Range, right: Range) -> Range {
 }
 
 fn bit_and_range(left: Range, right: Range) -> Range {
+    if left.lo == left.hi && left.lo >= 0 {
+        return masked_range(left.lo, right);
+    }
+    if right.lo == right.hi && right.lo >= 0 {
+        return masked_range(right.lo, left);
+    }
     if left.lo >= 0 && right.lo >= 0 {
         return Range {
             lo: 0,
@@ -273,6 +279,15 @@ fn bit_and_range(left: Range, right: Range) -> Range {
         };
     }
     Range::top()
+}
+
+fn masked_range(mask: i64, other: Range) -> Range {
+    let hi = if other.lo >= 0 {
+        other.hi.min(mask)
+    } else {
+        mask
+    };
+    Range { lo: 0, hi }
 }
 
 fn unary_range(op: UnaryOp, operand: Range) -> Range {

@@ -89,7 +89,7 @@ impl Checker<'_> {
         path.label(&name)
     }
 
-    fn active_borrows(&self, path: &BorrowPath, pos: u32) -> (bool, bool) {
+    fn active_borrows(&self, path: &BorrowPath, pos: u32, for_read: bool) -> (bool, bool) {
         let mut immutable = false;
         let mut mutable = false;
         for scope in &self.env {
@@ -102,6 +102,9 @@ impl Checker<'_> {
                 };
                 let end = self.borrow.last_use.get(&info.name).copied().unwrap_or(0);
                 if pos >= end {
+                    continue;
+                }
+                if for_read && matches!(&binding.ty, Ty::Ptr(inner) if self.is_view_type(inner)) {
                     continue;
                 }
                 if matches!(binding.ty, Ty::Ref(_)) {
@@ -130,7 +133,7 @@ impl Checker<'_> {
         span: ByteSpan,
     ) {
         for path in paths {
-            let (immutable, mutable_existing) = self.active_borrows(path, span.start());
+            let (immutable, mutable_existing) = self.active_borrows(path, span.start(), false);
             if mutable_existing || (mutable && immutable) {
                 let name = self.path_label(path);
                 let kind = if mutable { "mutably" } else { "immutably" };
@@ -155,7 +158,7 @@ impl Checker<'_> {
             return;
         };
         let path = BorrowPath::root(binding.id);
-        if self.active_borrows(&path, span.start()).1 {
+        if self.active_borrows(&path, span.start(), true).1 {
             self.error(
                 "E0333",
                 format!("cannot use `{name}` because it is mutably borrowed"),
@@ -168,7 +171,7 @@ impl Checker<'_> {
     pub(crate) fn check_read_paths(&mut self, paths: &BTreeSet<BorrowPath>, span: ByteSpan) {
         let mut borrowed = Vec::new();
         for path in paths {
-            if self.active_borrows(path, span.start()).1 {
+            if self.active_borrows(path, span.start(), true).1 {
                 borrowed.push(self.path_label(path));
             }
         }
@@ -189,7 +192,7 @@ impl Checker<'_> {
         }
         let mut blocked = Vec::new();
         for path in &paths {
-            let (immutable, mutable) = self.active_borrows(path, target.span.start());
+            let (immutable, mutable) = self.active_borrows(path, target.span.start(), false);
             if immutable || mutable {
                 blocked.push(self.path_label(path));
             }

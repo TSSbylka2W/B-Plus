@@ -91,3 +91,12 @@ GPU/HLSL:
 
 Reference example: `examples/stage9_unified.bplus` (verified in native and
 `emit-llvm` modes).
+
+## Bare metal (freestanding)
+
+`--freestanding` (or `--target x86_64-none`) disables syscalls, imports and the
+PE/ELF runtime: `asm!`/privileged intrinsics, typed MMIO (`std/mmio.bplus`),
+`#[stack_limit(N)]` and non-syscall builtins (arithmetic, memory/arenas,
+atomics, `mmio_*`) remain available. `--flat` emits a flat binary, `--base` sets
+the load address and `--entry` selects the entry function. Example:
+`examples/freestanding_kernel.bplus`.

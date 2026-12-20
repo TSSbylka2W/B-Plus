@@ -87,7 +87,7 @@ fn emit_start(
     Ok(())
 }
 
-fn patch(code: &mut Code, base: u64) -> Result<(), BackendError> {
+pub fn patch(code: &mut Code, base: u64) -> Result<(), BackendError> {
     let fixups = std::mem::take(&mut code.abs64);
     for (position, label) in fixups {
         let target = code

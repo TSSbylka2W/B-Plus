@@ -4,7 +4,7 @@
 для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
 в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
-В компиляторе **98** активных кодов. Полноту каталога
+В компиляторе **115** активных кодов. Полноту каталога
 проверяет unit-тест `explain_tests.rs`: `ACTIVE_CODES` должен точно
 совпадать с множеством кодов в `explain_*.rs`, которое реально выдаёт
 компилятор. Если вы
@@ -37,7 +37,7 @@
 | `E01xx` | Имена, объявления и импорт | 4 |
 | `E02xx` | Семантические ссылки: состояния и поля | 2 |
 | `E03xx` | Типы, раскладка, константы и заимствования | 30 |
-| `E04xx` | Строгая проверка, трейты, диапазоны и ресурсы | 45 |
+| `E04xx` | Строгая проверка, трейты, диапазоны и ресурсы | 53 |
 | `E05xx` | Понижение HIR и расширенная строгая проверка | 10 |
 | `E06xx` | BIR: понижение и верификация | 4 |
 | `E07xx` | MIR: понижение и верификация | 2 |
@@ -150,6 +150,23 @@
 | [E0447](#E0447) | total function calls non-total function | `strict` |
 | [E0448](#E0448) | unproven index in total function | `strict` |
 | [E0449](#E0449) | unsafe division in total function | `strict` |
+| [E0450](#E0450) | native FFI forbidden | `strict` |
+| [E0451](#E0451) | mutex locked twice | `strict` |
+| [E0452](#E0452) | invalid stack limit attribute | `strict` |
+| [E0453](#E0453) | mutex lock order violation | `strict` |
+| [E0454](#E0454) | unreachable plan state | `strict` |
+| [E0455](#E0455) | dead-end plan state | `strict` |
+| [E0456](#E0456) | unconditional always cycle | `strict` |
+| [E0457](#E0457) | shadowed transition | `strict` |
+| [E0458](#E0458) | impure transition guard | `strict` |
+| [E0459](#E0459) | fire without reachable handler | `strict` |
+| [E0460](#E0460) | untrusted data reaches unsafe sink | `strict` |
+| [E0461](#E0461) | secret data sent over network | `strict` |
+| [E0462](#E0462) | heap budget exceeded or unproven | `strict` |
+| [E0463](#E0463) | local endpoint requires NetLocal | `strict` |
+| [E0464](#E0464) | secret-dependent branch or comparison | `strict` |
+| [E0465](#E0465) | nonce reused or not generated | `strict` |
+| [E0466](#E0466) | invalid hot-path or core-pinning attribute | `strict` |
 
 ### E05xx — Понижение HIR и расширенная строгая проверка
 
@@ -1837,6 +1854,346 @@ divisor of `/` may be zero in a total function
 
 ```bplus
 #[total] fn quot(a: i64[0..100], b: i64) -> i64 { return a / b } fn main() { }
+```
+
+<a id="E0450"></a>
+
+### E0450 — native FFI forbidden
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/capabilities_calls.rs`
+- **Шаблон сообщения:**
+
+```text
+native FFI builtin `{name}` is forbidden in B+ code
+```
+
+**Подсказка:** remove the FFI call; use checked syscalls, files, sockets, or built-in drivers instead
+
+**Пример:**
+
+```bplus
+fn main() { let h: i64 = dll_open("kernel32.dll") }
+```
+
+<a id="E0451"></a>
+
+### E0451 — mutex locked twice
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/lifecycle.rs`
+- **Шаблон сообщения:**
+
+```text
+mutex is already locked in this scope
+```
+
+**Подсказка:** release the mutex with `mutex_unlock` before locking it again
+
+**Пример:**
+
+```bplus
+var M: i64 = 0 fn main() { mutex_lock(M); mutex_lock(M); mutex_unlock(M); mutex_unlock(M) }
+```
+
+<a id="E0452"></a>
+
+### E0452 — invalid stack limit attribute
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/totality.rs`
+- **Шаблон сообщения:**
+
+```text
+invalid `#[stack_limit(...)]` bound
+```
+
+**Подсказка:** use one `#[stack_limit(N)]` attribute with 1 <= N <= 65536
+
+**Пример:**
+
+```bplus
+#[stack_limit(0)] fn isr() { } fn main() { }
+```
+
+<a id="E0453"></a>
+
+### E0453 — mutex lock order violation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/lifecycle.rs`, `crates/bpc-strict/src/checker/rules/lock_rank.rs`
+- **Шаблон сообщения:**
+
+```text
+mutexes are not acquired in strictly increasing rank order
+```
+
+**Подсказка:** declare one rank per mutex with `mutex_rank` and acquire locks in increasing rank order
+
+**Пример:**
+
+```bplus
+var A: i64 = 0 var B: i64 = 0 fn main() { mutex_rank(A, 1); mutex_rank(B, 2); mutex_lock(B); mutex_lock(A); mutex_unlock(A); mutex_unlock(B) }
+```
+
+<a id="E0454"></a>
+
+### E0454 — unreachable plan state
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/plan.rs`, `crates/bpc-strict/src/plan_graph.rs`
+- **Шаблон сообщения:**
+
+```text
+state `{name}` is unreachable from initial state `{initial}`
+```
+
+**Подсказка:** add a transition into this state or remove the dead state
+
+**Пример:**
+
+```bplus
+state Idle { on go -> Idle } state Ghost { on back -> Idle }
+```
+
+<a id="E0455"></a>
+
+### E0455 — dead-end plan state
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/plan.rs`, `crates/bpc-strict/src/plan_graph.rs`
+- **Шаблон сообщения:**
+
+```text
+state `{name}` has no outgoing transitions and is not marked `final`
+```
+
+**Подсказка:** add a transition or declare `final state {name} { ... }`
+
+**Пример:**
+
+```bplus
+state Idle { on go -> Stuck } state Stuck { }
+```
+
+<a id="E0456"></a>
+
+### E0456 — unconditional always cycle
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/plan.rs`, `crates/bpc-strict/src/plan_graph.rs`
+- **Шаблон сообщения:**
+
+```text
+unguarded `always` transition from `{from}` to `{to}` is part of a cycle
+```
+
+**Подсказка:** add a guard, a fallback event, or break the cycle
+
+**Пример:**
+
+```bplus
+state Loop { always -> Self }
+```
+
+<a id="E0457"></a>
+
+### E0457 — shadowed transition
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/plan.rs`, `crates/bpc-strict/src/plan_graph.rs`
+- **Шаблон сообщения:**
+
+```text
+transition `{event}` in state `{state}` is shadowed by an earlier unguarded transition
+```
+
+**Подсказка:** reorder the transitions, guard the earlier one, or remove the redundant transition
+
+**Пример:**
+
+```bplus
+state A { on go -> B on go -> A } final state B { on back -> A }
+```
+
+<a id="E0458"></a>
+
+### E0458 — impure transition guard
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/extended/effects_guard.rs`, `crates/bpc-strict/src/checker/rules/extended/effects.rs`, `crates/bpc-strict/src/checker/rules/extended/effects_builtins.rs`
+- **Шаблон сообщения:**
+
+```text
+guard of transition `{event}` in state `{state}` is impure
+```
+
+**Подсказка:** move side effects into the transition body or use a pure guard expression
+
+**Пример:**
+
+```bplus
+fn bump() -> bool { print_i64(1) return true } state A { on go [bump()] -> Self } fire go
+```
+
+<a id="E0459"></a>
+
+### E0459 — fire without reachable handler
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/plan.rs`, `crates/bpc-strict/src/plan_graph.rs`
+- **Шаблон сообщения:**
+
+```text
+fire event `{event}` has no `on` handler in any reachable state
+```
+
+**Подсказка:** add an `on {event} -> ...` handler in a reachable state or remove the `fire`
+
+**Пример:**
+
+```bplus
+state Idle { on tick -> Idle } fire missing
+```
+
+<a id="E0460"></a>
+
+### E0460 — untrusted data reaches unsafe sink
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/taint.rs`, `crates/bpc-strict/src/checker/rules/calls.rs`
+- **Шаблон сообщения:**
+
+```text
+untrusted network data reaches `{name}` without validation
+```
+
+**Подсказка:** validate the data with `sanitize_string` or `sanitize_i64` before using it in a filesystem or command sink
+
+**Пример:**
+
+```bplus
+fn main() { let fd: i64 = net_tcp_listen(0); if fd < 0 { return } let buf: i64 = mem_alloc(64); if buf == 0 { return } let n: i64 = net_recv(fd, buf, 32); if n <= 0 { mem_free(buf); return } let w: i64 = write_file("x", buf as string); if w < 0 { print_i64(w) } mem_free(buf) }
+```
+
+<a id="E0461"></a>
+
+### E0461 — secret data sent over network
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/secret.rs`, `crates/bpc-strict/src/checker/rules/calls.rs`
+- **Шаблон сообщения:**
+
+```text
+secret data cannot be sent over the network
+```
+
+**Подсказка:** encrypt secret material first and send only the ciphertext, or keep it local
+
+**Пример:**
+
+```bplus
+fn main() { var fd: i64 = 3; let p: i64 = mem_alloc(16); if p == 0 { return } mem_mark_secret(p); let r: i64 = net_udp_send_to(fd, p, 8, 53); if r < 0 { print_i64(r) } mem_free_secret(p, 16) }
+```
+
+<a id="E0462"></a>
+
+### E0462 — heap budget exceeded or unproven
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/heap_budget.rs`
+- **Шаблон сообщения:**
+
+```text
+heap allocation exceeds or cannot be proven within the function's `#[heap_budget]`
+```
+
+**Подсказка:** allocate with a constant size, keep allocations out of loops, and stay within the declared bound
+
+**Пример:**
+
+```bplus
+#[heap_budget(16)] fn f() -> i64 { let p: i64 = mem_alloc(32); if p == 0 { return 0 } mem_free(p); return 1 } fn main() { print_i64(f()) }
+```
+
+<a id="E0463"></a>
+
+### E0463 — local endpoint requires NetLocal
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/net_rules.rs`, `crates/bpc-strict/src/checker/rules/calls.rs`
+- **Шаблон сообщения:**
+
+```text
+outbound connection to a local or private endpoint requires `NetLocal` capability
+```
+
+**Подсказка:** add a `NetLocal` capability parameter; public-only clients must not pass local ranges
+
+**Пример:**
+
+```bplus
+fn client(cap: Net) { let fd: i64 = net_tcp_connect_timeout(80, 1000); if fd < 0 { return } let c: i64 = net_close(fd); if c < 0 { return } } fn main() { }
+```
+
+<a id="E0464"></a>
+
+### E0464 — secret-dependent branch or comparison
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/secret.rs`, `crates/bpc-strict/src/checker/rules/calls.rs`
+- **Шаблон сообщения:**
+
+```text
+secret-dependent {what} leaks timing information
+```
+
+**Подсказка:** route secret checks through `secret_eq_ct` or `mem_eq_secret` instead of branches or ordinary comparisons
+
+**Пример:**
+
+```bplus
+fn main() { let a: i64 = mem_alloc(16); let b: i64 = mem_alloc(16); if a == 0 || b == 0 { return } mem_mark_secret(a); if a == b { print_i64(1) } mem_free_secret(a, 16); mem_free_secret(b, 16) }
+```
+
+<a id="E0465"></a>
+
+### E0465 — nonce reused or not generated
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/calls.rs`, `crates/bpc-strict/src/checker/rules/secret.rs`
+- **Шаблон сообщения:**
+
+```text
+nonce buffer was not generated by `csprng_fill` or is reused after consumption
+```
+
+**Подсказка:** fill a fresh nonce buffer with `csprng_fill` and call `nonce_consume` exactly once before encryption
+
+**Пример:**
+
+```bplus
+fn main() { let p: i64 = mem_alloc(16); if p == 0 { return } nonce_consume(p, 16); mem_free(p) }
+```
+
+<a id="E0466"></a>
+
+### E0466 — invalid hot-path or core-pinning attribute
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hot_path.rs`
+- **Шаблон сообщения:**
+
+```text
+function has an invalid `#[pin_core(...)]` or `#[hot_path]` attribute or exceeds the hot-path stack budget
+```
+
+**Подсказка:** use one `#[pin_core(N)]` with 0 <= N <= 63, use argument-free `#[hot_path]`, and keep hot-path frames within 4096 bytes or set `#[stack_limit(N)]`
+
+**Пример:**
+
+```bplus
+#[pin_core(64)] fn hot() -> i64 { return 1 } fn main() { print_i64(hot()) }
 ```
 
 ## E05xx — Понижение HIR и расширенная строгая проверка

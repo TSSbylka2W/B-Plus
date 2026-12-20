@@ -128,6 +128,29 @@ fn contracts_report_e0512_at_call_sites_and_returns() {
 }
 
 #[test]
+fn contracts_evaluate_bitwise_shift_and_arithmetic_intervals() {
+    accepts("fn need(flags: i64) requires((flags & 255) < 256) { } fn main() { need(13) }");
+    rejects(
+        "fn need(flags: i64) requires((flags & 127) < 64) { } fn probe(flags: i64) { need(flags) } fn main() { }",
+        "E0512",
+    );
+    accepts(
+        "fn need(x: u64[0..64]) requires((x >> 3) < 8) { } fn probe(x: u64[0..64]) { need(x) } fn main() { }",
+    );
+    rejects(
+        "fn need(x: u64[0..64]) requires((x >> 2) < 8) { } fn probe(x: u64[0..64]) { need(x) } fn main() { }",
+        "E0512",
+    );
+    accepts(
+        "fn need(row: i64[0..4], col: i64[0..8]) requires(row * 8 + col < 32) { } fn probe(row: i64[0..4], col: i64[0..8]) { need(row, col) } fn main() { }",
+    );
+    rejects(
+        "fn need(row: i64[0..4], col: i64[0..8]) requires(row * 8 + col < 24) { } fn probe(row: i64[0..4], col: i64[0..8]) { need(row, col) } fn main() { }",
+        "E0512",
+    );
+}
+
+#[test]
 fn pure_and_effect_attributes_report_e0513() {
     rejects("pure fn f() { print_i64(1) } fn main() { }", "E0513");
     rejects(

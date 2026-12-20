@@ -3,7 +3,7 @@ use crate::support::{DOUBLE, I64, PTR, VOID, escape_bytes, pointer_type, range_a
 use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_mir::{MirFunction, MirProgram, Range};
 use bpc_typecheck::Ty;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Clone, Debug)]
 pub struct FuncSig {
@@ -27,6 +27,7 @@ pub struct Module {
     pub runtime_needed: Vec<BuiltinFunction>,
     pub externs: Vec<(String, String)>,
     pub intrinsics: BTreeSet<&'static str>,
+    secret: HashSet<FunctionId>,
 }
 
 pub fn function_name(id: FunctionId) -> String {
@@ -71,7 +72,12 @@ impl Module {
             runtime_needed: Vec::new(),
             externs: Vec::new(),
             intrinsics: BTreeSet::new(),
+            secret: crate::secret::secret_functions(program),
         }
+    }
+
+    pub fn is_secret(&self, id: FunctionId) -> bool {
+        self.secret.contains(&id)
     }
 
     pub fn signature(&self, id: FunctionId) -> Option<&FuncSig> {
@@ -248,10 +254,13 @@ pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String 
     parts.join(" ")
 }
 
-pub fn function_attributes(function: &MirFunction) -> String {
+pub fn function_attributes(function: &MirFunction, secret: bool) -> String {
+    let mut attributes = String::new();
     if function.total {
-        " #0".to_owned()
-    } else {
-        String::new()
+        attributes.push_str(" #0");
     }
+    if secret {
+        attributes.push_str(" #1");
+    }
+    attributes
 }

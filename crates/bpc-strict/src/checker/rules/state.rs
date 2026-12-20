@@ -1,7 +1,6 @@
 use super::Rules;
-use super::domain::{
-    Bound, CheckKind, Interval, ResourceKind, ResourceState, SendObligation, State, bound_cmp,
-};
+use super::domain::{Bound, InFlightOp, Interval, ResourceKind, ResourceState, State, bound_cmp};
+use super::lifecycle::has_locks;
 use bpc_diagnostics::ByteSpan;
 use bpc_resolver::DefId;
 use std::cmp::Ordering;
@@ -20,56 +19,26 @@ impl Rules<'_> {
         for (id, kind) in owned {
             self.report_leak(id, kind, span);
         }
-        let unchecked: Vec<(DefId, CheckKind)> = state
+        let unchecked: Vec<(DefId, super::domain::CheckKind)> = state
             .unchecked
             .iter()
             .filter(|(id, _)| !self.unchecked_seen.contains(id))
             .map(|(id, kind)| (*id, *kind))
             .collect();
         for (id, kind) in unchecked {
-            let detail = match kind {
-                CheckKind::Status => "negative error status",
-                CheckKind::AllocZero => "null allocation result",
-            };
-            let name = self.def_name(id);
-            self.report(
-                "E0416",
-                format!("unchecked {detail} in `{name}` is never validated"),
-                self.def_span(id),
-                "compare the result with a constant before the variable leaves scope",
-            );
+            self.report_unchecked_unvalidated(id, kind);
         }
-        if state.lock_depth > 0 {
-            self.report(
-                "E0413",
-                "lock is still held when the scope exits".to_owned(),
-                span,
-                "call `mutex_unlock` on every path before leaving the scope",
-            );
+        if has_locks(state) {
+            self.report_locks_held(span);
         }
-        let pending: Vec<(DefId, SendObligation)> = state
-            .pending_sends
-            .iter()
-            .map(|(id, obligation)| (*id, obligation.clone()))
-            .collect();
-        for (id, _obligation) in pending {
-            let name = self.def_name(id);
-            self.report(
-                "E0419",
-                format!("network send obligation in `{name}` is abandoned before completion"),
-                self.def_span(id),
-                "compare the result with the full byte count or complete the send on every path",
-            );
+        let pending: Vec<DefId> = state.pending_sends.keys().copied().collect();
+        for id in pending {
+            self.report_pending_send(id);
         }
-        if let Some(operation) = &state.in_flight {
-            let buffer = self.def_name(operation.buffer);
-            let operation_name = operation.operation.clone();
-            self.report(
-                "E0423",
-                format!("buffer `{buffer}` is still in flight in `{operation_name}` when the scope exits"),
-                self.def_span(operation.buffer),
-                "prove completion with the matching kernel wait before the buffer leaves scope",
-            );
+        let mut operations: Vec<InFlightOp> = state.in_flight.values().cloned().collect();
+        operations.sort_by_key(|operation| operation.sequence);
+        for operation in &operations {
+            self.report_in_flight_exit(operation);
         }
     }
 
@@ -146,7 +115,10 @@ impl Rules<'_> {
 
     pub fn widen_states(old: &State, new: &State) -> State {
         let mut widened = new.clone();
-        widened.lock_depth = old.lock_depth.max(new.lock_depth);
+        for (key, depth) in &old.locks {
+            let merged = widened.locks.get(key).copied().unwrap_or(0).max(*depth);
+            widened.locks.insert(*key, merged);
+        }
         for (id, interval) in &new.intervals {
             let Some(previous) = old.intervals.get(id) else {
                 widened.intervals.insert(*id, interval.clone());
@@ -177,6 +149,18 @@ impl Rules<'_> {
         }
         for id in &old.secret_allocs {
             widened.secret_allocs.insert(*id);
+        }
+        for id in &old.tainted_vars {
+            widened.tainted_vars.insert(*id);
+        }
+        for id in &old.tainted_allocs {
+            widened.tainted_allocs.insert(*id);
+        }
+        for id in &old.csprng_allocs {
+            widened.csprng_allocs.insert(*id);
+        }
+        for id in &old.consumed_nonces {
+            widened.consumed_nonces.insert(*id);
         }
         widened
             .alloc_roots

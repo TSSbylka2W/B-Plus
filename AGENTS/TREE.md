@@ -1,6 +1,6 @@
 # Дерево репозитория B+
 
-Актуально на 2026-12-19. Корень — `C:\B-Plus` (в Git может быть другой путь).
+Актуально на 2026-12-20. Корень — `C:\B-Plus` (в Git может быть другой путь).
 Текущий компилятор — Rust workspace в `crates/`; `zig/`, `releases/`,
 `benchmarks/` (кроме `.bplus`-исходников) и часть `tools/` — legacy-эпоха.
 Сгенерированные каталоги `target/`, `benchmarks/build/`, `*.exe`, `*.dll` и
@@ -21,6 +21,7 @@ C:\B-Plus\
 ├── README.md                 обзор, быстрый старт, команды (RU + EN)
 ├── CHANGELOG.md              история; ранние записи — Zig-эпохи
 ├── LICENSE                   MIT
+├── llms.txt                  встроенный гайд для LLM (bpc llms / bpc init)
 ├── bpc.bat                   legacy-обёртка Zig-эпохи
 ├── build.ps1                 legacy-сборка Zig-эпохи
 ├── push.ps1                  вспомогательный скрипт владельца
@@ -28,7 +29,8 @@ C:\B-Plus\
 ├── crates/                   Rust-компилятор (см. ниже)
 ├── docs/                     пользовательская и справочная документация
 ├── examples/                 примеры .bplus для METAL/PLAN/GPU/сети
-├── std/                      iter.bplus, string.bplus, vec.bplus
+├── std/                      iter, string, vec, arena, sync, mmio, crypto, json,
+│                             http, redis, pg, auth, tls, net, raw_net, packet (.bplus)
 ├── tests/                    e2e/ и lessons/
 ├── benchmarks/               исторические бенчмарки (Zig-эпоха) и .bplus-исходники
 ├── demo/                     сценарий демо ошибок E0418–E0428 и исправленные версии
@@ -43,7 +45,8 @@ C:\B-Plus\
 
 Все крейты версии `1.0.0-dev`, edition 2024. Внешних зависимостей нет.
 `#![forbid(unsafe_code)]` во всех крейтах, кроме `bpc-sys` (там только
-SIMD-интринсики в `simd.rs` с `// SAFETY:`).
+SIMD-интринсики в `simd.rs` и Linux syscall/io_uring в `ffi/unix_uring.rs` с
+`// SAFETY:`).
 
 ```text
 crates/
@@ -52,33 +55,41 @@ crates/
 ├── bpc-source/               SourceFile, SourceMap, LineIndex (4 .rs)
 ├── bpc-lexer/                токены, курсор, ключевые слова, литералы (11 .rs)
 ├── bpc-parser/               AST, парсер, module_loader (load_program*), arena/,
-│                             closures/, derive/, mono/, parser/, traits/,
-│                             comptime, defer, RAII, try-десугаринг (71 .rs)
+│                             closures/, derive/, mono/, parser/ (expr_asm.rs для asm!),
+│                             traits/, comptime, defer, RAII, try-десугаринг (74 .rs)
 ├── bpc-resolver/             имена, области, импорты, Resolution (12 .rs)
-├── bpc-typecheck/            типы, вывод, borrow checker, match, layout/,
-│                             const_eval, CheckedProgram (34 .rs)
-├── bpc-strict/               строгий чекер: checker/rules/* (E04xx/E05xx),
-│                             PLAN/pipeline, доказанные индексы (89 .rs)
-├── bpc-hir/                  HIR, lower/, типы и PLAN (19 .rs)
+├── bpc-typecheck/            типы, вывод, borrow checker (включая view structs), match,
+│                             layout/, const_eval, CheckedProgram (37 .rs)
+├── bpc-strict/               строгий чекер: checker/rules/* (E04xx/E05xx), bit_interval.rs,
+│                             plan_graph.rs, lifecycle.rs, secret.rs, extended/effects*.rs,
+│                             heap_budget.rs, taint.rs, hot_path.rs (107 .rs)
+├── bpc-hir/                  HIR, lower/, типы и PLAN, builtins.rs/builtins_names.rs,
+│                             lower/pin.rs (21 .rs)
 ├── bpc-bir/                  BIR, lower/, verify (15 .rs)
 ├── bpc-mir/                  MIR, lower/, opt*.rs (inline, LICM, BCE, strength),
 │                             verify (35 .rs)
-├── bpc-llvm/                 LLVM IR, аннотации памяти, driver (clang) (22 .rs)
-├── bpc-backend/              нативный x64: codegen*.rs, emit*.rs, regalloc*,
-│                             x64/, layout.rs, pe.rs, elf.rs, imports.rs,
-│                             runtime*.rs, win_*.rs, examples/ (72 .rs)
-├── bpc-vm/                   байткод-машина и встроенные функции (16 .rs)
+├── bpc-llvm/                 LLVM IR, аннотации памяти, secret.rs, runtime_perf.rs, driver (clang) (25 .rs)
+├── bpc-backend/              нативный x64: codegen*.rs, codegen_free.rs (freestanding),
+│                             emit*.rs, regalloc*, x64/ (asm_priv.rs), layout.rs, pe.rs,
+│                             elf.rs, imports.rs, runtime*.rs (asm_runtime, mmio_runtime,
+│                             uring_runtime, uring_io, linux_thread, perf_runtime, raw_net_runtime,
+│                             csprng_runtime, futex_runtime), win_*.rs (win_perf, win_console),
+│                             freestanding_tests.rs, examples/ (87 .rs)
+├── bpc-vm/                   байткод-машина, uring.rs, threads.rs, hardware.rs,
+│                             stdlib_perf.rs, встроенные функции (22 .rs)
 ├── bpc-cli/                  бинарник bpc: main.rs, commands.rs, args*.rs,
 │                             pipeline.rs, native.rs, hybrid.rs, fixer.rs,
 │                             formatter.rs, doctor.rs, tester.rs, dump.rs,
-│                             graph.rs, hlsl*.rs, explain*.rs, render.rs,
-│                             diag_log.rs; tests/lessons.rs (33 .rs)
+│                             graph.rs, graph_*.rs, hlsl*.rs, explain*.rs,
+│                             render.rs, diag_log.rs, llms.rs, init.rs, mcp.rs,
+│                             mcp_json.rs; tests/lessons.rs, tests/tooling.rs (43 .rs)
 ├── bpc-proto/                checksum, http/, packet/, websocket; tests/, benches/ (16 .rs)
-└── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs (15 .rs)
+└── bpc-sys/                  сокеты, события IOCP/epoll/io_uring, ffi/, simd.rs, random.rs (17 .rs)
 ```
 
 Тестовые файлы `*_tests.rs` лежат рядом с модулями; `bpc-cli` дополнительно
-имеет интеграционный `tests/lessons.rs`, прогоняющий `tests/lessons/`.
+имеет интеграционные `tests/lessons.rs` (уроки кодов) и `tests/tooling.rs`
+(`llms`/`init`/`mcp`).
 
 ## `docs/`
 
@@ -109,8 +120,11 @@ examples/
 │   const_generics.bplus, closures.bplus, stage7_*.bplus, static_ranges.bplus,
 │   stage3_ranges.bplus, stage4_const_arith.bplus, stage5_optimizer.bplus,
 │   stage6_llvm_hybrid.bplus, stage9_unified.bplus, comptime.bplus,
-│   try_operator.bplus, ffi.bplus, callbacks.bplus, atomics.bplus,
-│   threads.bplus, file_io.bplus, memory_strings.bplus, async_io.bplus,
+│   try_operator.bplus, atomics.bplus, threads.bplus, file_io.bplus,
+│   memory_strings.bplus, async_io.bplus, stage10_safety.bplus,
+│   arena_handles.bplus, view_structs.bplus, crypto.bplus, json.bplus,
+│   http.bplus, redis.bplus, pg.bplus, auth.bplus, tls.bplus,
+│   net_helpers.bplus, freestanding_kernel.bplus,
 │   loop_invariants.bplus, backend_*.bplus, stdlib.bplus
 ├── imports/lib/math.bplus
 ├── plan/                     lock, counter, guard, guards_chain, body, statevar,
@@ -125,14 +139,15 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt             62 кейса; 4 Windows-only, 2 LLVM-режима
+│   ├── cases.txt             76 кейсов; 3 Windows-only, 2 LLVM-режима, 1 freestanding
 │   ├── run.ps1               раннер (-Bpc обязателен для Rust-бинарника)
-│   ├── expected/             61 эталонный stdout
+│   ├── expected/             75 эталонных stdout/маркера
 │   ├── input/                1 файл stdin (stdin_events.txt)
-│   └── sources/              2 служебных .bplus-источника
+│   └── sources/              3 служебных .bplus-источника
 └── lessons/                  cases.txt + 14 .bplus (регрессии кодов ошибок)
 
-std/                          iter.bplus, string.bplus, vec.bplus
+std/                          iter, string, vec, arena, sync, mmio, crypto, json, http,
+                              redis, pg, auth, tls, net, raw_net, packet (.bplus)
 
 demo/
 ├── run-demo.ps1

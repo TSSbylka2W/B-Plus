@@ -1,0 +1,36 @@
+import "../std/tls.bplus"
+
+fn main() {
+    let ikm: string = "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"
+    let salt: string = "000102030405060708090a0b0c"
+    let info: string = "f0f1f2f3f4f5f6f7f8f9"
+    let prk: string = tls_hkdf_extract_hex(salt, ikm)
+    print(prk)
+    print(tls_hkdf_expand_hex(prk, info, 42))
+    let record: string = tls_record_hex(22, "010203")
+    print(record)
+    print_i64(tls_record_type(record))
+    print_i64(tls_record_length(record))
+    print_bool(tls_record_valid(record))
+    print(tls_record_payload_hex(record))
+    let random: string = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    let public_key: string = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    let hello: string = tls_client_hello_hex("example.com", random, public_key)
+    print_i64(tls_record_type(hello))
+    print_bool(tls_record_valid(hello))
+    let handshake: string = tls_record_payload_hex(hello)
+    print_i64(tls_handshake_type(handshake))
+    print_i64(tls_handshake_length(handshake))
+    print_i64(strlen(tls_expand_label_hex(prk, "key", "", 16)))
+    let session: string = "101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f"
+    let realistic: string = tls_client_hello_realistic_hex("example.com", random, session, public_key)
+    print_i64(strlen(realistic))
+    print_i64(tls_record_type(realistic))
+    print_bool(tls_record_valid(realistic))
+    let realistic_handshake: string = tls_record_payload_hex(realistic)
+    print_i64(tls_handshake_type(realistic_handshake))
+    print_i64(tls_handshake_length(realistic_handshake))
+    let randomized: string = tls_client_hello_csprng_hex("example.com")
+    print_i64(strlen(randomized))
+    print_bool(tls_record_valid(randomized))
+}

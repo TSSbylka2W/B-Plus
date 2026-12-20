@@ -27,7 +27,6 @@ struct TimeVal {
     usec: i32,
 }
 
-// SAFETY: declarations match the ws2_32 ABI and wrappers pass valid buffers and handles.
 unsafe extern "system" {
     #[link_name = "setsockopt"]
     fn raw_setsockopt(fd: usize, level: i32, name: i32, value: *const u8, len: i32) -> i32;
@@ -50,7 +49,6 @@ unsafe extern "system" {
 }
 
 fn error() -> i32 {
-    // SAFETY: WSAGetLastError has no arguments and reads only thread-local state.
     unsafe { raw_error() }
 }
 
@@ -85,7 +83,6 @@ pub fn set_timeout(fd: usize, timeout_ms: u32) -> Result<(), SysError> {
     validate(timeout_ms)?;
     let value = timeout_ms.to_ne_bytes();
     for name in [SO_RCVTIMEO, SO_SNDTIMEO] {
-        // SAFETY: value is a readable 4-byte DWORD buffer and fd is a live socket.
         let result = unsafe { raw_setsockopt(fd, SOL_SOCKET, name, value.as_ptr(), 4) };
         if result != 0 {
             return Err(SysError::new("setsockopt", error()));
@@ -98,7 +95,6 @@ pub fn connect_fd_timeout(fd: usize, port: u16, timeout_ms: u32) -> Result<(), S
     validate(timeout_ms)?;
     set_nonblocking(fd, true)?;
     let addr = loopback(port);
-    // SAFETY: addr is a valid 16-byte sockaddr_in buffer and fd is a live socket.
     let result = unsafe { raw_connect(fd, addr.as_ptr(), 16) };
     if result != 0 {
         let code = error();
@@ -113,7 +109,6 @@ pub fn connect_fd_timeout(fd: usize, port: u16, timeout_ms: u32) -> Result<(), S
         };
         set.fds[0] = fd;
         let timeout = timeout_value(timeout_ms);
-        // SAFETY: set and timeout are valid writable buffers for the duration of select.
         let ready = unsafe {
             raw_select(
                 0,
@@ -135,7 +130,6 @@ pub fn connect_fd_timeout(fd: usize, port: u16, timeout_ms: u32) -> Result<(), S
     }
     let mut code: i32 = 0;
     let mut len: i32 = 4;
-    // SAFETY: code and len are valid writable buffers for getsockopt.
     let result = unsafe {
         raw_getsockopt(
             fd,
@@ -160,7 +154,6 @@ pub fn accept_fd_timeout(fd: usize, timeout_ms: u32) -> Result<usize, SysError> 
     set_nonblocking(fd, true)?;
     let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms));
     loop {
-        // SAFETY: fd is a live listening socket and null address pointers are allowed.
         let handle = unsafe { raw_accept(fd, null_mut(), null_mut()) };
         if handle != INVALID_SOCKET {
             let accepted = set_nonblocking(handle, false);
@@ -189,7 +182,6 @@ pub fn accept_fd_timeout(fd: usize, timeout_ms: u32) -> Result<usize, SysError> 
             fds: [0; 64],
         };
         set.fds[0] = fd;
-        // SAFETY: set and timeout are valid writable buffers for the duration of select.
         let ready = unsafe {
             raw_select(
                 0,

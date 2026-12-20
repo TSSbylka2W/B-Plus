@@ -49,6 +49,42 @@ Structs may be generic: `struct Box<T> { value: T }`. Use `Box<i64>` in
 annotations and `Box::<i64> { value: 7 }` for literals; monomorphization creates
 a separate struct per type argument set. Example: `examples/generics.bplus`.
 
+## View structs
+
+A `view struct` is a typed view over memory owned by another value. Its field
+layout matches a plain struct, but a view value cannot be stored, copied,
+returned or passed by value:
+
+```bplus
+struct Packet {
+    kind: i64
+    size: i64
+}
+
+view struct PacketView {
+    kind: i64
+    size: i64
+}
+
+fn total(view: *PacketView) -> i64 {
+    return (*view).kind + (*view).size
+}
+
+fn main() {
+    var packet = Packet { kind: 40, size: 2 }
+    let view: *PacketView = (&mut packet) as *PacketView
+    print_i64(total(view))
+}
+```
+
+Views are accessed only through `*View` pointers. Casting `(&mut owner) as
+*View` creates a view rooted at exactly one owner (a variable, field or array
+element). An active view freezes direct mutation of its source and rejects a
+second view of the same root until the first is no longer used; reading the
+source remains allowed. Violations are reported as `E0333`: local `View`
+values, `View`/`*View` fields or globals, returning `*View`, a second view, and
+writing the source while a view is active. Example: `examples/view_structs.bplus`.
+
 ## Derived traits
 
 Structs and enums can derive the built-in traits `Clone`, `Eq` and `Debug`:
@@ -134,6 +170,7 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 | Feature | Status |
 |---------|--------|
 | parse `struct` | ✅ |
+| `view struct` and `*View` view pointers | ✅ |
 | parse `enum` | ✅ |
 | field access `p.x` (any field type) | ✅ |
 | field write `p.x = v` | ✅ |
@@ -165,6 +202,7 @@ Integer patterns, enum variants, and `_`/`else` are supported.
 - [Arrays and slices](collections.md)
 - [Control flow](control-flow.md)
 - [Roadmap](../../ROADMAP.md)
+- Example: `examples/view_structs.bplus`
 - Example: `examples/types_lite.bplus`
 - Example: `examples/struct_literals.bplus`
 - Example: `examples/mixed_structs.bplus`

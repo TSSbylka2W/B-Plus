@@ -42,11 +42,9 @@ pub fn internet_sum(bytes: &[u8]) -> u32 {
     #[cfg(target_arch = "x86_64")]
     {
         if std::arch::is_x86_feature_detected!("avx2") {
-            // SAFETY: the CPU reports AVX2 support and byte length is respected.
             return unsafe { internet_sum_avx2(bytes) };
         }
         if std::arch::is_x86_feature_detected!("sse2") {
-            // SAFETY: the CPU reports SSE2 support and byte length is respected.
             return unsafe { internet_sum_sse2(bytes) };
         }
     }
@@ -92,7 +90,6 @@ unsafe fn internet_sum_sse2(bytes: &[u8]) -> u32 {
         _mm_add_epi64, _mm_and_si128, _mm_loadu_si128, _mm_sad_epu8, _mm_set1_epi16,
         _mm_setzero_si128, _mm_slli_epi64, _mm_storeu_si128,
     };
-    // SAFETY: the caller guarantees SSE2 support; chunk slices are valid for 16-byte loads.
     unsafe {
         let (chunks, tail) = bytes.as_chunks::<16>();
         let zero = _mm_setzero_si128();
@@ -120,7 +117,6 @@ unsafe fn internet_sum_avx2(bytes: &[u8]) -> u32 {
         _mm256_add_epi64, _mm256_and_si256, _mm256_loadu_si256, _mm256_sad_epu8, _mm256_set1_epi16,
         _mm256_setzero_si256, _mm256_slli_epi64, _mm256_storeu_si256,
     };
-    // SAFETY: the caller guarantees AVX2 support; chunk slices are valid for 32-byte loads.
     unsafe {
         let (chunks, tail) = bytes.as_chunks::<32>();
         let zero = _mm256_setzero_si256();
@@ -148,7 +144,6 @@ pub fn crc32c(bytes: &[u8]) -> u32 {
     #[cfg(target_arch = "x86_64")]
     {
         if std::arch::is_x86_feature_detected!("sse4.2") {
-            // SAFETY: the CPU reports SSE4.2 support and byte length is respected.
             return unsafe { crc32c_sse42(bytes) };
         }
     }
@@ -171,7 +166,6 @@ pub fn crc32c_scalar(bytes: &[u8]) -> u32 {
 #[target_feature(enable = "sse4.2")]
 unsafe fn crc32c_sse42(bytes: &[u8]) -> u32 {
     use std::arch::x86_64::{_mm_crc32_u8, _mm_crc32_u64};
-    // SAFETY: the caller guarantees SSE4.2 support; chunk slices are valid for 8-byte reads.
     unsafe {
         let (chunks, remainder) = bytes.as_chunks::<8>();
         let mut crc = u64::from(u32::MAX);

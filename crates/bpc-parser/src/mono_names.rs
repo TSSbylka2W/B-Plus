@@ -6,6 +6,13 @@ pub fn split_generic(name: &str) -> Option<(String, Vec<String>)> {
     Some((name.get(..start)?.to_owned(), split_top_args(inner)))
 }
 
+pub fn is_builtin_arena_args(args: &[String]) -> bool {
+    args.len() == 1 && {
+        let digits = args[0].replace('_', "");
+        !digits.is_empty() && digits.chars().all(|ch| ch.is_ascii_digit())
+    }
+}
+
 pub fn split_turbofish(name: &str) -> Option<(String, Vec<String>)> {
     let start = name.find("::<")?;
     let inner = name.get(start + 3..)?.strip_suffix('>')?;

@@ -40,6 +40,11 @@ fn fib(n: i64) -> i64 {
 }
 ```
 
+Recursion without a termination proof is rejected (`E0425`). Besides `#[total]`
+with `decreases(...)`, an explicit depth budget is given by `#[depth(N)]`
+(`1 <= N <= 4096`), for example `#[depth(64)] fn walk(n: i64)`. A missing or
+invalid `#[depth]` argument also reports `E0425`.
+
 ## Calls
 
 ```bplus
@@ -111,21 +116,20 @@ extern fn bplus_exit(code: i64);
 `extern fn` declares a function implemented by the runtime or another
 library.
 
-Dynamic C calls (Windows x64): `dll_open(name)` returns a DLL handle or `0`,
-`dll_sym(handle, name)` returns a function address or `0`, and
-`c_call(func, argv, argc)` calls a function with 0–6 integer or pointer
-arguments (`argv` points to an `i64` array). The result is `i64` in `rax`.
-On Linux and in the VM these functions return `-1` or a VM error.
-Example: `examples/ffi.bplus` (`MulDiv(6, 7, 2) == 21`).
+Dynamic C calls (`dll_open`, `dll_sym`, `c_call`) are completely forbidden in
+B+ code: any reference to these builtins is rejected by the strict checker with
+`E0450`. OS and hardware interaction goes through checked syscalls and built-in
+drivers (network, files, `io_uring`, METAL).
 
-Isolated threads (Windows x64): `thread_spawn(func, arg)` runs
+Isolated threads (Windows x64 and Linux x64): `thread_spawn(func, arg)` runs
 `fn(arg: i64) -> i64` on a new thread and returns a handle (or `0` on
-failure); `thread_join(handle)` waits and returns the result. Thread memory
-is not shared with the caller. Example: `examples/threads.bplus`.
+failure); `thread_join(handle)` waits and returns the result. Windows uses
+`CreateThread`, Linux uses `clone`/`wait4`. Thread memory is not shared with
+the caller. Example: `examples/threads.bplus`.
 
-Callbacks and atomics: `func_addr(fn)` returns the code address of a B+
-function for passing to C (for example a `qsort` comparator,
-`examples/callbacks.bplus`). `atomic_load(addr)`, `atomic_store(addr, value)`,
+Atomics: `func_addr(fn)` returns the address of a B+ function inside the
+process (passing it to C is blocked by the FFI ban `E0450`).
+`atomic_load(addr)`, `atomic_store(addr, value)`,
 `atomic_add(addr, value)` (returns the old value), `atomic_cas(addr,
 expected, desired)` (returns the old value), and `atomic_fence()` operate on
 an `i64` cell at an address on Windows and Linux x64 (`lock`/`mfence`).
@@ -288,6 +292,13 @@ provably non-zero divisor, for example `i64[1..100]` or `i64[-50..-1]`; otherwis
 `E0449` is reported (non-total functions keep `E0412`). See
 `examples/static_ranges.bplus` and `examples/stage3_ranges.bplus`.
 
+For bitwise operations, strict interval analysis tracks non-negative constant
+masks: `x & mask` lies in `[0, mask]`, `x | y` and `x ^ y` stay within the
+covering bitmask for non-negative operands, and shifts account for the shift
+range. A guard such as `(x & mask) < K` narrows `x` itself when the mask covers
+every bit of its known range. For example, `buf[flags & 7]` proves the bound for
+`[8]i64`, and `if (x & 63) < 8` narrows `x: i64[0..64]` to `0..8`.
+
 An invalid range is reported by the parser as `E0444`, and an invalid resolved
 symbolic range by monomorphization as `E0444` (`E0001` for an unknown const
 parameter). In the strict checker, values assigned, passed, or returned must fit
@@ -330,6 +341,11 @@ bpc emit-llvm <file.bplus> [-o <output.ll>]
   `!alias.scope`/`!noalias` for stack slots; proven `BoundsCheck` instructions
   and nonnegative `mem_read_*`/`mem_write_*` offsets are not emitted, and
   impossible branches are folded away.
+- `#[secret]` functions, their callers (secretness propagates upward through the
+  call graph), and the `mem_mark_secret`, `mem_free_secret`, `mem_const_eq`
+  runtime builtins carry the LLVM `optnone` attribute (with `nounwind
+  willreturn noinline`) so the optimizer cannot spread secret data; MIR skips
+  inlining and optimization for these functions.
 - `--release` — selects `--backend=llvm` automatically when `clang` is
   available and otherwise stays on the Stage 5 native backend.
 - `bpc emit-llvm` — prints the `.ll` to stdout or writes it to `-o` without
@@ -352,13 +368,55 @@ from normal builds; `bpc test <file.bplus>` builds and runs them in order, print
 condition is false, so a failing test makes `bpc test` fail. Example:
 `examples/inline_tests.bplus`.
 
+## Stack budget and bare metal
+
+`#[stack_limit(N)]` overrides a function's stack frame budget (`1 <= N <= 65536`
+bytes), for example `#[stack_limit(8192)]` on an interrupt handler. The strict
+checker rejects out-of-range or duplicate attributes with `E0452`; exceeding the
+frame budget reports `E0426`.
+
+## Network safety and hot paths
+
+`#[heap_budget(N)]` bounds a function's allocations (`E0462`), `#[pin_core(N)]`
+(`0 <= N <= 63`) pins the thread to a core, and `#[hot_path]` additionally
+requires `no_alloc`, a frame no larger than 4096 bytes and `pin_core(0)`
+(`E0466`). Network data stays tainted until `sanitize_string`/`sanitize_i64` or
+`taint_slice_checked(buf, offset, len, recv_len)` (`E0460`); secrets cannot reach
+network sinks (`E0461`) or drive branches/comparisons without
+`secret_eq_ct`/`mem_eq_secret`/`constant_time_equal` (`E0434`, `E0464`); and
+`nonce_consume(ptr, len)` consumes a `csprng_fill` buffer exactly once (`E0465`).
+Local endpoints require `NetLocal` (`E0463`). SIMD pattern search and checksums
+use `mem_find_pattern`/`mem_checksum32`, deadlines use `monotonic_ms`, and
+`raw_net_*`, `af_xdp_*` and `rio_*` require `NetRaw` and return `-1` on
+unsupported platforms. Helpers live in `std/net.bplus`, `std/raw_net.bplus` and
+`std/packet.bplus`; see `examples/net_helpers.bplus`.
+
+Privileged x86-64 instructions are available through `asm!("...")` and as
+built-in functions: `cli`, `sti`, `hlt`, `iretq`, `inb(port)`,
+`outb(port, value)`, `lgdt(addr)`, `lidt(addr)`, `read_cr0/3/4()`,
+`write_cr0/3/4(value)`. Typed MMIO uses `mmio_read_u8/u16/u32/u64(addr)` and
+`mmio_write_u8/u16/u32/u64(addr, value)`; `std/mmio.bplus` adds
+`MmioU8`/`U16`/`U32`/`U64` wrappers (`mmio_u*_new`, `mmio_u*_valid`,
+`mmio_u*_read`, `mmio_u*_write`) with address, alignment and value-range
+checks.
+
+`bpc run <file> --freestanding` (`--target x86_64-none`) builds a standalone
+image with no syscalls or imports: `_start`/`--entry <name>` (default
+`__bpc_main`/`main`), `--base <addr>` for the load address, and `--flat` for a
+flat binary instead of ELF64. Syscall-backed builtins (`print*`, files,
+network, `read_i64`, `mem_alloc`, strings, etc.) are rejected in this mode; see
+`examples/freestanding_kernel.bplus`.
+
 ## std
 
 `std/vec.bplus` provides a generic `Vec<T>` (`vec_new`, `vec_len`, `vec_get`,
 `vec_set`, `vec_push`, `vec_pop`, `vec_clear`, `vec_free`) over
 `mem_alloc`/`mem_copy`. `std/string.bplus` provides string helpers (`str_empty`,
-`str_append`, `str_equals`, `str_at`, `str_repeat`, `str_reverse`). Import them
-with `import "../std/vec.bplus"`. Strings can be explicitly cast to `i64` and back
+`str_append`, `str_equals`, `str_at`, `str_repeat`, `str_reverse`).
+`std/arena.bplus` provides a generic `Arena<T>` with `Handle<T>` and generation
+checks (`arena_new`, `arena_alloc`, `handle_new`, `arena_get`, `arena_get_or`,
+`arena_is_valid`, `arena_remove`, `arena_len`, `arena_free`): a removed or stale
+handle never reads a reused slot. Import them with `import "../std/vec.bplus"`. Strings can be explicitly cast to `i64` and back
 (`s as i64`, `ptr as string`).
 
 ## Entry point

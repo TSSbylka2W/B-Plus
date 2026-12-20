@@ -1,0 +1,20 @@
+struct Point {
+    x: i64
+    y: i64
+}
+
+fn pick(xs: [3]i64, i: i64) -> i64 {
+    guard (i >= 0 && i < len(xs)) else { return -1 }
+    return xs[i]
+}
+
+fn main() {
+    let xs = [10, 20, 30]
+    let a = Point { x: 1
+        y: 2 }
+    let b = Point { x: 3; y: 4 }
+    let c = Point { x: 5 y: 6 }
+    print_i64(pick(xs, 1))
+    print_i64(a.x + b.y + c.y)
+    print_i64(pick(xs, 9))
+}

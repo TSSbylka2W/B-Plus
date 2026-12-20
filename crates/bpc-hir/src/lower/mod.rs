@@ -3,6 +3,7 @@ mod expr;
 mod items;
 mod literal;
 mod pattern;
+mod pin;
 mod pipeline;
 mod stmt;
 mod top;

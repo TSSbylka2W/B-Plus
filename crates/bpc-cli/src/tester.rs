@@ -34,7 +34,7 @@ pub fn run(path: &str) -> Result<u8, CliError> {
     let test_program = Program::new(items);
     let mir = pipeline::lower_parsed(&test_program, path).map_err(CliError::Diagnostics)?;
     let target = Target::host();
-    let bytes = crate::native::image(&mir, target)?;
+    let bytes = crate::native::image(&mir, target, None)?;
     let code = crate::native::run_image(&bytes, target)?;
     if code != 0 {
         return Err(CliError::Runtime(format!(

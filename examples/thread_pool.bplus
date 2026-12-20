@@ -1,0 +1,26 @@
+import "../std/sync.bplus"
+
+fn bump(addr: i64) -> i64 {
+    return atomic_add(addr, 1)
+}
+
+fn main() {
+    let raw = mem_alloc_zeroed(8)
+    if raw == 0 {
+        return
+    }
+    let cell: i64 = (raw as *i64) as i64
+    var pool = thread_pool_new(8, 2)
+    print_bool(pool.addr != 0)
+    for i in 0..12 {
+        print_bool(thread_pool_submit(&pool, bump, cell))
+    }
+    var spins: i64 = 0
+    while atomic_load(cell) < 12 && spins < 2000000 {
+        spins += 1
+    }
+    print_i64(atomic_load(cell))
+    thread_pool_free(&mut pool)
+    print_bool(pool.addr == 0)
+    mem_free(cell)
+}

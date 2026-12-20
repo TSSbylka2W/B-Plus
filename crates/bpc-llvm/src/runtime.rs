@@ -21,12 +21,28 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::MemFreeSecret
             | BuiltinFunction::MemMarkSecret
             | BuiltinFunction::MemConstEq
+            | BuiltinFunction::SecretEqCt
             | BuiltinFunction::MemCopy
             | BuiltinFunction::MemSet
             | BuiltinFunction::MemReadU8
             | BuiltinFunction::MemWriteU8
             | BuiltinFunction::MemReadI64
             | BuiltinFunction::MemWriteI64
+            | BuiltinFunction::TaintSliceChecked
+            | BuiltinFunction::NonceConsume
+            | BuiltinFunction::MemFindPattern
+            | BuiltinFunction::MemChecksum32
+            | BuiltinFunction::PinCurrentThread
+            | BuiltinFunction::MonotonicMs
+            | BuiltinFunction::AfXdpOpen
+            | BuiltinFunction::AfXdpRecv
+            | BuiltinFunction::AfXdpSend
+            | BuiltinFunction::AfXdpClose
+            | BuiltinFunction::RioOpen
+            | BuiltinFunction::RioRecv
+            | BuiltinFunction::RioSend
+            | BuiltinFunction::RioWait
+            | BuiltinFunction::RioClose
             | BuiltinFunction::Assert
     )
 }
@@ -39,9 +55,13 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::MemFree
         | BuiltinFunction::MemFreeSecret
         | BuiltinFunction::MemSet
-        | BuiltinFunction::MemMarkSecret => index == 0,
+        | BuiltinFunction::MemMarkSecret
+        | BuiltinFunction::TaintSliceChecked
+        | BuiltinFunction::NonceConsume
+        | BuiltinFunction::MemChecksum32 => index == 0,
         BuiltinFunction::Strcmp
         | BuiltinFunction::MemConstEq
+        | BuiltinFunction::SecretEqCt
         | BuiltinFunction::MemCopy
         | BuiltinFunction::MemReadU8
         | BuiltinFunction::MemReadI64
@@ -75,15 +95,29 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::ReadI64
         | BuiltinFunction::MemAlloc
         | BuiltinFunction::MemAllocZeroed
+        | BuiltinFunction::MemFindPattern
+        | BuiltinFunction::PinCurrentThread
+        | BuiltinFunction::AfXdpOpen
+        | BuiltinFunction::AfXdpClose
+        | BuiltinFunction::RioOpen
+        | BuiltinFunction::RioWait
+        | BuiltinFunction::RioClose
         | BuiltinFunction::Assert => vec![I64],
+        BuiltinFunction::AfXdpRecv
+        | BuiltinFunction::AfXdpSend
+        | BuiltinFunction::RioRecv
+        | BuiltinFunction::RioSend => vec![I64, I64, I64, I64],
         BuiltinFunction::Strcmp => vec![PTR, PTR],
         BuiltinFunction::MinI64 | BuiltinFunction::MaxI64 => vec![I64, I64],
-        BuiltinFunction::MemFreeSecret
+        BuiltinFunction::MemChecksum32
+        | BuiltinFunction::MemFreeSecret
         | BuiltinFunction::MemReadU8
-        | BuiltinFunction::MemReadI64 => {
-            vec![PTR, I64]
+        | BuiltinFunction::MemReadI64
+        | BuiltinFunction::NonceConsume => vec![PTR, I64],
+        BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt | BuiltinFunction::MemCopy => {
+            vec![PTR, PTR, I64]
         }
-        BuiltinFunction::MemConstEq | BuiltinFunction::MemCopy => vec![PTR, PTR, I64],
+        BuiltinFunction::TaintSliceChecked => vec![PTR, I64, I64, I64],
         BuiltinFunction::MemSet | BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 => {
             vec![PTR, I64, I64]
         }
@@ -126,6 +160,21 @@ fn is_memory(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::MemWriteU8
             | BuiltinFunction::MemReadI64
             | BuiltinFunction::MemWriteI64
+            | BuiltinFunction::TaintSliceChecked
+            | BuiltinFunction::NonceConsume
+            | BuiltinFunction::MemFindPattern
+            | BuiltinFunction::MemChecksum32
+            | BuiltinFunction::PinCurrentThread
+            | BuiltinFunction::MonotonicMs
+            | BuiltinFunction::AfXdpOpen
+            | BuiltinFunction::AfXdpRecv
+            | BuiltinFunction::AfXdpSend
+            | BuiltinFunction::AfXdpClose
+            | BuiltinFunction::RioOpen
+            | BuiltinFunction::RioRecv
+            | BuiltinFunction::RioSend
+            | BuiltinFunction::RioWait
+            | BuiltinFunction::RioClose
     )
 }
 
@@ -140,8 +189,13 @@ pub fn header(kind: BuiltinFunction) -> String {
     } else {
         ""
     };
+    let secret = if crate::secret::is_secret_builtin(kind) {
+        " #1"
+    } else {
+        ""
+    };
     format!(
-        "define {noalias}{} {}({}) {{",
+        "define {noalias}{} {}({}){secret} {{",
         runtime_return_type(kind),
         runtime_name(kind),
         params.join(", ")
