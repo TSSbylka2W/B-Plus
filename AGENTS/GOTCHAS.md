@@ -14,9 +14,9 @@
 - **BOM.** Новые и изменённые файлы сохраняйте в UTF-8 **без BOM** (write/edit
   инструменты BOM не добавляют; `Set-Content -Encoding UTF8` в старом
   PowerShell может добавить — проверяйте байты).
-- **E2E по умолчанию смотрит в legacy.** Если не передать `-Bpc`, `run.ps1`
-  ищет `zig/zig-out/bin/bpc(.exe)`. Всегда передавайте
-  `-Bpc .\target\debug\bpc.exe` для текущего компилятора.
+- **E2E по умолчанию.** Если не передать `-Bpc`, `run.ps1` ищет
+  `target/debug/bpc(.exe)`; для текущего компилятора обычно передают
+  `-Bpc .\target\debug\bpc.exe`.
 - **Лимиты кода.** `.rs` ≤ 300 строк, функция ≤ 100; `clippy::pedantic` и
   `nursery` включены как `deny`. `#[allow(...)]` не использовать.
 - **`unsafe`.** `#![forbid(unsafe_code)]` во всех крейтах, кроме `bpc-sys`, где
@@ -114,10 +114,10 @@
 
 ## E2E и документация
 
-- **Счётчики E2E.** В `tests/e2e/cases.txt` 78 кейсов. 3 Windows-only
+- **Счётчики E2E.** В `tests/e2e/cases.txt` 79 кейсов. 3 Windows-only
   (`threads`, `atomics`, `thread_pool`) пропускаются на `-Target linux`;
-  остальные 75 выполняются (из них 2 — LLVM-режим, 1 — freestanding). На
-  Windows-цели идут все 78. Кейс `ffi_forbidden` проверяет `E0450` на обеих
+  остальные 76 выполняются (из них 2 — LLVM-режим, 1 — freestanding). На
+  Windows-цели идут все 79. Кейс `ffi_forbidden` проверяет `E0450` на обеих
   целях.
 - **Формат `cases.txt`:**
   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.

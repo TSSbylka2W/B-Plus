@@ -13,7 +13,7 @@ pub struct Emitter<'a> {
     pub(super) slots: Vec<i32>,
     pub(super) abi: Abi,
     pub(super) consts: Vec<Option<i64>>,
-    static_consts: Vec<Option<i64>>,
+    pub(super) static_consts: Vec<Option<i64>>,
     pub(super) func_targets: Vec<Option<FunctionId>>,
     pub(super) builtins: &'a [(FunctionId, BuiltinFunction)],
     pub(super) alloc_regs: Vec<Option<Reg>>,
@@ -21,6 +21,8 @@ pub struct Emitter<'a> {
     pub(super) addr_desc: Vec<Option<crate::emit_addr::AddrDesc>>,
     pub(super) addr_deps: Vec<Vec<usize>>,
     pub(super) nonneg: Vec<bool>,
+    pub(super) vec_avx: bool,
+    pub(super) vec_cache: Vec<(i32, crate::x64::Xmm)>,
     saved_regs: Vec<Reg>,
     frame: i32,
     frame_base: i32,
@@ -83,6 +85,8 @@ impl<'a> Emitter<'a> {
             addr_desc,
             addr_deps,
             nonneg: Vec::new(),
+            vec_avx: false,
+            vec_cache: Vec::new(),
             saved_regs: allocation.saved,
             frame,
             frame_base,
@@ -108,36 +112,12 @@ impl<'a> Emitter<'a> {
             self.func_targets.fill(None);
             self.reset_addrs();
             let plan = plans.get(index).copied().flatten();
-            for (position, instr) in block.instrs.iter().enumerate() {
-                self.nonneg = nonneg_positions
-                    .get(index)
-                    .and_then(|row| row.get(position))
-                    .cloned()
-                    .unwrap_or_default();
-                if plan.is_some_and(|value| value.instr == position) {
-                    continue;
-                }
-                if func_skips
-                    .get(index)
-                    .and_then(|row| row.get(position))
-                    .copied()
-                    .unwrap_or(false)
-                    && let MirInstr::FuncAddr { dest, function } = instr
-                {
-                    self.set_func_target(*dest, Some(*function));
-                    continue;
-                }
-                if let MirInstr::Const { dest, .. } = instr
-                    && self
-                        .static_consts
-                        .get(dest.index())
-                        .copied()
-                        .flatten()
-                        .is_some()
-                {
-                    continue;
-                }
-                self.emit_instr(instr)?;
+            let func_skips_row = func_skips.get(index).map_or(&[][..], Vec::as_slice);
+            if crate::emit_vector::block_has_wide_vector(block) {
+                self.emit_vector_block(index, block, plan, func_skips_row, &nonneg_positions)?;
+            } else {
+                self.reset_vectors(false);
+                self.emit_block_body(index, block, plan, func_skips_row, &nonneg_positions)?;
             }
             self.terminator(
                 block,
@@ -186,11 +166,17 @@ impl<'a> Emitter<'a> {
         }
     }
 
-    fn emit_instr(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
+    pub(super) fn emit_instr(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
         if let Some(dest) = crate::emit_util::written_dest(instr) {
             self.invalidate_addr(dest);
         }
+        if self.vec_clobbers(instr) {
+            self.clear_vec_cache();
+        }
         self.emit_instr_raw(instr)?;
+        if matches!(instr, MirInstr::MemCopy { .. }) {
+            self.clear_vec_cache();
+        }
         if let Some(dest) = crate::emit_util::written_dest(instr) {
             if !matches!(instr, MirInstr::Const { .. } | MirInstr::Copy { .. }) {
                 self.set_const(dest, None);
@@ -250,7 +236,12 @@ impl<'a> Emitter<'a> {
                 callee,
                 args,
                 sret,
-            } => self.emit_call(*dest, *callee, args, *sret),
+            } => {
+                if self.vec_avx {
+                    self.asm.vzeroupper();
+                }
+                self.emit_call(*dest, *callee, args, *sret)
+            }
             MirInstr::SlotAddr { dest, slot } => self.emit_slot_addr(*dest, *slot),
             MirInstr::GlobalAddr { dest, global } => self.emit_global_addr(*dest, *global),
             MirInstr::Offset { dest, base, bytes } => self.emit_offset(*dest, *base, *bytes),
@@ -277,6 +268,7 @@ impl<'a> Emitter<'a> {
                 source,
                 bytes,
             } => self.emit_mem_copy(*dest, *source, *bytes),
+            MirInstr::VectorBinary { .. } => self.emit_vector_binary(instr),
             MirInstr::Zero { address, bytes } => self.emit_zero(*address, *bytes),
             MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
                 "native backend does not support opaque operation `{name}`"

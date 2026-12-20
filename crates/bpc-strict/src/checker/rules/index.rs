@@ -117,6 +117,9 @@ pub fn resolve_type_expr(ty: &TypeExpr, resolution: &Resolution) -> Ty {
 }
 
 pub fn resolve_named(name: &str, resolution: &Resolution) -> Ty {
+    if let Some(vector) = bpc_typecheck::vector_type(name) {
+        return vector;
+    }
     if let Some(kind) = bpc_typecheck::IntKind::from_name(name) {
         return Ty::Int(kind);
     }

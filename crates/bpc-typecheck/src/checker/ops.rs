@@ -40,6 +40,7 @@ impl Checker<'_> {
                     "E0302",
                     "compare values of the same type",
                 );
+                self.reject_vector_compare(op, &left_ty, span);
                 Ty::Bool
             }
             BinaryOp::Less | BinaryOp::LessEqual | BinaryOp::Greater | BinaryOp::GreaterEqual => {
@@ -64,7 +65,7 @@ impl Checker<'_> {
             | BinaryOp::Remainder => self.infer_arith(op, left, right, expected, span),
             BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => {
                 let integer_expected = match expected {
-                    Some(ty) if ty.is_integer() => Some(ty),
+                    Some(ty) if ty.is_integer() || ty.is_vector() => Some(ty),
                     _ => None,
                 };
                 let left_ty = self.check_expr(left, integer_expected);
@@ -72,9 +73,9 @@ impl Checker<'_> {
                     right,
                     Some(&left_ty),
                     "E0302",
-                    "bitwise operators require integers of the same type",
+                    "bitwise operators require integers or vectors of the same type",
                 );
-                if !left_ty.is_integer() && !matches!(left_ty, Ty::Any) {
+                if !left_ty.is_integer() && !left_ty.is_vector() && !matches!(left_ty, Ty::Any) {
                     self.binary_error(op, &left_ty, &right_ty, span);
                 }
                 left_ty
@@ -110,6 +111,20 @@ impl Checker<'_> {
         }
     }
 
+    fn reject_vector_compare(&mut self, op: BinaryOp, ty: &Ty, span: ByteSpan) {
+        if !ty.is_vector() {
+            return;
+        }
+        let symbol = Self::binary_op_symbol(op);
+        let name = self.ty_name(ty);
+        self.error(
+            "E0302",
+            format!("operator `{symbol}` cannot compare values of vector type `{name}`"),
+            span,
+            "cast the vector to an array and compare lanes explicitly",
+        );
+    }
+
     fn infer_arith(
         &mut self,
         op: BinaryOp,
@@ -119,7 +134,7 @@ impl Checker<'_> {
         span: ByteSpan,
     ) -> Ty {
         let numeric_expected = match expected {
-            Some(ty) if ty.is_numeric() => Some(ty),
+            Some(ty) if ty.is_numeric() || ty.is_vector() => Some(ty),
             _ => None,
         };
         let left_ty = self.check_expr(left, numeric_expected);
@@ -129,6 +144,22 @@ impl Checker<'_> {
             "E0302",
             "both operands must have the same type",
         );
+        if left_ty.is_vector() {
+            if !matches!(op, BinaryOp::Add | BinaryOp::Subtract) {
+                let symbol = Self::binary_op_symbol(op);
+                let name = self.ty_name(&left_ty);
+                let help = format!(
+                    "vectors of type `{name}` support `+`, `-`, `&`, `|` and `^`; cast to an array for other operations"
+                );
+                self.error(
+                    "E0302",
+                    format!("operator `{symbol}` is not supported on vector operands"),
+                    span,
+                    &help,
+                );
+            }
+            return left_ty;
+        }
         if !left_ty.is_numeric() && !matches!(left_ty, Ty::Any) {
             self.binary_error(op, &left_ty, &right_ty, span);
         }

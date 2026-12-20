@@ -13,6 +13,7 @@ mod cond_util;
 mod domain;
 mod domain_types;
 mod expr;
+mod expr_cast;
 mod expr_control;
 mod expr_ops;
 mod expr_support;

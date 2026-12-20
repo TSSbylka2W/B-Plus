@@ -104,6 +104,9 @@ impl Verifier<'_> {
             }
             MirInstr::Binary {
                 dest, left, right, ..
+            }
+            | MirInstr::VectorBinary {
+                dest, left, right, ..
             } => {
                 self.check_vreg(function, *dest, vreg_count);
                 self.check_vreg(function, *left, vreg_count);

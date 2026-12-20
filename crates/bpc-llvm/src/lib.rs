@@ -15,6 +15,7 @@ mod emit_module;
 mod emit_ops;
 mod emit_targets;
 mod emit_term;
+mod emit_vector;
 mod error;
 mod runtime;
 mod runtime_defs;

@@ -68,31 +68,24 @@ pub fn strcmp(asm: &mut Assembler) {
 }
 
 pub fn abs_i64(asm: &mut Assembler) {
-    let done = asm.label();
     asm.mov_reg(Reg::Rax, Reg::Rcx);
+    asm.mov_reg(Reg::Rdx, Reg::Rcx);
+    asm.neg(Reg::Rdx);
     asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, done);
-    asm.neg(Reg::Rax);
-    asm.bind(done);
+    asm.cmov_sign(Reg::Rax, Reg::Rdx);
     asm.ret();
 }
 
 pub fn min_i64(asm: &mut Assembler) {
-    let keep = asm.label();
     asm.mov_reg(Reg::Rax, Reg::Rcx);
     asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rdx);
-    asm.jump_if(Cond::LessEqual, keep);
-    asm.mov_reg(Reg::Rax, Reg::Rdx);
-    asm.bind(keep);
+    asm.cmov(Cond::Greater, Reg::Rax, Reg::Rdx);
     asm.ret();
 }
 
 pub fn max_i64(asm: &mut Assembler) {
-    let keep = asm.label();
     asm.mov_reg(Reg::Rax, Reg::Rcx);
     asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rdx);
-    asm.jump_if(Cond::GreaterEqual, keep);
-    asm.mov_reg(Reg::Rax, Reg::Rdx);
-    asm.bind(keep);
+    asm.cmov(Cond::Less, Reg::Rax, Reg::Rdx);
     asm.ret();
 }

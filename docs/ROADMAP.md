@@ -15,8 +15,8 @@ edition 2024). Исходники — `.bplus`. Путь компиляции:
 
 - `cargo test --workspace` — unit-тесты всех крейтов + `tests/lessons/`;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без предупреждений;
-- `tests/e2e/run.ps1` — 78 кейсов (все 78 выполняются на Windows-цели; на
-  Linux-цели 75 кейсов, 3 Windows-only пропускаются; ELF-образы на Windows
+- `tests/e2e/run.ps1` — 79 кейсов (все 79 выполняются на Windows-цели; на
+  Linux-цели 76 кейсов, 3 Windows-only пропускаются; ELF-образы на Windows
   проверяются структурно, 2 LLVM-кейса — через `emit-llvm` при отсутствии
   `clang`, 1 freestanding-кейс — по ELF/flat-образу);
 - `cargo fmt --all -- --check` — форматирование без расхождений;

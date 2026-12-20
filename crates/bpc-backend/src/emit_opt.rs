@@ -201,6 +201,13 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *dest);
             bump(uses, *source);
         }
+        MirInstr::VectorBinary {
+            dest, left, right, ..
+        } => {
+            bump(uses, *dest);
+            bump(uses, *left);
+            bump(uses, *right);
+        }
         MirInstr::Zero { address, .. } => bump(uses, *address),
         MirInstr::BoundsCheck { index, length } => {
             bump(uses, *index);

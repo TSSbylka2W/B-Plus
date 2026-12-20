@@ -2,6 +2,7 @@ mod body;
 mod builtins;
 mod expr;
 mod items;
+mod vector_names;
 
 use crate::def::{Def, DefKind};
 use crate::error::ResolveError;

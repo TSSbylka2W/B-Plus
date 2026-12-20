@@ -5,6 +5,7 @@ mod ids;
 mod ir;
 mod lower;
 mod opt;
+mod opt_assign;
 mod opt_bce;
 mod opt_bce_refine;
 mod opt_branch;
@@ -22,6 +23,8 @@ mod opt_mem;
 mod opt_range;
 mod opt_report;
 mod opt_simplify;
+mod opt_slot_analysis;
+mod opt_slot_copy;
 mod opt_strength;
 mod verify;
 

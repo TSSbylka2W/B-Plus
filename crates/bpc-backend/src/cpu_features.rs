@@ -1,0 +1,42 @@
+use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+
+pub fn emit_detect(asm: &mut Assembler, target: usize) {
+    let supported = asm.label();
+    let done = asm.label();
+    asm.push(Reg::Rbx);
+    asm.mov_imm64(Reg::Rax, 0);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.cpuid();
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, 7);
+    asm.jump_if(Cond::Below, done);
+    asm.mov_imm64(Reg::Rax, 1);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.cpuid();
+    asm.mov_reg(Reg::R10, Reg::Rcx);
+    asm.mov_imm64(Reg::R11, 0x1800_0000);
+    asm.alu_reg(AluOp::And, Reg::R10, Reg::R11);
+    asm.alu_reg(AluOp::Compare, Reg::R10, Reg::R11);
+    asm.jump_if(Cond::NotEqual, done);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.xgetbv();
+    asm.mov_reg(Reg::R10, Reg::Rax);
+    asm.mov_imm64(Reg::R11, 6);
+    asm.alu_reg(AluOp::And, Reg::R10, Reg::R11);
+    asm.alu_reg(AluOp::Compare, Reg::R10, Reg::R11);
+    asm.jump_if(Cond::NotEqual, done);
+    asm.mov_imm64(Reg::Rax, 7);
+    asm.mov_imm64(Reg::Rcx, 0);
+    asm.cpuid();
+    asm.mov_reg(Reg::R10, Reg::Rbx);
+    asm.mov_imm64(Reg::R11, 0x20);
+    asm.alu_reg(AluOp::And, Reg::R10, Reg::R11);
+    asm.alu_reg(AluOp::Compare, Reg::R10, Reg::R11);
+    asm.jump_if(Cond::NotEqual, done);
+    asm.mov_imm64(Reg::R10, 1);
+    asm.jump(supported);
+    asm.bind(done);
+    asm.mov_imm64(Reg::R10, 0);
+    asm.bind(supported);
+    asm.mov_mem_reg(Mem::rip(target, 0), Reg::R10);
+    asm.pop(Reg::Rbx);
+}

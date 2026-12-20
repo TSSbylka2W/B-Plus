@@ -6,6 +6,17 @@ use bpc_bir::{BirConst, BirInstr, RegId};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
 
+fn reinterpret_bytes(source: &Ty, target: &Ty) -> Option<u64> {
+    let pair = matches!(source, Ty::Vector { .. } | Ty::Array { .. })
+        && matches!(target, Ty::Vector { .. } | Ty::Array { .. });
+    let bytes = target.fixed_bytes()?;
+    if pair && bytes > 0 && source.fixed_bytes() == Some(bytes) {
+        Some(bytes)
+    } else {
+        None
+    }
+}
+
 impl Lowerer<'_> {
     pub fn lower_instr(&mut self, instr: &BirInstr) {
         match instr {
@@ -67,6 +78,20 @@ impl Lowerer<'_> {
     }
 
     fn lower_binary(&mut self, dest: RegId, op: BinaryOp, left: RegId, right: RegId) {
+        let ty = self.reg_type(left);
+        if ty.is_vector() {
+            let left = self.storage_address(self.storage(left));
+            let right = self.storage_address(self.storage(right));
+            let dest = self.storage_address(self.storage(dest));
+            self.emit(MirInstr::VectorBinary {
+                dest,
+                op,
+                left,
+                right,
+                ty,
+            });
+            return;
+        }
         let left = self.reg_vreg(left);
         let right = self.reg_vreg(right);
         self.emit_into(dest, |lower, dest| {
@@ -87,6 +112,17 @@ impl Lowerer<'_> {
     }
 
     fn lower_cast(&mut self, dest: RegId, operand: RegId, target: &Ty) {
+        let source_ty = self.reg_type(operand);
+        if let Some(bytes) = reinterpret_bytes(&source_ty, target) {
+            let dest = self.storage_address(self.storage(dest));
+            let source = self.storage_address(self.storage(operand));
+            self.emit(MirInstr::MemCopy {
+                dest,
+                source,
+                bytes,
+            });
+            return;
+        }
         let operand = self.reg_vreg(operand);
         let target = target.clone();
         self.emit_into(dest, |lower, dest| {

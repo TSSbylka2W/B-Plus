@@ -269,6 +269,7 @@ impl<'a> Vm<'a> {
                 set(regs, *dest, value)
             }
             MirInstr::BoundsCheck { index, length } => bounds_check(regs, *index, *length),
+            MirInstr::VectorBinary { .. } => self.exec_vector(instr, regs),
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
         }
     }
