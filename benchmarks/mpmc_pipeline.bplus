@@ -1,0 +1,91 @@
+import "../std/sync.bplus"
+
+fn transform(x: i64) -> i64 {
+    var h: i64 = ((x + 1) * 2654435761) & 4294967295
+    h = (h ^ (h >> 16)) & 65535
+    h = (h * 40503 + x * 97) & 1048575
+    return h + 1
+}
+
+fn producer(arg: i64) -> i64 {
+    let ctx: *i64 = arg as *i64
+    let ch_addr: i64 = ctx[0]
+    let total: i64 = ctx[1]
+    var ch: Channel<i64> = Channel::<i64> { addr: ch_addr }
+    while true {
+        let seq: i64 = atomic_add(arg + 16, 1)
+        if seq >= total { break }
+        let value: i64 = transform(seq)
+        var sent: bool = false
+        while sent == false {
+            if channel_send_wait::<i64>(&ch, value, 1) == true {
+                sent = true
+            } else if channel_is_closed::<i64>(&ch) == true {
+                break
+            } else {
+                cpu_pause()
+            }
+        }
+    }
+    return 0
+}
+
+fn consumer(arg: i64) -> i64 {
+    let ctx: *i64 = arg as *i64
+    let ch_addr: i64 = ctx[0]
+    let total: i64 = ctx[1]
+    var ch: Channel<i64> = Channel::<i64> { addr: ch_addr }
+    while true {
+        if atomic_load(arg + 32) >= total { break }
+        match channel_recv_wait::<i64>(&ch, 1) {
+            Option::<i64>.Some(v) => {
+                let out: i64 = transform(v)
+                atomic_add(arg + 24, out)
+                let finished: i64 = atomic_add(arg + 32, 1)
+            }
+            Option::<i64>.None => {
+                if atomic_load(arg + 32) >= total { break }
+                if channel_is_closed::<i64>(&ch) == true && channel_len::<i64>(&ch) == 0 { break }
+                cpu_pause()
+            }
+        }
+    }
+    return 0
+}
+
+fn main() {
+    let raw: i64 = mem_alloc_zeroed(64)
+    if raw == 0 { print_i64(0); return }
+    let base: i64 = (raw as *u8) as i64
+    let ctx: *i64 = base as *i64
+    var ch: Channel<i64> = channel_new::<i64>(1024)
+    if ch.addr == 0 { print_i64(0); mem_free(base); return }
+    ctx[0] = ch.addr
+    ctx[1] = 200000
+    ctx[2] = 0
+    ctx[3] = 0
+    ctx[4] = 0
+    let p0: i64 = thread_spawn(producer, base)
+    let p1: i64 = thread_spawn(producer, base)
+    let p2: i64 = thread_spawn(producer, base)
+    let p3: i64 = thread_spawn(producer, base)
+    let c0: i64 = thread_spawn(consumer, base)
+    let c1: i64 = thread_spawn(consumer, base)
+    let c2: i64 = thread_spawn(consumer, base)
+    let c3: i64 = thread_spawn(consumer, base)
+    thread_join(p0)
+    thread_join(p1)
+    thread_join(p2)
+    thread_join(p3)
+    channel_close::<i64>(&ch)
+    thread_join(c0)
+    thread_join(c1)
+    thread_join(c2)
+    thread_join(c3)
+    let result: i64 = ctx[3]
+    let consumed: i64 = ctx[4]
+    let checksum: i64 = (result + consumed * 131 + ctx[2] * 17) & 4294967295
+    print_i64(checksum)
+    channel_free::<i64>(&mut ch)
+    mem_free(base)
+}

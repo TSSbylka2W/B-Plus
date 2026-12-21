@@ -1,6 +1,6 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr, MirTerminator};
-use crate::opt_closed_form::Linear;
+use crate::opt_closed_form::Poly;
 use crate::opt_stream_fusion_ops::{ValueFacts, collect_uses};
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
@@ -11,7 +11,7 @@ pub fn analyze_body(
     instrs: &[&MirInstr],
     index: MirVReg,
     facts: &ValueFacts,
-) -> Option<(i64, MirVReg, bool, Linear)> {
+) -> Option<(i64, MirVReg, bool, Poly)> {
     let (step, accum) = scan_body(instrs, index, facts)?;
     if step != 1 {
         return None;
@@ -24,17 +24,17 @@ pub fn analyze_body(
         return None;
     }
     let value = eval_value(instrs, index, facts, sum, expr, accum_position)?;
-    if value.slope == 0 && value.offset == 0 {
+    if value.constant == 0 && value.linear == 0 && value.quadratic == 0 {
         return None;
     }
-    if value.slope < i128::from(i64::MIN)
-        || value.slope > i128::from(i64::MAX)
-        || value.offset < i128::from(i64::MIN)
-        || value.offset > i128::from(i64::MAX)
-    {
+    if !fits_i64(value.constant) || !fits_i64(value.linear) || !fits_i64(value.quadratic) {
         return None;
     }
     Some((step, sum, subtract, value))
+}
+
+fn fits_i64(value: i128) -> bool {
+    value >= i128::from(i64::MIN) && value <= i128::from(i64::MAX)
 }
 
 type Accum = Option<(MirVReg, bool, MirVReg, usize)>;
@@ -116,12 +116,14 @@ fn eval_value(
     sum: MirVReg,
     expr: MirVReg,
     accum_position: usize,
-) -> Option<Linear> {
+) -> Option<Poly> {
     let mut partial = HashMap::new();
-    let mut value = (expr == index).then_some(Linear {
-        slope: 1,
-        offset: 0,
-    });
+    let x = Poly {
+        constant: 0,
+        linear: 1,
+        quadratic: 0,
+    };
+    let mut value = (expr == index).then_some(x);
     for (position, instr) in instrs.iter().enumerate() {
         if position > accum_position {
             break;
@@ -151,15 +153,16 @@ fn eval_instr(
     instr: &MirInstr,
     index: MirVReg,
     facts: &ValueFacts,
-    partial: &HashMap<MirVReg, Linear>,
-) -> Option<Linear> {
+    partial: &HashMap<MirVReg, Poly>,
+) -> Option<Poly> {
     match instr {
         MirInstr::Const {
             value: MirConst::Int(bits),
             ..
-        } => Some(Linear {
-            slope: 0,
-            offset: i128::from(bits.cast_signed()),
+        } => Some(Poly {
+            constant: i128::from(bits.cast_signed()),
+            linear: 0,
+            quadratic: 0,
         }),
         MirInstr::Copy { source, .. } => eval_operand(*source, index, facts, partial),
         MirInstr::Binary {
@@ -177,42 +180,66 @@ fn eval_operand(
     reg: MirVReg,
     index: MirVReg,
     facts: &ValueFacts,
-    partial: &HashMap<MirVReg, Linear>,
-) -> Option<Linear> {
+    partial: &HashMap<MirVReg, Poly>,
+) -> Option<Poly> {
     if reg == index {
-        return Some(Linear {
-            slope: 1,
-            offset: 0,
+        return Some(Poly {
+            constant: 0,
+            linear: 1,
+            quadratic: 0,
         });
     }
     if let Some(value) = partial.get(&reg) {
         return Some(*value);
     }
     let constant = i64::try_from(facts.constant(reg)?).ok()?;
-    Some(Linear {
-        slope: 0,
-        offset: i128::from(constant),
+    Some(Poly {
+        constant: i128::from(constant),
+        linear: 0,
+        quadratic: 0,
     })
 }
 
-fn binary_poly(op: BinaryOp, lhs: Linear, rhs: Linear) -> Option<Linear> {
+fn high_term(lhs: Poly, rhs: Poly) -> bool {
+    lhs.quadratic * rhs.linear != 0
+        || lhs.linear * rhs.quadratic != 0
+        || lhs.quadratic * rhs.quadratic != 0
+}
+
+fn multiply_poly(lhs: Poly, rhs: Poly) -> Option<Poly> {
+    if high_term(lhs, rhs) {
+        return None;
+    }
+    let constant = lhs.constant * rhs.constant;
+    let linear = lhs.constant * rhs.linear + lhs.linear * rhs.constant;
+    let quadratic = quadratic_product(lhs, rhs);
+    Some(Poly {
+        constant,
+        linear,
+        quadratic,
+    })
+}
+
+fn quadratic_product(lhs: Poly, rhs: Poly) -> i128 {
+    let from_constant = lhs.constant * rhs.quadratic;
+    let from_linear = lhs.linear * rhs.linear;
+    let from_quadratic = lhs.quadratic * rhs.constant;
+    from_constant + from_linear + from_quadratic
+}
+
+fn binary_poly(op: BinaryOp, lhs: Poly, rhs: Poly) -> Option<Poly> {
     match op {
-        BinaryOp::Add => Some(Linear {
-            slope: lhs.slope + rhs.slope,
-            offset: lhs.offset + rhs.offset,
+        BinaryOp::Add => Some(Poly {
+            constant: lhs.constant + rhs.constant,
+            linear: lhs.linear + rhs.linear,
+            quadratic: lhs.quadratic + rhs.quadratic,
         }),
-        BinaryOp::Subtract => Some(Linear {
-            slope: lhs.slope - rhs.slope,
-            offset: lhs.offset - rhs.offset,
+        BinaryOp::Subtract => Some(Poly {
+            constant: lhs.constant - rhs.constant,
+            linear: lhs.linear - rhs.linear,
+            quadratic: lhs.quadratic - rhs.quadratic,
         }),
-        BinaryOp::Multiply if lhs.slope == 0 => Some(Linear {
-            slope: rhs.slope * lhs.offset,
-            offset: rhs.offset * lhs.offset,
-        }),
-        BinaryOp::Multiply if rhs.slope == 0 => Some(Linear {
-            slope: lhs.slope * rhs.offset,
-            offset: lhs.offset * rhs.offset,
-        }),
+        BinaryOp::Multiply => multiply_poly(lhs, rhs),
         _ => None,
     }
 }

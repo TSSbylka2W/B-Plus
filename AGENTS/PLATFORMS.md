@@ -155,9 +155,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-- Windows-цель: 79 кейсов `cases.txt` (включая 2 LLVM, 1 freestanding,
+- Windows-цель: 80 кейсов `cases.txt` (включая 2 LLVM, 1 freestanding,
   3 Windows-only: `threads`, `atomics`, `thread_pool`).
-- Linux-цель: 76 кейсов; 3 Windows-only пропускаются по 6-му полю `windows`.
+- Linux-цель: 77 кейсов; 3 Windows-only пропускаются по 6-му полю `windows`.
   `ffi_forbidden` проверяет `E0450` на обеих целях.
 - На Windows-хосте Linux-кейсы проверяются структурно: `bpc run --target
   linux -o <tmp>` возвращает код 1 `cannot run`, файл проходит

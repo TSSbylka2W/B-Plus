@@ -48,14 +48,21 @@ B-Plus добавляет flow-sensitive строгий контур: интер
 - Нативный Linux-рантайм `io_uring_*` и `thread_spawn`/`thread_join`
   реализован через raw syscalls (без libc); на Windows-хосте Linux-образы
   проверяются структурно, без запуска.
-- Сравнение не про производительность: замеры B-Plus против Rust на 20
-  задачах — в `benchmarks/RESULTS.md`. B-Plus быстрее или на паритете в 18 из
-  20 (`chacha20` 0.64x, `field_stream` 0.26x, `matmul_large` 0.59x,
-  `parallel_reduce` 0.73x, `conv2d_stencil` 0.74x, `simd_hashmap` 0.88x,
-  `arena_tree` 0.97x, `sieve` 0.89x, `collatz` 0.95x); медленнее на
-  `hash_probe` (1.15x) и `lz_compress` (1.16x). Пик памяти B-Plus ниже Rust
-  на всех 20 задачах (0.89–0.97x), в том числе на `http_json_serde`
-  (3.19 против 3.52 MiB) после авто-освобождения временных строк.
+- Сравнение не про производительность: замеры B-Plus против Rust на 26
+  задачах — в `benchmarks/RESULTS.md` (прогон 2026-12-21 23:32). B-Plus
+  быстрее в 17 из 26 и на паритете ещё в одной (`collatz` 1.00x):
+  `field_stream` 0.23x, `json_scan` 0.56x, `matmul_large` 0.60x,
+  `chacha20` 0.69x, `conv2d_stencil` 0.76x, `fib` 0.79x,
+  `sobel_blur_simd` 0.79x, `simd_hashmap` 0.80x, `varint_decode` 0.80x,
+  `nbody` 0.83x, `parallel_reduce` 0.83x, `matmul` 0.85x,
+  `work_stealing_queue` 0.91x, `sort` 0.94x, `http_json_serde` 0.96x,
+  `loop_sum` 0.96x, `regex_dfa` 0.98x; медленнее на `sieve` (1.01x),
+  `arena_tree` (1.03x), `raytrace_bvh` (1.03x), `hash_probe` (1.13x),
+  `lz_compress` (1.15x), `sha256_blocks` (1.32x), `mpmc_pipeline` (1.32x)
+  и `astar_grid` (1.34x).
+  Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x), в том числе
+  на `http_json_serde` (3.21 против 3.54 MiB) после авто-освобождения
+  временных строк.
 
 ## 4. Коды, показанные в демо
 

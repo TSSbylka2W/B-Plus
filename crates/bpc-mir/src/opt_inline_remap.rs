@@ -111,6 +111,10 @@ fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>, slot_base: usi
             then_value: remap_vreg(*then_value, map),
             else_value: remap_vreg(*else_value, map),
         },
+        MirInstr::Prefetch { address, locality } => MirInstr::Prefetch {
+            address: remap_vreg(*address, map),
+            locality: *locality,
+        },
         MirInstr::FuncAddr { dest, function } => MirInstr::FuncAddr {
             dest: remap_vreg(*dest, map),
             function: *function,

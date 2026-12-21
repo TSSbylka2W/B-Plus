@@ -135,7 +135,8 @@ fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::MemCopy { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
-        | MirInstr::BoundsCheck { .. } => None,
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => None,
     }
 }
 
@@ -213,6 +214,6 @@ fn collect_uses(instr: &MirInstr, out: &mut Vec<MirVReg>) {
             out.push(*dest);
             out.push(*source);
         }
-        MirInstr::Zero { address, .. } => out.push(*address),
+        MirInstr::Zero { address, .. } | MirInstr::Prefetch { address, .. } => out.push(*address),
     }
 }

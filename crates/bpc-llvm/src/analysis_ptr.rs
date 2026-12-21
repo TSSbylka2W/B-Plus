@@ -131,13 +131,7 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             ..
         } => mark(state, *dest),
         MirInstr::Const { dest, value } => {
-            if matches!(
-                value,
-                bpc_mir::MirConst::String(_)
-                    | bpc_mir::MirConst::Char(_)
-                    | bpc_mir::MirConst::Byte(_)
-                    | bpc_mir::MirConst::ByteString(_)
-            ) {
+            if is_pointer_const(value) {
                 mark(state, *dest);
             }
         }
@@ -167,7 +161,8 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
         MirInstr::LoadBe { address, .. }
         | MirInstr::Zero { address, .. }
         | MirInstr::Store { address, .. }
-        | MirInstr::StoreBe { address, .. } => {
+        | MirInstr::StoreBe { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             mark(state, *address);
         }
         MirInstr::MemCopy { dest, source, .. } => {
@@ -221,6 +216,16 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
     }
+}
+
+fn is_pointer_const(value: &bpc_mir::MirConst) -> bool {
+    matches!(
+        value,
+        bpc_mir::MirConst::String(_)
+            | bpc_mir::MirConst::Char(_)
+            | bpc_mir::MirConst::Byte(_)
+            | bpc_mir::MirConst::ByteString(_)
+    )
 }
 
 fn propagate_select(

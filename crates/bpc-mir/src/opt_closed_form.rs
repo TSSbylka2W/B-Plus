@@ -9,9 +9,10 @@ use bpc_parser::ast::BinaryOp;
 const MAX_ROUNDS: usize = 8;
 
 #[derive(Clone, Copy)]
-pub struct Linear {
-    pub slope: i128,
-    pub offset: i128,
+pub struct Poly {
+    pub constant: i128,
+    pub linear: i128,
+    pub quadratic: i128,
 }
 
 pub struct Shape {
@@ -22,8 +23,7 @@ pub struct Shape {
     pub inclusive: bool,
     pub sum: MirVReg,
     pub subtract: bool,
-    pub step: i64,
-    pub value: Linear,
+    pub value: Poly,
 }
 
 pub fn reduce_closed_form(function: &mut MirFunction) {
@@ -82,7 +82,7 @@ fn analyze(
         }
         instrs.extend(block.instrs.iter());
     }
-    let (step, sum, subtract, value) = analyze_body(function, &instrs, index, facts)?;
+    let (_step, sum, subtract, value) = analyze_body(function, &instrs, index, facts)?;
     guard_live_out(function, &loop_blocks, index, sum, exit)?;
     Some(Shape {
         preheader,
@@ -92,7 +92,6 @@ fn analyze(
         inclusive,
         sum,
         subtract,
-        step,
         value,
     })
 }

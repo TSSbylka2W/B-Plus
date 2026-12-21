@@ -285,6 +285,7 @@ impl<'a> Emitter<'a> {
                 else_value,
             } => self.emit_select(*dest, *condition, *then_value, *else_value),
             MirInstr::ReadEvent { dest, events } => self.emit_read_event(*dest, events),
+            MirInstr::Prefetch { address, locality } => self.emit_prefetch(*address, *locality),
         }
     }
 

@@ -39,7 +39,8 @@ impl Memory {
     }
 
     pub fn alloc_bytes(&mut self, count: usize) -> u64 {
-        self.alloc_bytes_aligned(count.max(8), 8)
+        let align = if count >= 64 { 64 } else { 8 };
+        self.alloc_bytes_aligned(count.max(align), align)
     }
 
     pub fn alloc_bytes_aligned(&mut self, count: usize, align: usize) -> u64 {

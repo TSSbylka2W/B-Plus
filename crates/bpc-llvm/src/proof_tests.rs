@@ -57,8 +57,11 @@ fn assumes_param_and_call_return_ranges() {
 #[test]
 fn emits_aligned_heap_allocations_for_host_target() {
     let text = ir("fn main() {\n\
-         let p: i64 = mem_alloc(16)\n\
-         if p != 0 { mem_free(p) }\n\
+         let n: i64 = read_i64()\n\
+         if n > 0 && n <= 64 {\n\
+             let p: i64 = mem_alloc(n)\n\
+             if p != 0 { mem_free(p) }\n\
+         }\n\
          }\n");
     assert!(
         text.contains("define fastcc align 16 noalias ptr @bpc_rt_mem_alloc(i64"),
@@ -76,10 +79,14 @@ fn emits_aligned_heap_allocations_for_host_target() {
 fn aligned_allocator_matches_target_triple() {
     let program = lower(
         "fn main() {\n\
-         let p: i64 = mem_alloc(16)\n\
-         let q: i64 = mem_alloc_zeroed(16)\n\
-         if p != 0 { mem_free(p) }\n\
-         if q != 0 { mem_free(q) }\n\
+         let n: i64 = read_i64()\n\
+         let m: i64 = read_i64()\n\
+         if n > 0 && n <= 64 && m > 0 && m <= 64 {\n\
+             let p: i64 = mem_alloc(n)\n\
+             let q: i64 = mem_alloc_zeroed(m)\n\
+             if p != 0 { mem_free(p) }\n\
+             if q != 0 { mem_free(q) }\n\
+         }\n\
          }\n",
     );
     let linux = match emit_with_triple(&program, "x86_64-unknown-linux-gnu") {

@@ -79,3 +79,4 @@ net_helpers|examples/net_helpers.bplus|tests/e2e/expected/net_helpers.txt
 div_edges|examples/div_edges.bplus|tests/e2e/expected/div_edges.txt|tests/e2e/input/div_edges.txt
 plan_timeout|examples/plan_timeout.bplus|tests/e2e/expected/plan_timeout.txt
 vectors|examples/vectors.bplus|tests/e2e/expected/vectors.txt
+sparse|examples/sparse.bplus|tests/e2e/expected/sparse.txt

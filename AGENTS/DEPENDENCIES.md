@@ -90,7 +90,7 @@ TOTAL = 40, DESCRIPTOR_SIZE = 80 (4 × 20), IAT_SIZE = 320 (40 × 8)
 1. `cargo tree --workspace --edges normal` показывает только `bpc-*`.
 2. `bpc doctor` собирает встроенный пример в PE и ELF без внешних
    инструментов, проверяет размеры ≥ 64 байт и печатает `llvm:`.
-3. E2E: Windows — 79 кейсов, Linux-цель — 76 (3 Windows-only пропущены),
+3. E2E: Windows — 80 кейсов, Linux-цель — 77 (3 Windows-only пропущены),
    ELF на Windows-хосте проверяются структурно.
 4. Временные файлы E2E находятся в `target/e2e-tmp` и удаляются после
    прогона.

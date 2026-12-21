@@ -145,7 +145,9 @@ impl Analysis {
                 self.add_use(*data, block, pos, UseKind::Read);
                 self.add_use(*table, block, pos, UseKind::Read);
             }
-            MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+            MirInstr::Load { address, .. }
+            | MirInstr::LoadBe { address, .. }
+            | MirInstr::Prefetch { address, .. } => {
                 self.add_use(*address, block, pos, UseKind::Read);
             }
             MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
@@ -173,15 +175,7 @@ impl Analysis {
             }
             MirInstr::Call {
                 callee, args, sret, ..
-            } => {
-                self.add_use(*callee, block, pos, UseKind::Other);
-                for arg in args {
-                    self.add_use(*arg, block, pos, UseKind::Other);
-                }
-                if let Some(value) = sret {
-                    self.add_use(*value, block, pos, UseKind::Other);
-                }
-            }
+            } => self.collect_call(block, pos, *callee, args, *sret),
             MirInstr::BoundsCheck { index, length } => {
                 self.add_use(*index, block, pos, UseKind::Other);
                 self.add_use(*length, block, pos, UseKind::Other);
@@ -201,6 +195,23 @@ impl Analysis {
             | MirInstr::GlobalAddr { .. }
             | MirInstr::Opaque { .. }
             | MirInstr::ReadEvent { .. } => {}
+        }
+    }
+
+    fn collect_call(
+        &mut self,
+        block: usize,
+        pos: usize,
+        callee: MirVReg,
+        args: &[MirVReg],
+        sret: Option<MirVReg>,
+    ) {
+        self.add_use(callee, block, pos, UseKind::Other);
+        for arg in args {
+            self.add_use(*arg, block, pos, UseKind::Other);
+        }
+        if let Some(value) = sret {
+            self.add_use(value, block, pos, UseKind::Other);
         }
     }
 

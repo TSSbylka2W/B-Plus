@@ -138,7 +138,8 @@ fn collect_all_mentions(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
         }
         MirInstr::Load { address, .. }
         | MirInstr::LoadBe { address, .. }
-        | MirInstr::Zero { address, .. } => {
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             out.insert(*address);
         }
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {

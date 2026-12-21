@@ -191,6 +191,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         | MirInstr::VectorUnary { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
-        | MirInstr::BoundsCheck { .. } => {}
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => {}
     }
 }

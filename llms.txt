@@ -56,7 +56,7 @@ fn main() {
 - `std/vec.bplus` generic vectors
 - `std/iter.bplus` iterator helpers
 - `std/arena.bplus` typed arena allocation
-- `std/sync.bplus` mutex, atomics and thread pools
+- `std/sync.bplus` mutex, atomics, threads, thread pools and bounded MPMC channels (TTAS spin-then-futex)
 - `std/mmio.bplus` memory-mapped I/O helpers
 - `std/crypto.bplus` SHA-256, HMAC, base64, constant-time compare, X25519, ChaCha20-Poly1305
 - `std/json.bplus` JSON parsing and building

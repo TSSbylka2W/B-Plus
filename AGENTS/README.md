@@ -67,8 +67,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-Ожидаемо: workspace — 607 тестов, E2E Windows — `79 passed, 0 failed`,
-E2E `-Target linux` — `76 passed, 0 failed` (3 Windows-only пропущены;
+Ожидаемо: workspace — 681 тест, E2E Windows — `80 passed, 0 failed`,
+E2E `-Target linux` — `77 passed, 0 failed` (3 Windows-only пропущены;
 2 LLVM-кейса без `clang` в `PATH` проверяются по маркерам IR; freestanding —
 ELF/flat-структурно).
 

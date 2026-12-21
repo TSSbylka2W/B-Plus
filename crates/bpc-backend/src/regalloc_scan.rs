@@ -197,7 +197,9 @@ fn record_extra(
             touch(*dest, position, starts, ends, used);
             touch(*operand, position, starts, ends, used);
         }
-        MirInstr::Zero { address, .. } => touch(*address, position, starts, ends, used),
+        MirInstr::Zero { address, .. } | MirInstr::Prefetch { address, .. } => {
+            touch(*address, position, starts, ends, used);
+        }
         MirInstr::BoundsCheck { index, length } => {
             touch(*index, position, starts, ends, used);
             touch(*length, position, starts, ends, used);

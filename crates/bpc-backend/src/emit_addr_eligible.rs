@@ -120,6 +120,9 @@ fn classify_uses(instr: &MirInstr, block: usize, def_block: &[usize], ok: &mut [
             mark_value(*index, block, def_block, ok);
             mark_value(*length, block, def_block, ok);
         }
+        MirInstr::Prefetch { address, .. } => {
+            mark_value(*address, block, def_block, ok);
+        }
         _ => {}
     }
 }

@@ -69,7 +69,10 @@ pub fn instr_uses(instr: &MirInstr) -> Vec<MirVReg> {
             uses.push(*base);
             uses.push(*index);
         }
-        MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+        MirInstr::Load { address, .. }
+        | MirInstr::LoadBe { address, .. }
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             uses.push(*address);
         }
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
@@ -80,7 +83,6 @@ pub fn instr_uses(instr: &MirInstr) -> Vec<MirVReg> {
             uses.push(*dest);
             uses.push(*source);
         }
-        MirInstr::Zero { address, .. } => uses.push(*address),
         MirInstr::BoundsCheck { index, length } => {
             uses.push(*index);
             uses.push(*length);

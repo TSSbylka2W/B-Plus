@@ -137,7 +137,20 @@ fn inlines_non_capturing_closure_body() {
             )
         });
     assert!(!leftover);
-    assert!(has_binary(main, BinaryOp::Multiply));
+    let folded = main
+        .blocks
+        .iter()
+        .flat_map(|block| &block.instrs)
+        .any(|instr| {
+            matches!(
+                instr,
+                MirInstr::Const {
+                    value: MirConst::Int(42),
+                    ..
+                }
+            )
+        });
+    assert!(has_binary(main, BinaryOp::Multiply) || folded);
 }
 
 #[test]

@@ -38,11 +38,10 @@ impl Lowerer<'_> {
             HirExprKind::Field { object, index, .. } => {
                 self.lower_field_read(object, *index, expr.span, dest);
             }
-            HirExprKind::Index {
-                object,
-                index,
-                proven,
-            } => self.lower_index_read(object, index, *proven, dest),
+            HirExprKind::Index { .. } => {
+                let place = self.read_place(expr);
+                self.emit(BirInstr::Load { dest, place });
+            }
             HirExprKind::Slice(source) => self.lower_slice(source, dest),
             HirExprKind::Array(elements) => self.lower_array(elements, dest),
             HirExprKind::ArrayRepeat { element, count } => {
@@ -143,13 +142,6 @@ impl Lowerer<'_> {
         let field = self.resolve_field(index, span);
         let mut place = self.read_place(object);
         place.path.push(Projection::Field(field));
-        self.emit(BirInstr::Load { dest, place });
-    }
-
-    fn lower_index_read(&mut self, object: &HirExpr, index: &HirExpr, proven: bool, dest: RegId) {
-        let mut place = self.read_place(object);
-        let index = self.lower_expr(index);
-        place.path.push(Projection::Index { index, proven });
         self.emit(BirInstr::Load { dest, place });
     }
 

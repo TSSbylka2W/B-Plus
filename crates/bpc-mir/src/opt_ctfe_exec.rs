@@ -86,6 +86,7 @@ fn is_supported(instr: &MirInstr) -> bool {
             | MirInstr::Store { .. }
             | MirInstr::MemCopy { .. }
             | MirInstr::BoundsCheck { .. }
+            | MirInstr::Prefetch { .. }
     )
 }
 
@@ -105,7 +106,8 @@ fn exec_known(instr: &MirInstr, state: &mut State, types: &[Ty]) -> Result<(), (
         | MirInstr::Load { .. }
         | MirInstr::Store { .. }
         | MirInstr::MemCopy { .. }
-        | MirInstr::BoundsCheck { .. } => exec_memory(instr, state),
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => exec_memory(instr, state),
         _ => Err(()),
     }
 }

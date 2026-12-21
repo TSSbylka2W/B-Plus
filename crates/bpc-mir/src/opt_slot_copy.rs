@@ -2,12 +2,10 @@ use super::opt_slot_analysis::{Analysis, Base, BaseDef, UseKind};
 use crate::ids::{MirSlotId, MirVReg};
 use crate::ir::{MirFunction, MirInstr};
 use std::collections::HashMap;
-
 struct Candidate {
     slot: MirSlotId,
     source: MirVReg,
 }
-
 pub fn forward_slot_copies(function: &mut MirFunction) {
     let analysis = Analysis::build(function);
     for block_index in 0..function.blocks.len() {
@@ -16,7 +14,6 @@ pub fn forward_slot_copies(function: &mut MirFunction) {
         function.blocks[block_index].instrs = kept;
     }
 }
-
 fn rewrite_block(original: &[MirInstr], block: usize, analysis: &Analysis) -> Vec<MirInstr> {
     let mut kept = Vec::with_capacity(original.len());
     let mut slot_alias: HashMap<MirSlotId, MirVReg> = HashMap::new();
@@ -292,6 +289,7 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
             fix(then_value);
             fix(else_value);
         }
+        MirInstr::Prefetch { address, .. } => fix(address),
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
         | MirInstr::SlotAddr { .. }

@@ -1,0 +1,85 @@
+import "../std/sparse.bplus"
+
+fn main() {
+    var a_dense: [12]i64 = [1, 0, 2, 0, 0, 3, 0, 4, 5, 0, 0, 6]
+    var b_dense: [12]i64 = [0, 7, 0, 8, 9, 0, 0, 1, 0, 2, 3, 0]
+    let a_ptr: *i64 = (&mut a_dense) as *i64
+    let b_ptr: *i64 = (&mut b_dense) as *i64
+    var left: Csr = csr_from_dense(3, 4, a_ptr)
+    var right: Csr = csr_from_dense(3, 4, b_ptr)
+    print_i64(left.nnz)
+    print_i64(right.nnz)
+    var merged: Csr = csr_add_merge(&left, &right)
+    print_i64(merged.nnz)
+    var merged_dense: [12]i64 = [0; 12]
+    print_bool(csr_to_dense(&merged, (&mut merged_dense) as *i64))
+    print_i64(merged_dense[0])
+    print_i64(merged_dense[1])
+    print_i64(merged_dense[2])
+    print_i64(merged_dense[3])
+    print_i64(merged_dense[4])
+    print_i64(merged_dense[5])
+    print_i64(merged_dense[6])
+    print_i64(merged_dense[7])
+    print_i64(merged_dense[8])
+    print_i64(merged_dense[9])
+    print_i64(merged_dense[10])
+    print_i64(merged_dense[11])
+    var x: [4]i64 = [2, 3, 5, 7]
+    var y: [3]i64 = [0; 3]
+    print_bool(csr_spmv(&left, (&mut x) as *i64, (&mut y) as *i64))
+    print_i64(y[0])
+    print_i64(y[1])
+    print_i64(y[2])
+    var expect_y: [3]i64 = [0; 3]
+    print_bool(csr_spmv(&right, (&mut x) as *i64, (&mut expect_y) as *i64))
+    print_i64(expect_y[0])
+    print_i64(expect_y[1])
+    print_i64(expect_y[2])
+    var factor_dense: [12]i64 = [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]
+    var factor: Csr = csr_from_dense(4, 3, (&mut factor_dense) as *i64)
+    var product: Csr = csr_spgemm(&left, &factor)
+    print_i64(product.nnz)
+    var product_dense: [9]i64 = [0; 9]
+    print_bool(csr_to_dense(&product, (&mut product_dense) as *i64))
+    var p: i64 = 0
+    while p < 9 {
+        print_i64(product_dense[p])
+        p += 1
+    }
+    var tensor_dense: [24]i64 = [
+        1, 0, 0, 2,
+        0, 0, 3, 0,
+        0, 4, 0, 0,
+        0, 0, 0, 0,
+        5, 0, 6, 0,
+        0, 0, 0, 7
+    ]
+    var tensor: Csf3 = csf3_from_dense(2, 3, 4, (&mut tensor_dense) as *i64)
+    print_i64(tensor.fibers1)
+    print_i64(tensor.nnz)
+    print_i64(csf3_get(&tensor, 0, 0, 0))
+    print_i64(csf3_get(&tensor, 0, 0, 3))
+    print_i64(csf3_get(&tensor, 0, 1, 2))
+    print_i64(csf3_get(&tensor, 0, 2, 1))
+    print_i64(csf3_get(&tensor, 1, 0, 0))
+    print_i64(csf3_get(&tensor, 1, 0, 2))
+    print_i64(csf3_get(&tensor, 1, 2, 3))
+    print_i64(csf3_get(&tensor, 1, 2, 0))
+    var out_dense: [24]i64 = [0; 24]
+    print_bool(csf3_to_dense(&tensor, (&mut out_dense) as *i64))
+    var total: i64 = 0
+    var i: i64 = 0
+    while i < 24 {
+        total += out_dense[i]
+        i += 1
+    }
+    print_i64(total)
+    csr_free(&mut left)
+    csr_free(&mut right)
+    csr_free(&mut merged)
+    csr_free(&mut factor)
+    csr_free(&mut product)
+    csf3_free(&mut tensor)
+    print_i64(left.nnz)
+}

@@ -4,7 +4,6 @@ use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
 use bpc_typecheck::Ty;
 use std::collections::HashMap;
-
 pub fn address_taken_builtins(
     program: &MirProgram,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
@@ -115,6 +114,7 @@ fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
             check(then_value);
             check(else_value);
         }
+        MirInstr::Prefetch { address, .. } => check(address),
         MirInstr::Call {
             callee, args, sret, ..
         } => {

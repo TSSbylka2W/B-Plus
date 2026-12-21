@@ -1,0 +1,117 @@
+fn load_vec(addr: i64) -> i16x16 {
+    let p: *i16x16 = addr as *i16x16
+    return p[0]
+}
+
+fn store_vec(addr: i64, v: i16x16) {
+    let p: *i16x16 = addr as *i16x16
+    p[0] = v
+}
+
+fn iabs(v: i64) -> i64 {
+    if v < 0 { return -v }
+    return v
+}
+
+fn fill_image(src: *i16) {
+    var y: i64 = 0
+    while y < 1024 {
+        let row: i64 = (y + 2) * 2080 + 16
+        var x: i64 = 0
+        while x < 2048 {
+            let v: i64 = ((x * 5 + y * 11 + ((x * y) >> 3) + ((x ^ y) & 15)) & 255)
+            src[row + x] = v as i16
+            x += 1
+        }
+        y += 1
+    }
+}
+
+fn blur_horizontal(src_addr: i64, tmp_addr: i64) {
+    var row: i64 = 0
+    while row < 1028 {
+        let srow: i64 = src_addr + row * 4160
+        let trow: i64 = tmp_addr + row * 4160
+        var k: i64 = 0
+        while k < 129 {
+            let off: i64 = 30 + k * 32
+            let left: i16x16 = load_vec(srow + off - 2)
+            let mid: i16x16 = load_vec(srow + off)
+            let right: i16x16 = load_vec(srow + off + 2)
+            store_vec(trow + off, left + mid + right)
+            k += 1
+        }
+        row += 1
+    }
+}
+
+fn blur_vertical(tmp_addr: i64, blur_addr: i64) {
+    var row: i64 = 1
+    while row < 1027 {
+        let top_addr: i64 = tmp_addr + (row - 1) * 4160
+        let mid_addr: i64 = tmp_addr + row * 4160
+        let bot_addr: i64 = tmp_addr + (row + 1) * 4160
+        let out_addr: i64 = blur_addr + row * 4160
+        var k: i64 = 0
+        while k < 129 {
+            let off: i64 = 30 + k * 32
+            let top: i16x16 = load_vec(top_addr + off)
+            let mid: i16x16 = load_vec(mid_addr + off)
+            let bot: i16x16 = load_vec(bot_addr + off)
+            store_vec(out_addr + off, top + mid + bot)
+            k += 1
+        }
+        row += 1
+    }
+}
+
+fn sobel_edges(blur_addr: i64) -> i64 {
+    var checksum: i64 = 2166136261
+    var row: i64 = 2
+    while row < 1026 {
+        let top_addr: i64 = blur_addr + (row - 1) * 4160
+        let mid_addr: i64 = blur_addr + row * 4160
+        let bot_addr: i64 = blur_addr + (row + 1) * 4160
+        var k: i64 = 0
+        while k < 128 {
+            let off: i64 = 32 + k * 32
+            let tl: i16x16 = load_vec(top_addr + off - 2)
+            let tm: i16x16 = load_vec(top_addr + off)
+            let tr: i16x16 = load_vec(top_addr + off + 2)
+            let ml: i16x16 = load_vec(mid_addr + off - 2)
+            let mr: i16x16 = load_vec(mid_addr + off + 2)
+            let bl: i16x16 = load_vec(bot_addr + off - 2)
+            let bm: i16x16 = load_vec(bot_addr + off)
+            let br: i16x16 = load_vec(bot_addr + off + 2)
+            let gx: i16x16 = (tr + mr + mr + br) - (tl + ml + ml + bl)
+            let gy: i16x16 = (bl + bm + bm + br) - (tl + tm + tm + tr)
+            let gxa: [16]i16 = gx as [16]i16
+            let gya: [16]i16 = gy as [16]i16
+            var lane: i64 = 0
+            while lane < 16 {
+                var mag: i64 = iabs(gxa[lane] as i64) + iabs(gya[lane] as i64)
+                if mag > 255 { mag = 255 }
+                checksum = (checksum * 131 + mag + 17) & 4294967295
+                lane += 1
+            }
+            k += 1
+        }
+        row += 1
+    }
+    return checksum
+}
+
+fn main() {
+    let raw: i64 = mem_alloc_zeroed(12829440)
+    if raw == 0 { print_i64(0); return }
+    let base: i64 = (raw as *u8) as i64
+    let src_addr: i64 = base
+    let tmp_addr: i64 = base + 4276480
+    let blur_addr: i64 = base + 8552960
+    fill_image(src_addr as *i16)
+    blur_horizontal(src_addr, tmp_addr)
+    blur_vertical(tmp_addr, blur_addr)
+    let checksum: i64 = sobel_edges(blur_addr)
+    print_i64(checksum)
+    mem_free(base)
+}

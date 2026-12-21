@@ -137,6 +137,16 @@ impl Emitter<'_> {
         self.store(dest)
     }
 
+    pub(super) fn emit_prefetch(
+        &mut self,
+        address: MirVReg,
+        locality: u8,
+    ) -> Result<(), BackendError> {
+        let mem = self.address_mem(address)?;
+        self.asm.prefetch_mem(mem, locality == 3);
+        Ok(())
+    }
+
     pub(super) fn emit_bounds_check(
         &mut self,
         index: MirVReg,
