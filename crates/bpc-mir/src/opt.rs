@@ -71,8 +71,6 @@ fn optimize_function(function: &mut MirFunction) {
     verify_after_pass(function, "fuse_streams");
     crate::opt_ctfe::fold_constant_loops(function);
     verify_after_pass(function, "fold_constant_loops");
-    crate::opt_tiling::tile_loops(function);
-    verify_after_pass(function, "tile_loops");
     crate::opt_dse::eliminate_dead_stores(function);
     eliminate_dead_code(function);
     verify_after_pass(function, "eliminate_dead_stores");

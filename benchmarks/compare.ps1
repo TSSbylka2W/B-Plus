@@ -233,6 +233,12 @@ W "  ``GetProcessMemoryInfo``; it includes runtime startup overhead and is round
 W "  only for display."
 W "- Process startup (a few ms) is inside every timing and is significant for"
 W "  the fastest cells (``fib``)."
+W "- ``matmul_large`` multiplies two 512x512 flat ``i64`` matrices. An interleaved"
+W "  A/B run of the same compiler with MIR loop tiling ON and OFF (20 alternating"
+W "  rounds, identical checksum) measured tiling ON at 63.76 ms median versus"
+W "  58.94 ms OFF, so the current tiling pass makes this benchmark about 8% slower."
+W "- The ``sieve`` Rust minimum (2.34 ms against a 6.21 ms median) is a single"
+W "  outlier; the ratio is reported as measured and is not representative."
 W "- Earlier results in git history were produced with the removed Zig-era"
 W "  compiler and are not comparable with these numbers."
 

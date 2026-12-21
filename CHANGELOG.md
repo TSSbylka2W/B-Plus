@@ -13,16 +13,56 @@
 
 ### Добавлено
 
+- Раскладка обычных структур в `LayoutEngine` (`layout/reorder.rs`):
+  для структур без `#[repr(C)]`, `#[packed]`, `#[align]`, `Bytes<N>`,
+  явных `@ offset` и атрибутов полей смещения назначаются в порядке
+  убывания размера (при равенстве — по объявлению), логические индексы
+  полей в HIR/MIR не меняются; `view`/`field` и `#[repr(C)]` сохраняют
+  объявленный порядок. `struct { u8, i64, u8, i32 }` сжалась с 24 до 16
+  байт, `Mixed` — с 24 до 16; дифференциальный тест проверяет
+  `sizeof(Mixed) == 16` и доступ к полям/элементам массива на VM/native/LLVM.
+- Дифференциальный тест прямого вызова `.scan_eq()`/`.shuffle_lut()` на
+  `u8x16`/`u8x32` без промежуточных приведений к `BitPlane`/массивам.
+- LLVM-рантайм синхронизации для `std/sync.bplus`: `atomic_load/store/add/cas/
+  fence` через `load atomic`/`store atomic`/`atomicrmw`/`cmpxchg`/`fence`,
+  `mutex_lock/unlock` через `cmpxchg` + `llvm.x86.sse2.pause`, `futex_wait/wake`
+  через `WaitOnAddress`/`WakeByAddress*` (Windows) и `syscall(202, ...)` (Linux),
+  `thread_spawn/join` через `CreateThread`/`WaitForSingleObject`/`CloseHandle`
+  (Windows, `-lsynchronization`) и `pthread_create`/`pthread_join` (Linux,
+  `-pthread`); новый builtin `cpu_pause()` (LLVM — `llvm.x86.sse2.pause`, VM и
+  нативный x64 — no-op). `examples/threads.bplus` и `examples/thread_pool.bplus`
+  проходят под `--backend=llvm`; простой воркеров пула — спин 64 итерации
+  `cpu_pause()` и блокирующий `futex_wait(..., -1)` (8 спящих воркеров:
+  0.84 с CPU против 0.90 с wall при занятом main). Тесты `sync_tests`
+  проверяют IR-интринсики и символы потокового рантайма Windows/Linux; на
+  Linux-хосте запуск не выполнялся.
+- Профили Cargo: `[profile.dev]` (`opt-level = 0`, `debug = "line-tables-only"`,
+  `codegen-units = 16`, `incremental = true`), `[profile.test]`
+  (`opt-level = 1`, `debug = "line-tables-only"`, `codegen-units = 16`),
+  `[profile.release]` (`lto = "thin"`, `codegen-units = 16`). Чистая
+  release-сборка ускорилась со 130.9 с до 41.5 с; сгенерированный код
+  `matmul_large` не изменился по контрольной сумме и скорости в пределах шума
+  (61.16/62.53 мс против 60.07/61.58 мс).
 - Scanner builtin'ы `scan_eq` (возвращает `u32`-маску совпадений байт) и
   `shuffle_lut` (байтовая перестановка по таблице) для `[16]u8`/`[32]u8` и
   `BitPlane<128>`/`BitPlane<256>`: типизация в `bpc-typecheck`, десугаринг в
   `bpc-hir`, MIR-инструкции, реализация в VM/native (`PMOVMSKB`/`VPMOVMSKB`,
   `PSHUFB`/`VPSHUFB`) и LLVM (векторный `icmp eq` + `llvm.x86.*.pshuf.b`);
   дифференциальный тест VM/native/LLVM и unit-тест энкодера.
-- Loop tiling в MIR (`opt_tiling.rs`): strip-mining канонических counted-циклов
-  с телом ≥ 4 инструкций и memory/call-операцией, tile size 64, не более 8
-  циклов на функцию, после `fold_constant_loops`; тесты семантического
-  равенства на граничных размерах, проверка нетронутых лёгких циклов.
+- Loop tiling в MIR (`opt_tiling.rs`, `opt_tiling_loops.rs`): strip-mining
+  counted- и `while`-циклов с телом ≥ 4 инструкций и memory/call-операцией,
+  включая много-блочные тела с внутренними ветвлениями; tile size 64, не более
+  8 циклов на функцию, после `fold_constant_loops`. Граница цикла должна
+  доминировать над preheader либо быть `Const` в заголовке (поднимается в
+  preheader); регрессия на `while i < const` закрыта тестом. BCE/range-анализ
+  уточняет границы по `LogicalAnd`. Тесты семантического равенства на граничных
+  размерах и проверка нетронутых лёгких циклов. Честный замер: на cache-heavy
+  `matmul_large` (512×512) чередующийся A/B ON/OFF дал median 63.76 против
+  58.94 мс, то есть tiling пока медленнее примерно на 8%.
+- Бенчмарк `matmul_large` (`benchmarks/matmul_large.bplus` и
+  `benchmarks/rust/matmul_large.rs`, 512×512 плоские массивы `i64`, контрольная
+  сумма `805300217`): B-Plus 60.07/61.58 мс (min/median) против Rust
+  108.13/110.31 мс, пик памяти 8.76 против 9.43 MiB.
 - SSA-промоушен (Mem2Reg) в LLVM-эмиттере: параметры, `sret` и vreg'ы с
   единственным определением во входном блоке заменяются SSA-значениями без
   `alloca`/`store`/`load`.
@@ -339,6 +379,23 @@
   `be_u16`/`be_u32`/`be_u64` через MIR `LoadBe`/`StoreBe` и `bswap`, валидация
   GPU-раскладки и этапы M1–M5 для `std::net`, zero-copy HTTP/WebSocket, raw
   сокетов, SIMD и io_uring.
+
+### Изменено
+
+- 1D loop tiling отключён в `bpc-mir::optimize_program` (модули
+  `opt_tiling*` оставлены `cfg(test)` и вызываются только тестами):
+  на `matmul_large` он давал около 8% регрессии (63.76 мс против 58.94 мс
+  median в A/B); после отключения `matmul_large` — 55.91/59.33 мс
+  (min/median, 15 прогонов). 2D/3D Tile + Loop Interchange не реализован.
+
+### Исправлено
+
+- `bpc-llvm::analysis::compute_callees`: прямой вызов разрешался по `FuncAddr`/
+  `Copy` без проверки единственности определения vreg, поэтому после
+  переприсваивания локальной переменной-указателя на функцию (как `work` в
+  `thread_pool_worker`) вызов заменялся на начальную функцию (`sync_noop`) и
+  задачи пула не исполнялись. Теперь учитываются только vreg с единственным
+  определением; регрессионный тест в `proof_tests`.
 
 ## [0.2.2] - 2026-11-13
 

@@ -106,6 +106,7 @@ fn is_stdlib_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::AtomicAdd
             | BuiltinFunction::AtomicCas
             | BuiltinFunction::AtomicFence
+            | BuiltinFunction::CpuPause
             | BuiltinFunction::MutexLock
             | BuiltinFunction::MutexUnlock
             | BuiltinFunction::MutexRank

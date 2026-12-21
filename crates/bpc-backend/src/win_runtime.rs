@@ -100,6 +100,7 @@ pub fn emit(
         BuiltinFunction::CsprngFill => crate::win_crypto::csprng_fill(asm, imports, layout),
         BuiltinFunction::SanitizeString | BuiltinFunction::SanitizeI64 => sanitize(asm),
         BuiltinFunction::NonceConsume
+        | BuiltinFunction::CpuPause
         | BuiltinFunction::CapNet
         | BuiltinFunction::CapNetRaw
         | BuiltinFunction::CapNetLocal

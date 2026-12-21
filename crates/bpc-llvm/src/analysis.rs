@@ -46,12 +46,21 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
 
 pub fn compute_callees(function: &MirFunction) -> Vec<Option<FunctionId>> {
     let count = function.vregs.len();
+    let mut def_count = vec![0_usize; count];
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            if let Some(dest) = dest_of(instr)
+                && let Some(slot) = def_count.get_mut(dest.index())
+            {
+                *slot = slot.saturating_add(1);
+            }
+        }
+    }
     let mut callee: Vec<Option<FunctionId>> = vec![None; count];
-    let mut ambiguous = vec![false; count];
     for block in &function.blocks {
         for instr in &block.instrs {
             if let MirInstr::FuncAddr { dest, function: id } = instr
-                && !ambiguous[dest.index()]
+                && def_count[dest.index()] == 1
             {
                 callee[dest.index()] = Some(*id);
             }
@@ -66,28 +75,14 @@ pub fn compute_callees(function: &MirFunction) -> Vec<Option<FunctionId>> {
                 };
                 let d = dest.index();
                 let s = source.index();
-                match (callee[d], callee[s]) {
-                    (None, Some(value)) if !ambiguous[d] => {
-                        callee[d] = Some(value);
-                        changed = true;
-                    }
-                    (Some(value), None) if !ambiguous[s] => {
-                        callee[s] = Some(value);
-                        changed = true;
-                    }
-                    (Some(a), Some(b)) if a != b => {
-                        if !ambiguous[d] {
-                            ambiguous[d] = true;
-                            callee[d] = None;
-                            changed = true;
-                        }
-                        if !ambiguous[s] {
-                            ambiguous[s] = true;
-                            callee[s] = None;
-                            changed = true;
-                        }
-                    }
-                    _ => {}
+                if def_count[d] != 1 || def_count[s] != 1 {
+                    continue;
+                }
+                if callee[d].is_none()
+                    && let Some(value) = callee[s]
+                {
+                    callee[d] = Some(value);
+                    changed = true;
                 }
             }
         }

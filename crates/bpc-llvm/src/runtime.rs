@@ -44,6 +44,19 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::RioWait
             | BuiltinFunction::RioClose
             | BuiltinFunction::Assert
+            | BuiltinFunction::ThreadSpawn
+            | BuiltinFunction::ThreadJoin
+            | BuiltinFunction::AtomicLoad
+            | BuiltinFunction::AtomicStore
+            | BuiltinFunction::AtomicAdd
+            | BuiltinFunction::AtomicCas
+            | BuiltinFunction::AtomicFence
+            | BuiltinFunction::MutexLock
+            | BuiltinFunction::MutexUnlock
+            | BuiltinFunction::MutexRank
+            | BuiltinFunction::FutexWait
+            | BuiltinFunction::FutexWake
+            | BuiltinFunction::CpuPause
     )
 }
 
@@ -101,13 +114,24 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::RioOpen
         | BuiltinFunction::RioWait
         | BuiltinFunction::RioClose
-        | BuiltinFunction::Assert => vec![I64],
+        | BuiltinFunction::Assert
+        | BuiltinFunction::ThreadJoin
+        | BuiltinFunction::AtomicLoad
+        | BuiltinFunction::MutexLock
+        | BuiltinFunction::MutexUnlock => vec![I64],
         BuiltinFunction::AfXdpRecv
         | BuiltinFunction::AfXdpSend
         | BuiltinFunction::RioRecv
         | BuiltinFunction::RioSend => vec![I64, I64, I64, I64],
         BuiltinFunction::Strcmp => vec![PTR, PTR],
-        BuiltinFunction::MinI64 | BuiltinFunction::MaxI64 => vec![I64, I64],
+        BuiltinFunction::MinI64
+        | BuiltinFunction::MaxI64
+        | BuiltinFunction::ThreadSpawn
+        | BuiltinFunction::AtomicStore
+        | BuiltinFunction::AtomicAdd
+        | BuiltinFunction::MutexRank
+        | BuiltinFunction::FutexWake => vec![I64, I64],
+        BuiltinFunction::AtomicCas | BuiltinFunction::FutexWait => vec![I64, I64, I64],
         BuiltinFunction::MemChecksum32
         | BuiltinFunction::MemFreeSecret
         | BuiltinFunction::MemReadU8
@@ -138,10 +162,32 @@ pub fn define(
             kind.name()
         )));
     }
+    if is_sync(kind) {
+        return crate::runtime_sync::define(kind, module);
+    }
     if is_memory(kind) {
         return crate::runtime_mem::define(kind, module);
     }
     crate::runtime_defs::define(kind, module)
+}
+
+fn is_sync(kind: BuiltinFunction) -> bool {
+    matches!(
+        kind,
+        BuiltinFunction::ThreadSpawn
+            | BuiltinFunction::ThreadJoin
+            | BuiltinFunction::AtomicLoad
+            | BuiltinFunction::AtomicStore
+            | BuiltinFunction::AtomicAdd
+            | BuiltinFunction::AtomicCas
+            | BuiltinFunction::AtomicFence
+            | BuiltinFunction::CpuPause
+            | BuiltinFunction::MutexLock
+            | BuiltinFunction::MutexUnlock
+            | BuiltinFunction::MutexRank
+            | BuiltinFunction::FutexWait
+            | BuiltinFunction::FutexWake
+    )
 }
 
 fn is_memory(kind: BuiltinFunction) -> bool {

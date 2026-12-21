@@ -41,6 +41,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt => mem_const_eq(vm, args)?,
         BuiltinFunction::MemFree
         | BuiltinFunction::AtomicFence
+        | BuiltinFunction::CpuPause
         | BuiltinFunction::CapNet
         | BuiltinFunction::CapNetRaw
         | BuiltinFunction::CapNetLocal

@@ -415,9 +415,21 @@ fn thread_pool_worker(arg: i64) -> i64 {
         } else if stop {
             break
         } else {
-            let waited = futex_wait(wake_addr, snapshot, 1000)
-            if waited == -2 {
-                break
+            var spins: i64 = 0
+            var changed = false
+            while spins < 64 {
+                if atomic_load(wake_addr) != snapshot {
+                    changed = true
+                    break
+                }
+                cpu_pause()
+                spins += 1
+            }
+            if changed == false {
+                let waited = futex_wait(wake_addr, snapshot, -1)
+                if waited == -2 {
+                    break
+                }
             }
         }
     }

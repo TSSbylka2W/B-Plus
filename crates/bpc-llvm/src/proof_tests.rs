@@ -24,6 +24,19 @@ fn leaves_address_taken_functions_on_default_cc() {
 }
 
 #[test]
+fn keeps_indirect_call_when_function_pointer_variable_is_reassigned() {
+    let text = ir("fn first(x: i64) -> i64 { return x + 1 }\n\
+         fn second(x: i64) -> i64 { return x + 2 }\n\
+         fn pick(flag: i64, x: i64) -> i64 {\n\
+         var f: fn(i64) -> i64 = first\n\
+         if flag != 0 { f = second }\n\
+         return f(x)\n\
+         }\n\
+         fn main() { print_i64(pick(1, 4)) }\n");
+    assert!(text.contains("call i64 %"), "{text}");
+}
+
+#[test]
 fn assumes_param_and_call_return_ranges() {
     let text = ir("#[secret]\n\
          #[total]\n\

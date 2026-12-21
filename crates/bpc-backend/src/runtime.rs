@@ -85,6 +85,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::Assert => assert(asm),
         BuiltinFunction::NonceConsume
         | BuiltinFunction::MutexRank
+        | BuiltinFunction::CpuPause
         | BuiltinFunction::CapNet
         | BuiltinFunction::CapNetRaw
         | BuiltinFunction::CapNetLocal

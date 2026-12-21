@@ -93,6 +93,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "atomic_add",
     "atomic_cas",
     "atomic_fence",
+    "cpu_pause",
     "mutex_lock",
     "mutex_unlock",
     "mutex_rank",

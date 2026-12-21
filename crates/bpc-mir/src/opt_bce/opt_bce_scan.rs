@@ -29,7 +29,7 @@ pub(super) fn block_compares(function: &MirFunction) -> Vec<HashMap<MirVReg, Com
                         op,
                         left,
                         right,
-                    } if is_compare(*op) => {
+                    } if is_compare(*op) || *op == BinaryOp::LogicalAnd => {
                         map.insert(
                             *dest,
                             Compare {

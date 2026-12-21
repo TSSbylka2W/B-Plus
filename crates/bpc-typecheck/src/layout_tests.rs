@@ -93,10 +93,10 @@ fn lays_out_plain_structs_with_natural_field_types() {
         "struct Mixed { flag: bool, tag: u16, value: i32, score: f64, byte: u8 }\nfn main() {}\n",
         "Mixed",
     );
-    assert_eq!(mixed.size, 24);
+    assert_eq!(mixed.size, 16);
     assert_eq!(mixed.align, 8);
     let offsets: Vec<u64> = mixed.fields.iter().map(|field| field.offset).collect();
-    assert_eq!(offsets, vec![0, 2, 4, 8, 16]);
+    assert_eq!(offsets, vec![14, 12, 8, 0, 15]);
     let sizes: Vec<u64> = mixed.fields.iter().map(|field| field.size).collect();
     assert_eq!(sizes, vec![1, 2, 4, 8, 1]);
     let dense = layout_of("struct Dense { a: u8, b: u8 }\nfn main() {}\n", "Dense");
@@ -106,10 +106,26 @@ fn lays_out_plain_structs_with_natural_field_types() {
         "struct Inner { a: i32, b: i16 }\nstruct Outer { tag: u8, inner: Inner, items: [3]u16 }\nfn main() {}\n",
         "Outer",
     );
-    assert_eq!(nested.size, 20);
+    assert_eq!(nested.size, 16);
     assert_eq!(nested.align, 4);
     let offsets: Vec<u64> = nested.fields.iter().map(|field| field.offset).collect();
-    assert_eq!(offsets, vec![0, 4, 12]);
+    assert_eq!(offsets, vec![14, 0, 8]);
+    let packed_plain = layout_of(
+        "struct BadOrder { a: u8, b: i64, c: u8, d: i32 }\nfn main() {}\n",
+        "BadOrder",
+    );
+    assert_eq!(packed_plain.size, 16);
+    let offsets: Vec<u64> = packed_plain
+        .fields
+        .iter()
+        .map(|field| field.offset)
+        .collect();
+    assert_eq!(offsets, vec![12, 0, 13, 8]);
+    let c_order = layout_of(
+        "#[repr(C)]\nstruct COrder { a: u8, b: i64, c: u8, d: i32 }\nfn main() {}\n",
+        "COrder",
+    );
+    assert_eq!(c_order.size, 24);
     check_ok("struct UsesRef { next: &mut i64, values: [4]i32 }\nfn main() {}\n");
 }
 

@@ -41,9 +41,20 @@ must_use_candidate = "allow"
 missing_const_for_fn = "allow"
 redundant_closure_for_method_calls = "allow"
 
+[profile.dev]
+opt-level = 0
+debug = "line-tables-only"
+codegen-units = 16
+incremental = true
+
+[profile.test]
+opt-level = 1
+debug = "line-tables-only"
+codegen-units = 16
+
 [profile.release]
 opt-level = 3
-lto = "fat"
-codegen-units = 1
+lto = "thin"
+codegen-units = 16
 panic = "abort"
 strip = "symbols"

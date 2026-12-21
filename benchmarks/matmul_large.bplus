@@ -1,0 +1,85 @@
+// 512x512 integer matrix multiplication on flat arrays
+fn main() {
+    let n: i64 = 512;
+    let bytes: i64 = 2097152;
+    let a_base: i64 = mem_alloc(bytes);
+    if a_base == 0 {
+        return;
+    }
+    let b_base: i64 = mem_alloc(bytes);
+    if b_base == 0 {
+        mem_free(a_base);
+        return;
+    }
+    let c_base: i64 = mem_alloc(bytes);
+    if c_base == 0 {
+        mem_free(a_base);
+        mem_free(b_base);
+        return;
+    }
+
+    var i: i64 = 0;
+    while i < n * n {
+        let sa: i64 = mem_write_i64(a_base, i * 8, i % 7);
+        if sa < 0 {
+            print_i64(sa);
+            mem_free(a_base);
+            mem_free(b_base);
+            mem_free(c_base);
+            return;
+        }
+        let sb: i64 = mem_write_i64(b_base, i * 8, i % 5);
+        if sb < 0 {
+            print_i64(sb);
+            mem_free(a_base);
+            mem_free(b_base);
+            mem_free(c_base);
+            return;
+        }
+        let sc: i64 = mem_write_i64(c_base, i * 8, 0);
+        if sc < 0 {
+            print_i64(sc);
+            mem_free(a_base);
+            mem_free(b_base);
+            mem_free(c_base);
+            return;
+        }
+        i += 1;
+    }
+
+    i = 0;
+    while i < n {
+        var k: i64 = 0;
+        while k < n {
+            var j: i64 = 0;
+            while j < n {
+                let idx: i64 = i * n + j;
+                let left: i64 = mem_read_i64(a_base, (i * n + k) * 8);
+                let right: i64 = mem_read_i64(b_base, (k * n + j) * 8);
+                let sum: i64 = mem_read_i64(c_base, idx * 8) + left * right;
+                let store: i64 = mem_write_i64(c_base, idx * 8, sum);
+                if store < 0 {
+                    print_i64(store);
+                    mem_free(a_base);
+                    mem_free(b_base);
+                    mem_free(c_base);
+                    return;
+                }
+                j += 1;
+            }
+            k += 1;
+        }
+        i += 1;
+    }
+
+    var checksum: i64 = 0;
+    i = 0;
+    while i < n * n {
+        checksum += mem_read_i64(c_base, i * 8);
+        i += 1;
+    }
+    print_i64(checksum);
+    mem_free(a_base);
+    mem_free(b_base);
+    mem_free(c_base);
+}

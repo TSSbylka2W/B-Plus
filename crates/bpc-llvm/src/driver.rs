@@ -53,15 +53,21 @@ pub fn compile_ir(ir: &str, output: &Path) -> Result<(), LlvmError> {
         std::env::temp_dir().join(format!("bpc_llvm_{}_{nanos}.ll", std::process::id()));
     std::fs::write(&temporary, ir)
         .map_err(|error| LlvmError::new(format!("cannot write temporary LLVM IR: {error}")))?;
-    let result = Command::new(&clang)
+    let mut command = Command::new(&clang);
+    command
         .arg("-O3")
         .arg("-march=native")
         .arg("-x")
         .arg("ir")
         .arg(&temporary)
         .arg("-o")
-        .arg(output)
-        .output();
+        .arg(output);
+    if cfg!(windows) {
+        command.arg("-lsynchronization");
+    } else {
+        command.arg("-pthread");
+    }
+    let result = command.output();
     let _ = std::fs::remove_file(&temporary);
     let outcome = result.map_err(|error| LlvmError::new(format!("cannot run `clang`: {error}")))?;
     if !outcome.status.success() {
