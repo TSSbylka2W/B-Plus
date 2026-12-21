@@ -167,7 +167,7 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
   `PATH` — `bpc run --backend llvm` и сверка вывода; иначе
   `bpc emit-llvm` и проверка маркеров IR (`target triple =`,
   `define i32 @main`, `@bpc_rt_`, `nounwind willreturn`, `!range`, `noalias`,
-  `alias.scope`, `fastcc`, `@llvm.assume`, `align 64`).
+  `alias.scope`, `fastcc`, `@llvm.assume`, `align 16`).
 - `freestanding_kernel`: ELF с `--base 0x200000`, `e_entry = 0x200100`;
   flat с `--flat --base 0x100000`: нет ELF-магии, размер равен
   `size(elf) - 0x100`.

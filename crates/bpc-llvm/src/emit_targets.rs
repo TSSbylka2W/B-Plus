@@ -123,7 +123,7 @@ impl FnEmitter<'_> {
         };
         let noalias = if return_type == PTR { "noalias " } else { "" };
         let aligned = if crate::runtime::builtin_returns_ptr(kind) {
-            "align 64 "
+            "align 16 "
         } else {
             ""
         };

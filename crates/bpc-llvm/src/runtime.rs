@@ -245,7 +245,7 @@ pub fn header(kind: BuiltinFunction) -> String {
         .map(|(index, ty)| format!("{ty} %a{index}"))
         .collect();
     let noalias = if builtin_returns_ptr(kind) {
-        "align 64 noalias "
+        "align 16 noalias "
     } else {
         ""
     };

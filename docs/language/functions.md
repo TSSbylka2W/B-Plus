@@ -368,9 +368,11 @@ bpc build <file.bplus> [те же флаги]
 
 Аннотации IR: `nounwind willreturn`, `range(...)` для `#[total]` и статических
 диапазонов, `noalias` для заимствованных буферов и результатов `mem_alloc`,
-`fastcc`, `@llvm.assume`, `align 64`, `nsw`/`nuw` для доказанной арифметики,
+`fastcc`, `@llvm.assume`, `align 16`, `nsw`/`nuw` для доказанной арифметики,
 `!range` на загрузках и прямых вызовах, `!alias.scope`/`!noalias` для
-стековых слотов, `"target-features"="+avx2,+bmi2,+popcnt,+aes"`. Доказанные
+стековых слотов, `&mut`-параметров/sret и свежих аллокаций (shared `&T` могут
+алиасить и взаимный `noalias` не получают),
+`"target-features"="+avx2,+bmi2,+popcnt,+aes"`. Доказанные
 `BoundsCheck` и отрицательные смещения `mem_read_*`/`mem_write_*` не
 эмитируются; невозможные ветви свёрнуты. `#[secret]`-функции и
 `mem_mark_secret`/`mem_free_secret`/`mem_const_eq` получают `optnone`

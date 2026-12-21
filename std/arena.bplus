@@ -46,8 +46,7 @@ fn arena_new<T>(capacity: i64) -> Arena<T> {
             live: 0,
         }
     }
-    let bytes: i64 = capacity * element
-    let values: i64 = mem_alloc_zeroed(bytes)
+    let values: i64 = mem_alloc_zeroed(capacity * element)
     if values == 0 {
         return Arena::<T> {
             values: null,
@@ -60,8 +59,9 @@ fn arena_new<T>(capacity: i64) -> Arena<T> {
             live: 0,
         }
     }
-    let stamps: i64 = mem_alloc_zeroed(capacity * sizeof(i64))
-    if stamps == 0 {
+    let slot_bytes: i64 = capacity * sizeof(i64)
+    let slots: i64 = mem_alloc_zeroed(slot_bytes * 2)
+    if slots == 0 {
         mem_free(values)
         return Arena::<T> {
             values: null,
@@ -74,24 +74,10 @@ fn arena_new<T>(capacity: i64) -> Arena<T> {
             live: 0,
         }
     }
-    let links: i64 = mem_alloc_zeroed(capacity * sizeof(i64))
-    if links == 0 {
-        mem_free(values)
-        mem_free(stamps)
-        return Arena::<T> {
-            values: null,
-            stamps: null,
-            links: null,
-            capacity: 0,
-            next_generation: 0,
-            next_index: 0,
-            free_head: -1,
-            live: 0,
-        }
-    }
+    let links_addr: i64 = slots + slot_bytes
     let value_ptr: *T = values as *T
-    let stamp_ptr: *i64 = stamps as *i64
-    let link_ptr: *i64 = links as *i64
+    let stamp_ptr: *i64 = slots as *i64
+    let link_ptr: *i64 = links_addr as *i64
     return Arena::<T> {
         values: value_ptr,
         stamps: stamp_ptr,
@@ -181,7 +167,6 @@ fn arena_free<T>(arena: &mut Arena<T>) {
     if arena.capacity > 0 {
         mem_free(arena.values as i64)
         mem_free(arena.stamps as i64)
-        mem_free(arena.links as i64)
     }
     arena.values = null
     arena.stamps = null

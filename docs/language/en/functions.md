@@ -360,8 +360,9 @@ bpc build <file.bplus> [same flags]
 
 IR annotations: `nounwind willreturn`, `range(...)` for `#[total]` and static
 ranges, `noalias` for borrowed buffers and `mem_alloc` results, `fastcc`,
-`@llvm.assume`, `align 64`, `nsw`/`nuw` for proven arithmetic, `!range` on loads
-and direct calls, `!alias.scope`/`!noalias` for stack slots,
+`@llvm.assume`, `align 16`, `nsw`/`nuw` for proven arithmetic, `!range` on loads
+and direct calls, `!alias.scope`/`!noalias` for stack slots, `&mut` params/sret
+and fresh allocations (shared `&T` may alias and gets no mutual `noalias`),
 `"target-features"="+avx2,+bmi2,+popcnt,+aes"`. Proven `BoundsCheck`s and
 negative-offset checks of `mem_read_*`/`mem_write_*` are not emitted; impossible
 branches are folded. `#[secret]` functions and

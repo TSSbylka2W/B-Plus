@@ -65,11 +65,12 @@ crates/
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
-│                      alias.scope/noalias слотов, inbounds-GEP,
-│                      fast_functions, signatures, secret, runtime_*,
+│                      alias.scope/noalias слотов/параметров/sret/аллокаций
+│                      (analysis_origin.rs), inbounds-GEP, malloc/calloc и
+│                      align 16, fast_functions, signatures, secret, runtime_*,
 │                      runtime_string, runtime_sync, runtime_thread,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
-│                      sync_tests, optimization_tests (45)
+│                      sync_tests, optimization_tests (46)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
 │                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
@@ -108,8 +109,9 @@ escape,live,apply}.rs`) вставляет `mem_free` на последнем и
 константных циклов и DSE покрыты тестами семантического равенства и структуры.
 В `bpc-llvm` `optimization_tests` проверяют метаданные циклов,
 fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)`, векторный
-`select`, `alias.scope`/`noalias` слотов, `inbounds` на GEP и IR-маркеры
-scanner builtin'ов; `proof_tests` — косвенный вызов после переприсваивания
+`select`, `alias.scope`/`noalias` слотов, независимые `&mut`-параметры и
+свежие аллокации (shared `&T` могут алиасить), `align 16` слотов ≥ 32 байт,
+`inbounds` на GEP и IR-маркеры scanner builtin'ов; `proof_tests` — косвенный вызов после переприсваивания
 указателя на функцию; `sync_tests` — LLVM-интринсики атомиков/мьютекса и
 символы потокового рантайма для Windows и Linux.
 
@@ -167,7 +169,8 @@ tests/
 
 std/                   iter, string, vec, arena, sync, mmio, crypto, json,
                        http, redis, pg, auth, tls, net, raw_net, packet (.bplus);
-                       arena: Arena<T>/Handle<T> с поколениями и O(1) free-list
+                       arena: Arena<T>/Handle<T> с поколениями, O(1) free-list
+                       и двумя блоками памяти (values + stamps/links)
 
 demo/
 ├── run-demo.ps1

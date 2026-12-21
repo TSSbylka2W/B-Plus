@@ -104,8 +104,10 @@ verify_program   : MIR ⇀ {ok} ∪ {E0701, E0702}
 
 Оптимизации (`opt*.rs`): inline, свёртка констант, алгебраические
 упрощения, DCE, copy/slot forwarding, LICM, BCE по доказанным индексам и
-диапазонам, strength reduction степеней двойки, range-анализ, Select/CMOV,
-Loop/Stream Fusion для counted-циклов `for i in S..E` с независимыми
+диапазонам, strength reduction степеней двойки, range-анализ, общий
+if-conversion коротких ромбов в Select (многозаписные ветви и условные обмены;
+память/вызовы не спекулируются), Loop/Stream Fusion для counted-циклов
+`for i in S..E` с независимыми
 телами. Не-степенные делители на LLVM-пути оптимизирует `clang -O3`, на
 нативном — `magic.rs`.
 
@@ -192,8 +194,14 @@ run_image(img) : Img → ExitCode              (только host-цель)
   анализ address-taken builtin'ов;
 - `fast_functions.rs` — `fastcc` для внутренних функций, не взятых как
   значение;
-- `emit_proof.rs` — `@llvm.assume` для доказанных интервалов, `align 64`
-  для слотов/буферов ≥ 32 байт и аллокаций;
+- `analysis_origin.rs` — происхождение указателей слотов, `&mut`-параметров,
+  `sret` и свежих `mem_alloc`/`mem_alloc_zeroed` (через `Copy`/`Offset`/`Index`/
+  `Select`/address-preserving `Cast`); shared `&T` помечаются как способные
+  алиасить; используется для `!alias.scope`/`!noalias`;
+- `emit_proof.rs` — `@llvm.assume` для доказанных интервалов;
+  `emit_fn.rs`/`runtime_alloc.rs`/`emit_targets.rs` — `align 16` для стековых
+  слотов ≥ 32 байт и результатов `mem_alloc`/`mem_alloc_zeroed`
+  (`malloc`/`calloc`/`free`), без принудительного `align 64`;
 - `emit_bounds.rs` — проверки границ, кроме доказанных;
 - `emit_division.rs` — деление с проверками нуля и переполнения;
 - `runtime.rs`, `runtime_alloc.rs` — `fastcc`-обёртки `@bpc_rt_*` с

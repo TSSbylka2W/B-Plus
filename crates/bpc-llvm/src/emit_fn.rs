@@ -23,9 +23,9 @@ pub struct FnEmitter<'a> {
     pub lines: Vec<String>,
     temp: usize,
     label: usize,
-    pub(crate) slot_scopes: Vec<Option<usize>>,
-    pub(crate) alias_lists: Vec<Option<usize>>,
-    pub(crate) noalias_lists: Vec<NoAliasList>,
+    pub(crate) origin_scopes: Vec<Option<usize>>,
+    pub(crate) origin_alias_lists: Vec<Option<usize>>,
+    pub(crate) origin_noalias_lists: Vec<NoAliasList>,
     pub(crate) ssa: SsaPlan,
     pub(crate) current_block: usize,
     pub(crate) current_pos: usize,
@@ -58,7 +58,7 @@ impl<'a> FnEmitter<'a> {
         analysis: FunctionAnalysis,
         facts: Vec<Vec<InstrFacts>>,
     ) -> Self {
-        let slots = function.slots.len();
+        let origins = analysis.origins.len();
         let ssa = SsaPlan::build(function);
         Self {
             module,
@@ -69,9 +69,9 @@ impl<'a> FnEmitter<'a> {
             lines: Vec::new(),
             temp: 0,
             label: 0,
-            slot_scopes: vec![None; slots],
-            alias_lists: vec![None; slots],
-            noalias_lists: vec![NoAliasList::Uncomputed; slots],
+            origin_scopes: vec![None; origins],
+            origin_alias_lists: vec![None; origins],
+            origin_noalias_lists: vec![NoAliasList::Uncomputed; origins],
             ssa,
             current_block: 0,
             current_pos: 0,
@@ -157,7 +157,7 @@ impl<'a> FnEmitter<'a> {
         for (index, slot) in self.function.slots.iter().enumerate() {
             let bytes = slot.bytes.max(1);
             let align = if slot.bytes >= 32 {
-                slot.align.max(64)
+                slot.align.max(16)
             } else {
                 slot.align.max(1)
             };

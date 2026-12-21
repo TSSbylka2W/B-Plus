@@ -1,4 +1,4 @@
-﻿use crate::ids::MirVReg;
+use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt_select_scan::speculatable;
 use crate::opt_stage5_tests::{function, optimized};
@@ -85,7 +85,63 @@ fn keeps_branch_with_runtime_division() {
 }
 
 #[test]
-fn folds_select_with_constant_condition() {
+fn folds_conditional_swap_into_selects() {
+    let source = "fn swap(a: i64, b: i64, flag: bool) -> i64 {\n\
+        var x: i64 = a\n\
+        var y: i64 = b\n\
+        if flag {\n\
+            let t: i64 = x\n\
+            x = y\n\
+            y = t\n\
+        }\n\
+        return x * 100 + y\n\
+        }\n\
+        fn main() { print_i64(swap(3, 7, read_i64() != 0)) }\n";
+    let program = optimized(source);
+    let swap = function(&program, "swap");
+    assert_eq!(select_count(swap), 2);
+    assert!(!has_branch(swap));
+}
+
+#[test]
+fn folds_multi_write_diamond_into_selects() {
+    let source = "fn adjust(x: i64, flag: bool) -> i64 {\n\
+        var a: i64 = x\n\
+        var b: i64 = x + 1\n\
+        if flag {\n\
+            a = a + 2\n\
+            b = b + 3\n\
+            a = a * 2\n\
+        } else {\n\
+            a = a - 1\n\
+        }\n\
+        return a * 100 + b\n\
+        }\n\
+        fn main() { print_i64(adjust(read_i64(), true)) }\n";
+    let program = optimized(source);
+    let adjust = function(&program, "adjust");
+    assert_eq!(select_count(adjust), 2);
+    assert!(!has_branch(adjust));
+}
+
+#[test]
+fn keeps_branch_with_memory_side_effect() {
+    let source = "fn store(p: &mut i64, flag: bool) {\n\
+        if flag { *p = 5 } else { *p = 7 }\n\
+        }\n\
+        fn main() {\n\
+        var x: i64 = 0\n\
+        store(&mut x, read_i64() != 0)\n\
+        print_i64(x)\n\
+        }\n";
+    let program = optimized(source);
+    let store = function(&program, "store");
+    assert_eq!(select_count(store), 0);
+    assert!(has_branch(store));
+}
+
+#[test]
+fn folds_diamond_with_constant_condition() {
     let source = "fn main() { let x: i64 = when { 1 == 1 => 5, _ => 7 } print_i64(x) }\n";
     let program = optimized(source);
     let main = function(&program, "main");

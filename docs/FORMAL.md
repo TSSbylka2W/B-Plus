@@ -447,7 +447,8 @@ typecheck и strict, `M = lower(HIR(BIR(AST(P))))`, а `M′ = optimize(M)`.
    наличие терминатора, корректность целей переходов (`E0701`/`E0702`,
    `crates/bpc-mir/src/verify.rs`). Семантическая корректность каждой
    оптимизации (constant folding, DCE, LICM, BCE, strength reduction,
-   Select/CMOV, Stream Fusion) доказывается отдельно по правилам
+   Select/CMOV и общий if-conversion коротких ромбов без спекуляции памяти и
+   вызовов, Stream Fusion) доказывается отдельно по правилам
    переписывания; в коде она подкреплена тестами (`opt_*_tests.rs`,
    дифференциальными тестами). **Важно:** верификатор MIR не доказывает
    сохранение семантики; он отсекает лишь структурно некорректный IR.
@@ -456,11 +457,14 @@ typecheck и strict, `M = lower(HIR(BIR(AST(P))))`, а `M′ = optimize(M)`.
    распределения регистров и соглашений вызова (Win64/SysV) —
    `Inv 7`, проверяется E2E и дифференциальными тестами.
 7. **LLVM backend**: `bpc-llvm::emit` строит LLVM IR; предполагается, что
-   аннотации (`noalias`, `!range`, `nsw`/`nuw`, `fastcc`, `align 64`,
-   `nounwind willreturn`) не ослабляют семантику, а только сообщают
+   аннотации (`noalias`, `!alias.scope`, `!range`, `nsw`/`nuw`, `fastcc`,
+   `align 16`, `nounwind willreturn`) не ослабляют семантику, а только сообщают
    оптимизатору доказанные свойства; `@llvm.assume` для `proven_indices`
-   обоснован `Th 6`. Корректность самого LLVM/clang не входит в предмет
-   доказательства.
+   обоснован `Th 6`. Разные `!alias.scope` получают слоты, не-shared
+   `&mut`-параметры, `sret` и свежие аллокации, непересечение которых следует
+   из borrow/resource-проверок (`E0333`/`E0413`); shared `&T` могут алиасить
+   друг друга и взаимный `noalias` не получают. Корректность самого LLVM/clang
+   не входит в предмет доказательства.
 
 `Inv 6.` CLI-конвейер вызывает `bpc_mir::verify_program` перед
 кодогенерацией; `bpc_bir::verify_program` существует и тестируется, но не
@@ -811,16 +815,18 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 в `proof_tests`. Профили Cargo: чистая release-сборка 130.9 с → 41.5 с
 (`lto = "thin"`, `codegen-units = 16`), `matmul_large` дал ту же контрольную
 сумму и 61.16/62.53 мс (в пределах шума к 60.07/61.58 мс).
-Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-21 15:23, LLVM `-O3 -march=native`
-против `rustc -O`, min B-Plus/Rust, 20 задач): `chacha20` 0.70,
-`field_stream` 0.29, `matmul_large` 0.51 (54.58 против 108.03 мс),
-`parallel_reduce` 0.44, `conv2d_stencil` 0.69, `simd_hashmap` 0.84,
-`sieve` 0.90, `collatz` 0.97, `lz_compress` 1.00, `sort` 1.01,
-`arena_tree` 1.33, `http_json_serde` 1.43; память 0.89–0.97 в обычных
-задачах. Исключения: `http_json_serde` — 57.34 MiB против 3.38 MiB (каждый
-`str_concat` в LLVM-рантайме выделяет буфер и не освобождает временные
-строки), `arena_tree` — 21.65 против 18.45 MiB. `collatz` шумит около 1.0x
-(0.97–1.13x между прогонами).
+Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-21 17:57, LLVM `-O3 -march=native`
+против `rustc -O`, min B-Plus/Rust, 20 задач): `field_stream` 0.26,
+`matmul_large` 0.59 (69.92 против 118.17 мс), `chacha20` 0.64,
+`varint_decode` 0.72, `parallel_reduce` 0.73, `conv2d_stencil` 0.74,
+`matmul` 0.80, `simd_hashmap` 0.88, `sieve` 0.89, `nbody` 0.91, `fib` 0.92,
+`http_json_serde` 0.94, `collatz` 0.95, `sort` 0.95,
+`work_stealing_queue` 0.95, `arena_tree` 0.97, `loop_sum` 0.98; медленнее
+`hash_probe` 1.15 и `lz_compress` 1.16. Пик памяти B-Plus ниже Rust на всех
+задачах (0.89–0.97x); `http_json_serde` — 3.19 против 3.52 MiB после
+авто-освобождения временных строк (раньше 57.34 MiB), `arena_tree` — 18.01
+против 18.59 MiB после упаковки арены в два блока. `collatz` шумит около 1.0x
+(0.95–1.13x между прогонами).
 Чередующийся A/B с включённым и отключённым tiling на `matmul_large`
 (20 раундов, одинаковая контрольная сумма) дал median 63.76 мс ON против
 58.94 мс OFF: 1D tiling на этой нагрузке медленнее примерно на 8%. Проход

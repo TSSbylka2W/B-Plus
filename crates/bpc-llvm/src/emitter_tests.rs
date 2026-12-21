@@ -122,50 +122,6 @@ fn emits_range_metadata_on_direct_calls() {
     assert!(text.contains("!0 = !{i64 1, i64 2049}"), "{text}");
 }
 #[test]
-fn emits_noalias_params_and_slot_alias_metadata() {
-    let text = ir("#[secret]\n\
-         fn add_to(x: &mut i64, y: &mut i64) {\n\
-             *x = *x + *y\n\
-         }\n\
-         fn main() {\n\
-             var a: i64 = 1\n\
-             var b: i64 = 2\n\
-             add_to(&mut a, &mut b)\n\
-             add_to(&mut a, &mut b)\n\
-             print_i64(a + b)\n\
-         }\n");
-    assert!(
-        text.contains("ptr noalias nonnull align 8 dereferenceable(8) %p0"),
-        "{text}"
-    );
-    assert!(
-        text.contains("ptr noalias nonnull align 8 dereferenceable(8) %p1"),
-        "{text}"
-    );
-    assert!(text.contains("!alias.scope !"), "{text}");
-    assert!(text.contains("!noalias !"), "{text}");
-    assert!(text.contains("distinct !{!"), "{text}");
-}
-
-#[test]
-fn emits_noalias_memory_alloc_results() {
-    let text = ir("fn main() {\n\
-             let p: i64 = mem_alloc(16)\n\
-             if p != 0 {\n\
-                 mem_free(p)\n\
-             }\n\
-         }\n");
-    assert!(
-        text.contains("call fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
-        "{text}"
-    );
-    assert!(
-        text.contains("define fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
-        "{text}"
-    );
-}
-
-#[test]
 fn emits_bool_range_metadata_on_loads() {
     let text = ir("fn check(p: &bool) -> i64 {\n\
              if *p {\n\

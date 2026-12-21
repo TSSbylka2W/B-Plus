@@ -49,13 +49,13 @@ B-Plus добавляет flow-sensitive строгий контур: интер
   реализован через raw syscalls (без libc); на Windows-хосте Linux-образы
   проверяются структурно, без запуска.
 - Сравнение не про производительность: замеры B-Plus против Rust на 20
-  задачах — в `benchmarks/RESULTS.md`. B-Plus быстрее или на паритете в 17 из
-  20 (`chacha20` 0.70x, `field_stream` 0.29x, `matmul_large` 0.51x,
-  `parallel_reduce` 0.44x, `conv2d_stencil` 0.69x, `simd_hashmap` 0.84x,
-  `sieve` 0.90x, `collatz` 0.97x, `lz_compress` 1.00x); медленнее на
-  `sort` (1.01x), `arena_tree` (1.33x) и `http_json_serde` (1.43x,
-  при 16.96x большем пике памяти из-за временных строк `str_concat` в
-  LLVM-рантайме).
+  задачах — в `benchmarks/RESULTS.md`. B-Plus быстрее или на паритете в 18 из
+  20 (`chacha20` 0.64x, `field_stream` 0.26x, `matmul_large` 0.59x,
+  `parallel_reduce` 0.73x, `conv2d_stencil` 0.74x, `simd_hashmap` 0.88x,
+  `arena_tree` 0.97x, `sieve` 0.89x, `collatz` 0.95x); медленнее на
+  `hash_probe` (1.15x) и `lz_compress` (1.16x). Пик памяти B-Plus ниже Rust
+  на всех 20 задачах (0.89–0.97x), в том числе на `http_json_serde`
+  (3.19 против 3.52 MiB) после авто-освобождения временных строк.
 
 ## 4. Коды, показанные в демо
 
