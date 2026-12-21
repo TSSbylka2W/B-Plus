@@ -25,6 +25,12 @@ impl Lowerer<'_> {
                 let dest_storage = self.storage(*dest);
                 let source_storage = self.storage(*source);
                 let ty = self.reg_type(*dest);
+                if let Storage::Reg(dest_vreg) = dest_storage
+                    && let Storage::Reg(source_vreg) = source_storage
+                    && let Some(value) = self.const_vregs.get(&source_vreg).copied()
+                {
+                    self.const_vregs.insert(dest_vreg, value);
+                }
                 self.copy_storage(dest_storage, source_storage, &ty);
             }
             BirInstr::Binary {
@@ -57,6 +63,11 @@ impl Lowerer<'_> {
             }
             BirInstr::EnumTag { dest, value } => self.lower_enum_tag(*dest, *value),
             BirInstr::Array { dest, elements } => self.lower_array(*dest, elements),
+            BirInstr::ArrayRepeat {
+                dest,
+                element,
+                count,
+            } => self.lower_array_repeat(*dest, *element, *count),
             BirInstr::Slice {
                 dest,
                 place,
@@ -231,6 +242,11 @@ impl Lowerer<'_> {
             BirConst::ByteString(value) => MirConst::ByteString(value.clone()),
             BirConst::Null => MirConst::Null,
         };
+        if let MirConst::Int(bits) = &lowered
+            && let Storage::Reg(vreg) = self.storage(dest)
+        {
+            self.const_vregs.insert(vreg, *bits);
+        }
         self.emit_into(dest, |lower, dest| {
             lower.emit(MirInstr::Const {
                 dest,

@@ -9,6 +9,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "min_i64",
     "max_i64",
     "read_i64",
+    "read_line",
     "net_tcp_listen",
     "net_tcp_accept",
     "net_tcp_connect",

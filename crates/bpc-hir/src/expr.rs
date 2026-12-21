@@ -80,6 +80,10 @@ pub enum HirExprKind {
     },
     Slice(Box<HirExpr>),
     Array(Vec<HirExpr>),
+    ArrayRepeat {
+        element: Box<HirExpr>,
+        count: u64,
+    },
     Struct {
         struct_id: StructId,
         fields: Vec<HirFieldInit>,

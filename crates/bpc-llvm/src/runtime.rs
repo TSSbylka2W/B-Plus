@@ -11,10 +11,13 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::Len
             | BuiltinFunction::Strlen
             | BuiltinFunction::Strcmp
+            | BuiltinFunction::StrConcat
+            | BuiltinFunction::I64ToString
             | BuiltinFunction::AbsI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ReadI64
+            | BuiltinFunction::ReadLine
             | BuiltinFunction::MemAlloc
             | BuiltinFunction::MemAllocZeroed
             | BuiltinFunction::MemFree
@@ -73,6 +76,7 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::NonceConsume
         | BuiltinFunction::MemChecksum32 => index == 0,
         BuiltinFunction::Strcmp
+        | BuiltinFunction::StrConcat
         | BuiltinFunction::MemConstEq
         | BuiltinFunction::SecretEqCt
         | BuiltinFunction::MemCopy
@@ -87,7 +91,11 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
 pub fn builtin_returns_ptr(kind: BuiltinFunction) -> bool {
     matches!(
         kind,
-        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed
+        BuiltinFunction::MemAlloc
+            | BuiltinFunction::MemAllocZeroed
+            | BuiltinFunction::ReadLine
+            | BuiltinFunction::StrConcat
+            | BuiltinFunction::I64ToString
     )
 }
 
@@ -104,6 +112,7 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::MemMarkSecret => vec![PTR],
         BuiltinFunction::PrintI64
         | BuiltinFunction::PrintBool
+        | BuiltinFunction::I64ToString
         | BuiltinFunction::AbsI64
         | BuiltinFunction::MemAlloc
         | BuiltinFunction::MemAllocZeroed
@@ -123,7 +132,7 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::AfXdpSend
         | BuiltinFunction::RioRecv
         | BuiltinFunction::RioSend => vec![I64, I64, I64, I64],
-        BuiltinFunction::Strcmp => vec![PTR, PTR],
+        BuiltinFunction::Strcmp | BuiltinFunction::StrConcat => vec![PTR, PTR],
         BuiltinFunction::MinI64
         | BuiltinFunction::MaxI64
         | BuiltinFunction::ThreadSpawn
@@ -164,6 +173,12 @@ pub fn define(
     }
     if is_sync(kind) {
         return crate::runtime_sync::define(kind, module);
+    }
+    if matches!(
+        kind,
+        BuiltinFunction::StrConcat | BuiltinFunction::I64ToString
+    ) {
+        return crate::runtime_string::define(kind, module);
     }
     if is_memory(kind) {
         return crate::runtime_mem::define(kind, module);

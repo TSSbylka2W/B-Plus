@@ -8,9 +8,9 @@
 
 ```text
 repo      : C:\B-Plus, ветка main
-base      : 1c17e45 (Add scanner builtins, MIR loop tiling and LLVM SSA promotion) на origin
-состояние : не закоммичены matmul_large/tiling-правки, документация,
-            LLVM sync/thread рантайм, Cargo-профили и tests/e2e/run.ps1
+base      : 665c748 (Add LLVM sync runtime, struct field reordering, disable 1D tiling) на origin
+состояние : не закоммичены текущая партия (SSA/контракты/!prof, ограниченные
+            срезы Bytes<min..>) и tests/e2e/run.ps1
 компилятор: bpc 1.0.0-dev, Rust workspace из 16 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
@@ -25,7 +25,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 587 тестов, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 597 тестов, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 79 passed, 0 failed |
@@ -37,15 +37,15 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 587 тестов по крейтам:
+Разбиение 597 тестов по крейтам:
 
 ```text
-bpc-backend 40, bpc-bir 6, bpc-cli 62 (45 unit + build_command 1 +
+bpc-backend 40, bpc-bir 6, bpc-cli 64 (47 unit + build_command 1 +
 lessons 1 + tooling 5 + differential 5 + differential_float_vectors 1 +
 vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
-bpc-diagnostics 13, bpc-hir 8, bpc-lexer 10, bpc-llvm 25, bpc-mir 52,
-bpc-parser 68, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 177,
-bpc-sys 12, bpc-typecheck 47, bpc-vm 38; сумма 587.
+bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 23, bpc-mir 57,
+bpc-parser 70, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
+bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 597.
 ```
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
@@ -104,10 +104,16 @@ Select/CMOV, Loop/Stream Fusion для counted-циклов `for i in S..E` с
 уточняет границы по операндам `LogicalAnd`. Деление на не-степенные
 константы: `clang -O3` на LLVM-пути, `magic.rs` на нативном.
 
-LLVM-эмиттер (`crates/bpc-llvm/src/emit_fn.rs`) выполняет SSA-промоушен
-(Mem2Reg) для параметров, sret и vreg'ов с единственным определением во
-входном блоке: `alloca`/`store`/`load` заменяются SSA-значениями
-(`ssa_values`), что убирает лишние обращения к стеку до `clang -O3`.
+LLVM-эмиттер (`crates/bpc-llvm/src/emit_fn.rs`) строит SSA по алгоритму
+Брауна (`ssa.rs`, `ssa_cfg.rs`): доминаторы, границы доминирования, phi-узлы
+в заголовках циклов и переименование всех скалярных/указательных vreg'ов с
+определениями, а также параметров и sret. `alloca`/`store`/`load` для них
+заменяются SSA-именами и `phi`; неопределённые мёртвые vreg'ы не получают
+стек. Контракты аргументов/возвратов: `noundef` для скаляров, `nonnull` и
+`dereferenceable(N)` для ссылок и `Bytes<min..>`, `align` только при
+доказуемом выравнивании типа элемента. Аварийные ветки границ/деления
+получают `!prof` с весами 2000:1; тривиальные `llvm.assume` с `lo >= hi`
+не генерируются.
 
 Команды: `run`, `build`, `emit-llvm`, `check`, `strict`, `test`, `ir`,
 `hir`, `bir`/`bpl`, `cfg`, `dom`, `loops`, `graph`, `fmt`, `fix`,
@@ -118,6 +124,10 @@ LLVM-эмиттер (`crates/bpc-llvm/src/emit_fn.rs`) выполняет SSA-п
 
 - Домены METAL/PLAN: `fn`, типы, структуры, `pipeline`/HLSL; `state`,
   `on`, `always`, `entry`, `exit`, `fire`.
+- Ограниченные непустые срезы `Bytes<min..>`/`Bytes<min..max>`: вызов
+  принимает `[N]u8` с `N` в границах, MIR убирает `BoundsCheck` для
+  константного индекса `< min`; изменяемые срезы не пересекаются по
+  контракту `noalias`.
 - Статические диапазоны, `#[total]`/`decreases`, контракты
   `requires`/`ensures`, эффекты `pure`/`#[no_alloc]`/`#[no_io]`,
   `#![forbid(unsafe)]`, `#[must_use]`.
@@ -217,8 +227,13 @@ LLVM-эмиттер (`crates/bpc-llvm/src/emit_fn.rs`) выполняет SSA-п
    реализованы. Stream Fusion ограничен counted-циклами
    `for i in S..E` с независимыми телами; `BitPlane<N>` поддержан для
    8/16/32/64/128/256 бит; `field` bounds использует свободный код `E0323`
-   (`E0467` занят PLAN timeouts). Фиктивных бенчмарков для
-   нереализованного нет.
+   (`E0467` занят PLAN timeouts). 1D tiling отключён, 2D/3D polyhedral
+   tile/interchange, KnownBits, закрытые формулы полиномиальных
+   рекуррентностей, автоматическое расщепление моноидов, field/morphism IR
+   и автопараллельный `~>` не реализованы; 6 новых контрольных бенчмарков
+   (nbody, json_scan/1brc, hash_probe/binary_search, parallel_reduce/matmul,
+   blake3/chacha20, varint_decode/packet_parse) не добавлены. Фиктивных
+   бенчмарков и непроверенных ускорений для нереализованного нет.
 
 ## 7. Бенчмарки (эмпирические)
 

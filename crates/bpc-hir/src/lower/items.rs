@@ -45,7 +45,6 @@ impl Lowerer<'_> {
             });
         }
     }
-
     pub fn predeclare_enums(&mut self) {
         let program = self.program;
         for item in program.items() {
@@ -90,7 +89,6 @@ impl Lowerer<'_> {
             });
         }
     }
-
     pub fn predeclare_functions(&mut self) {
         let resolution = self.resolution;
         let builtins: Vec<(String, bpc_resolver::DefId)> = resolution
@@ -168,6 +166,7 @@ impl Lowerer<'_> {
             kind,
             params: Vec::new(),
             param_ranges: Vec::new(),
+            param_min_lengths: Vec::new(),
             return_range: None,
             total: false,
             secret: false,
@@ -274,12 +273,14 @@ impl Lowerer<'_> {
             self.reset_locals();
             let mut params = Vec::with_capacity(function.params.len());
             let mut param_ranges = Vec::with_capacity(function.params.len());
+            let mut param_min_lengths = Vec::with_capacity(function.params.len());
             for param in &function.params {
                 let ty = self.resolve_type(&param.ty);
                 let local = self.new_local(&param.name, ty, false, item.span);
                 self.bind(&param.name, Binding::Local(local));
                 params.push(local);
                 param_ranges.push(crate::lower::types::range_bounds(&param.ty));
+                param_min_lengths.push(param.ty.as_bounded_bytes().map(|(min, _)| min));
             }
             let mut body = self.lower_block(&function.body);
             if let Some(core) = super::pin::pin_core(function) {
@@ -289,6 +290,7 @@ impl Lowerer<'_> {
             if let Some(slot) = self.functions.get_mut(id.index()) {
                 slot.params = params;
                 slot.param_ranges = param_ranges;
+                slot.param_min_lengths = param_min_lengths;
                 slot.locals = locals;
                 slot.body = body;
             }

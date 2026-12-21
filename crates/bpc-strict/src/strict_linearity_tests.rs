@@ -96,3 +96,17 @@ fn leaked_returned_resources_are_rejected() {
         "E0429",
     );
 }
+
+#[test]
+fn array_repeat_rejects_resources_and_accepts_copyable_values() {
+    rejects(
+        "fn main() { let xs: [2]i64 = [mem_alloc(8); 2]; print_i64(xs[0]) }",
+        "E0429",
+    );
+    rejects(
+        "fn main() { let xs: [4]i64 = [file_open(\"x\", 0); 4]; print_i64(xs[0]) }",
+        "E0429",
+    );
+    accepts("fn main() { var xs: [1024]i64 = [0; 1024]; print_i64(xs[0]) }");
+    accepts("fn main() { var xs: [8]string = [\"\"; 8]; print(xs[0]) }");
+}

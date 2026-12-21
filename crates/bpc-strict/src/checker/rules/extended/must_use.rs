@@ -195,6 +195,7 @@ impl Checker<'_, '_> {
                     self.check_expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.check_expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.check_expr(&field.value);

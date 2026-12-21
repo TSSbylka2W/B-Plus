@@ -1,0 +1,59 @@
+field Header : Bytes<16> {
+    magic: u32 @ 0
+    count: u32 @ 4
+    seed: u64 @ 8
+}
+
+fn main() {
+    let payload: i64 = 3000000
+    let total: i64 = 16 + payload
+    let base: i64 = mem_alloc(total)
+    if base == 0 { return }
+    let header_bytes: [16]u8 = [66, 80, 76, 85, 64, 66, 15, 0, 7, 0, 0, 0, 0, 0, 0, 0]
+    var hi: i64 = 0
+    while hi < 16 {
+        let hs: i64 = mem_write_u8(base, hi, header_bytes[hi & 15] as i64)
+        if hs < 0 {
+            mem_free(base)
+            return
+        }
+        hi += 1
+    }
+    var k: i64 = 0
+    while k < payload {
+        let value: i64 = (k >> 1) & 2097151
+        let off: i64 = 16 + k
+        let w0: i64 = mem_write_u8(base, off, (value & 127) | 128)
+        if w0 < 0 { mem_free(base); return }
+        let w1: i64 = mem_write_u8(base, off + 1, ((value >> 7) & 127) | 128)
+        if w1 < 0 { mem_free(base); return }
+        let w2: i64 = mem_write_u8(base, off + 2, (value >> 14) & 127)
+        if w2 < 0 { mem_free(base); return }
+        k += 3
+    }
+    var header_raw: [16]u8 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var ri: i64 = 0
+    while ri < 16 {
+        header_raw[ri & 15] = mem_read_u8(base, ri) as u8
+        ri += 1
+    }
+    let hdr: view Header = (&header_raw) as view Header
+    let magic: i64 = (*hdr).magic as i64
+    let count: i64 = (*hdr).count as i64
+    let seed: i64 = (*hdr).seed as i64
+    var pos: i64 = 16
+    var acc: i64 = 0
+    var decoded: i64 = 0
+    let end: i64 = total
+    while pos < end {
+        let b0: i64 = mem_read_u8(base, pos)
+        let b1: i64 = mem_read_u8(base, pos + 1)
+        let b2: i64 = mem_read_u8(base, pos + 2)
+        let value: i64 = (b0 & 127) | ((b1 & 127) << 7) | (b2 << 14)
+        acc += value + (magic & 7) + (seed & 3) + (count & 1)
+        decoded += 1
+        pos += 3
+    }
+    print_i64(acc + decoded)
+    mem_free(base)
+}

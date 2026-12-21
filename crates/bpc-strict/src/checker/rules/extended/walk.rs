@@ -24,6 +24,7 @@ pub fn visit_expr(expr: &Expr, visit: &mut impl FnMut(&Expr)) {
                 visit_expr(element, visit);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => visit_expr(element, visit),
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 visit_expr(&field.value, visit);

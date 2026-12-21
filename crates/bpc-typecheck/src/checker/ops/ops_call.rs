@@ -14,7 +14,17 @@ impl Checker<'_> {
         if let Some(ty) = self.try_infer_enum_variant(callee, args) {
             return ty;
         }
+        let bounded_name = match &callee.kind {
+            ExprKind::Identifier(name) if self.bounded_functions.contains_key(name) => {
+                Some(name.clone())
+            }
+            _ => None,
+        };
+        let previous_direct = self.bounded_callee_direct;
+        self.bounded_callee_direct = bounded_name.is_some();
         let callee_ty = self.check_expr(callee, None);
+        self.bounded_callee_direct = previous_direct;
+        let bounds = bounded_name.and_then(|name| self.bounded_functions.get(&name).cloned());
         match callee_ty {
             Ty::Fn { params, ret } => {
                 if args.len() != params.len() {
@@ -45,12 +55,27 @@ impl Checker<'_> {
                 }
                 for (index, arg) in args.iter().enumerate() {
                     if let Some(param) = params.get(index) {
-                        self.check_expr_with(
+                        let checked = self.check_expr_with(
                             arg,
                             Some(param),
                             "E0306",
                             "argument type must match the parameter type",
                         );
+                        if matches!(param, Ty::Array { length: None, .. })
+                            && matches!(checked, Ty::Array { length: None, .. })
+                        {
+                            let mut origins = self.expr_origins(arg.span);
+                            origins.extend(self.place_paths(arg));
+                            self.register_slice_argument(&origins, arg.span);
+                        }
+                        if let Some((min, max)) = bounds
+                            .as_ref()
+                            .and_then(|bounds| bounds.get(index))
+                            .copied()
+                            .flatten()
+                        {
+                            self.check_bounded_argument(arg, min, max);
+                        }
                     } else {
                         self.check_expr(arg, None);
                     }
@@ -76,6 +101,30 @@ impl Checker<'_> {
                 }
                 Ty::Any
             }
+        }
+    }
+
+    fn check_bounded_argument(&mut self, arg: &Expr, min: u64, max: Option<u64>) {
+        let actual = self.types.get(&arg.span).cloned();
+        let length = match actual {
+            Some(Ty::Array {
+                length: Some(length),
+                ..
+            }) => Some(length),
+            _ => None,
+        };
+        let valid =
+            length.is_some_and(|length| length >= min && max.is_none_or(|max| length <= max));
+        if !valid {
+            let upper = max.map_or_else(String::new, |value| format!("..{value}"));
+            self.error(
+                "E0323",
+                format!(
+                    "bounded slice `Bytes<{min}{upper}>` needs a statically known length in range"
+                ),
+                arg.span,
+                "pass an array whose length fits the declared minimum and maximum",
+            );
         }
     }
 

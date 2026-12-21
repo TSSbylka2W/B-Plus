@@ -2,7 +2,7 @@ use super::{Binding, Lowerer};
 use crate::expr::{HirExpr, HirExprKind, HirLiteral};
 use crate::module::{BuiltinFunction, HirFunctionKind};
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{Expr, ExprKind, SizeofOperand, UnaryOp};
+use bpc_parser::ast::{BinaryOp, Expr, ExprKind, SizeofOperand, UnaryOp};
 use bpc_typecheck::Ty;
 
 impl Lowerer<'_> {
@@ -22,11 +22,18 @@ impl Lowerer<'_> {
                 HirExprKind::Literal(self.lower_literal(literal, expr.span))
             }
             ExprKind::Identifier(name) => self.lower_identifier(name, expr.span),
-            ExprKind::Binary { op, left, right } => HirExprKind::Binary {
-                op: *op,
-                left: Box::new(self.lower_expr(left)),
-                right: Box::new(self.lower_expr(right)),
-            },
+            ExprKind::Binary { op, left, right } => {
+                if self.ty_of_expr(left) == Ty::String
+                    && let Some(kind) = self.lower_string_binary(*op, left, right, expr.span)
+                {
+                    return kind;
+                }
+                HirExprKind::Binary {
+                    op: *op,
+                    left: Box::new(self.lower_expr(left)),
+                    right: Box::new(self.lower_expr(right)),
+                }
+            }
             ExprKind::Unary { op, operand } => HirExprKind::Unary {
                 op: *op,
                 operand: Box::new(self.lower_expr(operand)),
@@ -48,6 +55,10 @@ impl Lowerer<'_> {
                     .map(|element| self.lower_expr(element))
                     .collect(),
             ),
+            ExprKind::ArrayRepeat { element, count } => HirExprKind::ArrayRepeat {
+                element: Box::new(self.lower_expr(element)),
+                count: *count,
+            },
             ExprKind::StructLiteral { name, fields } => {
                 self.lower_struct_literal(name, fields, expr.span)
             }
@@ -92,6 +103,66 @@ impl Lowerer<'_> {
             ExprKind::Sizeof(operand) => self.lower_sizeof(operand, false),
             ExprKind::Alignof(operand) => self.lower_sizeof(operand, true),
         }
+    }
+
+    fn lower_string_binary(
+        &mut self,
+        op: BinaryOp,
+        left: &Expr,
+        right: &Expr,
+        span: ByteSpan,
+    ) -> Option<HirExprKind> {
+        match op {
+            BinaryOp::Add => {
+                let id = self.builtin_function(BuiltinFunction::StrConcat)?;
+                let callee = Box::new(Self::builtin_ref(id, Ty::String, span));
+                let args = vec![self.lower_expr(left), self.lower_expr(right)];
+                Some(HirExprKind::Call { callee, args })
+            }
+            BinaryOp::Equal | BinaryOp::NotEqual => {
+                let id = self.builtin_function(BuiltinFunction::Strcmp)?;
+                let callee = Box::new(Self::builtin_ref(
+                    id,
+                    Ty::Int(bpc_typecheck::IntKind::I64),
+                    span,
+                ));
+                let args = vec![self.lower_expr(left), self.lower_expr(right)];
+                let call = HirExpr::new(
+                    HirExprKind::Call { callee, args },
+                    Ty::Int(bpc_typecheck::IntKind::I64),
+                    span,
+                );
+                let zero = HirExpr::new(
+                    HirExprKind::Literal(HirLiteral::Int {
+                        value: 0,
+                        text: "0".to_owned(),
+                    }),
+                    Ty::Int(bpc_typecheck::IntKind::I64),
+                    span,
+                );
+                Some(HirExprKind::Binary {
+                    op,
+                    left: Box::new(call),
+                    right: Box::new(zero),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn builtin_function(&self, kind: BuiltinFunction) -> Option<crate::ids::FunctionId> {
+        self.functions
+            .iter()
+            .find(|function| function.kind == HirFunctionKind::Builtin(kind))
+            .map(|function| function.id)
+    }
+
+    fn builtin_ref(id: crate::ids::FunctionId, ret: Ty, span: ByteSpan) -> HirExpr {
+        let callee_ty = Ty::Fn {
+            params: vec![Ty::String, Ty::String],
+            ret: Box::new(ret),
+        };
+        HirExpr::new(HirExprKind::Function(id), callee_ty, span)
     }
 
     fn lower_sizeof(&self, operand: &SizeofOperand, alignment: bool) -> HirExprKind {

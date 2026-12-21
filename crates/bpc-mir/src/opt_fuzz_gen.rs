@@ -152,6 +152,7 @@ pub fn generate_program(seed: u64) -> MirProgram {
         name: "fuzz".to_owned(),
         params: param.into_iter().collect(),
         param_ranges: if dynamic { vec![None] } else { Vec::new() },
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,

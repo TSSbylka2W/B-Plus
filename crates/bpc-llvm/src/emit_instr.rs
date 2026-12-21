@@ -11,6 +11,7 @@ impl FnEmitter<'_> {
         position: usize,
         instr: &MirInstr,
     ) -> Result<(), LlvmError> {
+        self.begin_instr();
         if let Some(result) = self.emit_memory_instr(instr) {
             return result;
         }
@@ -101,7 +102,9 @@ impl FnEmitter<'_> {
             _ => Ok(()),
         };
         outcome?;
-        if let Some(dest) = crate::analysis::dest_of(instr) {
+        if let Some(dest) = crate::analysis::dest_of(instr)
+            && self.needs_range_assume(block, position, instr, dest)
+        {
             self.assume_node_range(dest, block, position);
         }
         Ok(())

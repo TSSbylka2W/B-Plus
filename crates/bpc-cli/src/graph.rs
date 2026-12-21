@@ -247,7 +247,7 @@ mod tests {
     use crate::pipeline::lower_source;
 
     fn mir() -> bpc_mir::MirProgram {
-        let source = "fn main() {\n print_i64(sum(3))\n}\nfn sum(n: i64) -> i64 {\n var total: i64 = 0\n for i in 0..n { total += i }\n if total > 0 { print_i64(total) } else { print(\"zero\") }\n return total\n}";
+        let source = "fn main() {\n print_i64(sum(3))\n}\nfn sum(n: i64) -> i64 {\n var total: i64 = 0\n for i in 0..n { total = total + i * i }\n if total > 0 { print_i64(total) } else { print(\"zero\") }\n return total\n}";
         match lower_source(source, "test.bplus") {
             Ok(program) => program,
             Err(diagnostics) => panic!("lowering failed: {diagnostics:?}"),

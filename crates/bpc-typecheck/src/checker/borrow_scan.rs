@@ -102,6 +102,7 @@ fn walk_expr(expr: &Expr, last_use: &mut std::collections::HashMap<String, u32>,
                 walk_expr(element, last_use, end);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => walk_expr(element, last_use, end),
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 walk_expr(&field.value, last_use, end);

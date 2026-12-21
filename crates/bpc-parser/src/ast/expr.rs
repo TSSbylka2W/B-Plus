@@ -68,6 +68,10 @@ pub enum ExprKind {
         index: Box<Expr>,
     },
     Array(Vec<Expr>),
+    ArrayRepeat {
+        element: Box<Expr>,
+        count: u64,
+    },
     StructLiteral {
         name: String,
         fields: Vec<FieldInit>,

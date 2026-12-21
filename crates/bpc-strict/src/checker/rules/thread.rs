@@ -130,6 +130,7 @@ impl Walk<'_> {
                     self.expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.expr(&field.value);

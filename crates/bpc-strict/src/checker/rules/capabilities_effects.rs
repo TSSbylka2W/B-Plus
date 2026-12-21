@@ -78,6 +78,7 @@ impl Effects {
                     self.collect_expr(element, index);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.collect_expr(element, index),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.collect_expr(&field.value, index);

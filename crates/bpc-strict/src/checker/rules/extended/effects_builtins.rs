@@ -8,6 +8,7 @@ pub(super) fn is_builtin(name: &str) -> bool {
                 | "sanitize_string"
                 | "sanitize_i64"
                 | "strlen"
+                | "read_line"
                 | "strcmp"
                 | "abs_i64"
                 | "min_i64"
@@ -86,6 +87,7 @@ pub(super) fn builtin_effects(name: &str) -> u8 {
     }
     if name.starts_with("print")
         || name == "read_i64"
+        || name == "read_line"
         || name.starts_with("file_")
         || matches!(name, "read_file" | "write_file" | "append_file")
         || name.starts_with("net_")

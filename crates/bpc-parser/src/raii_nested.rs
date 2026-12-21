@@ -54,6 +54,9 @@ fn manage_nested_expr(expr: &mut Expr, counter: &mut usize) {
                 manage_nested_expr(element, counter);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            manage_nested_expr(element, counter);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 manage_nested_expr(&mut field.value, counter);

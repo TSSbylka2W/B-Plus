@@ -25,6 +25,50 @@ impl Parser {
         Ok(TypeExpr::Range { base, lo, hi })
     }
 
+    pub(super) fn parse_bounded_bytes_type(&mut self) -> ParseResult<TypeExpr> {
+        let start = self.peek().start();
+        self.expect(TokenKind::Less, "expected < after Bytes")?;
+        let min_token = self.expect(
+            TokenKind::IntLiteral,
+            "expected minimum length after Bytes<",
+        )?;
+        let min =
+            parse_bound_number(self.text(min_token)).and_then(|value| u64::try_from(value).ok());
+        self.expect(TokenKind::DotDot, "expected .. after minimum slice length")?;
+        let max = if self.at(TokenKind::Greater) {
+            None
+        } else {
+            let max_token = self.expect(TokenKind::IntLiteral, "expected maximum slice length")?;
+            let parsed = parse_bound_number(self.text(max_token))
+                .and_then(|value| u64::try_from(value).ok());
+            if parsed.is_none() {
+                self.error_code(
+                    "E0444",
+                    self.span(start),
+                    "invalid maximum slice length".to_owned(),
+                    "use a non-negative integer that fits in 64 bits",
+                );
+                return Err(());
+            }
+            parsed
+        };
+        self.expect(TokenKind::Greater, "expected > after bounded slice type")?;
+        let valid = min.is_some_and(|min| min > 0 && max.is_none_or(|max| max >= min));
+        if !valid {
+            self.error_code(
+                "E0444",
+                self.span(start),
+                "invalid bounded slice bounds".to_owned(),
+                "write `Bytes<min..>` or `Bytes<min..max>` with 1 <= min <= max",
+            );
+            return Err(());
+        }
+        let Some(min) = min else {
+            return Err(());
+        };
+        Ok(TypeExpr::bounded_bytes(min, max))
+    }
+
     pub(super) fn parse_const_expr(&mut self) -> ParseResult<ConstExpr> {
         let start = self.peek().start();
         let first = self.parse_const_atom()?;

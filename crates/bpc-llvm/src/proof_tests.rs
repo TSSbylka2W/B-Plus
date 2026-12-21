@@ -6,7 +6,7 @@ fn marks_internal_functions_and_calls_fastcc() {
     let text = ir("#[secret]\n\
          fn helper(x: i64) -> i64 { return x * 3 + 1 }\n\
          fn main() { print_i64(helper(5)) }\n");
-    assert!(text.contains("define fastcc i64 @fn_"), "{text}");
+    assert!(text.contains("define fastcc noundef i64 @fn_"), "{text}");
     assert!(text.contains("call fastcc i64 @fn_"), "{text}");
 }
 
@@ -65,7 +65,6 @@ fn emits_aligned_heap_allocations_for_host_target() {
         text.contains("call fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
-    assert!(text.contains("call void @llvm.assume(i1"), "{text}");
     assert!(
         text.contains("_aligned_malloc") || text.contains("aligned_alloc"),
         "{text}"
@@ -97,4 +96,36 @@ fn aligned_allocator_matches_target_triple() {
         "{windows}"
     );
     assert!(!windows.contains("@aligned_alloc"), "{windows}");
+}
+
+#[test]
+fn vector_pointer_destination_does_not_rename_ssa_value() {
+    let source = "fn main() {\n\
+        var raw: [32]u8 = [0; 32]\n\
+        var plane: BitPlane<256> = raw as BitPlane<256>\n\
+        var i: i64 = 0\n\
+        while i < 4 {\n\
+        plane = ~plane\n\
+        plane = plane ^ ~plane\n\
+        i += 1\n\
+        }\n\
+        let bytes: [32]u8 = plane as [32]u8\n\
+        print_i64(bytes[0] as i64)\n\
+        }\n";
+    let text = ir(source);
+    for line in text.lines() {
+        let Some((_, rest)) = line.split_once(" = phi ") else {
+            continue;
+        };
+        for incoming in rest.split('[').skip(1) {
+            let Some(value) = incoming.split(',').next().map(str::trim) else {
+                continue;
+            };
+            if !value.starts_with('%') || value == "%poison" {
+                continue;
+            }
+            let defined = text.contains(&format!("  {value} = "));
+            assert!(defined, "undefined phi incoming {value}\n{text}");
+        }
+    }
 }

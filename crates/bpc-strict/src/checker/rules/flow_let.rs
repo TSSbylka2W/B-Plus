@@ -138,6 +138,7 @@ impl Rules<'_> {
                         })
                         .or_else(|| match &init.kind {
                             ExprKind::Array(elements) => u64::try_from(elements.len()).ok(),
+                            ExprKind::ArrayRepeat { count, .. } => Some(*count),
                             _ => None,
                         })
                 });

@@ -122,6 +122,9 @@ fn scan_expr_usage(
                 scan_expr_usage(element, index, info, provenance, returns, consumed);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            scan_expr_usage(element, index, info, provenance, returns, consumed);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 scan_expr_usage(&field.value, index, info, provenance, returns, consumed);

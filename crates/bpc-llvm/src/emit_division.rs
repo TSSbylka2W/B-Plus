@@ -29,16 +29,21 @@ impl FnEmitter<'_> {
             (true, true) => "urem",
         };
         if !info.rhs_nonzero {
-            self.module.require_extern("abort", "declare void @abort()");
+            self.module
+                .require_extern("abort", "declare void @abort() noreturn nounwind cold");
             let is_zero = self.fresh();
             let zero = self.fresh_label("div_zero");
             let check = self.fresh_label("div_check");
+            let weights = self.module.branch_weights_node();
             self.push(format!("  {is_zero} = icmp eq i64 {rhs}, 0"));
-            self.push(format!("  br i1 {is_zero}, label %{zero}, label %{check}"));
+            self.push(format!(
+                "  br i1 {is_zero}, label %{zero}, label %{check}, !prof !{weights}"
+            ));
             self.push(format!("{zero}:"));
             self.push("  call void @abort()".to_owned());
             self.push("  unreachable".to_owned());
             self.push(format!("{check}:"));
+            self.active_label = check;
         }
         if let Some(bits) = info.narrow_bits {
             let truncated_lhs = self.fresh();
@@ -70,8 +75,9 @@ impl FnEmitter<'_> {
         ));
         self.push(format!("  {is_neg_one} = icmp eq i64 {rhs}, -1"));
         self.push(format!("  {both} = and i1 {is_min}, {is_neg_one}"));
+        let weights = self.module.branch_weights_node();
         self.push(format!(
-            "  br i1 {both}, label %{overflow}, label %{regular}"
+            "  br i1 {both}, label %{overflow}, label %{regular}, !prof !{weights}"
         ));
         self.push(format!("{overflow}:"));
         self.push(format!("  br label %{merge}"));
@@ -80,6 +86,7 @@ impl FnEmitter<'_> {
         self.push(format!("  {value} = {opcode} i64 {lhs}, {rhs}"));
         self.push(format!("  br label %{merge}"));
         self.push(format!("{merge}:"));
+        self.active_label = merge;
         let fallback = if remainder {
             "0"
         } else {

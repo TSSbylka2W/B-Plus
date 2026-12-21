@@ -134,6 +134,7 @@ fn expr_escapes(expr: &Expr, var: &str, action: &str, returned: bool) -> bool {
         ExprKind::Array(elements) => elements
             .iter()
             .any(|element| expr_escapes(element, var, action, returned)),
+        ExprKind::ArrayRepeat { element, .. } => expr_escapes(element, var, action, returned),
         ExprKind::StructLiteral { fields, .. } => fields
             .iter()
             .any(|field| expr_escapes(&field.value, var, action, returned)),

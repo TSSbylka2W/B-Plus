@@ -1,0 +1,76 @@
+struct Option<T> {
+    value: T,
+    ok: bool,
+}
+
+fn option_ok<T>(value: T) -> Option<T> {
+    return Option::<T> { value: value, ok: true }
+}
+
+fn option_err<T>(fallback: T) -> Option<T> {
+    return Option::<T> { value: fallback, ok: false }
+}
+
+fn option_is_ok<T>(option: &Option<T>) -> bool {
+    return option.ok
+}
+
+fn option_value<T>(option: &Option<T>) -> T {
+    return option.value
+}
+
+fn option_unwrap_or<T>(option: &Option<T>, fallback: T) -> T {
+    if option.ok {
+        return option.value
+    }
+    return fallback
+}
+
+fn parse_i64(text: string) -> Option<i64> {
+    let length: i64 = strlen(text)
+    if length == 0 || length > 20 {
+        return option_err::<i64>(0)
+    }
+    var index: i64 = 0
+    var negative: bool = false
+    let first: i64 = mem_read_u8(text as i64, 0)
+    if first == 45 {
+        negative = true
+        index = 1
+        if length == 1 {
+            return option_err::<i64>(0)
+        }
+    }
+    if length - index > 19 {
+        return option_err::<i64>(0)
+    }
+    var limit: u64 = 9223372036854775807
+    if negative {
+        limit = 9223372036854775808
+    }
+    var magnitude: u64 = 0
+    while index < length {
+        let byte: i64 = mem_read_u8(text as i64, index)
+        if byte < 48 || byte > 57 {
+            return option_err::<i64>(0)
+        }
+        let digit: u64 = (byte - 48) as u64
+        if magnitude > (limit - digit) / 10 {
+            return option_err::<i64>(0)
+        }
+        magnitude = magnitude * 10 + digit
+        index += 1
+    }
+    if negative {
+        if magnitude == 9223372036854775808 {
+            return Option::<i64> { value: -9223372036854775807 - 1, ok: true }
+        }
+        return Option::<i64> { value: 0 - (magnitude as i64), ok: true }
+    }
+    return Option::<i64> { value: magnitude as i64, ok: true }
+}
+
+fn try_read_i64() -> Option<i64> {
+    let line: string = read_line()
+    return parse_i64(line)
+}

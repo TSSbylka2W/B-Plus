@@ -60,6 +60,10 @@ impl Context<'_> {
                     element: Box::new(element),
                 }
             }
+            ExprKind::ArrayRepeat { element, count } => TypeExpr::Array {
+                length: Some(count.to_string()),
+                element: Box::new(self.infer_type(element, env)),
+            },
             ExprKind::Paren(inner) | ExprKind::Try(inner) => self.infer_type(inner, env),
             ExprKind::Cast { target, .. } => target.clone(),
             _ => TypeExpr::Named("i64".to_owned()),

@@ -247,6 +247,9 @@ impl<'a> Mono<'a> {
                 self.rewrite_type(inner, subst, span)?,
             ))),
             TypeExpr::Array { length, element } => {
+                if ty.as_bounded_bytes().is_some() {
+                    return Ok(ty.clone());
+                }
                 let length = match length {
                     Some(text) => Some(self.const_length(text, subst, span)?),
                     None => None,

@@ -87,7 +87,7 @@ fn folds_constant_table_initialization_loop() {
 fn keeps_loop_with_symbolic_bound() {
     let source = "fn sum(n: i64) -> i64 {\n\
         var s: i64 = 0\n\
-        for i in 0..n { s = s + i }\n\
+        for i in 0..n { s = s + i * i }\n\
         return s\n\
         }\n\
         fn main() { print_i64(sum(16)) }\n";
@@ -99,7 +99,7 @@ fn keeps_loop_with_symbolic_bound() {
 fn keeps_loop_above_trip_limit() {
     let source = "fn sum() -> i64 {\n\
         var s: i64 = 0\n\
-        for i in 0..1024 { s = s + i }\n\
+        for i in 0..1024 { s = s + i * i }\n\
         return s\n\
         }\n\
         fn main() { print_i64(sum()) }\n";
@@ -133,4 +133,69 @@ fn removes_overwritten_store_in_block() {
     optimize_program(&mut program);
     let after = store_count(&program);
     assert!(after < before, "before={before} after={after}");
+}
+
+#[test]
+fn reduces_symbolic_linear_recurrence_to_closed_form() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 0\n\
+        for i in 0..n { s = s + i }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    let function = optimized_function(source, "sum");
+    assert_eq!(crate::opt_tiling_tests::loop_nests(&function), 0);
+}
+
+#[test]
+fn reduces_symbolic_affine_recurrence_to_closed_form() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 5\n\
+        for i in 3..n { s = s + (2 * i + 7) }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    let function = optimized_function(source, "sum");
+    assert_eq!(crate::opt_tiling_tests::loop_nests(&function), 0);
+}
+
+#[test]
+fn keeps_loop_when_accumulator_is_reassigned_first() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 8\n\
+        for i in 0..n {\n\
+        s = i + 14\n\
+        s = s + 5\n\
+        }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    let mut program = lower_raw(source);
+    let original = program
+        .functions
+        .iter()
+        .find(|function| function.name == "sum")
+        .cloned()
+        .unwrap_or_else(|| panic!("missing function sum"));
+    let before = crate::opt_fuzz_tests::execute(&original, 3);
+    optimize_program(&mut program);
+    let function = program
+        .functions
+        .into_iter()
+        .find(|function| function.name == "sum")
+        .unwrap_or_else(|| panic!("missing function sum"));
+    assert_eq!(crate::opt_fuzz_tests::execute(&function, 3), before);
+    assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
+}
+
+#[test]
+fn keeps_non_polynomial_recurrence_loop() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 0\n\
+        for i in 0..n { s = s + (i * i) % 97 }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    let function = optimized_function(source, "sum");
+    assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
 }

@@ -76,6 +76,7 @@ fn small_function(vregs: usize, instrs: Vec<MirInstr>, ret: MirVReg) -> MirFunct
         name: "small".to_owned(),
         params: Vec::new(),
         param_ranges: Vec::new(),
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,

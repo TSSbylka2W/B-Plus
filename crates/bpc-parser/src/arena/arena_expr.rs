@@ -64,6 +64,10 @@ impl Rewriter {
                     .map(|element| self.expr(element, env))
                     .collect(),
             ),
+            ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
+                element: Box::new(self.expr(element, env)),
+                count: *count,
+            },
             ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
                 name: name.clone(),
                 fields: fields

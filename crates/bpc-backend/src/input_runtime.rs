@@ -1,6 +1,24 @@
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 
+pub fn read_line(asm: &mut Assembler, layout: &mut Layout) {
+    let empty = layout.string_label(asm, b"");
+    let null = asm.label();
+    let done = asm.label();
+    asm.push(Reg::Rbp);
+    asm.mov_reg(Reg::Rbp, Reg::Rsp);
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
+    asm.call_label(layout.read_line());
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, null);
+    asm.jump(done);
+    asm.bind(null);
+    asm.mov_imm_label(Reg::Rax, empty);
+    asm.bind(done);
+    asm.leave();
+    asm.ret();
+}
+
 pub fn read_i64(asm: &mut Assembler, layout: &Layout) {
     let eof = asm.label();
     let digits = asm.label();

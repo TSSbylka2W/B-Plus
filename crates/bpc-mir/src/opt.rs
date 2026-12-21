@@ -1,4 +1,4 @@
-﻿use crate::ids::MirVReg;
+use crate::ids::MirVReg;
 use crate::ir::{MirBlock, MirConst, MirFunction, MirInstr, MirProgram, MirTerminator};
 use crate::opt_assign::coalesce_into_def;
 use crate::opt_cfg::{eliminate_dead_code, remove_unreachable};
@@ -55,6 +55,8 @@ fn optimize_function(function: &mut MirFunction) {
     verify_after_pass(function, "eliminate_bounds_checks");
     crate::opt_strength::reduce_strength(function);
     crate::opt_algebra::simplify_algebra(function);
+    crate::opt_closed_form::reduce_closed_form(function);
+    verify_after_pass(function, "reduce_closed_form");
     crate::opt_branch::fold_proven_branches(function);
     remove_unreachable(function);
     crate::opt_select::select_diamonds(function);

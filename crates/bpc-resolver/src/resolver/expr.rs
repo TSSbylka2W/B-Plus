@@ -37,6 +37,7 @@ impl Resolver<'_> {
                     self.resolve_expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.resolve_expr(element),
             ExprKind::Paren(inner) | ExprKind::Try(inner) => self.resolve_expr(inner),
             ExprKind::Range { start, end, .. } => {
                 if let Some(start) = start {

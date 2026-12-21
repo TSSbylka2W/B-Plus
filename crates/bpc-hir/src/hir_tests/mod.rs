@@ -39,7 +39,7 @@ fn lowers_functions_locals_and_builtins() {
     let program = lower_source(
         "fn add(a: i64, b: i64) -> i64 {\n let sum = a + b\n return sum\n}\nfn main() { let x: i32 = 7 print_i64(0) }",
     );
-    assert_eq!(program.functions.len(), 133);
+    assert_eq!(program.functions.len(), 134);
     assert_eq!(
         function(&program, "print").kind,
         HirFunctionKind::Builtin(crate::BuiltinFunction::Print)
@@ -211,5 +211,56 @@ fn lowers_control_flow_and_patterns() {
             else_branch: Some(_),
             ..
         }
+    ));
+}
+
+#[test]
+fn rewrites_string_operators_to_builtin_calls() {
+    let program = lower_source(
+        "fn check(a: string, b: string) -> bool {\n let c: string = a + b\n return c == b\n}\nfn main() { print_bool(check(\"ab\", \"b\")) }",
+    );
+    let check = function(&program, "check");
+    let Some(HirStmtKind::Let {
+        init: Some(concat), ..
+    }) = check
+        .body
+        .statements
+        .first()
+        .map(|statement| &statement.kind)
+    else {
+        panic!("expected concat let");
+    };
+    let HirExprKind::Call { callee, args } = &concat.kind else {
+        panic!("expected concat call");
+    };
+    assert!(matches!(
+        callee.kind,
+        HirExprKind::Function(id)
+            if program.functions[id.index()].kind
+                == HirFunctionKind::Builtin(crate::BuiltinFunction::StrConcat)
+    ));
+    assert_eq!(args.len(), 2);
+    let Some(HirStmtKind::Expr(ret)) = check.body.statements.get(1).map(|stmt| &stmt.kind) else {
+        panic!("expected return");
+    };
+    let HirExprKind::Return(Some(compare)) = &ret.kind else {
+        panic!("expected return value");
+    };
+    let HirExprKind::Binary { op, left, right } = &compare.kind else {
+        panic!("expected comparison");
+    };
+    assert_eq!(*op, bpc_parser::ast::BinaryOp::Equal);
+    assert!(matches!(
+        right.kind,
+        HirExprKind::Literal(HirLiteral::Int { value: 0, .. })
+    ));
+    let HirExprKind::Call { callee, .. } = &left.kind else {
+        panic!("expected strcmp call");
+    };
+    assert!(matches!(
+        callee.kind,
+        HirExprKind::Function(id)
+            if program.functions[id.index()].kind
+                == HirFunctionKind::Builtin(crate::BuiltinFunction::Strcmp)
     ));
 }

@@ -198,3 +198,24 @@ fn monomorphization_rejects_invalid_const_arithmetic() {
         "diagnostics: {diagnostics:?}"
     );
 }
+
+#[test]
+fn parser_accepts_bounded_bytes_types_and_renders_them() {
+    let source = "fn read(data: Bytes<4..8>) -> i64 { return data[0] as i64 }\n\
+        fn tail(data: Bytes<64..>) -> i64 { return data[0] as i64 }\n\
+        fn main() { }\n";
+    assert_eq!(parser_codes(source).len(), 0);
+    let bounded = TypeExpr::bounded_bytes(4, Some(8));
+    assert_eq!(bounded.as_bounded_bytes(), Some((4, Some(8))));
+    assert_eq!(bounded.render(), "Bytes<4..8>");
+    let unbounded_max = TypeExpr::bounded_bytes(64, None);
+    assert_eq!(unbounded_max.render(), "Bytes<64..>");
+    for annotation in ["Bytes<0..8>", "Bytes<8..4>"] {
+        let source = format!("fn f(x: {annotation}) {{ }} fn main() {{ }}");
+        let found = parser_codes(&source);
+        assert!(
+            found.iter().any(|code| code == "E0444"),
+            "expected E0444 for `{annotation}`, got {found:?}"
+        );
+    }
+}

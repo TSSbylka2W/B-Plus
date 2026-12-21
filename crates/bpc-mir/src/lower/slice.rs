@@ -62,6 +62,12 @@ impl Lowerer<'_> {
             let bound = self.load_word(length_address);
             (pointer, bound)
         };
+        let proven = proven
+            || self.bounded_addr.get(&address).copied().is_some_and(|min| {
+                self.const_vregs
+                    .get(&index)
+                    .is_some_and(|value| *value < min)
+            });
         if !proven {
             self.emit(MirInstr::BoundsCheck {
                 index,

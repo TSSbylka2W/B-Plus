@@ -24,6 +24,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
+        BuiltinFunction::ReadLine => crate::input_runtime::read_line(asm, layout),
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
             crate::memory_runtime::mem_alloc(asm, layout.alloc());
         }

@@ -105,12 +105,9 @@ fn rewrite_kind(
             object: Box::new(rewrite_expr(*object, target, enum_name, pass)),
             index: Box::new(rewrite_expr(*index, target, enum_name, pass)),
         },
-        ExprKind::Array(elements) => ExprKind::Array(
-            elements
-                .into_iter()
-                .map(|element| rewrite_expr(element, target, enum_name, pass))
-                .collect(),
-        ),
+        kind @ (ExprKind::Array(_) | ExprKind::ArrayRepeat { .. }) => {
+            rewrite_array_kind(kind, target, enum_name, pass)
+        }
         ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
             name,
             fields: fields
@@ -172,6 +169,27 @@ fn rewrite_kind(
         ExprKind::Paren(inner) => {
             ExprKind::Paren(Box::new(rewrite_expr(*inner, target, enum_name, pass)))
         }
+    }
+}
+
+fn rewrite_array_kind(
+    kind: ExprKind,
+    target: TryTarget,
+    enum_name: &str,
+    pass: &mut TryDesugar,
+) -> ExprKind {
+    match kind {
+        ExprKind::Array(elements) => ExprKind::Array(
+            elements
+                .into_iter()
+                .map(|element| rewrite_expr(element, target, enum_name, pass))
+                .collect(),
+        ),
+        ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
+            element: Box::new(rewrite_expr(*element, target, enum_name, pass)),
+            count,
+        },
+        other => other,
     }
 }
 

@@ -94,6 +94,9 @@ pub(super) fn rewrite_expr(
                 rewrite_expr(element, mapping, traits, calls, dispatch, locals);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            rewrite_expr(element, mapping, traits, calls, dispatch, locals);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 rewrite_expr(&mut field.value, mapping, traits, calls, dispatch, locals);

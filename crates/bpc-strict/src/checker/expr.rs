@@ -69,6 +69,7 @@ impl Checker<'_> {
                 }
                 diverges
             }
+            ExprKind::ArrayRepeat { element, .. } => self.check_expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 let mut diverges = false;
                 for field in fields {

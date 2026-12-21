@@ -117,6 +117,9 @@ impl Rules<'_> {
                 self.eval_index(expr, object, index, state, overflow, true)
             }
             ExprKind::Array(elements) => self.eval_array(expr, elements, state, overflow),
+            ExprKind::ArrayRepeat { element, count } => {
+                self.eval_array_repeat(expr, element, *count, state, overflow)
+            }
             ExprKind::StructLiteral { name, fields } => {
                 self.eval_struct_literal(expr, name, fields, state, overflow)
             }

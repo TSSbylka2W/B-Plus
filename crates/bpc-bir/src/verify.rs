@@ -154,6 +154,15 @@ impl Verifier<'_> {
                     self.check_reg(function, block, *element, reg_count);
                 }
             }
+            BirInstr::ArrayRepeat {
+                dest,
+                element,
+                count,
+            } => {
+                self.check_reg(function, block, *dest, reg_count);
+                self.check_reg(function, block, *element, reg_count);
+                let _ = count;
+            }
             BirInstr::Struct { dest, fields, .. } => {
                 self.check_reg(function, block, *dest, reg_count);
                 for (_, value) in fields {

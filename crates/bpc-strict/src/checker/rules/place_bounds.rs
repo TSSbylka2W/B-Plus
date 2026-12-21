@@ -22,6 +22,9 @@ impl Rules<'_> {
                 if let Some(length) = state.slice_lens.get(&id) {
                     return Some(Bound::Const(i128::from(*length)));
                 }
+                if let Some(length) = state.slice_min_lens.get(&id) {
+                    return Some(Bound::Const(i128::from(*length)));
+                }
                 let origin = state.slice_origin.get(&id).copied().unwrap_or(id);
                 Some(Bound::Len(origin, 0))
             }

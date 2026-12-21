@@ -65,13 +65,19 @@ impl FnEmitter<'_> {
         if self.vtype(reg) != I64 {
             return String::new();
         }
-        let Some(range) = self
-            .analysis
-            .single_range
-            .get(reg.index())
-            .copied()
-            .flatten()
-        else {
+        let fact = self
+            .facts
+            .get(self.current_block)
+            .and_then(|row| row.get(self.current_pos))
+            .and_then(|facts| facts.range);
+        let range = fact.or_else(|| {
+            self.analysis
+                .single_range
+                .get(reg.index())
+                .copied()
+                .flatten()
+        });
+        let Some(range) = range else {
             return String::new();
         };
         let Some(id) = self.module.range_node(range) else {
@@ -204,5 +210,25 @@ impl FnEmitter<'_> {
             return result;
         }
         format!("{signed}")
+    }
+
+    pub fn load_reg(&mut self, reg: MirVReg) -> String {
+        if self.ssa.promoted[reg.index()] {
+            return self
+                .ssa
+                .use_name(self.current_block, self.current_pos, reg.index())
+                .unwrap_or("poison")
+                .to_owned();
+        }
+        if !self.ssa.storage.get(reg.index()).copied().unwrap_or(true) {
+            return "poison".to_owned();
+        }
+        let ty = self.vtype(reg);
+        let value = self.fresh();
+        self.push(format!(
+            "  {value} = load {ty}, ptr %v{}, align 8",
+            reg.index()
+        ));
+        value
     }
 }

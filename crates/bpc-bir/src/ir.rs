@@ -26,6 +26,7 @@ pub struct BirFunction {
     pub name: String,
     pub params: Vec<RegId>,
     pub param_ranges: Vec<Option<(i64, i64)>>,
+    pub param_min_lengths: Vec<Option<u64>>,
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
     pub secret: bool,
@@ -140,6 +141,11 @@ pub enum BirInstr {
     Array {
         dest: RegId,
         elements: Vec<RegId>,
+    },
+    ArrayRepeat {
+        dest: RegId,
+        element: RegId,
+        count: u64,
     },
     Slice {
         dest: RegId,

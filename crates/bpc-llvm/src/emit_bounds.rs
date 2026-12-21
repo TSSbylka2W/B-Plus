@@ -30,17 +30,20 @@ impl FnEmitter<'_> {
         let in_bounds = self.fresh();
         let ok_label = self.fresh_label("bc_ok");
         let fail_label = self.fresh_label("bc_fail");
+        let weights = self.module.branch_weights_node();
         self.push(format!(
             "  {in_bounds} = icmp ult i64 {index_value}, {length_value}"
         ));
         self.push(format!(
-            "  br i1 {in_bounds}, label %{ok_label}, label %{fail_label}"
+            "  br i1 {in_bounds}, label %{ok_label}, label %{fail_label}, !prof !{weights}"
         ));
         self.push(format!("{fail_label}:"));
-        self.module.require_extern("abort", "declare void @abort()");
+        self.module
+            .require_extern("abort", "declare void @abort() noreturn nounwind cold");
         self.push("  call void @abort()".to_owned());
         self.push("  unreachable".to_owned());
         self.push(format!("{ok_label}:"));
+        self.active_label = ok_label;
     }
 
     pub fn emit_mem_copy(&mut self, dest: MirVReg, source: MirVReg, bytes: u64) {

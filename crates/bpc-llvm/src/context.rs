@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 pub struct FuncSig {
     pub name: String,
     pub params: Vec<&'static str>,
+    pub param_ptrs: Vec<bool>,
     pub ret: &'static str,
     pub sret: bool,
     pub return_range: Option<(i64, i64)>,
@@ -32,6 +33,7 @@ pub struct Module {
     runtime_default_cc: Vec<BuiltinFunction>,
     alias_domain: Option<usize>,
     loop_meta: Option<usize>,
+    branch_weights: Option<usize>,
     triple: String,
 }
 
@@ -87,6 +89,7 @@ impl Module {
             runtime_default_cc,
             alias_domain: None,
             loop_meta: None,
+            branch_weights: None,
             triple: triple.to_owned(),
         }
     }
@@ -192,6 +195,17 @@ impl Module {
             "!{id} = distinct !{{!{id}, !{vectorize}, !{interleave}}}"
         ));
         self.loop_meta = Some(id);
+        id
+    }
+
+    pub fn branch_weights_node(&mut self) -> usize {
+        if let Some(id) = self.branch_weights {
+            return id;
+        }
+        let id = self.meta.len();
+        self.meta
+            .push(format!("!{id} = !{{!\"branch_weights\", i32 2000, i32 1}}"));
+        self.branch_weights = Some(id);
         id
     }
 

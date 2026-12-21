@@ -26,7 +26,6 @@ impl Checker<'_> {
             }
         }
     }
-
     pub(crate) fn collect_enum_layouts(&mut self) {
         let program = self.program;
         for item in program.items() {
@@ -51,7 +50,6 @@ impl Checker<'_> {
             self.enum_variants.insert(def_id, variants);
         }
     }
-
     fn collect_struct_layout(&mut self, item: &StructItem) {
         let Some(def_id) = self.struct_def_id(&item.name) else {
             return;
@@ -64,13 +62,20 @@ impl Checker<'_> {
         }
         self.struct_fields.insert(def_id, fields);
     }
-
     pub(crate) fn collect_function_signatures(&mut self) {
         let program = self.program;
         for item in program.items() {
             let ItemKind::Function(function) = &item.kind else {
                 continue;
             };
+            let bounds: Vec<Option<(u64, Option<u64>)>> = function
+                .params
+                .iter()
+                .map(|param| param.ty.as_bounded_bytes())
+                .collect();
+            if bounds.iter().any(Option::is_some) {
+                self.bounded_functions.insert(function.name.clone(), bounds);
+            }
             let params: Vec<Ty> = function
                 .params
                 .iter()
@@ -88,7 +93,6 @@ impl Checker<'_> {
             self.bind(&function.name, signature, false);
         }
     }
-
     pub(crate) fn collect_globals(&mut self) {
         let program = self.program;
         self.declaring_global = true;
@@ -112,7 +116,6 @@ impl Checker<'_> {
         }
         self.declaring_global = false;
     }
-
     pub(crate) fn check_fires(&mut self) {
         let program = self.program;
         for item in program.items() {

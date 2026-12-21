@@ -77,6 +77,9 @@ impl Parser {
             name.push_str("::");
             name.push_str(&segment);
         }
+        if name == "Bytes" && self.at(TokenKind::Less) {
+            return self.parse_bounded_bytes_type();
+        }
         if self.at(TokenKind::Less) {
             let args = self.parse_generic_args()?;
             name.push('<');

@@ -35,6 +35,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             .max(arg(args, 1)?.cast_signed())
             .cast_unsigned(),
         BuiltinFunction::ReadI64 => read_i64(vm),
+        BuiltinFunction::ReadLine => read_line(vm)?,
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => mem_alloc(vm, args)?,
         BuiltinFunction::MemFreeSecret => mem_free_secret(vm, args)?,
         BuiltinFunction::MemMarkSecret => mem_mark_secret(args),
@@ -139,6 +140,30 @@ fn read_i64(vm: &mut Vm<'_>) -> u64 {
     }
     vm.input_pos = end.saturating_add(1).min(bytes.len());
     value.cast_unsigned()
+}
+
+fn read_line(vm: &mut Vm<'_>) -> Result<u64, VmError> {
+    let bytes = vm.input;
+    let start = vm.input_pos.min(bytes.len());
+    let mut end = start;
+    while end < bytes.len() && bytes[end] != b'\n' {
+        end += 1;
+    }
+    let mut line = &bytes[start..end];
+    while line
+        .last()
+        .is_some_and(|byte| matches!(byte, b'\r' | b' ' | b'\t'))
+    {
+        line = &line[..line.len().saturating_sub(1)];
+    }
+    while line
+        .first()
+        .is_some_and(|byte| matches!(byte, b' ' | b'\t'))
+    {
+        line = &line[1..];
+    }
+    vm.input_pos = end.saturating_add(1).min(bytes.len());
+    alloc_string(vm, line)
 }
 
 fn checksum32(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {

@@ -58,12 +58,12 @@ crates/
 ├── bpc-bir/           BIR, lower/, verify (16)
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
 │                      strength, algebra, assign, slot_*, range_ops, select*,
-│                      stream_fusion*, ctfe*, dse, tiling, tiling_loops), verify,
-│                      fuzz_gen/ops/shrink (66)
+│                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
+│                      opt_closed_form*), verify, fuzz_gen/ops/shrink (66)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
-│                      scan}, SSA-промоушен (Mem2Reg) в emit_fn.rs,
+│                      scan}, SSA по Брауну (ssa.rs, ssa_cfg.rs) и phi в emit_fn.rs,
 │                      fast_functions, signatures, secret, runtime_*,
-│                      runtime_sync, runtime_thread,
+│                      runtime_string, runtime_sync, runtime_thread,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
 │                      sync_tests, optimization_tests (39)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,

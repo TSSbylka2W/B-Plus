@@ -155,6 +155,10 @@ fn frame_bytes_expr(expr: &Expr, checked: &CheckedProgram, resolution: &Resoluti
                     .map(|element| frame_bytes_expr(element, checked, resolution))
                     .sum::<i128>()
         }
+        ExprKind::ArrayRepeat { element, count } => {
+            expr_bytes(expr, checked)
+                + i128::from(*count) * frame_bytes_expr(element, checked, resolution)
+        }
         ExprKind::StructLiteral { fields, .. } => {
             expr_bytes(expr, checked) + frame_bytes_fields(fields, checked, resolution)
         }
