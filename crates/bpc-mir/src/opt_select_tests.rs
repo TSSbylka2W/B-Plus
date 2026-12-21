@@ -125,6 +125,27 @@ fn folds_multi_write_diamond_into_selects() {
 }
 
 #[test]
+fn keeps_branch_with_long_pure_arms() {
+    let source = "fn heavy(x: i64, flag: bool) -> i64 {\n\
+        var a: i64 = x\n\
+        if flag {\n\
+            a = a + 1\n\
+            a = a * 2\n\
+            a = a + 3\n\
+            a = a - 4\n\
+        } else {\n\
+            a = a + 5\n\
+        }\n\
+        return a\n\
+        }\n\
+        fn main() { print_i64(heavy(1, true)) }\n";
+    let program = optimized(source);
+    let heavy = function(&program, "heavy");
+    assert_eq!(select_count(heavy), 0);
+    assert!(has_branch(heavy));
+}
+
+#[test]
 fn keeps_branch_with_memory_side_effect() {
     let source = "fn store(p: &mut i64, flag: bool) {\n\
         if flag { *p = 5 } else { *p = 7 }\n\

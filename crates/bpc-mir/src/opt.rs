@@ -84,6 +84,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "reduce_dual_products");
     crate::opt_bilinear::reduce_bilinear(function);
     verify_after_pass(function, "reduce_bilinear");
+    crate::opt_egraph::reduce_egraph_light(function);
+    verify_after_pass(function, "reduce_egraph_light");
     crate::opt_closed_form::reduce_closed_form(function);
     verify_after_pass(function, "reduce_closed_form");
     crate::opt_branch::fold_proven_branches(function);

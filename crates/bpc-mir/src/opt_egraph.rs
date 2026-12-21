@@ -11,6 +11,8 @@ use bpc_typecheck::{IntKind, Ty};
 const MAX_INSTRS: usize = 40_000;
 const MAX_VREGS: usize = 8_000;
 const MAX_REWRITES: usize = 4;
+const MAX_REWRITE_CAP: usize = 64;
+const MAX_LIGHT_REWRITES: usize = 8;
 const MAX_SLICE: usize = 24;
 const MAX_BLOCK_INSTRS: usize = 2_048;
 
@@ -22,12 +24,31 @@ pub struct Plan {
 }
 
 pub fn reduce_egraph(function: &mut MirFunction) {
+    run_rewrites(function, MAX_REWRITES, MAX_REWRITE_CAP, true);
+}
+
+pub fn reduce_egraph_light(function: &mut MirFunction) {
+    run_rewrites(function, MAX_LIGHT_REWRITES, MAX_LIGHT_REWRITES, false);
+}
+
+fn run_rewrites(function: &mut MirFunction, base: usize, cap: usize, weighted: bool) {
     let total: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
     if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS {
         return;
     }
-    for _ in 0..MAX_REWRITES {
-        if !rewrite_once(function) {
+    let weights = crate::opt_loop::block_weights(function);
+    let order = if weighted {
+        crate::opt_loop::hot_order(&weights)
+    } else {
+        (0..function.blocks.len()).collect()
+    };
+    let budget = if weighted {
+        crate::opt_loop::scaled_budget(&weights, base, cap)
+    } else {
+        base
+    };
+    for _ in 0..budget {
+        if !rewrite_once(function, &order) {
             break;
         }
     }
@@ -101,11 +122,11 @@ fn eligible_ty(function: &MirFunction, instr: &MirInstr, defs: &[u32]) -> Option
     }
 }
 
-fn rewrite_once(function: &mut MirFunction) -> bool {
+fn rewrite_once(function: &mut MirFunction, order: &[usize]) -> bool {
     let defs = definition_counts(function);
     let uses = use_counts(function);
     let facts = ValueFacts::build(function);
-    for block_index in 0..function.blocks.len() {
+    for &block_index in order {
         if let Some(plan) = plan_block(function, block_index, &defs, &uses, &facts) {
             return apply_plan(function, plan);
         }

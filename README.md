@@ -418,14 +418,16 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 В `bpc-mir` работают пять экспериментальных MIR-проходов. Все они
 ограничены явными бюджетами (инструкции, vregs, число переписываний),
 проверяются unit-тестами и дифференциальными тестами VM/native/LLVM
-(`crates/bpc-cli/tests/advanced_optimizations.rs`).
+(`crates/bpc-cli/tests/advanced_optimizations.rs`). Общий инвариант: замена
+`l → r` принимается только при `⟦l⟧(σ) = ⟦r⟧(σ)` для всех состояний `σ`
+(или `P(σ) ⇒ ⟦l⟧(σ) = ⟦r⟧(σ)` при доказанном предусловии `P`).
 
 | Модуль | Тип | Формула / правило | Что достигается |
 |---|---|---|---|
-| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS-супероптимизатор битовых конусов (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS-маска `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` раундов; цена кандидата `≤ 5`, конус `≤ 12` узлов | сворачивает `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; принимает замену только при `|cone′| < |cone|` |
-| `opt_egraph*.rs` | ограниченная e-graph сатурация и извлечение | классы `find`; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 4` итерации, `≤ 256` слияний, `≤ 256` узлов | убирает цепочки тождеств и дубликаты, выбирает минимальную форму слайса |
-| `opt_tropical.rs` | тропические полукольца `(ℤ∪{∞}, min, +)` и `(ℤ∪{−∞}, max, +)` для `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; свёртка констант; повтор `⊕(x,y)` → предыдущий dest | устраняет повторные вызовы и лишние вычисления; `≤ 8` переписываний |
-| `opt_conv_fft*.rs` | матчер 4-точечной циклической свёртки/корреляции над 8 листьями (`±2²²`) | 16 произведений → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; выходы `(u ± 2·pr/pi) >> 2` | заменяет 16 умножений на 5 при точном совпадении семейства; численно проверено на 24 входах |
+| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS-супероптимизатор битовых конусов (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS-маска `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` раундов; цена кандидата `≤ 5`, конус `≤ 12` узлов; кэш `(target, k, max_cost) → expr` | сворачивает `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; принимает замену только при `|cone′| < |cone|`; бюджет `≤ 64` переписываний, горячие блоки первыми |
+| `opt_egraph*.rs` | ограниченная e-graph сатурация и извлечение | классы `find`; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 64` переписываний (`+8` лёгких после bilinear), `≤ 256` слияний, `≤ 256` узлов | убирает цепочки тождеств и дубликаты, выбирает минимальную форму слайса |
+| `opt_tropical.rs`, `opt_tropical_select.rs` | тропические полукольца `(ℤ∪{∞}, min, +)` и `(ℤ∪{−∞}, max, +)` для `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; `Select(cmp(a,b),a,b) → min`/`max`; свёртка констант; повтор `⊕(x,y)` → предыдущий dest | устраняет повторные вызовы и лишние вычисления; блоки с atomic/fence/mutex/futex/pause пропускаются; `≤ 8` переписываний |
+| `opt_conv_fft*.rs` | матчер 4-точечной циклической свёртки/корреляции над 8 листьями (`±2²²`) | 16 произведений → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; выходы `(u ± 2·pr/pi) >> 2`; `≤ 2` переписывания | заменяет 16 умножений на 5 при точном совпадении семейства; численно проверено на 24 входах |
 | `opt_dual_numbers.rs`, `opt_counts.rs` | правила дуальных чисел (`ε²=0`) для пар произведений | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` при более раннем `r=xy` | удаляет дублирующие и нулевые умножения |
 
 Порядок проходов в `optimize_function_core`:
@@ -653,13 +655,15 @@ and labelled there as the archive
 `bpc-mir` includes five experimental MIR passes. Each is bounded by explicit
 limits (instructions, vregs, rewrites) and covered by unit tests plus
 VM/native/LLVM differential tests (`crates/bpc-cli/tests/advanced_optimizations.rs`).
+A replacement `l → r` is accepted only when `⟦l⟧(σ) = ⟦r⟧(σ)` for every state
+`σ` (or `P(σ) ⇒ ⟦l⟧(σ) = ⟦r⟧(σ)` under a proven precondition `P`).
 
 | Module | Type | Formula / rule | What it achieves |
 |---|---|---|---|
-| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS superoptimizer for bit cones (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` rounds; candidate cost `≤ 5`, cone `≤ 12` nodes | rewrites `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; accepts only when `|cone′| < |cone|` |
-| `opt_egraph*.rs` | bounded e-graph saturation and extraction | `find` classes; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 4` iterations, `≤ 256` merges, `≤ 256` nodes | removes identity chains and duplicates, picks the cheapest slice form |
-| `opt_tropical.rs` | tropical semirings `(ℤ∪{∞}, min, +)` and `(ℤ∪{−∞}, max, +)` for `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; constant folding; repeated `⊕(x,y)` → previous dest | removes repeated calls and redundant work; `≤ 8` rewrites |
-| `opt_conv_fft*.rs` | matcher for 4-point cyclic convolution/correlation over 8 leaves (`±2²²`) | 16 products → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; outputs `(u ± 2·pr/pi) >> 2` | replaces 16 multiplications by 5 on an exact family match; numerically checked on 24 inputs |
+| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS superoptimizer for bit cones (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` rounds; candidate cost `≤ 5`, cone `≤ 12` nodes; cache `(target, k, max_cost) → expr` | rewrites `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; accepts only when `|cone′| < |cone|`; budget `≤ 64` rewrites, hot blocks first |
+| `opt_egraph*.rs` | bounded e-graph saturation and extraction | `find` classes; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 64` rewrites (`+8` light after bilinear), `≤ 256` merges, `≤ 256` nodes | removes identity chains and duplicates, picks the cheapest slice form |
+| `opt_tropical.rs`, `opt_tropical_select.rs` | tropical semirings `(ℤ∪{∞}, min, +)` and `(ℤ∪{−∞}, max, +)` for `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; `Select(cmp(a,b),a,b) → min`/`max`; constant folding; repeated `⊕(x,y)` → previous dest | removes repeated calls and redundant work; blocks with atomic/fence/mutex/futex/pause are skipped; `≤ 8` rewrites |
+| `opt_conv_fft*.rs` | matcher for 4-point cyclic convolution/correlation over 8 leaves (`±2²²`) | 16 products → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; outputs `(u ± 2·pr/pi) >> 2`; `≤ 2` rewrites | replaces 16 multiplications by 5 on an exact family match; numerically checked on 24 inputs |
 | `opt_dual_numbers.rs`, `opt_counts.rs` | dual-number rules (`ε²=0`) for product pairs | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` when earlier `r=xy` | removes duplicate and zero products |
 
 Pass order in `optimize_function_core`:

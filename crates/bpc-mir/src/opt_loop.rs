@@ -187,3 +187,33 @@ fn find_preheader(
     );
     is_goto.then_some(*preheader)
 }
+
+pub fn block_weights(function: &MirFunction) -> Vec<usize> {
+    let mut weights = vec![1_usize; function.blocks.len()];
+    for item in find_loops(function) {
+        for node in item.nodes {
+            if let Some(weight) = weights.get_mut(node) {
+                *weight = weight.saturating_add(2);
+            }
+        }
+    }
+    weights
+}
+
+pub fn hot_order(weights: &[usize]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..weights.len()).collect();
+    order.sort_by(|left, right| {
+        let left_weight = weights.get(*left).copied().unwrap_or(0);
+        let right_weight = weights.get(*right).copied().unwrap_or(0);
+        right_weight.cmp(&left_weight).then_with(|| left.cmp(right))
+    });
+    order
+}
+
+pub fn scaled_budget(weights: &[usize], base: usize, cap: usize) -> usize {
+    weights
+        .iter()
+        .copied()
+        .fold(base, usize::saturating_add)
+        .min(cap)
+}

@@ -15,11 +15,39 @@ pub struct Diamond {
     pub snap_condition: bool,
 }
 
+const MAX_IF_CONV_INSTRS: usize = 3;
+const MAX_IF_CONV_IMBALANCE: usize = 3;
+
 struct BranchView {
     instrs: Vec<MirInstr>,
     target: MirBlockId,
     written: HashSet<MirVReg>,
     blocks: Vec<usize>,
+}
+
+fn branch_cost(instrs: &[MirInstr]) -> usize {
+    let select_conditions: HashSet<MirVReg> = instrs
+        .iter()
+        .filter_map(|instr| match instr {
+            MirInstr::Select { condition, .. } => Some(*condition),
+            _ => None,
+        })
+        .collect();
+    instrs
+        .iter()
+        .filter(|instr| {
+            let cheap = match instr {
+                MirInstr::Select { .. } => true,
+                MirInstr::Binary { dest, .. } => select_conditions.contains(dest),
+                _ => false,
+            };
+            !cheap
+                && !matches!(
+                    instr,
+                    MirInstr::Copy { .. } | MirInstr::Const { .. } | MirInstr::Cast { .. }
+                )
+        })
+        .count()
 }
 
 pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
@@ -42,6 +70,10 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
             || else_index == head
             || then_index == entry
             || else_index == entry
+            || block
+                .instrs
+                .iter()
+                .any(|instr| matches!(instr, MirInstr::Call { .. }))
         {
             continue;
         }
@@ -70,6 +102,14 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
             continue;
         };
         if then_view.target != else_view.target {
+            continue;
+        }
+        let then_cost = branch_cost(&then_view.instrs);
+        let else_cost = branch_cost(&else_view.instrs);
+        if then_cost > MAX_IF_CONV_INSTRS
+            || else_cost > MAX_IF_CONV_INSTRS
+            || then_cost.abs_diff(else_cost) > MAX_IF_CONV_IMBALANCE
+        {
             continue;
         }
         let merge = then_view.target.index();
