@@ -425,7 +425,8 @@ image cannot execute on the host: after writing it, `bpc run` returns code 1
 - `std/arena.bplus` — `Arena<T>` with `Handle<T>` and generation checking
   (`arena_new`, `arena_alloc`, `handle_new`, `arena_get`, `arena_get_or`,
   `arena_is_valid`, `arena_remove`, `arena_len`, `arena_free`): a removed or
-  stale handle does not read a foreign slot;
+  stale handle does not read a foreign slot, removed slots are reused through
+  an O(1) free-list, capacity up to 1,048,576 elements;
 - `std/iter.bplus` — `Iterator`, `RangeIter`, `SliceIter<T>`, `MapIter<T>`,
   `FilterIter<T>`, `map_iter`/`filter_iter`/`fold`.
 

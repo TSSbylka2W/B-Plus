@@ -48,9 +48,14 @@ B-Plus добавляет flow-sensitive строгий контур: интер
 - Нативный Linux-рантайм `io_uring_*` и `thread_spawn`/`thread_join`
   реализован через raw syscalls (без libc); на Windows-хосте Linux-образы
   проверяются структурно, без запуска.
-- Сравнение не про производительность: замеры B-Plus против Rust на семи
-  задачах — в `benchmarks/RESULTS.md`; на `collatz` и `loop_sum` B-Plus
-  проигрывает (1.88x и 1.47x по `min`).
+- Сравнение не про производительность: замеры B-Plus против Rust на 20
+  задачах — в `benchmarks/RESULTS.md`. B-Plus быстрее или на паритете в 17 из
+  20 (`chacha20` 0.70x, `field_stream` 0.29x, `matmul_large` 0.51x,
+  `parallel_reduce` 0.44x, `conv2d_stencil` 0.69x, `simd_hashmap` 0.84x,
+  `sieve` 0.90x, `collatz` 0.97x, `lz_compress` 1.00x); медленнее на
+  `sort` (1.01x), `arena_tree` (1.33x) и `http_json_serde` (1.43x,
+  при 16.96x большем пике памяти из-за временных строк `str_concat` в
+  LLVM-рантайме).
 
 ## 4. Коды, показанные в демо
 
