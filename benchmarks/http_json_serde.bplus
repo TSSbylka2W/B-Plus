@@ -1,0 +1,162 @@
+import "../std/json.bplus"
+import "../std/string.bplus"
+
+fn build_json(id: i64, n: i64, idx: i64) -> string {
+    let head: string = str_concat("{\"id\":", i64_to_string(id))
+    let mid: string = str_concat(head, ",\"n\":")
+    let with_n: string = str_concat(mid, i64_to_string(n))
+    let with_s: string = str_concat(with_n, ",\"s\":\"item")
+    let with_idx: string = str_concat(with_s, i64_to_string(idx))
+    return str_concat(with_idx, "\"}")
+}
+
+fn http_status_text(code: i64) -> string {
+    if code == 200 {
+        return "OK"
+    }
+    return "Unknown"
+}
+
+fn http_response(code: i64, content_type: string, payload: string) -> string {
+    let body_len: i64 = strlen(payload)
+    if body_len > 1000000 || code < 100 || code > 999 {
+        return ""
+    }
+    let head: string = str_concat("HTTP/1.1 ", i64_to_string(code))
+    let with_reason: string = str_concat(head, " ")
+    let with_text: string = str_concat(with_reason, http_status_text(code))
+    let with_type: string = str_concat(with_text, "\r\nContent-Type: ")
+    let type_line: string = str_concat(with_type, content_type)
+    let length_line: string = str_concat(type_line, "\r\nContent-Length: ")
+    let length_value: string = str_concat(length_line, i64_to_string(body_len))
+    let separator: string = str_concat(length_value, "\r\nConnection: close\r\n\r\n")
+    return str_concat(separator, payload)
+}
+
+fn http_status_code(response: string) -> i64 {
+    let len: i64 = strlen(response)
+    if len < 12 || len > 1000000 {
+        return 0
+    }
+    if str_at(response, 0) as i64 != 72 || str_at(response, 1) as i64 != 84 {
+        return 0
+    }
+    if str_at(response, 2) as i64 != 84 || str_at(response, 3) as i64 != 80 {
+        return 0
+    }
+    var at: i64 = 0
+    while at + 2 < len && str_at(response, at) as i64 != 32 {
+        at += 1
+    }
+    if at + 3 >= len {
+        return 0
+    }
+    let a: i64 = (str_at(response, at + 1) as i64) - 48
+    let b: i64 = (str_at(response, at + 2) as i64) - 48
+    let c: i64 = (str_at(response, at + 3) as i64) - 48
+    if a < 0 || a > 9 || b < 0 || b > 9 || c < 0 || c > 9 {
+        return 0
+    }
+    return a * 100 + b * 10 + c
+}
+
+fn http_header_matches(response: string, name: string, expected: string) -> bool {
+    let len: i64 = strlen(response)
+    let name_len: i64 = strlen(name)
+    let expected_len: i64 = strlen(expected)
+    var at: i64 = 0
+    while at + name_len + 1 < len {
+        let line_start: i64 = at
+        while at < len && (str_at(response, at) as i64) != 10 {
+            at += 1
+        }
+        let line_end: i64 = at
+        if at < len {
+            at += 1
+        }
+        if line_end - line_start > name_len + 1 {
+            var matched: bool = true
+            for i in 0..name_len {
+                let raw_x: i64 = str_at(response, line_start + i) as i64
+                let raw_y: i64 = str_at(name, i) as i64
+                let x: i64 = if raw_x >= 65 && raw_x <= 90 { raw_x + 32 } else { raw_x }
+                let y: i64 = if raw_y >= 65 && raw_y <= 90 { raw_y + 32 } else { raw_y }
+                if x != y {
+                    matched = false
+                }
+            }
+            if matched && (str_at(response, line_start + name_len) as i64) == 58 {
+                var value_start: i64 = line_start + name_len + 1
+                while value_start < line_end && (str_at(response, value_start) as i64) == 32 {
+                    value_start += 1
+                }
+                var value_end: i64 = line_end
+                while value_end > value_start && (str_at(response, value_end - 1) as i64) == 13 {
+                    value_end -= 1
+                }
+                if value_end - value_start != expected_len {
+                    return false
+                }
+                for i in 0..expected_len {
+                    if str_at(response, value_start + i) != str_at(expected, i) {
+                        return false
+                    }
+                }
+                return true
+            }
+        }
+        if line_end - line_start == 0 {
+            return false
+        }
+    }
+    return false
+}
+
+fn http_body_start(response: string) -> i64 {
+    let len: i64 = strlen(response)
+    var at: i64 = 0
+    while at + 3 < len {
+        if str_at(response, at) as i64 == 13 && str_at(response, at + 1) as i64 == 10 {
+            if str_at(response, at + 2) as i64 == 13 && str_at(response, at + 3) as i64 == 10 {
+                return at + 4
+            }
+        }
+        at += 1
+    }
+    return -1
+}
+
+fn main() {
+    var acc: i64 = 0
+    var i: i64 = 0
+    while i < 50000 {
+        let id: i64 = i + 1000
+        let n: i64 = (i * 37 + 5) & 65535
+        let text: string = build_json(id, n, i)
+        let valid: bool = json_valid(text)
+        let parsed_id: i64 = json_get_i64(text, "id")
+        let parsed_n: i64 = json_get_i64(text, "n")
+        let parsed_s: string = json_get_string(text, "s")
+        let s_len: i64 = strlen(parsed_s)
+        let first: i64 = str_at(parsed_s, 0) as i64
+        let response: string = http_response(200, "application/json", text)
+        let status: i64 = http_status_code(response)
+        let header_len: i64 = if http_header_matches(response, "Content-Type", "application/json") { 16 } else { 0 }
+        let body_offset: i64 = http_body_start(response)
+        var body_len: i64 = 0
+        var body_hash: i64 = 0
+        if body_offset >= 0 {
+            body_len = strlen(response) - body_offset
+            var b: i64 = 0
+            while b < body_len {
+                body_hash = (body_hash * 131 + (str_at(response, body_offset + b) as i64)) & 4294967295
+                b += 1
+            }
+        }
+        let text_len: i64 = strlen(text)
+        let flag: i64 = if valid { 1 } else { 0 }
+        acc = (acc * 1103515245 + flag + parsed_id + parsed_n + s_len + first + status + header_len + body_len + body_hash + text_len + 12345) & 4294967295
+        i += 1
+    }
+    print_i64(acc)
+}

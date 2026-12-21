@@ -1,6 +1,6 @@
 # B-Plus benchmark results
 
-Generated: 2026-12-21 13:15  
+Generated: 2026-12-21 15:23  
 Compiler: `bpc 1.0.0-dev`  
 1 warm-up run(s) discarded, 7 measured run(s) per cell.  
 Time is wall-clock of the whole process in milliseconds (startup and output included).  
@@ -25,20 +25,26 @@ Lower is better. `-` means no implementation for that benchmark.
 
 | Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |
 |-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `chacha20` | `2958336011` | 113.82 | 123.44 | 3.22 | 112.01 | 117.72 | 3.52 | 1.02x | 0.91x |
-| `collatz` | `525` | 232.89 | 238.46 | 3.21 | 231.86 | 244.85 | 3.52 | 1.00x | 0.91x |
-| `fib` | `2178309` | 6.24 | 6.58 | 3.21 | 6.90 | 7.28 | 3.52 | 0.90x | 0.91x |
-| `field_stream` | `701245869` | 14.59 | 15.71 | 3.21 | 47.26 | 48.55 | 3.52 | 0.31x | 0.91x |
-| `hash_probe` | `32751545752` | 92.53 | 101.06 | 10.78 | 94.55 | 102.23 | 11.47 | 0.98x | 0.94x |
-| `json_scan` | `299812917645950` | 76.75 | 77.89 | 3.21 | 99.89 | 101.19 | 3.52 | 0.77x | 0.91x |
-| `loop_sum` | `960000117` | 24.03 | 25.68 | 3.22 | 42.18 | 42.56 | 3.51 | 0.57x | 0.92x |
-| `matmul` | `1572090` | 4.99 | 5.61 | 3.27 | 6.81 | 7.20 | 3.60 | 0.73x | 0.91x |
-| `matmul_large` | `805300217` | 56.29 | 59.32 | 8.79 | 106.42 | 108.56 | 9.46 | 0.53x | 0.93x |
-| `nbody` | `166292` | 6.20 | 6.99 | 3.20 | 7.84 | 8.13 | 3.52 | 0.79x | 0.91x |
-| `parallel_reduce` | `5759998178` | 8.71 | 9.83 | 3.22 | 15.34 | 15.85 | 3.61 | 0.57x | 0.89x |
-| `sieve` | `5133` | 6.40 | 6.82 | 3.42 | 6.12 | 6.56 | 3.58 | 1.05x | 0.96x |
-| `sort` | `627399385` | 9.81 | 11.73 | 3.23 | 10.02 | 10.74 | 3.56 | 0.98x | 0.91x |
-| `varint_decode` | `750005000000` | 7.55 | 9.07 | 5.64 | 11.39 | 12.06 | 6.32 | 0.66x | 0.89x |
+| `arena_tree` | `1644519634` | 38.81 | 41.79 | 21.65 | 29.22 | 30.90 | 18.45 | 1.33x | 1.17x |
+| `chacha20` | `2958336011` | 78.66 | 80.29 | 3.04 | 111.73 | 116.69 | 3.34 | 0.70x | 0.91x |
+| `collatz` | `525` | 231.21 | 234.75 | 3.04 | 239.28 | 248.00 | 3.34 | 0.97x | 0.91x |
+| `conv2d_stencil` | `2886370` | 32.66 | 33.02 | 3.43 | 47.00 | 48.82 | 3.69 | 0.69x | 0.93x |
+| `fib` | `2178309` | 5.60 | 6.18 | 3.02 | 6.20 | 6.61 | 3.34 | 0.90x | 0.90x |
+| `field_stream` | `701245869` | 13.85 | 14.64 | 3.03 | 47.58 | 48.19 | 3.34 | 0.29x | 0.91x |
+| `hash_probe` | `32751545752` | 84.87 | 93.96 | 10.60 | 90.79 | 93.18 | 11.30 | 0.93x | 0.94x |
+| `http_json_serde` | `1574608826` | 227.07 | 237.59 | 57.34 | 158.84 | 165.81 | 3.38 | 1.43x | 16.96x |
+| `json_scan` | `299812917645950` | 75.67 | 77.66 | 3.04 | 97.67 | 100.84 | 3.35 | 0.77x | 0.91x |
+| `loop_sum` | `960000117` | 24.42 | 24.78 | 3.04 | 39.12 | 42.95 | 3.34 | 0.62x | 0.91x |
+| `lz_compress` | `986890884` | 57.34 | 58.52 | 7.11 | 57.60 | 64.13 | 7.79 | 1.00x | 0.91x |
+| `matmul` | `1572090` | 4.89 | 5.55 | 3.06 | 6.44 | 6.97 | 3.43 | 0.76x | 0.89x |
+| `matmul_large` | `805300217` | 54.58 | 56.74 | 8.61 | 108.03 | 111.01 | 9.28 | 0.51x | 0.93x |
+| `nbody` | `166292` | 5.87 | 6.00 | 3.03 | 7.32 | 8.40 | 3.34 | 0.80x | 0.91x |
+| `parallel_reduce` | `5759998178` | 4.83 | 5.02 | 3.04 | 11.09 | 13.01 | 3.43 | 0.44x | 0.89x |
+| `sieve` | `5133` | 2.99 | 3.19 | 3.23 | 3.33 | 3.51 | 3.40 | 0.90x | 0.95x |
+| `simd_hashmap` | `2685332941` | 118.92 | 122.30 | 20.61 | 142.40 | 146.20 | 21.28 | 0.84x | 0.97x |
+| `sort` | `627399385` | 5.26 | 6.51 | 3.06 | 5.19 | 5.45 | 3.37 | 1.01x | 0.91x |
+| `varint_decode` | `750005000000` | 4.25 | 4.42 | 5.46 | 5.91 | 7.30 | 6.14 | 0.72x | 0.89x |
+| `work_stealing_queue` | `37784794377` | 23.44 | 32.60 | 3.06 | 30.93 | 33.98 | 3.43 | 0.76x | 0.89x |
 
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory).
@@ -57,6 +63,23 @@ Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory
   `BitPlane<256>`, `~>` and `when`. Its Rust equivalent uses `[u8; 32]`
   byte loops because safe portable SIMD is not stable in Rust; the B-Plus side
   uses the language-level 256-bit `BitPlane` type.
+- `conv2d_stencil` runs a 3x3 Gaussian stencil over a 160x160 flat `i64`
+  grid for 1024 iterations with ping-pong buffers; `lz_compress` is an LZ77
+  hash-chain encoder (32K buckets, chain depth 12, max match 32) over a
+  256 KiB buffer; `simd_hashmap` is a SwissTable-style map using 16-byte
+  groups and `scan_eq` for control-byte and empty-slot probing.
+- `arena_tree` builds, traverses, prunes (every 7th node) and refills a
+  500k-node binary tree four times on `std/arena.bplus` (O(1) free-list,
+  generational handles). Its Rust side uses the same free-list arena over
+  `Vec`. `work_stealing_queue` submits 512 uneven tasks to
+  `std/sync.bplus`'s 8-worker pool (shared atomic add pulls tasks); its
+  Rust side uses 8 threads with one shared atomic counter.
+- `http_json_serde` builds a small JSON object, validates/parses it via
+  `std/json.bplus`, wraps it in an HTTP response and inspects status,
+  header and body. B-Plus strings are concatenated by allocating a new
+  buffer per `str_concat` and the LLVM runtime does not free those
+  temporaries, so its peak working set (~57 MiB) is much higher than Rust's;
+  this is a runtime string-allocation limitation, not a hidden optimization.
 - Peak working set is read from the process handle after exit via
   `GetProcessMemoryInfo`; it includes runtime startup overhead and is rounded
   only for display.
@@ -66,7 +89,7 @@ Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory
   A/B run of the same compiler with MIR loop tiling ON and OFF (20 alternating
   rounds, identical checksum) measured tiling ON at 63.76 ms median versus
   58.94 ms OFF, so the current tiling pass makes this benchmark about 8% slower.
-- The `sieve` Rust minimum (2.34 ms against a 6.21 ms median) is a single
-  outlier; the ratio is reported as measured and is not representative.
+- `collatz` is close to Rust and its ratio fluctuates around 1.0x
+  (0.97-1.13x) between runs; the table reports the measured values for this run.
 - Earlier results in git history were produced with the removed Zig-era
   compiler and are not comparable with these numbers.

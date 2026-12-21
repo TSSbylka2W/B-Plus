@@ -39,6 +39,14 @@ impl FnEmitter<'_> {
         {
             return Ok(());
         }
+        if op == BinaryOp::BitAnd
+            && self.vtype(dest) == I64
+            && left_type == I64
+            && right_type == I64
+            && self.try_emit_rotate(block, position, dest, left, right)
+        {
+            return Ok(());
+        }
         let lhs = self.load_i64(left);
         let rhs = self.load_i64(right);
         let integer = self.vtype(dest) == I64 && left_type == I64 && right_type == I64;
