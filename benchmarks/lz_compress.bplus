@@ -1,0 +1,158 @@
+fn get_byte(base: i64, off: i64) -> i64 {
+    if off < 0 || off > 1048575 {
+        return 0
+    }
+    return mem_read_u8(base, off)
+}
+
+fn put_byte(base: i64, off: i64, value: i64) {
+    if off < 0 || off > 1048575 {
+        return
+    }
+    let status: i64 = mem_write_u8(base, off, value)
+    if status < 0 {
+        return
+    }
+}
+
+fn get_i64(base: i64, index: i64) -> i64 {
+    if index < 0 || index > 1048575 {
+        return 0
+    }
+    return mem_read_i64(base, index * 8)
+}
+
+fn put_i64(base: i64, index: i64, value: i64) {
+    if index < 0 || index > 1048575 {
+        return
+    }
+    let status: i64 = mem_write_i64(base, index * 8, value)
+    if status < 0 {
+        return
+    }
+}
+
+fn bucket_at(inp: i64, pos: i64) -> i64 {
+    let b0: i64 = get_byte(inp, pos)
+    let b1: i64 = get_byte(inp, pos + 1)
+    let b2: i64 = get_byte(inp, pos + 2)
+    return ((b0 * 251 + b1) * 251 + b2) & 32767
+}
+
+fn common_len(inp: i64, a: i64, b: i64, n: i64, cap: i64) -> i64 {
+    var len: i64 = 0
+    while len < cap && b + len < n && get_byte(inp, a + len) == get_byte(inp, b + len) {
+        len += 1
+    }
+    return len
+}
+
+fn main() {
+    let n: i64 = 262144
+    let inp_raw: i64 = mem_alloc(262144)
+    if inp_raw == 0 {
+        return
+    }
+    let heads_raw: i64 = mem_alloc(262144)
+    if heads_raw == 0 {
+        mem_free(inp_raw)
+        return
+    }
+    let prev_raw: i64 = mem_alloc(2097152)
+    if prev_raw == 0 {
+        mem_free(inp_raw)
+        mem_free(heads_raw)
+        return
+    }
+    let out_raw: i64 = mem_alloc(2097152)
+    if out_raw == 0 {
+        mem_free(inp_raw)
+        mem_free(heads_raw)
+        mem_free(prev_raw)
+        return
+    }
+    let inp: i64 = (inp_raw as *u8) as i64
+    let heads: i64 = (heads_raw as *i64) as i64
+    let prev: i64 = (prev_raw as *i64) as i64
+    let out: i64 = (out_raw as *i64) as i64
+    let rounds: i64 = 4
+    var checksum: i64 = 0
+    var round: i64 = 0
+    while round < rounds {
+        var rng: i64 = 12345 + round * 7919
+        var k: i64 = 0
+        while k < n {
+            rng = (rng * 1103515245 + 12345) & 2147483647
+            put_byte(inp, k, (rng >> 16) & 255)
+            k += 1
+        }
+        var h: i64 = 0
+        while h < 32768 {
+            put_i64(heads, h, -1)
+            h += 1
+        }
+        var i: i64 = 0
+        var tokens: i64 = 0
+        var literals: i64 = 0
+        var matches: i64 = 0
+        while i < n {
+            var best_len: i64 = 0
+            var best_off: i64 = 0
+            if i + 2 < n {
+                let bucket: i64 = bucket_at(inp, i)
+                var cand: i64 = get_i64(heads, bucket)
+                put_i64(prev, i, cand)
+                put_i64(heads, bucket, i)
+                var steps: i64 = 0
+                while cand >= 0 && steps < 12 {
+                    let distance: i64 = i - cand
+                    if distance > 65535 {
+                        cand = -1
+                    } else if get_byte(inp, cand) == get_byte(inp, i) && get_byte(inp, cand + 1) == get_byte(inp, i + 1) {
+                        let length: i64 = common_len(inp, cand, i, n, 32)
+                        if length > best_len {
+                            best_len = length
+                            best_off = distance
+                        }
+                        cand = get_i64(prev, cand)
+                        steps += 1
+                    } else {
+                        cand = get_i64(prev, cand)
+                        steps += 1
+                    }
+                }
+            }
+            if best_len >= 4 {
+                let token: i64 = -(best_off * 64 + best_len)
+                put_i64(out, tokens, token)
+                tokens += 1
+                matches += 1
+                var j: i64 = 1
+                while j < best_len {
+                    if i + j + 2 < n {
+                        let bucket2: i64 = bucket_at(inp, i + j)
+                        put_i64(prev, i + j, get_i64(heads, bucket2))
+                        put_i64(heads, bucket2, i + j)
+                    }
+                    j += 1
+                }
+                checksum = (checksum * 1103515245 + (token & 4294967295) + 12345) & 4294967295
+                i += best_len
+            } else {
+                let token: i64 = get_byte(inp, i) + 1
+                put_i64(out, tokens, token)
+                tokens += 1
+                literals += 1
+                checksum = (checksum * 1103515245 + token + 12345) & 4294967295
+                i += 1
+            }
+        }
+        checksum = (checksum + tokens * 17 + literals * 3 + matches * 29 + (get_i64(out, 0) & 255)) & 4294967295
+        round += 1
+    }
+    print_i64(checksum)
+    mem_free(inp)
+    mem_free(heads)
+    mem_free(prev)
+    mem_free(out)
+}

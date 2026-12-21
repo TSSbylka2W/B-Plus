@@ -1,8 +1,12 @@
 struct Arena<T> {
     values: *T,
     stamps: *i64,
+    links: *i64,
     capacity: i64,
     next_generation: i64,
+    next_index: i64,
+    free_head: i64,
+    live: i64,
 }
 
 struct Handle<T> {
@@ -17,41 +21,94 @@ fn handle_new<T>(token: i64) -> Handle<T> {
 }
 
 fn arena_new<T>(capacity: i64) -> Arena<T> {
-    if capacity <= 0 || capacity > 4096 {
-        return Arena::<T> { values: null, stamps: null, capacity: 0, next_generation: 0 }
+    if capacity <= 0 || capacity > 1048576 {
+        return Arena::<T> {
+            values: null,
+            stamps: null,
+            links: null,
+            capacity: 0,
+            next_generation: 0,
+            next_index: 0,
+            free_head: -1,
+            live: 0,
+        }
     }
-    let values: i64 = mem_alloc(capacity * sizeof(T))
+    let element: i64 = sizeof(T)
+    if element <= 0 || capacity > 16777216 / element {
+        return Arena::<T> {
+            values: null,
+            stamps: null,
+            links: null,
+            capacity: 0,
+            next_generation: 0,
+            next_index: 0,
+            free_head: -1,
+            live: 0,
+        }
+    }
+    let bytes: i64 = capacity * element
+    let values: i64 = mem_alloc_zeroed(bytes)
     if values == 0 {
-        return Arena::<T> { values: null, stamps: null, capacity: 0, next_generation: 0 }
+        return Arena::<T> {
+            values: null,
+            stamps: null,
+            links: null,
+            capacity: 0,
+            next_generation: 0,
+            next_index: 0,
+            free_head: -1,
+            live: 0,
+        }
     }
     let stamps: i64 = mem_alloc_zeroed(capacity * sizeof(i64))
     if stamps == 0 {
         mem_free(values)
-        return Arena::<T> { values: null, stamps: null, capacity: 0, next_generation: 0 }
+        return Arena::<T> {
+            values: null,
+            stamps: null,
+            links: null,
+            capacity: 0,
+            next_generation: 0,
+            next_index: 0,
+            free_head: -1,
+            live: 0,
+        }
+    }
+    let links: i64 = mem_alloc_zeroed(capacity * sizeof(i64))
+    if links == 0 {
+        mem_free(values)
+        mem_free(stamps)
+        return Arena::<T> {
+            values: null,
+            stamps: null,
+            links: null,
+            capacity: 0,
+            next_generation: 0,
+            next_index: 0,
+            free_head: -1,
+            live: 0,
+        }
     }
     let value_ptr: *T = values as *T
     let stamp_ptr: *i64 = stamps as *i64
+    let link_ptr: *i64 = links as *i64
     return Arena::<T> {
         values: value_ptr,
         stamps: stamp_ptr,
+        links: link_ptr,
         capacity: capacity,
         next_generation: 0,
+        next_index: 0,
+        free_head: -1,
+        live: 0,
     }
 }
 
 fn arena_len<T>(arena: &Arena<T>) -> i64 {
-    var count: i64 = 0
     if arena.capacity <= 0 {
         return 0
     }
-    let stamps: *i64 = arena.stamps
-    let capacity: i64 = arena.capacity
-    for i in 0..capacity {
-        if stamps[i] != 0 {
-            count += 1
-        }
-    }
-    return count
+    return arena.live
 }
 
 fn arena_is_valid<T>(arena: &Arena<T>, handle: Handle<T>) -> bool {
@@ -69,19 +126,23 @@ fn arena_alloc<T>(arena: &mut Arena<T>, value: T) -> i64 {
     }
     let stamps: *i64 = arena.stamps
     let values: *T = arena.values
-    let mut generation: i64 = arena.next_generation
-    var index: i64 = 0
-    while index < capacity {
-        if stamps[index] == 0 {
-            generation += 1
-            arena.next_generation = generation
-            values[index] = value
-            stamps[index] = generation
-            return (generation << 32) | index
+    let links: *i64 = arena.links
+    var index: i64 = arena.free_head
+    if index >= 0 {
+        arena.free_head = links[index]
+    } else {
+        index = arena.next_index
+        if index >= capacity {
+            return 0
         }
-        index += 1
+        arena.next_index = index + 1
     }
-    return 0
+    let generation: i64 = arena.next_generation + 1
+    arena.next_generation = generation
+    values[index] = value
+    stamps[index] = generation
+    arena.live = arena.live + 1
+    return (generation << 32) | index
 }
 
 fn arena_get<T>(arena: &Arena<T>, handle: Handle<T>) -> Option<T> {
@@ -108,7 +169,11 @@ fn arena_remove<T>(arena: &mut Arena<T>, handle: Handle<T>) -> bool {
     if stamps[handle.index] != handle.generation {
         return false
     }
+    let links: *i64 = arena.links
     stamps[handle.index] = 0
+    links[handle.index] = arena.free_head
+    arena.free_head = handle.index
+    arena.live = arena.live - 1
     return true
 }
 
@@ -116,9 +181,14 @@ fn arena_free<T>(arena: &mut Arena<T>) {
     if arena.capacity > 0 {
         mem_free(arena.values as i64)
         mem_free(arena.stamps as i64)
+        mem_free(arena.links as i64)
     }
     arena.values = null
     arena.stamps = null
+    arena.links = null
     arena.capacity = 0
     arena.next_generation = 0
+    arena.next_index = 0
+    arena.free_head = -1
+    arena.live = 0
 }

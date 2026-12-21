@@ -61,7 +61,7 @@ crates/
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
 │                      opt_closed_form*), verify, fuzz_gen/ops/shrink (66)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
-│                      scan}, SSA по Брауну (ssa.rs, ssa_cfg.rs) и phi в emit_fn.rs,
+│                      scan,rotate}, SSA по Брауну (ssa.rs, ssa_cfg.rs) и phi в emit_fn.rs,
 │                      fast_functions, signatures, secret, runtime_*,
 │                      runtime_string, runtime_sync, runtime_thread,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
@@ -158,7 +158,8 @@ tests/
 └── lessons/           cases.txt + 14 .bplus (регрессии кодов)
 
 std/                   iter, string, vec, arena, sync, mmio, crypto, json,
-                       http, redis, pg, auth, tls, net, raw_net, packet (.bplus)
+                       http, redis, pg, auth, tls, net, raw_net, packet (.bplus);
+                       arena: Arena<T>/Handle<T> с поколениями и O(1) free-list
 
 demo/
 ├── run-demo.ps1
@@ -169,8 +170,16 @@ benchmarks/
 ├── collatz, fib, loop_sum, matmul, sieve, sort (.bplus)
 ├── field_stream.bplus (field Packet : Bytes<32>, BitPlane<256>, ~>, when)
 ├── matmul_large.bplus (512×512 cache-heavy matmul, ~2 МБ на матрицу)
+├── conv2d_stencil.bplus (3×3 Gaussian stencil, 160×160, 1024 итерации)
+├── lz_compress.bplus (LZ77 hash-chain, 32K корзин, 256 KiB × 4)
+├── arena_tree.bplus (500k узлов × 4, std/arena.bplus free-list)
+├── simd_hashmap.bplus (SwissTable-подобная, группы 16 байт, scan_eq)
+├── http_json_serde.bplus (50k JSON + HTTP, std/json.bplus)
+├── work_stealing_queue.bplus (thread_pool_new, 512 неравномерных задач)
 ├── rust/field_stream.rs (эквивалент на [u8; 32])
 ├── rust/matmul_large.rs (эквивалент на плоских Vec<i64>)
+├── rust/conv2d_stencil.rs, lz_compress.rs, arena_tree.rs,
+│   simd_hashmap.rs, http_json_serde.rs, work_stealing_queue.rs
 ├── compare.ps1 (время, память, backend, llvm probe)
 ├── run.ps1, zero_copy.ps1, RESULTS.md
 ├── c/, cpp/, python/, rust/   исходники для сравнения

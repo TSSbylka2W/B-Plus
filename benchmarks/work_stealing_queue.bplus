@@ -1,0 +1,47 @@
+import "../std/sync.bplus"
+
+fn uneven_worker(arg: i64) -> i64 {
+    let id: i64 = atomic_add(arg, 1)
+    let cost: i64 = (((id * 2654435761) & 1023) + 1) * 400
+    var k: i64 = id * 131 + 7
+    var s: i64 = 0
+    var count: i64 = 0
+    while count < cost {
+        let x: i64 = (k * 1103515245 + 12345) & 2147483647
+        s = (s + (x % 97) * (k & 15)) & 4294967295
+        k += 1
+        count += 1
+    }
+    let ignored: i64 = atomic_add(arg + 8, s)
+    let finished: i64 = atomic_add(arg + 16, 1)
+    return ignored + finished
+}
+
+fn main() {
+    let base: i64 = mem_alloc_zeroed(24)
+    if base == 0 {
+        return
+    }
+    var pool = thread_pool_new(1024, 8)
+    if pool.addr == 0 {
+        mem_free(base)
+        return
+    }
+    let base_ptr: *i64 = base as *i64
+    let arg: i64 = base_ptr as i64
+    var submitted: i64 = 0
+    while submitted < 512 {
+        if thread_pool_submit(&pool, uneven_worker, arg) == false {
+            break
+        }
+        submitted += 1
+    }
+    var spins: i64 = 0
+    while atomic_load(arg + 16) < submitted && spins < 400000000 {
+        cpu_pause()
+        spins += 1
+    }
+    print_i64(atomic_load(arg + 8))
+    thread_pool_free(&mut pool)
+    mem_free(arg)
+}

@@ -6,7 +6,7 @@ use crate::opt_bce_refine::{Compare, refine};
 use crate::opt_dom::Dominators;
 use crate::opt_range::{Range, get, transfer_instr};
 use bpc_parser::ast::BinaryOp;
-use opt_bce_scan::block_compares;
+use opt_bce_scan::{block_compares, block_products, compare_thresholds, widen_range};
 use std::collections::HashMap;
 
 pub fn eliminate_bounds_checks(function: &mut MirFunction) {
@@ -41,8 +41,10 @@ pub fn range_states(function: &MirFunction) -> Vec<Option<Vec<Range>>> {
         return vec![None; blocks];
     }
     let compares = block_compares(function);
+    let products = block_products(function);
+    let thresholds = compare_thresholds(function);
     let dominators = Dominators::compute(function);
-    solve(function, &compares, &dominators)
+    solve(function, &compares, &products, &thresholds, &dominators)
 }
 
 fn proven(state: &[Range], index: MirVReg, length: MirVReg) -> bool {
@@ -54,6 +56,8 @@ fn proven(state: &[Range], index: MirVReg, length: MirVReg) -> bool {
 fn solve(
     function: &MirFunction,
     compares: &[HashMap<MirVReg, Compare>],
+    products: &[HashMap<MirVReg, (MirVReg, MirVReg)>],
+    thresholds: &[i64],
     dominators: &Dominators,
 ) -> Vec<Option<Vec<Range>>> {
     let blocks = function.blocks.len();
@@ -86,11 +90,20 @@ fn solve(
             continue;
         };
         let map = compares.get(index);
+        let block_products = products.get(index);
         match terminator {
             MirTerminator::Goto(target) => {
                 let target = target.index();
                 let widen = dominators.dominates(target, index);
-                propagate(&mut states, &mut queued, &mut work, target, state, widen);
+                propagate(
+                    &mut states,
+                    &mut queued,
+                    &mut work,
+                    target,
+                    state,
+                    widen,
+                    thresholds,
+                );
             }
             MirTerminator::Branch {
                 condition,
@@ -98,7 +111,7 @@ fn solve(
                 else_block,
             } => {
                 let mut then_state = state.clone();
-                if refine_branch(&mut then_state, map, *condition, true) {
+                if refine_branch(&mut then_state, map, *condition, true, block_products) {
                     let target = then_block.index();
                     let widen = dominators.dominates(target, index);
                     propagate(
@@ -108,10 +121,11 @@ fn solve(
                         target,
                         then_state,
                         widen,
+                        thresholds,
                     );
                 }
                 let mut else_state = state;
-                if refine_branch(&mut else_state, map, *condition, false) {
+                if refine_branch(&mut else_state, map, *condition, false, block_products) {
                     let target = else_block.index();
                     let widen = dominators.dominates(target, index);
                     propagate(
@@ -121,13 +135,14 @@ fn solve(
                         target,
                         else_state,
                         widen,
+                        thresholds,
                     );
                 }
             }
             _ => {}
         }
     }
-    narrow(function, compares, &mut states);
+    narrow(function, compares, products, &mut states);
     states
 }
 
@@ -136,22 +151,25 @@ fn refine_branch(
     map: Option<&HashMap<MirVReg, Compare>>,
     condition: MirVReg,
     positive: bool,
+    products: Option<&HashMap<MirVReg, (MirVReg, MirVReg)>>,
 ) -> bool {
     let Some(compare) = map.and_then(|map| map.get(&condition).copied()) else {
         return true;
     };
     if compare.op != BinaryOp::LogicalAnd {
-        return refine(state, Some(compare), positive);
+        return refine(state, Some(compare), positive, products);
     }
     if !positive {
         return true;
     }
-    refine_branch(state, map, compare.left, true) && refine_branch(state, map, compare.right, true)
+    refine_branch(state, map, compare.left, true, products)
+        && refine_branch(state, map, compare.right, true, products)
 }
 
 fn narrow(
     function: &MirFunction,
     compares: &[HashMap<MirVReg, Compare>],
+    products: &[HashMap<MirVReg, (MirVReg, MirVReg)>],
     states: &mut [Option<Vec<Range>>],
 ) {
     let blocks = function.blocks.len();
@@ -172,6 +190,7 @@ fn narrow(
                 continue;
             };
             let map = compares.get(index);
+            let block_products = products.get(index);
             match terminator {
                 MirTerminator::Goto(target) => add_incoming(&mut next, target.index(), &state),
                 MirTerminator::Branch {
@@ -180,11 +199,11 @@ fn narrow(
                     else_block,
                 } => {
                     let mut then_state = state.clone();
-                    if refine_branch(&mut then_state, map, *condition, true) {
+                    if refine_branch(&mut then_state, map, *condition, true, block_products) {
                         add_incoming(&mut next, then_block.index(), &then_state);
                     }
                     let mut else_state = state;
-                    if refine_branch(&mut else_state, map, *condition, false) {
+                    if refine_branch(&mut else_state, map, *condition, false, block_products) {
                         add_incoming(&mut next, else_block.index(), &else_state);
                     }
                 }
@@ -233,6 +252,7 @@ fn propagate(
     target: usize,
     incoming: Vec<Range>,
     widen: bool,
+    thresholds: &[i64],
 ) {
     let Some(slot) = states.get_mut(target) else {
         return;
@@ -242,7 +262,7 @@ fn propagate(
             *slot = Some(incoming);
             true
         }
-        Some(current) => merge(current, &incoming, widen),
+        Some(current) => merge(current, &incoming, widen, thresholds),
     };
     if changed && queued.get(target).copied() == Some(false) {
         if let Some(mark) = queued.get_mut(target) {
@@ -252,14 +272,14 @@ fn propagate(
     }
 }
 
-fn merge(current: &mut [Range], incoming: &[Range], widen: bool) -> bool {
+fn merge(current: &mut [Range], incoming: &[Range], widen: bool, thresholds: &[i64]) -> bool {
     let mut changed = false;
     for (index, value) in incoming.iter().enumerate() {
         let Some(slot) = current.get_mut(index) else {
             continue;
         };
         let merged = if widen {
-            slot.widen(*value)
+            widen_range(*slot, *value, thresholds)
         } else {
             slot.union(*value)
         };

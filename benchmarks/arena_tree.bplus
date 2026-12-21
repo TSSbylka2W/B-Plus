@@ -1,0 +1,106 @@
+import "../std/arena.bplus"
+
+struct Node {
+    left: i64,
+    right: i64,
+    value: i64,
+}
+
+fn token_for(index: i64) -> i64 {
+    if index < 0 {
+        return 0
+    }
+    return (1 << 32) | index
+}
+
+fn node_for(index: i64, count: i64, seed: i64) -> Node {
+    let left_index: i64 = index * 2 + 1
+    let right_index: i64 = index * 2 + 2
+    let left: i64 = if left_index < count { token_for(left_index) } else { 0 }
+    let right: i64 = if right_index < count { token_for(right_index) } else { 0 }
+    let value: i64 = (index * 1103515245 + 12345 + seed * 97) & 65535
+    return Node { left: left, right: right, value: value }
+}
+
+fn traverse(arena: &Arena<Node>, root: i64, stack: *i64) -> i64 {
+    var sp: i64 = 0
+    stack[sp] = root
+    sp += 1
+    var acc: i64 = 0
+    var visited: i64 = 0
+    while sp > 0 {
+        sp -= 1
+        let token: i64 = stack[sp]
+        if token != 0 {
+            let handle: Handle<Node> = handle_new::<Node>(token)
+            let empty = Node { left: 0, right: 0, value: 0 }
+            let node: Node = arena_get_or::<Node>(arena, handle, empty)
+            acc = (acc * 1103515245 + node.value + 12345) & 4294967295
+            visited += 1
+            if node.left != 0 {
+                stack[sp] = node.left
+                sp += 1
+            }
+            if node.right != 0 {
+                stack[sp] = node.right
+                sp += 1
+            }
+        }
+    }
+    return (acc + visited) & 4294967295
+}
+
+fn main() {
+    let count: i64 = 500000
+    let rounds: i64 = 4
+    let stack_raw: i64 = mem_alloc(4000000)
+    if stack_raw == 0 {
+        return
+    }
+    let stack_addr: i64 = (stack_raw as *i64) as i64
+    let stack: *i64 = stack_addr as *i64
+    var checksum: i64 = 0
+    var round: i64 = 0
+    while round < rounds {
+        var arena: Arena<Node> = arena_new::<Node>(count)
+        if arena.capacity == 0 {
+            mem_free(stack_addr)
+            return
+        }
+        var index: i64 = 0
+        var root: i64 = 0
+        while index < count {
+            let token: i64 = arena_alloc::<Node>(&mut arena, node_for(index, count, round))
+            if index == 0 {
+                root = token
+            }
+            index += 1
+        }
+        let sum: i64 = traverse(&arena, root, stack)
+        var removed: i64 = 0
+        var k: i64 = 0
+        while k < count {
+            if k - (k / 7) * 7 == 0 {
+                let handle: Handle<Node> = handle_new::<Node>(token_for(k))
+                if arena_remove::<Node>(&mut arena, handle) {
+                    removed += 1
+                }
+            }
+            k += 1
+        }
+        let live_after_remove: i64 = arena_len::<Node>(&arena)
+        var extra: i64 = 0
+        var added: i64 = 0
+        while added < 10000 {
+            let token: i64 = arena_alloc::<Node>(&mut arena, node_for(added + 1, count, round + 7))
+            extra = (extra + (token & 1048575)) & 4294967295
+            added += 1
+        }
+        let live_after_add: i64 = arena_len::<Node>(&arena)
+        checksum = (checksum * 31 + sum + removed * 3 + live_after_remove + extra + live_after_add) & 4294967295
+        arena_free::<Node>(&mut arena)
+        round += 1
+    }
+    mem_free(stack_addr)
+    print_i64(checksum)
+}

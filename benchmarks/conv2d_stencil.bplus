@@ -1,0 +1,61 @@
+fn main() {
+    let width: i64 = 160
+    let height: i64 = 160
+    let cells: i64 = 25600
+    let in_raw: i64 = mem_alloc(204800)
+    if in_raw == 0 {
+        return
+    }
+    let out_raw: i64 = mem_alloc(204800)
+    if out_raw == 0 {
+        mem_free(in_raw)
+        return
+    }
+    let in_addr: i64 = (in_raw as *i64) as i64
+    let out_addr: i64 = (out_raw as *i64) as i64
+    var src: *i64 = in_addr as *i64
+    var dst: *i64 = out_addr as *i64
+    var i: i64 = 0
+    while i < cells {
+        let value: i64 = (i * 1103515245 + 12345) >> 8 & 255
+        src[i] = value
+        dst[i] = value
+        i += 1
+    }
+    var iter: i64 = 0
+    while iter < 1024 {
+        var y: i64 = 1
+        while y < height - 1 {
+            let row: i64 = y * width
+            var x: i64 = 1
+            while x < width - 1 {
+                let p: i64 = row + x
+                let sum: i64 = src[p - width - 1] + 2 * src[p - width] + src[p - width + 1]
+                    + 2 * src[p - 1] + 4 * src[p] + 2 * src[p + 1]
+                    + src[p + width - 1] + 2 * src[p + width] + src[p + width + 1]
+                dst[p] = (sum >> 4) & 65535
+                x += 1
+            }
+            y += 1
+        }
+        let tmp: *i64 = src
+        src = dst
+        dst = tmp
+        iter += 1
+    }
+    var checksum: i64 = 0
+    var y: i64 = 1
+    while y < height - 1 {
+        let row: i64 = y * width
+        var x: i64 = 1
+        while x < width - 1 {
+            checksum = (checksum * 131 + src[row + x]) & 4294967295
+            x += 1
+        }
+        y += 1
+    }
+    print_i64(checksum)
+    mem_free(in_addr)
+    mem_free(out_addr)
+}
+

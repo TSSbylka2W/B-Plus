@@ -1,0 +1,223 @@
+fn get_byte(base: i64, off: i64) -> i64 {
+    if off < 0 || off > 2097151 {
+        return 0
+    }
+    return mem_read_u8(base, off)
+}
+
+fn put_byte(base: i64, off: i64, value: i64) {
+    if off < 0 || off > 2097151 {
+        return
+    }
+    let status: i64 = mem_write_u8(base, off, value)
+    if status < 0 {
+        return
+    }
+}
+
+fn get_i64(base: i64, index: i64) -> i64 {
+    if index < 0 || index > 2097151 {
+        return 0
+    }
+    return mem_read_i64(base, index * 8)
+}
+
+fn put_i64(base: i64, index: i64, value: i64) {
+    if index < 0 || index > 2097151 {
+        return
+    }
+    let status: i64 = mem_write_i64(base, index * 8, value)
+    if status < 0 {
+        return
+    }
+}
+
+fn scan_group(base: i64, group: i64, byte: u8) -> i64 {
+    if group < 0 || group > 131071 {
+        return 0
+    }
+    let offset: i64 = group * 16
+    var bytes: [16]u8 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    var k: i64 = 0
+    while k < 16 {
+        bytes[k] = (mem_read_u8(base, offset + k) & 255) as u8
+        k += 1
+    }
+    return (bytes.scan_eq(byte) as i64) & 65535
+}
+
+fn hash_key(key: i64) -> i64 {
+    var x: i64 = (key * 1664525 + 1013904223) & 4294967295
+    x = (x ^ (x >> 16)) * 1103515245 & 4294967295
+    x = (x ^ (x >> 15)) * 12345 & 4294967295
+    return (x ^ (x >> 13)) & 4294967295
+}
+
+fn first_bit(mask: i64) -> i64 {
+    var bit: i64 = 0
+    while bit < 16 {
+        if ((mask >> bit) & 1) != 0 {
+            return bit
+        }
+        bit += 1
+    }
+    return 0
+}
+
+fn map_insert(ctrl: i64, table: i64, key: i64, value: i64) -> bool {
+    let h: i64 = hash_key(key)
+    let ctrl_byte: i64 = ((h >> 20) & 127) | 128
+    var group: i64 = h & 131071
+    var probes: i64 = 0
+    while probes < 131072 {
+        let offset: i64 = group * 16
+        var m: i64 = scan_group(ctrl, group, ctrl_byte as u8)
+        while m != 0 {
+            let slot: i64 = offset + first_bit(m)
+            let packed: i64 = get_i64(table, slot)
+            if (packed >> 20) == key {
+                put_i64(table, slot, (key << 20) | value)
+                return true
+            }
+            m = m & (m - 1)
+        }
+        let empty: i64 = scan_group(ctrl, group, 0 as u8)
+        if empty != 0 {
+            let slot2: i64 = offset + first_bit(empty)
+            put_byte(ctrl, slot2, ctrl_byte)
+            put_i64(table, slot2, (key << 20) | value)
+            return true
+        }
+        group = (group + 1) & 131071
+        probes += 1
+    }
+    return false
+}
+
+fn map_lookup(ctrl: i64, table: i64, key: i64) -> i64 {
+    let h: i64 = hash_key(key)
+    let ctrl_byte: i64 = ((h >> 20) & 127) | 128
+    var group: i64 = h & 131071
+    var probes: i64 = 0
+    while probes < 131072 {
+        let offset: i64 = group * 16
+        var m: i64 = scan_group(ctrl, group, ctrl_byte as u8)
+        while m != 0 {
+            let slot: i64 = offset + first_bit(m)
+            let packed: i64 = get_i64(table, slot)
+            if (packed >> 20) == key {
+                return packed & 65535
+            }
+            m = m & (m - 1)
+        }
+        if scan_group(ctrl, group, 0 as u8) != 0 {
+            return 0
+        }
+        group = (group + 1) & 131071
+        probes += 1
+    }
+    return 0
+}
+
+fn map_remove(ctrl: i64, table: i64, key: i64) -> bool {
+    let h: i64 = hash_key(key)
+    let ctrl_byte: i64 = ((h >> 20) & 127) | 128
+    var group: i64 = h & 131071
+    var probes: i64 = 0
+    while probes < 131072 {
+        let offset: i64 = group * 16
+        var m: i64 = scan_group(ctrl, group, ctrl_byte as u8)
+        while m != 0 {
+            let slot: i64 = offset + first_bit(m)
+            let packed: i64 = get_i64(table, slot)
+            if (packed >> 20) == key {
+                put_byte(ctrl, slot, 1)
+                return true
+            }
+            m = m & (m - 1)
+        }
+        if scan_group(ctrl, group, 0 as u8) != 0 {
+            return false
+        }
+        group = (group + 1) & 131071
+        probes += 1
+    }
+    return false
+}
+
+fn main() {
+    let ctrl_raw: i64 = mem_alloc(2097152)
+    if ctrl_raw == 0 {
+        return
+    }
+    let table_raw: i64 = mem_alloc(16777216)
+    if table_raw == 0 {
+        mem_free(ctrl_raw)
+        return
+    }
+    let ctrl: i64 = (ctrl_raw as *u8) as i64
+    let table: i64 = (table_raw as *i64) as i64
+    var zero: i64 = 0
+    while zero < 2097152 {
+        put_byte(ctrl, zero, 0)
+        zero += 1
+    }
+    var inserted: i64 = 0
+    var i: i64 = 0
+    while i < 1000000 {
+        let key: i64 = i + 1
+        let value: i64 = (i * 37 + 11) & 65535
+        if map_insert(ctrl, table, key, value) {
+            inserted += 1
+        }
+        i += 1
+    }
+    var sum1: i64 = 0
+    i = 0
+    while i < 1000000 {
+        let key: i64 = i + 1
+        let found: i64 = map_lookup(ctrl, table, key)
+        sum1 = (sum1 * 131 + found * (key & 255) + 7) & 4294967295
+        i += 1
+    }
+    var removed: i64 = 0
+    i = 0
+    while i < 1000000 {
+        if i - (i / 3) * 3 == 0 {
+            if map_remove(ctrl, table, i + 1) {
+                removed += 1
+            }
+        }
+        i += 1
+    }
+    var sum2: i64 = 0
+    i = 0
+    while i < 1000000 {
+        let key: i64 = i + 1
+        let found: i64 = map_lookup(ctrl, table, key)
+        sum2 = (sum2 * 131 + found + key) & 4294967295
+        i += 1
+    }
+    var extra_inserted: i64 = 0
+    i = 0
+    while i < 200000 {
+        let key: i64 = i + 1000001
+        let value: i64 = (i * 53 + 3) & 65535
+        if map_insert(ctrl, table, key, value) {
+            extra_inserted += 1
+        }
+        i += 1
+    }
+    var sum3: i64 = 0
+    i = 0
+    while i < 200000 {
+        let key: i64 = i + 1000001
+        let found: i64 = map_lookup(ctrl, table, key)
+        sum3 = (sum3 * 131 + found + (key & 255)) & 4294967295
+        i += 1
+    }
+    let checksum: i64 = (inserted * 7 + removed * 13 + extra_inserted * 17 + sum1 + sum2 + sum3) & 4294967295
+    print_i64(checksum)
+    mem_free(ctrl)
+    mem_free(table)
+}
