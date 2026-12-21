@@ -21,6 +21,6 @@ pub fn allocate(memory: &mut Memory, function: &MirFunction) -> Result<Frame, Vm
         cursor = cursor.saturating_add(u64::from(slot.bytes.max(1)));
     }
     let bytes = usize::try_from(cursor).map_err(|_| VmError::new("stack frame too large"))?;
-    let base = memory.alloc_bytes_aligned(bytes.max(1), 16);
+    let base = memory.alloc_bytes_aligned(bytes.max(1), 64);
     Ok(Frame { base, offsets })
 }

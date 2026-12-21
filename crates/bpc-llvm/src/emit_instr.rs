@@ -86,6 +86,10 @@ impl FnEmitter<'_> {
                 self.emit_select(*dest, *condition, *then_value, *else_value);
                 Ok(())
             }
+            MirInstr::Prefetch { address, locality } => {
+                self.emit_prefetch(*address, *locality);
+                Ok(())
+            }
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),
             MirInstr::Call {
                 dest,
@@ -102,12 +106,16 @@ impl FnEmitter<'_> {
             _ => Ok(()),
         };
         outcome?;
+        self.assume_dest_range(block, position, instr);
+        Ok(())
+    }
+
+    fn assume_dest_range(&mut self, block: usize, position: usize, instr: &MirInstr) {
         if let Some(dest) = crate::analysis::dest_of(instr)
             && self.needs_range_assume(block, position, instr, dest)
         {
             self.assume_node_range(dest, block, position);
         }
-        Ok(())
     }
 
     pub fn instr_facts(&self, block: usize, position: usize) -> bpc_mir::InstrFacts {

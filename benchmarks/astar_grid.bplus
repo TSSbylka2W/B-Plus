@@ -1,0 +1,147 @@
+fn iabs(v: i64) -> i64 {
+    if v < 0 { return -v }
+    return v
+}
+
+fn heuristic(cell: i64, goal: i64) -> i64 {
+    let dx: i64 = iabs(cell % 128 - goal % 128)
+    let dy: i64 = iabs(cell / 128 - goal / 128)
+    return dx + dy
+}
+
+fn build_grid(weights: *i64) {
+    var rng: i64 = 1234567
+    var i: i64 = 0
+    while i < 16384 {
+        rng = (rng * 1103515245 + 12345) & 2147483647
+        let pick: i64 = (rng >> 8) % 11
+        if pick == 0 {
+            weights[i] = 0
+        } else {
+            weights[i] = ((rng >> 16) & 7) + 1
+        }
+        i += 1
+    }
+}
+
+fn astar(weights: *i64, g: *i64, closed: *i64, heap_f: *i64, heap_cell: *i64, stats: *i64, start: i64, goal: i64) -> i64 {
+    var i: i64 = 0
+    while i < 16384 {
+        g[i] = 1125899906842624
+        closed[i] = 0
+        i += 1
+    }
+    g[start] = 0
+    heap_f[0] = heuristic(start, goal)
+    heap_cell[0] = start
+    var size: i64 = 1
+    var visited: i64 = 0
+    var result: i64 = -1
+    while size > 0 {
+        let top_f: i64 = heap_f[0]
+        let cell: i64 = heap_cell[0]
+        size -= 1
+        if size > 0 {
+            let lf: i64 = heap_f[size]
+            let lc: i64 = heap_cell[size]
+            var pos: i64 = 0
+            var done: i64 = 0
+            while done == 0 {
+                let child: i64 = pos * 2 + 1
+                if child >= size {
+                    done = 1
+                } else {
+                    var best: i64 = child
+                    let right: i64 = child + 1
+                    if right < size && heap_f[right] < heap_f[child] { best = right }
+                    if heap_f[best] < lf {
+                        heap_f[pos] = heap_f[best]
+                        heap_cell[pos] = heap_cell[best]
+                        pos = best
+                    } else {
+                        done = 1
+                    }
+                }
+            }
+            heap_f[pos] = lf
+            heap_cell[pos] = lc
+        }
+        if closed[cell] != 0 { continue }
+        if top_f != g[cell] + heuristic(cell, goal) { continue }
+        closed[cell] = 1
+        visited += 1
+        if cell == goal {
+            result = g[cell]
+            break
+        }
+        let cx: i64 = cell % 128
+        let cy: i64 = cell / 128
+        var d: i64 = 0
+        while d < 4 {
+            var nx: i64 = cx
+            var ny: i64 = cy
+            if d == 0 { nx -= 1 }
+            if d == 1 { nx += 1 }
+            if d == 2 { ny -= 1 }
+            if d == 3 { ny += 1 }
+            if nx >= 0 && nx < 128 && ny >= 0 && ny < 128 {
+                let nb: i64 = ny * 128 + nx
+                let w: i64 = weights[nb]
+                if w > 0 && closed[nb] == 0 {
+                    let cand: i64 = g[cell] + w
+                    if cand < g[nb] {
+                        g[nb] = cand
+                        if size < 66000 {
+                            let h: i64 = cand + heuristic(nb, goal)
+                            var pos: i64 = size
+                            while pos > 0 {
+                                let parent: i64 = (pos - 1) / 2
+                                if heap_f[parent] <= h { break }
+                                heap_f[pos] = heap_f[parent]
+                                heap_cell[pos] = heap_cell[parent]
+                                pos = parent
+                            }
+                            heap_f[pos] = h
+                            heap_cell[pos] = nb
+                            size += 1
+                        }
+                    }
+                }
+            }
+            d += 1
+        }
+    }
+    stats[0] = visited
+    return result
+}
+
+fn run_queries(weights: *i64, g: *i64, closed: *i64, heap_f: *i64, heap_cell: *i64, stats: *i64, count: i64) -> i64 {
+    var checksum: i64 = 0
+    var q: i64 = 0
+    while q < count {
+        let start: i64 = (q * 337 + 17) & 16383
+        let goal: i64 = (q * 911 + 8000) & 16383
+        if weights[start] == 0 { weights[start] = 1 }
+        if weights[goal] == 0 { weights[goal] = 2 }
+        let cost: i64 = astar(weights, g, closed, heap_f, heap_cell, stats, start, goal)
+        checksum = (checksum * 131 + (cost + 1) * 17 + stats[0] + q) & 4294967295
+        q += 1
+    }
+    return checksum
+}
+
+fn main() {
+    let raw: i64 = mem_alloc_zeroed(1450000)
+    if raw == 0 { print_i64(0); return }
+    let base: i64 = (raw as *u8) as i64
+    let weights: *i64 = base as *i64
+    let g: *i64 = (base + 131072) as *i64
+    let closed: *i64 = (base + 262144) as *i64
+    let heap_f: *i64 = (base + 393216) as *i64
+    let heap_cell: *i64 = (base + 921216) as *i64
+    let stats: *i64 = (base + 1449216) as *i64
+    build_grid(weights)
+    let checksum: i64 = run_queries(weights, g, closed, heap_f, heap_cell, stats, 200)
+    print_i64(checksum)
+    mem_free(base)
+}

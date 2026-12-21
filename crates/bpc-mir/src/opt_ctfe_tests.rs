@@ -99,7 +99,7 @@ fn keeps_loop_with_symbolic_bound() {
 fn keeps_loop_above_trip_limit() {
     let source = "fn sum() -> i64 {\n\
         var s: i64 = 0\n\
-        for i in 0..1024 { s = s + i * i }\n\
+        for i in 0..2000000000 { s = s + i * i }\n\
         return s\n\
         }\n\
         fn main() { print_i64(sum()) }\n";
@@ -199,4 +199,53 @@ fn keeps_non_polynomial_recurrence_loop() {
         fn main() { print_i64(sum(16)) }\n";
     let function = optimized_function(source, "sum");
     assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
+}
+
+fn assert_closed_form_matches(source: &str, name: &str, inputs: &[u64]) {
+    let raw = lower_raw(source);
+    let before = raw
+        .functions
+        .iter()
+        .find(|function| function.name == name)
+        .unwrap_or_else(|| panic!("missing function {name}"))
+        .clone();
+    let after = optimized_function(source, name);
+    for input in inputs {
+        let expected = crate::opt_fuzz_tests::execute(&before, *input);
+        let actual = crate::opt_fuzz_tests::execute(&after, *input);
+        assert_eq!(actual, expected, "input {input}");
+    }
+}
+
+#[test]
+fn reduces_symbolic_quadratic_sum_to_closed_form() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 11\n\
+        for i in 2..n { s = s + (2 * i * i + 3 * i + 5) }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    assert_closed_form_matches(source, "sum", &[0, 1, 2, 3, 4, 7, 16, 97]);
+}
+
+#[test]
+fn reduces_inclusive_quadratic_sum_to_closed_form() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 0\n\
+        for i in 0..=n { s = s + (i * i - 4 * i + 9) }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    assert_closed_form_matches(source, "sum", &[1, 2, 5, 10, 31]);
+}
+
+#[test]
+fn linear_closed_form_matches_interpreter() {
+    let source = "fn sum(n: i64) -> i64 {\n\
+        var s: i64 = 5\n\
+        for i in 3..n { s = s + (2 * i + 7) }\n\
+        return s\n\
+        }\n\
+        fn main() { print_i64(sum(16)) }\n";
+    assert_closed_form_matches(source, "sum", &[0, 2, 3, 4, 16, 80]);
 }

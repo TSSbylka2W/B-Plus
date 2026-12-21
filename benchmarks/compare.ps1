@@ -56,6 +56,35 @@ $bench = $PSScriptRoot
 $build = Join-Path $bench "build"
 New-Item -ItemType Directory -Force $build | Out-Null
 
+$metadata = @{
+    arena_tree = @{ Unit = "node allocs"; Units = 2000000.0; Bytes = 48000000.0; Note = "4 rounds x 500000 node allocations x 24-byte Node" }
+    astar_grid = @{ Unit = "queries"; Units = 200.0; Bytes = 131072.0; Note = "200 A* queries on a 128x128 i64 weight grid (16384 weights x 8 B)" }
+    chacha20 = @{ Unit = "blocks"; Units = 400000.0; Bytes = 25600000.0; Note = "400000 ChaCha20 blocks x 64-byte state" }
+    collatz = @{ Unit = "starts"; Units = 999999.0; Bytes = 0.0; Note = "Collatz chains for n = 1..999999 (compute only)" }
+    conv2d_stencil = @{ Unit = "cells"; Units = 25563136.0; Bytes = 2045050880.0; Note = "1024 iterations x 158 x 158 stencil cells x (9 reads + 1 write) x 8 B" }
+    fib = @{ Unit = "call"; Units = 1.0; Bytes = 0.0; Note = "one iterative fib(32) call" }
+    field_stream = @{ Unit = "iterations"; Units = 3000000.0; Bytes = 96000000.0; Note = "3000000 iterations x 32-byte packet/bitplane" }
+    hash_probe = @{ Unit = "queries"; Units = 250000.0; Bytes = 40000000.0; Note = "250000 binary searches x 20 probes x 8-byte read" }
+    http_json_serde = @{ Unit = "requests"; Units = 50000.0; Bytes = 0.0; Note = "50000 JSON build/parse/HTTP-response cycles with variable-size strings" }
+    json_scan = @{ Unit = "iterations"; Units = 2500000.0; Bytes = 120000000.0; Note = "2500000 iterations x (32-byte scan_eq + 16-byte shuffle_lut)" }
+    loop_sum = @{ Unit = "iterations"; Units = 20000000.0; Bytes = 0.0; Note = "20000000 iterations of sum += (i*i) % 97 (compute only)" }
+    lz_compress = @{ Unit = "input bytes"; Units = 1048576.0; Bytes = 1048576.0; Note = "4 rounds x 262144-byte input buffer" }
+    matmul = @{ Unit = "FMAs"; Units = 262144.0; Bytes = 98304.0; Note = "64^3 multiply-adds; dataset = 3 matrices x 64^2 x 8 B" }
+    matmul_large = @{ Unit = "FMAs"; Units = 134217728.0; Bytes = 6291456.0; Note = "512^3 multiply-adds; dataset = 3 matrices x 512^2 x 8 B" }
+    mpmc_pipeline = @{ Unit = "items"; Units = 200000.0; Bytes = 1600000.0; Note = "200000 i64 values produced and transformed by 4 producer and 4 consumer threads over a bounded 1024-slot MPMC channel" }
+    nbody = @{ Unit = "pairs"; Units = 48000.0; Bytes = 640000.0; Note = "4000 steps x 12 ordered pairs; state = 5 f64 arrays x 4 particles x 8 B per step" }
+    parallel_reduce = @{ Unit = "iterations"; Units = 16000000.0; Bytes = 0.0; Note = "8 workers x 2000000 reduction iterations (compute only)" }
+    raytrace_bvh = @{ Unit = "rays"; Units = 60000.0; Bytes = 2200000.0; Note = "60000 rays against an 8192-triangle BVH; workload bytes = 2200000-byte scene/BVH workspace" }
+    regex_dfa = @{ Unit = "input bytes"; Units = 8388608.0; Bytes = 8388608.0; Note = "8388608 input bytes scanned by a parsed regex DFA" }
+    sha256_blocks = @{ Unit = "blocks"; Units = 65536.0; Bytes = 4194304.0; Note = "65536 SHA-256 compression calls on 64-byte blocks" }
+    sieve = @{ Unit = "integers"; Units = 50000.0; Bytes = 400008.0; Note = "sieve up to 50000 over a 50001-entry i64 array" }
+    simd_hashmap = @{ Unit = "operations"; Units = 3733334.0; Bytes = 18874368.0; Note = "1M inserts, 2M lookups, 333334 removals and 200k insert/lookup pairs over 16-byte-group ctrl and table buffers (2 MiB + 16 MiB)" }
+    sobel_blur_simd = @{ Unit = "pixels"; Units = 1048576.0; Bytes = 12582912.0; Note = "Sobel over 1024x1024 pixels after horizontal/vertical blur; dataset = three 2048x1024 i16 buffers" }
+    sort = @{ Unit = "elements"; Units = 4000.0; Bytes = 32000.0; Note = "insertion sort of 4000 i64 values" }
+    varint_decode = @{ Unit = "values"; Units = 1000000.0; Bytes = 3000000.0; Note = "1000000 3-byte varints decoded from a 3000000-byte payload" }
+    work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Note = "512 uneven compute tasks submitted to an 8-worker pool" }
+}
+
 if (-not $Bpc) {
     $hostIsWindows = -not [bool]$IsLinux
     $candidate = if ($hostIsWindows) { "bpc.exe" } else { "bpc" }
@@ -105,12 +134,14 @@ function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup) {
     foreach ($sample in $samples) { $sum += $sample }
     $memSum = 0.0
     foreach ($memory in $memories) { $memSum += $memory }
+    $peakMax = 0.0
+    foreach ($memory in $memories) { if ($memory -gt $peakMax) { $peakMax = $memory } }
     return [pscustomobject]@{
         AvgMs = $sum / $samples.Count
         MedianMs = Median $samples
         MinMs = $sorted[0]
         MaxMs = $sorted[$sorted.Count - 1]
-        PeakMb = $memSum / $memories.Count
+        PeakMb = $peakMax
         Output = $output
         Code = $code
     }
@@ -171,11 +202,11 @@ function W([string]$s) { [void]$sb.AppendLine($s) }
 
 W "# B-Plus benchmark results"
 W ""
-W "Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))  "
-W "Compiler: ``$bpcVer``  "
-W "$Warmup warm-up run(s) discarded, $Runs measured run(s) per cell.  "
-W "Time is wall-clock of the whole process in milliseconds (startup and output included).  "
-W "Memory is the peak working set of the process in MiB, averaged over the measured runs."
+W "Generated: $((Get-Date).ToString('yyyy-MM-dd HH:mm'))"
+W "Compiler: ``$bpcVer``"
+W "$Warmup warm-up run(s) discarded, $Runs measured run(s) per cell."
+W "Time is wall-clock of the whole process in milliseconds (startup and output included)."
+W "Peak RSS is the maximum peak working set of the process in MiB observed over the measured runs."
 W ""
 W "## Environment"
 W ""
@@ -194,7 +225,7 @@ W "## Summary"
 W ""
 W "Lower is better. ``-`` means no implementation for that benchmark."
 W ""
-W "| Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |"
+W "| Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak RSS (MiB) | Rust min (ms) | Rust median (ms) | Rust peak RSS (MiB) | Time ratio | Memory ratio |"
 W "|-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|"
 foreach ($name in $names) {
     $b = $results[$name]["bplus"]
@@ -212,7 +243,48 @@ foreach ($name in $names) {
 }
 W ""
 W "Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster)."
-W "Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory)."
+W "Memory ratio = B-Plus peak RSS / Rust peak RSS (below 1.00 means B-Plus uses less memory)."
+W ""
+W "## Latency and throughput"
+W ""
+W "ns/unit and MB/s are computed from the median wall time of the whole process (startup included). Bytes are the logical workload bytes defined in the metadata table below, not hardware memory bandwidth. ``-`` means no Rust implementation or no meaningful byte-stream denominator."
+W ""
+W "| Benchmark | Unit | Units | Bytes | B-Plus ns/unit | Rust ns/unit | B-Plus MB/s | Rust MB/s |"
+W "|-----------|------|------:|------:|---------------:|-------------:|------------:|-----------:|"
+foreach ($name in $names) {
+    $meta = $metadata[$name]
+    if (-not $meta) {
+        $meta = @{ Unit = "run"; Units = 1.0; Bytes = 0.0; Note = "metadata not defined" }
+    }
+    $b = $results[$name]["bplus"]
+    $bNs = if ($meta.Units -gt 0) { $b.MedianMs * 1000000.0 / $meta.Units } else { 0.0 }
+    $bMb = if ($meta.Bytes -gt 0 -and $b.MedianMs -gt 0) { $meta.Bytes / ($b.MedianMs * 1000.0) } else { $null }
+    $row = "| ``$name`` | $($meta.Unit) | $(Fmt $meta.Units 'N0') | $(Fmt $meta.Bytes 'N0') | $(Fmt $bNs 'N2') |"
+    if ($results[$name].Contains("rust")) {
+        $r = $results[$name]["rust"]
+        $rNs = if ($meta.Units -gt 0) { $r.MedianMs * 1000000.0 / $meta.Units } else { 0.0 }
+        $rMb = if ($meta.Bytes -gt 0 -and $r.MedianMs -gt 0) { $meta.Bytes / ($r.MedianMs * 1000.0) } else { $null }
+        $bMbText = if ($null -ne $bMb) { Fmt $bMb 'N2' } else { "-" }
+        $rMbText = if ($null -ne $rMb) { Fmt $rMb 'N2' } else { "-" }
+        $row += " $(Fmt $rNs 'N2') | $bMbText | $rMbText |"
+    } else {
+        $bMbText = if ($null -ne $bMb) { Fmt $bMb 'N2' } else { "-" }
+        $row += " - | $bMbText | - |"
+    }
+    W $row
+}
+W ""
+W "## Workload metadata"
+W ""
+W "| Benchmark | Unit | Units | Bytes | Workload definition |"
+W "|-----------|------|------:|------:|---------------------|"
+foreach ($name in $names) {
+    $meta = $metadata[$name]
+    if (-not $meta) {
+        $meta = @{ Unit = "run"; Units = 1.0; Bytes = 0.0; Note = "metadata not defined" }
+    }
+    W "| ``$name`` | $($meta.Unit) | $(Fmt $meta.Units 'N0') | $(Fmt $meta.Bytes 'N0') | $($meta.Note) |"
+}
 W ""
 W "## Notes and caveats"
 W ""
@@ -223,7 +295,8 @@ W "  the MIR optimizer, then ``bpc-llvm`` (``clang -O3 -march=native``) when cla
 W "  is available, and otherwise falls back to the native x64 ``bpc-backend``."
 W "  The ``B-Plus backend`` and ``LLVM probe`` rows record which path was used; this"
 W "  run used: **$backendNote**."
-W "- Rust programs are built with ``rustc -O``. Both sides use the same algorithms."
+W "- Rust programs are built with ``rustc -O``. Both sides implement the same"
+W "  workload and must print the same single-integer checksum."
 W "- ``field_stream`` exercises field views (``field ... @ offset``),"
 W "  ``BitPlane<256>``, ``~>`` and ``when``. Its Rust equivalent uses ``[u8; 32]``"
 W "  byte loops because safe portable SIMD is not stable in Rust; the B-Plus side"
@@ -245,15 +318,46 @@ W "  header and body. B-Plus strings are concatenated by allocating a new"
 W "  buffer per ``str_concat``; the MIR ``free_strings`` pass inserts"
 W "  ``mem_free`` calls at the last use of each non-escaping temporary, so peak"
 W "  working set stays close to Rust's."
+W "- ``regex_dfa`` parses a regular expression with a recursive-descent"
+W "  parser, builds a Thompson NFA, converts it to a DFA by subset"
+W "  construction and scans an 8 MiB deterministic input; its Rust mirror"
+W "  performs the same parser/NFA/DFA construction and byte scan."
+W "- ``raytrace_bvh`` traces 60000 rays against an 8192-triangle terrain"
+W "  BVH using exact integer fixed-point geometry (no floating point), so"
+W "  the B-Plus and Rust programs produce bit-identical checksums."
+W "- ``sobel_blur_simd`` runs a separable 3x3 box blur and Sobel Gx/Gy on"
+W "  a padded 2048x1024 ``i16`` image; the B-Plus side uses ``i16x16``"
+W "  vector operations, while the Rust mirror uses scalar loops that LLVM"
+W "  may auto-vectorize."
+W "- ``astar_grid`` runs 200 A* queries with a binary min-heap, lazy"
+W "  deletion and a Manhattan heuristic on a 128x128 weighted grid with"
+W "  deterministic obstacles."
+W "- ``sha256_blocks`` compresses 65536 deterministic 64-byte blocks with"
+W "  standard SHA-256; it is the explicit substitute for an AVX2 Base64"
+W "  benchmark, because B-Plus's current vector operations cannot express"
+W "  the Base64 ``VPSHUFB`` lookup honestly."
+W "- ``mpmc_pipeline`` sends 200000 transformed values through a bounded"
+W "  1024-slot channel with 4 producer and 4 consumer threads. The B-Plus"
+W "  side uses ``std/sync.bplus`` channels (spin-then-``futex_wait``),"
+W "  while the Rust mirror uses ``Mutex<VecDeque>`` with ``Condvar``."
+W "- ``simd_hashmap`` performs 1M inserts, 2M lookups and 333334 removals"
+W "  on a 16-byte-group control array plus a 16 MiB table using ``scan_eq``"
+W "  and bit-mask probing."
 W "- Peak working set is read from the process handle after exit via"
 W "  ``GetProcessMemoryInfo``; it includes runtime startup overhead and is rounded"
 W "  only for display."
 W "- Process startup (a few ms) is inside every timing and is significant for"
 W "  the fastest cells (``fib``)."
-W "- ``matmul_large`` multiplies two 512x512 flat ``i64`` matrices. An interleaved"
-W "  A/B run of the same compiler with MIR loop tiling ON and OFF (20 alternating"
-W "  rounds, identical checksum) measured tiling ON at 63.76 ms median versus"
-W "  58.94 ms OFF, so the current tiling pass makes this benchmark about 8% slower."
+W "- The release MIR pipeline also runs product-lattice branch folding"
+W "  (intervals x congruences x KnownBits), closed-form polynomial loop"
+W "  reduction, 4-lane monoid loop splitting, and polyhedral loop"
+W "  fusion/tiling/interchange/skew where dependence analysis proves legality."
+W "- ``matmul_large`` multiplies two 512x512 flat ``i64`` matrices through"
+W "  ``mem_read_i64``/``mem_write_i64`` calls. The older 1D loop tiler"
+W "  (``opt_tiling.rs``) remains test-only: an interleaved A/B run on the same"
+W "  compiler measured it about 8% slower on this benchmark (median 63.76 ms ON"
+W "  versus 58.94 ms OFF). The active polyhedral pass handles 2D/3D loops over"
+W "  direct array loads/stores and does not transform this call-based body."
 W "- ``collatz`` is close to Rust and its ratio fluctuates around 1.0x"
 W "  (0.97-1.13x) between runs; the table reports the measured values for this run."
 W "- Earlier results in git history were produced with the removed Zig-era"

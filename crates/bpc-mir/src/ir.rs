@@ -204,6 +204,10 @@ pub enum MirInstr {
         then_value: MirVReg,
         else_value: MirVReg,
     },
+    Prefetch {
+        address: MirVReg,
+        locality: u8,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

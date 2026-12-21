@@ -156,7 +156,9 @@ impl<'a> FnEmitter<'a> {
         }
         for (index, slot) in self.function.slots.iter().enumerate() {
             let bytes = slot.bytes.max(1);
-            let align = if slot.bytes >= 32 {
+            let align = if slot.bytes >= 64 {
+                slot.align.max(64)
+            } else if slot.bytes >= 32 {
                 slot.align.max(16)
             } else {
                 slot.align.max(1)

@@ -171,6 +171,7 @@ fn count_uses(instr: &MirInstr, uses: &mut [u32]) {
             add(*then_value);
             add(*else_value);
         }
+        MirInstr::Prefetch { address, .. } => add(*address),
     }
 }
 

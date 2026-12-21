@@ -1,0 +1,643 @@
+struct Csr {
+    row_ptr: *i64,
+    col_idx: *i64,
+    values: *i64,
+    rows: i64,
+    cols: i64,
+    nnz: i64,
+    cap: i64,
+}
+
+struct Csf3 {
+    ptr0: *i64,
+    idx1: *i64,
+    ptr1: *i64,
+    idx2: *i64,
+    vals: *i64,
+    d0: i64,
+    d1: i64,
+    d2: i64,
+    fibers1: i64,
+    nnz: i64,
+}
+
+fn sparse_zeroed(bytes: i64) -> *i64 {
+    if bytes <= 0 || bytes > 8388608 {
+        return null
+    }
+    let raw: i64 = mem_alloc_zeroed(bytes)
+    if raw == 0 {
+        return null
+    }
+    return raw as *i64
+}
+
+fn csr_empty() -> Csr {
+    return Csr {
+        row_ptr: null,
+        col_idx: null,
+        values: null,
+        rows: 0,
+        cols: 0,
+        nnz: 0,
+        cap: 0,
+    }
+}
+
+fn csr_new(rows: i64, cols: i64, capacity: i64) -> Csr {
+    if rows < 0 || cols < 0 || rows > 512 || cols > 512 {
+        return csr_empty()
+    }
+    if capacity < 0 || capacity > 262144 {
+        return csr_empty()
+    }
+    let row_ptr: *i64 = sparse_zeroed((rows + 1) * 8)
+    if row_ptr == null {
+        return csr_empty()
+    }
+    var col_idx: *i64 = null
+    var values: *i64 = null
+    if capacity > 0 {
+        col_idx = sparse_zeroed(capacity * 8)
+        if col_idx == null {
+            mem_free(row_ptr as i64)
+            return csr_empty()
+        }
+        values = sparse_zeroed(capacity * 8)
+        if values == null {
+            mem_free(row_ptr as i64)
+            mem_free(col_idx as i64)
+            return csr_empty()
+        }
+    }
+    return Csr {
+        row_ptr: row_ptr,
+        col_idx: col_idx,
+        values: values,
+        rows: rows,
+        cols: cols,
+        nnz: 0,
+        cap: capacity,
+    }
+}
+
+fn csr_free(matrix: &mut Csr) {
+    if matrix.row_ptr != null {
+        mem_free(matrix.row_ptr as i64)
+    }
+    if matrix.col_idx != null {
+        mem_free(matrix.col_idx as i64)
+    }
+    if matrix.values != null {
+        mem_free(matrix.values as i64)
+    }
+    matrix.row_ptr = null
+    matrix.col_idx = null
+    matrix.values = null
+    matrix.rows = 0
+    matrix.cols = 0
+    matrix.nnz = 0
+    matrix.cap = 0
+}
+
+fn csr_valid(matrix: &Csr) -> bool {
+    if matrix.rows < 0 || matrix.cols < 0 || matrix.rows > 512 || matrix.cols > 512 {
+        return false
+    }
+    if matrix.nnz < 0 || matrix.nnz > matrix.cap || matrix.cap > 262144 {
+        return false
+    }
+    if matrix.row_ptr == null {
+        return false
+    }
+    if matrix.cap > 0 && (matrix.col_idx == null || matrix.values == null) {
+        return false
+    }
+    return true
+}
+
+fn csr_append(matrix: &mut Csr, col: i64, value: i64) -> bool {
+    if col < 0 || col >= matrix.cols || matrix.nnz >= matrix.cap {
+        return false
+    }
+    if matrix.col_idx == null || matrix.values == null {
+        return false
+    }
+    let at: i64 = matrix.nnz
+    matrix.col_idx[at] = col
+    matrix.values[at] = value
+    matrix.nnz = at + 1
+    return true
+}
+
+fn csr_from_dense(rows: i64, cols: i64, dense: *i64) -> Csr {
+    if rows <= 0 || cols <= 0 || rows > 512 || cols > 512 || dense == null {
+        return csr_empty()
+    }
+    var result: Csr = csr_new(rows, cols, rows * cols)
+    if result.row_ptr == null {
+        return result
+    }
+    var nnz: i64 = 0
+    var r: i64 = 0
+    while r < rows {
+        result.row_ptr[r] = nnz
+        var c: i64 = 0
+        while c < cols {
+            let value: i64 = dense[r * cols + c]
+            if value != 0 {
+                if !csr_append(&mut result, c, value) {
+                    csr_free(&mut result)
+                    return csr_empty()
+                }
+                nnz += 1
+            }
+            c += 1
+        }
+        r += 1
+    }
+    result.row_ptr[rows] = nnz
+    result.nnz = nnz
+    return result
+}
+
+fn csr_to_dense(matrix: &Csr, dense: *i64) -> bool {
+    if dense == null {
+        return false
+    }
+    let rows: i64 = matrix.rows
+    let cols: i64 = matrix.cols
+    if rows < 0 || cols < 0 || rows > 512 || cols > 512 {
+        return false
+    }
+    if !csr_valid(matrix) {
+        return false
+    }
+    var r: i64 = 0
+    while r < rows {
+        let start: i64 = matrix.row_ptr[r]
+        let end: i64 = matrix.row_ptr[r + 1]
+        if start < 0 || end < start || end > matrix.nnz {
+            return false
+        }
+        var p: i64 = start
+        while p < end {
+            let col: i64 = matrix.col_idx[p]
+            if col < 0 || col >= cols {
+                return false
+            }
+            p += 1
+        }
+        r += 1
+    }
+    let total: i64 = rows * cols
+    var at: i64 = 0
+    while at < total {
+        dense[at] = 0
+        at += 1
+    }
+    r = 0
+    while r < rows {
+        let start: i64 = matrix.row_ptr[r]
+        let end: i64 = matrix.row_ptr[r + 1]
+        var p: i64 = start
+        while p < end {
+            let col: i64 = matrix.col_idx[p]
+            if col < 0 || col >= cols {
+                return false
+            }
+            dense[r * cols + col] = matrix.values[p]
+            p += 1
+        }
+        r += 1
+    }
+    return true
+}
+
+fn csr_spmv(matrix: &Csr, x: *i64, y: *i64) -> bool {
+    if x == null || y == null || !csr_valid(matrix) {
+        return false
+    }
+    var r: i64 = 0
+    while r < matrix.rows {
+        let start: i64 = matrix.row_ptr[r]
+        let end: i64 = matrix.row_ptr[r + 1]
+        if start < 0 || end < start || end > matrix.nnz {
+            return false
+        }
+        var sum: i64 = 0
+        var p: i64 = start
+        while p < end {
+            let col: i64 = matrix.col_idx[p]
+            if col < 0 || col >= matrix.cols {
+                return false
+            }
+            sum += matrix.values[p] * x[col]
+            p += 1
+        }
+        y[r] = sum
+        r += 1
+    }
+    return true
+}
+
+fn csr_add_merge(left: &Csr, right: &Csr) -> Csr {
+    if !csr_valid(left) || !csr_valid(right) {
+        return csr_empty()
+    }
+    if left.rows != right.rows || left.cols != right.cols {
+        return csr_empty()
+    }
+    let limit: i64 = left.nnz + right.nnz
+    if limit > 262144 {
+        return csr_empty()
+    }
+    var out: Csr = csr_new(left.rows, left.cols, limit)
+    if out.row_ptr == null {
+        return out
+    }
+    var r: i64 = 0
+    while r < left.rows {
+        out.row_ptr[r] = out.nnz
+        var i: i64 = left.row_ptr[r]
+        let i_end: i64 = left.row_ptr[r + 1]
+        var j: i64 = right.row_ptr[r]
+        let j_end: i64 = right.row_ptr[r + 1]
+        if i < 0 || i_end < i || i_end > left.nnz || j < 0 || j_end < j || j_end > right.nnz {
+            csr_free(&mut out)
+            return csr_empty()
+        }
+        while i < i_end && j < j_end {
+            let lc: i64 = left.col_idx[i]
+            let rc: i64 = right.col_idx[j]
+            if lc < rc {
+                if !csr_append(&mut out, lc, left.values[i]) {
+                    csr_free(&mut out)
+                    return csr_empty()
+                }
+                i += 1
+            } else if rc < lc {
+                if !csr_append(&mut out, rc, right.values[j]) {
+                    csr_free(&mut out)
+                    return csr_empty()
+                }
+                j += 1
+            } else {
+                if !csr_append(&mut out, lc, left.values[i] + right.values[j]) {
+                    csr_free(&mut out)
+                    return csr_empty()
+                }
+                i += 1
+                j += 1
+            }
+        }
+        while i < i_end {
+            if !csr_append(&mut out, left.col_idx[i], left.values[i]) {
+                csr_free(&mut out)
+                return csr_empty()
+            }
+            i += 1
+        }
+        while j < j_end {
+            if !csr_append(&mut out, right.col_idx[j], right.values[j]) {
+                csr_free(&mut out)
+                return csr_empty()
+            }
+            j += 1
+        }
+        r += 1
+        out.row_ptr[r] = out.nnz
+    }
+    return out
+}
+
+fn csr_spgemm(left: &Csr, right: &Csr) -> Csr {
+    if !csr_valid(left) || !csr_valid(right) {
+        return csr_empty()
+    }
+    if left.cols != right.rows || left.rows > 512 || right.cols > 512 {
+        return csr_empty()
+    }
+    var out: Csr = csr_new(left.rows, right.cols, left.rows * right.cols)
+    if out.row_ptr == null {
+        return out
+    }
+    let acc: *i64 = sparse_zeroed(right.cols * 8)
+    if acc == null {
+        csr_free(&mut out)
+        return csr_empty()
+    }
+    var r: i64 = 0
+    while r < left.rows {
+        out.row_ptr[r] = out.nnz
+        var c: i64 = 0
+        while c < right.cols {
+            acc[c] = 0
+            c += 1
+        }
+        let a_start: i64 = left.row_ptr[r]
+        let a_end: i64 = left.row_ptr[r + 1]
+        if a_start < 0 || a_end < a_start || a_end > left.nnz {
+            mem_free(acc as i64)
+            csr_free(&mut out)
+            return csr_empty()
+        }
+        var p: i64 = a_start
+        while p < a_end {
+            let k: i64 = left.col_idx[p]
+            if k < 0 || k >= right.rows {
+                mem_free(acc as i64)
+                csr_free(&mut out)
+                return csr_empty()
+            }
+            let lv: i64 = left.values[p]
+            let b_start: i64 = right.row_ptr[k]
+            let b_end: i64 = right.row_ptr[k + 1]
+            if b_start < 0 || b_end < b_start || b_end > right.nnz {
+                mem_free(acc as i64)
+                csr_free(&mut out)
+                return csr_empty()
+            }
+            var q: i64 = b_start
+            while q < b_end {
+                let col: i64 = right.col_idx[q]
+                if col < 0 || col >= right.cols {
+                    mem_free(acc as i64)
+                    csr_free(&mut out)
+                    return csr_empty()
+                }
+                acc[col] = acc[col] + lv * right.values[q]
+                q += 1
+            }
+            p += 1
+        }
+        c = 0
+        while c < right.cols {
+            if acc[c] != 0 {
+                if !csr_append(&mut out, c, acc[c]) {
+                    mem_free(acc as i64)
+                    csr_free(&mut out)
+                    return csr_empty()
+                }
+            }
+            c += 1
+        }
+        r += 1
+    }
+    out.row_ptr[left.rows] = out.nnz
+    mem_free(acc as i64)
+    return out
+}
+
+fn csf3_empty() -> Csf3 {
+    return Csf3 {
+        ptr0: null,
+        idx1: null,
+        ptr1: null,
+        idx2: null,
+        vals: null,
+        d0: 0,
+        d1: 0,
+        d2: 0,
+        fibers1: 0,
+        nnz: 0,
+    }
+}
+
+fn csf3_free(tensor: &mut Csf3) {
+    if tensor.ptr0 != null {
+        mem_free(tensor.ptr0 as i64)
+    }
+    if tensor.idx1 != null {
+        mem_free(tensor.idx1 as i64)
+    }
+    if tensor.ptr1 != null {
+        mem_free(tensor.ptr1 as i64)
+    }
+    if tensor.idx2 != null {
+        mem_free(tensor.idx2 as i64)
+    }
+    if tensor.vals != null {
+        mem_free(tensor.vals as i64)
+    }
+    tensor.ptr0 = null
+    tensor.idx1 = null
+    tensor.ptr1 = null
+    tensor.idx2 = null
+    tensor.vals = null
+    tensor.d0 = 0
+    tensor.d1 = 0
+    tensor.d2 = 0
+    tensor.fibers1 = 0
+    tensor.nnz = 0
+}
+
+fn csf3_from_dense(d0: i64, d1: i64, d2: i64, dense: *i64) -> Csf3 {
+    if d0 <= 0 || d1 <= 0 || d2 <= 0 || d0 > 512 || d1 > 512 || d2 > 512 {
+        return csf3_empty()
+    }
+    if dense == null || d0 * d1 * d2 > 262144 {
+        return csf3_empty()
+    }
+    var fibers1: i64 = 0
+    var nnz: i64 = 0
+    var i: i64 = 0
+    while i < d0 {
+        var j: i64 = 0
+        while j < d1 {
+            var nonempty: bool = false
+            var k: i64 = 0
+            while k < d2 {
+                if dense[(i * d1 + j) * d2 + k] != 0 {
+                    nonempty = true
+                    nnz += 1
+                }
+                k += 1
+            }
+            if nonempty {
+                fibers1 += 1
+            }
+            j += 1
+        }
+        i += 1
+    }
+    let ptr0: *i64 = sparse_zeroed((d0 + 1) * 8)
+    let idx1: *i64 = sparse_zeroed((fibers1 + 1) * 8)
+    let ptr1: *i64 = sparse_zeroed((fibers1 + 1) * 8)
+    let idx2: *i64 = sparse_zeroed((nnz + 1) * 8)
+    let vals: *i64 = sparse_zeroed((nnz + 1) * 8)
+    if ptr0 == null || idx1 == null || ptr1 == null || idx2 == null || vals == null {
+        if ptr0 != null {
+            mem_free(ptr0 as i64)
+        }
+        if idx1 != null {
+            mem_free(idx1 as i64)
+        }
+        if ptr1 != null {
+            mem_free(ptr1 as i64)
+        }
+        if idx2 != null {
+            mem_free(idx2 as i64)
+        }
+        if vals != null {
+            mem_free(vals as i64)
+        }
+        return csf3_empty()
+    }
+    var fiber: i64 = 0
+    var cursor: i64 = 0
+    i = 0
+    while i < d0 {
+        ptr0[i] = fiber
+        var j: i64 = 0
+        while j < d1 {
+            var nonempty: bool = false
+            var k: i64 = 0
+            while k < d2 {
+                if dense[(i * d1 + j) * d2 + k] != 0 {
+                    nonempty = true
+                }
+                k += 1
+            }
+            if nonempty {
+                idx1[fiber] = j
+                ptr1[fiber] = cursor
+                k = 0
+                while k < d2 {
+                    let value: i64 = dense[(i * d1 + j) * d2 + k]
+                    if value != 0 {
+                        idx2[cursor] = k
+                        vals[cursor] = value
+                        cursor += 1
+                    }
+                    k += 1
+                }
+                fiber += 1
+            }
+            j += 1
+        }
+        i += 1
+    }
+    ptr0[d0] = fiber
+    ptr1[fiber] = cursor
+    return Csf3 {
+        ptr0: ptr0,
+        idx1: idx1,
+        ptr1: ptr1,
+        idx2: idx2,
+        vals: vals,
+        d0: d0,
+        d1: d1,
+        d2: d2,
+        fibers1: fiber,
+        nnz: cursor,
+    }
+}
+
+fn csf3_get(tensor: &Csf3, i: i64, j: i64, k: i64) -> i64 {
+    if tensor.ptr0 == null || tensor.idx1 == null || tensor.ptr1 == null {
+        return 0
+    }
+    if tensor.idx2 == null || tensor.vals == null {
+        return 0
+    }
+    if i < 0 || i >= tensor.d0 || j < 0 || j >= tensor.d1 || k < 0 || k >= tensor.d2 {
+        return 0
+    }
+    let fiber_start: i64 = tensor.ptr0[i]
+    let fiber_end: i64 = tensor.ptr0[i + 1]
+    if fiber_start < 0 || fiber_end < fiber_start || fiber_end > tensor.fibers1 {
+        return 0
+    }
+    var lo: i64 = fiber_start
+    var hi: i64 = fiber_end
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2
+        if tensor.idx1[mid] < j {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    if lo >= fiber_end || tensor.idx1[lo] != j {
+        return 0
+    }
+    let start: i64 = tensor.ptr1[lo]
+    let end: i64 = tensor.ptr1[lo + 1]
+    if start < 0 || end < start || end > tensor.nnz {
+        return 0
+    }
+    lo = start
+    hi = end
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2
+        if tensor.idx2[mid] < k {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    if lo >= end || tensor.idx2[lo] != k {
+        return 0
+    }
+    return tensor.vals[lo]
+}
+
+fn csf3_to_dense(tensor: &Csf3, dense: *i64) -> bool {
+    if dense == null {
+        return false
+    }
+    let d0: i64 = tensor.d0
+    let d1: i64 = tensor.d1
+    let d2: i64 = tensor.d2
+    if d0 <= 0 || d1 <= 0 || d2 <= 0 {
+        return false
+    }
+    if d0 > 512 || d1 > 512 || d2 > 512 {
+        return false
+    }
+    let total: i64 = d0 * d1 * d2
+    if total > 262144 || tensor.nnz < 0 || tensor.nnz > 262144 {
+        return false
+    }
+    if tensor.ptr0 == null || tensor.idx1 == null || tensor.ptr1 == null {
+        return false
+    }
+    if tensor.idx2 == null || tensor.vals == null {
+        return false
+    }
+    var at: i64 = 0
+    while at < total {
+        dense[at] = 0
+        at += 1
+    }
+    var i: i64 = 0
+    while i < d0 {
+        let fiber_start: i64 = tensor.ptr0[i]
+        let fiber_end: i64 = tensor.ptr0[i + 1]
+        if fiber_start < 0 || fiber_end < fiber_start || fiber_end > tensor.fibers1 {
+            return false
+        }
+        var fiber: i64 = fiber_start
+        while fiber < fiber_end {
+            let j: i64 = tensor.idx1[fiber]
+            let start: i64 = tensor.ptr1[fiber]
+            let end: i64 = tensor.ptr1[fiber + 1]
+            if j < 0 || j >= d1 || start < 0 || end < start || end > tensor.nnz {
+                return false
+            }
+            var p: i64 = start
+            while p < end {
+                let k: i64 = tensor.idx2[p]
+                if k < 0 || k >= d2 {
+                    return false
+                }
+                dense[(i * d1 + j) * d2 + k] = tensor.vals[p]
+                p += 1
+            }
+            fiber += 1
+        }
+        i += 1
+    }
+    return true
+}

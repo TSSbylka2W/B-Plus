@@ -1,0 +1,295 @@
+struct Frag {
+    start: i64,
+    finish: i64,
+}
+
+fn field_get(ctx: *i64, sid: i64, field: i64) -> i64 {
+    if sid < 0 || sid >= 500 || field < 0 || field >= 4 {
+        return 0
+    }
+    return ctx[4 + sid * 4 + field]
+}
+
+fn field_set(ctx: *i64, sid: i64, field: i64, value: i64) {
+    if sid < 0 || sid >= 500 || field < 0 || field >= 4 {
+        return
+    }
+    ctx[4 + sid * 4 + field] = value
+}
+
+fn allocate_plain(ctx: *i64) -> i64 {
+    let sid: i64 = ctx[0]
+    if sid < 0 || sid >= 500 {
+        return -1
+    }
+    ctx[0] = sid + 1
+    field_set(ctx, sid, 0, -1)
+    field_set(ctx, sid, 1, -1)
+    field_set(ctx, sid, 2, -1)
+    field_set(ctx, sid, 3, 0)
+    return sid
+}
+
+fn set_char_state(ctx: *i64, sid: i64, code: i64, wild: i64, target: i64) {
+    field_set(ctx, sid, 0, target)
+    field_set(ctx, sid, 2, code)
+    field_set(ctx, sid, 3, wild)
+}
+
+fn make_char_fragment(ctx: *i64, code: i64, wild: i64) -> Frag {
+    let source: i64 = allocate_plain(ctx)
+    let target: i64 = allocate_plain(ctx)
+    set_char_state(ctx, source, code, wild, target)
+    return Frag { start: source, finish: target }
+}
+
+fn make_empty_fragment(ctx: *i64) -> Frag {
+    let sid: i64 = allocate_plain(ctx)
+    return Frag { start: sid, finish: sid }
+}
+
+fn concat_fragments(ctx: *i64, left: Frag, right: Frag) -> Frag {
+    field_set(ctx, left.finish, 0, right.start)
+    return Frag { start: left.start, finish: right.finish }
+}
+
+fn alternate_fragments(ctx: *i64, left: Frag, right: Frag) -> Frag {
+    let start: i64 = allocate_plain(ctx)
+    let finish: i64 = allocate_plain(ctx)
+    field_set(ctx, start, 0, left.start)
+    field_set(ctx, start, 1, right.start)
+    field_set(ctx, left.finish, 0, finish)
+    field_set(ctx, right.finish, 0, finish)
+    return Frag { start: start, finish: finish }
+}
+
+fn star_fragment(ctx: *i64, inner: Frag) -> Frag {
+    let start: i64 = allocate_plain(ctx)
+    let finish: i64 = allocate_plain(ctx)
+    field_set(ctx, start, 0, inner.start)
+    field_set(ctx, start, 1, finish)
+    field_set(ctx, inner.finish, 0, inner.start)
+    field_set(ctx, inner.finish, 1, finish)
+    return Frag { start: start, finish: finish }
+}
+
+#[depth(32)]
+fn parse_atom(ctx: *i64) -> Frag {
+    let pattern: *u8 = ctx[2] as *u8
+    let pos: i64 = ctx[1]
+    let code: i64 = pattern[pos] as i64
+    if code == 40 {
+        ctx[1] = pos + 1
+        let inner: Frag = parse_alternation(ctx)
+        let close_pos: i64 = ctx[1]
+        if close_pos < ctx[3] && (pattern[close_pos] as i64) == 41 {
+            ctx[1] = close_pos + 1
+        }
+        return inner
+    }
+    ctx[1] = pos + 1
+    if code == 46 {
+        return make_char_fragment(ctx, 0, 1)
+    }
+    return make_char_fragment(ctx, code & 255, 0)
+}
+
+#[depth(32)]
+fn parse_sequence(ctx: *i64) -> Frag {
+    var result: Frag = make_empty_fragment(ctx)
+    while ctx[1] < ctx[3] {
+        let pattern: *u8 = ctx[2] as *u8
+        let code: i64 = pattern[ctx[1]] as i64
+        if code == 41 || code == 124 {
+            break
+        }
+        var atom: Frag = parse_atom(ctx)
+        while ctx[1] < ctx[3] && ((pattern[ctx[1]] as i64) == 42) {
+            ctx[1] = ctx[1] + 1
+            atom = star_fragment(ctx, atom)
+        }
+        result = concat_fragments(ctx, result, atom)
+    }
+    return result
+}
+
+#[depth(32)]
+fn parse_alternation(ctx: *i64) -> Frag {
+    var result: Frag = parse_sequence(ctx)
+    while ctx[1] < ctx[3] {
+        let pattern: *u8 = ctx[2] as *u8
+        if (pattern[ctx[1]] as i64) != 124 {
+            break
+        }
+        ctx[1] = ctx[1] + 1
+        let right: Frag = parse_sequence(ctx)
+        result = alternate_fragments(ctx, result, right)
+    }
+    return result
+}
+
+fn epsilon_closure(ctx: *i64, states: i64, mask: i64) -> i64 {
+    var current: i64 = mask
+    var changed: i64 = 1
+    while changed != 0 {
+        changed = 0
+        var sid: i64 = 0
+        while sid < states && sid < 500 {
+            if ((current >> sid) & 1) != 0 {
+                if field_get(ctx, sid, 2) < 0 {
+                    let first: i64 = field_get(ctx, sid, 0)
+                    let second: i64 = field_get(ctx, sid, 1)
+                    if first >= 0 && first < 63 && ((current >> first) & 1) == 0 {
+                        current = current | (1 << first)
+                        changed = 1
+                    }
+                    if second >= 0 && second < 63 && ((current >> second) & 1) == 0 {
+                        current = current | (1 << second)
+                        changed = 1
+                    }
+                }
+            }
+            sid += 1
+        }
+    }
+    return current
+}
+
+fn move_set(ctx: *i64, states: i64, mask: i64, byte: i64) -> i64 {
+    var moved: i64 = 0
+    var sid: i64 = 0
+    while sid < states && sid < 500 {
+        if ((mask >> sid) & 1) != 0 {
+            let code: i64 = field_get(ctx, sid, 2)
+            if code >= 0 && (code == byte || field_get(ctx, sid, 3) != 0) {
+                let target: i64 = field_get(ctx, sid, 0)
+                if target >= 0 && target < 63 {
+                    moved = moved | (1 << target)
+                }
+            }
+        }
+        sid += 1
+    }
+    return moved
+}
+
+fn build_dfa(ctx: *i64, start: i64, accept: i64, subs: *i64, trans: *i64, flags: *i64) -> i64 {
+    let states: i64 = ctx[0]
+    let initial: i64 = epsilon_closure(ctx, states, 1 << start)
+    var count: i64 = 1
+    if initial != 0 {
+        subs[1] = initial
+        count = 2
+    }
+    var queue: i64 = 1
+    while queue < count && queue < 1024 {
+        let subset: i64 = subs[queue]
+        var byte: i64 = 0
+        while byte < 256 {
+            let moved: i64 = move_set(ctx, states, subset, byte)
+            let closed: i64 = epsilon_closure(ctx, states, moved)
+            var target: i64 = 0
+            if closed != 0 {
+                var found: i64 = 1
+                while found < count && found < 1024 {
+                    if subs[found] == closed {
+                        target = found
+                        break
+                    }
+                    found += 1
+                }
+                if target == 0 && count < 1024 {
+                    target = count
+                    subs[count] = closed
+                    count += 1
+                }
+            }
+            trans[queue * 256 + byte] = target
+            byte += 1
+        }
+        queue += 1
+    }
+    var index: i64 = 0
+    while index < count && index < 1024 {
+        flags[index] = 0
+        if index > 0 && ((subs[index] >> accept) & 1) != 0 {
+            flags[index] = 1
+        }
+        index += 1
+    }
+    return count
+}
+
+fn fill_input(buffer: *u8, length: i64) {
+    var rng: i64 = 424242
+    var index: i64 = 0
+    while index < length {
+        rng = (rng * 1103515245 + 12345) & 2147483647
+        let pick: i64 = (rng >> 16) & 7
+        var code: i64 = 97
+        if pick >= 6 {
+            code = 99 + (pick & 1)
+        } else if pick >= 3 {
+            code = 98
+        }
+        buffer[index] = code as u8
+        index += 1
+    }
+}
+
+fn scan_input(buffer: *u8, length: i64, trans: *i64, flags: *i64, start_state: i64) -> i64 {
+    var sid: i64 = start_state
+    var matches: i64 = 0
+    var rolling: i64 = 0
+    var index: i64 = 0
+    while index < length {
+        if sid < 0 || sid >= 1024 {
+            return 0
+        }
+        let byte: i64 = buffer[index] as i64
+        let next: i64 = trans[sid * 256 + byte]
+        rolling = (rolling * 131 + next) & 4294967295
+        if flags[next] != 0 {
+            matches += 1
+            sid = start_state
+        } else {
+            sid = next
+        }
+        index += 1
+    }
+    return (matches * 7919 + rolling) & 4294967295
+}
+
+fn main() {
+    let pattern: string = "(a|b)*a(a|b)(a|b)b(a|b)*"
+    let workspace: i64 = mem_alloc_zeroed(10510336)
+    if workspace == 0 {
+        print_i64(0)
+        return
+    }
+    let ctx_addr: i64 = (workspace as *u8) as i64
+    let subs_addr: i64 = ctx_addr + 4096
+    let trans_addr: i64 = ctx_addr + 12288
+    let flags_addr: i64 = ctx_addr + 2113536
+    let buffer_addr: i64 = ctx_addr + 2121728
+    let ctx: *i64 = ctx_addr as *i64
+    let subs: *i64 = subs_addr as *i64
+    let trans: *i64 = trans_addr as *i64
+    let flags: *i64 = flags_addr as *i64
+    let buffer: *u8 = buffer_addr as *u8
+    ctx[0] = 0
+    ctx[1] = 0
+    ctx[2] = pattern as i64
+    ctx[3] = strlen(pattern)
+    let parsed: Frag = parse_alternation(ctx)
+    let wild: Frag = make_char_fragment(ctx, 0, 1)
+    let prefix: Frag = star_fragment(ctx, wild)
+    let full: Frag = concat_fragments(ctx, prefix, parsed)
+    let dfa_states: i64 = build_dfa(ctx, full.start, full.finish, subs, trans, flags)
+    let length: i64 = 8388608
+    fill_input(buffer, length)
+    let scan: i64 = scan_input(buffer, length, trans, flags, 1)
+    let checksum: i64 = (scan + ctx[0] * 131 + dfa_states * 17) & 4294967295
+    print_i64(checksum)
+    mem_free(ctx_addr)
+}

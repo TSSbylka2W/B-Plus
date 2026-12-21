@@ -4,12 +4,14 @@ use super::builder::Builder;
 use crate::ty::resolve_type;
 use bpc_parser::ast::FieldDef;
 use bpc_resolver::Resolution;
+use std::collections::HashMap;
 
 pub(super) fn layout_fields(
     builder: &mut Builder<'_>,
     resolution: &Resolution,
     fields: &[FieldDef],
     natural_align: &mut u64,
+    hot: &HashMap<String, u64>,
 ) -> Option<(Vec<FieldLayout>, u64)> {
     let mut pending = Vec::with_capacity(fields.len());
     for field in fields {
@@ -27,6 +29,11 @@ pub(super) fn layout_fields(
             .2
             .cmp(&first.2)
             .then_with(|| second.3.cmp(&first.3))
+            .then_with(|| {
+                let left_hot = hot.get(&first.0.name).copied().unwrap_or(0);
+                let right_hot = hot.get(&second.0.name).copied().unwrap_or(0);
+                right_hot.cmp(&left_hot)
+            })
             .then_with(|| left.cmp(right))
     });
     let mut offsets = vec![0_u64; pending.len()];

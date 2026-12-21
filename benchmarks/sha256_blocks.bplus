@@ -1,0 +1,50 @@
+import "../std/crypto.bplus"
+
+fn init_state(st: *i64) {
+    st[0] = 1779033703
+    st[1] = 3144134277
+    st[2] = 1013904242
+    st[3] = 2773480762
+    st[4] = 1359893119
+    st[5] = 2600822924
+    st[6] = 528734635
+    st[7] = 1541459225
+}
+
+fn hash_blocks(block: *u8, st: *i64, count: i64) {
+    var rng: i64 = 20240521
+    var b: i64 = 0
+    while b < count {
+        var j: i64 = 0
+        while j < 64 {
+            rng = (rng * 1103515245 + 12345) & 2147483647
+            block[j] = ((rng >> 16) & 255) as u8
+            j += 1
+        }
+        sha256_compress(block, st)
+        b += 1
+    }
+}
+
+fn state_checksum(st: *i64) -> i64 {
+    var c: i64 = 2166136261
+    var i: i64 = 0
+    while i < 8 {
+        c = (c * 131 + st[i] + 17) & 4294967295
+        i += 1
+    }
+    return c
+}
+
+fn main() {
+    let raw: i64 = mem_alloc_zeroed(256)
+    if raw == 0 { print_i64(0); return }
+    let base: i64 = (raw as *u8) as i64
+    let block: *u8 = base as *u8
+    let st: *i64 = (base + 64) as *i64
+    init_state(st)
+    hash_blocks(block, st, 65536)
+    let checksum: i64 = state_checksum(st)
+    print_i64(checksum)
+    mem_free(base)
+}

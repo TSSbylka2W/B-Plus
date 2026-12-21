@@ -32,16 +32,19 @@ pub fn lower_program(
     let globals = bir
         .globals
         .iter()
-        .map(|global| MirGlobal {
-            id: global.id,
-            def: global.def,
-            name: global.name.clone(),
-            ty: global.ty.clone(),
-            mutable: global.mutable,
-            bytes: u32::try_from(lowerer.layouts.size_of(&global.ty)).unwrap_or(u32::MAX),
-            align: u32::try_from(lowerer.layouts.align_of(&global.ty))
-                .unwrap_or(1)
-                .max(1),
+        .map(|global| {
+            let bytes = u32::try_from(lowerer.layouts.size_of(&global.ty)).unwrap_or(u32::MAX);
+            let align = u32::try_from(lowerer.layouts.align_of(&global.ty).max(1)).unwrap_or(1);
+            let align = if bytes >= 64 { align.max(64) } else { align };
+            MirGlobal {
+                id: global.id,
+                def: global.def,
+                name: global.name.clone(),
+                ty: global.ty.clone(),
+                mutable: global.mutable,
+                bytes,
+                align,
+            }
         })
         .collect();
     let builtins = hir
@@ -245,17 +248,15 @@ impl<'a> Lowerer<'a> {
         }
     }
     pub fn alloc_vreg(&mut self, ty: Ty) -> MirVReg {
-        let id = MirVReg::new(self.vregs.len());
         self.vregs.push(MirVRegInfo { ty });
-        id
+        MirVReg::new(self.vregs.len().saturating_sub(1))
     }
     pub fn alloc_slot(&mut self, bytes: u64, align: u64) -> MirSlotId {
-        let id = MirSlotId::new(self.slots.len());
-        self.slots.push(MirSlot {
-            bytes: u32::try_from(bytes.max(1)).unwrap_or(u32::MAX),
-            align: u32::try_from(align.max(1)).unwrap_or(1),
-        });
-        id
+        let bytes = u32::try_from(bytes.max(1)).unwrap_or(u32::MAX);
+        let align = u32::try_from(align.max(1)).unwrap_or(1);
+        let align = if bytes >= 64 { align.max(64) } else { align };
+        self.slots.push(MirSlot { bytes, align });
+        MirSlotId::new(self.slots.len().saturating_sub(1))
     }
     pub fn new_block(&mut self) -> MirBlockId {
         let id = MirBlockId::new(self.blocks.len());

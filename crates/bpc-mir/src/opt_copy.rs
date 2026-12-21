@@ -175,6 +175,7 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
             fix(then_value);
             fix(else_value);
         }
+        MirInstr::Prefetch { address, .. } => fix(address),
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
         | MirInstr::SlotAddr { .. }

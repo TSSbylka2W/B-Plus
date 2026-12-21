@@ -102,11 +102,11 @@ impl Emitter<'_> {
             self.asm.movdqu_xmm_mem(Xmm::X2, Mem::new(Reg::R11, 16));
         }
         self.load_into(right, Reg::R11)?;
-        self.asm
-            .vector_sse_mem(op, element_bytes, Xmm::X0, Mem::new(Reg::R11, 0));
+        self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 0));
+        self.asm.vector_sse_reg(op, element_bytes, Xmm::X0, Xmm::X1);
         if wide {
-            self.asm
-                .vector_sse_mem(op, element_bytes, Xmm::X2, Mem::new(Reg::R11, 16));
+            self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 16));
+            self.asm.vector_sse_reg(op, element_bytes, Xmm::X2, Xmm::X1);
         }
         self.asm.movdqu_mem_xmm(Mem::new(Reg::R10, 0), Xmm::X0);
         if wide {

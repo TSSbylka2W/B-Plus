@@ -189,6 +189,18 @@ impl Verifier<'_> {
                 self.check_vreg(function, *index, vreg_count);
                 self.check_vreg(function, *length, vreg_count);
             }
+            MirInstr::Prefetch { address, locality } => {
+                self.check_vreg(function, *address, vreg_count);
+                if !(1..=3).contains(locality) {
+                    self.error(
+                        "E0702",
+                        format!(
+                            "function `{}` uses prefetch locality {} outside 1..=3",
+                            function.name, locality
+                        ),
+                    );
+                }
+            }
             MirInstr::Select {
                 dest,
                 condition,
@@ -199,6 +211,44 @@ impl Verifier<'_> {
                 self.check_vreg(function, *condition, vreg_count);
                 self.check_vreg(function, *then_value, vreg_count);
                 self.check_vreg(function, *else_value, vreg_count);
+            }
+            MirInstr::ShuffleLut {
+                dest,
+                data,
+                table,
+                ty,
+            } => {
+                self.check_vreg(function, *dest, vreg_count);
+                self.check_vreg(function, *data, vreg_count);
+                self.check_vreg(function, *table, vreg_count);
+                if !matches!(ty.fixed_bytes(), Some(16 | 32)) {
+                    self.error(
+                        "E0702",
+                        format!(
+                            "function `{}` uses shuffle_lut with invalid width",
+                            function.name
+                        ),
+                    );
+                }
+            }
+            MirInstr::ScanEq {
+                dest,
+                source,
+                byte,
+                ty,
+            } => {
+                self.check_vreg(function, *dest, vreg_count);
+                self.check_vreg(function, *source, vreg_count);
+                self.check_vreg(function, *byte, vreg_count);
+                if !matches!(ty.fixed_bytes(), Some(16 | 32)) {
+                    self.error(
+                        "E0702",
+                        format!(
+                            "function `{}` uses scan_eq with invalid width",
+                            function.name
+                        ),
+                    );
+                }
             }
             _ => {}
         }

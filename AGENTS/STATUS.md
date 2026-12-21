@@ -8,11 +8,15 @@
 
 ```text
 repo      : C:\B-Plus, ветка main
-base      : 86cf306 (Optimize string lifetimes, inline slots, and LLVM IR metadata)
-состояние : закоммичена партия: malloc/calloc-аллокатор и align 16, свободная
-            упаковка std/arena.bplus, общий if-conversion ромбов в Select,
-            alias.scope/noalias для слотов, &mut-параметров/sret и свежих
-            аллокаций, inbounds-GEP, чистка IR рантайма строк
+base      : efb61fe (Pack arena, share if-conversion, and widen alias scopes)
+состояние : поверх efb61fe в рабочем дереве: polyhedral-проход (fusion,
+            tile/interchange/skew), произведение доменов интервал ×
+            сравнение по модулю × KnownBits, закрытые формулы квадратичных
+            сумм, 4-полосное расщепление моноидных циклов, 5 ограниченных
+            проходов (SAT/CEGIS-супероптимизатор, e-graph, тропические
+            полукольца, 5-умножение свёртки, дуальные числа), разреженные
+            тензоры (std/sparse.bplus), 6 новых бенчмарков (26 пар), каналы
+            std/sync.bplus на TTAS lock + futex_wait
 компилятор: bpc 1.0.0-dev, Rust workspace из 16 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
@@ -27,11 +31,11 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 607 тестов, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 681 тест, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
-| E2E Windows | 79 passed, 0 failed |
-| E2E Linux-цель | 76 passed, 0 failed; 3 Windows-only пропущены |
+| E2E Windows | 80 passed, 0 failed |
+| E2E Linux-цель | 77 passed, 0 failed; 3 Windows-only пропущены |
 | `bpc doctor` | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)`, self-test ok |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | 300 мутаций + 10 семян, без panic |
@@ -39,15 +43,16 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 607 тестов по крейтам:
+Разбиение 681 теста по крейтам:
 
 ```text
-bpc-backend 40, bpc-bir 6, bpc-cli 64 (47 unit + build_command 1 +
-lessons 1 + tooling 5 + differential 5 + differential_float_vectors 1 +
+bpc-backend 40, bpc-bir 6, bpc-cli 72 (47 unit + advanced_optimizations 2 +
+build_command 1 + lessons 1 + tooling 5 + differential 5 +
+differential_float_vectors 1 + new_optimizations 3 + tensor_optimizations 3 +
 vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
-bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 27, bpc-mir 63,
+bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 27, bpc-mir 129,
 bpc-parser 70, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
-bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 607.
+bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 681.
 ```
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
@@ -113,9 +118,31 @@ LLVM-рантайм). В LLVM-эмиттере `internal` linkage у всех ф
 выравниванием 16 байт (стековые слоты ≥32 байт — `align ≥16` без
 принудительного 64); `std/arena.bplus` использует 2 блока памяти: отдельный
 блок значений и общий блок stamps/links.
-1D loop tiling (`opt_tiling.rs` + `opt_tiling_loops.rs`) отключён в
-`optimize_program` и остаётся только тестовым (`cfg(test)`): на `matmul_large`
-он давал ~8% регрессии; 2D/3D Tile + Loop Interchange не реализован.
+1D loop tiling (`opt_tiling.rs` + `opt_tiling_loops.rs`) по-прежнему
+отключён в `optimize_program` и остаётся тестовым (`cfg(test)`): на
+`matmul_large` он давал ~8% регрессии; активный polyhedral-проход его
+заменяет. Polyhedral (`opt_polyhedral*.rs`) анализирует аффинные гнёзда
+циклов и зависимости (включая исключение зависимостей Фурье–Моцкиным),
+затем применяет fusion соседних гнёзд, 2D/3D tiling, interchange и skew
+треугольных циклов, только если легальность доказана; принимаются прямые
+`Load`/`Store` без вызовов, делений и ветвлений в теле, поэтому
+`matmul_large` с `mem_read_i64`/`mem_write_i64` не преобразуется.
+Произведение доменов `opt_lattice*.rs` (интервал × сравнение по модулю ×
+KnownBits) уточняет факты и сворачивает ветви после `opt_branch`; закрытые
+формулы `opt_closed_form*.rs` сворачивают линейные и квадратичные суммы по
+символьным границам (квадратичный путь — шаг 1 и `count <= 1_000_000_000`);
+`opt_monoid*.rs` разворачивает моноидные циклы с загрузками в 4 независимые
+скалярные полосы-аккумулятора и сливает их после цикла, оставляя скалярный
+хвост. Пять ограниченных проходов (`docs/FORMAL.md`, §8.8.1): SAT/CEGIS-
+супероптимизатор `opt_sat.rs` + `opt_superopt*.rs` (битовые конусы `i64`/`u64`,
+`k≤3`, цена `≤5`, замена только при меньшем числе инструкций), e-graph
+`opt_egraph*.rs` (`≤256` узлов, `≤4` итерации, `≤256` слияний, извлечение по
+стоимости), тропические полукольца `opt_tropical.rs` (`min_i64`/`max_i64`:
+идемпотентность, поглощение, константы, повтор), 5-умножение свёртки
+`opt_conv_fft*.rs` (4 выхода, 16 произведений над 8 листьями, диапазон
+`±2²²`) и дуальные числа `opt_dual_numbers.rs` + `opt_counts.rs` (нулевые и
+дублирующиеся произведения). Все проходы проверены unit-тестами и
+VM/native/LLVM-дифференциалом `advanced_optimizations.rs`.
 BCE/range-анализ уточняет границы по операндам `LogicalAnd`, по
 произведениям (`a * b <= k` уточняет множители, `opt_bce_refine.rs`) и
 расширяет диапазоны до порогов сравнений (`widen_range`), чтобы проверки
@@ -232,100 +259,134 @@ vreg'ы не получают стек. Контракты аргументов/
 6. **Freestanding и ring 0.** Образы и привилегированные инструкции нельзя
    запустить в этом окружении: проверяются байты инструкций, структура
    ELF/flat-образа и отказы VM/LLVM; VM явно отклоняет `asm!` и MMIO.
-7. **Roadmap.** Не реализованы: фиберы, единый сетевой поллер поверх
-   IOCP/epoll/io_uring, расширенные доказательства границ срезов,
-   SoA/стабильный ABI/DLL-инструменты, захватывающие замыкания в
-   `thread_spawn`, многоаргументные итераторы замыканий, self-host
-   bootstrap, BDD-синтез ветвей, SoA по умолчанию, `VPGATHERDD`,
-   `POPCNT`/`PDEP` и `std/succinct.bplus`, `Bijection`, SIMD DFA,
-   polyhedral scheduler, автоматическое параллельное исполнение `~>`
-   потоков (нет представления stream/независимости в HIR/BIR/MIR, VM-потоки
-   синхронны; LLVM-рантайм `std/sync.bplus` уже поддерживает `thread_*`,
-   `atomic_*`, `mutex_*`, `futex_*` через `atomicrmw`/`cmpxchg`, `CreateThread`/
-   `pthread_create` и `WaitOnAddress`/`futex`, `examples/threads.bplus` и
-   `examples/thread_pool.bplus` работают под LLVM на Windows-хосте; Linux-цель
-   проверена только по IR-символам, без запуска; простои воркеров пула — короткий
-   спин 64 итерации `cpu_pause()` и затем блокирующий `futex_wait(..., -1)`;
-   нативный аллокатор всё ещё не потокобезопасен). `shuffle_lut` реализован через `PSHUFB`/`VPSHUFB`,
-   `scan_eq` — через `PMOVMSKB`/`VPMOVMSKB` + `icmp eq`; `VPGATHERDD`,
-   `POPCNT`/`PDEP` и остальных сканерных builtin'ов нет; MIR SROA для
-   локальных агрегатов, сужение разрядности по диапазонам, escape-анализ с
-   переносом `mem_alloc` на стек, alias-контракты для `Ty::Ptr`/строк/срезов,
-   2D/3D tile+interchange и автоматический параллелизм `~>` не
-   реализованы. Stream Fusion ограничен counted-циклами
-   `for i in S..E` с независимыми телами; `BitPlane<N>` поддержан для
-   8/16/32/64/128/256 бит; `field` bounds использует свободный код `E0323`
-   (`E0467` занят PLAN timeouts). 1D tiling отключён, 2D/3D polyhedral
-   tile/interchange, KnownBits, закрытые формулы полиномиальных
-   рекуррентностей, автоматическое расщепление моноидов, field/morphism IR
-   и автопараллельный `~>` не реализованы. Шесть контрольных бенчмарков
-   (`conv2d_stencil`, `lz_compress`, `arena_tree`, `simd_hashmap`,
-   `http_json_serde`, `work_stealing_queue`) добавлены с парными
-   Rust-версиями; 6 остальных старых кандидатов (`nbody`, `json_scan`,
-   `hash_probe`, `parallel_reduce` и др.) также закрыты. `collatz`
-   остаётся около 1.0x (ctz-батчинг не реализован). Фиктивных
-   бенчмарков и непроверенных ускорений для нереализованного нет.
+7. **Оптимизатор и roadmap.** Реализованы и включены в `optimize_program`:
+   polyhedral-проход, произведение доменов интервал × сравнение по модулю ×
+   KnownBits, закрытые формулы линейных и квадратичных полиномиальных сумм,
+   4-полосное расщепление моноидных циклов (скалярные независимые полосы;
+   аппаратный SLP-векторный кодогенератор не заявляется). Не реализованы:
+   field/morphism IR, автопараллельный `~>` потоков, фиберы, единый сетевой
+   поллер поверх IOCP/epoll/io_uring, расширенные доказательства границ
+   срезов, SoA/стабильный ABI/DLL-инструменты, захватывающие замыкания в
+   `thread_spawn`, многоаргументные итераторы замыканий, self-host bootstrap,
+   BDD-синтез ветвей, SoA по умолчанию, `VPGATHERDD`, `POPCNT`/`PDEP`,
+   `std/succinct.bplus`, `Bijection`, SIMD DFA, MIR SROA для локальных
+   агрегатов, сужение разрядности по диапазонам, escape-анализ с переносом
+   `mem_alloc` на стек, alias-контракты для `Ty::Ptr`/строк/срезов.
+   LLVM-рантайм `std/sync.bplus` поддерживает `thread_*`, `atomic_*`,
+   `mutex_*`, `futex_*` через `atomicrmw`/`cmpxchg`, `CreateThread`/
+   `pthread_create` и `WaitOnAddress`/`futex`; `examples/threads.bplus` и
+   `examples/thread_pool.bplus` работают под LLVM на Windows-хосте, Linux-цель
+   проверена по IR-символам без запуска; простои воркеров пула — спин 64
+   итерации `cpu_pause()` и `futex_wait(..., -1)`, каналы — TTAS lock со
+   спином 256 `cpu_pause()` и `futex_wait`; нативный аллокатор всё ещё не
+   потокобезопасен. `shuffle_lut` реализован через
+   `PSHUFB`/`VPSHUFB`, `scan_eq` — через `PMOVMSKB`/`VPMOVMSKB` + `icmp eq`;
+   остальных сканерных builtin'ов нет. Stream Fusion ограничен
+   counted-циклами `for i in S..E` с независимыми телами; `BitPlane<N>`
+   поддержан для 8/16/32/64/128/256 бит; `field` bounds использует свободный
+   код `E0323` (`E0467` занят PLAN timeouts). Старый 1D tiling остаётся
+   тестовым; `matmul_large` не преобразуется polyhedral-проходом из-за
+   вызовов `mem_read_i64`/`mem_write_i64` в теле. Бенчмарков 26 пар
+   (`regex_dfa`, `raytrace_bvh`, `sobel_blur_simd`, `astar_grid`,
+   `sha256_blocks`, `mpmc_pipeline` добавлены к 20 прежним); `base64_avx2`
+   не выражается текущими векторными операциями B-Plus и заменён на
+   `sha256_blocks`. `collatz` остаётся около 1.0x (ctz-батчинг не
+   реализован). Фиктивных бенчмарков и непроверенных ускорений нет.
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-21 17:57, B-Plus (`bpc-llvm`,
+`benchmarks/RESULTS.md` — генерация 2026-12-21 23:32, B-Plus (`bpc-llvm`,
 `clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
-7 измерений после прогрева, `min`/`median` в мс, 20 задач, расхождений
+7 измерений после прогрева, `min`/`median` в мс, 26 задач, расхождений
 контрольных сумм нет:
 
 | Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
-| `arena_tree` | 29.65 | 33.72 | 30.66 | 33.72 | 0.97 | 0.97 |
-| `chacha20` | 53.16 | 56.73 | 83.50 | 92.11 | 0.64 | 0.91 |
-| `collatz` | 133.04 | 143.49 | 140.01 | 154.66 | 0.95 | 0.91 |
-| `conv2d_stencil` | 28.82 | 29.92 | 38.69 | 41.75 | 0.74 | 0.93 |
-| `fib` | 4.88 | 5.01 | 5.31 | 5.96 | 0.92 | 0.91 |
-| `field_stream` | 10.06 | 11.39 | 39.27 | 40.55 | 0.26 | 0.91 |
-| `hash_probe` | 75.78 | 83.03 | 65.89 | 71.04 | 1.15 | 0.94 |
-| `http_json_serde` | 119.64 | 122.58 | 126.99 | 158.37 | 0.94 | 0.91 |
-| `json_scan` | 30.72 | 32.78 | 56.67 | 66.43 | 0.54 | 0.91 |
-| `loop_sum` | 22.18 | 23.47 | 22.74 | 25.93 | 0.98 | 0.91 |
-| `lz_compress` | 47.81 | 51.80 | 41.35 | 46.32 | 1.16 | 0.91 |
-| `matmul` | 4.65 | 4.83 | 5.83 | 6.00 | 0.80 | 0.92 |
-| `matmul_large` | 69.92 | 75.53 | 118.17 | 123.78 | 0.59 | 0.93 |
-| `nbody` | 5.45 | 5.62 | 5.99 | 7.39 | 0.91 | 0.91 |
-| `parallel_reduce` | 6.79 | 8.47 | 9.27 | 9.80 | 0.73 | 0.89 |
-| `sieve` | 4.57 | 5.26 | 5.12 | 5.86 | 0.89 | 0.96 |
-| `simd_hashmap` | 114.16 | 121.76 | 129.49 | 132.19 | 0.88 | 0.97 |
-| `sort` | 6.54 | 7.14 | 6.86 | 7.25 | 0.95 | 0.91 |
-| `varint_decode` | 6.08 | 6.37 | 8.46 | 10.89 | 0.72 | 0.89 |
-| `work_stealing_queue` | 19.90 | 21.14 | 20.86 | 23.06 | 0.95 | 0.90 |
+| `arena_tree` | 30.18 | 32.30 | 29.42 | 33.70 | 1.03 | 0.97 |
+| `astar_grid` | 86.87 | 87.25 | 64.67 | 67.82 | 1.34 | 0.65 |
+| `chacha20` | 52.29 | 53.87 | 75.34 | 78.35 | 0.69 | 0.91 |
+| `collatz` | 132.55 | 134.55 | 132.95 | 139.35 | 1.00 | 0.91 |
+| `conv2d_stencil` | 28.33 | 29.84 | 37.36 | 38.02 | 0.76 | 0.92 |
+| `fib` | 4.32 | 4.82 | 5.47 | 6.13 | 0.79 | 0.91 |
+| `field_stream` | 8.77 | 9.08 | 37.76 | 40.17 | 0.23 | 0.91 |
+| `hash_probe` | 73.23 | 74.98 | 65.01 | 68.68 | 1.13 | 0.94 |
+| `http_json_serde` | 118.73 | 121.28 | 124.06 | 126.53 | 0.96 | 0.91 |
+| `json_scan` | 29.75 | 30.59 | 53.60 | 54.97 | 0.56 | 0.91 |
+| `loop_sum` | 22.86 | 23.90 | 23.92 | 24.81 | 0.96 | 0.91 |
+| `lz_compress` | 48.25 | 49.15 | 41.87 | 42.56 | 1.15 | 0.91 |
+| `matmul` | 4.83 | 5.09 | 5.68 | 6.15 | 0.85 | 0.92 |
+| `matmul_large` | 66.88 | 67.56 | 112.28 | 120.57 | 0.60 | 0.93 |
+| `mpmc_pipeline` | 196.90 | 213.66 | 149.03 | 162.82 | 1.32 | 0.89 |
+| `nbody` | 5.40 | 5.56 | 6.48 | 6.88 | 0.83 | 0.91 |
+| `parallel_reduce` | 7.64 | 8.07 | 9.20 | 9.80 | 0.83 | 0.89 |
+| `raytrace_bvh` | 107.65 | 109.36 | 104.40 | 106.11 | 1.03 | 0.82 |
+| `regex_dfa` | 43.02 | 43.58 | 43.96 | 45.47 | 0.98 | 0.94 |
+| `sha256_blocks` | 40.81 | 41.69 | 30.90 | 32.38 | 1.32 | 0.91 |
+| `sieve` | 5.18 | 5.29 | 5.14 | 5.73 | 1.01 | 0.96 |
+| `simd_hashmap` | 106.60 | 115.98 | 133.20 | 134.20 | 0.80 | 0.97 |
+| `sobel_blur_simd` | 13.84 | 14.21 | 17.43 | 18.76 | 0.79 | 0.96 |
+| `sort` | 6.92 | 7.27 | 7.38 | 7.94 | 0.94 | 0.91 |
+| `varint_decode` | 6.40 | 6.74 | 8.00 | 8.85 | 0.80 | 0.89 |
+| `work_stealing_queue` | 19.61 | 20.36 | 21.46 | 22.37 | 0.91 | 0.90 |
 
-Новые бенчмарки: `conv2d_stencil` (3×3 Gaussian stencil, 160×160,
-1024 итерации), `lz_compress` (LZ77 hash-chain, 32K корзин, глубина 12,
-256 KiB × 4), `arena_tree` (500k узлов × 4 раунда на `std/arena.bplus` с
-O(1) free-list, обход, удаление каждого 7-го, повторное использование
-10k слотов), `simd_hashmap` (SwissTable-подобная таблица, группы по 16
-байт, `scan_eq`, 1M insert/lookup/delete + 200k), `http_json_serde`
-(50k циклов JSON + HTTP-ответ поверх `std/json.bplus` и `std/string.bplus`,
-HTTP-разбор локальный из-за отсутствия `net_set_timeout` в LLVM),
-`work_stealing_queue` (`thread_pool_new(1024, 8)`, 512 неравномерных
-задач через `atomic_add`). Пик памяти B-Plus в обычных задачах
-3.17–3.57 MiB (8.75 MiB на `matmul_large`, 10.74 MiB на `hash_probe`,
-20.74 MiB на `simd_hashmap`) против 3.48–3.83 MiB (9.42 MiB, 11.43 MiB,
-21.42 MiB) у Rust. `http_json_serde` после `free_strings` — 3.19 MiB против
-3.52 MiB (0.91x; раньше 57 MiB из-за неосвобождаемых временных строк),
-`arena_tree` — 18.01 против 18.59 MiB (0.97x; Arena упакована в два блока
-памяти: values и общий stamps/links; Rust-версия использует `Vec<Node>`).
-`collatz` держится около 1.0x и заметно шумит между
-прогонами (0.95–1.13x); `lz_compress` ≈ 1.15x, `hash_probe` ≈ 1.15x,
-`sort` ≈ 0.95x.
+`benchmarks/RESULTS.md` также содержит latency/throughput-таблицу
+(`ns/unit`, `MB/s` по median и метаданным workload) и таблицу метаданных
+(`Unit`, `Units`, `Bytes`); пик RSS — максимум working set за измеренные
+прогоны. Быстрее Rust (17 задач): `field_stream` 0.23, `json_scan` 0.56,
+`matmul_large` 0.60, `chacha20` 0.69, `conv2d_stencil` 0.76, `fib` 0.79,
+`sobel_blur_simd` 0.79, `simd_hashmap` 0.80, `varint_decode` 0.80,
+`nbody` 0.83, `parallel_reduce` 0.83, `matmul` 0.85,
+`work_stealing_queue` 0.91, `sort` 0.94, `http_json_serde` 0.96,
+`loop_sum` 0.96, `regex_dfa` 0.98; паритет `collatz` 1.00; медленнее
+`sieve` 1.01, `arena_tree` 1.03, `raytrace_bvh` 1.03, `hash_probe` 1.13,
+`lz_compress` 1.15, `sha256_blocks` 1.32, `mpmc_pipeline` 1.32 и
+`astar_grid` 1.34. Новые пары: `regex_dfa` (парсер + Thompson NFA + DFA по
+подмножествам, скан 8 MiB), `raytrace_bvh` (60000 лучей по BVH из 8192
+треугольников, целочисленная фиксированная геометрия), `sobel_blur_simd`
+(блюр + Sobel, `i16x16` в B-Plus против скалярных циклов Rust),
+`astar_grid` (200 A*-запросов на сетке 128×128 с бинарной кучей),
+`sha256_blocks` (65536 блоков SHA-256; явная замена AVX2 Base64, который
+не выразить текущими векторными операциями) и `mpmc_pipeline` (200000
+элементов через ограниченный канал на 1024 слота, 4 producer + 4 consumer;
+B-Plus — каналы `std/sync.bplus` со spin-then-`futex_wait`, Rust —
+`Mutex<VecDeque>` + `Condvar`). Отдельный тихий прогон `mpmc_pipeline`
+(15 измерений после 2 прогревов) дал B-Plus 170.32/174.97 против Rust
+183.82/194.51 мс (0.93x по min).
+Прежние шесть добавленных пар: `conv2d_stencil` (3×3 Gaussian stencil,
+160×160, 1024 итерации), `lz_compress` (LZ77 hash-chain, 32K корзин,
+глубина 12, 256 KiB × 4), `arena_tree` (500k узлов × 4 раунда на
+`std/arena.bplus` с O(1) free-list, обход, удаление каждого 7-го,
+повторное использование 10k слотов), `simd_hashmap` (SwissTable-подобная
+таблица, группы по 16 байт, `scan_eq`, 1M insert/lookup/delete + 200k),
+`http_json_serde` (50k циклов JSON + HTTP-ответ поверх `std/json.bplus`
+и `std/string.bplus`, HTTP-разбор локальный из-за отсутствия
+`net_set_timeout` в LLVM), `work_stealing_queue` (`thread_pool_new(1024, 8)`,
+512 неравномерных задач через `atomic_add`). Пик памяти B-Plus ниже Rust
+на всех 26 задачах (0.65–0.97x): в обычных задачах 3.19–3.58 MiB против
+3.49–3.89 MiB, `matmul_large` 8.75 против 9.43 MiB, `hash_probe` 10.75
+против 11.44 MiB, `simd_hashmap` 20.75 против 21.43 MiB, `arena_tree`
+18.04 против 18.61 MiB, `sobel_blur_simd` 14.98 против 15.66 MiB,
+`regex_dfa` 10.82 против 11.50 MiB, `astar_grid` 3.19 против 4.89 MiB,
+`raytrace_bvh` 3.96 против 4.86 MiB. `http_json_serde` после `free_strings`
+— 3.21 против 3.54 MiB (раньше 57.34 MiB).
+На общем Windows-хосте тайминги шумят между прогонами: `collatz` и `sieve`
+около 1.0x (в этом прогоне 1.00x и 1.01x), `http_json_serde` 0.96x,
+`mpmc_pipeline` 1.32x в этом прогоне против 0.99x в предыдущем,
+`regex_dfa` 0.98x против 1.59x ранее (медианы обоих прогонов близки);
+таблица честно приводит значения конкретного прогона. Отношение — по min,
+`ns/unit` и `MB/s` — по median.
 `benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
-выбранный backend и probe `llvm:`. `matmul_large` (512×512 плоские массивы
-`i64`, контрольная сумма `805300217`) добавлен как cache-heavy нагрузка.
-Вклад tiling измерен отдельным чередующимся A/B на одном и том же компиляторе
-с включённым и отключённым проходом (20 раундов после 2 прогревов, контрольная
-сумма совпадает): ON min/median/mean 59.89/63.76/64.64 мс, OFF
+выбранный backend и probe `llvm:`.
+`matmul_large` (512×512 плоские массивы `i64`, контрольная сумма `805300217`)
+добавлен как cache-heavy нагрузка. Вклад старого 1D tiling измерен
+отдельным чередующимся A/B на одном и том же компиляторе с включённым и
+отключённым проходом (20 раундов после 2 прогревов, контрольная сумма
+совпадает): ON min/median/mean 59.89/63.76/64.64 мс, OFF
 55.56/58.94/59.09 мс, память в обоих случаях 8.76 MiB. То есть 1D tiling на
-`matmul_large` медленнее примерно на 8% (median +8.16%, min +7.80%,
-mean +9.39%), поэтому он отключён в `optimize_program` (проход остался
-тестовым). После отключения прогон `compare.ps1 -Filter matmul_large -NoRust
--Runs 15` дал min/median 55.91/59.33 мс при 8.79 MiB.
+`matmul_large` медленнее примерно на 8%, поэтому он отключён в
+`optimize_program` (проход остался тестовым). Активный polyhedral-проход
+тело `matmul_large` с вызовами `mem_read_i64`/`mem_write_i64` не
+преобразует.
 
 ## 8. Ближайшие шаги
 

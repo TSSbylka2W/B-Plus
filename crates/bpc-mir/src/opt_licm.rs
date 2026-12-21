@@ -285,6 +285,7 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::VectorUnary { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
-        | MirInstr::BoundsCheck { .. } => None,
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => None,
     }
 }

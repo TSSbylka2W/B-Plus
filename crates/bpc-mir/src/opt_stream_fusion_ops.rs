@@ -106,7 +106,8 @@ pub fn instr_dest(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::MemCopy { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
-        | MirInstr::BoundsCheck { .. } => None,
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => None,
     }
 }
 
@@ -144,7 +145,8 @@ pub fn collect_uses(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
         }
         MirInstr::Load { address, .. }
         | MirInstr::LoadBe { address, .. }
-        | MirInstr::Zero { address, .. } => insert(out, *address),
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => insert(out, *address),
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
             insert(out, *address);
             insert(out, *value);
@@ -245,7 +247,8 @@ pub fn rewrite_operands(instr: &mut MirInstr, from: MirVReg, to: MirVReg) {
         }
         MirInstr::Load { address, .. }
         | MirInstr::LoadBe { address, .. }
-        | MirInstr::Zero { address, .. } => swap(address),
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => swap(address),
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
             swap(address);
             swap(value);

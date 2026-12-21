@@ -190,7 +190,10 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *base);
             bump(uses, *index);
         }
-        MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+        MirInstr::Load { address, .. }
+        | MirInstr::LoadBe { address, .. }
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             bump(uses, *address);
         }
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
@@ -223,7 +226,6 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *data);
             bump(uses, *table);
         }
-        MirInstr::Zero { address, .. } => bump(uses, *address),
         MirInstr::BoundsCheck { index, length } => {
             bump(uses, *index);
             bump(uses, *length);

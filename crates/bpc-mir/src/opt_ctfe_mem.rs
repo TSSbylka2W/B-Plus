@@ -123,6 +123,7 @@ pub fn exec_memory(instr: &MirInstr, state: &mut State) -> Result<(), ()> {
             }
             Ok(())
         }
+        MirInstr::Prefetch { .. } => Ok(()),
         _ => Err(()),
     }
 }

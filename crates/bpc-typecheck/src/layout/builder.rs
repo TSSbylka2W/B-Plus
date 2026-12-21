@@ -1,6 +1,7 @@
 use super::attrs::{
     StructAttrs, align_up, base_layout, parse_field_attrs, parse_struct_attrs, push_error,
 };
+use super::hot;
 use super::reorder;
 use super::{FieldLayout, StructLayout};
 use crate::ty::{Ty, resolve_type};
@@ -15,6 +16,7 @@ pub struct Builder<'a> {
     items: HashMap<DefId, (StructItem, ByteSpan)>,
     layouts: BTreeMap<DefId, StructLayout>,
     visiting: BTreeSet<DefId>,
+    hot: HashMap<String, u64>,
     errors: Vec<Diagnostic>,
 }
 
@@ -34,6 +36,7 @@ impl<'a> Builder<'a> {
             items,
             layouts: BTreeMap::new(),
             visiting: BTreeSet::new(),
+            hot: hot::field_accesses(program),
             errors: Vec::new(),
         }
     }
@@ -68,8 +71,9 @@ impl<'a> Builder<'a> {
         let (fields, cursor, natural_align) = if reorderable {
             let resolution = self.resolution;
             let mut natural_align = 1_u64;
+            let hot = self.hot.clone();
             let Some((fields, cursor)) =
-                reorder::layout_fields(self, resolution, &item.fields, &mut natural_align)
+                reorder::layout_fields(self, resolution, &item.fields, &mut natural_align, &hot)
             else {
                 self.visiting.remove(&def);
                 return None;

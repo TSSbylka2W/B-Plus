@@ -59,9 +59,10 @@ crates/
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
 │                      strength, algebra, assign, slot_*, range_ops, select*,
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
-│                      opt_closed_form*, opt_string_{cfg,fresh,escape,live,
+│                      opt_closed_form*, opt_lattice*, opt_monoid*,
+│                      opt_polyhedral*, opt_string_{cfg,fresh,escape,live,
 │                      free,apply}, opt_inline_tests), verify,
-│                      fuzz_gen/ops/shrink (76)
+│                      fuzz_gen/ops/shrink (109)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
@@ -99,7 +100,9 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 `select_inline` (ремап операндов `Select` при инлайне).
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
-после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests` и `opt_fuzz_tests`
+после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,
+`opt_lattice_tests`, `opt_monoid_tests`, `opt_polyhedral_tests`,
+`opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests` и `opt_fuzz_tests`
 (детерминированный генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное
 сравнение VM до/после оптимизаций) дополнены сворачиванием константных циклов,
 DSE, ремапом `ScanEq`/`ShuffleLut` при инлайне и минимизатором
@@ -160,9 +163,9 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt      79 кейсов: 3 Windows-only, 2 LLVM, 1 freestanding
+│   ├── cases.txt      80 кейсов: 3 Windows-only, 2 LLVM, 1 freestanding
 │   ├── run.ps1        раннер (-Bpc, -Target; tmp в target/e2e-tmp)
-│   ├── expected/      78 эталонов stdout/маркеров
+│   ├── expected/      79 эталонов stdout/маркеров
 │   ├── input/         stdin_events.txt
 │   └── sources/       3 служебных .bplus (включая ffi_forbidden)
 └── lessons/           cases.txt + 14 .bplus (регрессии кодов)
@@ -187,11 +190,15 @@ benchmarks/
 ├── simd_hashmap.bplus (SwissTable-подобная, группы 16 байт, scan_eq)
 ├── http_json_serde.bplus (50k JSON + HTTP, std/json.bplus)
 ├── work_stealing_queue.bplus (thread_pool_new, 512 неравномерных задач)
+├── regex_dfa.bplus, raytrace_bvh.bplus, sobel_blur_simd.bplus,
+│   astar_grid.bplus, sha256_blocks.bplus, mpmc_pipeline.bplus (6 новых пар)
 ├── rust/field_stream.rs (эквивалент на [u8; 32])
 ├── rust/matmul_large.rs (эквивалент на плоских Vec<i64>)
 ├── rust/conv2d_stencil.rs, lz_compress.rs, arena_tree.rs,
 │   simd_hashmap.rs, http_json_serde.rs, work_stealing_queue.rs
-├── compare.ps1 (время, память, backend, llvm probe)
+├── rust/regex_dfa.rs, raytrace_bvh.rs, sobel_blur_simd.rs,
+│   astar_grid.rs, sha256_blocks.rs, mpmc_pipeline.rs
+├── compare.ps1 (время, latency/throughput, RSS, backend, llvm probe)
 ├── run.ps1, zero_copy.ps1, RESULTS.md
 ├── c/, cpp/, python/, rust/   исходники для сравнения
 └── build/             игнорируется Git

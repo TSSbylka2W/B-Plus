@@ -42,7 +42,8 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::Zero { .. }
-        | MirInstr::BoundsCheck { .. } => None,
+        | MirInstr::BoundsCheck { .. }
+        | MirInstr::Prefetch { .. } => None,
     }
 }
 

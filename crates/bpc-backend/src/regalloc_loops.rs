@@ -137,7 +137,10 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
             mark_use(*base, uses, defs);
             mark_use(*index, uses, defs);
         }
-        MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+        MirInstr::Load { address, .. }
+        | MirInstr::LoadBe { address, .. }
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             mark_use(*address, uses, defs);
         }
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
@@ -170,7 +173,6 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
             mark_use(*data, uses, defs);
             mark_use(*table, uses, defs);
         }
-        MirInstr::Zero { address, .. } => mark_use(*address, uses, defs),
         MirInstr::BoundsCheck { index, length } => {
             mark_use(*index, uses, defs);
             mark_use(*length, uses, defs);

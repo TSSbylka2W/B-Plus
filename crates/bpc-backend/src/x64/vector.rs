@@ -71,6 +71,19 @@ impl Assembler {
         self.memory(dest.code(), mem);
     }
 
+    pub fn vector_sse_reg(&mut self, op: VectorOp, element_bytes: u8, dest: Xmm, source: Xmm) {
+        if op.sse_prefix_66(element_bytes) {
+            self.byte(0x66);
+        }
+        let rex = 0x40 | (u8::from(dest.code() >= 8) << 2) | u8::from(source.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+        self.byte(0x0F);
+        self.byte(op.sse_opcode(element_bytes));
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn movdqu_mem_xmm(&mut self, mem: Mem, source: Xmm) {
         self.byte(0xF3);
         let rex = 0x40

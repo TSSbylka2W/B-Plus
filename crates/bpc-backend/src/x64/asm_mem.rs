@@ -2,6 +2,14 @@ use super::asm::{Assembler, low3};
 use super::reg::{Mem, Reg};
 
 impl Assembler {
+    pub fn prefetch_mem(&mut self, mem: Mem, t0: bool) {
+        let hint = if t0 { 1 } else { 2 };
+        self.rex_opt(false, 0, mem.index_code(), mem.base.code());
+        self.byte(0x0F);
+        self.byte(0x18);
+        self.memory(hint, mem);
+    }
+
     pub fn mov_reg_mem(&mut self, dest: Reg, mem: Mem) {
         self.rex(dest.code(), mem.index_code(), mem.base.code());
         self.byte(0x8B);

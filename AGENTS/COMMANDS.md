@@ -49,7 +49,9 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 быть отклонён с ожидаемым кодом), `tests/tooling.rs`
 (`llms`/`init`/`mcp`/`graph`), `tests/differential.rs` (VM/native/LLVM),
 `tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
-`tests/stream_fusion.rs`, `tests/select_inline.rs`. База: 607 тестов.
+`tests/stream_fusion.rs`, `tests/select_inline.rs`,
+`tests/new_optimizations.rs`, `tests/advanced_optimizations.rs`,
+`tests/tensor_optimizations.rs`. База: 681 тест.
 
 ## 4. Команды `bpc`
 
@@ -271,7 +273,7 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
   `thread_pool`); 7-е — `llvm` (`stage6_llvm_hybrid`, `stage9_unified_llvm`)
   или `freestanding` (`freestanding_kernel`). Пустые поля сохраняют
   разделители: `||0||llvm`.
-- 79 кейсов: Windows — все 79; Linux-цель — 76 (3 Windows-only
+- 80 кейсов: Windows — все 80; Linux-цель — 77 (3 Windows-only
   пропускаются).
 - На Windows-хосте Linux-образы не исполняются: `bpc run ... --target linux
   -o <tmp>` должен вернуть код 1 `cannot run`, а файл — пройти

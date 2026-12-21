@@ -6,8 +6,18 @@ use bpc_typecheck::{IntKind, Ty};
 const BSWAP_I16: &str = "declare i16 @llvm.bswap.i16(i16)";
 const BSWAP_I32: &str = "declare i32 @llvm.bswap.i32(i32)";
 const BSWAP_I64: &str = "declare i64 @llvm.bswap.i64(i64)";
+const PREFETCH_DECL: &str = "declare void @llvm.prefetch.p0(ptr, i32, i32, i32)";
 
 impl FnEmitter<'_> {
+    pub fn emit_prefetch(&mut self, address: MirVReg, locality: u8) {
+        self.module
+            .require_intrinsic("llvm.prefetch.p0", PREFETCH_DECL);
+        let pointer = self.load_ptr(address);
+        self.push(format!(
+            "  call void @llvm.prefetch.p0(ptr {pointer}, i32 0, i32 {locality}, i32 1)"
+        ));
+    }
+
     pub fn emit_load_typed(&mut self, dest: MirVReg, address: MirVReg, ty: &Ty, allow_range: bool) {
         let pointer = self.load_ptr(address);
         let alias = self.alias_metadata(address);

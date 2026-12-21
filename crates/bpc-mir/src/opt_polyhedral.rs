@@ -1,0 +1,106 @@
+use crate::ir::MirFunction;
+use crate::opt_polyhedral_cache::{choose_tiles, is_rectangular, symbolic_or_large};
+use crate::opt_polyhedral_dep::{Domain, LevelDomain, interchange_legal, tiling_legal};
+use crate::opt_polyhedral_fusion::try_fusion;
+use crate::opt_polyhedral_interchange::apply_interchange;
+use crate::opt_polyhedral_nest::{Nest, analyze_nests};
+use crate::opt_polyhedral_skew::try_skew;
+use crate::opt_polyhedral_tiling::apply_tiles;
+use crate::opt_range::position_ranges;
+use std::collections::HashMap;
+
+pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
+    let initial = analyze_nests(function);
+    let mut changed = try_fusion(function, &initial);
+    if changed {
+        crate::opt_cfg::remove_unreachable(function);
+    }
+    let nests = analyze_nests(function);
+    if crate::opt_polyhedral_nd::optimize_polyhedral_nd(function) {
+        changed = true;
+    }
+    let nests = if changed {
+        analyze_nests(function)
+    } else {
+        nests
+    };
+    for nest in &nests {
+        if nest.levels.is_empty() || !symbolic_or_large(nest) {
+            continue;
+        }
+        if !is_rectangular(nest) {
+            if try_skew(function, nest) {
+                changed = true;
+            }
+            continue;
+        }
+        let domain = build_domain(nest, function);
+        if try_tile(function, nest, &domain) || try_interchange(function, nest, &domain) {
+            changed = true;
+        }
+    }
+    if changed {
+        crate::opt_cfg::remove_unreachable(function);
+    }
+    changed
+}
+
+pub fn try_interchange(function: &mut MirFunction, nest: &Nest, domain: &Domain) -> bool {
+    let depth = nest.levels.len();
+    if depth < 2 || !is_rectangular(nest) {
+        return false;
+    }
+    for inner in (0..depth.saturating_sub(1)).rev() {
+        let Some(first) = nest.levels.get(inner) else {
+            continue;
+        };
+        let Some(second) = nest.levels.get(inner + 1) else {
+            continue;
+        };
+        if first.header >= second.header {
+            continue;
+        }
+        if interchange_legal(domain, &nest.accesses, inner) {
+            return apply_interchange(function, nest, inner);
+        }
+    }
+    false
+}
+
+pub fn build_domain(nest: &Nest, function: &MirFunction) -> Domain {
+    let levels: Vec<LevelDomain> = nest
+        .levels
+        .iter()
+        .map(|level| LevelDomain {
+            start: level.start_affine.clone(),
+            end: level.end_affine.clone(),
+        })
+        .collect();
+    let mut domain = Domain::new(levels, &nest.accesses, HashMap::new());
+    let ranges = position_ranges(function);
+    let header_ranges = nest
+        .levels
+        .first()
+        .and_then(|level| ranges.get(level.header))
+        .and_then(|rows| rows.first());
+    let mut bounds = HashMap::new();
+    for &reg in &domain.invariants {
+        if let Some(range) = header_ranges.and_then(|row| row.get(reg.index()))
+            && (range.lo > i64::MIN || range.hi < i64::MAX)
+        {
+            bounds.insert(reg, (range.lo, range.hi));
+        }
+    }
+    domain.bounds = bounds;
+    domain
+}
+
+pub fn try_tile(function: &mut MirFunction, nest: &Nest, domain: &Domain) -> bool {
+    if !is_rectangular(nest) || !tiling_legal(domain, &nest.accesses, 0) {
+        return false;
+    }
+    let Some(tiles) = choose_tiles(nest) else {
+        return false;
+    };
+    apply_tiles(function, nest, &tiles)
+}

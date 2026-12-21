@@ -278,6 +278,7 @@ impl<'a> Vm<'a> {
                 else_value,
             } => select_instr(regs, *dest, *condition, *then_value, *else_value),
             MirInstr::Opaque { dest, .. } => set(regs, *dest, 0),
+            MirInstr::Prefetch { .. } => Ok(()),
         }
     }
 }

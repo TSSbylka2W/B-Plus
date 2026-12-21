@@ -140,7 +140,8 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::Call { .. }
         | MirInstr::Load { .. }
         | MirInstr::LoadBe { .. }
-        | MirInstr::ReadEvent { .. } => None,
+        | MirInstr::ReadEvent { .. }
+        | MirInstr::Prefetch { .. } => None,
     };
     pure_dest.is_some_and(|dest| !is_used(used, dest))
 }
@@ -219,14 +220,16 @@ fn mark_uses(instr: &MirInstr, used: &mut [bool]) {
             mark_use(*base, used);
             mark_use(*index, used);
         }
-        MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
+        MirInstr::Load { address, .. }
+        | MirInstr::LoadBe { address, .. }
+        | MirInstr::Zero { address, .. }
+        | MirInstr::Prefetch { address, .. } => {
             mark_use(*address, used);
         }
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
             mark_use(*address, used);
             mark_use(*value, used);
         }
-        MirInstr::Zero { address, .. } => mark_use(*address, used),
         MirInstr::BoundsCheck { index, length } => {
             mark_use(*index, used);
             mark_use(*length, used);

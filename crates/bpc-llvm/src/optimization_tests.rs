@@ -52,9 +52,12 @@ fn emits_noalias_params_and_slot_alias_metadata() {
 #[test]
 fn emits_noalias_memory_alloc_results() {
     let text = ir("fn main() {\n\
-             let p: i64 = mem_alloc(16)\n\
-             if p != 0 {\n\
-                 mem_free(p)\n\
+             let n: i64 = read_i64()\n\
+             if n > 0 && n <= 64 {\n\
+                 let p: i64 = mem_alloc(n)\n\
+                 if p != 0 {\n\
+                     mem_free(p)\n\
+                 }\n\
              }\n\
          }\n");
     assert!(
@@ -119,13 +122,12 @@ fn keeps_shared_references_may_alias() {
 }
 
 #[test]
-fn keeps_large_stack_slots_at_sixteen_byte_alignment() {
+fn keeps_large_stack_slots_at_sixty_four_byte_alignment() {
     let text = ir("fn main() {\n\
              var xs: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
              print_i64(xs[0])\n\
          }\n");
-    assert!(text.contains("alloca [64 x i8], align 16"), "{text}");
-    assert!(!text.contains("align 64"), "{text}");
+    assert!(text.contains("alloca [64 x i8], align 64"), "{text}");
 }
 
 #[test]

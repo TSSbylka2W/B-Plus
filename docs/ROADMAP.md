@@ -19,11 +19,11 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 
 Проверки:
 
-- `cargo test --workspace` — 607 тестов, 0 failed;
+- `cargo test --workspace` — 681 тест, 0 failed;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без
   предупреждений;
 - `cargo fmt --all -- --check` — без расхождений;
-- `tests/e2e/run.ps1` — Windows: 79/79; `-Target linux` — 76/76 (3
+- `tests/e2e/run.ps1` — Windows: 80/80; `-Target linux` — 77/77 (3
   Windows-only пропущены; ELF на Windows-хосте проверяются структурно;
   2 LLVM-кейса без `clang` в `PATH` — по маркерам IR; freestanding — по
   ELF/flat-структуре);
@@ -99,11 +99,16 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
   нонсы (`E0465`), `#[hot_path]`/`#[pin_core]` (`E0466`), SIMD-поиск/суммы и
   `monotonic_ms`, kernel-bypass `af_xdp_*`/`rio_*` с graceful `-1`.
 - **Оптимизации.** Stream Fusion в MIR (слияние соседних counted-циклов
-  `for i in S..E` с независимыми телами), CMOV, AVX2/SSE2 runtime
-  CPUID-dispatch для `mem_find_pattern`/`mem_checksum32` (`VPTEST` zero-skip,
-  `vzeroupper`), LLVM-аннотации `fastcc`, `@llvm.assume`, `align 16`,
-  `noalias`, `nounwind willreturn`; strength reduction степеней двойки и
-  `magic.rs` для не-степенных делителей на нативном пути.
+  `for i in S..E` с независимыми телами), polyhedral-проход (анализ
+  зависимостей, fusion соседних гнёзд, 2D/3D tiling, interchange, skew
+  треугольных циклов), произведение доменов интервал × сравнение по модулю ×
+  KnownBits с ветвлением по доказанным предикатам, закрытые формулы линейных
+  и квадратичных полиномиальных сумм, 4-полосное расщепление моноидных
+  циклов, CMOV, AVX2/SSE2 runtime CPUID-dispatch для
+  `mem_find_pattern`/`mem_checksum32` (`VPTEST` zero-skip, `vzeroupper`),
+  LLVM-аннотации `fastcc`, `@llvm.assume`, `align 16`, `noalias`,
+  `nounwind willreturn`; strength reduction степеней двойки и `magic.rs` для
+  не-степенных делителей на нативном пути.
 - **Сборка.** `bpc build` (как `run`, только запись образа); `bpc doctor`
   печатает строку `llvm:`.
 
@@ -117,13 +122,14 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 - Декларативный `bitstruct`/`net_header`, `#[total]`+`deadline_ms` для
   PLAN-машин, опциональный Linux seccomp.
 - YMM tiling, masked tails и учёт регистрового давления для Stream Fusion;
-  `VPSHUFB` lookup synthesis, `VPGATHERDD`, `POPCNT`/`PDEP`,
-  `std/succinct.bplus`, `Bijection`, SIMD DFA, polyhedral scheduler.
+  аппаратный SLP-векторный кодогенератор (сейчас 4-полосное расщепление
+  моноидных циклов даёт скалярные независимые полосы, которые бэкенд может
+  векторизовать), `VPSHUFB` lookup synthesis, `VPGATHERDD`, `POPCNT`/`PDEP`,
+  `std/succinct.bplus`, `Bijection`, SIMD DFA; автопараллельный `~>`.
 - Фиберы/зелёные потоки, единый сетевой поллер поверх IOCP/epoll/io_uring.
 - Расширенные доказательства границ срезов и реляционных связей.
 - SoA-раскладка, стабильный ABI, инструменты DLL.
 - Захватывающие замыкания в `thread_spawn`, многоаргументные итераторы
   замыканий, self-host bootstrap.
 - Поддержка остальных builtin'ов (`net_set_timeout` и др.) в `bpc-llvm`,
-  чтобы `--release` не требовал `--backend native`; временные строки
-  `str_concat` в LLVM-рантайме сейчас не освобождаются.
+  чтобы `--release` не требовал `--backend native`.

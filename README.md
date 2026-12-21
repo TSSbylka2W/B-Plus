@@ -90,18 +90,23 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 перечислены в `FORMAL.md`, §9 (механической формальной верификации нет).
 
 ```text
-Emp 1.  607 workspace-тестов; E2E: 79 кейсов на Windows-цели,
-        76 — на Linux-цели (3 Windows-only). Срез 2026-12-21.
+Emp 1.  681 workspace-тест; E2E: 80 кейсов на Windows-цели,
+        77 — на Linux-цели (3 Windows-only). Срез 2026-12-21.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
-Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 20 задач,
-        benchmarks/RESULTS.md): field_stream 0.26 · matmul_large 0.59 ·
-        chacha20 0.64 · varint_decode 0.72 · parallel_reduce 0.73 ·
-        conv2d_stencil 0.74 · simd_hashmap 0.88 · sieve 0.89 · collatz 0.95 ·
-        sort 0.95 · arena_tree 0.97 · http_json_serde 0.94;
-        медленнее hash_probe 1.15 и lz_compress 1.16; пик памяти B-Plus
-        ниже Rust на всех задачах (0.89–0.97x; 3.17–3.57 MiB против
-        3.47–3.83 MiB в обычных, arena_tree 18.01 против 18.59 MiB,
-        http_json_serde 3.19 против 3.52 MiB).
+Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
+        benchmarks/RESULTS.md, 2026-12-21 23:32): field_stream 0.23 ·
+        json_scan 0.56 · matmul_large 0.60 · chacha20 0.69 ·
+        conv2d_stencil 0.76 · fib 0.79 · sobel_blur_simd 0.79 ·
+        simd_hashmap 0.80 · varint_decode 0.80 · nbody 0.83 ·
+        parallel_reduce 0.83 · matmul 0.85 · work_stealing_queue 0.91 ·
+        sort 0.94 · http_json_serde 0.96 · loop_sum 0.96 · regex_dfa 0.98;
+        паритет: collatz 1.00; медленнее: sieve 1.01, arena_tree 1.03,
+        raytrace_bvh 1.03, hash_probe 1.13, lz_compress 1.15,
+        sha256_blocks 1.32, mpmc_pipeline 1.32, astar_grid 1.34.
+        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x;
+        в обычных задачах 3.19–3.58 MiB против 3.49–3.89 MiB,
+        arena_tree 18.04 против 18.61 MiB, simd_hashmap 20.75 против
+        21.43 MiB, sobel_blur_simd 14.98 против 15.66 MiB).
 ```
 
 ## 2. Математический синтаксис
@@ -403,12 +408,39 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 
 `tests/lessons/` проверяется `crates/bpc-cli/tests/lessons.rs`; VM/native/LLVM
 сравниваются в `crates/bpc-cli/tests/differential.rs`. В `tests/e2e/cases.txt`
-79 кейсов: Windows — 79, Linux-цель — 76 (3 Windows-only: `threads`, `atomics`,
+80 кейсов: Windows — 80, Linux-цель — 77 (3 Windows-only: `threads`, `atomics`,
 `thread_pool`; ELF-образы на Windows-хосте проверяются структурно; 2 LLVM-кейса
 без `clang` в `PATH` проверяются по маркерам IR). Раннер хранит временные файлы
 в `target/e2e-tmp`.
 
-## 8. Структура
+## 8. Ограниченные проходы оптимизатора
+
+В `bpc-mir` работают пять экспериментальных MIR-проходов. Все они
+ограничены явными бюджетами (инструкции, vregs, число переписываний),
+проверяются unit-тестами и дифференциальными тестами VM/native/LLVM
+(`crates/bpc-cli/tests/advanced_optimizations.rs`).
+
+| Модуль | Тип | Формула / правило | Что достигается |
+|---|---|---|---|
+| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS-супероптимизатор битовых конусов (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS-маска `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` раундов; цена кандидата `≤ 5`, конус `≤ 12` узлов | сворачивает `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; принимает замену только при `|cone′| < |cone|` |
+| `opt_egraph*.rs` | ограниченная e-graph сатурация и извлечение | классы `find`; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 4` итерации, `≤ 256` слияний, `≤ 256` узлов | убирает цепочки тождеств и дубликаты, выбирает минимальную форму слайса |
+| `opt_tropical.rs` | тропические полукольца `(ℤ∪{∞}, min, +)` и `(ℤ∪{−∞}, max, +)` для `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; свёртка констант; повтор `⊕(x,y)` → предыдущий dest | устраняет повторные вызовы и лишние вычисления; `≤ 8` переписываний |
+| `opt_conv_fft*.rs` | матчер 4-точечной циклической свёртки/корреляции над 8 листьями (`±2²²`) | 16 произведений → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; выходы `(u ± 2·pr/pi) >> 2` | заменяет 16 умножений на 5 при точном совпадении семейства; численно проверено на 24 входах |
+| `opt_dual_numbers.rs`, `opt_counts.rs` | правила дуальных чисел (`ε²=0`) для пар произведений | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` при более раннем `r=xy` | удаляет дублирующие и нулевые умножения |
+
+Порядок проходов в `optimize_function_core`:
+
+```text
+simplify_anf → reduce_superopt → reduce_egraph → reduce_conv_fft →
+reduce_dual_products → reduce_bilinear
+```
+
+Тяжёлых внешних решателей нет: SAT-синтез перебирает таблицы истинности
+для `≤ 3` переменных, e-graph и свёртка ограничены сверху, а FFT-матчер
+проверяет только локальные сайты умножений/сложений. Формулы и границы
+применимости — в [docs/FORMAL.md](docs/FORMAL.md), §8.8.1.
+
+## 9. Структура
 
 ```text
 crates/
@@ -436,7 +468,7 @@ docs/               документация
 AGENTS/             документация для разработчиков
 ```
 
-## 9. Лицензия
+## 10. Лицензия
 
 MIT. См. [LICENSE](LICENSE).
 
@@ -479,15 +511,19 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 ```
 
 No mechanical formal proof exists; the limits are listed in
-[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 607 workspace tests;
-E2E 79 on Windows and 76 on the Linux target; benchmarks (B-Plus/Rust by min,
-20 tasks): field_stream 0.26, matmul_large 0.59, chacha20 0.64,
-varint_decode 0.72, parallel_reduce 0.73, conv2d_stencil 0.74,
-simd_hashmap 0.88, sieve 0.89, collatz 0.95, sort 0.95, arena_tree 0.97,
-http_json_serde 0.94; slower on hash_probe 1.15 and lz_compress 1.16;
-B-Plus peak memory is lower on all 20 tasks (0.89-0.97x; 3.17-3.57 MiB vs
-3.47-3.83 MiB on regular tasks, arena_tree 18.01 vs 18.59 MiB,
-http_json_serde 3.19 vs 3.52 MiB)
+[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 681 workspace tests;
+E2E 80 on Windows and 77 on the Linux target; benchmarks (B-Plus/Rust by min,
+26 tasks, 2026-12-21 23:32): field_stream 0.23, json_scan 0.56,
+matmul_large 0.60, chacha20 0.69, conv2d_stencil 0.76, fib 0.79,
+sobel_blur_simd 0.79, simd_hashmap 0.80, varint_decode 0.80, nbody 0.83,
+parallel_reduce 0.83, matmul 0.85, work_stealing_queue 0.91, sort 0.94,
+http_json_serde 0.96, loop_sum 0.96, regex_dfa 0.98; parity on collatz 1.00;
+slower on sieve 1.01, arena_tree 1.03, raytrace_bvh 1.03, hash_probe 1.13,
+lz_compress 1.15, sha256_blocks 1.32, mpmc_pipeline 1.32 and astar_grid 1.34.
+B-Plus peak memory is lower on all 26 tasks (0.65-0.97x;
+3.19-3.58 MiB vs 3.49-3.89 MiB on regular tasks, arena_tree 18.04 vs
+18.61 MiB, simd_hashmap 20.75 vs 21.43 MiB, sobel_blur_simd 14.98 vs
+15.66 MiB)
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
 ## Mathematical syntax (canonical)
@@ -611,6 +647,32 @@ and labelled there as the archive
 | Entry | `fn main()`, `entry main {}`, `async fn main()` | `fn main()` |
 | Operators | fixed precedence, no overloading; `~>` pipeline below `\|\|` | overloading via `std::ops` |
 | Diagnostics | 119 codes `E0xxx`, `bpc explain`, machine `fixes` | rustc / clippy |
+
+## Bounded optimizer passes
+
+`bpc-mir` includes five experimental MIR passes. Each is bounded by explicit
+limits (instructions, vregs, rewrites) and covered by unit tests plus
+VM/native/LLVM differential tests (`crates/bpc-cli/tests/advanced_optimizations.rs`).
+
+| Module | Type | Formula / rule | What it achieves |
+|---|---|---|---|
+| `opt_sat.rs`, `opt_superopt*.rs` | SAT/CEGIS superoptimizer for bit cones (`i64`/`u64`) | `sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^a`, `k ≤ 3`; CEGIS `M ← M ∪ {row(sig(C) ⊕ sig(S))}`, `≤ 12` rounds; candidate cost `≤ 5`, cone `≤ 12` nodes | rewrites `(a ∨ b) ∧ ¬(a ∧ b) → a ⊕ b`; accepts only when `|cone′| < |cone|` |
+| `opt_egraph*.rs` | bounded e-graph saturation and extraction | `find` classes; `x+0=x`, `x−0=x`, `x−x=0`, `(x+y)−x=y`, `x·1=x`, `x·0=0`, `x∧x=x`, `x⊕x=0`, `¬¬x=x`; `cost(Bin)=1+c_l+c_r`; `≤ 4` iterations, `≤ 256` merges, `≤ 256` nodes | removes identity chains and duplicates, picks the cheapest slice form |
+| `opt_tropical.rs` | tropical semirings `(ℤ∪{∞}, min, +)` and `(ℤ∪{−∞}, max, +)` for `min_i64`/`max_i64` | `⊕(x,x)=x`; `min(x,max(x,y))=x`, `max(x,min(x,y))=x`; constant folding; repeated `⊕(x,y)` → previous dest | removes repeated calls and redundant work; `≤ 8` rewrites |
+| `opt_conv_fft*.rs` | matcher for 4-point cyclic convolution/correlation over 8 leaves (`±2²²`) | 16 products → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; outputs `(u ± 2·pr/pi) >> 2` | replaces 16 multiplications by 5 on an exact family match; numerically checked on 24 inputs |
+| `opt_dual_numbers.rs`, `opt_counts.rs` | dual-number rules (`ε²=0`) for product pairs | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` when earlier `r=xy` | removes duplicate and zero products |
+
+Pass order in `optimize_function_core`:
+
+```text
+simplify_anf → reduce_superopt → reduce_egraph → reduce_conv_fft →
+reduce_dual_products → reduce_bilinear
+```
+
+There are no heavy external solvers: SAT synthesis enumerates truth tables
+over `≤ 3` variables, e-graph work and convolution matching are capped, and
+the FFT matcher inspects only local multiply/add sites. Formulas and limits
+are in [docs/FORMAL.md](docs/FORMAL.md), §8.8.1.
 
 ## Build (Windows)
 
