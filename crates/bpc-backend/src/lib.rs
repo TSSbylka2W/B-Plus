@@ -26,6 +26,7 @@ mod emit_mem;
 mod emit_offset;
 mod emit_opt;
 mod emit_regs;
+mod emit_scan;
 mod emit_terminator;
 mod emit_typed;
 mod emit_util;

@@ -127,11 +127,13 @@ fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::ScanEq { dest, .. }
         | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }
@@ -155,6 +157,17 @@ fn collect_uses(instr: &MirInstr, out: &mut Vec<MirVReg>) {
         | MirInstr::VectorUnary {
             operand: source, ..
         } => out.push(*source),
+        MirInstr::ScanEq { source, byte, .. } => {
+            out.push(*source);
+            out.push(*byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            out.push(*dest);
+            out.push(*data);
+            out.push(*table);
+        }
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }

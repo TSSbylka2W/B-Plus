@@ -127,6 +127,8 @@ pub enum BuiltinFunction {
     MmioWriteU16,
     MmioWriteU32,
     MmioWriteU64,
+    ScanEq,
+    ShuffleLut,
 }
 
 impl BuiltinFunction {
@@ -271,6 +273,8 @@ impl BuiltinFunction {
             "mmio_write_u16" => Some(Self::MmioWriteU16),
             "mmio_write_u32" => Some(Self::MmioWriteU32),
             "mmio_write_u64" => Some(Self::MmioWriteU64),
+            "scan_eq" => Some(Self::ScanEq),
+            "shuffle_lut" => Some(Self::ShuffleLut),
             _ => None,
         }
     }

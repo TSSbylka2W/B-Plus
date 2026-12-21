@@ -122,6 +122,17 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
             fix(dest);
             fix(operand);
         }
+        MirInstr::ScanEq { source, byte, .. } => {
+            fix(source);
+            fix(byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            fix(dest);
+            fix(data);
+            fix(table);
+        }
         MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => fix(operand),
         MirInstr::Call {
             callee, args, sret, ..

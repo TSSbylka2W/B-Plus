@@ -19,6 +19,8 @@ pub(super) fn is_builtin(name: &str) -> bool {
                 | "nonce_consume"
                 | "mem_find_pattern"
                 | "mem_checksum32"
+                | "scan_eq"
+                | "shuffle_lut"
                 | "mem_copy"
                 | "mem_set"
                 | "mem_read_u8"

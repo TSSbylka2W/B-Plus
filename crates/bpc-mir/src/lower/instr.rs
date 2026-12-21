@@ -160,6 +160,16 @@ impl Lowerer<'_> {
     }
 
     fn lower_function_ref(&mut self, dest: RegId, function: bpc_hir::FunctionId) {
+        self.function_refs.insert(dest, function);
+        if self.is_scan_function(function) {
+            self.emit_into(dest, |lower, dest| {
+                lower.emit(MirInstr::Const {
+                    dest,
+                    value: MirConst::Int(0),
+                });
+            });
+            return;
+        }
         self.emit_into(dest, |lower, dest| {
             lower.emit(MirInstr::FuncAddr { dest, function });
         });
@@ -230,6 +240,11 @@ impl Lowerer<'_> {
     }
 
     fn lower_call(&mut self, dest: RegId, callee: RegId, args: &[RegId]) {
+        if let Some(function) = self.scan_builtin_of(callee)
+            && self.lower_scan_builtin(function, dest, args)
+        {
+            return;
+        }
         let callee_vreg = self.reg_vreg(callee);
         let mut lowered_args = Vec::with_capacity(args.len());
         for arg in args {

@@ -227,8 +227,7 @@ impl<'a> Vm<'a> {
                 set(regs, *dest, value)
             }
             MirInstr::FuncAddr { dest, function } => {
-                let value = u64::try_from(function.index()).unwrap_or(0);
-                set(regs, *dest, value)
+                set(regs, *dest, u64::try_from(function.index()).unwrap_or(0))
             }
             MirInstr::Call {
                 dest,
@@ -240,10 +239,7 @@ impl<'a> Vm<'a> {
                 let offset = frame.offsets.get(slot.index()).copied().unwrap_or(0);
                 set(regs, *dest, frame.base.saturating_add(offset))
             }
-            MirInstr::GlobalAddr { dest, global } => {
-                let value = self.global(*global)?;
-                set(regs, *dest, value)
-            }
+            MirInstr::GlobalAddr { dest, global } => set(regs, *dest, self.global(*global)?),
             MirInstr::Offset { dest, base, bytes } => {
                 let value = reg(regs, *base)?.wrapping_add_signed(*bytes);
                 set(regs, *dest, value)
@@ -272,7 +268,9 @@ impl<'a> Vm<'a> {
             MirInstr::BoundsCheck { index, length } => bounds_check(regs, *index, *length),
             MirInstr::VectorBinary { .. }
             | MirInstr::VectorUnary { .. }
-            | MirInstr::VectorCompare { .. } => self.exec_vector(instr, regs),
+            | MirInstr::VectorCompare { .. }
+            | MirInstr::ScanEq { .. }
+            | MirInstr::ShuffleLut { .. } => self.exec_simd(instr, regs),
             MirInstr::Select {
                 dest,
                 condition,

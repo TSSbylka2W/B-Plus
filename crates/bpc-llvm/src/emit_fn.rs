@@ -25,6 +25,39 @@ pub struct FnEmitter<'a> {
     pub(crate) slot_scopes: Vec<Option<usize>>,
     pub(crate) alias_lists: Vec<Option<usize>>,
     pub(crate) noalias_lists: Vec<NoAliasList>,
+    promoted: Vec<bool>,
+    ssa_values: Vec<Option<String>>,
+}
+
+fn promotable_vregs(function: &MirFunction, count: usize) -> Vec<bool> {
+    let mut defs = vec![0_usize; count];
+    let mut entry_def = vec![false; count];
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        for instr in &block.instrs {
+            if let Some(dest) = crate::analysis::dest_of(instr) {
+                defs[dest.index()] += 1;
+                if block_index == function.entry.index() {
+                    entry_def[dest.index()] = true;
+                }
+            }
+        }
+    }
+    let mut live = vec![false; count];
+    for param in &function.params {
+        live[param.index()] = true;
+    }
+    if let Some(sret) = function.sret {
+        live[sret.index()] = true;
+    }
+    (0..count)
+        .map(|index| {
+            if live[index] {
+                defs[index] == 0
+            } else {
+                defs[index] == 1 && entry_def[index]
+            }
+        })
+        .collect()
 }
 
 pub fn emit_function(
@@ -52,6 +85,8 @@ impl<'a> FnEmitter<'a> {
         facts: Vec<Vec<InstrFacts>>,
     ) -> Self {
         let slots = function.slots.len();
+        let promoted = promotable_vregs(function, analysis.vtypes.len());
+        let ssa_values = vec![None; analysis.vtypes.len()];
         Self {
             module,
             function,
@@ -64,6 +99,8 @@ impl<'a> FnEmitter<'a> {
             slot_scopes: vec![None; slots],
             alias_lists: vec![None; slots],
             noalias_lists: vec![NoAliasList::Uncomputed; slots],
+            promoted,
+            ssa_values,
         }
     }
 
@@ -121,6 +158,9 @@ impl<'a> FnEmitter<'a> {
     fn emit_entry(&mut self) {
         self.push("entry:".to_owned());
         for index in 0..self.analysis.vtypes.len() {
+            if self.promoted[index] {
+                continue;
+            }
             let ty = self.analysis.vtypes[index];
             self.push(format!("  %v{index} = alloca {ty}, align 8"));
         }
@@ -136,6 +176,10 @@ impl<'a> FnEmitter<'a> {
             ));
         }
         for (position, param) in self.function.params.iter().enumerate() {
+            if self.promoted[param.index()] {
+                self.ssa_values[param.index()] = Some(format!("%p{position}"));
+                continue;
+            }
             let ty = self.vtype(*param);
             self.push(format!(
                 "  store {ty} %p{position}, ptr %v{}, align 8",
@@ -144,10 +188,14 @@ impl<'a> FnEmitter<'a> {
         }
         if let Some(sret) = self.function.sret {
             let position = self.function.params.len();
-            self.push(format!(
-                "  store ptr %p{position}, ptr %v{}, align 8",
-                sret.index()
-            ));
+            if self.promoted[sret.index()] {
+                self.ssa_values[sret.index()] = Some(format!("%p{position}"));
+            } else {
+                self.push(format!(
+                    "  store ptr %p{position}, ptr %v{}, align 8",
+                    sret.index()
+                ));
+            }
         }
         self.emit_entry_assumes();
         self.push(format!("  br label %b{}", self.function.entry.index()));
@@ -183,6 +231,11 @@ impl<'a> FnEmitter<'a> {
     }
 
     pub fn load_reg(&mut self, reg: MirVReg) -> String {
+        if self.promoted[reg.index()] {
+            return self.ssa_values[reg.index()]
+                .clone()
+                .unwrap_or_else(|| "poison".to_owned());
+        }
         let ty = self.vtype(reg);
         let value = self.fresh();
         self.push(format!(
@@ -193,6 +246,10 @@ impl<'a> FnEmitter<'a> {
     }
 
     pub fn store_reg(&mut self, reg: MirVReg, value: &str) {
+        if self.promoted[reg.index()] {
+            self.ssa_values[reg.index()] = Some(value.to_owned());
+            return;
+        }
         let ty = self.vtype(reg);
         self.push(format!(
             "  store {ty} {value}, ptr %v{}, align 8",

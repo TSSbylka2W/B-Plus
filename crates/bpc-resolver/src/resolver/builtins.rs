@@ -127,4 +127,6 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "mmio_write_u16",
     "mmio_write_u32",
     "mmio_write_u64",
+    "scan_eq",
+    "shuffle_lut",
 ];

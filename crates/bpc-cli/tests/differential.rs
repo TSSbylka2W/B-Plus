@@ -182,3 +182,70 @@ fn vm_native_and_llvm_agree_on_vectors() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const SCANNER_SOURCE: &str = "fn main() {\n\
+    let a: [16]u8 = [3, 1, 3, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3]\n\
+    print_i64(a.scan_eq(3) as i64)\n\
+    print_i64(a.scan_eq(99) as i64)\n\
+    let same: [16]u8 = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]\n\
+    print_i64(same.scan_eq(7) as i64)\n\
+    let b: [32]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 200]\n\
+    print_i64(b.scan_eq(200) as i64)\n\
+    print_i64(b.scan_eq(15) as i64)\n\
+    let lut_arr: [16]u8 = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]\n\
+    let r: [16]u8 = a.shuffle_lut(lut_arr)\n\
+    print_i64(r[0] as i64)\n\
+    print_i64(r[1] as i64)\n\
+    print_i64(r[15] as i64)\n\
+    let tl: [32]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84]\n\
+    let rw: [32]u8 = b.shuffle_lut(tl)\n\
+    print_i64(rw[0] as i64)\n\
+    print_i64(rw[15] as i64)\n\
+    print_i64(rw[17] as i64)\n\
+    print_i64(rw[31] as i64)\n\
+    let low: [16]u8 = [0, 128, 1, 129, 2, 130, 3, 131, 4, 132, 5, 133, 6, 134, 7, 135]\n\
+    let tl16: [16]u8 = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]\n\
+    let rl: [16]u8 = low.shuffle_lut(tl16)\n\
+    print_i64(rl[0] as i64)\n\
+    print_i64(rl[1] as i64)\n\
+    print_i64(rl[15] as i64)\n\
+    let va: BitPlane<128> = a as BitPlane<128>\n\
+    let vl: BitPlane<128> = lut_arr as BitPlane<128>\n\
+    let vo: BitPlane<128> = va.shuffle_lut(vl)\n\
+    let vr: [16]u8 = vo as [16]u8\n\
+    print_i64(va.scan_eq(3) as i64)\n\
+    print_i64(vr[0] as i64)\n\
+    print_i64(vr[15] as i64)\n\
+    let vw: BitPlane<256> = b as BitPlane<256>\n\
+    let vt: BitPlane<256> = tl as BitPlane<256>\n\
+    let vwo: BitPlane<256> = vw.shuffle_lut(vt)\n\
+    let vwr: [32]u8 = vwo as [32]u8\n\
+    print_i64(vw.scan_eq(200) as i64)\n\
+    print_i64(vwr[17] as i64)\n\
+    print_i64(vwr[31] as i64)\n\
+}\n";
+
+#[test]
+fn vm_native_and_llvm_agree_on_scanner_builtins() {
+    check_case("scanner", SCANNER_SOURCE);
+    let dir = temp_dir("scanner-ir");
+    let path = dir.join("scanner.bplus");
+    std::fs::write(&path, SCANNER_SOURCE).expect("write scanner source");
+    let ir = bpc()
+        .args(["emit-llvm", &path.to_string_lossy()])
+        .output()
+        .expect("emit scanner llvm ir");
+    assert!(ir.status.success());
+    let text = String::from_utf8_lossy(&ir.stdout);
+    for marker in [
+        "icmp eq <16 x i8>",
+        "icmp eq <32 x i8>",
+        "bitcast <16 x i1>",
+        "bitcast <32 x i1>",
+        "llvm.x86.avx2.pshuf.b",
+        "llvm.x86.ssse3.pshuf.b.128",
+    ] {
+        assert!(text.contains(marker), "llvm ir missing `{marker}`");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

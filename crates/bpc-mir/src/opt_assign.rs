@@ -119,6 +119,17 @@ fn count_uses(instr: &MirInstr, uses: &mut [u32]) {
             add(*dest);
             add(*operand);
         }
+        MirInstr::ScanEq { source, byte, .. } => {
+            add(*source);
+            add(*byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            add(*dest);
+            add(*data);
+            add(*table);
+        }
         MirInstr::Call {
             callee, args, sret, ..
         } => {

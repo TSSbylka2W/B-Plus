@@ -130,6 +130,9 @@ impl Lowerer<'_> {
         if let Some(kind) = self.lower_enum_constructor(callee, args) {
             return kind;
         }
+        if let Some(kind) = self.lower_scan_call(callee, args) {
+            return kind;
+        }
         if self.is_len_builtin(callee)
             && args.len() == 1
             && let Ty::Array {

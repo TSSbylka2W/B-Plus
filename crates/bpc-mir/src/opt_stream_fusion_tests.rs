@@ -1,19 +1,5 @@
-use crate::ir::{MirFunction, MirTerminator};
 use crate::opt_stage5_tests::{function, optimized};
-
-fn loop_count(function: &MirFunction) -> usize {
-    function
-        .blocks
-        .iter()
-        .enumerate()
-        .filter(|(index, block)| {
-            matches!(
-                block.terminator.as_ref(),
-                Some(MirTerminator::Goto(target)) if target.index() <= *index
-            )
-        })
-        .count()
-}
+use crate::opt_tiling_tests::loop_nests;
 
 const INDEPENDENT_THREE_LOOPS: &str = "fn fuse_three(n: i64) -> i64 {\n\
     var xs: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
@@ -31,7 +17,7 @@ const INDEPENDENT_THREE_LOOPS: &str = "fn fuse_three(n: i64) -> i64 {\n\
 fn fuses_adjacent_counted_loops() {
     let program = optimized(INDEPENDENT_THREE_LOOPS);
     let fused = function(&program, "fuse_three");
-    assert_eq!(loop_count(fused), 1);
+    assert_eq!(loop_nests(fused), 1);
 }
 
 #[test]
@@ -47,7 +33,7 @@ fn fuses_loops_with_symbolic_start_and_bound() {
         fn main() { print_i64(fuse_symbolic(0, 8)) }\n";
     let program = optimized(source);
     let fused = function(&program, "fuse_symbolic");
-    assert_eq!(loop_count(fused), 1);
+    assert_eq!(loop_nests(fused), 1);
 }
 
 #[test]
@@ -63,7 +49,7 @@ fn keeps_loops_when_second_reads_first_scalar_definition() {
         fn main() { print_i64(dependent(8)) }\n";
     let program = optimized(source);
     let kept = function(&program, "dependent");
-    assert_eq!(loop_count(kept), 2);
+    assert_eq!(loop_nests(kept), 2);
 }
 
 #[test]
@@ -78,7 +64,7 @@ fn keeps_loops_with_different_bounds() {
         fn main() { print_i64(mismatch(4, 4)) }\n";
     let program = optimized(source);
     let kept = function(&program, "mismatch");
-    assert_eq!(loop_count(kept), 2);
+    assert_eq!(loop_nests(kept), 2);
 }
 
 #[test]
@@ -93,7 +79,7 @@ fn keeps_loops_with_different_comparison() {
         fn main() { print_i64(bounds(4)) }\n";
     let program = optimized(source);
     let kept = function(&program, "bounds");
-    assert_eq!(loop_count(kept), 2);
+    assert_eq!(loop_nests(kept), 2);
 }
 
 #[test]
@@ -108,5 +94,5 @@ fn keeps_loops_when_body_has_call() {
         fn main() { print_i64(side(2)) }\n";
     let program = optimized(source);
     let kept = function(&program, "side");
-    assert_eq!(loop_count(kept), 2);
+    assert_eq!(loop_nests(kept), 2);
 }

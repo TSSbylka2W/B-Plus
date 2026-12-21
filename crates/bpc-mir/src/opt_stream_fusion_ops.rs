@@ -98,11 +98,13 @@ pub fn instr_dest(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
+        | MirInstr::ScanEq { dest, .. }
         | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }
@@ -214,6 +216,17 @@ pub fn rewrite_operands(instr: &mut MirInstr, from: MirVReg, to: MirVReg) {
         MirInstr::VectorUnary { operand, .. }
         | MirInstr::Unary { operand, .. }
         | MirInstr::Cast { operand, .. } => swap(operand),
+        MirInstr::ScanEq { source, byte, .. } => {
+            swap(source);
+            swap(byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            swap(dest);
+            swap(data);
+            swap(table);
+        }
         MirInstr::Call {
             callee, args, sret, ..
         } => {

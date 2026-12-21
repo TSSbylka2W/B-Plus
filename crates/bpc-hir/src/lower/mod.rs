@@ -5,6 +5,7 @@ mod literal;
 mod pattern;
 mod pin;
 mod pipeline;
+mod scan_calls;
 mod stmt;
 mod top;
 mod types;

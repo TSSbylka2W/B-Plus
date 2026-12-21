@@ -201,6 +201,14 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             mark(state, *left);
             mark(state, *right);
         }
+        MirInstr::ScanEq { source, .. } => mark(state, *source),
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            mark(state, *dest);
+            mark(state, *data);
+            mark(state, *table);
+        }
         MirInstr::Select {
             dest,
             then_value,

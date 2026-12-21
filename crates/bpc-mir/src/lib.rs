@@ -43,6 +43,7 @@ mod opt_stream_fusion_mem;
 mod opt_stream_fusion_ops;
 mod opt_stream_fusion_plan;
 mod opt_strength;
+mod opt_tiling;
 mod verify;
 
 #[cfg(test)]
@@ -67,6 +68,8 @@ mod opt_stage5_tests;
 mod opt_stream_fusion_tests;
 #[cfg(test)]
 mod opt_tests;
+#[cfg(test)]
+mod opt_tiling_tests;
 
 pub use error::MirError;
 pub use ids::{MirBlockId, MirSlotId, MirVReg};

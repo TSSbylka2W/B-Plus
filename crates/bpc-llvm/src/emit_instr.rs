@@ -64,6 +64,18 @@ impl FnEmitter<'_> {
                 right,
                 ty,
             } => self.emit_vector_compare(*dest, *op, *left, *right, ty),
+            MirInstr::ScanEq {
+                dest,
+                source,
+                byte,
+                ty,
+            } => self.emit_scan_eq(*dest, *source, *byte, ty),
+            MirInstr::ShuffleLut {
+                dest,
+                data,
+                table,
+                ty,
+            } => self.emit_shuffle_lut(*dest, *data, *table, ty),
             MirInstr::Select {
                 dest,
                 condition,

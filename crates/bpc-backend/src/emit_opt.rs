@@ -212,6 +212,17 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
             bump(uses, *dest);
             bump(uses, *operand);
         }
+        MirInstr::ScanEq { source, byte, .. } => {
+            bump(uses, *source);
+            bump(uses, *byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            bump(uses, *dest);
+            bump(uses, *data);
+            bump(uses, *table);
+        }
         MirInstr::Zero { address, .. } => bump(uses, *address),
         MirInstr::BoundsCheck { index, length } => {
             bump(uses, *index);

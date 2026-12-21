@@ -22,7 +22,8 @@ pub fn written_dest(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::Binary { dest, .. }
         | MirInstr::Select { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::ScanEq { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         _ => None,
     }
