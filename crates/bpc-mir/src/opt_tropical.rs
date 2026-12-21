@@ -2,6 +2,7 @@ use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr};
 use crate::opt_inline::resolve_functions;
 use crate::opt_stream_fusion_ops::ValueFacts;
+use crate::opt_tropical_select::{compare_defs, select_tropical};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::HashMap;
@@ -27,7 +28,7 @@ pub fn reduce_tropical(
     builtins: &HashMap<FunctionId, BuiltinFunction>,
 ) {
     let total: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
-    if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS || builtins.is_empty() {
+    if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS {
         return;
     }
     for _ in 0..MAX_REWRITES {
@@ -152,6 +153,38 @@ fn i64_ty(function: &MirFunction, reg: MirVReg) -> bool {
         .is_some_and(|info| info.ty == Ty::Int(IntKind::I64))
 }
 
+fn is_sync_builtin(builtin: BuiltinFunction) -> bool {
+    matches!(
+        builtin,
+        BuiltinFunction::AtomicLoad
+            | BuiltinFunction::AtomicStore
+            | BuiltinFunction::AtomicAdd
+            | BuiltinFunction::AtomicCas
+            | BuiltinFunction::AtomicFence
+            | BuiltinFunction::CpuPause
+            | BuiltinFunction::MutexLock
+            | BuiltinFunction::MutexUnlock
+            | BuiltinFunction::FutexWait
+            | BuiltinFunction::FutexWake
+    )
+}
+
+fn block_has_sync(
+    block: &crate::ir::MirBlock,
+    resolved: &HashMap<MirVReg, FunctionId>,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+) -> bool {
+    block.instrs.iter().any(|instr| {
+        let MirInstr::Call { callee, .. } = instr else {
+            return false;
+        };
+        resolved
+            .get(callee)
+            .and_then(|id| builtins.get(id))
+            .is_some_and(|builtin| is_sync_builtin(*builtin))
+    })
+}
+
 fn apply_rewrite(instr: &mut MirInstr, dest: MirVReg, rewrite: &Rewrite) -> bool {
     *instr = match *rewrite {
         Rewrite::Copy(source) => MirInstr::Copy { dest, source },
@@ -169,12 +202,13 @@ fn rewrite_once(
 ) -> bool {
     let defs = definition_counts(function);
     let facts = ValueFacts::build(function);
+    let compares = compare_defs(function, &defs);
     let resolved = resolve_functions(function);
     for block_index in 0..function.blocks.len() {
         let Some(block) = function.blocks.get(block_index) else {
             continue;
         };
-        if block.instrs.len() > MAX_BLOCK_INSTRS {
+        if block.instrs.len() > MAX_BLOCK_INSTRS || block_has_sync(block, &resolved, builtins) {
             continue;
         }
         let mut nodes: HashMap<MirVReg, TropicalNode> = HashMap::new();
@@ -183,42 +217,53 @@ fn rewrite_once(
             let Some(instr) = block.instrs.get(position).cloned() else {
                 continue;
             };
-            let MirInstr::Call {
-                dest: Some(dest),
-                callee,
-                args,
-                sret: None,
-            } = &instr
-            else {
-                continue;
+            let tropical = match &instr {
+                MirInstr::Call {
+                    dest: Some(dest),
+                    callee,
+                    args,
+                    sret: None,
+                } if args.len() == 2 => {
+                    let Some(is_min) = tropical_kind(resolved.get(callee).copied(), builtins)
+                    else {
+                        continue;
+                    };
+                    let pair = [args[0], args[1]];
+                    if !single(&defs, *dest)
+                        || !single(&defs, pair[0])
+                        || !single(&defs, pair[1])
+                        || !single(&defs, *callee)
+                        || !i64_ty(function, *dest)
+                        || !i64_ty(function, pair[0])
+                        || !i64_ty(function, pair[1])
+                    {
+                        continue;
+                    }
+                    (*dest, is_min, pair)
+                }
+                MirInstr::Select { dest, .. } => {
+                    let Some((is_min, pair)) = select_tropical(function, &instr, &compares, &facts)
+                    else {
+                        continue;
+                    };
+                    if !single(&defs, *dest) || !single(&defs, pair[0]) || !single(&defs, pair[1]) {
+                        continue;
+                    }
+                    (*dest, is_min, pair)
+                }
+                _ => continue,
             };
-            if args.len() != 2 {
-                continue;
-            }
-            let Some(is_min) = tropical_kind(resolved.get(callee).copied(), builtins) else {
-                continue;
-            };
-            let pair = [args[0], args[1]];
-            if !single(&defs, *dest)
-                || !single(&defs, pair[0])
-                || !single(&defs, pair[1])
-                || !single(&defs, *callee)
-                || !i64_ty(function, *dest)
-                || !i64_ty(function, pair[0])
-                || !i64_ty(function, pair[1])
-            {
-                continue;
-            }
+            let (dest, is_min, pair) = tropical;
             if let Some(rewrite) = simplify_call(pair, is_min, &nodes, &seen, &facts) {
                 if let Some(block) = function.blocks.get_mut(block_index)
                     && let Some(target) = block.instrs.get_mut(position)
                 {
-                    return apply_rewrite(target, *dest, &rewrite);
+                    return apply_rewrite(target, dest, &rewrite);
                 }
                 return false;
             }
-            nodes.insert(*dest, TropicalNode { is_min, args: pair });
-            seen.push((is_min, pair[0], pair[1], *dest));
+            nodes.insert(dest, TropicalNode { is_min, args: pair });
+            seen.push((is_min, pair[0], pair[1], dest));
         }
     }
     false

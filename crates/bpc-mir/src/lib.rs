@@ -147,6 +147,9 @@ mod opt_tiling_loops;
 mod opt_tropical;
 #[cfg(test)]
 mod opt_tropical_conv_dual_tests;
+mod opt_tropical_select;
+#[cfg(test)]
+mod opt_tropical_select_tests;
 mod verify;
 
 #[cfg(test)]

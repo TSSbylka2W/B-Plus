@@ -9,6 +9,7 @@
 
 ```text
 C:\B-Plus\
+├── .cargo/config.toml       линкер lld для x86_64-pc-windows-gnu
 ├── .github/workflows/ci.yml
 ├── .gitignore
 ├── AGENTS/                 документация для разработчиков и агентов (AGENTS_TREE.md)
@@ -61,8 +62,9 @@ crates/
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
 │                      opt_closed_form*, opt_lattice*, opt_monoid*,
 │                      opt_polyhedral*, opt_string_{cfg,fresh,escape,live,
-│                      free,apply}, opt_inline_tests), verify,
-│                      fuzz_gen/ops/shrink (109)
+│                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
+│                      opt_conv_fft*, opt_dual_numbers, opt_inline_tests),
+│                      verify, fuzz_gen/ops/shrink (174)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
