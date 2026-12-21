@@ -444,7 +444,8 @@ freestanding-образа на хосте невозможно: после за�
 - `std/arena.bplus` — `Arena<T>` с `Handle<T>` и проверкой поколения
   (`arena_new`, `arena_alloc`, `handle_new`, `arena_get`, `arena_get_or`,
   `arena_is_valid`, `arena_remove`, `arena_len`, `arena_free`): удалённый или
-  устаревший хэндл не читает чужой слот;
+  устаревший хэндл не читает чужой слот, удалённые слоты переиспользуются
+  через O(1) free-list, ёмкость до 1 048 576 элементов;
 - `std/iter.bplus` — `Iterator`, `RangeIter`, `SliceIter<T>`, `MapIter<T>`,
   `FilterIter<T>`, `map_iter`/`filter_iter`/`fold`.
 

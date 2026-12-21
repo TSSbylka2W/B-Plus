@@ -398,6 +398,29 @@
   GPU-раскладки и этапы M1–M5 для `std::net`, zero-copy HTTP/WebSocket, raw
   сокетов, SIMD и io_uring.
 
+- Шесть новых парных бенчмарков (`benchmarks/*.bplus` + `benchmarks/rust/*.rs`):
+  `conv2d_stencil` (3×3 Gaussian stencil, 160×160, 1024 итерации),
+  `lz_compress` (LZ77 hash-chain, 32K корзин, 256 KiB × 4), `arena_tree`
+  (500k узлов × 4 раунда: обход, удаление каждого 7-го, повторное
+  использование слотов), `simd_hashmap` (SwissTable-подобная таблица, группы
+  16 байт, `scan_eq`, 1M insert/lookup/delete + 200k), `http_json_serde`
+  (50k циклов JSON + HTTP поверх `std/json.bplus` и `std/string.bplus`),
+  `work_stealing_queue` (`thread_pool_new(1024, 8)`, 512 неравномерных
+  задач через `atomic_add`). Карта бенчмарков — 20 задач в
+  `benchmarks/RESULTS.md`, контрольные суммы B-Plus и Rust совпадают.
+- LLVM-эмиттер (`emit_rotate.rs`): 32-битный поворот
+  `((x << k) | (x >> (32 - k))) & 0xffffffff` (и обратный порядок операндов,
+  `k` 1..31) понижается в `llvm.fshl.i32`; старшие 32 бита `i64` переносятся
+  отдельно.
+- BCE/range-анализ: уточнение границ по произведениям (`a * b <= k` сужает
+  множители) и расширение диапазонов до порогов сравнений, чтобы снимать
+  проверки границ в циклах со ступенчатым индексом; `isqrt` переписан на
+  целочисленный двоичный поиск.
+- `std/arena.bplus`: `Arena<T>` получила O(1) free-list и повторное
+  использование удалённых слотов (`links`, `next_index`, `live`), ёмкость
+  до 1 048 576 элементов в пределах лимита байт; API и e2e `arena_handles`
+  сохранены.
+
 ### Изменено
 
 - 1D loop tiling отключён в `bpc-mir::optimize_program` (модули

@@ -792,10 +792,12 @@ SSA по Брауну с `phi` в заголовках циклов и без `a
 vreg'ов — прогонами `bpc-llvm` (включая IR-проверку `clang -O3` на
 сгенерированном `sieve.ll`) и дифференциальными тестами; контракты
 `noundef`/`nonnull`/`dereferenceable(min)` и `!prof` проверены структурными
-тестами `optimization_tests`. Бенчмарки для этой партии не перезамерялись;
-новые 6 бенчмарков и математические проходы (polyhedral, KnownBits,
-закрытые формулы, расщепление моноидов, field/morphism IR, автопараллельный
-`~>`) не реализованы, см. `AGENTS/STATUS.md`.
+тестами `optimization_tests`. Карта бенчмарков расширена до 20 задач
+(добавлены `conv2d_stencil`, `lz_compress`, `arena_tree`, `simd_hashmap`,
+`http_json_serde`, `work_stealing_queue`, у всех парные Rust-версии и
+совпадающие контрольные суммы); математические проходы (polyhedral,
+KnownBits, закрытые формулы, расщепление моноидов, field/morphism IR,
+автопараллельный `~>`) не реализованы, см. `AGENTS/STATUS.md`.
 LLVM-рантайм синхронизации проверен на Windows-хосте: `examples/threads.bplus`
 печатает `25`, `examples/thread_pool.bplus` — 13×`true`, `12`, `true`;
 временный стресс-пробник (4 воркера, 500 задач) вернул `500`; временный
@@ -809,11 +811,16 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 в `proof_tests`. Профили Cargo: чистая release-сборка 130.9 с → 41.5 с
 (`lto = "thin"`, `codegen-units = 16`), `matmul_large` дал ту же контрольную
 сумму и 61.16/62.53 мс (в пределах шума к 60.07/61.58 мс).
-Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-21 09:14, LLVM `-O3 -march=native`
-против `rustc -O`, min B-Plus/Rust): `collatz` 0.98, `fib` 0.92,
-`field_stream` 0.40, `loop_sum` 0.62, `matmul` 0.91, `matmul_large` 0.56
-(60.07 против 108.13 мс), `sieve` 2.45, `sort` 0.99; память 0.90–0.95.
-Минимум Rust на `sieve` (2.34 мс при медиане 6.21 мс) — единичный выброс.
+Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-21 15:23, LLVM `-O3 -march=native`
+против `rustc -O`, min B-Plus/Rust, 20 задач): `chacha20` 0.70,
+`field_stream` 0.29, `matmul_large` 0.51 (54.58 против 108.03 мс),
+`parallel_reduce` 0.44, `conv2d_stencil` 0.69, `simd_hashmap` 0.84,
+`sieve` 0.90, `collatz` 0.97, `lz_compress` 1.00, `sort` 1.01,
+`arena_tree` 1.33, `http_json_serde` 1.43; память 0.89–0.97 в обычных
+задачах. Исключения: `http_json_serde` — 57.34 MiB против 3.38 MiB (каждый
+`str_concat` в LLVM-рантайме выделяет буфер и не освобождает временные
+строки), `arena_tree` — 21.65 против 18.45 MiB. `collatz` шумит около 1.0x
+(0.97–1.13x между прогонами).
 Чередующийся A/B с включённым и отключённым tiling на `matmul_large`
 (20 раундов, одинаковая контрольная сумма) дал median 63.76 мс ON против
 58.94 мс OFF: 1D tiling на этой нагрузке медленнее примерно на 8%. Проход

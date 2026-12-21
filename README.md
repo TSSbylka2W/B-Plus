@@ -93,10 +93,15 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 Emp 1.  550 workspace-тестов; E2E: 79 кейсов на Windows-цели,
         76 — на Linux-цели (3 Windows-only). Коммит bc03699.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
-Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, benchmarks/RESULTS.md):
-        collatz 1.88 · fib 0.78 · field_stream 0.24 · loop_sum 1.47
-        matmul 0.86 · sieve 0.89 · sort 0.95;
-        пик памяти B-Plus 3.18–3.39 MiB против Rust 3.48–3.58 MiB.
+Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 20 задач,
+        benchmarks/RESULTS.md): chacha20 0.70 · field_stream 0.29 ·
+        matmul_large 0.51 · parallel_reduce 0.44 · conv2d_stencil 0.69 ·
+        simd_hashmap 0.84 · sieve 0.90 · collatz 0.97 · lz_compress 1.00 ·
+        arena_tree 1.33 · http_json_serde 1.43;
+        пик памяти B-Plus 3.0–3.4 MiB против Rust 3.3–3.6 MiB
+        (кроме http_json_serde: 57.34 против 3.38 MiB из-за временных
+        строк `str_concat` в LLVM-рантайме и arena_tree: 21.65 против
+        18.45 MiB).
 ```
 
 ## 2. Математический синтаксис
@@ -475,9 +480,13 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 
 No mechanical formal proof exists; the limits are listed in
 [docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 550 workspace tests;
-E2E 79 on Windows and 76 on the Linux target; benchmarks (B-Plus/Rust by min):
-collatz 1.88, fib 0.78, field_stream 0.24, loop_sum 1.47, matmul 0.86,
-sieve 0.89, sort 0.95; B-Plus peak memory 3.18–3.39 MiB vs Rust 3.48–3.58 MiB
+E2E 79 on Windows and 76 on the Linux target; benchmarks (B-Plus/Rust by min,
+20 tasks): chacha20 0.70, field_stream 0.29, matmul_large 0.51,
+parallel_reduce 0.44, conv2d_stencil 0.69, simd_hashmap 0.84, sieve 0.90,
+collatz 0.97, lz_compress 1.00, arena_tree 1.33, http_json_serde 1.43;
+B-Plus peak memory 3.0-3.4 MiB vs Rust 3.3-3.6 MiB (except
+http_json_serde: 57.34 vs 3.38 MiB due to temporary `str_concat` strings in
+the LLVM runtime, and arena_tree: 21.65 vs 18.45 MiB)
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
 ## Mathematical syntax (canonical)

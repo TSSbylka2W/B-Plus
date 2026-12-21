@@ -124,5 +124,6 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 - SoA-раскладка, стабильный ABI, инструменты DLL.
 - Захватывающие замыкания в `thread_spawn`, многоаргументные итераторы
   замыканий, self-host bootstrap.
-- Поддержка остальных builtin'ов (`str_concat` и др.) в `bpc-llvm`, чтобы
-  `--release` не требовал `--backend native`.
+- Поддержка остальных builtin'ов (`net_set_timeout` и др.) в `bpc-llvm`,
+  чтобы `--release` не требовал `--backend native`; временные строки
+  `str_concat` в LLVM-рантайме сейчас не освобождаются.
