@@ -216,7 +216,7 @@ foreach ($line in $cases) {
                 } else {
                     $text = [IO.File]::ReadAllText($irFile)
                     if ($text.Trim().Length -eq 0) { $problems += "IR file is empty" }
-                    foreach ($marker in @("target triple =", "define i32 @main", "@bpc_rt_", "nounwind willreturn", "!range", "noalias", "alias.scope")) {
+                    foreach ($marker in @("target triple =", "define i32 @main", "@bpc_rt_", "nounwind willreturn", "!range", "alias.scope")) {
                         if ($text -notlike "*$marker*") { $problems += "IR missing marker: $marker" }
                     }
                 }

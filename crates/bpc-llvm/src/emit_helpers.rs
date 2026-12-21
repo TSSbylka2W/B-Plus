@@ -214,11 +214,11 @@ impl FnEmitter<'_> {
 
     pub fn load_reg(&mut self, reg: MirVReg) -> String {
         if self.ssa.promoted[reg.index()] {
-            return self
+            let name = self
                 .ssa
                 .use_name(self.current_block, self.current_pos, reg.index())
-                .unwrap_or("poison")
-                .to_owned();
+                .unwrap_or("poison");
+            return self.resolve_value(name);
         }
         if !self.ssa.storage.get(reg.index()).copied().unwrap_or(true) {
             return "poison".to_owned();

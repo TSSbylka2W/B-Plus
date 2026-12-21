@@ -1,9 +1,10 @@
 use crate::analysis::dest_of;
 use crate::ssa_cfg::{cfg, dom_children, dominance_frontiers};
+use crate::ssa_live::live_in;
 use bpc_mir::{MirFunction, MirInstr};
 use std::collections::BTreeSet;
 
-fn ssa_dest(instr: &MirInstr) -> Option<usize> {
+pub fn ssa_dest(instr: &MirInstr) -> Option<usize> {
     match instr {
         MirInstr::VectorBinary { .. }
         | MirInstr::VectorUnary { .. }
@@ -71,7 +72,8 @@ impl SsaPlan {
             }
         }
         let df = dominance_frontiers(&preds, &dom);
-        let phis = place_phis(vars, &promoted, &def_blocks, &df, blocks);
+        let live = live_in(function);
+        let phis = place_phis(vars, &promoted, &def_blocks, &df, &live, blocks);
         let mut entry = vec![vec![None; vars]; blocks];
         let mut exit = vec![vec![None; vars]; blocks];
         {
@@ -142,6 +144,7 @@ fn place_phis(
     promoted: &[bool],
     def_blocks: &[BTreeSet<usize>],
     frontiers: &[BTreeSet<usize>],
+    live: &[Vec<bool>],
     blocks: usize,
 ) -> Vec<Vec<Phi>> {
     let mut phis: Vec<Vec<Phi>> = vec![Vec::new(); blocks];
@@ -156,6 +159,14 @@ fn place_phis(
                 continue;
             };
             for &target in targets {
+                let live_here = live
+                    .get(target)
+                    .and_then(|row| row.get(var))
+                    .copied()
+                    .unwrap_or(false);
+                if !live_here {
+                    continue;
+                }
                 let exists = phis
                     .get(target)
                     .is_some_and(|list| list.iter().any(|phi| phi.var == var));

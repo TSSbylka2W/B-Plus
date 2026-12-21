@@ -149,7 +149,7 @@ impl FnEmitter<'_> {
                 } else {
                     let temp = self.fresh();
                     self.push(format!(
-                        "  {temp} = getelementptr i8, ptr {base_value}, i64 {bytes}"
+                        "  {temp} = getelementptr inbounds i8, ptr {base_value}, i64 {bytes}"
                     ));
                     temp
                 };
@@ -233,7 +233,7 @@ impl FnEmitter<'_> {
         };
         let address = self.fresh();
         self.push(format!(
-            "  {address} = getelementptr i8, ptr {base_value}, i64 {offset}"
+            "  {address} = getelementptr inbounds i8, ptr {base_value}, i64 {offset}"
         ));
         address
     }

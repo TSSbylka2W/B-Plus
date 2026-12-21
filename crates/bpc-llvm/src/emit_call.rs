@@ -81,7 +81,7 @@ impl FnEmitter<'_> {
         let alias = self.alias_metadata(base);
         let address = self.fresh();
         self.push(format!(
-            "  {address} = getelementptr i8, ptr {base_value}, i64 {offset_value}"
+            "  {address} = getelementptr inbounds i8, ptr {base_value}, i64 {offset_value}"
         ));
         let raw = self.fresh();
         if wide {
@@ -108,7 +108,7 @@ impl FnEmitter<'_> {
         let alias = self.alias_metadata(base);
         let address = self.fresh();
         self.push(format!(
-            "  {address} = getelementptr i8, ptr {base_value}, i64 {offset_value}"
+            "  {address} = getelementptr inbounds i8, ptr {base_value}, i64 {offset_value}"
         ));
         let raw = self.load_i64(value);
         if wide {

@@ -73,6 +73,7 @@ pub fn ir(source: &str) -> String {
 #[test]
 fn emits_nsw_nuw_range_and_total_attributes() {
     let text = ir("#[total]\n\
+         #[secret]\n\
          fn blend(x: i64[0..32], y: i64[0..32]) -> i64[1..1025] {\n\
              return (x * y) + 1\n\
          }\n\
@@ -82,7 +83,7 @@ fn emits_nsw_nuw_range_and_total_attributes() {
     assert!(text.contains("mul nuw nsw i64"), "{text}");
     assert!(text.contains("add nuw nsw i64"), "{text}");
     assert!(
-        text.contains("define fastcc noundef range(i64 1, 1025) i64 @fn_"),
+        text.contains("define internal fastcc noundef range(i64 1, 1025) i64 @fn_"),
         "{text}"
     );
     assert!(text.contains("i64 noundef range(i64 0, 32) %p0"), "{text}");
@@ -103,6 +104,7 @@ fn emits_range_metadata_on_direct_calls() {
     }
     let source = format!(
         "#[total]\n\
+         #[secret]\n\
          fn spread(x: i64[0..32], y: i64[0..32]) -> i64[1..2049] {{\n\
              var acc: i64 = 1\n\
          {body}    return acc + y\n\
@@ -113,7 +115,7 @@ fn emits_range_metadata_on_direct_calls() {
     );
     let text = ir(&source);
     assert!(
-        text.contains("define fastcc noundef range(i64 1, 2049) i64 @fn_"),
+        text.contains("define internal fastcc noundef range(i64 1, 2049) i64 @fn_"),
         "{text}"
     );
     assert!(text.contains(", !range !"), "{text}");
@@ -121,7 +123,8 @@ fn emits_range_metadata_on_direct_calls() {
 }
 #[test]
 fn emits_noalias_params_and_slot_alias_metadata() {
-    let text = ir("fn add_to(x: &mut i64, y: &mut i64) {\n\
+    let text = ir("#[secret]\n\
+         fn add_to(x: &mut i64, y: &mut i64) {\n\
              *x = *x + *y\n\
          }\n\
          fn main() {\n\

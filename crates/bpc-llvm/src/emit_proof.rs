@@ -93,7 +93,7 @@ impl FnEmitter<'_> {
         let value = if promoted {
             self.ssa
                 .def_name(block, position)
-                .map_or_else(|| "poison".to_owned(), str::to_owned)
+                .map_or_else(|| "poison".to_owned(), |name| self.resolve_value(name))
         } else {
             self.load_i64(dest)
         };

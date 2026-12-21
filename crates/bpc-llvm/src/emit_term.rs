@@ -38,9 +38,7 @@ impl FnEmitter<'_> {
                     self.push(format!("  br label %b{}", target.index()));
                     return Ok(());
                 }
-                let value = self.load_i64(*condition);
-                let flag = self.fresh();
-                self.push(format!("  {flag} = icmp ne i64 {value}, 0"));
+                let flag = self.bool_flag(*condition);
                 self.push(format!(
                     "  br i1 {flag}, label %b{}, label %b{}",
                     then_block.index(),

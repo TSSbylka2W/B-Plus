@@ -1,14 +1,5 @@
 fn str_empty() -> string {
-    let buffer: i64 = mem_alloc(1)
-    if buffer == 0 {
-        return ""
-    }
-    let written: i64 = mem_write_u8(buffer, 0, 0)
-    if written < 0 {
-        mem_free(buffer)
-        return ""
-    }
-    return buffer as string
+    return str_concat("", "")
 }
 
 fn str_append(left: string, right: string) -> string {

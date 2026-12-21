@@ -12,9 +12,7 @@ impl FnEmitter<'_> {
         if self.vtype(dest) == VOID {
             return;
         }
-        let condition_value = self.load_i64(condition);
-        let flag = self.fresh();
-        self.push(format!("  {flag} = icmp ne i64 {condition_value}, 0"));
+        let flag = self.bool_flag(condition);
         if let Some(info) = self.function.vregs.get(dest.index())
             && info.ty.is_vector()
         {

@@ -46,6 +46,12 @@ mod opt_stream_fusion_mem;
 mod opt_stream_fusion_ops;
 mod opt_stream_fusion_plan;
 mod opt_strength;
+mod opt_string_apply;
+mod opt_string_cfg;
+mod opt_string_escape;
+mod opt_string_free;
+mod opt_string_fresh;
+mod opt_string_live;
 #[cfg(test)]
 mod opt_tiling;
 #[cfg(test)]
@@ -64,6 +70,8 @@ mod opt_fuzz_ops;
 mod opt_fuzz_shrink;
 #[cfg(test)]
 mod opt_fuzz_tests;
+#[cfg(test)]
+mod opt_inline_tests;
 #[cfg(test)]
 mod opt_select_tests;
 #[cfg(test)]
