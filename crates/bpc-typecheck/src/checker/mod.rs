@@ -13,6 +13,7 @@ mod flow;
 mod gpu;
 mod items;
 mod ops;
+mod scan_methods;
 mod stmt;
 mod unary;
 mod view;

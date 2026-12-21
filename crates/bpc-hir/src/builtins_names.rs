@@ -142,6 +142,8 @@ impl BuiltinFunction {
             Self::MmioWriteU16 => "mmio_write_u16",
             Self::MmioWriteU32 => "mmio_write_u32",
             Self::MmioWriteU64 => "mmio_write_u64",
+            Self::ScanEq => "scan_eq",
+            Self::ShuffleLut => "shuffle_lut",
             _ => "",
         }
     }

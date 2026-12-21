@@ -71,6 +71,8 @@ fn optimize_function(function: &mut MirFunction) {
     verify_after_pass(function, "fuse_streams");
     crate::opt_ctfe::fold_constant_loops(function);
     verify_after_pass(function, "fold_constant_loops");
+    crate::opt_tiling::tile_loops(function);
+    verify_after_pass(function, "tile_loops");
     crate::opt_dse::eliminate_dead_stores(function);
     eliminate_dead_code(function);
     verify_after_pass(function, "eliminate_dead_stores");
@@ -278,13 +280,15 @@ pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::Select { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::ScanEq { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
         | MirInstr::VectorUnary { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }

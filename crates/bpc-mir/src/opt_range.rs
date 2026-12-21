@@ -146,6 +146,14 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
             set(state, *dest, range);
         }
         MirInstr::VectorCompare { dest, .. } => set(state, *dest, Range { lo: 0, hi: 1 }),
+        MirInstr::ScanEq { dest, .. } => set(
+            state,
+            *dest,
+            Range {
+                lo: 0,
+                hi: i64::from(u32::MAX),
+            },
+        ),
         MirInstr::Select {
             dest,
             then_value,
@@ -181,6 +189,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
         | MirInstr::VectorUnary { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => {}
     }

@@ -104,6 +104,18 @@ pub enum MirInstr {
         right: MirVReg,
         ty: Ty,
     },
+    ScanEq {
+        dest: MirVReg,
+        source: MirVReg,
+        byte: MirVReg,
+        ty: Ty,
+    },
+    ShuffleLut {
+        dest: MirVReg,
+        data: MirVReg,
+        table: MirVReg,
+        ty: Ty,
+    },
     Unary {
         dest: MirVReg,
         op: UnaryOp,

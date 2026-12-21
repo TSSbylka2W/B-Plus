@@ -194,6 +194,17 @@ fn collect_all_mentions(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
             out.insert(*dest);
             out.insert(*operand);
         }
+        MirInstr::ScanEq { source, byte, .. } => {
+            out.insert(*source);
+            out.insert(*byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            out.insert(*dest);
+            out.insert(*data);
+            out.insert(*table);
+        }
         MirInstr::BoundsCheck { index, length } => {
             out.insert(*index);
             out.insert(*length);

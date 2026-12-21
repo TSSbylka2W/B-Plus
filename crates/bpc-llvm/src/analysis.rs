@@ -30,6 +30,7 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::ScanEq { dest, .. }
         | MirInstr::Select { dest, .. } => Some(*dest),
         MirInstr::Call { dest, .. } => *dest,
         MirInstr::Store { .. }
@@ -37,6 +38,7 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
         | MirInstr::VectorUnary { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. } => None,
     }

@@ -1,6 +1,6 @@
 # B-Plus benchmark results
 
-Generated: 2026-12-21 01:52  
+Generated: 2026-12-21 08:43  
 Compiler: `bpc 1.0.0-dev`  
 1 warm-up run(s) discarded, 7 measured run(s) per cell.  
 Time is wall-clock of the whole process in milliseconds (startup and output included).  
@@ -25,13 +25,13 @@ Lower is better. `-` means no implementation for that benchmark.
 
 | Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |
 |-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `collatz` | `525` | 234.57 | 243.18 | 3.19 | 249.97 | 258.38 | 3.49 | 0.94x | 0.91x |
-| `fib` | `2178309` | 5.43 | 6.33 | 3.18 | 6.09 | 7.07 | 3.49 | 0.89x | 0.91x |
-| `field_stream` | `701245869` | 13.39 | 14.23 | 3.19 | 48.34 | 56.42 | 3.49 | 0.28x | 0.91x |
-| `loop_sum` | `960000117` | 24.34 | 24.91 | 3.19 | 39.74 | 44.66 | 3.49 | 0.61x | 0.91x |
-| `matmul` | `1572090` | 5.51 | 5.75 | 3.25 | 6.02 | 6.88 | 3.59 | 0.91x | 0.91x |
-| `sieve` | `5133` | 5.82 | 6.33 | 3.39 | 5.99 | 7.02 | 3.55 | 0.97x | 0.96x |
-| `sort` | `627399385` | 10.30 | 11.03 | 3.21 | 10.33 | 11.67 | 3.53 | 1.00x | 0.91x |
+| `collatz` | `525` | 232.18 | 236.97 | 3.18 | 236.17 | 242.01 | 3.48 | 0.98x | 0.91x |
+| `fib` | `2178309` | 5.71 | 6.16 | 3.17 | 5.84 | 6.47 | 3.49 | 0.98x | 0.91x |
+| `field_stream` | `701245869` | 14.18 | 14.34 | 3.18 | 47.09 | 53.44 | 3.49 | 0.30x | 0.91x |
+| `loop_sum` | `960000117` | 23.97 | 24.62 | 3.18 | 39.08 | 40.05 | 3.48 | 0.61x | 0.91x |
+| `matmul` | `1572090` | 5.04 | 5.26 | 3.24 | 6.27 | 6.68 | 3.58 | 0.80x | 0.90x |
+| `sieve` | `5133` | 6.82 | 7.62 | 3.39 | 5.96 | 6.83 | 3.54 | 1.14x | 0.96x |
+| `sort` | `627399385` | 10.47 | 11.68 | 3.20 | 9.95 | 10.64 | 3.53 | 1.05x | 0.91x |
 
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory).

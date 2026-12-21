@@ -131,6 +131,20 @@ impl Analysis {
                 self.add_use(*left, block, pos, UseKind::Read);
                 self.add_use(*right, block, pos, UseKind::Read);
             }
+            MirInstr::ScanEq {
+                dest, source, byte, ..
+            } => {
+                self.add_use(*dest, block, pos, UseKind::Write);
+                self.add_use(*source, block, pos, UseKind::Read);
+                self.add_use(*byte, block, pos, UseKind::Other);
+            }
+            MirInstr::ShuffleLut {
+                dest, data, table, ..
+            } => {
+                self.add_use(*dest, block, pos, UseKind::Write);
+                self.add_use(*data, block, pos, UseKind::Read);
+                self.add_use(*table, block, pos, UseKind::Read);
+            }
             MirInstr::Load { address, .. } | MirInstr::LoadBe { address, .. } => {
                 self.add_use(*address, block, pos, UseKind::Read);
             }

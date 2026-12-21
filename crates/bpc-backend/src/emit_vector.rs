@@ -193,6 +193,9 @@ pub fn block_has_wide_vector(block: &bpc_mir::MirBlock) -> bool {
                     .is_some_and(|bytes| bytes == 32)
             })
         }
+        MirInstr::ScanEq { ty, .. } | MirInstr::ShuffleLut { ty, .. } => {
+            ty.fixed_bytes() == Some(32)
+        }
         _ => false,
     })
 }

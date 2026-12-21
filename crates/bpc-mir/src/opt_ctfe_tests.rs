@@ -1,4 +1,4 @@
-use crate::{MirInstr, MirProgram, MirTerminator, optimize_program};
+use crate::{MirInstr, MirProgram, optimize_program};
 use bpc_parser::parse_program;
 use bpc_resolver::resolve_program;
 use bpc_typecheck::check_program;
@@ -40,20 +40,6 @@ fn optimized_function(source: &str, name: &str) -> crate::MirFunction {
         .unwrap_or_else(|| panic!("missing function {name}"))
 }
 
-fn loop_count(function: &crate::MirFunction) -> usize {
-    function
-        .blocks
-        .iter()
-        .enumerate()
-        .filter(|(index, block)| {
-            matches!(
-                block.terminator.as_ref(),
-                Some(MirTerminator::Goto(target)) if target.index() <= *index
-            )
-        })
-        .count()
-}
-
 fn const_defs(function: &crate::MirFunction) -> Vec<u64> {
     function
         .blocks
@@ -78,7 +64,7 @@ fn folds_constant_scalar_accumulator_loop() {
         }\n\
         fn main() { print_i64(sum()) }\n";
     let function = optimized_function(source, "sum");
-    assert_eq!(loop_count(&function), 0);
+    assert_eq!(crate::opt_tiling_tests::loop_nests(&function), 0);
     assert!(const_defs(&function).contains(&120));
 }
 
@@ -93,7 +79,7 @@ fn folds_constant_table_initialization_loop() {
         }\n\
         fn main() { print_i64(make()) }\n";
     let function = optimized_function(source, "make");
-    assert_eq!(loop_count(&function), 0);
+    assert_eq!(crate::opt_tiling_tests::loop_nests(&function), 0);
     assert!(const_defs(&function).contains(&84));
 }
 
@@ -106,7 +92,7 @@ fn keeps_loop_with_symbolic_bound() {
         }\n\
         fn main() { print_i64(sum(16)) }\n";
     let function = optimized_function(source, "sum");
-    assert!(loop_count(&function) >= 1);
+    assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
 }
 
 #[test]
@@ -118,7 +104,7 @@ fn keeps_loop_above_trip_limit() {
         }\n\
         fn main() { print_i64(sum()) }\n";
     let function = optimized_function(source, "sum");
-    assert!(loop_count(&function) >= 1);
+    assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
 }
 
 fn store_count(program: &MirProgram) -> usize {

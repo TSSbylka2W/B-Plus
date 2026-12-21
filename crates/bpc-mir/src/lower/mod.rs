@@ -1,6 +1,7 @@
 mod instr;
 mod memory;
 mod place;
+mod scan;
 mod slice;
 
 use crate::error::MirError;
@@ -84,6 +85,7 @@ pub struct Lowerer<'a> {
     pub return_type: Ty,
     pub sret: Option<MirVReg>,
     pub addressed: Vec<bool>,
+    pub function_refs: HashMap<bpc_bir::RegId, FunctionId>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -103,6 +105,7 @@ impl<'a> Lowerer<'a> {
             return_type: Ty::Void,
             sret: None,
             addressed: Vec::new(),
+            function_refs: HashMap::new(),
         }
     }
 
@@ -116,6 +119,7 @@ impl<'a> Lowerer<'a> {
         self.return_type = function.return_type.clone();
         self.sret = None;
         self.addressed = vec![false; function.regs.len()];
+        self.function_refs.clear();
         for block in &function.blocks {
             for instr in &block.instrs {
                 if let bpc_bir::BirInstr::AddressOf { place, .. } = instr

@@ -88,6 +88,28 @@ fn encodes_avx2_ymm_scan_and_checksum_ops() {
 }
 
 #[test]
+fn encodes_scanner_sse_and_avx_helpers() {
+    let mut asm = Assembler::new();
+    asm.avx_vpmovmskb_gp(Reg::Rax, Xmm::X1);
+    asm.avx_vpmovmskb_gp(Reg::R11, Xmm::X1);
+    asm.pshufb_xmm(Xmm::X0, Xmm::X1);
+    asm.pmovmskb_gp(Reg::Rax, Xmm::X0);
+    asm.movq_xmm(Xmm::X1, Reg::R11);
+    asm.punpcklbw_xmm(Xmm::X1, Xmm::X1);
+    asm.punpcklwd_xmm(Xmm::X1, Xmm::X1);
+    asm.pshufd_xmm(Xmm::X1, Xmm::X1, 0);
+    let code = asm.finish();
+    assert_eq!(
+        code.bytes,
+        vec![
+            0xC5, 0xFD, 0xD7, 0xC1, 0xC5, 0x7D, 0xD7, 0xD9, 0x66, 0x0F, 0x38, 0x00, 0xC1, 0x66,
+            0x0F, 0xD7, 0xC0, 0x66, 0x49, 0x0F, 0x6E, 0xCB, 0x66, 0x0F, 0x60, 0xC9, 0x66, 0x0F,
+            0x61, 0xC9, 0x66, 0x0F, 0x70, 0xC9, 0x00
+        ]
+    );
+}
+
+#[test]
 fn encodes_scaled_lea_and_rip_relative_load() {
     let mut asm = Assembler::new();
     asm.lea(Reg::Rax, Mem::with_scaled_index(Reg::Rax, Reg::Rax, 0, 8));

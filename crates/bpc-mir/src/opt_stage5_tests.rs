@@ -7,7 +7,7 @@ use bpc_parser::parse_program;
 use bpc_resolver::resolve_program;
 use bpc_typecheck::{IntKind, Ty, check_program};
 
-fn lower_raw(source: &str) -> MirProgram {
+pub fn lower_raw(source: &str) -> MirProgram {
     let parsed = match parse_program(source, "test.bplus") {
         Ok(program) => program,
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),

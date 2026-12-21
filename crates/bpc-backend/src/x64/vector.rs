@@ -127,19 +127,18 @@ impl Assembler {
     }
 
     pub fn avx_vpmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
-        self.byte(0xC4);
-        self.byte(if dest.high() { 0xC1 } else { 0xE1 });
-        self.byte(0x7D);
+        self.byte(0xC5);
+        self.byte(if dest.high() { 0x7D } else { 0xFD });
         self.byte(0xD7);
-        self.modrm(3, source.code(), dest.code());
+        self.modrm(3, dest.code(), source.code());
     }
 
     pub fn avx_vptest_reg(&mut self, first: Xmm, second: Xmm) {
         self.vex_38_reg(first, Xmm::X0, second, 0x17);
     }
 
-    pub fn avx_vpshufb_reg(&mut self, dest: Xmm, table: Xmm, indices: Xmm) {
-        self.vex_38_reg(dest, table, indices, 0x00);
+    pub fn avx_vpshufb_reg(&mut self, dest: Xmm, data: Xmm, mask: Xmm) {
+        self.vex_38_reg(dest, data, mask, 0x00);
     }
 
     pub fn avx_pcmpeqb_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {

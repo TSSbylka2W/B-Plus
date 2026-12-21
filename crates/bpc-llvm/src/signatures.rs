@@ -81,6 +81,17 @@ fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
             check(right);
         }
         MirInstr::VectorUnary { operand, .. } => check(operand),
+        MirInstr::ScanEq { source, byte, .. } => {
+            check(source);
+            check(byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            check(dest);
+            check(data);
+            check(table);
+        }
         MirInstr::Offset { base, .. }
         | MirInstr::Load { address: base, .. }
         | MirInstr::LoadBe { address: base, .. }

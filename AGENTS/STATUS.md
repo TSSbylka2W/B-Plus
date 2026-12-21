@@ -1,6 +1,6 @@
 # Состояние проекта
 
-Срез на 2026-12-20. Все числа — результат прогонов на указанной ревизии и
+Срез на 2026-12-21. Все числа — результат прогонов на указанной ревизии и
 окружении; при изменении кода их нужно перепроверять, а не переписывать по
 памяти.
 
@@ -8,8 +8,8 @@
 
 ```text
 repo      : C:\B-Plus, ветка main
-base      : bc03699 (cleanup/remove-zig-build) на origin и github
-состояние : локально изменены документация и tests/e2e/run.ps1
+base      : 061feb7 (Optimize MIR/LLVM with CTFE, DSE, float vectors and verification fuzzing) на origin
+состояние : не закоммичены scanner builtins, tiling, SSA-промоушен LLVM и tests/e2e/run.ps1
 компилятор: bpc 1.0.0-dev, Rust workspace из 16 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
@@ -24,7 +24,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 550 тестов, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 577 тестов, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 79 passed, 0 failed |
@@ -36,15 +36,15 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 550 тестов по крейтам:
+Разбиение 577 тестов по крейтам:
 
 ```text
-bpc-backend 38, bpc-bir 6, bpc-cli 58 (45 unit + build_command 1 +
-lessons 1 + tooling 5 + differential 2 + vector_copy 1 + field_diff 1 +
-stream_fusion 1 + select_inline 1), bpc-diagnostics 13, bpc-hir 8,
-bpc-lexer 10, bpc-llvm 16, bpc-mir 33, bpc-parser 68, bpc-proto 15,
-bpc-resolver 10, bpc-source 3, bpc-strict 177, bpc-sys 12,
-bpc-typecheck 45, bpc-vm 38; сумма 550.
+bpc-backend 40, bpc-bir 6, bpc-cli 60 (45 unit + build_command 1 +
+lessons 1 + tooling 5 + differential 3 + differential_float_vectors 1 +
+vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
+bpc-diagnostics 13, bpc-hir 8, bpc-lexer 10, bpc-llvm 21, bpc-mir 49,
+bpc-parser 68, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 177,
+bpc-sys 12, bpc-typecheck 47, bpc-vm 38; сумма 577.
 ```
 
 ## 3. Конвейер
@@ -85,8 +85,16 @@ MIR-оптимизации (`crates/bpc-mir`): inline, свёртка конст
 алгебраические упрощения, DCE, copy/slot forwarding, LICM, BCE по
 доказанным индексам, strength reduction степеней двойки, range-анализ,
 Select/CMOV, Loop/Stream Fusion для counted-циклов `for i in S..E` с
-независимыми телами. Деление на не-степенные константы: `clang -O3` на
-LLVM-пути, `magic.rs` на нативном.
+независимыми телами, свёртка константных циклов (CTFE), DSE и loop tiling
+(`opt_tiling.rs`: strip-mining канонических counted-циклов с телом ≥ 4
+инструкций и memory/call-операцией, tile size 64, не более 8 циклов на
+функцию; выполняется после `fold_constant_loops`). Деление на не-степенные
+константы: `clang -O3` на LLVM-пути, `magic.rs` на нативном.
+
+LLVM-эмиттер (`crates/bpc-llvm/src/emit_fn.rs`) выполняет SSA-промоушен
+(Mem2Reg) для параметров, sret и vreg'ов с единственным определением во
+входном блоке: `alloca`/`store`/`load` заменяются SSA-значениями
+(`ssa_values`), что убирает лишние обращения к стеку до `clang -O3`.
 
 Команды: `run`, `build`, `emit-llvm`, `check`, `strict`, `test`, `ir`,
 `hir`, `bir`/`bpl`, `cfg`, `dom`, `loops`, `graph`, `fmt`, `fix`,
@@ -110,9 +118,15 @@ LLVM-пути, `magic.rs` на нативном.
   нонсы (`E0460`–`E0466`).
 - SIMD-поиск и контрольные суммы (`mem_find_pattern`, `mem_checksum32`,
   `monotonic_ms`) с runtime CPUID-dispatch AVX2/SSE2 (`VPTEST`,
-  `vzeroupper`); векторные типы `u8x16`, `u8x32`, `i8x32`, `u16x8`,
+  `vzeroupper`); сканерные builtin'ы `scan_eq` (маска совпадений `u32`) и
+  `shuffle_lut` (перестановка байт по таблице) для `[16]u8`/`[32]u8` и
+  `BitPlane<128>`/`BitPlane<256>`: VM/native используют `PMOVMSKB`/`VPMOVMSKB`
+  и `PSHUFB`/`VPSHUFB`, LLVM — векторный `icmp eq` + `bitcast`/`zext` и
+  `llvm.x86.{avx2,ssse3}.pshuf.b` (снижается до `VPSHUFB`); векторные типы
+  `u8x16`, `u8x32`, `i8x32`, `u16x8`,
   `u32x4`, `u64x2`; CMOV для простых select; `~>` (`lhs ~> f(args)` →
-  `f(lhs, args)`); `asm!` и привилегированные интринсики; типизированный
+  `f(lhs, args)`, только синтаксический сахар парсера
+  `parser/pipe.rs`); `asm!` и привилегированные интринсики; типизированный
   MMIO (`std/mmio.bplus`); freestanding `x86_64-none`.
 - `std/`: `iter`, `string`, `vec`, `arena`, `sync`, `mmio`, `crypto`
   (SHA-256, HMAC, base64, ChaCha20-Poly1305, X25519), `json`, `http`,
@@ -164,9 +178,14 @@ LLVM-пути, `magic.rs` на нативном.
    IOCP/epoll/io_uring, расширенные доказательства границ срезов,
    SoA/стабильный ABI/DLL-инструменты, захватывающие замыкания в
    `thread_spawn`, многоаргументные итераторы замыканий, self-host
-   bootstrap, BDD-синтез ветвей, SoA по умолчанию, `VPSHUFB`-lut,
-   `VPGATHERDD`, `POPCNT`/`PDEP` и `std/succinct.bplus`, `Bijection`,
-   SIMD DFA, polyhedral scheduler. Stream Fusion ограничен counted-циклами
+   bootstrap, BDD-синтез ветвей, SoA по умолчанию, `VPGATHERDD`,
+   `POPCNT`/`PDEP` и `std/succinct.bplus`, `Bijection`, SIMD DFA,
+   polyhedral scheduler, автоматическое параллельное исполнение `~>`
+   потоков (нет представления stream/независимости в HIR/BIR/MIR, VM-потоки
+   синхронны, в LLVM-рантайме нет thread-builtin'ов, нативный аллокатор не
+   потокобезопасен). `shuffle_lut` реализован через `PSHUFB`/`VPSHUFB`,
+   `scan_eq` — через `PMOVMSKB`/`VPMOVMSKB` + `icmp eq`; `VPGATHERDD`,
+   `POPCNT`/`PDEP` и остальных сканерных builtin'ов нет. Stream Fusion ограничен counted-циклами
    `for i in S..E` с независимыми телами; `BitPlane<N>` поддержан для
    8/16/32/64/128/256 бит; `field` bounds использует свободный код `E0323`
    (`E0467` занят PLAN timeouts). Фиктивных бенчмарков для
@@ -174,23 +193,27 @@ LLVM-пути, `magic.rs` на нативном.
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-20 22:16, B-Plus (`bpc-llvm`,
+`benchmarks/RESULTS.md` — генерация 2026-12-21 08:43, B-Plus (`bpc-llvm`,
 `clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
 7 измерений после прогрева, `min`/`median` в мс:
 
 | Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
-| `collatz` | 238.79 | 244.57 | 126.77 | 128.29 | 1.88 | 0.91 |
-| `fib` | 4.07 | 4.61 | 5.19 | 6.12 | 0.78 | 0.91 |
-| `field_stream` | 8.99 | 9.36 | 37.05 | 39.08 | 0.24 | 0.91 |
-| `loop_sum` | 32.99 | 33.73 | 22.49 | 23.28 | 1.47 | 0.91 |
-| `matmul` | 4.66 | 4.79 | 5.44 | 5.58 | 0.86 | 0.92 |
-| `sieve` | 5.02 | 5.34 | 5.62 | 5.78 | 0.89 | 0.96 |
-| `sort` | 6.61 | 7.00 | 6.93 | 7.29 | 0.95 | 0.91 |
+| `collatz` | 232.18 | 236.97 | 236.17 | 242.01 | 0.98 | 0.91 |
+| `fib` | 5.71 | 6.16 | 5.84 | 6.47 | 0.98 | 0.91 |
+| `field_stream` | 14.18 | 14.34 | 47.09 | 53.44 | 0.30 | 0.91 |
+| `loop_sum` | 23.97 | 24.62 | 39.08 | 40.05 | 0.61 | 0.91 |
+| `matmul` | 5.04 | 5.26 | 6.27 | 6.68 | 0.80 | 0.90 |
+| `sieve` | 6.82 | 7.62 | 5.96 | 6.83 | 1.14 | 0.96 |
+| `sort` | 10.47 | 11.68 | 9.95 | 10.64 | 1.05 | 0.91 |
 
-Пик памяти B-Plus 3.18–3.39 MiB против 3.48–3.58 MiB у Rust.
+Пик памяти B-Plus 3.17–3.39 MiB против 3.48–3.58 MiB у Rust.
 `benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
-выбранный backend и probe `llvm:`.
+выбранный backend и probe `llvm:`. В этом прогоне `sieve` и `sort` немного
+медленнее Rust; предыдущий прогон той же серии давал для них 0.97x и 1.00x,
+то есть разница в пределах шума/вариативности машины. Loop tiling не
+затронул бенчмарки: в их MIR нет подходящих циклов (маркер `LogicalAnd` от
+tiling отсутствует), новый результат отражает scanner/Mem2Reg/шум.
 
 ## 8. Ближайшие шаги
 

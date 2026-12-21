@@ -5,6 +5,9 @@ use bpc_resolver::DefKind;
 
 impl Checker<'_> {
     pub(crate) fn infer_call(&mut self, callee: &Expr, args: &[Expr]) -> Ty {
+        if let Some(ty) = self.try_infer_scan_method(callee, args) {
+            return ty;
+        }
         if let Some(ty) = self.try_infer_abort_method(callee, args) {
             return ty;
         }

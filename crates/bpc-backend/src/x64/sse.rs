@@ -146,6 +146,30 @@ impl Assembler {
         self.sse_both(0xD4, dest, source);
     }
 
+    pub fn pshufb_xmm(&mut self, dest: Xmm, mask: Xmm) {
+        self.sse_prefix(0x66, false, dest.code(), mask.code());
+        self.byte(0x0F);
+        self.byte(0x38);
+        self.byte(0x00);
+        self.modrm(3, dest.code(), mask.code());
+    }
+
+    pub fn punpcklbw_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0x60, dest, source);
+    }
+
+    pub fn punpcklwd_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_both(0x61, dest, source);
+    }
+
+    pub fn pshufd_xmm(&mut self, dest: Xmm, source: Xmm, selector: u8) {
+        self.sse_prefix(0x66, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(0x70);
+        self.modrm(3, dest.code(), source.code());
+        self.byte(selector);
+    }
+
     pub fn pmovmskb_gp(&mut self, dest: Reg, source: Xmm) {
         self.byte(0x66);
         if dest.high() {

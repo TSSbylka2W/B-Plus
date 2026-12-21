@@ -708,7 +708,7 @@ b_entry ∈ B
 ```
 
 Для правил с предусловиями (BCE, strength reduction, Select/CMOV, Stream
-Fusion) условие имеет вид
+Fusion, loop tiling) условие имеет вид
 
 ```text
 P(σ)  ⇒  ⟦l⟧(σ) = ⟦r⟧(σ)
@@ -773,13 +773,23 @@ stdout, файлы, сеть и код возврата; спецификаци�
 
 ## 9. Эмпирическая база
 
-`Emp 1 (на 2026-12-20, Windows-хост, коммит bc03699 и локальные правки раннера).`
-`cargo test --workspace` — 550 тестов, все зелёные; `fmt` и
+`Emp 1 (на 2026-12-21, Windows-хост, база 061feb7 и локальные правки).`
+`cargo test --workspace` — 577 тестов, все зелёные; `fmt` и
 `clippy -D warnings` — чисто; E2E Windows — 79/79; E2E Linux-цель — 76/76
 (3 Windows-only пропущены, ELF-образы проверены структурно). `bpc doctor`
 на хосте с `C:\tools\llvm-mingw\bin\clang.exe` (clang 23.1.8) печатает
 `llvm: available`. Каталог `bpc explain` содержит 119 активных кодов и
 сверяется тестом `explain_tests.rs`.
+
+VM, нативный и LLVM-бэкенды дифференциально сверены на scanner builtin'ах
+`scan_eq`/`shuffle_lut` (16/32 байта, `BitPlane<128/256>`, совпадения/несовпадения,
+старшие биты таблицы). Loop tiling проверен сравнением семантики на граничных
+`n ∈ {0,1,7,63,64,65,127,128,199,200}` и структурным тестом; SSA-промоушен
+LLVM — прогонами `bpc-llvm` и дифференциальными тестами. Бенчмарки
+(`benchmarks/RESULTS.md`, 2026-12-21 08:43, LLVM `-O3 -march=native` против
+`rustc -O`, min B-Plus/Rust): `collatz` 0.98, `fib` 0.98, `field_stream` 0.30,
+`loop_sum` 0.61, `matmul` 0.80, `sieve` 1.14, `sort` 1.05; память 0.90–0.96.
+Tiling не затронул бенчмарки (подходящих циклов нет).
 
 `Emp 2.` После добавления исключений Защитника Windows для `C:\B-Plus` и
 переноса временных файлов E2E в `target/e2e-tmp` все 79 Windows-кейсов

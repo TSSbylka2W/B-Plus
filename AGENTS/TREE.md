@@ -1,6 +1,6 @@
 # Дерево репозитория
 
-Срез на 2026-12-20. Корень — `C:\B-Plus` (в Git путь может отличаться).
+Срез на 2026-12-21. Корень — `C:\B-Plus` (в Git путь может отличаться).
 Единственный компилятор — Rust-workspace в `crates/`. Артефакты `target/`,
 `benchmarks/build/`, `*.exe`, `*.dll`, `*.log` перечислены в `.gitignore` и
 в дерево не входят.
@@ -49,24 +49,29 @@ crates/
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
 │                      vectors, vector_element, layout/, const_eval,
-│                      CheckedProgram (40)
+│                      checker/scan_methods.rs (`scan_eq`/`shuffle_lut`),
+│                      CheckedProgram (41)
 ├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
 │                      secret, effects, heap_budget, taint, hot_path (109)
-├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs (21)
+├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs,
+│                      lower/scan_calls.rs (десугаринг scanner builtin'ов) (22)
 ├── bpc-bir/           BIR, lower/, verify (16)
-├── bpc-mir/           MIR, lower/, opt* (inline, LICM, BCE, strength, algebra,
-│                      assign, slot_*, range_ops, select*, stream_fusion*,
-│                      ctfe*, dse), verify, fuzz_gen/ops/shrink (62)
-├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division},
+├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
+│                      strength, algebra, assign, slot_*, range_ops, select*,
+│                      stream_fusion*, ctfe*, dse, tiling), verify,
+│                      fuzz_gen/ops/shrink (65)
+├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
+│                      scan}, SSA-промоушен (Mem2Reg) в emit_fn.rs,
 │                      fast_functions, signatures, secret, runtime_*,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
-│                      optimization_tests (35)
-├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, regalloc*,
-│                      x64/{vector,vector_float,sse,asm_priv}, layout, pe, elf,
-│                      imports, exports, runtime* (asm, mmio, uring, linux_thread,
-│                      perf, raw_net, csprng, futex), win_* (97)
+│                      optimization_tests (36)
+├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
+│                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
+│                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
+│                      uring, linux_thread, perf, raw_net, csprng, futex),
+│                      win_* (98)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
-│                      exec_* (26)
+│                      exec_* (включая exec_scan) (27)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
 │                      fixer, formatter, doctor, tester, dump, graph*, hlsl*,
 │                      explain*, render, diag_log, llms, init, mcp*;
@@ -79,7 +84,8 @@ crates/
 
 Интеграционные тесты `bpc-cli`: `build_command` (`bpc build` native и
 release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`graph`),
-`differential` (VM/native/LLVM, включая векторы),
+`differential` (VM/native/LLVM, включая векторы и scanner builtin'ы
+`scan_eq`/`shuffle_lut`),
 `differential_float_vectors` (плавающие векторы и `contract` для FMA; общий
 `support`), `vector_copy`
 (32-байтовые копии в широких векторных блоках), `field_diff`
@@ -90,9 +96,11 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 после ключевых проходов; `opt_ctfe_tests` и `opt_fuzz_tests` (детерминированный
 генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное сравнение VM до/после
 оптимизаций) дополнены сворачиванием константных циклов, DSE и минимизатором
-`opt_fuzz_shrink`. В `bpc-llvm` `optimization_tests` проверяют метаданные
-циклов, fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)` и
-векторный `select`.
+`opt_fuzz_shrink`. Loop tiling (`opt_tiling_tests`), свёртка константных
+циклов и DSE покрыты тестами семантического равенства и структуры. В
+`bpc-llvm` `optimization_tests` проверяют метаданные
+циклов, fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)`,
+векторный `select` и IR-маркеры scanner builtin'ов.
 
 ## 3. `docs/`
 

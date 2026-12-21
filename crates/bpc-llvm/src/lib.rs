@@ -15,6 +15,7 @@ mod emit_mem;
 mod emit_module;
 mod emit_ops;
 mod emit_proof;
+mod emit_scan;
 mod emit_select;
 mod emit_targets;
 mod emit_term;

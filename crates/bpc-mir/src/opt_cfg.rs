@@ -128,6 +128,8 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::Select { dest, .. }
         | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         MirInstr::Opaque { .. }
+        | MirInstr::ScanEq { .. }
+        | MirInstr::ShuffleLut { .. }
         | MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
@@ -182,6 +184,17 @@ fn mark_uses(instr: &MirInstr, used: &mut [bool]) {
         MirInstr::VectorUnary { dest, operand, .. } => {
             mark_use(*dest, used);
             mark_use(*operand, used);
+        }
+        MirInstr::ScanEq { source, byte, .. } => {
+            mark_use(*source, used);
+            mark_use(*byte, used);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            mark_use(*dest, used);
+            mark_use(*data, used);
+            mark_use(*table, used);
         }
         MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
             mark_use(*left, used);
