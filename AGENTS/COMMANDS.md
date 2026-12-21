@@ -49,7 +49,7 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 быть отклонён с ожидаемым кодом), `tests/tooling.rs`
 (`llms`/`init`/`mcp`/`graph`), `tests/differential.rs` (VM/native/LLVM),
 `tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
-`tests/stream_fusion.rs`, `tests/select_inline.rs`. База: 550 тестов.
+`tests/stream_fusion.rs`, `tests/select_inline.rs`. База: 607 тестов.
 
 ## 4. Команды `bpc`
 
@@ -146,7 +146,7 @@ run(file, flags) =
 ### 4.4. `bpc emit-llvm`
 
 Понижает до MIR и печатает аннотированный LLVM IR (`noalias`,
-`!alias.scope`, `fastcc`, `@llvm.assume`, `align 64`, `nounwind willreturn`,
+`!alias.scope`, `fastcc`, `@llvm.assume`, `align 16`, `nounwind willreturn`,
 `"target-features"="+avx2,+bmi2,+popcnt,+aes"`). Без `-o` — stdout.
 
 ```powershell

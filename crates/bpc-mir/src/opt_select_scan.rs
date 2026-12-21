@@ -56,33 +56,6 @@ pub fn speculatable(instr: &MirInstr, consts: &HashMap<MirVReg, u64>) -> bool {
     }
 }
 
-pub fn collect_reads(instr: &MirInstr, out: &mut Vec<MirVReg>) {
-    match instr {
-        MirInstr::Copy { source, .. } => out.push(*source),
-        MirInstr::Binary { left, right, .. } => {
-            out.push(*left);
-            out.push(*right);
-        }
-        MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => out.push(*operand),
-        MirInstr::Offset { base, .. } => out.push(*base),
-        MirInstr::Index { base, index, .. } => {
-            out.push(*base);
-            out.push(*index);
-        }
-        MirInstr::Select {
-            condition,
-            then_value,
-            else_value,
-            ..
-        } => {
-            out.push(*condition);
-            out.push(*then_value);
-            out.push(*else_value);
-        }
-        _ => {}
-    }
-}
-
 pub fn single_def_consts(function: &MirFunction) -> HashMap<MirVReg, u64> {
     let mut defs: HashMap<MirVReg, usize> = HashMap::new();
     for block in &function.blocks {
@@ -108,16 +81,13 @@ pub fn single_def_consts(function: &MirFunction) -> HashMap<MirVReg, u64> {
     consts
 }
 
-pub fn outside_mentions(
+pub fn collect_outside_mentions(
     function: &MirFunction,
     forbidden: &[usize],
     then_blocks: &[usize],
     else_blocks: &[usize],
-    written: &HashSet<MirVReg>,
-) -> bool {
-    if written.is_empty() {
-        return false;
-    }
+) -> HashSet<MirVReg> {
+    let mut mentions = HashSet::new();
     for (index, block) in function.blocks.iter().enumerate() {
         if forbidden.contains(&index)
             || then_blocks.contains(&index)
@@ -125,18 +95,14 @@ pub fn outside_mentions(
         {
             continue;
         }
-        let mut mentions = HashSet::new();
         for instr in &block.instrs {
             collect_all_mentions(instr, &mut mentions);
         }
         if let Some(terminator) = &block.terminator {
             collect_terminator_mentions(terminator, &mut mentions);
         }
-        if mentions.iter().any(|reg| written.contains(reg)) {
-            return true;
-        }
     }
-    false
+    mentions
 }
 
 fn collect_all_mentions(instr: &MirInstr, out: &mut HashSet<MirVReg>) {

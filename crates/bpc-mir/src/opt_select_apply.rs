@@ -3,54 +3,71 @@ use crate::ir::{MirFunction, MirInstr, MirTerminator, MirVRegInfo};
 use crate::opt_select_scan::written_dest;
 use crate::opt_select_view::Diamond;
 use bpc_typecheck::Ty;
+use std::collections::HashMap;
 
 pub fn apply_diamond(function: &mut MirFunction, plan: Diamond) {
-    let dest_ty = function
-        .vregs
-        .get(plan.dest.index())
-        .map_or(Ty::Any, |info| info.ty.clone());
     let condition_ty = function
         .vregs
         .get(plan.condition.index())
         .map_or(Ty::Bool, |info| info.ty.clone());
-    let then_writes_dest = plan
-        .then_instrs
-        .last()
-        .and_then(written_dest)
-        .is_some_and(|reg| reg == plan.dest);
-    let else_writes_dest = plan
-        .else_instrs
-        .last()
-        .and_then(written_dest)
-        .is_some_and(|reg| reg == plan.dest);
-    let then_fresh = then_writes_dest.then(|| alloc_vreg(function, dest_ty.clone()));
-    let else_fresh = else_writes_dest.then(|| alloc_vreg(function, dest_ty.clone()));
     let snapshot = plan
         .snap_condition
         .then(|| alloc_vreg(function, condition_ty));
-    let then_operand = then_fresh.unwrap_or(plan.dest);
-    let else_operand = else_fresh.unwrap_or(plan.dest);
-    let condition_operand = snapshot.unwrap_or(plan.condition);
-    let then_instrs = rename_last(plan.then_instrs, plan.dest, then_operand);
-    let else_instrs = rename_last(plan.else_instrs, plan.dest, else_operand);
+    let mut then_map = HashMap::new();
+    let then_instrs = rename_branch(function, plan.then_instrs, &mut then_map);
+    let mut else_map = HashMap::new();
+    let else_instrs = rename_branch(function, plan.else_instrs, &mut else_map);
+    let condition = snapshot.unwrap_or(plan.condition);
+    let mut selects = Vec::with_capacity(plan.destinations.len());
+    for dest in plan.destinations {
+        let then_value = then_map.get(&dest).copied().unwrap_or(dest);
+        let else_value = else_map.get(&dest).copied().unwrap_or(dest);
+        selects.push(MirInstr::Select {
+            dest,
+            condition,
+            then_value,
+            else_value,
+        });
+    }
     let Some(head) = function.blocks.get_mut(plan.head) else {
         return;
     };
-    if snapshot.is_some() {
+    if let Some(snapshot) = snapshot {
         head.instrs.push(MirInstr::Copy {
-            dest: condition_operand,
+            dest: snapshot,
             source: plan.condition,
         });
     }
     head.instrs.extend(then_instrs);
     head.instrs.extend(else_instrs);
-    head.instrs.push(MirInstr::Select {
-        dest: plan.dest,
-        condition: condition_operand,
-        then_value: then_operand,
-        else_value: else_operand,
-    });
+    head.instrs.extend(selects);
     head.terminator = Some(MirTerminator::Goto(MirBlockId::new(plan.merge)));
+}
+
+fn rename_branch(
+    function: &mut MirFunction,
+    instrs: Vec<MirInstr>,
+    map: &mut HashMap<MirVReg, MirVReg>,
+) -> Vec<MirInstr> {
+    let mut renamed = Vec::with_capacity(instrs.len());
+    for mut instr in instrs {
+        remap_reads(&mut instr, map);
+        let Some(old_dest) = written_dest(&instr) else {
+            renamed.push(instr);
+            continue;
+        };
+        let ty = function
+            .vregs
+            .get(old_dest.index())
+            .map_or(Ty::Any, |info| info.ty.clone());
+        let fresh = alloc_vreg(function, ty);
+        map.insert(old_dest, fresh);
+        if let Some(slot) = last_dest_slot(&mut instr) {
+            *slot = fresh;
+        }
+        renamed.push(instr);
+    }
+    renamed
 }
 
 fn alloc_vreg(function: &mut MirFunction, ty: Ty) -> MirVReg {
@@ -59,15 +76,37 @@ fn alloc_vreg(function: &mut MirFunction, ty: Ty) -> MirVReg {
     id
 }
 
-fn rename_last(instrs: Vec<MirInstr>, dest: MirVReg, fresh: MirVReg) -> Vec<MirInstr> {
-    let mut instrs = instrs;
-    if let Some(last) = instrs.last_mut()
-        && written_dest(last) == Some(dest)
-        && let Some(slot) = last_dest_slot(last)
-    {
-        *slot = fresh;
+fn remap(reg: &mut MirVReg, map: &HashMap<MirVReg, MirVReg>) {
+    if let Some(replacement) = map.get(reg) {
+        *reg = *replacement;
     }
-    instrs
+}
+
+fn remap_reads(instr: &mut MirInstr, map: &HashMap<MirVReg, MirVReg>) {
+    match instr {
+        MirInstr::Copy { source, .. } => remap(source, map),
+        MirInstr::Binary { left, right, .. } => {
+            remap(left, map);
+            remap(right, map);
+        }
+        MirInstr::Unary { operand, .. } | MirInstr::Cast { operand, .. } => remap(operand, map),
+        MirInstr::Offset { base, .. } => remap(base, map),
+        MirInstr::Index { base, index, .. } => {
+            remap(base, map);
+            remap(index, map);
+        }
+        MirInstr::Select {
+            condition,
+            then_value,
+            else_value,
+            ..
+        } => {
+            remap(condition, map);
+            remap(then_value, map);
+            remap(else_value, map);
+        }
+        _ => {}
+    }
 }
 
 fn last_dest_slot(instr: &mut MirInstr) -> Option<&mut MirVReg> {

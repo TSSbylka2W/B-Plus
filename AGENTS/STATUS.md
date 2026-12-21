@@ -8,10 +8,11 @@
 
 ```text
 repo      : C:\B-Plus, ветка main
-base      : 6ed0a81 (Update docs for 20-benchmark suite, rotate/BCE and arena free-list)
-состояние : не закоммичена партия: авто-освобождение временных строк
-            (opt_string_*), инлайн с sret/слотами, pruned SSA/liveness,
-            alias.scope/noalias слотов, inbounds-GEP, чистка IR рантайма строк
+base      : 86cf306 (Optimize string lifetimes, inline slots, and LLVM IR metadata)
+состояние : закоммичена партия: malloc/calloc-аллокатор и align 16, свободная
+            упаковка std/arena.bplus, общий if-conversion ромбов в Select,
+            alias.scope/noalias для слотов, &mut-параметров/sret и свежих
+            аллокаций, inbounds-GEP, чистка IR рантайма строк
 компилятор: bpc 1.0.0-dev, Rust workspace из 16 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
@@ -26,7 +27,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 600 тестов, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 607 тестов, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 79 passed, 0 failed |
@@ -38,15 +39,15 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 600 тестов по крейтам:
+Разбиение 607 тестов по крейтам:
 
 ```text
 bpc-backend 40, bpc-bir 6, bpc-cli 64 (47 unit + build_command 1 +
 lessons 1 + tooling 5 + differential 5 + differential_float_vectors 1 +
 vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
-bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 23, bpc-mir 60,
+bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 27, bpc-mir 63,
 bpc-parser 70, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
-bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 600.
+bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 607.
 ```
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
@@ -98,13 +99,20 @@ MIR-оптимизации (`crates/bpc-mir`): inline (включая функц
 локальными слотами, с ремапом `ScanEq`/`ShuffleLut` и слотов), свёртка
 констант, алгебраические упрощения, DCE, copy/slot forwarding, LICM, BCE по
 доказанным индексам, strength reduction степеней двойки, range-анализ,
-Select/CMOV, Loop/Stream Fusion для counted-циклов `for i in S..E` с
-независимыми телами, свёртка константных циклов (CTFE), DSE и
-`opt_string_free` (вставка `mem_free` для неэкранированных временных строк;
-в VM/native `mem_free` — no-op, освобождает LLVM-рантайм). В LLVM-эмиттере
-`internal` linkage у всех функций кроме `__bpc_main`, `freeze` для
-promoted-def, дедупликация `zext`/алиасов, `alias.scope`/`noalias` для слотов,
-`noalias` на результаты `mem_alloc` и `inbounds` на GEP индексной арифметики.
+общий if-conversion коротких ромбов в `Select` (включая многозаписные ветви
+и условные обмены; ветви с памятью/вызовами не трогаются), Loop/Stream Fusion
+для counted-циклов `for i in S..E` с независимыми телами, свёртка константных
+циклов (CTFE), DSE и `opt_string_free` (вставка `mem_free` для
+неэкранированных временных строк; в VM/native `mem_free` — no-op, освобождает
+LLVM-рантайм). В LLVM-эмиттере `internal` linkage у всех функций кроме
+`__bpc_main`, `freeze` для promoted-def, дедупликация `zext`/алиасов,
+`alias.scope`/`noalias` для слотов, `&mut`-параметров/sret и свежих
+результатов `mem_alloc` (shared `&T` могут алиасить друг друга и взаимный
+`noalias` не получают), `noalias` на результаты `mem_alloc`, `inbounds` на GEP
+индексной арифметики. Аллокатор LLVM-рантайма — `malloc`/`calloc`/`free` с
+выравниванием 16 байт (стековые слоты ≥32 байт — `align ≥16` без
+принудительного 64); `std/arena.bplus` использует 2 блока памяти: отдельный
+блок значений и общий блок stamps/links.
 1D loop tiling (`opt_tiling.rs` + `opt_tiling_loops.rs`) отключён в
 `optimize_program` и остаётся только тестовым (`cfg(test)`): на `matmul_large`
 он давал ~8% регрессии; 2D/3D Tile + Loop Interchange не реализован.
@@ -241,10 +249,9 @@ vreg'ы не получают стек. Контракты аргументов/
    нативный аллокатор всё ещё не потокобезопасен). `shuffle_lut` реализован через `PSHUFB`/`VPSHUFB`,
    `scan_eq` — через `PMOVMSKB`/`VPMOVMSKB` + `icmp eq`; `VPGATHERDD`,
    `POPCNT`/`PDEP` и остальных сканерных builtin'ов нет; MIR SROA для
-   локальных агрегатов, `noalias`/`align 32` сверх уже имеющихся
-   (`noalias`-метаданные слотов, `align 64` аллокаций/слотов ≥32 байт),
-   сужение разрядности по диапазонам, escape-анализ с переносом `mem_alloc`
-   на стек, 2D/3D tile+interchange и автоматический параллелизм `~>` не
+   локальных агрегатов, сужение разрядности по диапазонам, escape-анализ с
+   переносом `mem_alloc` на стек, alias-контракты для `Ty::Ptr`/строк/срезов,
+   2D/3D tile+interchange и автоматический параллелизм `~>` не
    реализованы. Stream Fusion ограничен counted-циклами
    `for i in S..E` с независимыми телами; `BitPlane<N>` поддержан для
    8/16/32/64/128/256 бит; `field` bounds использует свободный код `E0323`
@@ -261,33 +268,33 @@ vreg'ы не получают стек. Контракты аргументов/
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-21 17:13, B-Plus (`bpc-llvm`,
+`benchmarks/RESULTS.md` — генерация 2026-12-21 17:57, B-Plus (`bpc-llvm`,
 `clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
 7 измерений после прогрева, `min`/`median` в мс, 20 задач, расхождений
 контрольных сумм нет:
 
 | Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
-| `arena_tree` | 37.59 | 41.85 | 29.80 | 35.05 | 1.26 | 1.17 |
-| `chacha20` | 56.40 | 58.53 | 82.48 | 82.98 | 0.68 | 0.91 |
-| `collatz` | 140.82 | 145.96 | 143.50 | 147.23 | 0.98 | 0.91 |
-| `conv2d_stencil` | 30.55 | 31.19 | 38.94 | 39.38 | 0.78 | 0.93 |
-| `fib` | 4.73 | 4.86 | 5.52 | 6.01 | 0.86 | 0.91 |
-| `field_stream` | 9.71 | 10.95 | 39.91 | 42.01 | 0.24 | 0.91 |
-| `hash_probe` | 70.64 | 72.97 | 68.24 | 69.54 | 1.04 | 0.94 |
-| `http_json_serde` | 136.64 | 141.23 | 134.33 | 146.66 | 1.02 | 0.91 |
-| `json_scan` | 31.08 | 31.75 | 56.82 | 59.99 | 0.55 | 0.91 |
-| `loop_sum` | 23.86 | 24.51 | 24.58 | 25.44 | 0.97 | 0.91 |
-| `lz_compress` | 49.21 | 50.03 | 46.33 | 47.08 | 1.06 | 0.91 |
-| `matmul` | 4.81 | 5.01 | 4.61 | 6.12 | 1.04 | 0.92 |
-| `matmul_large` | 69.13 | 72.18 | 131.34 | 137.01 | 0.53 | 0.93 |
-| `nbody` | 5.43 | 5.78 | 6.00 | 7.17 | 0.91 | 0.91 |
-| `parallel_reduce` | 9.26 | 9.77 | 9.70 | 11.89 | 0.96 | 0.89 |
-| `sieve` | 4.52 | 5.19 | 5.82 | 6.09 | 0.78 | 0.95 |
-| `simd_hashmap` | 111.52 | 117.96 | 135.77 | 152.70 | 0.82 | 0.97 |
-| `sort` | 6.81 | 7.02 | 6.21 | 7.06 | 1.10 | 0.91 |
-| `varint_decode` | 6.05 | 6.63 | 7.52 | 8.34 | 0.80 | 0.89 |
-| `work_stealing_queue` | 20.20 | 20.32 | 20.01 | 20.72 | 1.01 | 0.90 |
+| `arena_tree` | 29.65 | 33.72 | 30.66 | 33.72 | 0.97 | 0.97 |
+| `chacha20` | 53.16 | 56.73 | 83.50 | 92.11 | 0.64 | 0.91 |
+| `collatz` | 133.04 | 143.49 | 140.01 | 154.66 | 0.95 | 0.91 |
+| `conv2d_stencil` | 28.82 | 29.92 | 38.69 | 41.75 | 0.74 | 0.93 |
+| `fib` | 4.88 | 5.01 | 5.31 | 5.96 | 0.92 | 0.91 |
+| `field_stream` | 10.06 | 11.39 | 39.27 | 40.55 | 0.26 | 0.91 |
+| `hash_probe` | 75.78 | 83.03 | 65.89 | 71.04 | 1.15 | 0.94 |
+| `http_json_serde` | 119.64 | 122.58 | 126.99 | 158.37 | 0.94 | 0.91 |
+| `json_scan` | 30.72 | 32.78 | 56.67 | 66.43 | 0.54 | 0.91 |
+| `loop_sum` | 22.18 | 23.47 | 22.74 | 25.93 | 0.98 | 0.91 |
+| `lz_compress` | 47.81 | 51.80 | 41.35 | 46.32 | 1.16 | 0.91 |
+| `matmul` | 4.65 | 4.83 | 5.83 | 6.00 | 0.80 | 0.92 |
+| `matmul_large` | 69.92 | 75.53 | 118.17 | 123.78 | 0.59 | 0.93 |
+| `nbody` | 5.45 | 5.62 | 5.99 | 7.39 | 0.91 | 0.91 |
+| `parallel_reduce` | 6.79 | 8.47 | 9.27 | 9.80 | 0.73 | 0.89 |
+| `sieve` | 4.57 | 5.26 | 5.12 | 5.86 | 0.89 | 0.96 |
+| `simd_hashmap` | 114.16 | 121.76 | 129.49 | 132.19 | 0.88 | 0.97 |
+| `sort` | 6.54 | 7.14 | 6.86 | 7.25 | 0.95 | 0.91 |
+| `varint_decode` | 6.08 | 6.37 | 8.46 | 10.89 | 0.72 | 0.89 |
+| `work_stealing_queue` | 19.90 | 21.14 | 20.86 | 23.06 | 0.95 | 0.90 |
 
 Новые бенчмарки: `conv2d_stencil` (3×3 Gaussian stencil, 160×160,
 1024 итерации), `lz_compress` (LZ77 hash-chain, 32K корзин, глубина 12,
@@ -301,13 +308,13 @@ HTTP-разбор локальный из-за отсутствия `net_set_tim
 задач через `atomic_add`). Пик памяти B-Plus в обычных задачах
 3.17–3.57 MiB (8.75 MiB на `matmul_large`, 10.74 MiB на `hash_probe`,
 20.74 MiB на `simd_hashmap`) против 3.48–3.83 MiB (9.42 MiB, 11.43 MiB,
-21.42 MiB) у Rust. `http_json_serde` после `free_strings` — 3.21 MiB против
+21.42 MiB) у Rust. `http_json_serde` после `free_strings` — 3.19 MiB против
 3.52 MiB (0.91x; раньше 57 MiB из-за неосвобождаемых временных строк),
-`arena_tree` — 21.79 против 18.59 MiB (Arena хранит значения, поколения и
-free-list отдельными массивами; Rust-версия использует `Vec<Node>`).
+`arena_tree` — 18.01 против 18.59 MiB (0.97x; Arena упакована в два блока
+памяти: values и общий stamps/links; Rust-версия использует `Vec<Node>`).
 `collatz` держится около 1.0x и заметно шумит между
-прогонами (0.97–1.13x); `lz_compress` ≈ 1.0x, `sort` ≈ 1.0x,
-`hash_probe` ≈ 1.0x.
+прогонами (0.95–1.13x); `lz_compress` ≈ 1.15x, `hash_probe` ≈ 1.15x,
+`sort` ≈ 0.95x.
 `benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
 выбранный backend и probe `llvm:`. `matmul_large` (512×512 плоские массивы
 `i64`, контрольная сумма `805300217`) добавлен как cache-heavy нагрузка.

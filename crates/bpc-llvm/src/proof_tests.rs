@@ -61,17 +61,15 @@ fn emits_aligned_heap_allocations_for_host_target() {
          if p != 0 { mem_free(p) }\n\
          }\n");
     assert!(
-        text.contains("define fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
+        text.contains("define fastcc align 16 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
     assert!(
-        text.contains("call fastcc align 64 noalias ptr @bpc_rt_mem_alloc(i64"),
+        text.contains("call fastcc align 16 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
-    assert!(
-        text.contains("_aligned_malloc") || text.contains("aligned_alloc"),
-        "{text}"
-    );
+    assert!(text.contains("declare ptr @malloc(i64)"), "{text}");
+    assert!(text.contains("declare void @free(ptr)"), "{text}");
 }
 
 #[test]
@@ -79,26 +77,31 @@ fn aligned_allocator_matches_target_triple() {
     let program = lower(
         "fn main() {\n\
          let p: i64 = mem_alloc(16)\n\
+         let q: i64 = mem_alloc_zeroed(16)\n\
          if p != 0 { mem_free(p) }\n\
+         if q != 0 { mem_free(q) }\n\
          }\n",
     );
     let linux = match emit_with_triple(&program, "x86_64-unknown-linux-gnu") {
         Ok(text) => text,
         Err(error) => panic!("emit failed: {error}"),
     };
-    assert!(linux.contains("@aligned_alloc(i64, i64)"), "{linux}");
+    assert!(linux.contains("call ptr @malloc(i64 %a0)"), "{linux}");
+    assert!(
+        linux.contains("call ptr @calloc(i64 1, i64 %a0)"),
+        "{linux}"
+    );
     assert!(linux.contains("declare void @free(ptr)"), "{linux}");
-    assert!(!linux.contains("_aligned_malloc"), "{linux}");
     let windows = match emit_with_triple(&program, "x86_64-pc-windows-gnu") {
         Ok(text) => text,
         Err(error) => panic!("emit failed: {error}"),
     };
-    assert!(windows.contains("@_aligned_malloc(i64, i64)"), "{windows}");
     assert!(
-        windows.contains("declare void @_aligned_free(ptr)"),
+        windows.contains("call ptr @calloc(i64 1, i64 %a0)"),
         "{windows}"
     );
-    assert!(!windows.contains("@aligned_alloc"), "{windows}");
+    assert!(windows.contains("declare void @free(ptr)"), "{windows}");
+    assert!(!windows.contains("_aligned_malloc"), "{windows}");
 }
 
 #[test]

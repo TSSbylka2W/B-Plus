@@ -19,7 +19,7 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 
 Проверки:
 
-- `cargo test --workspace` — 550 тестов, 0 failed;
+- `cargo test --workspace` — 607 тестов, 0 failed;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без
   предупреждений;
 - `cargo fmt --all -- --check` — без расхождений;
@@ -101,7 +101,7 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 - **Оптимизации.** Stream Fusion в MIR (слияние соседних counted-циклов
   `for i in S..E` с независимыми телами), CMOV, AVX2/SSE2 runtime
   CPUID-dispatch для `mem_find_pattern`/`mem_checksum32` (`VPTEST` zero-skip,
-  `vzeroupper`), LLVM-аннотации `fastcc`, `@llvm.assume`, `align 64`,
+  `vzeroupper`), LLVM-аннотации `fastcc`, `@llvm.assume`, `align 16`,
   `noalias`, `nounwind willreturn`; strength reduction степеней двойки и
   `magic.rs` для не-степенных делителей на нативном пути.
 - **Сборка.** `bpc build` (как `run`, только запись образа); `bpc doctor`

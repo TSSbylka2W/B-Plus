@@ -1,8 +1,7 @@
 use crate::ids::{MirBlockId, MirVReg};
 use crate::ir::{MirConst, MirFunction, MirInstr, MirTerminator};
 use crate::opt_select_scan::{
-    collect_reads, outside_mentions, predecessor_counts, single_def_consts, speculatable,
-    written_dest,
+    collect_outside_mentions, predecessor_counts, single_def_consts, speculatable, written_dest,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -10,7 +9,7 @@ pub struct Diamond {
     pub head: usize,
     pub merge: usize,
     pub condition: MirVReg,
-    pub dest: MirVReg,
+    pub destinations: Vec<MirVReg>,
     pub then_instrs: Vec<MirInstr>,
     pub else_instrs: Vec<MirInstr>,
     pub snap_condition: bool,
@@ -20,8 +19,6 @@ struct BranchView {
     instrs: Vec<MirInstr>,
     target: MirBlockId,
     written: HashSet<MirVReg>,
-    write_count: HashMap<MirVReg, usize>,
-    reads: HashSet<MirVReg>,
     blocks: Vec<usize>,
 }
 
@@ -82,60 +79,46 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
         {
             continue;
         }
-        let Some(dest) = choose_dest(&then_view, &else_view) else {
+        let Some(destinations) = select_destinations(function, &forbidden, &then_view, &else_view)
+        else {
             continue;
         };
-        if validate_branch(&then_view, dest).is_none()
-            || validate_branch(&else_view, dest).is_none()
-        {
-            continue;
-        }
-        if temps_isolated(function, &forbidden, &then_view, &else_view, dest) {
-            continue;
-        }
-        let condition_written =
-            then_view.written.contains(condition) || else_view.written.contains(condition);
+        let snap_condition = destinations.contains(condition);
         return Some(Diamond {
             head,
             merge,
             condition: *condition,
-            dest,
+            destinations,
             then_instrs: then_view.instrs,
             else_instrs: else_view.instrs,
-            snap_condition: condition_written,
+            snap_condition,
         });
     }
     None
 }
 
-fn temps_isolated(
+fn select_destinations(
     function: &MirFunction,
     forbidden: &[usize],
     then_view: &BranchView,
     else_view: &BranchView,
-    dest: MirVReg,
-) -> bool {
-    let then_temps: HashSet<MirVReg> = then_view
+) -> Option<Vec<MirVReg>> {
+    let written: HashSet<MirVReg> = then_view
         .written
-        .iter()
-        .copied()
-        .filter(|reg| *reg != dest)
-        .collect();
-    if else_view.reads.iter().any(|reg| then_temps.contains(reg)) {
-        return true;
-    }
-    let temps: HashSet<MirVReg> = then_temps
         .union(&else_view.written)
         .copied()
-        .filter(|reg| *reg != dest)
         .collect();
-    outside_mentions(
-        function,
-        forbidden,
-        &then_view.blocks,
-        &else_view.blocks,
-        &temps,
-    )
+    if written.is_empty() {
+        return None;
+    }
+    let mentioned =
+        collect_outside_mentions(function, forbidden, &then_view.blocks, &else_view.blocks);
+    let mut destinations: Vec<MirVReg> = written.intersection(&mentioned).copied().collect();
+    if destinations.is_empty() {
+        return None;
+    }
+    destinations.sort_by_key(|reg| reg.index());
+    Some(destinations)
 }
 
 fn branch_view(
@@ -147,8 +130,6 @@ fn branch_view(
 ) -> Option<BranchView> {
     let mut consts = static_consts.clone();
     let mut written = HashSet::new();
-    let mut write_count: HashMap<MirVReg, usize> = HashMap::new();
-    let mut reads = HashSet::new();
     let mut instrs = Vec::new();
     let mut blocks = Vec::new();
     let mut current = start;
@@ -161,9 +142,6 @@ fn branch_view(
             if !speculatable(instr, &consts) {
                 return None;
             }
-            let mut local_reads = Vec::new();
-            collect_reads(instr, &mut local_reads);
-            reads.extend(local_reads);
             let dest = written_dest(instr)?;
             consts.remove(&dest);
             if let MirInstr::Const {
@@ -174,7 +152,6 @@ fn branch_view(
                 consts.insert(dest, *value);
             }
             written.insert(dest);
-            *write_count.entry(dest).or_insert(0) += 1;
             instrs.push(instr.clone());
         }
         blocks.push(current);
@@ -192,42 +169,6 @@ fn branch_view(
         instrs,
         target,
         written,
-        write_count,
-        reads,
         blocks,
     })
-}
-
-fn choose_dest(then_view: &BranchView, else_view: &BranchView) -> Option<MirVReg> {
-    let common: Vec<MirVReg> = then_view
-        .written
-        .intersection(&else_view.written)
-        .copied()
-        .collect();
-    match common.len() {
-        1 => Some(common[0]),
-        0 => {
-            let then_empty = then_view.instrs.is_empty();
-            let else_empty = else_view.instrs.is_empty();
-            if then_empty == else_empty {
-                return None;
-            }
-            let view = if else_empty { then_view } else { else_view };
-            written_dest(view.instrs.last()?)
-        }
-        _ => None,
-    }
-}
-
-fn validate_branch(view: &BranchView, dest: MirVReg) -> Option<()> {
-    let Some(count) = view.write_count.get(&dest).copied() else {
-        return Some(());
-    };
-    if count != 1 {
-        return None;
-    }
-    if written_dest(view.instrs.last()?) != Some(dest) {
-        return None;
-    }
-    Some(())
 }

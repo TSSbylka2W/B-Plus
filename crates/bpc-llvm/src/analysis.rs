@@ -1,3 +1,4 @@
+use crate::analysis_origin::{OriginInfo, compute_origins};
 use crate::analysis_ptr::infer_pointer_flags;
 use crate::support::{DOUBLE, PTR, scalar_type};
 use bpc_hir::FunctionId;
@@ -10,7 +11,8 @@ pub struct FunctionAnalysis {
     pub const_int: Vec<Option<u64>>,
     pub single_range: Vec<Option<Range>>,
     pub position_ranges: Vec<Vec<Vec<Range>>>,
-    pub slot_origin: Vec<Option<usize>>,
+    pub origins: Vec<OriginInfo>,
+    pub origin_of: Vec<Option<usize>>,
 }
 
 pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
@@ -123,47 +125,6 @@ fn compute_ranges(
     ranges
 }
 
-fn compute_slot_origin(function: &MirFunction, def_count: &[usize]) -> Vec<Option<usize>> {
-    let mut origin: Vec<Option<usize>> = vec![None; function.vregs.len()];
-    for block in &function.blocks {
-        for instr in &block.instrs {
-            if let MirInstr::SlotAddr { dest, slot } = instr
-                && def_count.get(dest.index()).copied().unwrap_or(0) == 1
-            {
-                origin[dest.index()] = Some(slot.index());
-            }
-        }
-    }
-    for _ in 0..64 {
-        let mut changed = false;
-        for block in &function.blocks {
-            for instr in &block.instrs {
-                let (dest, source) = match instr {
-                    MirInstr::Copy { dest, source }
-                    | MirInstr::Offset {
-                        dest, base: source, ..
-                    }
-                    | MirInstr::Index {
-                        dest, base: source, ..
-                    } => (*dest, *source),
-                    _ => continue,
-                };
-                if def_count.get(dest.index()).copied().unwrap_or(0) != 1 {
-                    continue;
-                }
-                if origin[dest.index()].is_none() && origin[source.index()].is_some() {
-                    origin[dest.index()] = origin[source.index()];
-                    changed = true;
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    origin
-}
-
 impl FunctionAnalysis {
     pub fn new(program: &MirProgram, function: &MirFunction) -> Self {
         let ptr = infer_pointer_flags(program, function);
@@ -209,14 +170,15 @@ impl FunctionAnalysis {
         let single_range = compute_ranges(function, &def_count, &facts);
         let position_ranges = bpc_mir::position_ranges(function);
         let callee = compute_callees(function);
-        let slot_origin = compute_slot_origin(function, &def_count);
+        let (origins, origin_of) = compute_origins(program, function, &def_count);
         Self {
             vtypes,
             callee,
             const_int,
             single_range,
             position_ranges,
-            slot_origin,
+            origins,
+            origin_of,
         }
     }
 }

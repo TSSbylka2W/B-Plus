@@ -86,62 +86,73 @@ impl FnEmitter<'_> {
         format!(", !range !{id}")
     }
 
-    fn ensure_scope(&mut self, slot: usize) -> usize {
-        if let Some(id) = self.slot_scopes.get(slot).copied().flatten() {
+    fn ensure_scope(&mut self, origin: usize) -> usize {
+        if let Some(id) = self.origin_scopes.get(origin).copied().flatten() {
             return id;
         }
         let id = self.module.scope_node();
-        if let Some(entry) = self.slot_scopes.get_mut(slot) {
+        if let Some(entry) = self.origin_scopes.get_mut(origin) {
             *entry = Some(id);
         }
         id
     }
 
     pub fn alias_metadata(&mut self, address: MirVReg) -> String {
-        let Some(slot) = self
+        let Some(origin) = self
             .analysis
-            .slot_origin
+            .origin_of
             .get(address.index())
             .copied()
             .flatten()
         else {
             return String::new();
         };
-        let slots = self.slot_scopes.len();
-        if slot >= slots {
+        let count = self.analysis.origins.len();
+        if origin >= count {
             return String::new();
         }
-        let scope = self.ensure_scope(slot);
-        let alias_list = if let Some(id) = self.alias_lists.get(slot).copied().flatten() {
+        let scope = self.ensure_scope(origin);
+        let alias_list = if let Some(id) = self.origin_alias_lists.get(origin).copied().flatten() {
             id
         } else {
             let id = self.module.meta_list(&[scope]);
-            if let Some(entry) = self.alias_lists.get_mut(slot) {
+            if let Some(entry) = self.origin_alias_lists.get_mut(origin) {
                 *entry = Some(id);
             }
             id
         };
         let noalias_list = match self
-            .noalias_lists
-            .get(slot)
+            .origin_noalias_lists
+            .get(origin)
             .copied()
             .unwrap_or(crate::emit_fn::NoAliasList::Uncomputed)
         {
             crate::emit_fn::NoAliasList::List(id) => Some(id),
             crate::emit_fn::NoAliasList::Empty => None,
             crate::emit_fn::NoAliasList::Uncomputed => {
+                let shared: Vec<bool> = self
+                    .analysis
+                    .origins
+                    .iter()
+                    .map(|item| item.shared)
+                    .collect();
+                let this_shared = shared.get(origin).copied().unwrap_or(false);
                 let mut ids = Vec::new();
-                for other in 0..slots {
-                    if other != slot {
-                        ids.push(self.ensure_scope(other));
+                for other in 0..count {
+                    if other == origin {
+                        continue;
                     }
+                    if this_shared && shared.get(other).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    ids.push(self.ensure_scope(other));
                 }
                 let list = if ids.is_empty() {
                     None
                 } else {
                     Some(self.module.meta_list(&ids))
                 };
-                if let Some(entry) = self.noalias_lists.get_mut(slot) {
+                if let Some(entry) = self.origin_noalias_lists.get_mut(origin) {
                     *entry = list.map_or(
                         crate::emit_fn::NoAliasList::Empty,
                         crate::emit_fn::NoAliasList::List,
