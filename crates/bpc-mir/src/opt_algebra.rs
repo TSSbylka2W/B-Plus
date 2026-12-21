@@ -218,7 +218,14 @@ fn copy_reg(dest: MirVReg, source: MirVReg) -> MirInstr {
 fn same_operand(dest: MirVReg, op: BinaryOp, operand: MirVReg) -> Option<MirInstr> {
     match op {
         BinaryOp::BitAnd | BinaryOp::BitOr => Some(copy_reg(dest, operand)),
-        BinaryOp::BitXor => Some(crate::opt::const_instr(dest, 0)),
+        BinaryOp::BitXor
+        | BinaryOp::Subtract
+        | BinaryOp::NotEqual
+        | BinaryOp::Less
+        | BinaryOp::Greater => Some(crate::opt::const_instr(dest, 0)),
+        BinaryOp::Equal | BinaryOp::LessEqual | BinaryOp::GreaterEqual => {
+            Some(crate::opt::const_instr(dest, 1))
+        }
         _ => None,
     }
 }

@@ -126,9 +126,9 @@ fn is_dead(instr: &MirInstr, used: &[bool]) -> bool {
         | MirInstr::Offset { dest, .. }
         | MirInstr::Index { dest, .. }
         | MirInstr::Select { dest, .. }
-        | MirInstr::VectorCompare { dest, .. } => Some(*dest),
+        | MirInstr::VectorCompare { dest, .. }
+        | MirInstr::ScanEq { dest, .. } => Some(*dest),
         MirInstr::Opaque { .. }
-        | MirInstr::ScanEq { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Store { .. }
         | MirInstr::StoreBe { .. }

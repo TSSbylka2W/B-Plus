@@ -5,6 +5,7 @@ use crate::signatures::{function_attributes, param_attributes, return_attributes
 use crate::ssa::SsaPlan;
 use crate::support::I64;
 use bpc_mir::{InstrFacts, MirFunction, MirProgram, MirVReg};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 #[derive(Clone, Copy)]
@@ -30,7 +31,9 @@ pub struct FnEmitter<'a> {
     pub(crate) current_pos: usize,
     pub(crate) active_label: String,
     pub(crate) exit_labels: Vec<String>,
-    instr_temp_start: usize,
+    pub(crate) bool_cond: HashMap<String, String>,
+    pub(crate) value_alias: HashMap<String, String>,
+    pub(crate) instr_temp_start: usize,
 }
 pub fn emit_function(
     module: &mut Module,
@@ -74,6 +77,8 @@ impl<'a> FnEmitter<'a> {
             current_pos: 0,
             active_label: String::new(),
             exit_labels: vec![String::new(); function.blocks.len()],
+            bool_cond: HashMap::new(),
+            value_alias: HashMap::new(),
             instr_temp_start: 0,
         }
     }
@@ -97,11 +102,16 @@ impl<'a> FnEmitter<'a> {
                 slot.clone_from(&self.active_label);
             }
         }
+        self.rewrite_aliases();
+        self.remove_unused_zext();
         Ok(())
     }
     fn emit_header(&mut self) {
         let ret_attrs = return_attributes(self.function, &self.sig);
         let mut header = String::from("define ");
+        if self.function.name != "__bpc_main" {
+            header.push_str("internal ");
+        }
         if self.module.is_fast(self.function.id) {
             header.push_str("fastcc ");
         }
@@ -220,74 +230,5 @@ impl<'a> FnEmitter<'a> {
             .get(reg.index())
             .copied()
             .unwrap_or(I64)
-    }
-    fn emit_phis(&mut self, block: usize) {
-        let phis = self.ssa.phis.get(block).cloned().unwrap_or_default();
-        for phi in phis {
-            let ty = self.analysis.vtypes.get(phi.var).copied().unwrap_or(I64);
-            let preds = self.ssa.preds.get(block).cloned().unwrap_or_default();
-            let mut incoming = Vec::with_capacity(preds.len());
-            for pred in preds {
-                let value = self
-                    .ssa
-                    .exit
-                    .get(pred)
-                    .and_then(|row| row.get(phi.var))
-                    .and_then(Option::as_deref)
-                    .unwrap_or("poison");
-                incoming.push(format!("[ {value}, %__exit_{pred}__ ]"));
-            }
-            if incoming.is_empty() {
-                self.push(format!("  {} = freeze {ty} poison", phi.name));
-            } else {
-                self.push(format!("  {} = phi {ty} {}", phi.name, incoming.join(", ")));
-            }
-        }
-    }
-
-    fn emit_promoted(&mut self, reg: MirVReg, value: &str) {
-        let Some(def) = self
-            .ssa
-            .def_name(self.current_block, self.current_pos)
-            .map(str::to_owned)
-        else {
-            return;
-        };
-        let fresh = value
-            .strip_prefix("%t")
-            .and_then(|rest| rest.parse::<usize>().ok())
-            .is_some_and(|id| id >= self.instr_temp_start);
-        if fresh {
-            let prefix = format!("  {value} = ");
-            if let Some(line) = self
-                .lines
-                .iter_mut()
-                .rev()
-                .find(|line| line.starts_with(&prefix))
-            {
-                *line = format!("  {def} = {}", &line[prefix.len()..]);
-                return;
-            }
-        }
-        let ty = self.vtype(reg);
-        self.push(format!("  {def} = freeze {ty} {value}"));
-    }
-
-    pub fn store_reg(&mut self, reg: MirVReg, value: &str) {
-        if self.ssa.promoted[reg.index()] {
-            self.emit_promoted(reg, value);
-            return;
-        }
-        let ty = self.vtype(reg);
-        self.push(format!(
-            "  store {ty} {value}, ptr %v{}, align 8",
-            reg.index()
-        ));
-    }
-
-    pub fn store_reg_typed(&mut self, reg: MirVReg, value: String, from: &'static str) {
-        let to = self.vtype(reg);
-        let converted = self.coerce(value, from, to);
-        self.store_reg(reg, &converted);
     }
 }

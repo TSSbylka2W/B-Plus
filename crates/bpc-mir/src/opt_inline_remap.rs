@@ -1,4 +1,4 @@
-use crate::ids::{MirBlockId, MirVReg};
+use crate::ids::{MirBlockId, MirSlotId, MirVReg};
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirTerminator};
 use std::collections::HashMap;
 
@@ -8,6 +8,7 @@ pub fn remap_blocks(
     base: MirBlockId,
     continuation: MirBlockId,
     dest: Option<MirVReg>,
+    slot_base: usize,
 ) -> Vec<MirBlock> {
     let blocks: Vec<MirBlockId> = (0..callee.blocks.len())
         .map(|index| MirBlockId::new(base.index().saturating_add(index)))
@@ -17,7 +18,7 @@ pub fn remap_blocks(
         let mut instrs: Vec<MirInstr> = block
             .instrs
             .iter()
-            .map(|instr| remap_instr(instr, map))
+            .map(|instr| remap_instr(instr, map, slot_base))
             .collect();
         let terminator = match &block.terminator {
             Some(MirTerminator::Goto(target)) => {
@@ -64,7 +65,7 @@ fn remap_opt(reg: Option<MirVReg>, map: &HashMap<MirVReg, MirVReg>) -> Option<Mi
     reg.map(|value| remap_vreg(value, map))
 }
 
-fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
+fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>, slot_base: usize) -> MirInstr {
     match instr {
         MirInstr::Const { dest, value } => MirInstr::Const {
             dest: remap_vreg(*dest, map),
@@ -114,11 +115,15 @@ fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
             dest: remap_vreg(*dest, map),
             function: *function,
         },
-        _ => remap_instr_rest(instr, map),
+        _ => remap_instr_rest(instr, map, slot_base),
     }
 }
 
-fn remap_instr_rest(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirInstr {
+fn remap_instr_rest(
+    instr: &MirInstr,
+    map: &HashMap<MirVReg, MirVReg>,
+    slot_base: usize,
+) -> MirInstr {
     if let Some(mapped) = remap_vector(instr, map) {
         return mapped;
     }
@@ -136,7 +141,7 @@ fn remap_instr_rest(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> MirIns
         },
         MirInstr::SlotAddr { dest, slot } => MirInstr::SlotAddr {
             dest: remap_vreg(*dest, map),
-            slot: *slot,
+            slot: MirSlotId::new(slot.index().saturating_add(slot_base)),
         },
         MirInstr::GlobalAddr { dest, global } => MirInstr::GlobalAddr {
             dest: remap_vreg(*dest, map),
@@ -253,6 +258,28 @@ fn remap_vector(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> Option<Mir
             op: *op,
             left: remap_vreg(*left, map),
             right: remap_vreg(*right, map),
+            ty: ty.clone(),
+        }),
+        MirInstr::ScanEq {
+            dest,
+            source,
+            byte,
+            ty,
+        } => Some(MirInstr::ScanEq {
+            dest: remap_vreg(*dest, map),
+            source: remap_vreg(*source, map),
+            byte: remap_vreg(*byte, map),
+            ty: ty.clone(),
+        }),
+        MirInstr::ShuffleLut {
+            dest,
+            data,
+            table,
+            ty,
+        } => Some(MirInstr::ShuffleLut {
+            dest: remap_vreg(*dest, map),
+            data: remap_vreg(*data, map),
+            table: remap_vreg(*table, map),
             ty: ty.clone(),
         }),
         _ => None,

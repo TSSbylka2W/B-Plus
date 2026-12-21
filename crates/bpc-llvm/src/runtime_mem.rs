@@ -128,13 +128,13 @@ fn mem_read(wide: bool) -> String {
     };
     let lines = if wide {
         vec![
-            "  %ptr = getelementptr i8, ptr %a0, i64 %a1".to_owned(),
+            "  %ptr = getelementptr inbounds i8, ptr %a0, i64 %a1".to_owned(),
             "  %value = load i64, ptr %ptr, align 1".to_owned(),
             "  ret i64 %value".to_owned(),
         ]
     } else {
         vec![
-            "  %ptr = getelementptr i8, ptr %a0, i64 %a1".to_owned(),
+            "  %ptr = getelementptr inbounds i8, ptr %a0, i64 %a1".to_owned(),
             "  %byte = load i8, ptr %ptr, align 1".to_owned(),
             "  %value = zext i8 %byte to i64".to_owned(),
             "  ret i64 %value".to_owned(),
@@ -160,13 +160,13 @@ fn mem_write(wide: bool) -> String {
     };
     let store = if wide {
         vec![
-            "  %ptr = getelementptr i8, ptr %a0, i64 %a1".to_owned(),
+            "  %ptr = getelementptr inbounds i8, ptr %a0, i64 %a1".to_owned(),
             "  store i64 %a2, ptr %ptr, align 1".to_owned(),
             "  ret i64 0".to_owned(),
         ]
     } else {
         vec![
-            "  %ptr = getelementptr i8, ptr %a0, i64 %a1".to_owned(),
+            "  %ptr = getelementptr inbounds i8, ptr %a0, i64 %a1".to_owned(),
             "  %byte = trunc i64 %a2 to i8".to_owned(),
             "  store i8 %byte, ptr %ptr, align 1".to_owned(),
             "  ret i64 0".to_owned(),
@@ -210,8 +210,8 @@ fn mem_find_pattern() -> String {
             "  br i1 %jdone, label %found, label %cmp".to_owned(),
             "cmp:".to_owned(),
             "  %at = add i64 %i, %j".to_owned(),
-            "  %hp = getelementptr i8, ptr %ptr, i64 %at".to_owned(),
-            "  %np = getelementptr i8, ptr %pat, i64 %j".to_owned(),
+            "  %hp = getelementptr inbounds i8, ptr %ptr, i64 %at".to_owned(),
+            "  %np = getelementptr inbounds i8, ptr %pat, i64 %j".to_owned(),
             "  %hc = load i8, ptr %hp, align 1".to_owned(),
             "  %nc = load i8, ptr %np, align 1".to_owned(),
             "  %same = icmp eq i8 %hc, %nc".to_owned(),

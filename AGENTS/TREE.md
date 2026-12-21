@@ -59,13 +59,17 @@ crates/
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
 │                      strength, algebra, assign, slot_*, range_ops, select*,
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
-│                      opt_closed_form*), verify, fuzz_gen/ops/shrink (66)
+│                      opt_closed_form*, opt_string_{cfg,fresh,escape,live,
+│                      free,apply}, opt_inline_tests), verify,
+│                      fuzz_gen/ops/shrink (76)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
-│                      scan,rotate}, SSA по Брауну (ssa.rs, ssa_cfg.rs) и phi в emit_fn.rs,
+│                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
+│                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
+│                      alias.scope/noalias слотов, inbounds-GEP,
 │                      fast_functions, signatures, secret, runtime_*,
 │                      runtime_string, runtime_sync, runtime_thread,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
-│                      sync_tests, optimization_tests (39)
+│                      sync_tests, optimization_tests (45)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
 │                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
@@ -94,16 +98,20 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 `select_inline` (ремап операндов `Select` при инлайне).
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
-после ключевых проходов; `opt_ctfe_tests` и `opt_fuzz_tests` (детерминированный
-генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное сравнение VM до/после
-оптимизаций) дополнены сворачиванием константных циклов, DSE и минимизатором
-`opt_fuzz_shrink`. Loop tiling (`opt_tiling_tests`), свёртка константных
-циклов и DSE покрыты тестами семантического равенства и структуры. В
-`bpc-llvm` `optimization_tests` проверяют метаданные
-циклов, fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)`,
-векторный `select` и IR-маркеры scanner builtin'ов; `proof_tests` — косвенный
-вызов после переприсваивания указателя на функцию; `sync_tests` — LLVM-интринсики
-атомиков/мьютекса и символы потокового рантайма для Windows и Linux.
+после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests` и `opt_fuzz_tests`
+(детерминированный генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное
+сравнение VM до/после оптимизаций) дополнены сворачиванием константных циклов,
+DSE, ремапом `ScanEq`/`ShuffleLut` при инлайне и минимизатором
+`opt_fuzz_shrink`. Проход `opt_string_free.rs` (анализ `opt_string_{cfg,fresh,
+escape,live,apply}.rs`) вставляет `mem_free` на последнем использовании
+неэкранированных временных строк. Loop tiling (`opt_tiling_tests`), свёртка
+константных циклов и DSE покрыты тестами семантического равенства и структуры.
+В `bpc-llvm` `optimization_tests` проверяют метаданные циклов,
+fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)`, векторный
+`select`, `alias.scope`/`noalias` слотов, `inbounds` на GEP и IR-маркеры
+scanner builtin'ов; `proof_tests` — косвенный вызов после переприсваивания
+указателя на функцию; `sync_tests` — LLVM-интринсики атомиков/мьютекса и
+символы потокового рантайма для Windows и Linux.
 
 ## 3. `docs/`
 

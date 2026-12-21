@@ -107,10 +107,11 @@ fn keeps_loop_above_trip_limit() {
     assert!(crate::opt_tiling_tests::loop_nests(&function) >= 1);
 }
 
-fn store_count(program: &MirProgram) -> usize {
+fn store_count(program: &MirProgram, name: &str) -> usize {
     program
         .functions
         .iter()
+        .filter(|function| function.name == name)
         .flat_map(|function| &function.blocks)
         .flat_map(|block| &block.instrs)
         .filter(|instr| matches!(instr, MirInstr::Store { .. } | MirInstr::StoreBe { .. }))
@@ -128,10 +129,10 @@ fn removes_overwritten_store_in_block() {
         }\n\
         fn main() { print_i64(overwrite()) }\n";
     let raw = lower_raw(source);
-    let before = store_count(&raw);
+    let before = store_count(&raw, "overwrite");
     let mut program = raw;
     optimize_program(&mut program);
-    let after = store_count(&program);
+    let after = store_count(&program, "overwrite");
     assert!(after < before, "before={before} after={after}");
 }
 

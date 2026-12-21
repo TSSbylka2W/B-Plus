@@ -6,7 +6,10 @@ fn marks_internal_functions_and_calls_fastcc() {
     let text = ir("#[secret]\n\
          fn helper(x: i64) -> i64 { return x * 3 + 1 }\n\
          fn main() { print_i64(helper(5)) }\n");
-    assert!(text.contains("define fastcc noundef i64 @fn_"), "{text}");
+    assert!(
+        text.contains("define internal fastcc noundef i64 @fn_"),
+        "{text}"
+    );
     assert!(text.contains("call fastcc i64 @fn_"), "{text}");
 }
 

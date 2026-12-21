@@ -287,35 +287,39 @@ fn json_find_value(text: string, key: string) -> i64 {
     return found
 }
 
+fn json_empty_str() -> string {
+    return str_concat("", "")
+}
+
 fn json_get_string(text: string, key: string) -> string {
     let start: i64 = json_find_value(text, key)
     if start <= 0 {
-        return ""
+        return json_empty_str()
     }
     let len: i64 = strlen(text)
     let src: *u8 = text as *u8
     let pos: *i64 = json_cursor()
     if pos == null {
-        return ""
+        return json_empty_str()
     }
     if start >= len || json_read(src, start) != 34 {
         mem_free(pos as i64)
-        return ""
+        return json_empty_str()
     }
     pos[0] = start
     if !json_skip_string(src, len, pos) {
         mem_free(pos as i64)
-        return ""
+        return json_empty_str()
     }
     let begin: i64 = start + 1
     let out_len: i64 = pos[0] - 1 - begin
     mem_free(pos as i64)
     if out_len < 0 || out_len > 1000000 {
-        return ""
+        return json_empty_str()
     }
     let raw = mem_alloc(out_len + 1)
     if raw == 0 {
-        return ""
+        return json_empty_str()
     }
     let out_addr: i64 = (raw as *u8) as i64
     let out: *u8 = out_addr as *u8

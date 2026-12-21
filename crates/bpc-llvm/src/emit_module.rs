@@ -2,18 +2,26 @@ use crate::context::Module;
 use crate::emit_fn::emit_function;
 use crate::error::LlvmError;
 use crate::support::VOID;
-use bpc_mir::{MirFunction, MirProgram};
+use bpc_hir::FunctionId;
+use bpc_mir::{MirFunction, MirInstr, MirProgram};
+use std::collections::HashSet;
 
 pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
     let mut module = Module::new(program, triple);
+    let reachable = reachable_functions(program);
     let mut functions = Vec::with_capacity(program.functions.len());
     for function in &program.functions {
+        if !reachable.contains(&function.id) {
+            continue;
+        }
         functions.push(emit_function(&mut module, program, function)?);
     }
     let main = emit_main(&module, program)?;
     let mut runtime = Vec::new();
-    let needed = module.runtime_needed.clone();
-    for kind in needed {
+    let mut index = 0_usize;
+    while index < module.runtime_needed.len() {
+        let kind = module.runtime_needed[index];
+        index += 1;
         let text = crate::runtime::define(kind, &mut module)?;
         let text = if module.runtime_is_fast(kind) {
             text
@@ -66,6 +74,38 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
     }
     output.push(String::new());
     Ok(output.join("\n"))
+}
+
+fn reachable_functions(program: &MirProgram) -> HashSet<FunctionId> {
+    let Some(entry) = find_entry(program) else {
+        return HashSet::new();
+    };
+    let ids: HashSet<FunctionId> = program
+        .functions
+        .iter()
+        .map(|function| function.id)
+        .collect();
+    let mut reachable = HashSet::new();
+    let mut stack = vec![entry.id];
+    while let Some(id) = stack.pop() {
+        if !reachable.insert(id) {
+            continue;
+        }
+        let Some(function) = program.functions.iter().find(|function| function.id == id) else {
+            continue;
+        };
+        for block in &function.blocks {
+            for instr in &block.instrs {
+                if let MirInstr::FuncAddr { function, .. } = instr
+                    && ids.contains(function)
+                    && !reachable.contains(function)
+                {
+                    stack.push(*function);
+                }
+            }
+        }
+    }
+    reachable
 }
 
 fn emit_main(module: &Module, program: &MirProgram) -> Result<String, LlvmError> {

@@ -4,9 +4,9 @@ use crate::opt_inline_remap::remap_blocks;
 use bpc_hir::FunctionId;
 use std::collections::{HashMap, HashSet};
 
-const MAX_ROUNDS: usize = 3;
-const MAX_CALLEE_INSTRS: usize = 40;
-const MAX_CALLEE_BLOCKS: usize = 8;
+const MAX_ROUNDS: usize = 4;
+const MAX_CALLEE_INSTRS: usize = 120;
+const MAX_CALLEE_BLOCKS: usize = 16;
 const MAX_INLINE_PER_FUNCTION: usize = 64;
 
 pub fn inline_program(program: &mut MirProgram) {
@@ -21,7 +21,7 @@ pub fn inline_program(program: &mut MirProgram) {
             .collect();
         let mut changed = false;
         for caller in &mut program.functions {
-            if caller.secret {
+            if caller.secret || caller.name == "__bpc_main" {
                 continue;
             }
             if inline_calls(caller, &snapshot, &targets, &builtins) {
@@ -42,7 +42,9 @@ fn inline_calls(
 ) -> bool {
     let mut any = false;
     for _ in 0..MAX_INLINE_PER_FUNCTION {
-        let Some((block_index, position, callee_id)) = find_site(caller, targets, builtins) else {
+        let Some((block_index, position, callee_id)) =
+            find_site(caller, callees, targets, builtins)
+        else {
             break;
         };
         let Some(target) = targets
@@ -61,22 +63,26 @@ fn inline_calls(
 
 fn find_site(
     caller: &MirFunction,
+    callees: &[MirFunction],
     targets: &HashMap<FunctionId, usize>,
     builtins: &HashSet<FunctionId>,
 ) -> Option<(usize, usize, FunctionId)> {
     let resolved = resolve_functions(caller);
     for (block_index, block) in caller.blocks.iter().enumerate() {
         for (position, instr) in block.instrs.iter().enumerate() {
-            let MirInstr::Call {
-                callee, sret: None, ..
-            } = instr
-            else {
+            let MirInstr::Call { callee, .. } = instr else {
                 continue;
             };
             let Some(id) = resolved.get(callee).copied() else {
                 continue;
             };
-            if id == caller.id || builtins.contains(&id) || !targets.contains_key(&id) {
+            if id == caller.id || builtins.contains(&id) {
+                continue;
+            }
+            let Some(target) = targets.get(&id).and_then(|index| callees.get(*index)) else {
+                continue;
+            };
+            if !inlineable(target, builtins) {
                 continue;
             }
             return Some((block_index, position, id));
@@ -135,7 +141,7 @@ fn bump(counts: &mut [u32], reg: MirVReg) {
 }
 
 fn inlineable(callee: &MirFunction, builtins: &HashSet<FunctionId>) -> bool {
-    if callee.secret || callee.sret.is_some() || !callee.slots.is_empty() {
+    if callee.secret {
         return false;
     }
     if callee.blocks.len() > MAX_CALLEE_BLOCKS {
@@ -149,7 +155,7 @@ fn inlineable(callee: &MirFunction, builtins: &HashSet<FunctionId>) -> bool {
     for block in &callee.blocks {
         for instr in &block.instrs {
             match instr {
-                MirInstr::Opaque { .. } | MirInstr::SlotAddr { .. } => return false,
+                MirInstr::Opaque { .. } => return false,
                 MirInstr::Call { callee, .. } => {
                     let Some(id) = resolved.get(callee).copied() else {
                         return false;
@@ -176,10 +182,7 @@ fn inline_site(
         return false;
     }
     let Some(MirInstr::Call {
-        dest,
-        args,
-        sret: None,
-        ..
+        dest, args, sret, ..
     }) = caller
         .blocks
         .get(block_index)
@@ -191,27 +194,25 @@ fn inline_site(
     if args.len() != target.params.len() {
         return false;
     }
-    let mut map: HashMap<MirVReg, MirVReg> = HashMap::new();
-    for (index, info) in target.vregs.iter().enumerate() {
-        let fresh = MirVReg::new(caller.vregs.len());
-        caller.vregs.push(MirVRegInfo {
-            ty: info.ty.clone(),
-        });
-        map.insert(MirVReg::new(index), fresh);
+    let mut map = allocate_map(caller, target);
+    if let (Some(callee_sret), Some(call_sret)) = (target.sret, sret) {
+        map.insert(callee_sret, call_sret);
     }
-    let mut param_copies = Vec::new();
-    for (callee_param, arg) in target.params.iter().zip(&args) {
-        let Some(fresh) = map.get(callee_param).copied() else {
-            return false;
-        };
-        param_copies.push(MirInstr::Copy {
-            dest: fresh,
-            source: *arg,
-        });
-    }
+    let slot_base = caller.slots.len();
+    caller.slots.extend(target.slots.iter().cloned());
+    let Some(param_copies) = param_copies(target, &args, &map) else {
+        return false;
+    };
     let continuation = MirBlockId::new(caller.blocks.len());
     let first_callee_block = MirBlockId::new(caller.blocks.len().saturating_add(1));
-    let remapped = remap_blocks(target, &map, first_callee_block, continuation, dest);
+    let remapped = remap_blocks(
+        target,
+        &map,
+        first_callee_block,
+        continuation,
+        dest,
+        slot_base,
+    );
     let Some(old) = caller.blocks.get_mut(block_index).map(|block| {
         std::mem::replace(
             block,
@@ -237,4 +238,32 @@ fn inline_site(
     caller.blocks.push(suffix);
     caller.blocks.extend(remapped);
     true
+}
+
+fn allocate_map(caller: &mut MirFunction, target: &MirFunction) -> HashMap<MirVReg, MirVReg> {
+    let mut map = HashMap::new();
+    for (index, info) in target.vregs.iter().enumerate() {
+        let fresh = MirVReg::new(caller.vregs.len());
+        caller.vregs.push(MirVRegInfo {
+            ty: info.ty.clone(),
+        });
+        map.insert(MirVReg::new(index), fresh);
+    }
+    map
+}
+
+fn param_copies(
+    target: &MirFunction,
+    args: &[MirVReg],
+    map: &HashMap<MirVReg, MirVReg>,
+) -> Option<Vec<MirInstr>> {
+    let mut copies = Vec::with_capacity(target.params.len());
+    for (callee_param, arg) in target.params.iter().zip(args) {
+        let fresh = map.get(callee_param).copied()?;
+        copies.push(MirInstr::Copy {
+            dest: fresh,
+            source: *arg,
+        });
+    }
+    Some(copies)
 }

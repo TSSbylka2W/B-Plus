@@ -130,6 +130,32 @@ fn simplifies_xor_cancellation_or_self_and_zero_mask() {
 }
 
 #[test]
+fn folds_same_operand_comparisons_and_subtractions() {
+    let program = optimized(
+        "fn main() { let x: i64 = read_i64() print_bool(x == x) print_i64((x - x) as i64) }",
+    );
+    let main = main_function(&program);
+    assert!(!has_binary(main, bpc_parser::ast::BinaryOp::Equal));
+    assert!(!has_binary(main, bpc_parser::ast::BinaryOp::Subtract));
+}
+
+#[test]
+fn removes_dead_scan_eq_instructions() {
+    let program = optimized(
+        "fn main() { var bytes: [16]u8 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] \
+         let mask: u32 = bytes.scan_eq(1 as u8) print_i64(42) }",
+    );
+    let main = main_function(&program);
+    let has_scan = main.blocks.iter().any(|block| {
+        block
+            .instrs
+            .iter()
+            .any(|instr| matches!(instr, MirInstr::ScanEq { .. }))
+    });
+    assert!(!has_scan);
+}
+
+#[test]
 fn folds_shift_roundtrip_only_with_proven_interval() {
     let program = optimized(
         "#[total] fn narrow(x: i64[0..7]) -> i64 { return (x << 60) >> 60 }\n\

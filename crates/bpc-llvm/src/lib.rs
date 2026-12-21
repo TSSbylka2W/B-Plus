@@ -18,6 +18,7 @@ mod emit_proof;
 mod emit_rotate;
 mod emit_scan;
 mod emit_select;
+mod emit_store;
 mod emit_targets;
 mod emit_term;
 mod emit_vector;
@@ -35,6 +36,7 @@ mod secret;
 mod signatures;
 mod ssa;
 mod ssa_cfg;
+mod ssa_live;
 mod support;
 
 pub use driver::{clang_available, clang_program, compile_ir};

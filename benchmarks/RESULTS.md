@@ -1,6 +1,6 @@
 # B-Plus benchmark results
 
-Generated: 2026-12-21 15:23  
+Generated: 2026-12-21 17:13  
 Compiler: `bpc 1.0.0-dev`  
 1 warm-up run(s) discarded, 7 measured run(s) per cell.  
 Time is wall-clock of the whole process in milliseconds (startup and output included).  
@@ -10,9 +10,9 @@ Memory is the peak working set of the process in MiB, averaged over the measured
 
 | Item | Value |
 |------|-------|
-| CPU | AMD Ryzen 7 7730U with Radeon Graphics |
-| Cores / threads | 8 / 16 |
-| RAM | 15.4 GB |
+| CPU | Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz |
+| Cores / threads | 22 / 44 |
+| RAM | 31.9 GB |
 | OS | Майкрософт Windows 10 Домашняя 10.0.19045 |
 | B-Plus compiler | `bpc 1.0.0-dev`, `bpc run --release` |
 | B-Plus backend | LLVM `bpc-llvm` (`clang -O3 -march=native`), auto-selected by `--release` |
@@ -25,26 +25,26 @@ Lower is better. `-` means no implementation for that benchmark.
 
 | Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |
 |-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `arena_tree` | `1644519634` | 38.81 | 41.79 | 21.65 | 29.22 | 30.90 | 18.45 | 1.33x | 1.17x |
-| `chacha20` | `2958336011` | 78.66 | 80.29 | 3.04 | 111.73 | 116.69 | 3.34 | 0.70x | 0.91x |
-| `collatz` | `525` | 231.21 | 234.75 | 3.04 | 239.28 | 248.00 | 3.34 | 0.97x | 0.91x |
-| `conv2d_stencil` | `2886370` | 32.66 | 33.02 | 3.43 | 47.00 | 48.82 | 3.69 | 0.69x | 0.93x |
-| `fib` | `2178309` | 5.60 | 6.18 | 3.02 | 6.20 | 6.61 | 3.34 | 0.90x | 0.90x |
-| `field_stream` | `701245869` | 13.85 | 14.64 | 3.03 | 47.58 | 48.19 | 3.34 | 0.29x | 0.91x |
-| `hash_probe` | `32751545752` | 84.87 | 93.96 | 10.60 | 90.79 | 93.18 | 11.30 | 0.93x | 0.94x |
-| `http_json_serde` | `1574608826` | 227.07 | 237.59 | 57.34 | 158.84 | 165.81 | 3.38 | 1.43x | 16.96x |
-| `json_scan` | `299812917645950` | 75.67 | 77.66 | 3.04 | 97.67 | 100.84 | 3.35 | 0.77x | 0.91x |
-| `loop_sum` | `960000117` | 24.42 | 24.78 | 3.04 | 39.12 | 42.95 | 3.34 | 0.62x | 0.91x |
-| `lz_compress` | `986890884` | 57.34 | 58.52 | 7.11 | 57.60 | 64.13 | 7.79 | 1.00x | 0.91x |
-| `matmul` | `1572090` | 4.89 | 5.55 | 3.06 | 6.44 | 6.97 | 3.43 | 0.76x | 0.89x |
-| `matmul_large` | `805300217` | 54.58 | 56.74 | 8.61 | 108.03 | 111.01 | 9.28 | 0.51x | 0.93x |
-| `nbody` | `166292` | 5.87 | 6.00 | 3.03 | 7.32 | 8.40 | 3.34 | 0.80x | 0.91x |
-| `parallel_reduce` | `5759998178` | 4.83 | 5.02 | 3.04 | 11.09 | 13.01 | 3.43 | 0.44x | 0.89x |
-| `sieve` | `5133` | 2.99 | 3.19 | 3.23 | 3.33 | 3.51 | 3.40 | 0.90x | 0.95x |
-| `simd_hashmap` | `2685332941` | 118.92 | 122.30 | 20.61 | 142.40 | 146.20 | 21.28 | 0.84x | 0.97x |
-| `sort` | `627399385` | 5.26 | 6.51 | 3.06 | 5.19 | 5.45 | 3.37 | 1.01x | 0.91x |
-| `varint_decode` | `750005000000` | 4.25 | 4.42 | 5.46 | 5.91 | 7.30 | 6.14 | 0.72x | 0.89x |
-| `work_stealing_queue` | `37784794377` | 23.44 | 32.60 | 3.06 | 30.93 | 33.98 | 3.43 | 0.76x | 0.89x |
+| `arena_tree` | `1644519634` | 37.59 | 41.85 | 21.79 | 29.80 | 35.05 | 18.59 | 1.26x | 1.17x |
+| `chacha20` | `2958336011` | 56.40 | 58.53 | 3.18 | 82.48 | 82.98 | 3.48 | 0.68x | 0.91x |
+| `collatz` | `525` | 140.82 | 145.96 | 3.18 | 143.50 | 147.23 | 3.48 | 0.98x | 0.91x |
+| `conv2d_stencil` | `2886370` | 30.55 | 31.19 | 3.57 | 38.94 | 39.38 | 3.83 | 0.78x | 0.93x |
+| `fib` | `2178309` | 4.73 | 4.86 | 3.18 | 5.52 | 6.01 | 3.48 | 0.86x | 0.91x |
+| `field_stream` | `701245869` | 9.71 | 10.95 | 3.18 | 39.91 | 42.01 | 3.48 | 0.24x | 0.91x |
+| `hash_probe` | `32751545752` | 70.64 | 72.97 | 10.74 | 68.24 | 69.54 | 11.43 | 1.04x | 0.94x |
+| `http_json_serde` | `1574608826` | 136.64 | 141.23 | 3.21 | 134.33 | 146.66 | 3.52 | 1.02x | 0.91x |
+| `json_scan` | `299812917645950` | 31.08 | 31.75 | 3.18 | 56.82 | 59.99 | 3.49 | 0.55x | 0.91x |
+| `loop_sum` | `960000117` | 23.86 | 24.51 | 3.18 | 24.58 | 25.44 | 3.48 | 0.97x | 0.91x |
+| `lz_compress` | `986890884` | 49.21 | 50.03 | 7.25 | 46.33 | 47.08 | 7.93 | 1.06x | 0.91x |
+| `matmul` | `1572090` | 4.81 | 5.01 | 3.27 | 4.61 | 6.12 | 3.57 | 1.04x | 0.92x |
+| `matmul_large` | `805300217` | 69.13 | 72.18 | 8.75 | 131.34 | 137.01 | 9.42 | 0.53x | 0.93x |
+| `nbody` | `166292` | 5.43 | 5.78 | 3.17 | 6.00 | 7.17 | 3.48 | 0.91x | 0.91x |
+| `parallel_reduce` | `5759998178` | 9.26 | 9.77 | 3.19 | 9.70 | 11.89 | 3.57 | 0.96x | 0.89x |
+| `sieve` | `5133` | 4.52 | 5.19 | 3.37 | 5.82 | 6.09 | 3.54 | 0.78x | 0.95x |
+| `simd_hashmap` | `2685332941` | 111.52 | 117.96 | 20.74 | 135.77 | 152.70 | 21.42 | 0.82x | 0.97x |
+| `sort` | `627399385` | 6.81 | 7.02 | 3.21 | 6.21 | 7.06 | 3.52 | 1.10x | 0.91x |
+| `varint_decode` | `750005000000` | 6.05 | 6.63 | 5.60 | 7.52 | 8.34 | 6.28 | 0.80x | 0.89x |
+| `work_stealing_queue` | `37784794377` | 20.20 | 20.32 | 3.20 | 20.01 | 20.72 | 3.57 | 1.01x | 0.90x |
 
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory).
@@ -77,9 +77,9 @@ Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory
 - `http_json_serde` builds a small JSON object, validates/parses it via
   `std/json.bplus`, wraps it in an HTTP response and inspects status,
   header and body. B-Plus strings are concatenated by allocating a new
-  buffer per `str_concat` and the LLVM runtime does not free those
-  temporaries, so its peak working set (~57 MiB) is much higher than Rust's;
-  this is a runtime string-allocation limitation, not a hidden optimization.
+  buffer per `str_concat`; the MIR `free_strings` pass inserts
+  `mem_free` calls at the last use of each non-escaping temporary, so peak
+  working set stays close to Rust's.
 - Peak working set is read from the process handle after exit via
   `GetProcessMemoryInfo`; it includes runtime startup overhead and is rounded
   only for display.

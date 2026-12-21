@@ -25,6 +25,13 @@ pub fn optimize_program(program: &mut MirProgram) {
         }
         optimize_function(function);
     }
+    crate::opt_string_free::free_strings(program);
+    for function in &program.functions {
+        if function.secret {
+            continue;
+        }
+        verify_after_pass(function, "free_strings");
+    }
 }
 
 fn verify_after_pass(function: &MirFunction, stage: &str) {
