@@ -169,6 +169,7 @@ impl Rules<'_> {
                     self.walk_heap_expr(element, walk);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.walk_heap_expr(element, walk),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.walk_heap_expr(&field.value, walk);

@@ -13,6 +13,7 @@ impl BuiltinFunction {
             Self::MinI64 => "min_i64",
             Self::MaxI64 => "max_i64",
             Self::ReadI64 => "read_i64",
+            Self::ReadLine => "read_line",
             Self::NetTcpListen => "net_tcp_listen",
             Self::NetTcpAccept => "net_tcp_accept",
             Self::NetTcpConnect => "net_tcp_connect",

@@ -63,6 +63,7 @@ fn is_stdlib_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ReadI64
+            | BuiltinFunction::ReadLine
             | BuiltinFunction::MemAlloc
             | BuiltinFunction::ArenaAlloc
             | BuiltinFunction::MemAllocZeroed

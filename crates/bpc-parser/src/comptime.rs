@@ -159,6 +159,10 @@ fn fold_expr(expr: Expr, fns: &Fns) -> Expr {
         ExprKind::Array(elements) => {
             ExprKind::Array(elements.into_iter().map(|e| fold_expr(e, fns)).collect())
         }
+        ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
+            element: Box::new(fold_expr(*element, fns)),
+            count,
+        },
         ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
             name,
             fields: fields

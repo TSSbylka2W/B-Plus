@@ -5,6 +5,23 @@ use bpc_resolver::DefKind;
 use bpc_typecheck::Ty;
 
 impl Rules<'_> {
+    fn arena_repeated_elements(&mut self, expr: &Expr, env: &mut Env) -> bool {
+        match &expr.kind {
+            ExprKind::Array(elements) => {
+                for element in elements {
+                    if self.arena_expr(element, env) {
+                        self.report_escape(element.span);
+                    }
+                }
+            }
+            ExprKind::ArrayRepeat { element, .. } if self.arena_expr(element, env) => {
+                self.report_escape(element.span);
+            }
+            _ => {}
+        }
+        false
+    }
+
     pub(super) fn arena_expr(&mut self, expr: &Expr, env: &mut Env) -> bool {
         match &expr.kind {
             ExprKind::Literal(_)
@@ -37,13 +54,8 @@ impl Rules<'_> {
                 let _ = self.arena_expr(index, env);
                 inner
             }
-            ExprKind::Array(elements) => {
-                for element in elements {
-                    if self.arena_expr(element, env) {
-                        self.report_escape(element.span);
-                    }
-                }
-                false
+            ExprKind::Array(_) | ExprKind::ArrayRepeat { .. } => {
+                self.arena_repeated_elements(expr, env)
             }
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {

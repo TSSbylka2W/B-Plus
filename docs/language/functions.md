@@ -428,8 +428,17 @@ freestanding-образа на хосте невозможно: после за�
 ## 13. `std` и точка входа
 
 - `std/vec.bplus` — обобщённый `Vec<T>` (`vec_new`, `vec_len`, `vec_get`,
-  `vec_set`, `vec_push`, `vec_pop`, `vec_clear`, `vec_free`) поверх
-  `mem_alloc`/`mem_copy`;
+  `vec_set`, `vec_push`, `vec_pop`, `vec_try_get`, `vec_try_pop`, `vec_clear`,
+  `vec_free`) поверх `mem_alloc`/`mem_copy`/`mem_free`; `vec_try_get` и
+  `vec_try_pop` возвращают `Option<T>` с проверкой границ, `vec_set`
+  игнорирует выход за длину. Освобождение памяти — явным `vec_free` или
+  `defer { vec_free::<T>(&mut v) }`;
+- `std/option.bplus` — лёгкий `Option<T>` (`value`, `ok`), `option_ok`,
+  `option_err`, `option_is_ok`, `option_value`, `option_unwrap_or`,
+  `parse_i64` и `try_read_i64` (читает строку через `read_line`, невалидный
+  ввод и переполнение дают `ok = false`). Операторы `==`, `!=` и `+` для
+  `string` работают напрямую и понижаются в `strcmp`/`str_concat` без
+  изменения машинного кода;
 - `std/string.bplus` — `str_empty`, `str_append`, `str_equals`, `str_at`,
   `str_repeat`, `str_reverse`;
 - `std/arena.bplus` — `Arena<T>` с `Handle<T>` и проверкой поколения

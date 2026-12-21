@@ -37,7 +37,9 @@ pub fn check_program(
     checker.finish()
 }
 
-#[derive(Clone, Debug)]
+pub type BoundedFunctions = HashMap<String, Vec<Option<(u64, Option<u64>)>>>;
+
+#[derive(Clone)]
 pub struct Binding {
     pub(crate) ty: Ty,
     pub(crate) mutable: bool,
@@ -64,6 +66,8 @@ pub struct Checker<'a> {
     pub(crate) borrow_scopes: Vec<Vec<u32>>,
     pub(crate) declaring_global: bool,
     pub(crate) skip_place_checks: usize,
+    pub(crate) bounded_functions: BoundedFunctions,
+    pub(crate) bounded_callee_direct: bool,
 }
 
 impl<'a> Checker<'a> {
@@ -86,6 +90,8 @@ impl<'a> Checker<'a> {
             borrow_scopes: Vec::new(),
             declaring_global: false,
             skip_place_checks: 0,
+            bounded_functions: HashMap::new(),
+            bounded_callee_direct: false,
         }
     }
 

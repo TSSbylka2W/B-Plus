@@ -102,6 +102,7 @@ impl Scan {
                     self.collect_expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.collect_expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.collect_expr(&field.value);
@@ -220,6 +221,7 @@ impl Scan {
                     self.walk_expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.walk_expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.walk_expr(&field.value);

@@ -158,6 +158,33 @@ impl Checker<'_> {
         }
     }
 
+    pub(crate) fn register_slice_argument(
+        &mut self,
+        origins: &BTreeSet<BorrowPath>,
+        span: ByteSpan,
+    ) {
+        let mut blocked = Vec::new();
+        for path in origins {
+            if self.active_borrows(path, span.start(), false).1 {
+                blocked.push(self.path_label(path));
+            }
+        }
+        for name in blocked {
+            self.error(
+                "E0333",
+                format!("cannot pass slice of `{name}` while it is mutably borrowed"),
+                span,
+                "finish the mutable borrow before sharing the slice in the same call",
+            );
+        }
+        for path in origins {
+            self.borrow.temp.push(TempBorrow {
+                path: path.clone(),
+                mutable: false,
+            });
+        }
+    }
+
     pub(crate) fn check_read_conflict(&mut self, name: &str, span: ByteSpan) {
         let Some(binding) = self.lookup(name) else {
             return;

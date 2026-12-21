@@ -100,6 +100,33 @@ impl Lowerer<'_> {
         }
     }
 
+    pub(super) fn lower_array_repeat(&mut self, dest: RegId, element: RegId, count: u64) {
+        let dest_storage = self.storage(dest);
+        let Storage::Slot(slot) = dest_storage else {
+            return;
+        };
+        let array_ty = self.reg_type(dest);
+        let element_ty = match &array_ty {
+            Ty::Array { element, .. } => (**element).clone(),
+            _ => Ty::Any,
+        };
+        let stride = self.layouts.size_of(&element_ty);
+        let total = count.saturating_mul(stride);
+        let base = self.slot_address(slot);
+        let element_vreg = self.reg_vreg(element);
+        if self.const_vregs.get(&element_vreg).copied() == Some(0) {
+            self.zero_at(base, total);
+            return;
+        }
+        for index in 0..count {
+            let offset = index.saturating_mul(stride);
+            let offset = i64::try_from(offset).unwrap_or(i64::MAX);
+            let address = self.offset_address(base, offset);
+            let storage = self.storage(element);
+            self.store_value_at(address, storage, &element_ty);
+        }
+    }
+
     pub(super) fn lower_struct(
         &mut self,
         dest: RegId,

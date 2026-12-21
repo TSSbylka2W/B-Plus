@@ -187,7 +187,7 @@ impl FnEmitter<'_> {
             _ => "fdiv",
         };
         let value = self.fresh();
-        self.push(format!("  {value} = {opcode} double {lhs}, {rhs}"));
+        self.push(format!("  {value} = {opcode} contract double {lhs}, {rhs}"));
         self.store_reg_typed(dest, value, DOUBLE);
         Ok(Some(()))
     }

@@ -1,0 +1,36 @@
+fn main() {
+    let n: i64 = 1048576
+    let base: i64 = mem_alloc(n * 8)
+    if base == 0 { return }
+    var i: i64 = 0
+    while i < n {
+        let v: i64 = i * 3 + (i & 7)
+        let w: i64 = mem_write_i64(base, i * 8, v)
+        if w < 0 { mem_free(base); return }
+        i += 1
+    }
+    var acc: i64 = 0
+    var q: i64 = 0
+    while q < 250000 {
+        let target: i64 = (q * 7919) % (n * 3)
+        var lo: i64 = 0
+        var hi: i64 = n - 1
+        var found: i64 = -1
+        while lo <= hi {
+            let mid: i64 = (lo + ((hi - lo) >> 1)) & 1048575
+            let value: i64 = mem_read_i64(base, mid * 8)
+            if value == target {
+                found = mid
+                lo = n
+            } else if value < target {
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        acc += found
+        q += 1
+    }
+    print_i64(acc)
+    mem_free(base)
+}

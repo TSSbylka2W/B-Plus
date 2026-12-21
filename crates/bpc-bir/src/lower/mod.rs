@@ -102,6 +102,7 @@ impl<'a> Lowerer<'a> {
             name: function.name.clone(),
             params,
             param_ranges: function.param_ranges.clone(),
+            param_min_lengths: function.param_min_lengths.clone(),
             return_range: function.return_range,
             total: function.total,
             secret: function.secret,

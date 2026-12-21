@@ -49,6 +49,11 @@ pub(super) fn merge_common_fields(left: &State, right: &State, merged: &mut Stat
             merged.slice_lens.insert(*id, *length);
         }
     }
+    for (id, length) in &left.slice_min_lens {
+        if right.slice_min_lens.get(id) == Some(length) {
+            merged.slice_min_lens.insert(*id, *length);
+        }
+    }
     for (id, origin) in &left.slice_origin {
         if right.slice_origin.get(id) == Some(origin) {
             merged.slice_origin.insert(*id, *origin);

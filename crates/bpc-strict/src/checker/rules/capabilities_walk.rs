@@ -187,6 +187,7 @@ impl<'a> CapabilityScanner<'a> {
                     self.scan_expr(element);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.scan_expr(element),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.scan_expr(&field.value);

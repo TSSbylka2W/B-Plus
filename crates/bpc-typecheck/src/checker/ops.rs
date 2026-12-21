@@ -132,6 +132,9 @@ impl Checker<'_> {
             "E0302",
             "both operands must have the same type",
         );
+        if op == BinaryOp::Add && left_ty == Ty::String && right_ty == Ty::String {
+            return Ty::String;
+        }
         if left_ty.is_vector() {
             let supported = if left_ty.is_float_vector() {
                 matches!(

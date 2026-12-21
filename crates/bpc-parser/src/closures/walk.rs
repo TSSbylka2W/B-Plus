@@ -95,6 +95,9 @@ impl Context<'_> {
                     self.walk_expr(element, env, prelude);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => {
+                self.walk_expr(element, env, prelude);
+            }
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.walk_expr(&mut field.value, env, prelude);

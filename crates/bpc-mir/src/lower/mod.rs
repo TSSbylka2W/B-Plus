@@ -3,7 +3,6 @@ mod memory;
 mod place;
 mod scan;
 mod slice;
-
 use crate::error::MirError;
 use crate::ids::{MirBlockId, MirSlotId, MirVReg};
 use crate::ir::{
@@ -14,13 +13,11 @@ use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_hir::{BuiltinFunction, FunctionId, GlobalId, HirFunctionKind, HirProgram};
 use bpc_typecheck::{LayoutEngine, Ty};
 use std::collections::HashMap;
-
 #[derive(Clone, Copy, Debug)]
 pub enum Storage {
     Reg(MirVReg),
     Slot(MirSlotId),
 }
-
 pub fn lower_program(
     hir: &HirProgram,
     bir: &BirProgram,
@@ -69,7 +66,6 @@ pub fn lower_program(
         Err(MirError::new(lowerer.errors))
     }
 }
-
 pub struct Lowerer<'a> {
     pub hir: &'a HirProgram,
     pub file: &'a str,
@@ -86,8 +82,10 @@ pub struct Lowerer<'a> {
     pub sret: Option<MirVReg>,
     pub addressed: Vec<bool>,
     pub function_refs: HashMap<bpc_bir::RegId, FunctionId>,
+    pub bounded_slots: HashMap<MirSlotId, u64>,
+    pub bounded_addr: HashMap<MirVReg, u64>,
+    pub const_vregs: HashMap<MirVReg, u64>,
 }
-
 impl<'a> Lowerer<'a> {
     fn new(hir: &'a HirProgram, file: &'a str) -> Self {
         Self {
@@ -106,9 +104,11 @@ impl<'a> Lowerer<'a> {
             sret: None,
             addressed: Vec::new(),
             function_refs: HashMap::new(),
+            bounded_slots: HashMap::new(),
+            bounded_addr: HashMap::new(),
+            const_vregs: HashMap::new(),
         }
     }
-
     fn lower_function(&mut self, function: &BirFunction) -> MirFunction {
         self.reg_types = function.regs.iter().map(|reg| reg.ty.clone()).collect();
         self.storages.clear();
@@ -120,6 +120,9 @@ impl<'a> Lowerer<'a> {
         self.sret = None;
         self.addressed = vec![false; function.regs.len()];
         self.function_refs.clear();
+        self.bounded_slots.clear();
+        self.bounded_addr.clear();
+        self.const_vregs.clear();
         for block in &function.blocks {
             for instr in &block.instrs {
                 if let bpc_bir::BirInstr::AddressOf { place, .. } = instr
@@ -141,6 +144,13 @@ impl<'a> Lowerer<'a> {
             };
             self.storages.push(storage);
         }
+        for (index, param) in function.params.iter().enumerate() {
+            if let Some(min) = function.param_min_lengths.get(index).copied().flatten()
+                && let Storage::Slot(slot) = self.storage(*param)
+            {
+                self.bounded_slots.insert(slot, min);
+            }
+        }
         if self.layouts.is_aggregate(&function.return_type) {
             self.sret = Some(self.alloc_vreg(Ty::Int(bpc_typecheck::IntKind::U64)));
         }
@@ -159,8 +169,7 @@ impl<'a> Lowerer<'a> {
         for _ in 0..function.blocks.len() {
             let _ = self.new_block();
         }
-        let entry = MirBlockId::new(function.entry.index());
-        self.current = Some(entry);
+        self.current = Some(MirBlockId::new(function.entry.index()));
         self.zero_slots();
         for (param, lowered) in function.params.iter().zip(params.iter().copied()) {
             let ty = self.reg_type(*param);
@@ -190,6 +199,7 @@ impl<'a> Lowerer<'a> {
             name: function.name.clone(),
             params,
             param_ranges: function.param_ranges.clone(),
+            param_min_lengths: function.param_min_lengths.clone(),
             return_range: function.return_range,
             total: function.total,
             secret: function.secret,
@@ -201,7 +211,6 @@ impl<'a> Lowerer<'a> {
             entry: MirBlockId::new(function.entry.index()),
         }
     }
-
     fn lower_terminator(&mut self, terminator: &BirTerminator) {
         let lowered = match terminator {
             BirTerminator::Goto(target) => MirTerminator::Goto(MirBlockId::new(target.index())),
@@ -235,13 +244,11 @@ impl<'a> Lowerer<'a> {
             slot.terminator = Some(lowered);
         }
     }
-
     pub fn alloc_vreg(&mut self, ty: Ty) -> MirVReg {
         let id = MirVReg::new(self.vregs.len());
         self.vregs.push(MirVRegInfo { ty });
         id
     }
-
     pub fn alloc_slot(&mut self, bytes: u64, align: u64) -> MirSlotId {
         let id = MirSlotId::new(self.slots.len());
         self.slots.push(MirSlot {
@@ -250,7 +257,6 @@ impl<'a> Lowerer<'a> {
         });
         id
     }
-
     pub fn new_block(&mut self) -> MirBlockId {
         let id = MirBlockId::new(self.blocks.len());
         self.blocks.push(MirBlock {
@@ -259,7 +265,6 @@ impl<'a> Lowerer<'a> {
         });
         id
     }
-
     pub fn emit(&mut self, instr: MirInstr) {
         if let Some(block) = self.current
             && let Some(slot) = self.blocks.get_mut(block.index())
@@ -267,18 +272,13 @@ impl<'a> Lowerer<'a> {
             slot.instrs.push(instr);
         }
     }
-
     pub fn storage(&self, reg: bpc_bir::RegId) -> Storage {
-        self.storages
-            .get(reg.index())
-            .copied()
-            .unwrap_or_else(|| Storage::Reg(MirVReg::new(0)))
+        let fallback = Storage::Reg(MirVReg::new(0));
+        self.storages.get(reg.index()).copied().unwrap_or(fallback)
     }
-
     pub fn reg_type(&self, reg: bpc_bir::RegId) -> Ty {
         self.reg_types.get(reg.index()).cloned().unwrap_or(Ty::Any)
     }
-
     pub fn reg_vreg(&mut self, reg: bpc_bir::RegId) -> MirVReg {
         match self.storage(reg) {
             Storage::Reg(vreg) => vreg,
@@ -289,7 +289,6 @@ impl<'a> Lowerer<'a> {
             }
         }
     }
-
     pub fn error(&mut self, code: &str, message: String, span: ByteSpan) {
         let created = Diagnostic::try_new(code, Severity::Error, Stage::Mir, message);
         if let Ok(diagnostic) = created {

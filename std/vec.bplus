@@ -1,3 +1,5 @@
+import "./option.bplus"
+
 struct Vec<T> {
     data: *T,
     len: i64,
@@ -18,8 +20,28 @@ fn vec_get<T>(v: &Vec<T>, index: i64) -> T {
 }
 
 fn vec_set<T>(v: &mut Vec<T>, index: i64, value: T) {
+    if index < 0 || index >= v.len {
+        return
+    }
     let base: *T = v.data
     base[index] = value
+}
+
+fn vec_try_get<T>(v: &Vec<T>, index: i64, fallback: T) -> Option<T> {
+    if index < 0 || index >= v.len {
+        return option_err::<T>(fallback)
+    }
+    let base: *T = v.data
+    return option_ok::<T>(base[index])
+}
+
+fn vec_try_pop<T>(v: &mut Vec<T>, fallback: T) -> Option<T> {
+    if v.len <= 0 {
+        return option_err::<T>(fallback)
+    }
+    v.len = v.len - 1
+    let base: *T = v.data
+    return option_ok::<T>(base[v.len])
 }
 
 fn vec_push<T>(v: &mut Vec<T>, value: T) {
@@ -46,6 +68,9 @@ fn vec_push<T>(v: &mut Vec<T>, value: T) {
                 mem_free(fresh)
                 return
             }
+        }
+        if v.cap > 0 {
+            mem_free(v.data as i64)
         }
         v.data = fresh as *T
         v.cap = new_cap

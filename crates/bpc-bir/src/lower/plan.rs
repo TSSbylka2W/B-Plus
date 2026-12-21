@@ -174,6 +174,7 @@ impl Lowerer<'_> {
             name: ENTRY_NAME.to_owned(),
             params: Vec::new(),
             param_ranges: Vec::new(),
+            param_min_lengths: Vec::new(),
             return_range: None,
             total: false,
             secret: false,

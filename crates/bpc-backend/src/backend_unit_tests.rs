@@ -13,7 +13,6 @@ fn encodes_rep_stosb() {
     let code = asm.finish();
     assert_eq!(code.bytes, vec![0xF3, 0xAA]);
 }
-
 #[test]
 fn encodes_imul_and_shift_immediates() {
     let mut asm = Assembler::new();
@@ -30,7 +29,6 @@ fn encodes_imul_and_shift_immediates() {
         ]
     );
 }
-
 #[test]
 fn encodes_float_vector_sse_and_avx_ops() {
     let mut asm = Assembler::new();
@@ -54,7 +52,6 @@ fn encodes_float_vector_sse_and_avx_ops() {
         ]
     );
 }
-
 #[test]
 fn encodes_avx2_vptest_and_vpshufb() {
     let mut asm = Assembler::new();
@@ -66,7 +63,6 @@ fn encodes_avx2_vptest_and_vpshufb() {
         vec![0xC4, 0xE2, 0x7D, 0x17, 0xC1, 0xC4, 0xE2, 0x75, 0x00, 0xC2]
     );
 }
-
 #[test]
 fn encodes_avx2_ymm_scan_and_checksum_ops() {
     let mut asm = Assembler::new();
@@ -86,7 +82,6 @@ fn encodes_avx2_ymm_scan_and_checksum_ops() {
         ]
     );
 }
-
 #[test]
 fn encodes_scanner_sse_and_avx_helpers() {
     let mut asm = Assembler::new();
@@ -108,7 +103,6 @@ fn encodes_scanner_sse_and_avx_helpers() {
         ]
     );
 }
-
 #[test]
 fn encodes_scaled_lea_and_rip_relative_load() {
     let mut asm = Assembler::new();
@@ -171,6 +165,7 @@ fn small_function(op: BinaryOp) -> MirFunction {
         name: "small".to_owned(),
         params: Vec::new(),
         param_ranges: Vec::new(),
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,
@@ -223,6 +218,7 @@ fn backward_edge_extends_live_range_before_header_use() {
         name: "loop_live".to_owned(),
         params: vec![v1],
         param_ranges: Vec::new(),
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,
@@ -276,6 +272,7 @@ fn call_at_interval_start_blocks_scratch_and_caller_registers() {
         name: "call_start".to_owned(),
         params: vec![callee],
         param_ranges: Vec::new(),
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,

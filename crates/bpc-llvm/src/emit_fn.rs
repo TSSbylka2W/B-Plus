@@ -2,6 +2,7 @@ use crate::analysis::FunctionAnalysis;
 use crate::context::{FuncSig, Module, function_name};
 use crate::error::LlvmError;
 use crate::signatures::{function_attributes, param_attributes, return_attributes};
+use crate::ssa::SsaPlan;
 use crate::support::I64;
 use bpc_mir::{InstrFacts, MirFunction, MirProgram, MirVReg};
 use std::fmt::Write as _;
@@ -12,7 +13,6 @@ pub enum NoAliasList {
     Empty,
     List(usize),
 }
-
 pub struct FnEmitter<'a> {
     pub module: &'a mut Module,
     pub function: &'a MirFunction,
@@ -25,41 +25,13 @@ pub struct FnEmitter<'a> {
     pub(crate) slot_scopes: Vec<Option<usize>>,
     pub(crate) alias_lists: Vec<Option<usize>>,
     pub(crate) noalias_lists: Vec<NoAliasList>,
-    promoted: Vec<bool>,
-    ssa_values: Vec<Option<String>>,
+    pub(crate) ssa: SsaPlan,
+    pub(crate) current_block: usize,
+    pub(crate) current_pos: usize,
+    pub(crate) active_label: String,
+    pub(crate) exit_labels: Vec<String>,
+    instr_temp_start: usize,
 }
-
-fn promotable_vregs(function: &MirFunction, count: usize) -> Vec<bool> {
-    let mut defs = vec![0_usize; count];
-    let mut entry_def = vec![false; count];
-    for (block_index, block) in function.blocks.iter().enumerate() {
-        for instr in &block.instrs {
-            if let Some(dest) = crate::analysis::dest_of(instr) {
-                defs[dest.index()] += 1;
-                if block_index == function.entry.index() {
-                    entry_def[dest.index()] = true;
-                }
-            }
-        }
-    }
-    let mut live = vec![false; count];
-    for param in &function.params {
-        live[param.index()] = true;
-    }
-    if let Some(sret) = function.sret {
-        live[sret.index()] = true;
-    }
-    (0..count)
-        .map(|index| {
-            if live[index] {
-                defs[index] == 0
-            } else {
-                defs[index] == 1 && entry_def[index]
-            }
-        })
-        .collect()
-}
-
 pub fn emit_function(
     module: &mut Module,
     program: &MirProgram,
@@ -75,7 +47,6 @@ pub fn emit_function(
     emitter.emit_all()?;
     Ok(emitter.finish())
 }
-
 impl<'a> FnEmitter<'a> {
     fn new(
         module: &'a mut Module,
@@ -85,8 +56,7 @@ impl<'a> FnEmitter<'a> {
         facts: Vec<Vec<InstrFacts>>,
     ) -> Self {
         let slots = function.slots.len();
-        let promoted = promotable_vregs(function, analysis.vtypes.len());
-        let ssa_values = vec![None; analysis.vtypes.len()];
+        let ssa = SsaPlan::build(function);
         Self {
             module,
             function,
@@ -99,25 +69,36 @@ impl<'a> FnEmitter<'a> {
             slot_scopes: vec![None; slots],
             alias_lists: vec![None; slots],
             noalias_lists: vec![NoAliasList::Uncomputed; slots],
-            promoted,
-            ssa_values,
+            ssa,
+            current_block: 0,
+            current_pos: 0,
+            active_label: String::new(),
+            exit_labels: vec![String::new(); function.blocks.len()],
+            instr_temp_start: 0,
         }
     }
-
     fn emit_all(&mut self) -> Result<(), LlvmError> {
         self.emit_header();
         self.emit_entry();
         let function = self.function;
         for (block_index, block) in function.blocks.iter().enumerate() {
+            self.active_label = format!("b{block_index}");
             self.push(format!("b{block_index}:"));
+            self.emit_phis(block_index);
             for (position, instr) in block.instrs.iter().enumerate() {
+                self.current_block = block_index;
+                self.current_pos = position;
                 self.emit_instr(block_index, position, instr)?;
             }
+            self.current_block = block_index;
+            self.current_pos = block.instrs.len();
             self.emit_terminator(block_index, block.terminator.as_ref())?;
+            if let Some(slot) = self.exit_labels.get_mut(block_index) {
+                slot.clone_from(&self.active_label);
+            }
         }
         Ok(())
     }
-
     fn emit_header(&mut self) {
         let ret_attrs = return_attributes(self.function, &self.sig);
         let mut header = String::from("define ");
@@ -154,11 +135,10 @@ impl<'a> FnEmitter<'a> {
         header.push_str(" {");
         self.push(header);
     }
-
     fn emit_entry(&mut self) {
         self.push("entry:".to_owned());
         for index in 0..self.analysis.vtypes.len() {
-            if self.promoted[index] {
+            if self.ssa.promoted[index] || !self.ssa.storage[index] {
                 continue;
             }
             let ty = self.analysis.vtypes[index];
@@ -176,8 +156,7 @@ impl<'a> FnEmitter<'a> {
             ));
         }
         for (position, param) in self.function.params.iter().enumerate() {
-            if self.promoted[param.index()] {
-                self.ssa_values[param.index()] = Some(format!("%p{position}"));
+            if self.ssa.promoted[param.index()] {
                 continue;
             }
             let ty = self.vtype(*param);
@@ -188,9 +167,7 @@ impl<'a> FnEmitter<'a> {
         }
         if let Some(sret) = self.function.sret {
             let position = self.function.params.len();
-            if self.promoted[sret.index()] {
-                self.ssa_values[sret.index()] = Some(format!("%p{position}"));
-            } else {
+            if !self.ssa.promoted[sret.index()] {
                 self.push(format!(
                     "  store ptr %p{position}, ptr %v{}, align 8",
                     sret.index()
@@ -200,28 +177,43 @@ impl<'a> FnEmitter<'a> {
         self.emit_entry_assumes();
         self.push(format!("  br label %b{}", self.function.entry.index()));
     }
-
     fn finish(mut self) -> String {
+        self.resolve_exit_labels();
         self.lines.push("}".to_owned());
         self.lines.join("\n")
+    }
+    pub(crate) fn begin_instr(&mut self) {
+        self.instr_temp_start = self.temp;
+    }
+    pub fn resolve_exit_labels(&mut self) {
+        for (index, label) in self.exit_labels.iter().enumerate() {
+            let token = format!("%__exit_{index}__");
+            let target = if label.is_empty() {
+                format!("%b{index}")
+            } else {
+                format!("%{label}")
+            };
+            for line in &mut self.lines {
+                if line.contains(&token) {
+                    *line = line.replace(&token, &target);
+                }
+            }
+        }
     }
 
     pub fn push(&mut self, line: String) {
         self.lines.push(line);
     }
-
     pub fn fresh(&mut self) -> String {
         let id = self.temp;
         self.temp = self.temp.saturating_add(1);
         format!("%t{id}")
     }
-
     pub fn fresh_label(&mut self, stem: &str) -> String {
         let id = self.label;
         self.label = self.label.saturating_add(1);
         format!("{stem}{id}")
     }
-
     pub fn vtype(&self, reg: MirVReg) -> &'static str {
         self.analysis
             .vtypes
@@ -229,25 +221,61 @@ impl<'a> FnEmitter<'a> {
             .copied()
             .unwrap_or(I64)
     }
+    fn emit_phis(&mut self, block: usize) {
+        let phis = self.ssa.phis.get(block).cloned().unwrap_or_default();
+        for phi in phis {
+            let ty = self.analysis.vtypes.get(phi.var).copied().unwrap_or(I64);
+            let preds = self.ssa.preds.get(block).cloned().unwrap_or_default();
+            let mut incoming = Vec::with_capacity(preds.len());
+            for pred in preds {
+                let value = self
+                    .ssa
+                    .exit
+                    .get(pred)
+                    .and_then(|row| row.get(phi.var))
+                    .and_then(Option::as_deref)
+                    .unwrap_or("poison");
+                incoming.push(format!("[ {value}, %__exit_{pred}__ ]"));
+            }
+            if incoming.is_empty() {
+                self.push(format!("  {} = freeze {ty} poison", phi.name));
+            } else {
+                self.push(format!("  {} = phi {ty} {}", phi.name, incoming.join(", ")));
+            }
+        }
+    }
 
-    pub fn load_reg(&mut self, reg: MirVReg) -> String {
-        if self.promoted[reg.index()] {
-            return self.ssa_values[reg.index()]
-                .clone()
-                .unwrap_or_else(|| "poison".to_owned());
+    fn emit_promoted(&mut self, reg: MirVReg, value: &str) {
+        let Some(def) = self
+            .ssa
+            .def_name(self.current_block, self.current_pos)
+            .map(str::to_owned)
+        else {
+            return;
+        };
+        let fresh = value
+            .strip_prefix("%t")
+            .and_then(|rest| rest.parse::<usize>().ok())
+            .is_some_and(|id| id >= self.instr_temp_start);
+        if fresh {
+            let prefix = format!("  {value} = ");
+            if let Some(line) = self
+                .lines
+                .iter_mut()
+                .rev()
+                .find(|line| line.starts_with(&prefix))
+            {
+                *line = format!("  {def} = {}", &line[prefix.len()..]);
+                return;
+            }
         }
         let ty = self.vtype(reg);
-        let value = self.fresh();
-        self.push(format!(
-            "  {value} = load {ty}, ptr %v{}, align 8",
-            reg.index()
-        ));
-        value
+        self.push(format!("  {def} = freeze {ty} {value}"));
     }
 
     pub fn store_reg(&mut self, reg: MirVReg, value: &str) {
-        if self.promoted[reg.index()] {
-            self.ssa_values[reg.index()] = Some(value.to_owned());
+        if self.ssa.promoted[reg.index()] {
+            self.emit_promoted(reg, value);
             return;
         }
         let ty = self.vtype(reg);

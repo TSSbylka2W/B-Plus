@@ -162,6 +162,7 @@ fn shift_expr(expr: &mut Expr, base: u32) {
                 shift_expr(element, base);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => shift_expr(element, base),
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 shift_expr(&mut field.value, base);

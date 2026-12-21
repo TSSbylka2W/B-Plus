@@ -130,6 +130,28 @@ impl Checker<'_> {
         }
     }
 
+    pub(crate) fn infer_array_repeat(
+        &mut self,
+        element: &Expr,
+        count: u64,
+        expected: Option<&Ty>,
+    ) -> Ty {
+        let expected_element = match expected {
+            Some(Ty::Array { element, .. }) => Some((**element).clone()),
+            _ => None,
+        };
+        let element_ty = if let Some(expected_ty) = expected_element {
+            self.check_expr(element, Some(&expected_ty));
+            expected_ty
+        } else {
+            self.check_expr(element, None)
+        };
+        Ty::Array {
+            length: Some(count),
+            element: Box::new(element_ty),
+        }
+    }
+
     pub(crate) fn infer_struct_literal(&mut self, name: &str, fields: &[FieldInit]) -> Ty {
         let Some(def_id) = self.struct_def_id(name) else {
             for field in fields {

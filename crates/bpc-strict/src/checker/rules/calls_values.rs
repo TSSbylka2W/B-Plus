@@ -79,6 +79,9 @@ impl Rules<'_> {
         {
             return Value::int(Interval::constant(length));
         }
+        if let ExprKind::ArrayRepeat { count, .. } = &arg.kind {
+            return Value::int(Interval::constant(i128::from(*count)));
+        }
         Value::int(Interval {
             lo: Bound::Const(0),
             hi: Bound::PosInf,

@@ -1,0 +1,53 @@
+fn isqrt(x: f64) -> f64 {
+    var g: f64 = 0.5 * (x + 1.0)
+    var i: i64 = 0
+    while i < 8 {
+        g = 0.5 * (g + x / g)
+        i += 1
+    }
+    return g
+}
+
+fn main() {
+    var px: [4]f64 = [1.0, -2.0, 3.5, 0.5]
+    var py: [4]f64 = [0.5, 2.0, -1.5, -3.0]
+    var vx: [4]f64 = [0.1, -0.2, 0.05, 0.0]
+    var vy: [4]f64 = [0.0, 0.1, 0.2, -0.15]
+    var mass: [4]f64 = [1.0, 0.8, 1.2, 0.6]
+    var steps: i64 = 0
+    var checksum: i64 = 0
+    while steps < 4000 {
+        var i: i64 = 0
+        while i < 4 {
+            var fx: f64 = 0.0
+            var fy: f64 = 0.0
+            var j: i64 = 0
+            while j < 4 {
+                if i != j {
+                    let dx: f64 = px[j] - px[i]
+                    let dy: f64 = py[j] - py[i]
+                    let r2: f64 = dx * dx + dy * dy + 0.05
+                    let inv: f64 = 1.0 / (isqrt(r2) * r2 + 0.01)
+                    let f: f64 = mass[j] * inv
+                    fx = fx + dx * f
+                    fy = fy + dy * f
+                }
+                j += 1
+            }
+            vx[i] = vx[i] + fx * 0.015625
+            vy[i] = vy[i] + fy * 0.015625
+            i += 1
+        }
+        i = 0
+        while i < 4 {
+            px[i] = px[i] + vx[i] * 0.015625
+            py[i] = py[i] + vy[i] * 0.015625
+            i += 1
+        }
+        steps += 1
+        if steps % 50 == 0 {
+            checksum += (px[0] * 256.0) as i64 + (py[1] * 256.0) as i64 + (px[2] * 256.0) as i64 + (py[3] * 256.0) as i64
+        }
+    }
+    print_i64(checksum)
+}

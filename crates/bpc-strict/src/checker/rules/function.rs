@@ -39,6 +39,11 @@ impl Rules<'_> {
             let ty = resolve_type_expr(&param.ty, self.resolution);
             let range = self.register_range(id, &param.ty);
             Self::initialize_param(&mut state, id, &ty);
+            if let Some((min, _)) = param.ty.as_bounded_bytes()
+                && matches!(ty, Ty::Array { length: None, .. })
+            {
+                state.slice_min_lens.insert(id, min);
+            }
             if let Some(range) = range {
                 state.intervals.insert(id, range);
             }

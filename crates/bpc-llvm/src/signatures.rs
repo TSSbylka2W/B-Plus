@@ -36,7 +36,6 @@ pub fn address_taken_builtins(
     }
     taken
 }
-
 fn escapes_use(instr: &MirInstr, reg: MirVReg) -> bool {
     match instr {
         MirInstr::Call {
@@ -49,7 +48,6 @@ fn escapes_use(instr: &MirInstr, reg: MirVReg) -> bool {
         other => instr_hits(other, reg),
     }
 }
-
 fn term_mentions(term: &MirTerminator, reg: MirVReg) -> bool {
     match term {
         MirTerminator::Branch { condition, .. } => *condition == reg,
@@ -57,7 +55,6 @@ fn term_mentions(term: &MirTerminator, reg: MirVReg) -> bool {
         MirTerminator::Goto(_) | MirTerminator::Return(None) | MirTerminator::Unreachable => false,
     }
 }
-
 fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
     let mut hits = false;
     let mut check = |value: &MirVReg| hits |= *value == reg;
@@ -138,15 +135,17 @@ fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
     }
     hits
 }
-
 pub fn signature(function: &MirFunction, ptr: &[bool]) -> FuncSig {
     let mut params = Vec::with_capacity(function.params.len() + 1);
+    let mut param_ptrs = Vec::with_capacity(function.params.len());
     for param in &function.params {
         let ty = function
             .vregs
             .get(param.index())
             .map_or(&Ty::Any, |info| &info.ty);
-        let kind = if ptr.get(param.index()).copied().unwrap_or(false) {
+        let is_ptr = ptr.get(param.index()).copied().unwrap_or(false);
+        param_ptrs.push(is_ptr);
+        let kind = if is_ptr {
             PTR
         } else if matches!(ty, Ty::F32 | Ty::F64) {
             DOUBLE
@@ -183,13 +182,13 @@ pub fn signature(function: &MirFunction, ptr: &[bool]) -> FuncSig {
     FuncSig {
         name: crate::context::function_name(function.id),
         params,
+        param_ptrs,
         ret,
         sret,
         return_range: function.return_range,
         noalias_return: matches!(function.return_type, Ty::MutRef(_)),
     }
 }
-
 pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<String> {
     let mut attributes = Vec::new();
     for (index, param) in function.params.iter().enumerate() {
@@ -201,8 +200,31 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
         if matches!(ty, Ty::MutRef(_)) {
             parts.push("noalias".to_owned());
         }
+        let pointer = is_slice(ty)
+            || (signature.param_ptrs.get(index).copied().unwrap_or(false)
+                && !matches!(ty, Ty::Ptr(_)));
+        if pointer {
+            parts.push("nonnull".to_owned());
+            if let Some(align) = pointee_align(ty)
+                && align > 1
+            {
+                parts.push(format!("align {align}"));
+            }
+        }
         if let Some(bytes) = pointee_bytes(ty) {
             parts.push(format!("dereferenceable({bytes})"));
+        } else if let Some(min) = function
+            .param_min_lengths
+            .get(index)
+            .copied()
+            .flatten()
+            .filter(|min| *min > 0)
+            && pointer
+        {
+            parts.push(format!("dereferenceable({min})"));
+        }
+        if matches!(signature.params.get(index).copied(), Some(I64 | DOUBLE)) {
+            parts.push("noundef".to_owned());
         }
         if signature.params.get(index).copied() == Some(I64)
             && let Some(range) = function.param_ranges.get(index).copied().flatten()
@@ -217,6 +239,26 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
     }
     attributes
 }
+fn is_slice(ty: &Ty) -> bool {
+    matches!(ty, Ty::Ref(_) | Ty::MutRef(_)) || matches!(ty, Ty::Array { length: None, .. })
+}
+fn pointee_align(ty: &Ty) -> Option<u64> {
+    match ty {
+        Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => type_align(inner),
+        _ => None,
+    }
+}
+
+fn type_align(ty: &Ty) -> Option<u64> {
+    match ty {
+        Ty::Bool => Some(1),
+        Ty::Int(kind) => Some(kind.size().min(8)),
+        Ty::F32 => Some(4),
+        Ty::F64 | Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_) => Some(8),
+        Ty::Array { element, .. } => type_align(element),
+        _ => None,
+    }
+}
 
 fn pointee_bytes(ty: &Ty) -> Option<u64> {
     match ty {
@@ -228,6 +270,12 @@ fn pointee_bytes(ty: &Ty) -> Option<u64> {
 
 pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String {
     let mut parts = Vec::new();
+    if matches!(signature.ret, I64 | DOUBLE) {
+        parts.push("noundef".to_owned());
+    }
+    if matches!(function.return_type, Ty::Ref(_) | Ty::MutRef(_)) {
+        parts.push("nonnull".to_owned());
+    }
     if signature.ret == I64
         && let Some(range) = function.return_range
         && let Some(attribute) = range_attribute(range)

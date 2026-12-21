@@ -98,6 +98,9 @@ fn rewrite_expr(expr: &mut Expr, cleanups: &[Cleanup], counter: &mut usize, wrap
                 rewrite_expr(element, cleanups, counter, wrap_break);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            rewrite_expr(element, cleanups, counter, wrap_break);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 rewrite_expr(&mut field.value, cleanups, counter, wrap_break);

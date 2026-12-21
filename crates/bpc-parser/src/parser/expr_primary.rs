@@ -197,15 +197,45 @@ impl Parser {
 
     fn parse_array_literal(&mut self) -> ParseResult<Expr> {
         let open = self.expect(TokenKind::LBracket, "expected [")?;
-        let mut elements = Vec::new();
-        while !self.at(TokenKind::RBracket) {
-            if self.at(TokenKind::Eof) {
-                self.expect(TokenKind::RBracket, "unterminated array literal")?;
-            }
-            elements.push(self.parse_expr()?);
-            if self.eat(TokenKind::Comma).is_none() {
+        if self.eat(TokenKind::RBracket).is_some() {
+            return Ok(Expr::new(
+                ExprKind::Array(Vec::new()),
+                self.span(open.start()),
+            ));
+        }
+        let first = self.with_struct_literal(true, Self::parse_expr)?;
+        if self.eat(TokenKind::Semicolon).is_some() {
+            let count_token = self.peek();
+            let count = if count_token.kind() == TokenKind::IntLiteral {
+                let token = self.advance();
+                let text = self.text(token).replace('_', "");
+                text.parse::<u64>().ok()
+            } else {
+                None
+            };
+            let Some(count) = count else {
+                self.error_at(
+                    count_token,
+                    "expected integer length in `[value; N]`".to_owned(),
+                    "use a non-negative integer literal after `;`",
+                );
+                return Err(());
+            };
+            self.expect(TokenKind::RBracket, "expected ] after array repeat")?;
+            return Ok(Expr::new(
+                ExprKind::ArrayRepeat {
+                    element: Box::new(first),
+                    count,
+                },
+                self.span(open.start()),
+            ));
+        }
+        let mut elements = vec![first];
+        while self.eat(TokenKind::Comma).is_some() {
+            if self.at(TokenKind::RBracket) {
                 break;
             }
+            elements.push(self.with_struct_literal(true, Self::parse_expr)?);
         }
         self.expect(TokenKind::RBracket, "expected ] after array literal")?;
         Ok(Expr::new(

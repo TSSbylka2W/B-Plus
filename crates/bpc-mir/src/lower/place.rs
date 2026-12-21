@@ -63,7 +63,13 @@ impl Lowerer<'_> {
                 let ty = self.reg_type(reg);
                 let storage = self.storage(reg);
                 match storage {
-                    Storage::Slot(slot) => Some((self.slot_address(slot), ty)),
+                    Storage::Slot(slot) => {
+                        let address = self.slot_address(slot);
+                        if let Some(min) = self.bounded_slots.get(&slot).copied() {
+                            self.bounded_addr.insert(address, min);
+                        }
+                        Some((address, ty))
+                    }
                     Storage::Reg(_) if place.path.is_empty() => {
                         self.error(
                             "E0701",

@@ -45,6 +45,9 @@ impl Lowerer<'_> {
             } => self.lower_index_read(object, index, *proven, dest),
             HirExprKind::Slice(source) => self.lower_slice(source, dest),
             HirExprKind::Array(elements) => self.lower_array(elements, dest),
+            HirExprKind::ArrayRepeat { element, count } => {
+                self.lower_array_repeat(element, *count, dest);
+            }
             HirExprKind::Struct { struct_id, fields } => {
                 self.lower_struct(*struct_id, fields, dest);
             }
@@ -172,6 +175,15 @@ impl Lowerer<'_> {
             .map(|element| self.lower_expr(element))
             .collect();
         self.emit(BirInstr::Array { dest, elements });
+    }
+
+    fn lower_array_repeat(&mut self, element: &HirExpr, count: u64, dest: RegId) {
+        let element = self.lower_expr(element);
+        self.emit(BirInstr::ArrayRepeat {
+            dest,
+            element,
+            count,
+        });
     }
 
     fn lower_struct(&mut self, struct_id: bpc_hir::StructId, fields: &[HirFieldInit], dest: RegId) {

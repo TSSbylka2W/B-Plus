@@ -149,6 +149,9 @@ fn resolve_expr(expr: &mut Expr, self_ty: &str, bindings: &BTreeMap<String, Type
                 resolve_expr(element, self_ty, bindings);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            resolve_expr(element, self_ty, bindings);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 resolve_expr(&mut field.value, self_ty, bindings);

@@ -196,6 +196,7 @@ pub struct State {
     pub unchecked: BTreeMap<DefId, CheckKind>,
     pub excluded: BTreeMap<DefId, BTreeSet<i128>>,
     pub slice_lens: BTreeMap<DefId, u64>,
+    pub slice_min_lens: BTreeMap<DefId, u64>,
     pub slice_origin: BTreeMap<DefId, DefId>,
     pub ref_roots: BTreeMap<DefId, RootRef>,
     pub alloc_sizes: BTreeMap<DefId, Interval>,

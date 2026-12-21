@@ -27,10 +27,13 @@ mod runtime_alloc;
 mod runtime_defs;
 mod runtime_mem;
 mod runtime_perf;
+mod runtime_string;
 mod runtime_sync;
 mod runtime_thread;
 mod secret;
 mod signatures;
+mod ssa;
+mod ssa_cfg;
 mod support;
 
 pub use driver::{clang_available, clang_program, compile_ir};

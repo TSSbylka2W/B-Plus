@@ -131,6 +131,11 @@ impl Checker<'_> {
                 let origins = self.origins_from(&spans);
                 self.with_origins(expr.span, ty, origins)
             }
+            ExprKind::ArrayRepeat { element, count } => {
+                let ty = self.infer_array_repeat(element, *count, expected);
+                let origins = self.origins_from(&[element.span]);
+                self.with_origins(expr.span, ty, origins)
+            }
             ExprKind::StructLiteral { name, fields } => {
                 let ty = self.infer_struct_literal(name, fields);
                 let spans: Vec<ByteSpan> = fields.iter().map(|field| field.value.span).collect();
@@ -215,6 +220,14 @@ impl Checker<'_> {
         let ty = self.infer_identifier(name);
         if name == "Self" {
             return ty;
+        }
+        if self.bounded_functions.contains_key(name) && !self.bounded_callee_direct {
+            self.error(
+                "E0323",
+                format!("function `{name}` with bounded slice parameters must be called directly"),
+                span,
+                "call the function by name so its slice bounds can be checked at the call site",
+            );
         }
         if self.skip_place_checks == 0 {
             self.check_read_conflict(name, span);

@@ -94,10 +94,45 @@ impl TypeExpr {
                 format!("fn({}) -> {}", params.join(","), ret.render())
             }
             Self::Array { length, element } => {
+                if let Some((min, max)) = self.as_bounded_bytes() {
+                    let upper = max.map_or_else(String::new, |value| value.to_string());
+                    return format!("Bytes<{min}..{upper}>");
+                }
                 let size = length.as_deref().unwrap_or("");
                 format!("[{size}]{}", element.render())
             }
         }
+    }
+
+    #[must_use]
+    pub fn bounded_bytes(min: u64, max: Option<u64>) -> Self {
+        let mut length = min.to_string();
+        length.push_str("..");
+        if let Some(max) = max {
+            length.push_str(&max.to_string());
+        }
+        Self::Array {
+            length: Some(length),
+            element: Box::new(Self::Named("u8".to_owned())),
+        }
+    }
+
+    #[must_use]
+    pub fn as_bounded_bytes(&self) -> Option<(u64, Option<u64>)> {
+        let Self::Array { length, element } = self else {
+            return None;
+        };
+        if !matches!(element.as_ref(), Self::Named(name) if name == "u8") {
+            return None;
+        }
+        let (min, max) = length.as_deref()?.split_once("..")?;
+        let min = min.parse::<u64>().ok()?;
+        let max = if max.is_empty() {
+            None
+        } else {
+            Some(max.parse::<u64>().ok()?)
+        };
+        Some((min, max))
     }
 
     #[must_use]

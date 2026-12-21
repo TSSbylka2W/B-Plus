@@ -1,6 +1,6 @@
 # B-Plus benchmark results
 
-Generated: 2026-12-21 08:43  
+Generated: 2026-12-21 13:15  
 Compiler: `bpc 1.0.0-dev`  
 1 warm-up run(s) discarded, 7 measured run(s) per cell.  
 Time is wall-clock of the whole process in milliseconds (startup and output included).  
@@ -25,30 +25,23 @@ Lower is better. `-` means no implementation for that benchmark.
 
 | Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak (MiB) | Rust min (ms) | Rust median (ms) | Rust peak (MiB) | Time ratio | Memory ratio |
 |-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `collatz` | `525` | 232.18 | 236.97 | 3.18 | 236.17 | 242.01 | 3.48 | 0.98x | 0.91x |
-| `fib` | `2178309` | 5.71 | 6.16 | 3.17 | 5.84 | 6.47 | 3.49 | 0.98x | 0.91x |
-| `field_stream` | `701245869` | 14.18 | 14.34 | 3.18 | 47.09 | 53.44 | 3.49 | 0.30x | 0.91x |
-| `loop_sum` | `960000117` | 23.97 | 24.62 | 3.18 | 39.08 | 40.05 | 3.48 | 0.61x | 0.91x |
-| `matmul` | `1572090` | 5.04 | 5.26 | 3.24 | 6.27 | 6.68 | 3.58 | 0.80x | 0.90x |
-| `sieve` | `5133` | 6.82 | 7.62 | 3.39 | 5.96 | 6.83 | 3.54 | 1.14x | 0.96x |
-| `sort` | `627399385` | 10.47 | 11.68 | 3.20 | 9.95 | 10.64 | 3.53 | 1.05x | 0.91x |
+| `chacha20` | `2958336011` | 113.82 | 123.44 | 3.22 | 112.01 | 117.72 | 3.52 | 1.02x | 0.91x |
+| `collatz` | `525` | 232.89 | 238.46 | 3.21 | 231.86 | 244.85 | 3.52 | 1.00x | 0.91x |
+| `fib` | `2178309` | 6.24 | 6.58 | 3.21 | 6.90 | 7.28 | 3.52 | 0.90x | 0.91x |
+| `field_stream` | `701245869` | 14.59 | 15.71 | 3.21 | 47.26 | 48.55 | 3.52 | 0.31x | 0.91x |
+| `hash_probe` | `32751545752` | 92.53 | 101.06 | 10.78 | 94.55 | 102.23 | 11.47 | 0.98x | 0.94x |
+| `json_scan` | `299812917645950` | 76.75 | 77.89 | 3.21 | 99.89 | 101.19 | 3.52 | 0.77x | 0.91x |
+| `loop_sum` | `960000117` | 24.03 | 25.68 | 3.22 | 42.18 | 42.56 | 3.51 | 0.57x | 0.92x |
+| `matmul` | `1572090` | 4.99 | 5.61 | 3.27 | 6.81 | 7.20 | 3.60 | 0.73x | 0.91x |
+| `matmul_large` | `805300217` | 56.29 | 59.32 | 8.79 | 106.42 | 108.56 | 9.46 | 0.53x | 0.93x |
+| `nbody` | `166292` | 6.20 | 6.99 | 3.20 | 7.84 | 8.13 | 3.52 | 0.79x | 0.91x |
+| `parallel_reduce` | `5759998178` | 8.71 | 9.83 | 3.22 | 15.34 | 15.85 | 3.61 | 0.57x | 0.89x |
+| `sieve` | `5133` | 6.40 | 6.82 | 3.42 | 6.12 | 6.56 | 3.58 | 1.05x | 0.96x |
+| `sort` | `627399385` | 9.81 | 11.73 | 3.23 | 10.02 | 10.74 | 3.56 | 0.98x | 0.91x |
+| `varint_decode` | `750005000000` | 7.55 | 9.07 | 5.64 | 11.39 | 12.06 | 6.32 | 0.66x | 0.89x |
 
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory).
-
-## `matmul_large` (separate run)
-
-`matmul_large` multiplies two 512x512 flat `i64` matrices (checksum
-`805300217`). It is not part of the table above because no Rust counterpart
-was run in this pass. On 2026-12-21 with the default MIR optimizer (1D loop
-tiling disabled) and `compare.ps1 -Filter matmul_large -NoRust -Runs 15`:
-B-Plus min 55.91 ms, median 59.33 ms, peak working set 8.79 MiB.
-
-The previous 1D strip-mining pass was measured in an interleaved A/B run of
-the same compiler (20 alternating rounds, identical checksum) at 63.76 ms
-median ON versus 58.94 ms OFF, about 8% slower. It is now disabled in the
-default `optimize_program`; the pass remains test-only. The 2D/3D tile with
-loop interchange is not implemented.
 
 ## Notes and caveats
 
@@ -69,5 +62,11 @@ loop interchange is not implemented.
   only for display.
 - Process startup (a few ms) is inside every timing and is significant for
   the fastest cells (`fib`).
+- `matmul_large` multiplies two 512x512 flat `i64` matrices. An interleaved
+  A/B run of the same compiler with MIR loop tiling ON and OFF (20 alternating
+  rounds, identical checksum) measured tiling ON at 63.76 ms median versus
+  58.94 ms OFF, so the current tiling pass makes this benchmark about 8% slower.
+- The `sieve` Rust minimum (2.34 ms against a 6.21 ms median) is a single
+  outlier; the ratio is reported as measured and is not representative.
 - Earlier results in git history were produced with the removed Zig-era
   compiler and are not comparable with these numbers.

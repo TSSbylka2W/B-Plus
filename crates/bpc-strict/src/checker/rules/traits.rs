@@ -215,6 +215,7 @@ fn abort_span_expr(expr: &Expr) -> Option<ByteSpan> {
             abort_span_expr(object).or_else(|| abort_span_expr(index))
         }
         ExprKind::Array(elements) => elements.iter().find_map(abort_span_expr),
+        ExprKind::ArrayRepeat { element, .. } => abort_span_expr(element),
         ExprKind::StructLiteral { fields, .. } => fields
             .iter()
             .find_map(|field| abort_span_expr(&field.value)),

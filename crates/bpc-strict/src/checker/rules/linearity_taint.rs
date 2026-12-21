@@ -135,6 +135,9 @@ fn collect_taint_expr(
                 collect_taint_expr(element, index, info, provenance, updates);
             }
         }
+        ExprKind::ArrayRepeat { element, .. } => {
+            collect_taint_expr(element, index, info, provenance, updates);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 collect_taint_expr(&field.value, index, info, provenance, updates);

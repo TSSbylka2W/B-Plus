@@ -14,21 +14,18 @@ fn parse(source: &str) -> Program {
         Err(error) => panic!("parse failed: {:?}", error.diagnostics()),
     }
 }
-
 fn resolve(program: &Program) -> Resolution {
     match bpc_resolver::resolve_program(program, "test.bplus") {
         Ok(resolution) => resolution,
         Err(error) => panic!("resolve failed: {:?}", error.diagnostics()),
     }
 }
-
 fn check(program: &Program, resolution: &Resolution) -> CheckedProgram {
     match bpc_typecheck::check_program(program, resolution, "test.bplus") {
         Ok(checked) => checked,
         Err(error) => panic!("typecheck failed: {:?}", error.diagnostics()),
     }
 }
-
 pub fn lower(source: &str) -> MirProgram {
     let parsed = parse(source);
     let resolution = resolve(&parsed);
@@ -66,7 +63,6 @@ pub fn lower(source: &str) -> MirProgram {
     }
     mir
 }
-
 pub fn ir(source: &str) -> String {
     let program = lower(source);
     match emit(&program) {
@@ -74,7 +70,6 @@ pub fn ir(source: &str) -> String {
         Err(error) => panic!("emit failed: {error}"),
     }
 }
-
 #[test]
 fn emits_nsw_nuw_range_and_total_attributes() {
     let text = ir("#[total]\n\
@@ -87,11 +82,11 @@ fn emits_nsw_nuw_range_and_total_attributes() {
     assert!(text.contains("mul nuw nsw i64"), "{text}");
     assert!(text.contains("add nuw nsw i64"), "{text}");
     assert!(
-        text.contains("define fastcc range(i64 1, 1025) i64 @fn_"),
+        text.contains("define fastcc noundef range(i64 1, 1025) i64 @fn_"),
         "{text}"
     );
-    assert!(text.contains("i64 range(i64 0, 32) %p0"), "{text}");
-    assert!(text.contains("i64 range(i64 0, 32) %p1"), "{text}");
+    assert!(text.contains("i64 noundef range(i64 0, 32) %p0"), "{text}");
+    assert!(text.contains("i64 noundef range(i64 0, 32) %p1"), "{text}");
     assert!(
         text.contains(
             "#0 = { nounwind willreturn \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
@@ -99,7 +94,6 @@ fn emits_nsw_nuw_range_and_total_attributes() {
         "{text}"
     );
 }
-
 #[test]
 fn emits_range_metadata_on_direct_calls() {
     use std::fmt::Write as _;
@@ -119,13 +113,12 @@ fn emits_range_metadata_on_direct_calls() {
     );
     let text = ir(&source);
     assert!(
-        text.contains("define fastcc range(i64 1, 2049) i64 @fn_"),
+        text.contains("define fastcc noundef range(i64 1, 2049) i64 @fn_"),
         "{text}"
     );
     assert!(text.contains(", !range !"), "{text}");
     assert!(text.contains("!0 = !{i64 1, i64 2049}"), "{text}");
 }
-
 #[test]
 fn emits_noalias_params_and_slot_alias_metadata() {
     let text = ir("fn add_to(x: &mut i64, y: &mut i64) {\n\
@@ -139,11 +132,11 @@ fn emits_noalias_params_and_slot_alias_metadata() {
              print_i64(a + b)\n\
          }\n");
     assert!(
-        text.contains("ptr noalias dereferenceable(8) %p0"),
+        text.contains("ptr noalias nonnull align 8 dereferenceable(8) %p0"),
         "{text}"
     );
     assert!(
-        text.contains("ptr noalias dereferenceable(8) %p1"),
+        text.contains("ptr noalias nonnull align 8 dereferenceable(8) %p1"),
         "{text}"
     );
     assert!(text.contains("!alias.scope !"), "{text}");
@@ -203,6 +196,7 @@ fn main_function(
         name: "__bpc_main".to_owned(),
         params: Vec::new(),
         param_ranges: Vec::new(),
+        param_min_lengths: Vec::new(),
         return_range: None,
         total: false,
         secret: false,
@@ -287,6 +281,11 @@ fn emits_bounds_failure_abort_for_unproven_checks() {
     assert!(text.contains("call void @abort()"), "{text}");
     assert!(text.contains("unreachable"), "{text}");
     assert!(text.contains("declare void @abort()"), "{text}");
+    assert!(
+        text.contains("!{!\"branch_weights\", i32 2000, i32 1}"),
+        "{text}"
+    );
+    assert!(text.contains("!prof !"), "{text}");
 }
 
 #[test]

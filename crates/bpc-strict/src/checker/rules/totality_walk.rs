@@ -64,6 +64,9 @@ fn collect_expr_calls(expr: &Expr, rules: &Rules<'_>, out: &mut BTreeSet<DefId>)
             collect_expr_calls(index, rules, out);
         }
         ExprKind::Array(elements) => collect_call_args(elements, rules, out),
+        ExprKind::ArrayRepeat { element, .. } => {
+            collect_expr_calls(element, rules, out);
+        }
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 collect_expr_calls(&field.value, rules, out);
@@ -135,6 +138,7 @@ fn expr_has_break(expr: &Expr) -> bool {
         ExprKind::Member { object, .. } => expr_has_break(object),
         ExprKind::Index { object, index } => expr_has_break(object) || expr_has_break(index),
         ExprKind::Array(elements) => elements.iter().any(expr_has_break),
+        ExprKind::ArrayRepeat { element, .. } => expr_has_break(element),
         ExprKind::StructLiteral { fields, .. } => {
             fields.iter().any(|field| expr_has_break(&field.value))
         }

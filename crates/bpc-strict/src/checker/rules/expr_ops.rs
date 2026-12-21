@@ -112,6 +112,7 @@ impl Rules<'_> {
         overflow: bool,
     ) {
         let arithmetic = !ty.is_vector()
+            && !matches!(ty, Ty::String)
             && (matches!(op, BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply)
                 || (self.total && matches!(op, BinaryOp::Divide | BinaryOp::Remainder)));
         if !((overflow || self.total) && !self.generic && arithmetic) {
@@ -261,6 +262,34 @@ impl Rules<'_> {
             shape: Some(shape),
             secret,
             tainted,
+            ..Value::default()
+        }
+    }
+
+    pub(super) fn eval_array_repeat(
+        &mut self,
+        expr: &Expr,
+        element: &Expr,
+        count: u64,
+        state: &mut State,
+        overflow: bool,
+    ) -> Value {
+        let value = self.eval_expr(element, state, overflow);
+        self.consume_value(&value, state, element.span);
+        if value.resource.is_some() {
+            self.report(
+                "E0429",
+                "resources cannot be repeated in array literals".to_owned(),
+                element.span,
+                "repeat only copyable values; create each resource separately",
+            );
+        }
+        let shape = InitState::All;
+        let _ = (expr, count);
+        Value {
+            shape: Some(shape),
+            secret: value.secret,
+            tainted: value.tainted,
             ..Value::default()
         }
     }

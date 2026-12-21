@@ -180,6 +180,10 @@ impl Defer {
                     .map(|element| self.rewrite_expr(element))
                     .collect(),
             ),
+            ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
+                element: Box::new(self.rewrite_expr(*element)),
+                count,
+            },
             ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
                 name,
                 fields: fields

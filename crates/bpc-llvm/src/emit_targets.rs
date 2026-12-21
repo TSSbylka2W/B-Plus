@@ -76,7 +76,6 @@ impl FnEmitter<'_> {
             "  {result} = call {cc}{noalias}{} {}({arguments}){range_meta}",
             signature.ret, signature.name
         ));
-        self.assume_return_range(&result, signature.ret, signature.return_range);
         if let Some(dest) = dest {
             self.store_reg_typed(dest, result, signature.ret);
         }
@@ -137,9 +136,6 @@ impl FnEmitter<'_> {
                 self.push(format!(
                     "  {result} = call {cc}{aligned}{noalias}{return_type} {name}({arguments})"
                 ));
-                if crate::runtime::builtin_returns_ptr(kind) {
-                    self.assume_aligned(&result, 64);
-                }
                 self.store_reg_typed(dest, result, return_type);
             }
         } else {

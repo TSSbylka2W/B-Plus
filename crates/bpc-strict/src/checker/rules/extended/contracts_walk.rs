@@ -172,6 +172,7 @@ impl Walker<'_, '_> {
                     self.walk_expr(element, env);
                 }
             }
+            ExprKind::ArrayRepeat { element, .. } => self.walk_expr(element, env),
             ExprKind::StructLiteral { fields, .. } => {
                 for field in fields {
                     self.walk_expr(&field.value, env);

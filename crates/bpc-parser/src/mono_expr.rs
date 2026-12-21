@@ -45,6 +45,10 @@ impl Mono<'_> {
                     .map(|element| self.rewrite_expr(element, subst))
                     .collect::<MResult<Vec<_>>>()?,
             ),
+            ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
+                element: Box::new(self.rewrite_expr(element, subst)?),
+                count: *count,
+            },
             ExprKind::StructLiteral { name, fields } => {
                 self.rewrite_struct_literal(name, fields, subst, span)?
             }
