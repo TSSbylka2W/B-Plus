@@ -43,7 +43,10 @@ mod opt_stream_fusion_mem;
 mod opt_stream_fusion_ops;
 mod opt_stream_fusion_plan;
 mod opt_strength;
+#[cfg(test)]
 mod opt_tiling;
+#[cfg(test)]
+mod opt_tiling_loops;
 mod verify;
 
 #[cfg(test)]

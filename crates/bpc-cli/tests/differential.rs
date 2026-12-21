@@ -249,3 +249,52 @@ fn vm_native_and_llvm_agree_on_scanner_builtins() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const SCANNER_VECTOR_SOURCE: &str = "fn main() {\n\
+    let a: [16]u8 = [3, 1, 3, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3]\n\
+    let va: u8x16 = a as u8x16\n\
+    print_i64(va.scan_eq(3) as i64)\n\
+    let id16: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]\n\
+    let vl: u8x16 = id16 as u8x16\n\
+    let r: [16]u8 = va.shuffle_lut(vl) as [16]u8\n\
+    print_i64(r[0] as i64)\n\
+    print_i64(r[15] as i64)\n\
+    let b: [32]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 200]\n\
+    let vb: u8x32 = b as u8x32\n\
+    print_i64(vb.scan_eq(200) as i64)\n\
+    let c: [32]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]\n\
+    let vc: u8x32 = c as u8x32\n\
+    let rev32: [32]u8 = [31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]\n\
+    let vt: u8x32 = rev32 as u8x32\n\
+    let rw: [32]u8 = vc.shuffle_lut(vt) as [32]u8\n\
+    print_i64(rw[0] as i64)\n\
+    print_i64(rw[16] as i64)\n\
+    print_i64(rw[31] as i64)\n\
+}\n";
+
+#[test]
+fn scanner_methods_work_directly_on_vectors() {
+    let output = check_case("scanner-vector", SCANNER_VECTOR_SOURCE);
+    assert_eq!(
+        output, "32805\n3\n3\n2147549184\n31\n15\n0\n",
+        "unexpected vector scanner output"
+    );
+}
+
+#[test]
+fn struct_field_reordering_preserves_access() {
+    let source = "struct Mixed { a: u8, b: i64, c: u8, d: i32 }\n\
+        fn main() {\n\
+            var one = Mixed { a: 1, b: 2, c: 3, d: 4 }\n\
+            print_i64(sizeof(Mixed) as i64)\n\
+            print_i64(one.a as i64)\n\
+            print_i64(one.b)\n\
+            print_i64(one.c as i64)\n\
+            print_i64(one.d as i64)\n\
+            var many: [2]Mixed = [Mixed { a: 5, b: 6, c: 7, d: 8 }, Mixed { a: 9, b: 10, c: 11, d: 12 }]\n\
+            print_i64(many[1].b)\n\
+            print_i64(many[0].d as i64)\n\
+        }\n";
+    let output = check_case("struct-reorder", source);
+    assert_eq!(output, "16\n1\n2\n3\n4\n10\n8\n");
+}

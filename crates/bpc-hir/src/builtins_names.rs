@@ -102,6 +102,7 @@ impl BuiltinFunction {
             Self::AtomicAdd => "atomic_add",
             Self::AtomicCas => "atomic_cas",
             Self::AtomicFence => "atomic_fence",
+            Self::CpuPause => "cpu_pause",
             Self::MutexLock => "mutex_lock",
             Self::MutexUnlock => "mutex_unlock",
             Self::MutexRank => "mutex_rank",

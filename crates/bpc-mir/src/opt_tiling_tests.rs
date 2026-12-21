@@ -98,10 +98,28 @@ fn has_tile_marker(function: &MirFunction) -> bool {
 fn lower_optimized(source: &str) -> crate::MirProgram {
     let mut program = lower_raw(source);
     crate::optimize_program(&mut program);
+    for function in &mut program.functions {
+        if !function.secret {
+            crate::opt_tiling::tile_loops(function);
+        }
+    }
     if let Err(error) = crate::verify_program(&program, "test.bplus") {
         panic!("verify failed: {:?}", error.diagnostics());
     }
     program
+}
+
+#[test]
+fn default_optimizer_leaves_loops_untiled() {
+    let original = lower_raw(FAT_LOOP);
+    let mut optimized = lower_raw(FAT_LOOP);
+    crate::optimize_program(&mut optimized);
+    let before = function(&original, "tile_work");
+    let after = function(&optimized, "tile_work");
+    assert!(!has_tile_marker(after), "default optimizer tiled the loop");
+    for input in [0, 1, 7, 63, 64, 65, 127, 128, 199, 200] {
+        assert_eq!(execute(before, input), execute(after, input));
+    }
 }
 
 #[test]
@@ -118,6 +136,67 @@ fn tiles_fat_counted_loop_and_preserves_results() {
             "tiled loop differs for n={input}"
         );
     }
+}
+
+const BRANCH_LOOP: &str = "fn tile_branch(n: i64) -> i64 {\n\
+    var xs: [200]i64\n\
+    for i in 0..200 { xs[i] = i * 3 }\n\
+    var acc: i64 = 1\n\
+    for j in 0..n {\n\
+        acc = acc + xs[j] * 2 + j\n\
+        xs[j] = acc - j\n\
+        if acc < 0 { return -1 }\n\
+    }\n\
+    return acc + xs[0] + xs[199]\n\
+    }\n\
+    fn main() { print_i64(tile_branch(10)) }\n";
+
+#[test]
+fn tiles_counted_loop_with_inner_branch() {
+    let original = lower_raw(BRANCH_LOOP);
+    let optimized = lower_optimized(BRANCH_LOOP);
+    let before = function(&original, "tile_branch");
+    let after = function(&optimized, "tile_branch");
+    assert!(has_tile_marker(after), "branching loop was not tiled");
+    for input in [0, 1, 7, 63, 64, 65, 127, 128, 199, 200] {
+        assert_eq!(
+            execute(before, input),
+            execute(after, input),
+            "tiled branching loop differs for n={input}"
+        );
+    }
+}
+
+const WHILE_CONST_BOUND: &str = "fn tile_while() -> i64 {\n\
+    var xs: [100]i64\n\
+    var acc: i64 = 3\n\
+    var i: i64 = 0\n\
+    while i < 100 {\n\
+        xs[i] = acc + i\n\
+        acc = xs[i] * 2 - i\n\
+        if acc < 0 { acc = 0 }\n\
+        i += 1\n\
+    }\n\
+    return acc + xs[99]\n\
+    }\n\
+    fn main() { print_i64(tile_while()) }\n";
+
+#[test]
+fn tiles_while_loop_with_header_constant_bound() {
+    let original = lower_raw(WHILE_CONST_BOUND);
+    let optimized = lower_optimized(WHILE_CONST_BOUND);
+    let before = function(&original, "tile_while");
+    let after = function(&optimized, "tile_while");
+    assert!(has_tile_marker(after), "while loop was not tiled");
+    assert_eq!(execute(before, 0), execute(after, 0));
+}
+
+#[test]
+fn tiles_nested_guarded_matmul_loops() {
+    let source = include_str!("../../../benchmarks/matmul.bplus");
+    let optimized = lower_optimized(source);
+    let main = function(&optimized, "main");
+    assert!(has_tile_marker(main), "matmul loops were not tiled");
 }
 
 #[test]

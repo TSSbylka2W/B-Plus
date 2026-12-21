@@ -1,6 +1,7 @@
 use super::attrs::{
     StructAttrs, align_up, base_layout, parse_field_attrs, parse_struct_attrs, push_error,
 };
+use super::reorder;
 use super::{FieldLayout, StructLayout};
 use crate::ty::{Ty, resolve_type};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
@@ -63,31 +64,46 @@ impl<'a> Builder<'a> {
             return None;
         };
         let attrs = parse_struct_attrs(&item.attributes, item_span, self.file, &mut self.errors);
-        let mut fields = Vec::with_capacity(item.fields.len());
-        let mut cursor = 0_u64;
-        let mut natural_align = 1_u64;
-        for field in &item.fields {
-            let Some((layout, next)) = self.field_layout(field, &attrs, cursor, &mut natural_align)
+        let reorderable = reorder::reorderable(&attrs, item.is_view, &item.fields);
+        let (fields, cursor, natural_align) = if reorderable {
+            let resolution = self.resolution;
+            let mut natural_align = 1_u64;
+            let Some((fields, cursor)) =
+                reorder::layout_fields(self, resolution, &item.fields, &mut natural_align)
             else {
                 self.visiting.remove(&def);
                 return None;
             };
-            if let Some(limit) = attrs.field_size
-                && next > limit
-            {
-                self.error(
-                    "E0323",
-                    format!(
-                        "field `{}` at offset {} with size {} exceeds Bytes<{limit}>",
-                        layout.name, layout.offset, layout.size
-                    ),
-                    field.span,
-                    "keep every field within the declared Bytes<N> bounds",
-                );
+            (fields, cursor, natural_align)
+        } else {
+            let mut fields = Vec::with_capacity(item.fields.len());
+            let mut cursor = 0_u64;
+            let mut natural_align = 1_u64;
+            for field in &item.fields {
+                let Some((layout, next)) =
+                    self.field_layout(field, &attrs, cursor, &mut natural_align)
+                else {
+                    self.visiting.remove(&def);
+                    return None;
+                };
+                if let Some(limit) = attrs.field_size
+                    && next > limit
+                {
+                    self.error(
+                        "E0323",
+                        format!(
+                            "field `{}` at offset {} with size {} exceeds Bytes<{limit}>",
+                            layout.name, layout.offset, layout.size
+                        ),
+                        field.span,
+                        "keep every field within the declared Bytes<N> bounds",
+                    );
+                }
+                fields.push(layout);
+                cursor = next;
             }
-            fields.push(layout);
-            cursor = next;
-        }
+            (fields, cursor, natural_align)
+        };
         let base_align = if attrs.packed {
             1
         } else {
@@ -183,7 +199,7 @@ impl<'a> Builder<'a> {
         Some((layout, next))
     }
 
-    fn type_size(&mut self, ty: &Ty, span: ByteSpan) -> Option<(u64, u64)> {
+    pub(super) fn type_size(&mut self, ty: &Ty, span: ByteSpan) -> Option<(u64, u64)> {
         match ty {
             Ty::Named(def) if self.items.contains_key(def) => self.compute(*def),
             Ty::Array { length, element } => {
@@ -255,7 +271,7 @@ impl<'a> Builder<'a> {
             .map_or(ByteSpan::saturating_new(0, 0), |(_, span)| *span)
     }
 
-    fn overflow(&mut self, span: ByteSpan) {
+    pub(super) fn overflow(&mut self, span: ByteSpan) {
         self.error(
             "E0322",
             "struct layout size overflows 64-bit size".to_owned(),

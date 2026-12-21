@@ -1,12 +1,11 @@
 use crate::ids::{MirBlockId, MirVReg};
 use crate::ir::{MirBlock, MirConst, MirFunction, MirInstr, MirTerminator, MirVRegInfo};
-use crate::opt_stream_fusion_loops::{LoopInfo, analyze_loops, predecessors};
 use crate::opt_stream_fusion_ops::{ValueFacts, ValueKey};
+use crate::opt_tiling_loops::{TileLoop, find_loops};
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
 const TILE_SIZE: u64 = 64;
-const MIN_BODY_INSTRUCTIONS: usize = 4;
 const MAX_TILED_LOOPS: usize = 8;
 
 struct TileVregs {
@@ -28,34 +27,13 @@ pub fn tile_loops(function: &mut MirFunction) {
 
 fn tile_once(function: &mut MirFunction) -> bool {
     let facts = ValueFacts::build(function);
-    let preds = predecessors(function);
-    let loops = analyze_loops(function, &preds, &facts);
+    let loops = find_loops(function, &facts);
     for info in &loops {
-        if should_tile(function, info) && apply_tiling(function, info) {
+        if apply_tiling(function, info) {
             return true;
         }
     }
     false
-}
-
-fn should_tile(function: &MirFunction, info: &LoopInfo) -> bool {
-    let Some(body) = function.blocks.get(info.body) else {
-        return false;
-    };
-    if body.instrs.len() < MIN_BODY_INSTRUCTIONS {
-        return false;
-    }
-    body.instrs.iter().any(|instr| {
-        matches!(
-            instr,
-            MirInstr::Load { .. }
-                | MirInstr::LoadBe { .. }
-                | MirInstr::Store { .. }
-                | MirInstr::StoreBe { .. }
-                | MirInstr::MemCopy { .. }
-                | MirInstr::Call { .. }
-        )
-    })
 }
 
 fn add_i64_vreg(function: &mut MirFunction) -> MirVReg {
@@ -79,29 +57,39 @@ fn header_condition(function: &MirFunction, header: usize) -> Option<MirVReg> {
     }
 }
 
-fn header_end(function: &MirFunction, info: &LoopInfo, condition: MirVReg) -> Option<MirVReg> {
-    function
-        .blocks
-        .get(info.header)?
-        .instrs
-        .iter()
-        .find_map(|instr| match instr {
-            MirInstr::Binary {
-                dest,
-                op,
-                left,
-                right,
-            } if *dest == condition && *op == info.op && *left == info.index => Some(*right),
-            _ => None,
-        })
+fn body_entry(function: &MirFunction, header: usize) -> Option<usize> {
+    match function.blocks.get(header)?.terminator.as_ref()? {
+        MirTerminator::Branch { then_block, .. } => Some(then_block.index()),
+        _ => None,
+    }
+}
+
+fn hoist_end_constant(function: &mut MirFunction, info: &TileLoop) -> bool {
+    let Some(header) = function.blocks.get_mut(info.header) else {
+        return false;
+    };
+    let Some(position) = header.instrs.iter().position(|instr| {
+        matches!(
+            instr,
+            MirInstr::Const { dest, .. } if *dest == info.end
+        )
+    }) else {
+        return false;
+    };
+    let instr = header.instrs.remove(position);
+    let Some(preheader) = function.blocks.get_mut(info.preheader) else {
+        return false;
+    };
+    preheader.instrs.push(instr);
+    true
 }
 
 fn build_outer(
     function: &mut MirFunction,
-    info: &LoopInfo,
-    end: MirVReg,
+    info: &TileLoop,
     regs: &TileVregs,
 ) -> (MirBlockId, MirBlockId) {
+    let header = MirBlockId::new(info.header);
     let outer_body = append_block(
         function,
         MirBlock {
@@ -115,7 +103,7 @@ fn build_outer(
                     value: MirConst::Int(TILE_SIZE),
                 },
             ],
-            terminator: Some(MirTerminator::Goto(MirBlockId::new(info.header))),
+            terminator: Some(MirTerminator::Goto(header)),
         },
     );
     let outer_latch = append_block(
@@ -135,7 +123,7 @@ fn build_outer(
                 dest: regs.outer_cmp,
                 op: info.op,
                 left: regs.outer,
-                right: end,
+                right: info.end,
             }],
             terminator: Some(MirTerminator::Branch {
                 condition: regs.outer_cmp,
@@ -152,10 +140,11 @@ fn build_outer(
 
 fn rewrite_inner(
     function: &mut MirFunction,
-    info: &LoopInfo,
+    info: &TileLoop,
     condition: MirVReg,
     regs: &TileVregs,
     outer_latch: MirBlockId,
+    body: usize,
 ) -> bool {
     let Some(header) = function.blocks.get_mut(info.header) else {
         return false;
@@ -171,7 +160,7 @@ fn rewrite_inner(
                 op,
                 left,
                 right,
-            } if dest == condition && op == info.op && left == info.index => {
+            } if dest == condition && op == info.op && left == info.index && right == info.end => {
                 rewritten.push(MirInstr::Binary {
                     dest: regs.inner_cmp,
                     op,
@@ -208,17 +197,17 @@ fn rewrite_inner(
     header.instrs = rewritten;
     header.terminator = Some(MirTerminator::Branch {
         condition,
-        then_block: MirBlockId::new(info.body),
+        then_block: MirBlockId::new(body),
         else_block: outer_latch,
     });
     true
 }
 
-fn apply_tiling(function: &mut MirFunction, info: &LoopInfo) -> bool {
+fn apply_tiling(function: &mut MirFunction, info: &TileLoop) -> bool {
     let Some(condition) = header_condition(function, info.header) else {
         return false;
     };
-    let Some(end) = header_end(function, info, condition) else {
+    let Some(body) = body_entry(function, info.header) else {
         return false;
     };
     if info.preheader >= function.blocks.len() {
@@ -232,7 +221,10 @@ fn apply_tiling(function: &mut MirFunction, info: &LoopInfo) -> bool {
         tile_cmp: add_i64_vreg(function),
         tile_constant: add_i64_vreg(function),
     };
-    let (outer_header, outer_latch) = build_outer(function, info, end, &regs);
+    if info.hoist_end && !hoist_end_constant(function, info) {
+        return false;
+    }
+    let (outer_header, outer_latch) = build_outer(function, info, &regs);
     let Some(preheader) = function.blocks.get_mut(info.preheader) else {
         return false;
     };
@@ -247,5 +239,5 @@ fn apply_tiling(function: &mut MirFunction, info: &LoopInfo) -> bool {
         }),
     }
     preheader.terminator = Some(MirTerminator::Goto(outer_header));
-    rewrite_inner(function, info, condition, &regs, outer_latch)
+    rewrite_inner(function, info, condition, &regs, outer_latch, body)
 }

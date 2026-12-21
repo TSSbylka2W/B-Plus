@@ -5,6 +5,7 @@ use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt_bce_refine::{Compare, refine};
 use crate::opt_dom::Dominators;
 use crate::opt_range::{Range, get, transfer_instr};
+use bpc_parser::ast::BinaryOp;
 use opt_bce_scan::block_compares;
 use std::collections::HashMap;
 
@@ -96,9 +97,8 @@ fn solve(
                 then_block,
                 else_block,
             } => {
-                let compare = map.and_then(|map| map.get(condition).copied());
                 let mut then_state = state.clone();
-                if refine(&mut then_state, compare, true) {
+                if refine_branch(&mut then_state, map, *condition, true) {
                     let target = then_block.index();
                     let widen = dominators.dominates(target, index);
                     propagate(
@@ -111,7 +111,7 @@ fn solve(
                     );
                 }
                 let mut else_state = state;
-                if refine(&mut else_state, compare, false) {
+                if refine_branch(&mut else_state, map, *condition, false) {
                     let target = else_block.index();
                     let widen = dominators.dominates(target, index);
                     propagate(
@@ -129,6 +129,24 @@ fn solve(
     }
     narrow(function, compares, &mut states);
     states
+}
+
+fn refine_branch(
+    state: &mut [Range],
+    map: Option<&HashMap<MirVReg, Compare>>,
+    condition: MirVReg,
+    positive: bool,
+) -> bool {
+    let Some(compare) = map.and_then(|map| map.get(&condition).copied()) else {
+        return true;
+    };
+    if compare.op != BinaryOp::LogicalAnd {
+        return refine(state, Some(compare), positive);
+    }
+    if !positive {
+        return true;
+    }
+    refine_branch(state, map, compare.left, true) && refine_branch(state, map, compare.right, true)
 }
 
 fn narrow(
@@ -161,13 +179,12 @@ fn narrow(
                     then_block,
                     else_block,
                 } => {
-                    let compare = map.and_then(|map| map.get(condition).copied());
                     let mut then_state = state.clone();
-                    if refine(&mut then_state, compare, true) {
+                    if refine_branch(&mut then_state, map, *condition, true) {
                         add_incoming(&mut next, then_block.index(), &then_state);
                     }
                     let mut else_state = state;
-                    if refine(&mut else_state, compare, false) {
+                    if refine_branch(&mut else_state, map, *condition, false) {
                         add_incoming(&mut next, else_block.index(), &else_state);
                     }
                 }

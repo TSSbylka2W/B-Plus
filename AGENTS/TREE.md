@@ -50,7 +50,7 @@ crates/
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
 │                      vectors, vector_element, layout/, const_eval,
 │                      checker/scan_methods.rs (`scan_eq`/`shuffle_lut`),
-│                      CheckedProgram (41)
+│                      CheckedProgram (42)
 ├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
 │                      secret, effects, heap_budget, taint, hot_path (109)
 ├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs,
@@ -58,13 +58,14 @@ crates/
 ├── bpc-bir/           BIR, lower/, verify (16)
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
 │                      strength, algebra, assign, slot_*, range_ops, select*,
-│                      stream_fusion*, ctfe*, dse, tiling), verify,
-│                      fuzz_gen/ops/shrink (65)
+│                      stream_fusion*, ctfe*, dse, tiling, tiling_loops), verify,
+│                      fuzz_gen/ops/shrink (66)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan}, SSA-промоушен (Mem2Reg) в emit_fn.rs,
 │                      fast_functions, signatures, secret, runtime_*,
+│                      runtime_sync, runtime_thread,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
-│                      optimization_tests (36)
+│                      sync_tests, optimization_tests (39)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
 │                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
@@ -100,7 +101,9 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 циклов и DSE покрыты тестами семантического равенства и структуры. В
 `bpc-llvm` `optimization_tests` проверяют метаданные
 циклов, fast-math-флаги (`contract`, `reassoc`), `dereferenceable(N)`,
-векторный `select` и IR-маркеры scanner builtin'ов.
+векторный `select` и IR-маркеры scanner builtin'ов; `proof_tests` — косвенный
+вызов после переприсваивания указателя на функцию; `sync_tests` — LLVM-интринсики
+атомиков/мьютекса и символы потокового рантайма для Windows и Linux.
 
 ## 3. `docs/`
 
@@ -165,7 +168,9 @@ demo/
 benchmarks/
 ├── collatz, fib, loop_sum, matmul, sieve, sort (.bplus)
 ├── field_stream.bplus (field Packet : Bytes<32>, BitPlane<256>, ~>, when)
+├── matmul_large.bplus (512×512 cache-heavy matmul, ~2 МБ на матрицу)
 ├── rust/field_stream.rs (эквивалент на [u8; 32])
+├── rust/matmul_large.rs (эквивалент на плоских Vec<i64>)
 ├── compare.ps1 (время, память, backend, llvm probe)
 ├── run.ps1, zero_copy.ps1, RESULTS.md
 ├── c/, cpp/, python/, rust/   исходники для сравнения

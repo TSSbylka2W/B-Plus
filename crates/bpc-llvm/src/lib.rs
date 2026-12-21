@@ -27,6 +27,8 @@ mod runtime_alloc;
 mod runtime_defs;
 mod runtime_mem;
 mod runtime_perf;
+mod runtime_sync;
+mod runtime_thread;
 mod secret;
 mod signatures;
 mod support;
@@ -60,3 +62,5 @@ mod optimization_tests;
 mod proof_tests;
 #[cfg(test)]
 mod secret_tests;
+#[cfg(test)]
+mod sync_tests;

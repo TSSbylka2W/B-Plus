@@ -258,6 +258,7 @@ impl Checker<'_> {
             i64_ty.clone(),
         );
         self.bind_fn("atomic_fence", Vec::new(), Ty::Void);
+        self.bind_fn("cpu_pause", Vec::new(), Ty::Void);
         self.bind_same(
             &["mutex_lock", "mutex_unlock"],
             vec![i64_ty.clone()],

@@ -35,6 +35,7 @@ pub(super) fn is_builtin(name: &str) -> bool {
                 | "atomic_add"
                 | "atomic_cas"
                 | "atomic_fence"
+                | "cpu_pause"
                 | "mutex_lock"
                 | "mutex_unlock"
                 | "mutex_rank"

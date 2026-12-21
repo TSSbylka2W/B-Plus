@@ -36,6 +36,20 @@ Lower is better. `-` means no implementation for that benchmark.
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak / Rust peak (below 1.00 means B-Plus uses less memory).
 
+## `matmul_large` (separate run)
+
+`matmul_large` multiplies two 512x512 flat `i64` matrices (checksum
+`805300217`). It is not part of the table above because no Rust counterpart
+was run in this pass. On 2026-12-21 with the default MIR optimizer (1D loop
+tiling disabled) and `compare.ps1 -Filter matmul_large -NoRust -Runs 15`:
+B-Plus min 55.91 ms, median 59.33 ms, peak working set 8.79 MiB.
+
+The previous 1D strip-mining pass was measured in an interleaved A/B run of
+the same compiler (20 alternating rounds, identical checksum) at 63.76 ms
+median ON versus 58.94 ms OFF, about 8% slower. It is now disabled in the
+default `optimize_program`; the pass remains test-only. The 2D/3D tile with
+loop interchange is not implemented.
+
 ## Notes and caveats
 
 - Every benchmark prints a single integer checksum; the runner compares B-Plus and

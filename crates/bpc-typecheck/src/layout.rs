@@ -2,6 +2,7 @@ mod attrs;
 mod builder;
 mod enums;
 pub mod gpu;
+mod reorder;
 
 use crate::ty::Ty;
 use bpc_diagnostics::{ByteSpan, Diagnostic};
