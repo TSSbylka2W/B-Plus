@@ -123,6 +123,7 @@ mod opt_select_view;
 mod opt_simplify;
 mod opt_slot_analysis;
 mod opt_slot_copy;
+mod opt_slot_range;
 mod opt_sparse;
 mod opt_sparse_ops;
 mod opt_stream_fusion;

@@ -25,3 +25,42 @@ fn exposes_nonnegative_offsets_in_loop() {
     }
     assert!(found);
 }
+
+#[test]
+fn slot_loads_keep_masked_range() {
+    let program = crate::opt_stage5_tests::lower_raw(
+        "fn main() {\n var s: [4]i64\n var i: i64 = 0\n while i < 4 {\n  s[i] = (i * 2147483647) & 4294967295\n  i += 1\n }\n print_i64(s[1])\n}",
+    );
+    let main = function(&program, "main");
+    let slots = crate::opt_slot_range::SlotRanges::build(main);
+    let mut checked = false;
+    for block in &main.blocks {
+        for instr in &block.instrs {
+            if let MirInstr::Load { address, ty, .. } = instr
+                && !matches!(ty, bpc_typecheck::Ty::Bool)
+                && let Some(range) = slots.load_range(*address)
+            {
+                assert!(range.lo >= 0 && range.hi <= 0xffff_ffff);
+                checked = true;
+            }
+        }
+    }
+    assert!(checked);
+}
+
+#[test]
+fn bitwise_ranges_bound_nonnegative_operands() {
+    use bpc_parser::ast::BinaryOp;
+    let left = crate::Range { lo: 0, hi: 1000 };
+    let right = crate::Range { lo: 0, hi: 500 };
+    for op in [BinaryOp::BitOr, BinaryOp::BitXor] {
+        let range = crate::opt_range_ops::binary_range(op, left, right);
+        assert_eq!(range.lo, 0);
+        assert!(range.hi >= 1000 && range.hi <= 1023);
+    }
+    let mixed = crate::Range { lo: -5, hi: 7 };
+    assert_eq!(
+        crate::opt_range_ops::binary_range(BinaryOp::BitXor, mixed, left),
+        crate::Range::top()
+    );
+}

@@ -9,6 +9,7 @@ pub fn binary_range(op: BinaryOp, left: Range, right: Range) -> Range {
         BinaryOp::Divide => divide_range(left, right),
         BinaryOp::Remainder => remainder_range(left, right),
         BinaryOp::BitAnd => bit_and_range(left, right),
+        BinaryOp::BitOr | BinaryOp::BitXor => bit_union_range(left, right),
         BinaryOp::ShiftRight => shift_right_range(left, right),
         BinaryOp::ShiftLeft => shift_left_range(left, right),
         BinaryOp::Equal
@@ -19,7 +20,6 @@ pub fn binary_range(op: BinaryOp, left: Range, right: Range) -> Range {
         | BinaryOp::GreaterEqual
         | BinaryOp::LogicalAnd
         | BinaryOp::LogicalOr => Range { lo: 0, hi: 1 },
-        _ => Range::top(),
     }
 }
 
@@ -136,4 +136,25 @@ fn masked_range(mask: i64, other: Range) -> Range {
         mask
     };
     Range { lo: 0, hi }
+}
+
+fn bit_union_range(left: Range, right: Range) -> Range {
+    if left.lo < 0 || right.lo < 0 {
+        return Range::top();
+    }
+    let hi = left.hi.max(right.hi);
+    let Some(bound) = hi
+        .cast_unsigned()
+        .checked_add(1)
+        .and_then(u64::checked_next_power_of_two)
+    else {
+        return Range {
+            lo: 0,
+            hi: MAX_VALUE,
+        };
+    };
+    Range {
+        lo: 0,
+        hi: (bound - 1).cast_signed(),
+    }
 }

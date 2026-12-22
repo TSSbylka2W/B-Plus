@@ -976,9 +976,13 @@ if-conversion в `opt_select_view.rs` сворачивает ромбы с ве�
 `bpc-llvm` выдаёт `alwaysinline`/`memory(...)` для
 `MemRead*`/`MemWrite*`/`MemSet`/`MemCopy` и `alwaysinline` для
 `MemAlloc*`, а несекретные функции и рантайм-билтины получают общий
-`#2` с `+avx2,+bmi2,+popcnt,+aes`; некомпактный поворот в
-`emit_rotate.rs` использует 64-битные `ashr/shl/or`, `sha256_rotr`
-маскирует слово до 32 бит, а `std/sync.bplus` реализует lock-free MPMC
+`#2` с `+avx2,+bmi2,+popcnt,+aes`; анализ диапазонов локальных слотов
+(`opt_slot_range.rs`, объединение масок всех записей, `Zero`/`MemCopy`,
+top при передаче адреса в вызов) вместе с диапазонами `BitOr`/`BitXor`
+даёт компактный диапазон загруженных значений, поэтому компактный поворот
+в `emit_rotate.rs` использует `trunc` + `llvm.fshl.i32`, а некомпактный —
+64-битные `ashr/shl/or`; `sha256_rotr` маскирует слово до 32 бит, а
+`std/sync.bplus` реализует lock-free MPMC
 по Вийкову (seq-массив, 64-байтный паддинг, CAS/spin) с
 `channel_close(&Channel)`/`channel_free(&mut)`.
 `collatz`, `sieve` и другие близкие к 1.0x задачи шумят между прогонами; на
