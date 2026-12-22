@@ -1,5 +1,6 @@
 fn sha256_rotr(x: i64, n: i64) -> i64 {
-    return ((x >> n) | (x << (32 - n))) & 4294967295
+    let word: i64 = x & 4294967295
+    return ((word >> n) | (word << (32 - n))) & 4294967295
 }
 
 fn sha256_hex_char(nibble: i64) -> u8 {
