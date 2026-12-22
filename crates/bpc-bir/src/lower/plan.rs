@@ -95,7 +95,14 @@ impl Lowerer<'_> {
     fn alloc_scope(&mut self, locals: &[HirLocal]) -> Vec<RegId> {
         locals
             .iter()
-            .map(|local| self.alloc_reg(local.ty.clone()))
+            .map(|local| {
+                self.alloc_reg_qualified(
+                    local.ty.clone(),
+                    local.align,
+                    local.unique,
+                    local.disjoint,
+                )
+            })
             .collect()
     }
 

@@ -143,6 +143,17 @@ pub fn collect_uses(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
             insert(out, *index);
             insert(out, *length);
         }
+        MirInstr::ScanEq { source, byte, .. } => {
+            insert(out, *source);
+            insert(out, *byte);
+        }
+        MirInstr::ShuffleLut {
+            dest, data, table, ..
+        } => {
+            insert(out, *dest);
+            insert(out, *data);
+            insert(out, *table);
+        }
         MirInstr::Load { address, .. }
         | MirInstr::LoadBe { address, .. }
         | MirInstr::Zero { address, .. }

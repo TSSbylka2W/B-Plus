@@ -17,7 +17,14 @@ impl Lowerer<'_> {
         match pattern {
             Pattern::Wildcard => HirPattern::Wildcard,
             Pattern::Identifier(name) => {
-                let local = self.new_local(name, scrutinee_ty.clone(), false, span);
+                let local = self.new_local(
+                    name,
+                    scrutinee_ty.clone(),
+                    false,
+                    1,
+                    bpc_parser::QualifierFlags::default(),
+                    span,
+                );
                 self.bind(name, Binding::Local(local));
                 HirPattern::Binding(local)
             }

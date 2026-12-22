@@ -234,6 +234,11 @@ impl Resolver<'_> {
     }
 
     pub(super) fn resolve_type(&mut self, ty: &TypeExpr, span: ByteSpan) {
+        let stripped = bpc_parser::strip_qualifiers(ty);
+        if &stripped != ty {
+            self.resolve_type(&stripped, span);
+            return;
+        }
         match ty {
             TypeExpr::Named(name) => self.resolve_named_type(name, span),
             TypeExpr::Range { base, .. } => self.resolve_named_type(base, span),

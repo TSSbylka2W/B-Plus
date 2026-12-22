@@ -68,6 +68,8 @@ fn new_u64(function: &mut MirFunction) -> MirVReg {
     let reg = MirVReg::new(function.vregs.len());
     function.vregs.push(MirVRegInfo {
         ty: Ty::Int(IntKind::U64),
+        unique: false,
+        disjoint: false,
     });
     reg
 }

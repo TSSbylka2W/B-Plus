@@ -27,6 +27,8 @@ impl EmitBuilder<'_> {
         let reg = MirVReg::new(self.base.saturating_add(self.extra.len()));
         self.extra.push(MirVRegInfo {
             ty: self.ty.clone(),
+            unique: false,
+            disjoint: false,
         });
         reg
     }

@@ -137,12 +137,7 @@ fn aligns_function_code_with_nops() {
 }
 
 fn small_function(op: BinaryOp) -> MirFunction {
-    let vregs = vec![
-        MirVRegInfo {
-            ty: Ty::Int(IntKind::I64)
-        };
-        3
-    ];
+    let vregs = vec![MirVRegInfo::plain(Ty::Int(IntKind::I64)); 3];
     let instrs = vec![
         MirInstr::Const {
             dest: MirVReg::new(0),
@@ -197,12 +192,7 @@ fn allocates_rdx_when_safe_and_excludes_it_for_division() {
 }
 
 fn int_vregs(count: usize) -> Vec<MirVRegInfo> {
-    vec![
-        MirVRegInfo {
-            ty: Ty::Int(IntKind::I64),
-        };
-        count
-    ]
+    vec![MirVRegInfo::plain(Ty::Int(IntKind::I64)); count]
 }
 
 #[test]

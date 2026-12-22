@@ -130,6 +130,8 @@ fn apply_rewrite(
             let reg = MirVReg::new(function.vregs.len());
             function.vregs.push(MirVRegInfo {
                 ty: Ty::Int(IntKind::I64),
+                unique: false,
+                disjoint: false,
             });
             let constant = MirInstr::Const {
                 dest: reg,

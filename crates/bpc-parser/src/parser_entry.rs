@@ -40,5 +40,6 @@ pub fn parse_program(source: &str, file: &str) -> Result<Program, ParseError> {
         .parse()
         .map(|program| crate::arena::desugar(&program, base))
         .map(|program| crate::comptime::fold_program(&program))
+        .map(|program| crate::qualifiers::rewrite(&program))
         .map_err(|diagnostics| ParseError { diagnostics })
 }

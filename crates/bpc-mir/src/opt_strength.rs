@@ -23,7 +23,11 @@ pub fn reduce_strength(function: &mut MirFunction) {
                 continue;
             };
             let new_reg = MirVReg::new(base.saturating_add(extra.len()));
-            extra.push(MirVRegInfo { ty: new_ty });
+            extra.push(MirVRegInfo {
+                ty: new_ty,
+                unique: false,
+                disjoint: false,
+            });
             if state.len() < base.saturating_add(extra.len()) {
                 state.resize(base.saturating_add(extra.len()), Range::top());
             }

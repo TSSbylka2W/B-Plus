@@ -63,13 +63,20 @@ fn int_vregs(count: usize) -> Vec<MirVRegInfo> {
     vec![
         MirVRegInfo {
             ty: Ty::Int(IntKind::I64),
+            unique: false,
+            disjoint: false
         };
         count
     ]
 }
 
 fn small_function(vregs: usize, instrs: Vec<MirInstr>, ret: MirVReg) -> MirFunction {
-    let slot = MirSlot { bytes: 8, align: 8 };
+    let slot = MirSlot {
+        bytes: 8,
+        align: 8,
+        unique: false,
+        disjoint: false,
+    };
     MirFunction {
         id: bpc_hir::FunctionId::new(0),
         def: bpc_resolver::DefId::new(0),

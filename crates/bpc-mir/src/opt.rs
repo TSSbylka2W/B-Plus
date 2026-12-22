@@ -73,6 +73,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_hensel_div::reduce_hensel_divisibility(function);
     verify_after_pass(function, "reduce_hensel_divisibility");
     crate::opt_algebra::simplify_algebra(function);
+    crate::opt_parity::simplify_parity_remainders(function);
+    verify_after_pass(function, "simplify_parity_remainders");
     crate::opt_anf::simplify_anf(function);
     verify_after_pass(function, "simplify_anf");
     crate::opt_superopt::reduce_superopt(function);
@@ -89,6 +91,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "reduce_egraph_light");
     crate::opt_closed_form::reduce_closed_form(function);
     verify_after_pass(function, "reduce_closed_form");
+    crate::opt_gosper::reduce_gosper(function);
+    verify_after_pass(function, "reduce_gosper");
     crate::opt_branch::fold_proven_branches(function);
     crate::opt_cfg::remove_unreachable(function);
     crate::opt_lattice_flow::fold_lattice_branches(function);
@@ -96,6 +100,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_cfg::remove_unreachable(function);
     crate::opt_select::select_diamonds(function);
     verify_after_pass(function, "select_diamonds");
+    crate::opt_if_convert::convert_if_statements(function);
+    verify_after_pass(function, "convert_if_statements");
     crate::opt_lut_synth::synthesize_luts(function);
     verify_after_pass(function, "synthesize_luts");
     crate::opt_select_div::specialize_select_divisions(function);
@@ -104,6 +110,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_copy::propagate_copies(function);
     crate::opt_copy::coalesce_single_def_copies(function);
     verify_after_pass(function, "forward_memory");
+    crate::opt_unique_reuse::reuse_unique_slots(function);
+    verify_after_pass(function, "reuse_unique_slots");
     crate::opt_sparse::reuse_sparse_guards(function);
     verify_after_pass(function, "reuse_sparse_guards");
     crate::opt_licm::hoist_invariants(function);
@@ -111,6 +119,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     if stream_fusion {
         crate::opt_stream_fusion::fuse_streams(function);
         verify_after_pass(function, "fuse_streams");
+        crate::opt_contraction::contract_arrays(function);
+        verify_after_pass(function, "contract_arrays");
     }
     crate::opt_monoid::split_monoid_loops(function);
     verify_after_pass(function, "split_monoid_loops");
@@ -127,6 +137,10 @@ fn optimize_function(function: &mut MirFunction, builtins: &HashMap<FunctionId, 
     verify_after_pass(function, "reduce_tropical");
     crate::opt_polyhedral::optimize_polyhedral(function);
     verify_after_pass(function, "optimize_polyhedral");
+    let model = crate::opt_hw_model::HwModel::detect();
+    if crate::opt_multiversion::split_loops(function, &model) {
+        verify_after_pass(function, "split_loops");
+    }
     crate::opt_memory_pack::optimize_memory_pack(function, builtins);
     verify_after_pass(function, "optimize_memory_pack");
     crate::opt_morton::apply_morton(function);

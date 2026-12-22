@@ -157,7 +157,11 @@ pub fn is_alias_unary(op: UnaryOp) -> bool {
 
 pub fn new_vreg(function: &mut MirFunction, ty: Ty) -> MirVReg {
     let index = function.vregs.len();
-    function.vregs.push(MirVRegInfo { ty });
+    function.vregs.push(MirVRegInfo {
+        ty,
+        unique: false,
+        disjoint: false,
+    });
     MirVReg::new(index)
 }
 

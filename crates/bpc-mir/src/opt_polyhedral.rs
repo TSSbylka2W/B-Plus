@@ -1,15 +1,20 @@
+use crate::ids::MirSlotId;
 use crate::ir::MirFunction;
-use crate::opt_polyhedral_cache::{choose_tiles, is_rectangular, symbolic_or_large};
+use crate::opt_hw_model::HwModel;
+use crate::opt_hw_plan::cascade;
+use crate::opt_polyhedral_cache::{is_rectangular, symbolic_or_large};
 use crate::opt_polyhedral_dep::{Domain, LevelDomain, interchange_legal, tiling_legal};
 use crate::opt_polyhedral_fusion::try_fusion;
 use crate::opt_polyhedral_interchange::apply_interchange;
 use crate::opt_polyhedral_nest::{Nest, analyze_nests};
 use crate::opt_polyhedral_skew::try_skew;
 use crate::opt_polyhedral_tiling::apply_tiles;
+use crate::opt_polyhedral_wavefront_emit::try_wavefront;
 use crate::opt_range::position_ranges;
 use std::collections::HashMap;
 
 pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
+    let model = HwModel::detect();
     let initial = analyze_nests(function);
     let mut changed = try_fusion(function, &initial);
     if changed {
@@ -35,7 +40,16 @@ pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
             continue;
         }
         let domain = build_domain(nest, function);
-        if try_tile(function, nest, &domain) || try_interchange(function, nest, &domain) {
+        let Some(plan) = cascade(nest, &domain, &model) else {
+            continue;
+        };
+        if plan.wavefront && try_wavefront(function, nest, &domain) {
+            changed = true;
+            continue;
+        }
+        if try_tile_with(function, nest, &domain, &plan.tiles)
+            || try_interchange(function, nest, &domain)
+        {
             changed = true;
         }
     }
@@ -92,15 +106,33 @@ pub fn build_domain(nest: &Nest, function: &MirFunction) -> Domain {
         }
     }
     domain.bounds = bounds;
+    for (index, slot) in function.slots.iter().enumerate() {
+        if slot.disjoint {
+            let id = MirSlotId::new(index);
+            if crate::opt_qualifier_facts::slot_disjoint(function, id) {
+                domain
+                    .disjoint_roots
+                    .insert(crate::opt_polyhedral_env::Root::Slot(id));
+            }
+        }
+    }
     domain
 }
 
+#[cfg(test)]
 pub fn try_tile(function: &mut MirFunction, nest: &Nest, domain: &Domain) -> bool {
     if !is_rectangular(nest) || !tiling_legal(domain, &nest.accesses, 0) {
         return false;
     }
-    let Some(tiles) = choose_tiles(nest) else {
+    let Some(tiles) = crate::opt_polyhedral_cache::choose_tiles(nest) else {
         return false;
     };
     apply_tiles(function, nest, &tiles)
+}
+
+fn try_tile_with(function: &mut MirFunction, nest: &Nest, domain: &Domain, tiles: &[i64]) -> bool {
+    if !is_rectangular(nest) || !tiling_legal(domain, &nest.accesses, 0) {
+        return false;
+    }
+    apply_tiles(function, nest, tiles)
 }

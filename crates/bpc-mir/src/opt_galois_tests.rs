@@ -117,7 +117,14 @@ fn loop_function() -> MirFunction {
         secret: false,
         sret: None,
         return_type: i64_ty.clone(),
-        vregs: vec![MirVRegInfo { ty: i64_ty }; 7],
+        vregs: vec![
+            MirVRegInfo {
+                ty: i64_ty,
+                unique: false,
+                disjoint: false
+            };
+            7
+        ],
         slots: Vec::new(),
         blocks: vec![
             MirBlock {

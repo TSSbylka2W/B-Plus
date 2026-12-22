@@ -141,6 +141,8 @@ fn emits_bool_range_metadata_on_loads() {
 fn int_info() -> MirVRegInfo {
     MirVRegInfo {
         ty: Ty::Int(IntKind::I64),
+        unique: false,
+        disjoint: false,
     }
 }
 
@@ -182,6 +184,8 @@ fn bounds_program(proven: bool) -> MirProgram {
     } else {
         vregs[0] = MirVRegInfo {
             ty: Ty::Int(IntKind::U64),
+            unique: false,
+            disjoint: false,
         };
         instrs.push(MirInstr::SlotAddr {
             dest: MirVReg::new(0),
@@ -208,7 +212,12 @@ fn bounds_program(proven: bool) -> MirProgram {
     let slots = if proven {
         Vec::new()
     } else {
-        vec![MirSlot { bytes: 8, align: 8 }]
+        vec![MirSlot {
+            bytes: 8,
+            align: 8,
+            unique: false,
+            disjoint: false,
+        }]
     };
     MirProgram {
         globals: Vec::new(),

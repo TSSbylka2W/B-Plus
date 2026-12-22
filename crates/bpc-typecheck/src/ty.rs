@@ -202,7 +202,8 @@ impl Ty {
 
 pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
     match ty {
-        TypeExpr::Named(name) => resolve_named_type(name, resolution),
+        TypeExpr::Named(name) => crate::qualifiers::resolve_qualified(name, resolution)
+            .unwrap_or_else(|| resolve_named_type(name, resolution)),
         TypeExpr::Range { base, .. } => resolve_named_type(base, resolution),
         TypeExpr::Array { length, element } => Ty::Array {
             length: length.as_deref().and_then(|text| text.parse::<u64>().ok()),

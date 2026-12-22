@@ -19,7 +19,7 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 
 Проверки:
 
-- `cargo test --workspace` — 681 тест, 0 failed;
+- `cargo test --workspace` — 724 теста, 0 failed;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без
   предупреждений;
 - `cargo fmt --all -- --check` — без расхождений;

@@ -8,7 +8,11 @@ use bpc_typecheck::{IntKind, Ty};
 
 fn fresh_reg(function: &mut MirFunction, ty: Ty) -> MirVReg {
     let id = MirVReg::new(function.vregs.len());
-    function.vregs.push(MirVRegInfo { ty });
+    function.vregs.push(MirVRegInfo {
+        ty,
+        unique: false,
+        disjoint: false,
+    });
     id
 }
 

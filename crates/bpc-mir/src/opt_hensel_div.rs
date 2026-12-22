@@ -42,6 +42,8 @@ impl Builder {
         let reg = MirVReg::new(self.base.saturating_add(self.extra.len()));
         self.extra.push(MirVRegInfo {
             ty: Ty::Int(IntKind::I64),
+            unique: false,
+            disjoint: false,
         });
         reg
     }

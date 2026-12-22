@@ -31,7 +31,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 681 тест, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 724 теста, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 80 passed, 0 failed |
@@ -43,16 +43,16 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 681 теста по крейтам:
+Разбиение 724 тестов по крейтам:
 
 ```text
 bpc-backend 40, bpc-bir 6, bpc-cli 72 (47 unit + advanced_optimizations 2 +
 build_command 1 + lessons 1 + tooling 5 + differential 5 +
 differential_float_vectors 1 + new_optimizations 3 + tensor_optimizations 3 +
 vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
-bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 27, bpc-mir 129,
-bpc-parser 70, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
-bpc-sys 12, bpc-typecheck 49, bpc-vm 38; сумма 681.
+bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 28, bpc-mir 169,
+bpc-parser 71, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
+bpc-sys 12, bpc-typecheck 50, bpc-vm 38; сумма 724.
 ```
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
@@ -263,7 +263,35 @@ vreg'ы не получают стек. Контракты аргументов/
    polyhedral-проход, произведение доменов интервал × сравнение по модулю ×
    KnownBits, закрытые формулы линейных и квадратичных полиномиальных сумм,
    4-полосное расщепление моноидных циклов (скалярные независимые полосы;
-   аппаратный SLP-векторный кодогенератор не заявляется). Не реализованы:
+   аппаратный SLP-векторный кодогенератор не заявляется). Позже добавлены
+   ограниченные проходы: 7-осевая модель и каскад 3D→5D→7D с шириной SIMD из
+   runtime-детекта (AVX-512F/AVX2/AVX/SSE2), потоками из `available_parallelism`,
+   остальными параметрами CPU по умолчанию и локальным поиском вместо
+   симплекса/градиента, wavefront-skew только для 2D-гнёзд, multi-versioning
+   с развёрткой главного цикла и исходным хвостом, contraction временных
+   массивов без алиасов, Gosper-формулы только для распознанных
+   геометрических/аффинных рекуррент с guard-откатом. Квалификаторы:
+   `Aligned<N, T>` реально задаёт `align` поля структуры, `MirSlot.align`
+   локального буфера и агрегатного параметра (LLVM получает `alloca align`; нативный фрейм гарантирует
+   только 16-байтовую базу); `Idx`/`Index` отображаются в целые; `Own`/`Unique`
+   доносятся до `MirSlot`/`MirVReg` и переиспользуют мёртвые неэкранирующие слоты
+   одного блока in-place (с проверкой размера и выравнивания); `Disjoint`
+   учитывается в `opt_qualifier_facts`, `opt_contraction` и полиэдральном
+   анализе зависимостей, но не в `opt_bce` (там только диапазоны, alias-проверок
+   нет). `opt_if_convert` конвертирует чистые `if/else` внутри циклов в `Select`
+   (стоимость/дисбаланс до 16 инструкций), `opt_parity` заменяет
+   `x % 2^k == 0`/`!= 0` на `x & (2^k-1)`. `HwModel::detect()` читает размеры
+   L1d/L2/L3 через CPUID (AMD extended leaves / Intel leaf 4) с fallback;
+   `std/arena.bplus` объединяет stamps и links в один массив `meta` (8 байт на
+   слот вместо 16). Не реализованы: полная физическая SoA-раскладка (`Soa`/`SoA`
+   остаются прозрачными алиасами) и bit-packing, полноценные линейные in-place
+   типы, арена-индексные операции, полный Gosper/Zeilberger, аппаратный
+   SLP-векторный кодогенератор, отдельные типовые слои `Semiring`/`Dual<T>`/
+   Einsum/effect rows/defunctionalization/session types/общий NTT/FFT для
+   `N > 64` (`opt_conv_fft*` — только фиксированная 4-точечная свёртка),
+   физическая `Soa<T,N>`-раскладка, отдельный AVX2/AVX-512F aligned
+   SLP-кодоген (векторные загрузки/записи остаются `align 16`), октагональный
+   домен в `opt_slot_range`. Также не реализованы:
    field/morphism IR, автопараллельный `~>` потоков, фиберы, единый сетевой
    поллер поверх IOCP/epoll/io_uring, расширенные доказательства границ
    срезов, SoA/стабильный ABI/DLL-инструменты, захватывающие замыкания в
@@ -295,52 +323,44 @@ vreg'ы не получают стек. Контракты аргументов/
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-21 23:32, B-Plus (`bpc-llvm`,
+`benchmarks/RESULTS.md` — генерация 2026-12-22 18:35, B-Plus (`bpc-llvm`,
 `clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
 7 измерений после прогрева, `min`/`median` в мс, 26 задач, расхождений
 контрольных сумм нет:
 
 | Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
-| `arena_tree` | 30.18 | 32.30 | 29.42 | 33.70 | 1.03 | 0.97 |
-| `astar_grid` | 86.87 | 87.25 | 64.67 | 67.82 | 1.34 | 0.65 |
-| `chacha20` | 52.29 | 53.87 | 75.34 | 78.35 | 0.69 | 0.91 |
-| `collatz` | 132.55 | 134.55 | 132.95 | 139.35 | 1.00 | 0.91 |
-| `conv2d_stencil` | 28.33 | 29.84 | 37.36 | 38.02 | 0.76 | 0.92 |
-| `fib` | 4.32 | 4.82 | 5.47 | 6.13 | 0.79 | 0.91 |
-| `field_stream` | 8.77 | 9.08 | 37.76 | 40.17 | 0.23 | 0.91 |
-| `hash_probe` | 73.23 | 74.98 | 65.01 | 68.68 | 1.13 | 0.94 |
-| `http_json_serde` | 118.73 | 121.28 | 124.06 | 126.53 | 0.96 | 0.91 |
-| `json_scan` | 29.75 | 30.59 | 53.60 | 54.97 | 0.56 | 0.91 |
-| `loop_sum` | 22.86 | 23.90 | 23.92 | 24.81 | 0.96 | 0.91 |
-| `lz_compress` | 48.25 | 49.15 | 41.87 | 42.56 | 1.15 | 0.91 |
-| `matmul` | 4.83 | 5.09 | 5.68 | 6.15 | 0.85 | 0.92 |
-| `matmul_large` | 66.88 | 67.56 | 112.28 | 120.57 | 0.60 | 0.93 |
-| `mpmc_pipeline` | 196.90 | 213.66 | 149.03 | 162.82 | 1.32 | 0.89 |
-| `nbody` | 5.40 | 5.56 | 6.48 | 6.88 | 0.83 | 0.91 |
-| `parallel_reduce` | 7.64 | 8.07 | 9.20 | 9.80 | 0.83 | 0.89 |
-| `raytrace_bvh` | 107.65 | 109.36 | 104.40 | 106.11 | 1.03 | 0.82 |
-| `regex_dfa` | 43.02 | 43.58 | 43.96 | 45.47 | 0.98 | 0.94 |
-| `sha256_blocks` | 40.81 | 41.69 | 30.90 | 32.38 | 1.32 | 0.91 |
-| `sieve` | 5.18 | 5.29 | 5.14 | 5.73 | 1.01 | 0.96 |
-| `simd_hashmap` | 106.60 | 115.98 | 133.20 | 134.20 | 0.80 | 0.97 |
-| `sobel_blur_simd` | 13.84 | 14.21 | 17.43 | 18.76 | 0.79 | 0.96 |
-| `sort` | 6.92 | 7.27 | 7.38 | 7.94 | 0.94 | 0.91 |
-| `varint_decode` | 6.40 | 6.74 | 8.00 | 8.85 | 0.80 | 0.89 |
-| `work_stealing_queue` | 19.61 | 20.36 | 21.46 | 22.37 | 0.91 | 0.90 |
+| `arena_tree` | 37.14 | 37.79 | 31.58 | 33.53 | 1.18 | 0.97 |
+| `astar_grid` | 102.35 | 107.47 | 105.27 | 107.83 | 0.97 | 0.66 |
+| `chacha20` | 82.23 | 82.76 | 110.17 | 115.84 | 0.75 | 0.89 |
+| `collatz` | 234.51 | 242.33 | 234.92 | 238.38 | 1.00 | 0.89 |
+| `conv2d_stencil` | 33.79 | 34.48 | 49.95 | 52.99 | 0.68 | 0.89 |
+| `fib` | 5.22 | 6.55 | 6.46 | 6.62 | 0.81 | 0.88 |
+| `field_stream` | 9.69 | 10.56 | 47.73 | 49.20 | 0.20 | 0.89 |
+| `hash_probe` | 90.20 | 107.12 | 108.81 | 118.93 | 0.83 | 0.95 |
+| `http_json_serde` | 163.59 | 174.07 | 163.23 | 176.33 | 1.00 | 0.88 |
+| `json_scan` | 76.12 | 77.84 | 97.91 | 101.11 | 0.78 | 0.88 |
+| `loop_sum` | 25.27 | 26.30 | 44.15 | 46.85 | 0.57 | 0.89 |
+| `lz_compress` | 59.93 | 60.59 | 54.79 | 55.31 | 1.09 | 0.93 |
+| `matmul` | 6.28 | 8.60 | 6.68 | 7.27 | 0.94 | 0.89 |
+| `matmul_large` | 56.13 | 58.92 | 110.28 | 114.51 | 0.51 | 0.94 |
+| `mpmc_pipeline` | 85.30 | 88.98 | 142.66 | 147.92 | 0.60 | 0.87 |
+| `nbody` | 6.00 | 6.28 | 8.01 | 8.41 | 0.75 | 0.88 |
+| `parallel_reduce` | 8.74 | 9.85 | 15.60 | 16.81 | 0.56 | 0.87 |
+| `raytrace_bvh` | 146.68 | 150.96 | 165.73 | 172.07 | 0.89 | 0.84 |
+| `regex_dfa` | 76.08 | 77.69 | 76.98 | 78.32 | 0.99 | 0.95 |
+| `sha256_blocks` | 43.44 | 44.47 | 48.93 | 51.40 | 0.89 | 0.88 |
+| `sieve` | 5.20 | 5.30 | 6.42 | 7.23 | 0.81 | 0.93 |
+| `simd_hashmap` | 188.26 | 195.93 | 239.85 | 244.78 | 0.78 | 0.98 |
+| `sobel_blur_simd` | 17.91 | 18.49 | 22.54 | 23.67 | 0.79 | 0.97 |
+| `sort` | 9.53 | 10.09 | 9.94 | 10.32 | 0.96 | 0.89 |
+| `varint_decode` | 7.26 | 7.66 | 10.48 | 11.23 | 0.69 | 0.91 |
+| `work_stealing_queue` | 54.68 | 62.82 | 53.66 | 58.29 | 1.02 | 0.87 |
 
 `benchmarks/RESULTS.md` также содержит latency/throughput-таблицу
 (`ns/unit`, `MB/s` по median и метаданным workload) и таблицу метаданных
 (`Unit`, `Units`, `Bytes`); пик RSS — максимум working set за измеренные
-прогоны. Быстрее Rust (17 задач): `field_stream` 0.23, `json_scan` 0.56,
-`matmul_large` 0.60, `chacha20` 0.69, `conv2d_stencil` 0.76, `fib` 0.79,
-`sobel_blur_simd` 0.79, `simd_hashmap` 0.80, `varint_decode` 0.80,
-`nbody` 0.83, `parallel_reduce` 0.83, `matmul` 0.85,
-`work_stealing_queue` 0.91, `sort` 0.94, `http_json_serde` 0.96,
-`loop_sum` 0.96, `regex_dfa` 0.98; паритет `collatz` 1.00; медленнее
-`sieve` 1.01, `arena_tree` 1.03, `raytrace_bvh` 1.03, `hash_probe` 1.13,
-`lz_compress` 1.15, `sha256_blocks` 1.32, `mpmc_pipeline` 1.32 и
-`astar_grid` 1.34. Новые пары: `regex_dfa` (парсер + Thompson NFA + DFA по
+прогоны. Быстрее Rust (21 задача): `field_stream` 0.20, `matmul_large` 0.51, `parallel_reduce` 0.56, `loop_sum` 0.57, `mpmc_pipeline` 0.60, `conv2d_stencil` 0.68, `varint_decode` 0.69, `chacha20` 0.75, `nbody` 0.75, `json_scan` 0.78, `simd_hashmap` 0.78, `sobel_blur_simd` 0.79, `fib` 0.81, `sieve` 0.81, `hash_probe` 0.83, `raytrace_bvh` 0.89, `sha256_blocks` 0.89, `matmul` 0.94, `sort` 0.96, `astar_grid` 0.97, `regex_dfa` 0.99; паритет `collatz` 1.00 и `http_json_serde` 1.00; медленнее `work_stealing_queue` 1.02, `lz_compress` 1.09 и `arena_tree` 1.18. Новые пары: `regex_dfa` (парсер + Thompson NFA + DFA по
 подмножествам, скан 8 MiB), `raytrace_bvh` (60000 лучей по BVH из 8192
 треугольников, целочисленная фиксированная геометрия), `sobel_blur_simd`
 (блюр + Sobel, `i16x16` в B-Plus против скалярных циклов Rust),
@@ -349,9 +369,7 @@ vreg'ы не получают стек. Контракты аргументов/
 не выразить текущими векторными операциями) и `mpmc_pipeline` (200000
 элементов через ограниченный канал на 1024 слота, 4 producer + 4 consumer;
 B-Plus — каналы `std/sync.bplus` со spin-then-`futex_wait`, Rust —
-`Mutex<VecDeque>` + `Condvar`). Отдельный тихий прогон `mpmc_pipeline`
-(15 измерений после 2 прогревов) дал B-Plus 170.32/174.97 против Rust
-183.82/194.51 мс (0.93x по min).
+`Mutex<VecDeque>` + `Condvar`).
 Прежние шесть добавленных пар: `conv2d_stencil` (3×3 Gaussian stencil,
 160×160, 1024 итерации), `lz_compress` (LZ77 hash-chain, 32K корзин,
 глубина 12, 256 KiB × 4), `arena_tree` (500k узлов × 4 раунда на
@@ -362,19 +380,18 @@ B-Plus — каналы `std/sync.bplus` со spin-then-`futex_wait`, Rust —
 и `std/string.bplus`, HTTP-разбор локальный из-за отсутствия
 `net_set_timeout` в LLVM), `work_stealing_queue` (`thread_pool_new(1024, 8)`,
 512 неравномерных задач через `atomic_add`). Пик памяти B-Plus ниже Rust
-на всех 26 задачах (0.65–0.97x): в обычных задачах 3.19–3.58 MiB против
-3.49–3.89 MiB, `matmul_large` 8.75 против 9.43 MiB, `hash_probe` 10.75
-против 11.44 MiB, `simd_hashmap` 20.75 против 21.43 MiB, `arena_tree`
-18.04 против 18.61 MiB, `sobel_blur_simd` 14.98 против 15.66 MiB,
-`regex_dfa` 10.82 против 11.50 MiB, `astar_grid` 3.19 против 4.89 MiB,
-`raytrace_bvh` 3.96 против 4.86 MiB. `http_json_serde` после `free_strings`
-— 3.21 против 3.54 MiB (раньше 57.34 MiB).
-На общем Windows-хосте тайминги шумят между прогонами: `collatz` и `sieve`
-около 1.0x (в этом прогоне 1.00x и 1.01x), `http_json_serde` 0.96x,
-`mpmc_pipeline` 1.32x в этом прогоне против 0.99x в предыдущем,
-`regex_dfa` 0.98x против 1.59x ранее (медианы обоих прогонов близки);
-таблица честно приводит значения конкретного прогона. Отношение — по min,
-`ns/unit` и `MB/s` — по median.
+на всех 26 задачах (0.66–0.98x): в обычных задачах 3.22–3.45 MiB против
+3.64–3.88 MiB, `matmul_large` 8.80 против 9.32 MiB, `hash_probe` 10.79
+против 11.32 MiB, `simd_hashmap` 20.80 против 21.32 MiB, `arena_tree`
+18.02 против 18.50 MiB после объединения stamps/links в один `meta`-массив,
+`sobel_blur_simd` 15.02 против 15.55 MiB, `regex_dfa` 10.86 против 11.40 MiB,
+`astar_grid` 3.23 против 4.89 MiB, `raytrace_bvh` 4.00 против 4.77 MiB.
+`http_json_serde` после `free_strings` — 3.24 против 3.68 MiB.
+На общем Windows-хосте тайминги шумят между прогонами: `collatz` 1.00x,
+`http_json_serde` 1.00x, `work_stealing_queue` 1.02x, `lz_compress` 1.09x,
+`hash_probe` 0.83x против 0.99x в предыдущем прогоне, `astar_grid` 0.97x
+против 1.01x; таблица честно приводит значения конкретного 7-прогонного
+замера. Отношение — по min, `ns/unit` и `MB/s` — по median.
 `benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
 выбранный backend и probe `llvm:`.
 `matmul_large` (512×512 плоские массивы `i64`, контрольная сумма `805300217`)

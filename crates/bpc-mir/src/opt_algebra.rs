@@ -6,7 +6,6 @@ use crate::opt_range_ops::checked_multiply_range;
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::HashMap;
-
 #[derive(Clone, Copy)]
 enum Expr {
     Xor(MirVReg, MirVReg),
@@ -194,10 +193,9 @@ fn reduce_product_remainder(
 
 fn alloc_reg(context: &mut RewriteContext, ty: &Ty) -> MirVReg {
     let reg = MirVReg::new(context.base.saturating_add(context.extra.len()));
-    context.extra.push(MirVRegInfo { ty: ty.clone() });
+    context.extra.push(MirVRegInfo::plain(ty.clone()));
     reg
 }
-
 fn binary(dest: MirVReg, op: BinaryOp, left: MirVReg, right: MirVReg) -> MirInstr {
     MirInstr::Binary {
         dest,
@@ -206,15 +204,12 @@ fn binary(dest: MirVReg, op: BinaryOp, left: MirVReg, right: MirVReg) -> MirInst
         right,
     }
 }
-
 fn within_residue(range: Range, bound: i64) -> bool {
     range.lo >= -bound && range.hi <= bound
 }
-
 fn copy_reg(dest: MirVReg, source: MirVReg) -> MirInstr {
     MirInstr::Copy { dest, source }
 }
-
 fn same_operand(dest: MirVReg, op: BinaryOp, operand: MirVReg) -> Option<MirInstr> {
     match op {
         BinaryOp::BitAnd | BinaryOp::BitOr => Some(copy_reg(dest, operand)),
@@ -229,7 +224,6 @@ fn same_operand(dest: MirVReg, op: BinaryOp, operand: MirVReg) -> Option<MirInst
         _ => None,
     }
 }
-
 fn neutral(dest: MirVReg, left: MirVReg, right: MirVReg, facts: &Facts) -> Option<MirInstr> {
     if facts.constant(right) == Some(0) {
         return Some(copy_reg(dest, left));

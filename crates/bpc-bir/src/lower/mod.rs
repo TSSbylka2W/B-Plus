@@ -82,7 +82,12 @@ impl<'a> Lowerer<'a> {
         self.local_map.clear();
         self.loops.clear();
         for local in &function.locals {
-            let reg = self.alloc_reg(local.ty.clone());
+            let reg = self.alloc_reg_qualified(
+                local.ty.clone(),
+                local.align,
+                local.unique,
+                local.disjoint,
+            );
             self.local_map.push(reg);
         }
         let params = function
@@ -114,8 +119,27 @@ impl<'a> Lowerer<'a> {
     }
 
     pub fn alloc_reg(&mut self, ty: bpc_typecheck::Ty) -> RegId {
+        self.alloc_reg_aligned(ty, 1)
+    }
+
+    pub fn alloc_reg_aligned(&mut self, ty: bpc_typecheck::Ty, align: u32) -> RegId {
+        self.alloc_reg_qualified(ty, align, false, false)
+    }
+
+    pub fn alloc_reg_qualified(
+        &mut self,
+        ty: bpc_typecheck::Ty,
+        align: u32,
+        unique: bool,
+        disjoint: bool,
+    ) -> RegId {
         let id = RegId::new(self.regs.len());
-        self.regs.push(BirReg { ty });
+        self.regs.push(BirReg {
+            ty,
+            align: align.max(1),
+            unique,
+            disjoint,
+        });
         id
     }
 

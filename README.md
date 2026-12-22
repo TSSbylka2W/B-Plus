@@ -90,23 +90,24 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 перечислены в `FORMAL.md`, §9 (механической формальной верификации нет).
 
 ```text
-Emp 1.  681 workspace-тест; E2E: 80 кейсов на Windows-цели,
+Emp 1.  724 workspace-теста; E2E: 80 кейсов на Windows-цели,
         77 — на Linux-цели (3 Windows-only). Срез 2026-12-22.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
 Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
-        benchmarks/RESULTS.md, 2026-12-22 11:53): field_stream 0.21 ·
-        raytrace_bvh 0.47 · matmul_large 0.51 · loop_sum 0.62 ·
-        conv2d_stencil 0.69 · parallel_reduce 0.69 · varint_decode 0.70 ·
-        simd_hashmap 0.71 · nbody 0.75 · json_scan 0.78 ·
-        sobel_blur_simd 0.81 · mpmc_pipeline 0.83 · fib 0.84 ·
-        matmul 0.84 · sieve 0.86 · sha256_blocks 0.94 · regex_dfa 0.98 ·
-        astar_grid 0.99 · http_json_serde 1.00 · work_stealing_queue 1.00;
-        медленнее: chacha20 1.03, hash_probe 1.05, lz_compress 1.06,
-        sort 1.09, collatz 1.25, arena_tree 1.39.
-        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x;
-        в обычных задачах 3.18–3.39 MiB против 3.50–3.63 MiB,
-        arena_tree 18.05 против 18.61 MiB, simd_hashmap 20.76 против
-        21.45 MiB, sobel_blur_simd 14.99 против 15.67 MiB).
+        benchmarks/RESULTS.md, 2026-12-22 18:35, 7 измерений):
+        field_stream 0.20 · matmul_large 0.51 · parallel_reduce 0.56 ·
+        loop_sum 0.57 · mpmc_pipeline 0.60 · conv2d_stencil 0.68 ·
+        varint_decode 0.69 · chacha20 0.75 · nbody 0.75 ·
+        json_scan 0.78 · simd_hashmap 0.78 · sobel_blur_simd 0.79 ·
+        fib 0.81 · sieve 0.81 · hash_probe 0.83 · raytrace_bvh 0.89 ·
+        sha256_blocks 0.89 · matmul 0.94 · sort 0.96 · astar_grid 0.97 ·
+        regex_dfa 0.99 · паритет collatz 1.00, http_json_serde 1.00;
+        медленнее: work_stealing_queue 1.02, lz_compress 1.09,
+        arena_tree 1.18.
+        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.98x;
+        в обычных задачах 3.22–3.45 MiB против 3.64–3.88 MiB,
+        arena_tree 18.02 против 18.50 MiB, simd_hashmap 20.80 против
+        21.32 MiB, sobel_blur_simd 15.02 против 15.55 MiB).
 ```
 
 ## 2. Математический синтаксис
@@ -431,7 +432,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 | `opt_dual_numbers.rs`, `opt_counts.rs` | правила дуальных чисел (`ε²=0`) для пар произведений | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` при более раннем `r=xy` | удаляет дублирующие и нулевые умножения |
 
 If-conversion (`opt_select_view.rs`) сворачивает короткие ромбы с ветвями до
-6 простых инструкций, в том числе бриллианты с общим пустым `else`-блоком
+6 простых инструкций, `opt_if_convert.rs` — чистые `if/else` внутри циклов с
+бюджетом до 16 инструкций, а `opt_parity.rs` заменяет `x % 2^k == 0`/`!= 0`
+на `x & (2^k-1)` для `i64`. В том числе бриллианты с общим пустым `else`-блоком
 (выбор минимума из двух кандидатов), но не трогает ромбы, содержащие
 сравнение значения типа `i8`/`u8` с константой: ветвление по байту остаётся
 условным переходом и не превращается в лишнюю ALU-нагрузку (`select`/CMOV).
@@ -532,19 +535,20 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 ```
 
 No mechanical formal proof exists; the limits are listed in
-[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 681 workspace tests;
-E2E 80 on Windows and 77 on the Linux target; benchmarks (B-Plus/Rust by min,
-26 tasks, 2026-12-22 11:53): field_stream 0.21, raytrace_bvh 0.47,
-matmul_large 0.51, loop_sum 0.62, conv2d_stencil 0.69, parallel_reduce 0.69,
-varint_decode 0.70, simd_hashmap 0.71, nbody 0.75, json_scan 0.78,
-sobel_blur_simd 0.81, mpmc_pipeline 0.83, fib 0.84, matmul 0.84, sieve 0.86,
-sha256_blocks 0.94, regex_dfa 0.98, astar_grid 0.99, http_json_serde 1.00,
-work_stealing_queue 1.00; slower on chacha20 1.03, hash_probe 1.05,
-lz_compress 1.06, sort 1.09, collatz 1.25 and arena_tree 1.39.
-B-Plus peak memory is lower on all 26 tasks (0.65-0.97x;
-3.18-3.39 MiB vs 3.50-3.63 MiB on regular tasks, arena_tree 18.05 vs
-18.61 MiB, simd_hashmap 20.76 vs 21.45 MiB, sobel_blur_simd 14.99 vs
-15.67 MiB)
+[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 724 workspace tests;
+E2E 80 on Windows and 77 on the Linux target (release `bpc` binary);
+benchmarks (B-Plus/Rust by min, 26 tasks, 2026-12-22 18:35, 7 runs):
+field_stream 0.20, matmul_large 0.51, parallel_reduce 0.56, loop_sum 0.57,
+mpmc_pipeline 0.60, conv2d_stencil 0.68, varint_decode 0.69, chacha20 0.75,
+nbody 0.75, json_scan 0.78, simd_hashmap 0.78, sobel_blur_simd 0.79,
+fib 0.81, sieve 0.81, hash_probe 0.83, raytrace_bvh 0.89, sha256_blocks 0.89,
+matmul 0.94, sort 0.96, astar_grid 0.97, regex_dfa 0.99; parity on
+collatz 1.00 and http_json_serde 1.00; slower on work_stealing_queue 1.02,
+lz_compress 1.09 and arena_tree 1.18.
+B-Plus peak memory is lower on all 26 tasks (0.66-0.98x;
+3.22-3.45 MiB vs 3.64-3.88 MiB on regular tasks, arena_tree 18.02 vs
+18.50 MiB, simd_hashmap 20.80 vs 21.32 MiB, sobel_blur_simd 15.02 vs
+15.55 MiB)
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
 ## Mathematical syntax (canonical)

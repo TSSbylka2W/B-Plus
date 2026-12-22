@@ -51,7 +51,7 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 `tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
 `tests/stream_fusion.rs`, `tests/select_inline.rs`,
 `tests/new_optimizations.rs`, `tests/advanced_optimizations.rs`,
-`tests/tensor_optimizations.rs`. База: 681 тест.
+`tests/tensor_optimizations.rs`. База: 724 теста.
 
 ## 4. Команды `bpc`
 

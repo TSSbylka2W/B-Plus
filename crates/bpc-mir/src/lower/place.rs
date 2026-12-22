@@ -1,12 +1,50 @@
 use super::{Lowerer, Storage};
-use crate::ids::MirVReg;
-use crate::ir::MirInstr;
-use bpc_bir::{Place, PlaceRoot, Projection, RegId};
+use crate::ids::{MirSlotId, MirVReg};
+use crate::ir::{MirInstr, MirSlot, MirVRegInfo};
+use bpc_bir::{BirReg, Place, PlaceRoot, Projection, RegId};
 use bpc_diagnostics::ByteSpan;
 use bpc_hir::GlobalId;
 use bpc_typecheck::Ty;
 
 impl Lowerer<'_> {
+    pub fn alloc_vreg(&mut self, ty: Ty) -> MirVReg {
+        self.alloc_vreg_qualified(ty, false, false)
+    }
+    pub fn alloc_vreg_qualified(&mut self, ty: Ty, unique: bool, disjoint: bool) -> MirVReg {
+        self.vregs.push(MirVRegInfo {
+            ty,
+            unique,
+            disjoint,
+        });
+        MirVReg::new(self.vregs.len().saturating_sub(1))
+    }
+    pub fn alloc_slot_qualified(
+        &mut self,
+        bytes: u64,
+        align: u64,
+        unique: bool,
+        disjoint: bool,
+    ) -> MirSlotId {
+        let bytes = u32::try_from(bytes.max(1)).unwrap_or(u32::MAX);
+        let align = u32::try_from(align.max(1)).unwrap_or(1);
+        let align = if bytes >= 64 { align.max(64) } else { align };
+        self.slots.push(MirSlot {
+            bytes,
+            align,
+            unique,
+            disjoint,
+        });
+        MirSlotId::new(self.slots.len().saturating_sub(1))
+    }
+    pub(super) fn allocate_storage(&mut self, reg: &BirReg, promoted: bool) -> Storage {
+        if self.layouts.is_aggregate(&reg.ty) || promoted {
+            let bytes = self.layouts.size_of(&reg.ty);
+            let align = self.layouts.align_of(&reg.ty).max(u64::from(reg.align));
+            Storage::Slot(self.alloc_slot_qualified(bytes, align, reg.unique, reg.disjoint))
+        } else {
+            Storage::Reg(self.alloc_vreg_qualified(reg.ty.clone(), reg.unique, reg.disjoint))
+        }
+    }
     pub fn place_address(&mut self, place: &Place) -> Option<(MirVReg, Ty)> {
         let (mut address, mut ty) = self.place_root(place)?;
         for projection in &place.path {

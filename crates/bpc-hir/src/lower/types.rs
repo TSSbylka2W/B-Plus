@@ -12,6 +12,11 @@ pub fn range_bounds(ty: &TypeExpr) -> Option<(i64, i64)> {
 }
 
 pub fn resolve_type(ty: &TypeExpr, resolution: &Resolution) -> Ty {
+    let stripped = bpc_parser::strip_qualifiers(ty);
+    resolve_stripped(&stripped, resolution)
+}
+
+fn resolve_stripped(ty: &TypeExpr, resolution: &Resolution) -> Ty {
     match ty {
         TypeExpr::Named(name) => resolve_named(name, resolution),
         TypeExpr::Range { base, .. } => resolve_named(base, resolution),

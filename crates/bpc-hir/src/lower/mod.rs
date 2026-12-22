@@ -194,13 +194,24 @@ impl<'a> Lowerer<'a> {
             .find_map(|scope| scope.get(name).copied())
     }
 
-    pub fn new_local(&mut self, name: &str, ty: Ty, mutable: bool, span: ByteSpan) -> LocalId {
+    pub fn new_local(
+        &mut self,
+        name: &str,
+        ty: Ty,
+        mutable: bool,
+        align: u32,
+        flags: bpc_parser::QualifierFlags,
+        span: ByteSpan,
+    ) -> LocalId {
         let id = LocalId::new(self.locals.len());
         self.locals.push(HirLocal {
             id,
             name: name.to_owned(),
             ty,
             mutable,
+            align: align.max(1),
+            unique: flags.unique,
+            disjoint: flags.disjoint,
             span,
         });
         id

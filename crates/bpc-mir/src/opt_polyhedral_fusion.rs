@@ -1,7 +1,7 @@
 use crate::ids::MirBlockId;
 use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt::defined_vreg;
-use crate::opt_polyhedral_dep::{Domain, Side, System};
+use crate::opt_polyhedral_dep::{Domain, Side, System, domain_roots_may_alias};
 use crate::opt_polyhedral_env::Access;
 use crate::opt_polyhedral_fm::Feasibility;
 use crate::opt_polyhedral_nest::{Level, Nest};
@@ -64,7 +64,9 @@ pub fn fusion_legal(domain: &Domain, first: &[Access], second: &[Access]) -> boo
     }
     for left in first {
         for right in second {
-            if !(left.write || right.write) || left.root != right.root {
+            if !(left.write || right.write)
+                || !domain_roots_may_alias(domain, left.root, right.root)
+            {
                 continue;
             }
             let mut system = System::new(domain.levels.len(), &domain.invariants, &domain.bounds);

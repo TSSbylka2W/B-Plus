@@ -49,19 +49,19 @@ B-Plus добавляет flow-sensitive строгий контур: интер
   реализован через raw syscalls (без libc); на Windows-хосте Linux-образы
   проверяются структурно, без запуска.
 - Сравнение не про производительность: замеры B-Plus против Rust на 26
-  задачах — в `benchmarks/RESULTS.md` (прогон 2026-12-21 23:32). B-Plus
-  быстрее в 17 из 26 и на паритете ещё в одной (`collatz` 1.00x):
-  `field_stream` 0.23x, `json_scan` 0.56x, `matmul_large` 0.60x,
-  `chacha20` 0.69x, `conv2d_stencil` 0.76x, `fib` 0.79x,
-  `sobel_blur_simd` 0.79x, `simd_hashmap` 0.80x, `varint_decode` 0.80x,
-  `nbody` 0.83x, `parallel_reduce` 0.83x, `matmul` 0.85x,
-  `work_stealing_queue` 0.91x, `sort` 0.94x, `http_json_serde` 0.96x,
-  `loop_sum` 0.96x, `regex_dfa` 0.98x; медленнее на `sieve` (1.01x),
-  `arena_tree` (1.03x), `raytrace_bvh` (1.03x), `hash_probe` (1.13x),
-  `lz_compress` (1.15x), `sha256_blocks` (1.32x), `mpmc_pipeline` (1.32x)
-  и `astar_grid` (1.34x).
-  Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x), в том числе
-  на `http_json_serde` (3.21 против 3.54 MiB) после авто-освобождения
+  задачах — в `benchmarks/RESULTS.md` (прогон 2026-12-22 18:35, 7 измерений).
+  B-Plus быстрее в 21 из 26 и на паритете ещё в двух (`collatz` 1.00x,
+  `http_json_serde` 1.00x): `field_stream` 0.20x, `matmul_large` 0.51x,
+  `parallel_reduce` 0.56x, `loop_sum` 0.57x, `mpmc_pipeline` 0.60x,
+  `conv2d_stencil` 0.68x, `varint_decode` 0.69x, `chacha20` 0.75x,
+  `nbody` 0.75x, `json_scan` 0.78x, `simd_hashmap` 0.78x,
+  `sobel_blur_simd` 0.79x, `fib` 0.81x, `sieve` 0.81x, `hash_probe` 0.83x,
+  `raytrace_bvh` 0.89x, `sha256_blocks` 0.89x, `matmul` 0.94x,
+  `sort` 0.96x, `astar_grid` 0.97x, `regex_dfa` 0.99x; медленнее на
+  `work_stealing_queue` (1.02x), `lz_compress` (1.09x) и `arena_tree`
+  (1.18x).
+  Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.98x), в том числе
+  на `http_json_serde` (3.24 против 3.68 MiB) после авто-освобождения
   временных строк.
 
 ## 4. Коды, показанные в демо

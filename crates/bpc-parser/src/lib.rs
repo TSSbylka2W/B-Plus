@@ -16,6 +16,8 @@ mod mono_names;
 mod mono_walk;
 mod parser;
 pub mod parser_entry;
+mod qualifiers;
+mod qualifiers_types;
 mod raii;
 mod raii_escape;
 mod raii_expr;
@@ -29,6 +31,9 @@ mod try_lower;
 
 pub use module_loader::{load_program, load_program_with_tests};
 pub use parser_entry::{ParseError, parse_program};
+pub use qualifiers_types::{
+    QualifierFlags, alignment_of, flags_of as qualifier_flags, strip as strip_qualifiers,
+};
 
 #[cfg(test)]
 mod closures_tests;

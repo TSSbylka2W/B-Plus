@@ -29,7 +29,11 @@ impl Generator {
 
     pub fn fresh(&mut self, ty: Ty) -> MirVReg {
         let reg = MirVReg::new(self.vregs.len());
-        self.vregs.push(MirVRegInfo { ty });
+        self.vregs.push(MirVRegInfo {
+            ty,
+            unique: false,
+            disjoint: false,
+        });
         reg
     }
 }
@@ -162,6 +166,8 @@ pub fn generate_program(seed: u64) -> MirProgram {
         slots: vec![MirSlot {
             bytes: 64,
             align: 8,
+            unique: false,
+            disjoint: false,
         }],
         blocks,
         entry: MirBlockId::new(0),
