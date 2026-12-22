@@ -58,7 +58,7 @@ crates/
 │                      lower/scan_calls.rs (десугаринг scanner builtin'ов) (22)
 ├── bpc-bir/           BIR, lower/, verify (16)
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
-│                      strength, algebra, assign, slot_*, range_ops, select*,
+│                      strength, algebra, assign, slot_* (analysis/copy/range), range_ops, select*,
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
 │                      opt_closed_form*, opt_lattice*, opt_monoid*,
 │                      opt_polyhedral*, opt_string_{cfg,fresh,escape,live,

@@ -1,6 +1,7 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr};
 use crate::opt_range_ops::{binary_range, unary_range};
+use crate::opt_slot_range::SlotRanges;
 use bpc_hir::{BuiltinFunction, FunctionId};
 use std::collections::HashMap;
 
@@ -131,6 +132,15 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
 }
 
 pub fn transfer_instr_with(instr: &MirInstr, state: &mut [Range], calls: Option<&CallContext<'_>>) {
+    transfer_instr_slots(instr, state, calls, None);
+}
+
+pub fn transfer_instr_slots(
+    instr: &MirInstr,
+    state: &mut [Range],
+    calls: Option<&CallContext<'_>>,
+    slots: Option<&SlotRanges>,
+) {
     match instr {
         MirInstr::Const { dest, value } => {
             let range = match value {
@@ -190,11 +200,13 @@ pub fn transfer_instr_with(instr: &MirInstr, state: &mut [Range], calls: Option<
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::LoadBe { dest, .. } => set(state, *dest, Range::top()),
-        MirInstr::Load { dest, ty, .. } => {
+        MirInstr::Load { dest, address, ty } => {
             let range = if matches!(ty, bpc_typecheck::Ty::Bool) {
                 Range { lo: 0, hi: 1 }
             } else {
-                Range::top()
+                slots
+                    .and_then(|slots| slots.load_range(*address))
+                    .unwrap_or_else(Range::top)
             };
             set(state, *dest, range);
         }
