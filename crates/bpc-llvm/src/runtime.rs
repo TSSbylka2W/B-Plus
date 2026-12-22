@@ -74,16 +74,16 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::MemMarkSecret
         | BuiltinFunction::TaintSliceChecked
         | BuiltinFunction::NonceConsume
-        | BuiltinFunction::MemChecksum32 => index == 0,
+        | BuiltinFunction::MemChecksum32
+        | BuiltinFunction::MemReadU8
+        | BuiltinFunction::MemReadI64
+        | BuiltinFunction::MemWriteU8
+        | BuiltinFunction::MemWriteI64 => index == 0,
         BuiltinFunction::Strcmp
         | BuiltinFunction::StrConcat
         | BuiltinFunction::MemConstEq
         | BuiltinFunction::SecretEqCt
-        | BuiltinFunction::MemCopy
-        | BuiltinFunction::MemReadU8
-        | BuiltinFunction::MemReadI64
-        | BuiltinFunction::MemWriteU8
-        | BuiltinFunction::MemWriteI64 => index == 0 || index == 1,
+        | BuiltinFunction::MemCopy => index == 0 || index == 1,
         _ => false,
     }
 }
@@ -254,10 +254,25 @@ pub fn header(kind: BuiltinFunction) -> String {
     } else {
         " #0"
     };
+    let attrs = runtime_attrs(kind);
     format!(
-        "define fastcc {noalias}{} {}({}){secret} {{",
+        "define fastcc {noalias}{} {}({}){attrs}{secret} {{",
         runtime_return_type(kind),
         runtime_name(kind),
         params.join(", ")
     )
+}
+
+fn runtime_attrs(kind: BuiltinFunction) -> &'static str {
+    match kind {
+        BuiltinFunction::MemReadU8 | BuiltinFunction::MemReadI64 => {
+            " alwaysinline memory(argmem: read)"
+        }
+        BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 | BuiltinFunction::MemSet => {
+            " alwaysinline memory(argmem: write)"
+        }
+        BuiltinFunction::MemCopy => " alwaysinline memory(argmem: readwrite)",
+        BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => " alwaysinline",
+        _ => "",
+    }
 }

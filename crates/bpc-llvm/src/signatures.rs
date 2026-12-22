@@ -292,6 +292,8 @@ pub fn function_attributes(function: &MirFunction, secret: bool) -> String {
     let mut attributes = String::new();
     if function.total {
         attributes.push_str(" #0");
+    } else if !secret {
+        attributes.push_str(" #2");
     }
     if secret {
         attributes.push_str(" #1");

@@ -70,8 +70,11 @@ crates/
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
 │                      alias.scope/noalias слотов/параметров/sret/аллокаций
 │                      (analysis_origin.rs), inbounds-GEP, malloc/calloc и
-│                      align 16, fast_functions, signatures, secret, runtime_*,
+│                      align 16, fast_functions, signatures, secret, runtime_*
+│                      (alwaysinline/memory(...) для MemRead*/Write*/Set/Copy),
 │                      runtime_string, runtime_sync, runtime_thread,
+│                      64-битный некомпактный rotate, общий #2
+│                      target-features (+avx2,+bmi2,+popcnt,+aes),
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
 │                      sync_tests, optimization_tests (46)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
@@ -104,7 +107,9 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,
 `opt_lattice_tests`, `opt_monoid_tests`, `opt_polyhedral_tests`,
-`opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests` и `opt_fuzz_tests`
+`opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`
+(включая запрет if-conversion для сравнений `i8`/`u8` с константой) и
+`opt_fuzz_tests`
 (детерминированный генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное
 сравнение VM до/после оптимизаций) дополнены сворачиванием константных циклов,
 DSE, ремапом `ScanEq`/`ShuffleLut` при инлайне и минимизатором
@@ -175,7 +180,10 @@ tests/
 std/                   iter, string, vec, arena, sync, mmio, crypto, json,
                        http, redis, pg, auth, tls, net, raw_net, packet (.bplus);
                        arena: Arena<T>/Handle<T> с поколениями, O(1) free-list
-                       и двумя блоками памяти (values + stamps/links)
+                       и двумя блоками памяти (values + stamps/links);
+                       sync: lock-free MPMC по Вийкову (seq-массив, 64-байтный
+                       паддинг, CAS/spin), channel_close/channel_free;
+                       crypto: sha256_rotr с маской слова до 32 бит
 
 demo/
 ├── run-demo.ps1

@@ -735,7 +735,9 @@ vregs на функцию, `≤ 2 048` инструкций на блок, чи�
 весу блоков/глубине циклов и горячим порядком, дополнительный лёгкий
 e-graph — `8`, FFT-свёртка — `2`, tropical и dual — `8`). If-conversion
 сворачивает ромб только при `≤ 3` простых инструкциях на ветвь и
-дисбалансе `≤ 3`, пропуская блоки с вызовами; tropical не трогает блоки
+дисбалансе `≤ 3`, пропуская блоки с вызовами; дополнительно он не трогает
+ромбы со сравнением байтового (`i8`/`u8`) значения с константой, чтобы
+ветвление по байту не превращалось в `select`; tropical не трогает блоки
 с atomic/fence/mutex/futex/`cpu_pause`.
 
 **SAT/CEGIS-супероптимизатор** (`opt_sat.rs`, `opt_superopt*.rs`).
@@ -944,25 +946,33 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 в `proof_tests`. Профили Cargo: чистая release-сборка 130.9 с → 41.5 с
 (`lto = "thin"`, `codegen-units = 16`), `matmul_large` дал ту же контрольную
 сумму и 61.16/62.53 мс (в пределах шума к 60.07/61.58 мс).
-Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-21 23:32, LLVM `-O3 -march=native`
-против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.23,
-`json_scan` 0.56, `matmul_large` 0.60 (66.88 против 112.28 мс), `chacha20`
-0.69, `conv2d_stencil` 0.76, `fib` 0.79, `sobel_blur_simd` 0.79,
-`simd_hashmap` 0.80, `varint_decode` 0.80, `nbody` 0.83,
-`parallel_reduce` 0.83, `matmul` 0.85, `work_stealing_queue` 0.91,
-`sort` 0.94, `http_json_serde` 0.96, `loop_sum` 0.96, `regex_dfa` 0.98;
-паритет `collatz` 1.00; медленнее `sieve` 1.01, `arena_tree` 1.03,
-`raytrace_bvh` 1.03, `hash_probe` 1.13, `lz_compress` 1.15,
-`sha256_blocks` 1.32, `mpmc_pipeline` 1.32 (196.90 против 149.03 мс) и
-`astar_grid` 1.34. Пик памяти B-Plus ниже Rust на всех 26 задачах
-(0.65–0.97x); `http_json_serde` — 3.21 против 3.54 MiB после
-авто-освобождения временных строк (раньше 57.34 MiB), `arena_tree` — 18.04
-против 18.61 MiB после упаковки арены в два блока, `simd_hashmap` — 20.75
-против 21.43 MiB, `sobel_blur_simd` — 14.98 против 15.66 MiB.
+Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-22 09:12, LLVM `-O3 -march=native`
+против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.22,
+`matmul_large` 0.52, `loop_sum` 0.62, `parallel_reduce` 0.62,
+`varint_decode` 0.67, `conv2d_stencil` 0.69, `mpmc_pipeline` 0.78 (81.93
+против 104.67 мс), `nbody` 0.78, `json_scan` 0.79, `simd_hashmap` 0.79,
+`sobel_blur_simd` 0.80, `work_stealing_queue` 0.83, `sieve` 0.88,
+`matmul` 0.90, `sha256_blocks` 0.92 (43.75 против 47.51 мс), `fib` 0.93,
+`http_json_serde` 0.93, `regex_dfa` 0.98, `hash_probe` 0.99,
+`raytrace_bvh` 0.99; медленнее `arena_tree` 1.03, `sort` 1.06, `chacha20`
+1.08, `lz_compress` 1.14, `collatz` 1.29 и `astar_grid` 1.34. Пик памяти
+B-Plus ниже Rust на всех 26 задачах (0.66–0.97x); `http_json_serde` —
+3.21 против 3.55 MiB после авто-освобождения временных строк (раньше
+57.34 MiB), `arena_tree` — 18.05 против 18.61 MiB после упаковки арены
+в два блока, `simd_hashmap` — 20.76 против 21.44 MiB, `sobel_blur_simd` —
+14.99 против 15.68 MiB. Перед этим прогоном: if-conversion в
+`opt_select_view.rs` не сворачивает ромбы со сравнением `i8`/`u8` с
+константой; `bpc-llvm` выдаёт `alwaysinline`/`memory(...)` для
+`MemRead*`/`MemWrite*`/`MemSet`/`MemCopy` и `alwaysinline` для
+`MemAlloc*`, а несекретные функции и рантайм-билтины получают общий
+`#2` с `+avx2,+bmi2,+popcnt,+aes`; некомпактный поворот в
+`emit_rotate.rs` использует 64-битные `ashr/shl/or`, `sha256_rotr`
+маскирует слово до 32 бит, а `std/sync.bplus` реализует lock-free MPMC
+по Вийкову (seq-массив, 64-байтный паддинг, CAS/spin) с
+`channel_close(&Channel)`/`channel_free(&mut)`.
 `collatz`, `sieve` и другие близкие к 1.0x задачи шумят между прогонами; на
 общем Windows-хосте отдельные min-значения заметно плавают (например,
-`mpmc_pipeline` 1.32x в этом прогоне против 0.99x в предыдущем, `regex_dfa`
-0.98x против 1.59x, хотя медианы обоих прогонов близки). Старый 1D tiling
+`collatz` 0.97–1.29x между прогонами, `sort` 0.94–1.06x). Старый 1D tiling
 (`opt_tiling.rs`) остаётся тестовым:
 чередующийся A/B на `matmul_large` (20 раундов, одинаковая контрольная сумма)
 дал median 63.76 мс ON против 58.94 мс OFF, то есть примерно на 8%

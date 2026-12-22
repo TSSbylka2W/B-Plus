@@ -136,31 +136,33 @@ impl FnEmitter<'_> {
             return false;
         }
         let x = self.load_i64(value);
-        let low = self.fresh();
-        self.push(format!("  {low} = trunc i64 {x} to i32"));
-        self.module.require_intrinsic(FSHL_I32, FSHL_DECL);
-        let rotated = self.fresh();
-        self.push(format!(
-            "  {rotated} = call i32 @{FSHL_I32}(i32 {low}, i32 {low}, i32 {amount})"
-        ));
         let compact = self
             .range_at(block, position, value)
             .is_some_and(|range| range.lo >= 0 && range.hi <= 0xffff_ffff);
         let result = if compact {
+            let low = self.fresh();
+            self.push(format!("  {low} = trunc i64 {x} to i32"));
+            self.module.require_intrinsic(FSHL_I32, FSHL_DECL);
+            let rotated = self.fresh();
+            self.push(format!(
+                "  {rotated} = call i32 @{FSHL_I32}(i32 {low}, i32 {low}, i32 {amount})"
+            ));
             let extended = self.fresh();
             self.push(format!("  {extended} = zext i32 {rotated} to i64"));
             extended
         } else {
-            let high_wide = self.fresh();
-            self.push(format!("  {high_wide} = lshr i64 {x}, 32"));
-            let high = self.fresh();
-            self.push(format!("  {high} = trunc i64 {high_wide} to i32"));
-            let shifted = self.fresh();
-            self.push(format!("  {shifted} = shl i32 {high}, {amount}"));
+            let shifted_right = self.fresh();
+            self.push(format!("  {shifted_right} = ashr i64 {x}, {}", 32 - amount));
+            let shifted_left = self.fresh();
+            self.push(format!("  {shifted_left} = shl i64 {x}, {amount}"));
             let combined = self.fresh();
-            self.push(format!("  {combined} = or i32 {rotated}, {shifted}"));
+            self.push(format!(
+                "  {combined} = or i64 {shifted_right}, {shifted_left}"
+            ));
+            let narrow = self.fresh();
+            self.push(format!("  {narrow} = trunc i64 {combined} to i32"));
             let extended = self.fresh();
-            self.push(format!("  {extended} = zext i32 {combined} to i64"));
+            self.push(format!("  {extended} = zext i32 {narrow} to i64"));
             extended
         };
         self.store_reg_typed(dest, result, I64);

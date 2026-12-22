@@ -45,6 +45,39 @@ fn folds_diamond_into_select() {
 }
 
 #[test]
+fn keeps_branch_on_byte_constant_compare() {
+    let source = "fn pick(x: i64) -> i64 {\n\
+        let b: u8 = x as u8\n\
+        var out: i64 = 0\n\
+        if b == 65 { out = 1 } else { out = 2 }\n\
+        return out\n\
+        }\n\
+        fn main() { print_i64(pick(65)) }\n";
+    let program = optimized(source);
+    let pick = function(&program, "pick");
+    assert_eq!(select_count(pick), 0);
+    assert!(has_branch(pick));
+}
+
+#[test]
+fn keeps_branch_on_nested_byte_constant_compare() {
+    let source = "fn pick(x: i64) -> i64 {\n\
+        let flag: bool = read_i64() != 0\n\
+        var out: i64 = 0\n\
+        if flag {\n\
+            let b: u8 = x as u8\n\
+            if b == 34 { out = 1 } else { out = 2 }\n\
+        } else { out = 3 }\n\
+        return out\n\
+        }\n\
+        fn main() { print_i64(pick(34)) }\n";
+    let program = optimized(source);
+    let pick = function(&program, "pick");
+    assert_eq!(select_count(pick), 0);
+    assert!(has_branch(pick));
+}
+
+#[test]
 fn folds_nested_when_into_selects() {
     let source = "fn pick(x: i64) -> i64 {\n\
         return when { x < 0 => 0 - x, x == 0 => 7, _ => x + 1 }\n\

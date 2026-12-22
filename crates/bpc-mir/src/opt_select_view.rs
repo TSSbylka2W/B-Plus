@@ -3,6 +3,8 @@ use crate::ir::{MirConst, MirFunction, MirInstr, MirTerminator};
 use crate::opt_select_scan::{
     collect_outside_mentions, predecessor_counts, single_def_consts, speculatable, written_dest,
 };
+use bpc_parser::ast::BinaryOp;
+use bpc_typecheck::{IntKind, Ty};
 use std::collections::{HashMap, HashSet};
 
 pub struct Diamond {
@@ -48,6 +50,46 @@ fn branch_cost(instrs: &[MirInstr]) -> usize {
                 )
         })
         .count()
+}
+
+fn is_byte_type(function: &MirFunction, reg: MirVReg) -> bool {
+    matches!(
+        function.vregs.get(reg.index()).map(|info| &info.ty),
+        Some(Ty::Int(IntKind::I8 | IntKind::U8))
+    )
+}
+
+fn compares_byte_with_const(
+    function: &MirFunction,
+    instrs: &[MirInstr],
+    consts: &mut HashSet<MirVReg>,
+) -> bool {
+    for instr in instrs {
+        if let MirInstr::Const { dest, .. } = instr {
+            consts.insert(*dest);
+        }
+    }
+    instrs.iter().any(|instr| {
+        let MirInstr::Binary {
+            op, left, right, ..
+        } = instr
+        else {
+            return false;
+        };
+        if !matches!(
+            op,
+            BinaryOp::Equal
+                | BinaryOp::NotEqual
+                | BinaryOp::Less
+                | BinaryOp::LessEqual
+                | BinaryOp::Greater
+                | BinaryOp::GreaterEqual
+        ) {
+            return false;
+        }
+        (is_byte_type(function, *left) && consts.contains(right))
+            || (is_byte_type(function, *right) && consts.contains(left))
+    })
 }
 
 pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
@@ -102,6 +144,13 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
             continue;
         };
         if then_view.target != else_view.target {
+            continue;
+        }
+        let mut const_regs: HashSet<MirVReg> = static_consts.keys().copied().collect();
+        if compares_byte_with_const(function, &block.instrs, &mut const_regs)
+            || compares_byte_with_const(function, &then_view.instrs, &mut const_regs)
+            || compares_byte_with_const(function, &else_view.instrs, &mut const_regs)
+        {
             continue;
         }
         let then_cost = branch_cost(&then_view.instrs);

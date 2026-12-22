@@ -69,6 +69,7 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
         "attributes #1 = { nounwind willreturn optnone noinline \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }"
             .to_owned(),
     );
+    output.push("attributes #2 = { \"target-features\"=\"+avx2,+bmi2,+popcnt,+aes\" }".to_owned());
     for meta in &module.meta {
         output.push(meta.clone());
     }
