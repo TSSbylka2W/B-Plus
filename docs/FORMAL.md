@@ -962,7 +962,10 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 упаковки арены в два блока, `simd_hashmap` — 20.76 против 21.45 MiB,
 `sobel_blur_simd` — 14.99 против 15.67 MiB. Перед этим прогоном:
 if-conversion в `opt_select_view.rs` сворачивает ромбы с ветвями до 6
-простых инструкций, но не трогает сравнения `i8`/`u8` с константой;
+простых инструкций (включая бриллианты с общим пустым `else`-блоком), но не
+трогает сравнения `i8`/`u8` с константой; на x86_64 бэкенд передаёт clang
+`-mllvm -x86-cmov-converter-threshold=20`, поэтому `astar_grid` опустился с
+1.27x до 1.01x без регрессии `regex_dfa`;
 заголовки MIR-циклов получают `llvm.loop.align` на 64 байта;
 `bpc-llvm` выдаёт `alwaysinline`/`memory(...)` для
 `MemRead*`/`MemWrite*`/`MemSet`/`MemCopy` и `alwaysinline` для

@@ -119,9 +119,9 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
         {
             continue;
         }
-        if predicates.get(then_index).copied().unwrap_or(0) != 1
-            || predicates.get(else_index).copied().unwrap_or(0) != 1
-        {
+        let then_preds = predicates.get(then_index).copied().unwrap_or(0);
+        let else_preds = predicates.get(else_index).copied().unwrap_or(0);
+        if then_preds != 1 || else_preds == 0 {
             continue;
         }
         let forbidden = [head, entry, then_index, else_index];
@@ -134,13 +134,18 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
         ) else {
             continue;
         };
-        let Some(else_view) = branch_view(
-            function,
-            else_index,
-            &static_consts,
-            &predicates,
-            &forbidden,
-        ) else {
+        let else_view = if else_preds == 1 {
+            branch_view(
+                function,
+                else_index,
+                &static_consts,
+                &predicates,
+                &forbidden,
+            )
+        } else {
+            shared_else_branch(function, else_index, then_view.target)
+        };
+        let Some(else_view) = else_view else {
             continue;
         };
         if then_view.target != else_view.target {
@@ -208,6 +213,26 @@ fn select_destinations(
     }
     destinations.sort_by_key(|reg| reg.index());
     Some(destinations)
+}
+
+fn shared_else_branch(
+    function: &MirFunction,
+    start: usize,
+    target: MirBlockId,
+) -> Option<BranchView> {
+    let block = function.blocks.get(start)?;
+    let Some(MirTerminator::Goto(next)) = block.terminator.as_ref() else {
+        return None;
+    };
+    if !block.instrs.is_empty() || *next != target {
+        return None;
+    }
+    Some(BranchView {
+        instrs: Vec::new(),
+        target,
+        written: HashSet::new(),
+        blocks: vec![start],
+    })
 }
 
 fn branch_view(
