@@ -17,8 +17,8 @@ pub struct Diamond {
     pub snap_condition: bool,
 }
 
-const MAX_IF_CONV_INSTRS: usize = 3;
-const MAX_IF_CONV_IMBALANCE: usize = 3;
+const MAX_IF_CONV_INSTRS: usize = 6;
+const MAX_IF_CONV_IMBALANCE: usize = 6;
 
 struct BranchView {
     instrs: Vec<MirInstr>,

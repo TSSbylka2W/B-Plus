@@ -166,6 +166,9 @@ fn keeps_branch_with_long_pure_arms() {
             a = a * 2\n\
             a = a + 3\n\
             a = a - 4\n\
+            a = a * 5\n\
+            a = a + 6\n\
+            a = a - 7\n\
         } else {\n\
             a = a + 5\n\
         }\n\

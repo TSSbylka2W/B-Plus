@@ -75,6 +75,7 @@ crates/
 │                      runtime_string, runtime_sync, runtime_thread,
 │                      64-битный некомпактный rotate, общий #2
 │                      target-features (+avx2,+bmi2,+popcnt,+aes),
+│                      llvm.loop.align 64 для заголовков циклов,
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
 │                      sync_tests, optimization_tests (46)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,

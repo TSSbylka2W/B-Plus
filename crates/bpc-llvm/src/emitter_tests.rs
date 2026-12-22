@@ -248,6 +248,15 @@ fn emits_bounds_failure_abort_for_unproven_checks() {
 }
 
 #[test]
+fn aligns_loop_headers_to_cache_line() {
+    let text = ir("fn main() {\n\
+             var i: i64 = 0\n\
+             while i < 10 { i += 1 }\n\
+         }\n");
+    assert!(text.contains("!{!\"llvm.loop.align\", i32 64}"), "{text}");
+}
+
+#[test]
 fn reports_missing_entry_point() {
     let program = MirProgram {
         globals: Vec::new(),

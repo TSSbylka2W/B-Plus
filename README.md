@@ -94,19 +94,20 @@ Emp 1.  681 workspace-тест; E2E: 80 кейсов на Windows-цели,
         77 — на Linux-цели (3 Windows-only). Срез 2026-12-22.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
 Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
-        benchmarks/RESULTS.md, 2026-12-22 09:12): field_stream 0.22 ·
-        matmul_large 0.52 · loop_sum 0.62 · parallel_reduce 0.62 ·
-        varint_decode 0.67 · conv2d_stencil 0.69 · mpmc_pipeline 0.78 ·
-        nbody 0.78 · json_scan 0.79 · simd_hashmap 0.79 ·
-        sobel_blur_simd 0.80 · work_stealing_queue 0.83 · sieve 0.88 ·
-        matmul 0.90 · sha256_blocks 0.92 · fib 0.93 · http_json_serde 0.93 ·
-        regex_dfa 0.98 · hash_probe 0.99 · raytrace_bvh 0.99;
-        медленнее: arena_tree 1.03, sort 1.06, chacha20 1.08,
-        lz_compress 1.14, collatz 1.29, astar_grid 1.34.
+        benchmarks/RESULTS.md, 2026-12-22 09:28): field_stream 0.20 ·
+        matmul_large 0.52 · parallel_reduce 0.60 · loop_sum 0.62 ·
+        conv2d_stencil 0.67 · nbody 0.75 · varint_decode 0.77 ·
+        json_scan 0.78 · mpmc_pipeline 0.79 · fib 0.81 ·
+        simd_hashmap 0.81 · sobel_blur_simd 0.83 · matmul 0.88 ·
+        sha256_blocks 0.90 · http_json_serde 0.93 · raytrace_bvh 0.96 ·
+        sieve 0.96 · work_stealing_queue 0.99;
+        паритет: collatz 1.00; медленнее: hash_probe 1.02,
+        regex_dfa 1.02, sort 1.03, chacha20 1.06, arena_tree 1.08,
+        lz_compress 1.15, astar_grid 1.27.
         Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.97x;
         в обычных задачах 3.18–3.39 MiB против 3.50–3.61 MiB,
-        arena_tree 18.05 против 18.61 MiB, simd_hashmap 20.76 против
-        21.44 MiB, sobel_blur_simd 14.99 против 15.68 MiB).
+        arena_tree 18.05 против 18.62 MiB, simd_hashmap 20.76 против
+        21.45 MiB, sobel_blur_simd 14.99 против 15.67 MiB).
 ```
 
 ## 2. Математический синтаксис
@@ -430,9 +431,11 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 | `opt_conv_fft*.rs` | матчер 4-точечной циклической свёртки/корреляции над 8 листьями (`±2²²`) | 16 произведений → 5: `p0=fa0·fb0`, `p2=fa2·fb2`, `m1=e1·f1`, `m2=o1·g1`, `m3=(e1+o1)(f1+g1)`; выходы `(u ± 2·pr/pi) >> 2`; `≤ 2` переписывания | заменяет 16 умножений на 5 при точном совпадении семейства; численно проверено на 24 входах |
 | `opt_dual_numbers.rs`, `opt_counts.rs` | правила дуальных чисел (`ε²=0`) для пар произведений | `x·0=0`; `xy+yx=2p`; `xy+zw=r+zw` при более раннем `r=xy` | удаляет дублирующие и нулевые умножения |
 
-If-conversion (`opt_select_view.rs`) не сворачивает ромбы, содержащие
-сравнение значения типа `i8`/`u8` с константой: ветвление по байту остаётся
-условным переходом и не превращается в лишнюю ALU-нагрузку (`select`/CMOV).
+If-conversion (`opt_select_view.rs`) сворачивает короткие ромбы с ветвями до
+6 простых инструкций, но не трогает ромбы, содержащие сравнение значения типа
+`i8`/`u8` с константой: ветвление по байту остаётся условным переходом и не
+превращается в лишнюю ALU-нагрузку (`select`/CMOV). Заголовки циклов
+получают `llvm.loop.align` на 64 байта, чтобы стабилизировать DSB/uop-cache.
 LLVM-рантайм получает `alwaysinline` и `memory(...)` для
 `MemRead*`/`MemWrite*`/`MemSet`/`MemCopy` и `alwaysinline` для
 `MemAlloc*`; пользовательские и несекретные функции используют общий набор
@@ -526,18 +529,18 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 No mechanical formal proof exists; the limits are listed in
 [docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 681 workspace tests;
 E2E 80 on Windows and 77 on the Linux target; benchmarks (B-Plus/Rust by min,
-26 tasks, 2026-12-22 09:12): field_stream 0.22, matmul_large 0.52,
-loop_sum 0.62, parallel_reduce 0.62, varint_decode 0.67,
-conv2d_stencil 0.69, mpmc_pipeline 0.78, nbody 0.78, json_scan 0.79,
-simd_hashmap 0.79, sobel_blur_simd 0.80, work_stealing_queue 0.83,
-sieve 0.88, matmul 0.90, sha256_blocks 0.92, fib 0.93,
-http_json_serde 0.93, regex_dfa 0.98, hash_probe 0.99,
-raytrace_bvh 0.99; slower on arena_tree 1.03, sort 1.06, chacha20 1.08,
-lz_compress 1.14, collatz 1.29 and astar_grid 1.34.
+26 tasks, 2026-12-22 09:28): field_stream 0.20, matmul_large 0.52,
+parallel_reduce 0.60, loop_sum 0.62, conv2d_stencil 0.67, nbody 0.75,
+varint_decode 0.77, json_scan 0.78, mpmc_pipeline 0.79, fib 0.81,
+simd_hashmap 0.81, sobel_blur_simd 0.83, matmul 0.88,
+sha256_blocks 0.90, http_json_serde 0.93, raytrace_bvh 0.96,
+sieve 0.96, work_stealing_queue 0.99; parity on collatz 1.00;
+slower on hash_probe 1.02, regex_dfa 1.02, sort 1.03, chacha20 1.06,
+arena_tree 1.08, lz_compress 1.15 and astar_grid 1.27.
 B-Plus peak memory is lower on all 26 tasks (0.66-0.97x;
 3.18-3.39 MiB vs 3.50-3.61 MiB on regular tasks, arena_tree 18.05 vs
-18.61 MiB, simd_hashmap 20.76 vs 21.44 MiB, sobel_blur_simd 14.99 vs
-15.68 MiB)
+18.62 MiB, simd_hashmap 20.76 vs 21.45 MiB, sobel_blur_simd 14.99 vs
+15.67 MiB)
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 
 ## Mathematical syntax (canonical)
