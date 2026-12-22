@@ -51,7 +51,14 @@ pub fn int_function(
         secret: false,
         sret: None,
         return_type: ty.clone(),
-        vregs: vec![MirVRegInfo { ty }; vregs],
+        vregs: vec![
+            MirVRegInfo {
+                ty,
+                unique: false,
+                disjoint: false
+            };
+            vregs
+        ],
         slots: Vec::new(),
         blocks: vec![MirBlock {
             instrs,

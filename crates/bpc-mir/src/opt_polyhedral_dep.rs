@@ -1,8 +1,8 @@
 use crate::ids::MirVReg;
 use crate::opt_polyhedral_affine::{Affine, Symbol};
-use crate::opt_polyhedral_env::Access;
+use crate::opt_polyhedral_env::{Access, Root};
 use crate::opt_polyhedral_fm::{Feasibility, Linear, feasible};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug)]
 pub struct LevelDomain {
@@ -15,6 +15,7 @@ pub struct Domain {
     pub levels: Vec<LevelDomain>,
     pub invariants: Vec<MirVReg>,
     pub bounds: HashMap<MirVReg, (i64, i64)>,
+    pub disjoint_roots: HashSet<Root>,
 }
 
 impl Domain {
@@ -37,6 +38,7 @@ impl Domain {
             levels,
             invariants,
             bounds,
+            disjoint_roots: HashSet::new(),
         }
     }
 }
@@ -177,8 +179,18 @@ impl System {
     }
 }
 
-fn may_share(first: &Access, second: &Access) -> bool {
-    (first.write || second.write) && first.root == second.root
+pub fn domain_roots_may_alias(domain: &Domain, first: Root, second: Root) -> bool {
+    if first == second {
+        return true;
+    }
+    if domain.disjoint_roots.contains(&first) || domain.disjoint_roots.contains(&second) {
+        return false;
+    }
+    false
+}
+
+fn may_share(domain: &Domain, first: &Access, second: &Access) -> bool {
+    (first.write || second.write) && domain_roots_may_alias(domain, first.root, second.root)
 }
 
 fn overlap_system(domain: &Domain, first: &Access, second: &Access) -> Option<System> {
@@ -195,7 +207,7 @@ pub fn tiling_legal(domain: &Domain, accesses: &[Access], first_tiled: usize) ->
     }
     for first in accesses {
         for second in accesses {
-            if !may_share(first, second) {
+            if !may_share(domain, first, second) {
                 continue;
             }
             let Some(base) = overlap_system(domain, first, second) else {
@@ -234,7 +246,7 @@ pub fn interchange_legal(domain: &Domain, accesses: &[Access], inner: usize) -> 
     }
     for first in accesses {
         for second in accesses {
-            if !may_share(first, second) {
+            if !may_share(domain, first, second) {
                 continue;
             }
             let Some(mut system) = overlap_system(domain, first, second) else {

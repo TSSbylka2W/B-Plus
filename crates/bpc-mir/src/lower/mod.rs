@@ -138,13 +138,7 @@ impl<'a> Lowerer<'a> {
         }
         for (index, reg) in function.regs.iter().enumerate() {
             let promoted = self.addressed.get(index).copied().unwrap_or(false);
-            let storage = if self.layouts.is_aggregate(&reg.ty) || promoted {
-                let bytes = self.layouts.size_of(&reg.ty);
-                let align = self.layouts.align_of(&reg.ty);
-                Storage::Slot(self.alloc_slot(bytes, align))
-            } else {
-                Storage::Reg(self.alloc_vreg(reg.ty.clone()))
-            };
+            let storage = self.allocate_storage(reg, promoted);
             self.storages.push(storage);
         }
         for (index, param) in function.params.iter().enumerate() {
@@ -246,17 +240,6 @@ impl<'a> Lowerer<'a> {
         {
             slot.terminator = Some(lowered);
         }
-    }
-    pub fn alloc_vreg(&mut self, ty: Ty) -> MirVReg {
-        self.vregs.push(MirVRegInfo { ty });
-        MirVReg::new(self.vregs.len().saturating_sub(1))
-    }
-    pub fn alloc_slot(&mut self, bytes: u64, align: u64) -> MirSlotId {
-        let bytes = u32::try_from(bytes.max(1)).unwrap_or(u32::MAX);
-        let align = u32::try_from(align.max(1)).unwrap_or(1);
-        let align = if bytes >= 64 { align.max(64) } else { align };
-        self.slots.push(MirSlot { bytes, align });
-        MirSlotId::new(self.slots.len().saturating_sub(1))
     }
     pub fn new_block(&mut self) -> MirBlockId {
         let id = MirBlockId::new(self.blocks.len());

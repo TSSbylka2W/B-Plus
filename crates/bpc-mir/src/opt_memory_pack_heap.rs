@@ -44,7 +44,12 @@ fn apply_candidate(
         return false;
     }
     let slot = MirSlotId::new(function.slots.len());
-    function.slots.push(MirSlot { bytes, align: 8 });
+    function.slots.push(MirSlot {
+        bytes,
+        align: 8,
+        unique: false,
+        disjoint: false,
+    });
     let replacement = [
         MirInstr::SlotAddr {
             dest: candidate.pointer,

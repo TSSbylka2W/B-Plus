@@ -1,8 +1,43 @@
-use super::{MResult, Mono};
+use super::{MResult, Mono, Subst};
 use crate::ast::{
     EnumItem, EnumVariantDef, Item, ItemKind, RangeBound, TestItem, TraitBound, TypeExpr,
 };
+use crate::mono_names::split_turbofish;
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+
+impl Mono<'_> {
+    pub(crate) fn rewrite_turbofish(
+        &mut self,
+        name: &str,
+        subst: &Subst,
+        span: ByteSpan,
+    ) -> MResult<String> {
+        let Some((base, arg_texts)) = split_turbofish(name) else {
+            return Ok(name.to_owned());
+        };
+        let args = self.canonical_args(&arg_texts, subst, span)?;
+        self.register(&base, args, span)
+    }
+
+    pub(super) fn rewrite_qualified_type(
+        &mut self,
+        ty: &TypeExpr,
+        subst: &Subst,
+        span: ByteSpan,
+    ) -> Option<MResult<TypeExpr>> {
+        let (base, prefix, inner) = crate::qualifiers_types::wrapper_parts(ty)?;
+        Some(self.rewrite_type(&inner, subst, span).map_or_else(
+            |()| Err(()),
+            |inner| {
+                let rendered = prefix.map_or_else(
+                    || format!("{base}<{}>", inner.render()),
+                    |prefix| format!("{base}<{prefix}, {}>", inner.render()),
+                );
+                Ok(TypeExpr::Named(rendered))
+            },
+        ))
+    }
+}
 
 pub(super) fn inject_builtins(items: &mut Vec<Item>) {
     let names: std::collections::HashSet<String> = items

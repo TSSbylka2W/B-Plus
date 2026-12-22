@@ -1,6 +1,6 @@
 mod mono_helpers;
 use crate::ast::{Item, ItemKind, RangeBound, TestItem, TypeExpr};
-use crate::mono_names::{is_builtin_generic_type, mangle_named, split_generic, split_turbofish};
+use crate::mono_names::{is_builtin_generic_type, mangle_named, split_generic};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use mono_helpers::inject_builtins;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -217,6 +217,9 @@ impl<'a> Mono<'a> {
                 let Some((base, arg_texts)) = split_generic(name) else {
                     return Ok(ty.clone());
                 };
+                if let Some(result) = self.rewrite_qualified_type(ty, subst, span) {
+                    return result;
+                }
                 if is_builtin_generic_type(&base, &arg_texts) {
                     return Ok(ty.clone());
                 }
@@ -283,18 +286,5 @@ impl<'a> Mono<'a> {
             args.push(self.rewrite_type(&parsed, subst, span)?.render());
         }
         Ok(args)
-    }
-
-    pub(super) fn rewrite_turbofish(
-        &mut self,
-        name: &str,
-        subst: &Subst,
-        span: ByteSpan,
-    ) -> MResult<String> {
-        let Some((base, arg_texts)) = split_turbofish(name) else {
-            return Ok(name.to_owned());
-        };
-        let args = self.canonical_args(&arg_texts, subst, span)?;
-        self.register(&base, args, span)
     }
 }

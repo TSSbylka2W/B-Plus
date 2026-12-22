@@ -107,6 +107,9 @@ pub struct HirLocal {
     pub name: String,
     pub ty: Ty,
     pub mutable: bool,
+    pub align: u32,
+    pub unique: bool,
+    pub disjoint: bool,
     pub span: ByteSpan,
 }
 

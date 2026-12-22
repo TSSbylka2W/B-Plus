@@ -1,6 +1,6 @@
 # Дерево репозитория
 
-Срез на 2026-12-21. Корень — `C:\B-Plus` (в Git путь может отличаться).
+Срез на 2026-12-22. Корень — `C:\B-Plus` (в Git путь может отличаться).
 Единственный компилятор — Rust-workspace в `crates/`. Артефакты `target/`,
 `benchmarks/build/`, `*.exe`, `*.dll`, `*.log` перечислены в `.gitignore` и
 в дерево не входят.
@@ -46,12 +46,13 @@ crates/
 ├── bpc-lexer/         токены, курсор, ключевые слова, литералы (11)
 ├── bpc-parser/        AST, парсер, module_loader, closures/, derive/, mono/,
 │                      traits/, comptime, defer, RAII, try-десугаринг,
-│                      parser/{expr_asm,expr_when,item_field,pipe}.rs (78)
+│                      qualifiers, qualifiers_types,
+│                      parser/{expr_asm,expr_when,item_field,pipe}.rs (80)
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
-│                      vectors, vector_element, layout/, const_eval,
+│                      vectors, vector_element, layout/, const_eval, qualifiers,
 │                      checker/scan_methods.rs (`scan_eq`/`shuffle_lut`),
-│                      CheckedProgram (42)
+│                      CheckedProgram (44)
 ├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
 │                      secret, effects, heap_budget, taint, hot_path (109)
 ├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs,
@@ -61,10 +62,13 @@ crates/
 │                      strength, algebra, assign, slot_* (analysis/copy/range), range_ops, select*,
 │                      stream_fusion*, ctfe*, dse, tiling, tiling_loops,
 │                      opt_closed_form*, opt_lattice*, opt_monoid*,
-│                      opt_polyhedral*, opt_string_{cfg,fresh,escape,live,
+│                      opt_polyhedral* (включая wavefront*), opt_gosper*,
+│                      opt_hw_model, opt_hw_plan, opt_contraction*,
+│                      opt_multiversion*, opt_string_{cfg,fresh,escape,live,
 │                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
-│                      opt_conv_fft*, opt_dual_numbers, opt_inline_tests),
-│                      verify, fuzz_gen/ops/shrink (174)
+│                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity,
+│                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests),
+│                      verify, fuzz_gen/ops/shrink (201)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
@@ -107,8 +111,11 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,
-`opt_lattice_tests`, `opt_monoid_tests`, `opt_polyhedral_tests`,
-`opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`
+`opt_lattice_tests`, `opt_monoid_tests`, `opt_hw_plan_tests`,
+`opt_contraction_tests`, `opt_gosper_tests`, `opt_qualifier_tests`,
+`opt_polyhedral_tests`,
+`opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`,
+`opt_if_convert_tests`, `opt_parity_tests`
 (включая запрет if-conversion для сравнений `i8`/`u8` с константой и
 сворачивание бриллианта с общим пустым `else`-блоком) и
 `opt_fuzz_tests`

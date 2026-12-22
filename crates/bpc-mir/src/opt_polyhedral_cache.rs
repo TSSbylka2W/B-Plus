@@ -80,14 +80,21 @@ pub fn tier_cap(hierarchy: &[(i64, i64, i64)], level: usize) -> i128 {
     })
 }
 
+#[cfg(test)]
 pub fn choose_tiles(nest: &Nest) -> Option<Vec<i64>> {
+    choose_tiles_with_cache(nest, L1_BYTES, L2_BYTES)
+}
+
+pub fn choose_tiles_with_cache(nest: &Nest, l1_bytes: i128, l2_bytes: i128) -> Option<Vec<i64>> {
     let depth = nest.levels.len();
     if !(2..=5).contains(&depth) {
         return None;
     }
     let roots = distinct_roots(&nest.accesses);
     let last = depth.checked_sub(1)?;
-    let budget_l1 = L1_BYTES / 2 / roots;
+    let l1_bytes = l1_bytes.max(L1_BYTES);
+    let l2_bytes = l2_bytes.max(L2_BYTES);
+    let budget_l1 = l1_bytes / 2 / roots;
     let inner_stride = stride_for_level(nest, last);
     let inner_raw = budget_l1 / inner_stride.max(I64_BYTES);
     let hierarchy =
@@ -96,7 +103,7 @@ pub fn choose_tiles(nest: &Nest) -> Option<Vec<i64>> {
     let inner_tile = align_down(inner_raw, AVX2_I64_LANES)
         .clamp(AVX2_I64_LANES, MAX_INNER_TILE)
         .min(inner_bound.max(1));
-    let budget_l2 = L2_BYTES / 2 / roots;
+    let budget_l2 = l2_bytes / 2 / roots;
     let mut tiles = vec![0_i64; depth];
     tiles[last] = i64::try_from(inner_tile).ok()?;
     let mut inner_extent = inner_tile.saturating_mul(inner_stride).max(1);

@@ -189,6 +189,10 @@ pub fn canonical(value: u64, ty: Option<&Ty>) -> u64 {
 
 pub fn fresh_reg(function: &mut crate::ir::MirFunction, ty: Ty) -> MirVReg {
     let reg = MirVReg::new(function.vregs.len());
-    function.vregs.push(MirVRegInfo { ty });
+    function.vregs.push(MirVRegInfo {
+        ty,
+        unique: false,
+        disjoint: false,
+    });
     reg
 }

@@ -222,3 +222,13 @@ fn lays_out_field_views_with_explicit_offsets_and_bounds() {
         vec!["E0323".to_owned()]
     );
 }
+
+#[test]
+fn aligns_type_qualified_field() {
+    let source = "struct Row {\n a: u8\n b: Aligned<32, i64>\n c: u8\n}\nfn main() {}\n";
+    let layout = layout_of(source, "Row");
+    assert_eq!(layout.align, 32);
+    assert_eq!(layout.fields[1].offset, 32);
+    assert_eq!(layout.fields[1].align, 32);
+    assert_eq!(layout.size, 64);
+}

@@ -10,6 +10,8 @@ fn fresh_i64(function: &mut MirFunction) -> MirVReg {
     let id = MirVReg::new(function.vregs.len());
     function.vregs.push(MirVRegInfo {
         ty: Ty::Int(IntKind::I64),
+        unique: false,
+        disjoint: false,
     });
     id
 }

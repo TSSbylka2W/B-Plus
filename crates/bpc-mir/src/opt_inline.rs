@@ -246,6 +246,8 @@ fn allocate_map(caller: &mut MirFunction, target: &MirFunction) -> HashMap<MirVR
         let fresh = MirVReg::new(caller.vregs.len());
         caller.vregs.push(MirVRegInfo {
             ty: info.ty.clone(),
+            unique: false,
+            disjoint: false,
         });
         map.insert(MirVReg::new(index), fresh);
     }

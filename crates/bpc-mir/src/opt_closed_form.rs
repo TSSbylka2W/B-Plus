@@ -96,7 +96,7 @@ fn analyze(
     })
 }
 
-fn header_loop(
+pub fn header_loop(
     function: &MirFunction,
     header: usize,
 ) -> Option<(bool, MirVReg, MirVReg, usize, usize)> {
@@ -139,7 +139,11 @@ fn header_loop(
     Some((inclusive, index, end, body, else_block.index()))
 }
 
-fn loop_latch(function: &MirFunction, body: usize, header: usize) -> Option<(usize, Vec<usize>)> {
+pub fn loop_latch(
+    function: &MirFunction,
+    body: usize,
+    header: usize,
+) -> Option<(usize, Vec<usize>)> {
     if body == header {
         return None;
     }
@@ -156,7 +160,7 @@ fn loop_latch(function: &MirFunction, body: usize, header: usize) -> Option<(usi
     Some((latch, vec![body, latch]))
 }
 
-fn goto_target(function: &MirFunction, block: usize, target: usize) -> bool {
+pub fn goto_target(function: &MirFunction, block: usize, target: usize) -> bool {
     matches!(
         function
             .blocks
@@ -166,7 +170,7 @@ fn goto_target(function: &MirFunction, block: usize, target: usize) -> bool {
     )
 }
 
-fn pure_body(block: &MirBlock) -> bool {
+pub fn pure_body(block: &MirBlock) -> bool {
     block.instrs.iter().all(|instr| {
         matches!(
             instr,

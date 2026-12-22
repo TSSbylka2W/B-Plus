@@ -56,7 +56,12 @@ fn table_values(
 
 fn add_slot(function: &mut MirFunction, bytes: u32, align: u32) -> MirSlotId {
     let id = MirSlotId::new(function.slots.len());
-    function.slots.push(MirSlot { bytes, align });
+    function.slots.push(MirSlot {
+        bytes,
+        align,
+        unique: false,
+        disjoint: false,
+    });
     id
 }
 

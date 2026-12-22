@@ -5,6 +5,7 @@ mod checker;
 mod const_eval;
 mod error;
 mod layout;
+mod qualifiers;
 mod ty;
 mod vector_element;
 mod vector_ty;

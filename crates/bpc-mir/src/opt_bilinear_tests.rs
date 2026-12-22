@@ -47,7 +47,14 @@ fn mul_add_function() -> MirFunction {
         secret: false,
         sret: None,
         return_type: ty.clone(),
-        vregs: vec![MirVRegInfo { ty }; 24],
+        vregs: vec![
+            MirVRegInfo {
+                ty,
+                unique: false,
+                disjoint: false
+            };
+            24
+        ],
         slots: Vec::new(),
         blocks: vec![MirBlock {
             instrs,

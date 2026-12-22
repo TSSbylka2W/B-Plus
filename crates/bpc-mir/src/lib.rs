@@ -28,6 +28,10 @@ mod opt_closed_form;
 mod opt_closed_form_body;
 mod opt_closed_form_emit;
 mod opt_const;
+mod opt_contraction;
+mod opt_contraction_addr;
+#[cfg(test)]
+mod opt_contraction_tests;
 mod opt_conv_fft;
 mod opt_conv_fft_build;
 mod opt_conv_fft_emit;
@@ -54,8 +58,18 @@ mod opt_galois_conn;
 #[cfg(test)]
 mod opt_galois_tests;
 mod opt_galois_widen;
+mod opt_gosper;
+mod opt_gosper_build;
+mod opt_gosper_emit;
+mod opt_gosper_limit;
+mod opt_gosper_match;
+#[cfg(test)]
+mod opt_gosper_tests;
 mod opt_hensel;
 mod opt_hensel_div;
+mod opt_hw_model;
+mod opt_hw_plan;
+mod opt_if_convert;
 mod opt_inline;
 mod opt_inline_remap;
 mod opt_lattice;
@@ -91,6 +105,9 @@ mod opt_morton_plan;
 mod opt_morton_query;
 mod opt_morton_scan;
 mod opt_morton_scan_walk;
+mod opt_multiversion;
+mod opt_multiversion_remap;
+mod opt_parity;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;
 mod opt_polyhedral_body;
@@ -108,6 +125,10 @@ mod opt_polyhedral_skew;
 mod opt_polyhedral_structure;
 mod opt_polyhedral_structure_check;
 mod opt_polyhedral_tiling;
+mod opt_polyhedral_wavefront;
+mod opt_polyhedral_wavefront_emit;
+mod opt_polyhedral_wavefront_live;
+mod opt_qualifier_facts;
 mod opt_range;
 mod opt_range_ops;
 mod opt_report;
@@ -152,6 +173,7 @@ mod opt_tropical_conv_dual_tests;
 mod opt_tropical_select;
 #[cfg(test)]
 mod opt_tropical_select_tests;
+mod opt_unique_reuse;
 mod verify;
 
 #[cfg(test)]
@@ -173,6 +195,10 @@ mod opt_fuzz_tests;
 #[cfg(test)]
 mod opt_hensel_anf_tests;
 #[cfg(test)]
+mod opt_hw_plan_tests;
+#[cfg(test)]
+mod opt_if_convert_tests;
+#[cfg(test)]
 mod opt_inline_tests;
 #[cfg(test)]
 mod opt_lattice_tests;
@@ -180,6 +206,8 @@ mod opt_lattice_tests;
 mod opt_memory_lut_tests;
 #[cfg(test)]
 mod opt_morton_tests;
+#[cfg(test)]
+mod opt_parity_tests;
 #[cfg(test)]
 mod opt_polyhedral_eval_tests;
 #[cfg(test)]
@@ -190,6 +218,8 @@ mod opt_polyhedral_gate_tests;
 mod opt_polyhedral_model_tests;
 #[cfg(test)]
 mod opt_polyhedral_tests;
+#[cfg(test)]
+mod opt_qualifier_tests;
 #[cfg(test)]
 mod opt_select_tests;
 #[cfg(test)]

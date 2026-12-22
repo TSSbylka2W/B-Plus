@@ -148,7 +148,6 @@ impl Lowerer<'_> {
             }
         }
     }
-
     fn push_function(
         &mut self,
         def: bpc_resolver::DefId,
@@ -257,7 +256,6 @@ impl Lowerer<'_> {
         }
         self.env.clear();
     }
-
     pub fn lower_functions(&mut self) {
         let program = self.program;
         for item in program.items() {
@@ -276,7 +274,9 @@ impl Lowerer<'_> {
             let mut param_min_lengths = Vec::with_capacity(function.params.len());
             for param in &function.params {
                 let ty = self.resolve_type(&param.ty);
-                let local = self.new_local(&param.name, ty, false, item.span);
+                let align = bpc_parser::alignment_of(&param.ty).unwrap_or(1);
+                let flags = bpc_parser::qualifier_flags(&param.ty);
+                let local = self.new_local(&param.name, ty, false, align, flags, item.span);
                 self.bind(&param.name, Binding::Local(local));
                 params.push(local);
                 param_ranges.push(crate::lower::types::range_bounds(&param.ty));

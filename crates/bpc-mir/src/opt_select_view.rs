@@ -16,7 +16,6 @@ pub struct Diamond {
     pub else_instrs: Vec<MirInstr>,
     pub snap_condition: bool,
 }
-
 const MAX_IF_CONV_INSTRS: usize = 6;
 const MAX_IF_CONV_IMBALANCE: usize = 6;
 
@@ -93,10 +92,22 @@ fn compares_byte_with_const(
 }
 
 pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
+    find_diamond_limited(function, MAX_IF_CONV_INSTRS, MAX_IF_CONV_IMBALANCE, None)
+}
+
+pub fn find_diamond_limited(
+    function: &MirFunction,
+    max_instrs: usize,
+    max_imbalance: usize,
+    allowed: Option<&HashSet<usize>>,
+) -> Option<Diamond> {
     let predicates = predecessor_counts(function);
     let static_consts = single_def_consts(function);
     let entry = function.entry.index();
     for (head, block) in function.blocks.iter().enumerate() {
+        if allowed.is_some_and(|set| !set.contains(&head)) {
+            continue;
+        }
         let Some(MirTerminator::Branch {
             condition,
             then_block,
@@ -160,9 +171,9 @@ pub fn find_diamond(function: &MirFunction) -> Option<Diamond> {
         }
         let then_cost = branch_cost(&then_view.instrs);
         let else_cost = branch_cost(&else_view.instrs);
-        if then_cost > MAX_IF_CONV_INSTRS
-            || else_cost > MAX_IF_CONV_INSTRS
-            || then_cost.abs_diff(else_cost) > MAX_IF_CONV_IMBALANCE
+        if then_cost > max_instrs
+            || else_cost > max_instrs
+            || then_cost.abs_diff(else_cost) > max_imbalance
         {
             continue;
         }

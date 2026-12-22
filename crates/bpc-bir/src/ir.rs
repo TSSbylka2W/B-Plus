@@ -39,6 +39,9 @@ pub struct BirFunction {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BirReg {
     pub ty: Ty,
+    pub align: u32,
+    pub unique: bool,
+    pub disjoint: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

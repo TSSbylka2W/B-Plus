@@ -45,13 +45,19 @@ impl Builder<'_> {
         let reg = MirVReg::new(self.base.saturating_add(self.extra.len()));
         self.extra.push(MirVRegInfo {
             ty: self.ty.clone(),
+            unique: false,
+            disjoint: false,
         });
         reg
     }
 
     fn bool_reg(&mut self) -> MirVReg {
         let reg = MirVReg::new(self.base.saturating_add(self.extra.len()));
-        self.extra.push(MirVRegInfo { ty: Ty::Bool });
+        self.extra.push(MirVRegInfo {
+            ty: Ty::Bool,
+            unique: false,
+            disjoint: false,
+        });
         reg
     }
 

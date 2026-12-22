@@ -49,8 +49,17 @@ impl Lowerer<'_> {
             },
             |annotation| self.resolve_type(annotation),
         );
+        let align = let_stmt
+            .ty
+            .as_ref()
+            .and_then(bpc_parser::alignment_of)
+            .unwrap_or(1);
+        let flags = let_stmt
+            .ty
+            .as_ref()
+            .map_or_default(bpc_parser::qualifier_flags);
         let init = let_stmt.init.as_ref().map(|init| self.lower_expr(init));
-        let local = self.new_local(&let_stmt.name, ty, let_stmt.mutable, span);
+        let local = self.new_local(&let_stmt.name, ty, let_stmt.mutable, align, flags, span);
         self.bind(&let_stmt.name, Binding::Local(local));
         HirStmtKind::Let { local, init }
     }
@@ -65,7 +74,14 @@ impl Lowerer<'_> {
             Ty::Int(IntKind::I64)
         };
         self.push_env();
-        let local = self.new_local(&for_range.name, loop_ty, false, span);
+        let local = self.new_local(
+            &for_range.name,
+            loop_ty,
+            false,
+            1,
+            bpc_parser::QualifierFlags::default(),
+            span,
+        );
         self.bind(&for_range.name, Binding::Local(local));
         let body = self.lower_block(&for_range.body);
         self.pop_env();
@@ -105,7 +121,14 @@ impl Lowerer<'_> {
         {
             let ty = self.ty_of_expr(value);
             let lowered = self.lower_expr(value);
-            let local = self.new_local(name, ty, true, init.span);
+            let local = self.new_local(
+                name,
+                ty,
+                true,
+                1,
+                bpc_parser::QualifierFlags::default(),
+                init.span,
+            );
             self.bind(name, Binding::Local(local));
             return HirStmt::new(
                 HirStmtKind::Let {

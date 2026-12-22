@@ -1,4 +1,4 @@
-use crate::ast::{ContractKind, ItemKind, Program};
+use crate::ast::{ContractKind, ItemKind, Program, StmtKind};
 use crate::parse_program;
 
 fn parse_ok(source: &str) -> Program {
@@ -151,6 +151,29 @@ fn folds_comptime_function_calls() {
         panic!("expected folded literal");
     };
     assert_eq!(text, "42");
+}
+
+#[test]
+fn aligned_local_survives_module_loader_monomorphization() {
+    let source = "fn work() -> i64 {\n\
+        let buf: Aligned<64, [4]i64> = [1, 2, 3, 4]\n\
+        return buf[0]\n\
+        }\n\
+        fn main() { print_i64(work()) }";
+    let program = crate::load_program(source, "test.bplus").expect("load program");
+    let work = program
+        .items()
+        .iter()
+        .find_map(|item| match &item.kind {
+            ItemKind::Function(function) if function.name == "work" => Some(function),
+            _ => None,
+        })
+        .expect("work");
+    let StmtKind::Let(let_stmt) = &work.body.statements[0].kind else {
+        panic!("expected let");
+    };
+    let ty = let_stmt.ty.as_ref().expect("annotated type");
+    assert_eq!(ty.render(), "Aligned<64, [4]i64>");
 }
 
 #[test]

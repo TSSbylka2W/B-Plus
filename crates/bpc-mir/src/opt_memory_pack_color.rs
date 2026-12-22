@@ -140,7 +140,12 @@ pub fn color_slots(function: &mut MirFunction, info: &AddrInfo) -> bool {
             color = color.saturating_add(1);
         }
         if color >= color_slots.len() {
-            color_slots.push(MirSlot { bytes: 0, align: 1 });
+            color_slots.push(MirSlot {
+                bytes: 0,
+                align: 1,
+                unique: false,
+                disjoint: false,
+            });
         }
         assigned[index] = Some(color);
         let old = eligible[index];
