@@ -190,9 +190,12 @@ impl Module {
         self.meta.push(format!(
             "!{interleave} = !{{!\"llvm.loop.interleave.count\", i32 4}}"
         ));
+        let align = self.meta.len();
+        self.meta
+            .push(format!("!{align} = !{{!\"llvm.loop.align\", i32 64}}"));
         let id = self.meta.len();
         self.meta.push(format!(
-            "!{id} = distinct !{{!{id}, !{vectorize}, !{interleave}}}"
+            "!{id} = distinct !{{!{id}, !{vectorize}, !{interleave}, !{align}}}"
         ));
         self.loop_meta = Some(id);
         id

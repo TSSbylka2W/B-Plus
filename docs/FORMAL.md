@@ -734,11 +734,11 @@ vregs на функцию, `≤ 2 048` инструкций на блок, чи�
 ограничено (супероптимизатор и e-graph — `≤ 64` с масштабированием по
 весу блоков/глубине циклов и горячим порядком, дополнительный лёгкий
 e-graph — `8`, FFT-свёртка — `2`, tropical и dual — `8`). If-conversion
-сворачивает ромб только при `≤ 3` простых инструкциях на ветвь и
-дисбалансе `≤ 3`, пропуская блоки с вызовами; дополнительно он не трогает
-ромбы со сравнением байтового (`i8`/`u8`) значения с константой, чтобы
-ветвление по байту не превращалось в `select`; tropical не трогает блоки
-с atomic/fence/mutex/futex/`cpu_pause`.
+сворачивает ромб при ветвях до 6 простых инструкций и дисбалансе до 6,
+пропуская блоки с вызовами; дополнительно он не трогает ромбы со сравнением
+байтового (`i8`/`u8`) значения с константой, чтобы ветвление по байту не
+превращалось в `select`; tropical не трогает блоки с
+atomic/fence/mutex/futex/`cpu_pause`.
 
 **SAT/CEGIS-супероптимизатор** (`opt_sat.rs`, `opt_superopt*.rs`).
 Кандидат — формула `e` над `k ≤ 3` битовыми листьями с операциями
@@ -946,23 +946,25 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 в `proof_tests`. Профили Cargo: чистая release-сборка 130.9 с → 41.5 с
 (`lto = "thin"`, `codegen-units = 16`), `matmul_large` дал ту же контрольную
 сумму и 61.16/62.53 мс (в пределах шума к 60.07/61.58 мс).
-Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-22 09:12, LLVM `-O3 -march=native`
-против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.22,
-`matmul_large` 0.52, `loop_sum` 0.62, `parallel_reduce` 0.62,
-`varint_decode` 0.67, `conv2d_stencil` 0.69, `mpmc_pipeline` 0.78 (81.93
-против 104.67 мс), `nbody` 0.78, `json_scan` 0.79, `simd_hashmap` 0.79,
-`sobel_blur_simd` 0.80, `work_stealing_queue` 0.83, `sieve` 0.88,
-`matmul` 0.90, `sha256_blocks` 0.92 (43.75 против 47.51 мс), `fib` 0.93,
-`http_json_serde` 0.93, `regex_dfa` 0.98, `hash_probe` 0.99,
-`raytrace_bvh` 0.99; медленнее `arena_tree` 1.03, `sort` 1.06, `chacha20`
-1.08, `lz_compress` 1.14, `collatz` 1.29 и `astar_grid` 1.34. Пик памяти
-B-Plus ниже Rust на всех 26 задачах (0.66–0.97x); `http_json_serde` —
-3.21 против 3.55 MiB после авто-освобождения временных строк (раньше
-57.34 MiB), `arena_tree` — 18.05 против 18.61 MiB после упаковки арены
-в два блока, `simd_hashmap` — 20.76 против 21.44 MiB, `sobel_blur_simd` —
-14.99 против 15.68 MiB. Перед этим прогоном: if-conversion в
-`opt_select_view.rs` не сворачивает ромбы со сравнением `i8`/`u8` с
-константой; `bpc-llvm` выдаёт `alwaysinline`/`memory(...)` для
+Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-22 09:28, LLVM `-O3 -march=native`
+против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.20,
+`matmul_large` 0.52, `parallel_reduce` 0.60, `loop_sum` 0.62,
+`conv2d_stencil` 0.67, `nbody` 0.75, `varint_decode` 0.77, `json_scan` 0.78,
+`mpmc_pipeline` 0.79 (42.73 против 54.16 мс), `fib` 0.81,
+`simd_hashmap` 0.81, `sobel_blur_simd` 0.83, `matmul` 0.88,
+`sha256_blocks` 0.90 (23.63 против 26.25 мс), `http_json_serde` 0.93,
+`raytrace_bvh` 0.96, `sieve` 0.96, `work_stealing_queue` 0.99; паритет
+`collatz` 1.00; медленнее `hash_probe` 1.02, `regex_dfa` 1.02, `sort` 1.03,
+`chacha20` 1.06, `arena_tree` 1.08, `lz_compress` 1.15 и `astar_grid` 1.27.
+Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.97x);
+`http_json_serde` — 3.21 против 3.54 MiB после авто-освобождения временных
+строк (раньше 57.34 MiB), `arena_tree` — 18.05 против 18.62 MiB после
+упаковки арены в два блока, `simd_hashmap` — 20.76 против 21.45 MiB,
+`sobel_blur_simd` — 14.99 против 15.67 MiB. Перед этим прогоном:
+if-conversion в `opt_select_view.rs` сворачивает ромбы с ветвями до 6
+простых инструкций, но не трогает сравнения `i8`/`u8` с константой;
+заголовки MIR-циклов получают `llvm.loop.align` на 64 байта;
+`bpc-llvm` выдаёт `alwaysinline`/`memory(...)` для
 `MemRead*`/`MemWrite*`/`MemSet`/`MemCopy` и `alwaysinline` для
 `MemAlloc*`, а несекретные функции и рантайм-билтины получают общий
 `#2` с `+avx2,+bmi2,+popcnt,+aes`; некомпактный поворот в
@@ -972,7 +974,9 @@ B-Plus ниже Rust на всех 26 задачах (0.66–0.97x); `http_json_
 `channel_close(&Channel)`/`channel_free(&mut)`.
 `collatz`, `sieve` и другие близкие к 1.0x задачи шумят между прогонами; на
 общем Windows-хосте отдельные min-значения заметно плавают (например,
-`collatz` 0.97–1.29x между прогонами, `sort` 0.94–1.06x). Старый 1D tiling
+`collatz` 0.97–1.29x между прогонами, `sort` 0.94–1.06x), а абсолютные
+времена зависят от текущей частоты CPU (в этом прогоне все клетки примерно
+вдвое быстрее предыдущего при близких отношениях). Старый 1D tiling
 (`opt_tiling.rs`) остаётся тестовым:
 чередующийся A/B на `matmul_large` (20 раундов, одинаковая контрольная сумма)
 дал median 63.76 мс ON против 58.94 мс OFF, то есть примерно на 8%
