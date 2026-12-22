@@ -8,6 +8,11 @@ $ErrorActionPreference = "Stop"
 
 $e2eDir = $PSScriptRoot
 $root = Split-Path -Parent (Split-Path -Parent $e2eDir)
+$e2eTemp = Join-Path $root "target/e2e-tmp"
+New-Item -ItemType Directory -Path $e2eTemp -Force | Out-Null
+# Keep generated executables and captured output under an excluded directory.
+$env:TMP = $e2eTemp
+$env:TEMP = $e2eTemp
 if (-not $Bpc) {
     $hostIsWindows = -not [bool]$IsLinux
     $candidate = if ($hostIsWindows) { "bpc.exe" } else { "bpc" }
@@ -123,8 +128,8 @@ foreach ($line in $cases) {
     if ($stdinPath -and -not (Test-Path $stdinPath)) { $failed++; Write-Host "[FAIL] $name - stdin file not found: $stdinPath" -ForegroundColor Red; continue }
 
     if ($mode -eq "freestanding") {
-        $elf = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".elf")
-        $flat = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".bin")
+        $elf = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".elf")
+        $flat = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".bin")
         $problems = @()
         try {
             $proc = Start-Process -FilePath $Bpc `
@@ -178,9 +183,9 @@ foreach ($line in $cases) {
     }
 
     if ($mode -eq "llvm") {
-        $outFile = [System.IO.Path]::GetTempFileName()
-        $errFile = [System.IO.Path]::GetTempFileName()
-        $irFile = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".ll")
+        $outFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".out")
+        $errFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".err")
+        $irFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".ll")
         $problems = @()
         try {
             if ($clangAvailable) {
@@ -240,8 +245,8 @@ foreach ($line in $cases) {
     if ($canRun) {
         $argList = @("run", $src)
         if ($Target -ne "host") { $argList += @("--target", $Target) }
-        $outFile = [System.IO.Path]::GetTempFileName()
-        $errFile = [System.IO.Path]::GetTempFileName()
+        $outFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".out")
+        $errFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".err")
         try {
             $spArgs = @{
                 FilePath = $Bpc
@@ -275,9 +280,9 @@ foreach ($line in $cases) {
             if ($err) { Write-Host "  stderr:   $(($err | Out-String).Trim())" -ForegroundColor Yellow }
         }
     } else {
-        $image = Join-Path ([System.IO.Path]::GetTempPath()) ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName())
-        $outFile = [System.IO.Path]::GetTempFileName()
-        $errFile = [System.IO.Path]::GetTempFileName()
+        $image = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName())
+        $outFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".out")
+        $errFile = Join-Path $e2eTemp ("bpc_e2e_" + [System.IO.Path]::GetRandomFileName() + ".err")
         try {
             $proc = Start-Process -FilePath $Bpc `
                 -ArgumentList @("run", $src, "--target", $Target, "-o", $image) `
