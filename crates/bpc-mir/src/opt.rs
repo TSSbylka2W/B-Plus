@@ -20,6 +20,7 @@ pub fn optimize_program(program: &mut MirProgram) {
         }
         optimize_function(function, &builtins);
     }
+    crate::opt_return_range::infer_return_ranges(program);
     crate::opt_string_free::free_strings(program);
     for function in &program.functions {
         if function.secret {

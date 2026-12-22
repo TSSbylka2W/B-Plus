@@ -1,6 +1,6 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr};
-use crate::opt_range::{MAX_VALUE, MIN_VALUE, Range, get, transfer_instr};
+use crate::opt_range::{CallContext, MAX_VALUE, MIN_VALUE, Range, get, transfer_instr_with};
 use bpc_parser::ast::BinaryOp;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -11,7 +11,14 @@ pub struct InstrFacts {
 }
 
 pub fn range_facts(function: &MirFunction) -> Vec<Vec<InstrFacts>> {
-    let states = crate::opt_bce::range_states(function);
+    range_facts_with(function, None)
+}
+
+pub fn range_facts_with(
+    function: &MirFunction,
+    calls: Option<&CallContext<'_>>,
+) -> Vec<Vec<InstrFacts>> {
+    let states = crate::opt_bce::range_states_with(function, calls);
     let total = function.total;
     function
         .blocks
@@ -25,7 +32,7 @@ pub fn range_facts(function: &MirFunction) -> Vec<Vec<InstrFacts>> {
                 .map(|instr| {
                     let before = state.clone();
                     if let Some(values) = state.as_mut() {
-                        transfer_instr(instr, values);
+                        transfer_instr_with(instr, values, calls);
                     }
                     facts_for(instr, before.as_deref(), state.as_deref(), total)
                 })

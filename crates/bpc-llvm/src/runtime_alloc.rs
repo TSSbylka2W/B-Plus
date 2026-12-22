@@ -29,14 +29,18 @@ fn alloc_lines(module: &mut Module, zeroed: bool) -> Vec<String> {
         module.require_extern("malloc", MALLOC_DECL);
         "  %raw = call ptr @malloc(i64 %a0)"
     };
+    let prof = {
+        let id = module.branch_weights_node();
+        format!(", !prof !{id}")
+    };
     vec![
         "entry:".to_owned(),
         "  %ok = icmp sgt i64 %a0, 0".to_owned(),
-        "  br i1 %ok, label %alloc, label %fail".to_owned(),
+        format!("  br i1 %ok, label %alloc, label %fail{prof}"),
         "alloc:".to_owned(),
         request.to_owned(),
         "  %empty = icmp eq ptr %raw, null".to_owned(),
-        "  br i1 %empty, label %fail, label %done".to_owned(),
+        format!("  br i1 %empty, label %fail, label %done{prof}"),
         "done:".to_owned(),
         "  ret ptr %raw".to_owned(),
         "fail:".to_owned(),
@@ -67,6 +71,10 @@ fn mem_free(module: &mut Module) -> String {
 
 fn mem_free_secret(module: &mut Module) -> String {
     module.require_intrinsic("llvm.memset.p0.i64", MEMSET_DECL);
+    let prof = {
+        let id = module.branch_weights_node();
+        format!(", !prof !{id}")
+    };
     crate::runtime_mem::finish(
         BuiltinFunction::MemFreeSecret,
         vec![
@@ -74,7 +82,7 @@ fn mem_free_secret(module: &mut Module) -> String {
             "  %empty = icmp eq ptr %a0, null".to_owned(),
             "  %neg = icmp slt i64 %a1, 0".to_owned(),
             "  %bad = or i1 %empty, %neg".to_owned(),
-            "  br i1 %bad, label %fail, label %clear".to_owned(),
+            format!("  br i1 %bad, label %fail, label %clear{prof}"),
             "clear:".to_owned(),
             "  call void @llvm.memset.p0.i64(ptr %a0, i8 0, i64 %a1, i1 false)".to_owned(),
             "  ret i64 0".to_owned(),

@@ -111,6 +111,7 @@ mod opt_polyhedral_tiling;
 mod opt_range;
 mod opt_range_ops;
 mod opt_report;
+mod opt_return_range;
 mod opt_sat;
 #[cfg(test)]
 mod opt_sat_egraph_tests;
@@ -209,6 +210,8 @@ pub use ir::{
 };
 pub use lower::lower_program;
 pub use opt::optimize_program;
-pub use opt_range::{Range, nonnegative_positions, position_ranges};
-pub use opt_report::{InstrFacts, range_facts};
+pub use opt_range::{
+    CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,
+};
+pub use opt_report::{InstrFacts, range_facts, range_facts_with};
 pub use verify::verify_program;

@@ -5,6 +5,11 @@ use bpc_hir::BuiltinFunction;
 const MEMCPY_DECL: &str = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)";
 const MEMSET_DECL: &str = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)";
 
+fn prof(module: &mut Module) -> String {
+    let id = module.branch_weights_node();
+    format!(", !prof !{id}")
+}
+
 pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, LlvmError> {
     match kind {
         BuiltinFunction::MemAlloc
@@ -19,16 +24,16 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
         BuiltinFunction::SecretEqCt => Ok(mem_const_eq(module, true)),
         BuiltinFunction::MemCopy => Ok(mem_copy(module)),
         BuiltinFunction::MemSet => Ok(mem_set(module)),
-        BuiltinFunction::MemReadU8 => Ok(mem_read(false)),
-        BuiltinFunction::MemReadI64 => Ok(mem_read(true)),
-        BuiltinFunction::MemWriteU8 => Ok(mem_write(false)),
-        BuiltinFunction::MemWriteI64 => Ok(mem_write(true)),
+        BuiltinFunction::MemReadU8 => Ok(mem_read(module, false)),
+        BuiltinFunction::MemReadI64 => Ok(mem_read(module, true)),
+        BuiltinFunction::MemWriteU8 => Ok(mem_write(module, false)),
+        BuiltinFunction::MemWriteI64 => Ok(mem_write(module, true)),
         BuiltinFunction::TaintSliceChecked => Ok(crate::runtime_perf::taint_slice_checked()),
         BuiltinFunction::NonceConsume => Ok(finish(
             BuiltinFunction::NonceConsume,
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
         )),
-        BuiltinFunction::MemFindPattern => Ok(mem_find_pattern()),
+        BuiltinFunction::MemFindPattern => Ok(mem_find_pattern(module)),
         BuiltinFunction::MemChecksum32 => Ok(crate::runtime_perf::mem_checksum32()),
         BuiltinFunction::PinCurrentThread => Ok(finish(
             BuiltinFunction::PinCurrentThread,
@@ -68,12 +73,13 @@ fn mem_const_eq(module: &mut Module, secret: bool) -> String {
     } else {
         BuiltinFunction::MemConstEq
     };
+    let prof = prof(module);
     finish(
         kind,
         vec![
             "entry:".to_owned(),
             "  %neg = icmp slt i64 %a2, 0".to_owned(),
-            "  br i1 %neg, label %fail, label %compare".to_owned(),
+            format!("  br i1 %neg, label %fail, label %compare{prof}"),
             "compare:".to_owned(),
             "  %cmp = call i32 @memcmp(ptr %a0, ptr %a1, i64 %a2)".to_owned(),
             "  %same = icmp eq i32 %cmp, 0".to_owned(),
@@ -87,12 +93,13 @@ fn mem_const_eq(module: &mut Module, secret: bool) -> String {
 
 fn mem_copy(module: &mut Module) -> String {
     module.require_intrinsic("llvm.memcpy.p0.p0.i64", MEMCPY_DECL);
+    let prof = prof(module);
     finish(
         BuiltinFunction::MemCopy,
         vec![
             "entry:".to_owned(),
             "  %neg = icmp slt i64 %a2, 0".to_owned(),
-            "  br i1 %neg, label %fail, label %copy".to_owned(),
+            format!("  br i1 %neg, label %fail, label %copy{prof}"),
             "copy:".to_owned(),
             "  call void @llvm.memcpy.p0.p0.i64(ptr %a0, ptr %a1, i64 %a2, i1 false)".to_owned(),
             "  ret i64 %a2".to_owned(),
@@ -104,12 +111,13 @@ fn mem_copy(module: &mut Module) -> String {
 
 fn mem_set(module: &mut Module) -> String {
     module.require_intrinsic("llvm.memset.p0.i64", MEMSET_DECL);
+    let prof = prof(module);
     finish(
         BuiltinFunction::MemSet,
         vec![
             "entry:".to_owned(),
             "  %neg = icmp slt i64 %a2, 0".to_owned(),
-            "  br i1 %neg, label %fail, label %fill".to_owned(),
+            format!("  br i1 %neg, label %fail, label %fill{prof}"),
             "fill:".to_owned(),
             "  %byte = trunc i64 %a1 to i8".to_owned(),
             "  call void @llvm.memset.p0.i64(ptr %a0, i8 %byte, i64 %a2, i1 false)".to_owned(),
@@ -120,7 +128,7 @@ fn mem_set(module: &mut Module) -> String {
     )
 }
 
-fn mem_read(wide: bool) -> String {
+fn mem_read(module: &mut Module, wide: bool) -> String {
     let kind = if wide {
         BuiltinFunction::MemReadI64
     } else {
@@ -140,10 +148,11 @@ fn mem_read(wide: bool) -> String {
             "  ret i64 %value".to_owned(),
         ]
     };
+    let prof = prof(module);
     let mut body = vec![
         "entry:".to_owned(),
         "  %neg = icmp slt i64 %a1, 0".to_owned(),
-        "  br i1 %neg, label %fail, label %read".to_owned(),
+        format!("  br i1 %neg, label %fail, label %read{prof}"),
         "read:".to_owned(),
     ];
     body.extend(lines);
@@ -152,7 +161,7 @@ fn mem_read(wide: bool) -> String {
     finish(kind, body)
 }
 
-fn mem_write(wide: bool) -> String {
+fn mem_write(module: &mut Module, wide: bool) -> String {
     let kind = if wide {
         BuiltinFunction::MemWriteI64
     } else {
@@ -172,10 +181,11 @@ fn mem_write(wide: bool) -> String {
             "  ret i64 0".to_owned(),
         ]
     };
+    let prof = prof(module);
     let mut body = vec![
         "entry:".to_owned(),
         "  %neg = icmp slt i64 %a1, 0".to_owned(),
-        "  br i1 %neg, label %fail, label %write".to_owned(),
+        format!("  br i1 %neg, label %fail, label %write{prof}"),
         "write:".to_owned(),
     ];
     body.extend(store);
@@ -184,7 +194,8 @@ fn mem_write(wide: bool) -> String {
     finish(kind, body)
 }
 
-fn mem_find_pattern() -> String {
+fn mem_find_pattern(module: &mut Module) -> String {
+    let prof = prof(module);
     finish(
         BuiltinFunction::MemFindPattern,
         vec![
@@ -196,7 +207,7 @@ fn mem_find_pattern() -> String {
             "  %toobig = icmp sgt i64 %a3, %a1".to_owned(),
             "  %bad1 = or i1 %lenbad, %patbad".to_owned(),
             "  %bad = or i1 %bad1, %toobig".to_owned(),
-            "  br i1 %bad, label %notfound, label %init".to_owned(),
+            format!("  br i1 %bad, label %notfound, label %init{prof}"),
             "init:".to_owned(),
             "  %limit = sub i64 %a1, %a3".to_owned(),
             "  br label %outer".to_owned(),

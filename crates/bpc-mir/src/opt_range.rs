@@ -1,6 +1,14 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr};
 use crate::opt_range_ops::{binary_range, unary_range};
+use bpc_hir::{BuiltinFunction, FunctionId};
+use std::collections::HashMap;
+
+pub struct CallContext<'a> {
+    pub callees: &'a HashMap<MirVReg, FunctionId>,
+    pub returns: &'a HashMap<FunctionId, (i64, i64)>,
+    pub builtins: &'a HashMap<FunctionId, BuiltinFunction>,
+}
 
 pub const MIN_VALUE: i64 = i64::MIN;
 pub const MAX_VALUE: i64 = i64::MAX;
@@ -86,8 +94,15 @@ pub fn nonnegative_positions(function: &MirFunction) -> Vec<Vec<Vec<bool>>> {
 }
 
 pub fn position_ranges(function: &MirFunction) -> Vec<Vec<Vec<Range>>> {
+    position_ranges_with(function, None)
+}
+
+pub fn position_ranges_with(
+    function: &MirFunction,
+    calls: Option<&CallContext<'_>>,
+) -> Vec<Vec<Vec<Range>>> {
     let count = function.vregs.len();
-    let states = crate::opt_bce::range_states(function);
+    let states = crate::opt_bce::range_states_with(function, calls);
     function
         .blocks
         .iter()
@@ -102,7 +117,7 @@ pub fn position_ranges(function: &MirFunction) -> Vec<Vec<Vec<Range>>> {
                         .as_ref()
                         .map_or_else(|| vec![Range::top(); count], Clone::clone);
                     if let Some(values) = state.as_mut() {
-                        transfer_instr(instr, values);
+                        transfer_instr_with(instr, values, calls);
                     }
                     row
                 })
@@ -112,6 +127,10 @@ pub fn position_ranges(function: &MirFunction) -> Vec<Vec<Vec<Range>>> {
 }
 
 pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
+    transfer_instr_with(instr, state, None);
+}
+
+pub fn transfer_instr_with(instr: &MirInstr, state: &mut [Range], calls: Option<&CallContext<'_>>) {
     match instr {
         MirInstr::Const { dest, value } => {
             let range = match value {
@@ -179,9 +198,14 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
             };
             set(state, *dest, range);
         }
-        MirInstr::Call { dest, .. } => {
+        MirInstr::Call {
+            dest, callee, args, ..
+        } => {
             if let Some(dest) = dest {
-                set(state, *dest, Range::top());
+                let range = calls.map_or_else(Range::top, |context| {
+                    call_result_range(context, state, *callee, args)
+                });
+                set(state, *dest, range);
             }
         }
         MirInstr::Store { .. }
@@ -193,5 +217,38 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Range]) {
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. }
         | MirInstr::Prefetch { .. } => {}
+    }
+}
+
+fn call_result_range(
+    context: &CallContext<'_>,
+    state: &[Range],
+    callee: MirVReg,
+    args: &[MirVReg],
+) -> Range {
+    let Some(id) = context.callees.get(&callee).copied() else {
+        return Range::top();
+    };
+    if let Some(kind) = context.builtins.get(&id).copied() {
+        return builtin_result_range(kind, state, args);
+    }
+    match context.returns.get(&id).copied() {
+        Some((lo, hi)) if lo <= hi => Range { lo, hi },
+        _ => Range::top(),
+    }
+}
+
+fn builtin_result_range(kind: BuiltinFunction, state: &[Range], args: &[MirVReg]) -> Range {
+    match kind {
+        BuiltinFunction::MemReadU8 => {
+            let offset_nonnegative = args.get(1).is_some_and(|reg| get(state, *reg).lo >= 0);
+            if offset_nonnegative {
+                Range { lo: 0, hi: 255 }
+            } else {
+                Range { lo: -1, hi: 255 }
+            }
+        }
+        BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 => Range { lo: -1, hi: 0 },
+        _ => Range::top(),
     }
 }
