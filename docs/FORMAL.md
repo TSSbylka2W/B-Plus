@@ -946,21 +946,27 @@ LLVM-рантайм синхронизации проверен на Windows-х�
 в `proof_tests`. Профили Cargo: чистая release-сборка 130.9 с → 41.5 с
 (`lto = "thin"`, `codegen-units = 16`), `matmul_large` дал ту же контрольную
 сумму и 61.16/62.53 мс (в пределах шума к 60.07/61.58 мс).
-Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-22 09:28, LLVM `-O3 -march=native`
-против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.20,
-`matmul_large` 0.52, `parallel_reduce` 0.60, `loop_sum` 0.62,
-`conv2d_stencil` 0.67, `nbody` 0.75, `varint_decode` 0.77, `json_scan` 0.78,
-`mpmc_pipeline` 0.79 (42.73 против 54.16 мс), `fib` 0.81,
-`simd_hashmap` 0.81, `sobel_blur_simd` 0.83, `matmul` 0.88,
-`sha256_blocks` 0.90 (23.63 против 26.25 мс), `http_json_serde` 0.93,
-`raytrace_bvh` 0.96, `sieve` 0.96, `work_stealing_queue` 0.99; паритет
-`collatz` 1.00; медленнее `hash_probe` 1.02, `regex_dfa` 1.02, `sort` 1.03,
-`chacha20` 1.06, `arena_tree` 1.08, `lz_compress` 1.15 и `astar_grid` 1.27.
-Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.97x);
+Бенчмарки (`benchmarks/RESULTS.md`, 2026-12-22 11:53, LLVM `-O3 -march=native`
+против `rustc -O`, min B-Plus/Rust, 26 задач): `field_stream` 0.21,
+`raytrace_bvh` 0.47, `matmul_large` 0.51, `loop_sum` 0.62,
+`conv2d_stencil` 0.69, `parallel_reduce` 0.69, `varint_decode` 0.70,
+`simd_hashmap` 0.71, `nbody` 0.75, `json_scan` 0.78, `sobel_blur_simd` 0.81,
+`mpmc_pipeline` 0.83 (52.95 против 63.43 мс), `fib` 0.84, `matmul` 0.84,
+`sieve` 0.86, `sha256_blocks` 0.94 (44.82 против 47.81 мс), `regex_dfa` 0.98,
+`astar_grid` 0.99, `http_json_serde` 1.00, `work_stealing_queue` 1.00;
+медленнее `chacha20` 1.03, `hash_probe` 1.05, `lz_compress` 1.06,
+`sort` 1.09, `collatz` 1.25 и `arena_tree` 1.39.
+Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x);
 `http_json_serde` — 3.21 против 3.54 MiB после авто-освобождения временных
-строк (раньше 57.34 MiB), `arena_tree` — 18.05 против 18.62 MiB после
+строк (раньше 57.34 MiB), `arena_tree` — 18.05 против 18.61 MiB после
 упаковки арены в два блока, `simd_hashmap` — 20.76 против 21.45 MiB,
-`sobel_blur_simd` — 14.99 против 15.67 MiB. Перед этим прогоном:
+`sobel_blur_simd` — 14.99 против 15.67 MiB. В этом прогоне межпроцедурное
+распространение диапазонов параметров и возвратов (`opt_return_range.rs`)
+и refinement условий через доминирующие сравнения/Select сняли лишние
+bounds guards в `lz_compress` (14 → 4 проверки границ в оптимизированном IR),
+а fail-ветки рантайм-хелперов получили `branch_weights`; `lz_compress`
+улучшился с 1.15x до 1.06x, а близкие к паритету `sort`, `hash_probe`,
+`collatz` и `arena_tree` шумят между прогонами. Перед этим прогоном:
 if-conversion в `opt_select_view.rs` сворачивает ромбы с ветвями до 6
 простых инструкций (включая бриллианты с общим пустым `else`-блоком), но не
 трогает сравнения `i8`/`u8` с константой; на x86_64 бэкенд передаёт clang

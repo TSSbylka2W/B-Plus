@@ -45,7 +45,7 @@ pub fn emit_function(
         .cloned()
         .ok_or_else(|| LlvmError::new(format!("missing signature for `{}`", function.name)))?;
     let analysis = FunctionAnalysis::new(program, function);
-    let facts = bpc_mir::range_facts(function);
+    let facts = analysis.facts.clone();
     let mut emitter = FnEmitter::new(module, function, sig, analysis, facts);
     emitter.emit_all()?;
     Ok(emitter.finish())

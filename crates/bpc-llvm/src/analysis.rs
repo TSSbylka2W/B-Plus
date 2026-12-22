@@ -1,9 +1,10 @@
 use crate::analysis_origin::{OriginInfo, compute_origins};
 use crate::analysis_ptr::infer_pointer_flags;
 use crate::support::{DOUBLE, PTR, scalar_type};
-use bpc_hir::FunctionId;
+use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirVReg, Range};
 use bpc_typecheck::Ty;
+use std::collections::HashMap;
 
 pub struct FunctionAnalysis {
     pub vtypes: Vec<&'static str>,
@@ -11,6 +12,7 @@ pub struct FunctionAnalysis {
     pub const_int: Vec<Option<u64>>,
     pub single_range: Vec<Option<Range>>,
     pub position_ranges: Vec<Vec<Vec<Range>>>,
+    pub facts: Vec<Vec<bpc_mir::InstrFacts>>,
     pub origins: Vec<OriginInfo>,
     pub origin_of: Vec<Option<usize>>,
 }
@@ -167,10 +169,27 @@ impl FunctionAnalysis {
                 }
             }
         }
-        let facts = bpc_mir::range_facts(function);
-        let single_range = compute_ranges(function, &def_count, &facts);
-        let position_ranges = bpc_mir::position_ranges(function);
         let callee = compute_callees(function);
+        let callees: HashMap<MirVReg, FunctionId> = callee
+            .iter()
+            .enumerate()
+            .filter_map(|(index, id)| id.map(|id| (MirVReg::new(index), id)))
+            .collect();
+        let returns: HashMap<FunctionId, (i64, i64)> = program
+            .functions
+            .iter()
+            .filter_map(|item| item.return_range.map(|range| (item.id, range)))
+            .collect();
+        let builtins: HashMap<FunctionId, BuiltinFunction> =
+            program.builtins.iter().copied().collect();
+        let context = bpc_mir::CallContext {
+            callees: &callees,
+            returns: &returns,
+            builtins: &builtins,
+        };
+        let facts = bpc_mir::range_facts_with(function, Some(&context));
+        let single_range = compute_ranges(function, &def_count, &facts);
+        let position_ranges = bpc_mir::position_ranges_with(function, Some(&context));
         let (origins, origin_of) = compute_origins(program, function, &def_count);
         Self {
             vtypes,
@@ -178,6 +197,7 @@ impl FunctionAnalysis {
             const_int,
             single_range,
             position_ranges,
+            facts,
             origins,
             origin_of,
         }

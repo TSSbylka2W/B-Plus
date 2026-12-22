@@ -94,19 +94,18 @@ Emp 1.  681 workspace-тест; E2E: 80 кейсов на Windows-цели,
         77 — на Linux-цели (3 Windows-only). Срез 2026-12-22.
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
 Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
-        benchmarks/RESULTS.md, 2026-12-22 09:28): field_stream 0.20 ·
-        matmul_large 0.52 · parallel_reduce 0.60 · loop_sum 0.62 ·
-        conv2d_stencil 0.67 · nbody 0.75 · varint_decode 0.77 ·
-        json_scan 0.78 · mpmc_pipeline 0.79 · fib 0.81 ·
-        simd_hashmap 0.81 · sobel_blur_simd 0.83 · matmul 0.88 ·
-        sha256_blocks 0.90 · http_json_serde 0.93 · raytrace_bvh 0.96 ·
-        sieve 0.96 · work_stealing_queue 0.99;
-        паритет: collatz 1.00; медленнее: hash_probe 1.02,
-        regex_dfa 1.02, sort 1.03, chacha20 1.06, arena_tree 1.08,
-        lz_compress 1.15, astar_grid 1.27.
-        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.97x;
-        в обычных задачах 3.18–3.39 MiB против 3.50–3.61 MiB,
-        arena_tree 18.05 против 18.62 MiB, simd_hashmap 20.76 против
+        benchmarks/RESULTS.md, 2026-12-22 11:53): field_stream 0.21 ·
+        raytrace_bvh 0.47 · matmul_large 0.51 · loop_sum 0.62 ·
+        conv2d_stencil 0.69 · parallel_reduce 0.69 · varint_decode 0.70 ·
+        simd_hashmap 0.71 · nbody 0.75 · json_scan 0.78 ·
+        sobel_blur_simd 0.81 · mpmc_pipeline 0.83 · fib 0.84 ·
+        matmul 0.84 · sieve 0.86 · sha256_blocks 0.94 · regex_dfa 0.98 ·
+        astar_grid 0.99 · http_json_serde 1.00 · work_stealing_queue 1.00;
+        медленнее: chacha20 1.03, hash_probe 1.05, lz_compress 1.06,
+        sort 1.09, collatz 1.25, arena_tree 1.39.
+        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.65–0.97x;
+        в обычных задачах 3.18–3.39 MiB против 3.50–3.63 MiB,
+        arena_tree 18.05 против 18.61 MiB, simd_hashmap 20.76 против
         21.45 MiB, sobel_blur_simd 14.99 против 15.67 MiB).
 ```
 
@@ -532,17 +531,16 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
 No mechanical formal proof exists; the limits are listed in
 [docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 681 workspace tests;
 E2E 80 on Windows and 77 on the Linux target; benchmarks (B-Plus/Rust by min,
-26 tasks, 2026-12-22 09:28): field_stream 0.20, matmul_large 0.52,
-parallel_reduce 0.60, loop_sum 0.62, conv2d_stencil 0.67, nbody 0.75,
-varint_decode 0.77, json_scan 0.78, mpmc_pipeline 0.79, fib 0.81,
-simd_hashmap 0.81, sobel_blur_simd 0.83, matmul 0.88,
-sha256_blocks 0.90, http_json_serde 0.93, raytrace_bvh 0.96,
-sieve 0.96, work_stealing_queue 0.99; parity on collatz 1.00;
-slower on hash_probe 1.02, regex_dfa 1.02, sort 1.03, chacha20 1.06,
-arena_tree 1.08, lz_compress 1.15 and astar_grid 1.27.
-B-Plus peak memory is lower on all 26 tasks (0.66-0.97x;
-3.18-3.39 MiB vs 3.50-3.61 MiB on regular tasks, arena_tree 18.05 vs
-18.62 MiB, simd_hashmap 20.76 vs 21.45 MiB, sobel_blur_simd 14.99 vs
+26 tasks, 2026-12-22 11:53): field_stream 0.21, raytrace_bvh 0.47,
+matmul_large 0.51, loop_sum 0.62, conv2d_stencil 0.69, parallel_reduce 0.69,
+varint_decode 0.70, simd_hashmap 0.71, nbody 0.75, json_scan 0.78,
+sobel_blur_simd 0.81, mpmc_pipeline 0.83, fib 0.84, matmul 0.84, sieve 0.86,
+sha256_blocks 0.94, regex_dfa 0.98, astar_grid 0.99, http_json_serde 1.00,
+work_stealing_queue 1.00; slower on chacha20 1.03, hash_probe 1.05,
+lz_compress 1.06, sort 1.09, collatz 1.25 and arena_tree 1.39.
+B-Plus peak memory is lower on all 26 tasks (0.65-0.97x;
+3.18-3.39 MiB vs 3.50-3.63 MiB on regular tasks, arena_tree 18.05 vs
+18.61 MiB, simd_hashmap 20.76 vs 21.45 MiB, sobel_blur_simd 14.99 vs
 15.67 MiB)
 ([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
 

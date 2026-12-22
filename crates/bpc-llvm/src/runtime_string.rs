@@ -17,6 +17,10 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
 }
 
 fn str_concat(module: &mut Module) -> String {
+    let prof = {
+        let id = module.branch_weights_node();
+        format!(", !prof !{id}")
+    };
     module.require_extern("strlen", "declare i64 @strlen(ptr)");
     module.mark_runtime(BuiltinFunction::MemAlloc);
     module.require_intrinsic("llvm.memcpy.p0.p0.i64", MEMCPY_DECL);
@@ -30,7 +34,7 @@ fn str_concat(module: &mut Module) -> String {
             "  %size = add i64 %sum, 1".to_owned(),
             "  %buffer = call fastcc ptr @bpc_rt_mem_alloc(i64 %size)".to_owned(),
             "  %failed = icmp eq ptr %buffer, null".to_owned(),
-            "  br i1 %failed, label %fail, label %copy".to_owned(),
+            format!("  br i1 %failed, label %fail, label %copy{prof}"),
             "copy:".to_owned(),
             "  call void @llvm.memcpy.p0.p0.i64(ptr %buffer, ptr %a0, i64 %left_len, i1 false)"
                 .to_owned(),
@@ -47,6 +51,10 @@ fn str_concat(module: &mut Module) -> String {
 }
 
 fn i64_to_string(module: &mut Module) -> String {
+    let prof = {
+        let id = module.branch_weights_node();
+        format!(", !prof !{id}")
+    };
     module.mark_runtime(BuiltinFunction::MemAlloc);
     module.require_intrinsic("llvm.memmove.p0.p0.i64", MEMMOVE_DECL);
     concat_lines(
@@ -55,7 +63,7 @@ fn i64_to_string(module: &mut Module) -> String {
             "entry:".to_owned(),
             "  %buffer = call fastcc ptr @bpc_rt_mem_alloc(i64 24)".to_owned(),
             "  %failed = icmp eq ptr %buffer, null".to_owned(),
-            "  br i1 %failed, label %fail, label %init".to_owned(),
+            format!("  br i1 %failed, label %fail, label %init{prof}"),
             "init:".to_owned(),
             "  %end = getelementptr inbounds i8, ptr %buffer, i64 24".to_owned(),
             "  %nul = getelementptr inbounds i8, ptr %end, i64 -1".to_owned(),
