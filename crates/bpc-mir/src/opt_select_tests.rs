@@ -31,6 +31,20 @@ fn has_binary(function: &MirFunction, op: BinaryOp) -> bool {
 }
 
 #[test]
+fn folds_shared_else_diamond_into_select() {
+    let source = "fn pick(x: i64, y: i64) -> i64 {\n\
+        var best: i64 = 1\n\
+        if x > 0 && y > 0 { best = 2 }\n\
+        return best\n\
+        }\n\
+        fn main() { print_i64(pick(1, 2)) }\n";
+    let program = optimized(source);
+    let pick = function(&program, "pick");
+    assert_eq!(select_count(pick), 2);
+    assert!(!has_branch(pick));
+}
+
+#[test]
 fn folds_diamond_into_select() {
     let source = "fn pick(x: i64) -> i64 {\n\
         var result: i64 = 0\n\

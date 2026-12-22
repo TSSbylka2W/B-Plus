@@ -54,9 +54,13 @@ pub fn compile_ir(ir: &str, output: &Path) -> Result<(), LlvmError> {
     std::fs::write(&temporary, ir)
         .map_err(|error| LlvmError::new(format!("cannot write temporary LLVM IR: {error}")))?;
     let mut command = Command::new(&clang);
+    command.arg("-O3").arg("-march=native");
+    if cfg!(target_arch = "x86_64") {
+        command
+            .arg("-mllvm")
+            .arg("-x86-cmov-converter-threshold=20");
+    }
     command
-        .arg("-O3")
-        .arg("-march=native")
         .arg("-x")
         .arg("ir")
         .arg(&temporary)

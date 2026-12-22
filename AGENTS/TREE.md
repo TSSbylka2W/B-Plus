@@ -109,7 +109,8 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,
 `opt_lattice_tests`, `opt_monoid_tests`, `opt_polyhedral_tests`,
 `opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`
-(включая запрет if-conversion для сравнений `i8`/`u8` с константой) и
+(включая запрет if-conversion для сравнений `i8`/`u8` с константой и
+сворачивание бриллианта с общим пустым `else`-блоком) и
 `opt_fuzz_tests`
 (детерминированный генератор `opt_fuzz_gen`/`opt_fuzz_ops`, дифференциальное
 сравнение VM до/после оптимизаций) дополнены сворачиванием константных циклов,
