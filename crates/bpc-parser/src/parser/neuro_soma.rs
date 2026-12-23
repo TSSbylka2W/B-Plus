@@ -12,6 +12,12 @@ impl Parser {
         let start = self.peek().start();
         self.expect(TokenKind::Identifier, "expected soma")?;
         let (name, span) = self.expect_name("soma needs a name")?;
+        if self.soa_start(false) {
+            let mut items = self.parse_soa_declaration("soma", &name, start)?;
+            let first = items.remove(0);
+            self.pending_functions.extend(items);
+            return Ok(first);
+        }
         let (params, return_type, mut body) = if self.at(TokenKind::LParen) {
             let params = self.parse_soma_params()?;
             let return_type = if self.eat(TokenKind::Arrow).is_some() {

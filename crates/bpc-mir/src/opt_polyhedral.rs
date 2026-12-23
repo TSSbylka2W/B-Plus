@@ -1,7 +1,7 @@
 use crate::ids::MirSlotId;
 use crate::ir::MirFunction;
+use crate::opt_hetero_plan::plan_nest;
 use crate::opt_hw_model::HwModel;
-use crate::opt_hw_plan::cascade;
 use crate::opt_polyhedral_cache::{is_rectangular, symbolic_or_large};
 use crate::opt_polyhedral_dep::{Domain, LevelDomain, interchange_legal, tiling_legal};
 use crate::opt_polyhedral_fusion::try_fusion;
@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
     let model = HwModel::detect();
+    let topology = bpc_sys::detect_topology();
     let initial = analyze_nests(function);
     let mut changed = try_fusion(function, &initial);
     if changed {
@@ -40,7 +41,7 @@ pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
             continue;
         }
         let domain = build_domain(nest, function);
-        let Some(plan) = cascade(nest, &domain, &model) else {
+        let Some(plan) = plan_nest(nest, &domain, &model, &topology) else {
             continue;
         };
         if plan.wavefront && try_wavefront(function, nest, &domain) {

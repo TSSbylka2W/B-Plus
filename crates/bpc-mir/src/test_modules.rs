@@ -34,6 +34,8 @@ pub mod opt_galois_tests;
 pub mod opt_gosper_tests;
 #[path = "opt_hensel_anf_tests.rs"]
 pub mod opt_hensel_anf_tests;
+#[path = "opt_hetero_tests.rs"]
+pub mod opt_hetero_tests;
 #[path = "opt_hw_plan_tests.rs"]
 pub mod opt_hw_plan_tests;
 #[path = "opt_if_convert_tests.rs"]
@@ -76,6 +78,8 @@ pub mod opt_sat_egraph_tests;
 pub mod opt_select_tests;
 #[path = "opt_soa_narrowing_tests.rs"]
 pub mod opt_soa_narrowing_tests;
+#[path = "opt_soa_tests.rs"]
+pub mod opt_soa_tests;
 #[path = "opt_stage5_fixtures.rs"]
 pub mod opt_stage5_fixtures;
 #[path = "opt_stage5_range_tests.rs"]
@@ -84,6 +88,8 @@ pub mod opt_stage5_range_tests;
 pub mod opt_stage5_tests;
 #[path = "opt_stream_fusion_tests.rs"]
 pub mod opt_stream_fusion_tests;
+#[path = "opt_synth_bridge_tests.rs"]
+pub mod opt_synth_bridge_tests;
 #[path = "opt_tests.rs"]
 pub mod opt_tests;
 #[path = "opt_tiling.rs"]
@@ -98,3 +104,5 @@ pub mod opt_tropical_conv_dual_tests;
 pub mod opt_tropical_select_tests;
 #[path = "opt_vectorize_tests.rs"]
 pub mod opt_vectorize_tests;
+#[path = "opt_whole_program_tests.rs"]
+pub mod opt_whole_program_tests;

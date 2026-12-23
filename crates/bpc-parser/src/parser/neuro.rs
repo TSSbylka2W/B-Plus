@@ -166,6 +166,9 @@ impl Parser {
         let start = self.peek().start();
         self.expect(TokenKind::Identifier, "expected column")?;
         let (name, _) = self.expect_name("column needs a name")?;
+        if self.soa_start(true) {
+            return self.parse_soa_declaration("column", &name, start);
+        }
         self.expect(TokenKind::LBrace, "expected { after column name")?;
         let mut items = Vec::new();
         while !self.at(TokenKind::RBrace) {

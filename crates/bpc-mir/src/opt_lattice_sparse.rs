@@ -6,12 +6,12 @@ use crate::opt_lattice_ops::{binary_fact, bool_fact, unary_fact};
 use crate::opt_string_cfg::{collect_instr_uses, successors, term_uses};
 use bpc_typecheck::{IntKind, Ty};
 
-pub(crate) struct LiveInfo {
-    pub(crate) live_list: Vec<Vec<MirVReg>>,
+pub struct LiveInfo {
+    pub live_list: Vec<Vec<MirVReg>>,
 }
 
 impl LiveInfo {
-    pub(crate) fn build(function: &MirFunction) -> Self {
+    pub fn build(function: &MirFunction) -> Self {
         let vars = function.vregs.len();
         let blocks = function.blocks.len();
         let words = vars.div_ceil(64);
@@ -59,10 +59,16 @@ impl LiveInfo {
                         }
                     }
                 }
-                for word in 0..words {
-                    let value = use_sets[block][word] | (out[word] & !def_sets[block][word]);
-                    if value != live_in[block][word] {
-                        live_in[block][word] = value;
+                let row = &mut live_in[block];
+                for (((slot, &use_word), &def_word), &out_word) in row
+                    .iter_mut()
+                    .zip(&use_sets[block])
+                    .zip(&def_sets[block])
+                    .zip(&out)
+                {
+                    let value = use_word | (out_word & !def_word);
+                    if value != *slot {
+                        *slot = value;
                         changed = true;
                     }
                 }
@@ -75,8 +81,8 @@ impl LiveInfo {
             .iter()
             .map(|row| {
                 let mut list = Vec::new();
-                for word in 0..words {
-                    let mut bits = row[word];
+                for (word, &word_bits) in row.iter().enumerate() {
+                    let mut bits = word_bits;
                     while bits != 0 {
                         let offset = bits.trailing_zeros() as usize;
                         let index = word * 64 + offset;
@@ -104,14 +110,14 @@ fn set_bit(row: &mut [u64], index: usize) {
     }
 }
 
-pub(crate) struct Scratch {
+pub struct Scratch {
     values: Vec<Fact>,
     stamps: Vec<u32>,
     generation: u32,
 }
 
 impl Scratch {
-    pub(crate) fn new(vars: usize) -> Self {
+    pub fn new(vars: usize) -> Self {
         Self {
             values: vec![Fact::top(); vars],
             stamps: vec![0; vars],
@@ -119,7 +125,7 @@ impl Scratch {
         }
     }
 
-    pub(crate) fn load(&mut self, live_list: &[MirVReg], state: &[Fact]) {
+    pub fn load(&mut self, live_list: &[MirVReg], state: &[Fact]) {
         self.generation = self.generation.wrapping_add(1);
         if self.generation == 0 {
             self.stamps.fill(0);
@@ -139,7 +145,7 @@ impl Scratch {
         }
     }
 
-    pub(crate) fn get(&self, reg: MirVReg) -> Fact {
+    pub fn get(&self, reg: MirVReg) -> Fact {
         let index = reg.index();
         if self.stamps.get(index).copied() == Some(self.generation) {
             self.values.get(index).copied().unwrap_or_else(Fact::top)
@@ -148,7 +154,7 @@ impl Scratch {
         }
     }
 
-    pub(crate) fn set(&mut self, reg: MirVReg, fact: Fact) {
+    pub fn set(&mut self, reg: MirVReg, fact: Fact) {
         let index = reg.index();
         if index >= self.stamps.len() {
             return;
@@ -164,7 +170,7 @@ impl Scratch {
     }
 }
 
-pub(crate) fn transfer_instr(instr: &MirInstr, state: &mut Scratch, types: &[Ty]) {
+pub fn transfer_instr(instr: &MirInstr, state: &mut Scratch, types: &[Ty]) {
     match instr {
         MirInstr::Const { dest, value } => {
             let fact = if types.get(dest.index()).is_some_and(supported_type) {
@@ -211,14 +217,7 @@ pub(crate) fn transfer_instr(instr: &MirInstr, state: &mut Scratch, types: &[Ty]
             operand,
             target,
         } => {
-            let fact = if !matches!(target, Ty::Bool) {
-                Fact::top()
-            } else {
-                state
-                    .get(*operand)
-                    .truth()
-                    .map_or_else(bool_fact, |value| Fact::constant_bits(u64::from(value)))
-            };
+            let fact = cast_fact(target, state, *operand);
             state.set(*dest, fact);
         }
         MirInstr::VectorCompare { dest, .. } => state.set(*dest, bool_fact()),
@@ -272,6 +271,17 @@ pub(crate) fn transfer_instr(instr: &MirInstr, state: &mut Scratch, types: &[Ty]
     }
 }
 
-pub(crate) fn supported_type(ty: &Ty) -> bool {
+fn cast_fact(target: &Ty, state: &Scratch, operand: MirVReg) -> Fact {
+    if matches!(target, Ty::Bool) {
+        state
+            .get(operand)
+            .truth()
+            .map_or_else(bool_fact, |value| Fact::constant_bits(u64::from(value)))
+    } else {
+        Fact::top()
+    }
+}
+
+pub fn supported_type(ty: &Ty) -> bool {
     matches!(ty, Ty::Bool | Ty::Int(IntKind::I64 | IntKind::U64))
 }

@@ -2,10 +2,10 @@ use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirTerminator};
 use crate::opt_inline::resolve_functions;
 use crate::opt_loop::Loop;
-use crate::opt_range::Range;
 use crate::opt_multiversion_rules::{
     index_update_chain, validate_body, validate_header_setup, validate_latch,
 };
+use crate::opt_range::Range;
 use crate::opt_stream_fusion_ops::{ValueFacts, ValueKey};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_parser::ast::BinaryOp;

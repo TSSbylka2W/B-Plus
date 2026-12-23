@@ -240,6 +240,21 @@ fn binary_poly(op: BinaryOp, lhs: Poly, rhs: Poly) -> Option<Poly> {
             quadratic: lhs.quadratic - rhs.quadratic,
         }),
         BinaryOp::Multiply => multiply_poly(lhs, rhs),
+        BinaryOp::ShiftLeft if rhs.linear == 0 && rhs.quadratic == 0 => {
+            let shift = u32::try_from(rhs.constant).ok()?;
+            if shift >= 64 {
+                return None;
+            }
+            let factor = 1_i128 << shift;
+            multiply_poly(
+                lhs,
+                Poly {
+                    constant: factor,
+                    linear: 0,
+                    quadratic: 0,
+                },
+            )
+        }
         _ => None,
     }
 }

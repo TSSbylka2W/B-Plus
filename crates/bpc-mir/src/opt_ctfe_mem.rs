@@ -139,5 +139,8 @@ fn checked_size(ty: &Ty) -> Result<usize, ()> {
         return Err(());
     }
     let bytes = ty.fixed_bytes().ok_or(())?;
+    if bytes > 8 {
+        return Err(());
+    }
     usize::try_from(bytes).map_err(|_| ())
 }

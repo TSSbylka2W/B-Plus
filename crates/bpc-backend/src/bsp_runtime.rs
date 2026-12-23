@@ -123,9 +123,9 @@ impl SpinBarrier {
     fn current(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
     }
-    fn wait(&self, expected: u64) {
+    fn wait(&self, expected: u64, workers: usize) {
         let arrived = self.count.fetch_add(1, Ordering::AcqRel).saturating_add(1);
-        if arrived == SOMA_THREADS {
+        if arrived == workers.max(1) {
             self.count.store(0, Ordering::Release);
             self.generation.fetch_add(1, Ordering::Release);
             return;
@@ -137,6 +137,7 @@ impl SpinBarrier {
 }
 
 pub struct BspScheduler {
+    pub workers: usize,
     pub states: Vec<BitPlane256>,
     pub buffers: [Vec<AtomicU64>; 2],
     pub active: BitmaskRing,
@@ -148,11 +149,17 @@ pub struct BspScheduler {
 
 impl BspScheduler {
     pub fn new() -> Self {
-        let buffer = || (0..NUM_WORDS).map(|_| AtomicU64::new(0)).collect();
+        Self::with_workers(SOMA_THREADS)
+    }
+    pub fn with_workers(workers: usize) -> Self {
+        let workers = workers.clamp(1, 256);
+        let words = workers.saturating_mul(BITPLANE_WORDS);
+        let buffer = || (0..words).map(|_| AtomicU64::new(0)).collect();
         Self {
-            states: vec![BitPlane256::default(); SOMA_THREADS],
+            workers,
+            states: vec![BitPlane256::default(); workers],
             buffers: [buffer(), buffer()],
-            active: BitmaskRing::new(SOMA_THREADS),
+            active: BitmaskRing::new(workers),
             phase1: SpinBarrier::new(),
             phase2: SpinBarrier::new(),
             generation: AtomicU64::new(0),
@@ -160,6 +167,7 @@ impl BspScheduler {
         }
     }
     pub fn run_ticks(&mut self, ticks: usize, seed: u8) {
+        let workers = self.workers;
         for tick in 0..ticks {
             let parity = tick % 2;
             let read_parity = 1 - parity;
@@ -188,7 +196,7 @@ impl BspScheduler {
                 }
             };
             let masks = thread::scope(|scope| {
-                let mut handles = Vec::with_capacity(SOMA_THREADS);
+                let mut handles = Vec::with_capacity(workers);
                 for (worker, state) in self.states.chunks_mut(1).enumerate() {
                     let read = &read;
                     let write = &write;
@@ -196,7 +204,7 @@ impl BspScheduler {
                         let Some(local) = state.first_mut() else {
                             return BitPlane256::default();
                         };
-                        let incoming = read(worker.saturating_add(1) % SOMA_THREADS);
+                        let incoming = read(worker.saturating_add(1) % workers);
                         let weight = u8::try_from(worker % 3).unwrap_or(0);
                         local.weighted_saturating_add(1_u8.saturating_add(weight), seed);
                         local.combine_saturating(incoming);
@@ -208,9 +216,9 @@ impl BspScheduler {
                                 local.words[3] & !incoming.words[3],
                             ],
                         };
-                        phase1.wait(phase1_expected);
+                        phase1.wait(phase1_expected, workers);
                         write(worker, mask);
-                        phase2.wait(phase2_expected);
+                        phase2.wait(phase2_expected, workers);
                         if worker == 0 {
                             flushed.fetch_add(1, Ordering::Release);
                         }
@@ -293,5 +301,19 @@ mod tests {
             visited = visited.saturating_add(1);
         });
         assert_eq!(visited, scheduler.active.active_count());
+    }
+
+    #[test]
+    fn scheduler_accepts_planned_worker_count() {
+        let mut scheduler = BspScheduler::with_workers(8);
+        scheduler.run_ticks(2, 3);
+        assert_eq!(scheduler.workers, 8);
+        assert_eq!(scheduler.states.len(), 8);
+        assert_eq!(
+            scheduler.flushed.load(std::sync::atomic::Ordering::Acquire),
+            2
+        );
+        assert!(scheduler.states.iter().any(|state| state.popcount() > 0));
+        assert!(scheduler.active.active_count() <= 8);
     }
 }

@@ -104,6 +104,8 @@ impl NeuroFlags {
     pub const NONE: Self = Self { bits: 0 };
     const NEURO: u8 = 1;
     const PLASTIC: u8 = 2;
+    const GPU: u8 = 4;
+    const GPU_PERSISTENT: u8 = 8;
 
     pub const fn from_bools(neuro: bool, plastic: bool) -> Self {
         let mut bits = 0_u8;
@@ -116,12 +118,32 @@ impl NeuroFlags {
         Self { bits }
     }
 
+    #[must_use]
+    pub const fn with_gpu(self, gpu: bool, persistent: bool) -> Self {
+        let mut bits = self.bits;
+        if gpu {
+            bits |= Self::GPU;
+        }
+        if persistent {
+            bits |= Self::GPU_PERSISTENT;
+        }
+        Self { bits }
+    }
+
     pub const fn neuro(self) -> bool {
         self.bits & Self::NEURO != 0
     }
 
     pub const fn plastic(self) -> bool {
         self.bits & Self::PLASTIC != 0
+    }
+
+    pub const fn gpu(self) -> bool {
+        self.bits & Self::GPU != 0
+    }
+
+    pub const fn gpu_persistent(self) -> bool {
+        self.bits & Self::GPU_PERSISTENT != 0
     }
 
     pub const fn saturating(self) -> bool {

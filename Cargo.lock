@@ -89,6 +89,8 @@ dependencies = [
  "bpc-parser",
  "bpc-resolver",
  "bpc-strict",
+ "bpc-synth",
+ "bpc-sys",
  "bpc-typecheck",
 ]
 

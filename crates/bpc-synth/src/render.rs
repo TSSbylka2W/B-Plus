@@ -79,22 +79,25 @@ fn render_compound(expr: &Expr) -> String {
             text
         }
         ExprKind::Match { scrutinee, arms } => {
-            let rendered: Vec<String> = arms
-                .iter()
-                .map(|arm| {
-                    let guard = arm
-                        .guard
-                        .as_ref()
-                        .map_or_else(String::new, |guard| format!(" if {}", render_expr(guard)));
-                    format!(
-                        "{}{} => {}",
-                        render_pattern(&arm.pattern),
-                        guard,
-                        render_expr(&arm.body)
-                    )
-                })
-                .collect();
-            format!("match {} {{ {} }}", render_expr(scrutinee), rendered.join(", "))
+            let rendered: Vec<String> =
+                arms.iter()
+                    .map(|arm| {
+                        let guard = arm.guard.as_ref().map_or_else(String::new, |guard| {
+                            format!(" if {}", render_expr(guard))
+                        });
+                        format!(
+                            "{}{} => {}",
+                            render_pattern(&arm.pattern),
+                            guard,
+                            render_expr(&arm.body)
+                        )
+                    })
+                    .collect();
+            format!(
+                "match {} {{ {} }}",
+                render_expr(scrutinee),
+                rendered.join(", ")
+            )
         }
         ExprKind::Block(block) => format!("{{ {} }}", render_block(block)),
         ExprKind::Assign { target, op, value } => format!(
@@ -117,7 +120,6 @@ fn render_range(start: Option<&Expr>, end: Option<&Expr>, inclusive: bool) -> St
 
 fn render_else(branch: &Expr) -> String {
     match &branch.kind {
-        ExprKind::If { .. } => render_expr(branch),
         ExprKind::Block(block) => format!("{{ {} }}", render_block(block)),
         _ => render_expr(branch),
     }
@@ -152,7 +154,11 @@ fn render_stmt(stmt: &Stmt) -> String {
             render_block(&for_c.body)
         ),
         StmtKind::While { condition, body } => {
-            format!("while {} {{ {} }}", render_expr(condition), render_block(body))
+            format!(
+                "while {} {{ {} }}",
+                render_expr(condition),
+                render_block(body)
+            )
         }
         StmtKind::Loop(body) => format!("loop {{ {} }}", render_block(body)),
     }

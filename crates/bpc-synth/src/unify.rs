@@ -1,7 +1,5 @@
 use crate::ast::{binary, call, unary};
-use bpc_parser::ast::{
-    Block, Expr, ExprKind, FieldInit, MatchArm, SizeofOperand, Stmt, StmtKind,
-};
+use bpc_parser::ast::{Block, Expr, ExprKind, FieldInit, MatchArm, SizeofOperand, Stmt, StmtKind};
 use std::collections::BTreeMap;
 
 pub fn substitute(expr: &Expr, bindings: &BTreeMap<String, Expr>) -> Expr {
@@ -13,18 +11,17 @@ pub fn substitute(expr: &Expr, bindings: &BTreeMap<String, Expr>) -> Expr {
             return bindings.get(name).cloned().unwrap_or_else(|| expr.clone());
         }
         ExprKind::Literal(_) | ExprKind::Break | ExprKind::Continue => return expr.clone(),
-        ExprKind::Binary { op, left, right } => binary(
-            *op,
-            substitute(left, bindings),
-            substitute(right, bindings),
-        )
-        .kind,
+        ExprKind::Binary { op, left, right } => {
+            binary(*op, substitute(left, bindings), substitute(right, bindings)).kind
+        }
         ExprKind::Unary { op, operand } => unary(*op, substitute(operand, bindings)).kind,
-        ExprKind::Call { callee, args } => call(
-            substitute(callee, bindings),
-            args.iter().map(|arg| substitute(arg, bindings)).collect(),
-        )
-        .kind,
+        ExprKind::Call { callee, args } => {
+            call(
+                substitute(callee, bindings),
+                args.iter().map(|arg| substitute(arg, bindings)).collect(),
+            )
+            .kind
+        }
         ExprKind::Member { object, name } => ExprKind::Member {
             object: Box::new(substitute(object, bindings)),
             name: name.clone(),
@@ -64,32 +61,13 @@ pub fn substitute(expr: &Expr, bindings: &BTreeMap<String, Expr>) -> Expr {
                 .as_ref()
                 .map(|branch| Box::new(substitute(branch, bindings))),
         },
-        ExprKind::Match { scrutinee, arms } => ExprKind::Match {
-            scrutinee: Box::new(substitute(scrutinee, bindings)),
-            arms: arms
-                .iter()
-                .map(|arm| MatchArm {
-                    pattern: arm.pattern.clone(),
-                    guard: arm.guard.as_ref().map(|guard| substitute(guard, bindings)),
-                    body: substitute(&arm.body, bindings),
-                    span: arm.span,
-                })
-                .collect(),
-        },
+        ExprKind::Match { scrutinee, arms } => substitute_match(scrutinee, arms, bindings),
         ExprKind::Block(block) => ExprKind::Block(substitute_block(block, bindings)),
         ExprKind::Range {
             start,
             end,
             inclusive,
-        } => ExprKind::Range {
-            start: start
-                .as_ref()
-                .map(|item| Box::new(substitute(item, bindings))),
-            end: end
-                .as_ref()
-                .map(|item| Box::new(substitute(item, bindings))),
-            inclusive: *inclusive,
-        },
+        } => substitute_range(start.as_deref(), end.as_deref(), *inclusive, bindings),
         ExprKind::Assign { target, op, value } => ExprKind::Assign {
             target: Box::new(substitute(target, bindings)),
             op: *op,
@@ -110,6 +88,38 @@ pub fn substitute(expr: &Expr, bindings: &BTreeMap<String, Expr>) -> Expr {
         ExprKind::Paren(inner) => ExprKind::Paren(Box::new(substitute(inner, bindings))),
     };
     Expr::new(kind, expr.span)
+}
+
+fn substitute_match(
+    scrutinee: &Expr,
+    arms: &[MatchArm],
+    bindings: &BTreeMap<String, Expr>,
+) -> ExprKind {
+    ExprKind::Match {
+        scrutinee: Box::new(substitute(scrutinee, bindings)),
+        arms: arms
+            .iter()
+            .map(|arm| MatchArm {
+                pattern: arm.pattern.clone(),
+                guard: arm.guard.as_ref().map(|guard| substitute(guard, bindings)),
+                body: substitute(&arm.body, bindings),
+                span: arm.span,
+            })
+            .collect(),
+    }
+}
+
+fn substitute_range(
+    start: Option<&Expr>,
+    end: Option<&Expr>,
+    inclusive: bool,
+    bindings: &BTreeMap<String, Expr>,
+) -> ExprKind {
+    ExprKind::Range {
+        start: start.map(|item| Box::new(substitute(item, bindings))),
+        end: end.map(|item| Box::new(substitute(item, bindings))),
+        inclusive,
+    }
 }
 
 fn substitute_sizeof(operand: &SizeofOperand, bindings: &BTreeMap<String, Expr>) -> SizeofOperand {
