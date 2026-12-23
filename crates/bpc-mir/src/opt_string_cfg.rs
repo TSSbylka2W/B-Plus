@@ -29,6 +29,9 @@ pub fn instr_uses(instr: &MirInstr) -> Vec<MirVReg> {
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             uses.push(*dest);
             uses.push(*left);

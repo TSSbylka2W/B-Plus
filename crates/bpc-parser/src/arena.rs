@@ -208,6 +208,7 @@ fn rewrite_ty(ty: &TypeExpr) -> TypeExpr {
         TypeExpr::MutableReference(inner) => {
             TypeExpr::MutableReference(Box::new(rewrite_ty(inner)))
         }
+        TypeExpr::Plastic(inner) => TypeExpr::Plastic(Box::new(rewrite_ty(inner))),
         TypeExpr::Pointer(inner) => TypeExpr::Pointer(Box::new(rewrite_ty(inner))),
         TypeExpr::Function { params, ret } => TypeExpr::Function {
             params: params.iter().map(rewrite_ty).collect(),

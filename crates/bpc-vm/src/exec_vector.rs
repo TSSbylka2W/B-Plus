@@ -27,6 +27,13 @@ impl Vm<'_> {
                 right,
                 ty,
             } => self.exec_vector_compare(*dest, *op, *left, *right, ty, regs),
+            MirInstr::VectorSimd {
+                dest,
+                kind,
+                left,
+                right,
+                ty,
+            } => self.exec_vector_simd(*dest, *kind, *left, *right, ty, regs),
             _ => Err(VmError::new("non-vector instruction in vector executor")),
         }
     }

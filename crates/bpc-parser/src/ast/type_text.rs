@@ -20,13 +20,13 @@ pub fn parse_const_expr(text: &str) -> Option<ConstExpr> {
     (parser.pos == parser.bytes.len()).then_some(expr)
 }
 
-struct TypeText<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+pub(super) struct TypeText<'a> {
+    pub(super) bytes: &'a [u8],
+    pub(super) pos: usize,
 }
 
 impl TypeText<'_> {
-    fn ws(&mut self) {
+    pub(super) fn ws(&mut self) {
         while self
             .bytes
             .get(self.pos)
@@ -36,7 +36,7 @@ impl TypeText<'_> {
         }
     }
 
-    fn starts_with(&self, text: &[u8]) -> bool {
+    pub(super) fn starts_with(&self, text: &[u8]) -> bool {
         self.bytes
             .get(self.pos..self.pos.saturating_add(text.len()))
             .is_some_and(|slice| slice == text)
@@ -53,6 +53,16 @@ impl TypeText<'_> {
             b'&' => {
                 self.pos += 1;
                 self.ws();
+                let plastic = self.starts_with(b"plastic")
+                    && !self
+                        .bytes
+                        .get(self.pos.saturating_add(7))
+                        .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
+                if plastic {
+                    self.pos += 7;
+                    self.ws();
+                    return Some(TypeExpr::Plastic(Box::new(self.ty()?)));
+                }
                 let mutable = self.starts_with(b"mut")
                     && !self
                         .bytes
@@ -154,96 +164,6 @@ impl TypeText<'_> {
         }
         self.pos += 1;
         valid_range_bounds(&base, &lo, &hi).then_some(TypeExpr::Range { base, lo, hi })
-    }
-
-    fn atom(&mut self) -> Option<ConstExpr> {
-        if let Some(value) = self.integer() {
-            return Some(ConstExpr::Const(value));
-        }
-        self.ws();
-        let negative = self.bytes.get(self.pos) == Some(&b'-');
-        if negative {
-            self.pos += 1;
-        }
-        let start = self.pos;
-        if !self
-            .bytes
-            .get(self.pos)
-            .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_')
-        {
-            return None;
-        }
-        self.pos += 1;
-        while self
-            .bytes
-            .get(self.pos)
-            .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_')
-        {
-            self.pos += 1;
-        }
-        let name = std::str::from_utf8(self.bytes.get(start..self.pos)?).ok()?;
-        Some(ConstExpr::Param {
-            negative,
-            name: name.to_owned(),
-        })
-    }
-
-    fn const_expr(&mut self) -> Option<ConstExpr> {
-        let first = self.atom()?;
-        self.ws();
-        let add = match self.bytes.get(self.pos) {
-            Some(b'+') => Some(true),
-            Some(b'-') => Some(false),
-            _ => None,
-        };
-        let Some(add) = add else {
-            return Some(first);
-        };
-        self.pos += 1;
-        let right = self.atom()?;
-        self.ws();
-        ConstExpr::combine(first, right, add)
-    }
-
-    fn integer(&mut self) -> Option<i128> {
-        self.ws();
-        let start = self.pos;
-        let negative = self.bytes.get(self.pos) == Some(&b'-');
-        if negative {
-            self.pos += 1;
-        }
-        let radix = if self.starts_with(b"0x") || self.starts_with(b"0X") {
-            self.pos += 2;
-            16
-        } else if self.starts_with(b"0b") || self.starts_with(b"0B") {
-            self.pos += 2;
-            2
-        } else if self.starts_with(b"0o") || self.starts_with(b"0O") {
-            self.pos += 2;
-            8
-        } else {
-            10
-        };
-        let digits = self.pos;
-        while self.bytes.get(self.pos).is_some_and(|byte| match radix {
-            16 => byte.is_ascii_hexdigit(),
-            10 => byte.is_ascii_digit(),
-            8 => (b'0'..=b'7').contains(byte),
-            _ => matches!(byte, b'0' | b'1'),
-        }) {
-            self.pos += 1;
-        }
-        if self.pos == digits {
-            self.pos = start;
-            return None;
-        }
-        let raw = std::str::from_utf8(self.bytes.get(digits..self.pos)?).ok()?;
-        let text = if negative {
-            format!("-{raw}")
-        } else {
-            raw.to_owned()
-        };
-        i128::from_str_radix(&text, radix).ok()
     }
 
     fn named(&mut self) -> Option<TypeExpr> {

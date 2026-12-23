@@ -49,6 +49,8 @@ pub fn int_function(
         return_range: None,
         total: false,
         secret: false,
+        algebra: bpc_hir::AlgebraMode::None,
+        neuro_flags: bpc_hir::NeuroFlags::NONE,
         sret: None,
         return_type: ty.clone(),
         vregs: vec![

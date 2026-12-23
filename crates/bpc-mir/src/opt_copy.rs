@@ -113,6 +113,9 @@ fn rewrite_uses(instr: &mut MirInstr, aliases: &HashMap<MirVReg, MirVReg>) {
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             fix(dest);
             fix(left);

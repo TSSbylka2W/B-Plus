@@ -1,8 +1,8 @@
 use super::Rules;
 use super::domain::{Bound, Interval};
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{FunctionItem, ItemKind, TypeExpr};
-use bpc_resolver::DefId;
+use bpc_parser::ast::{FunctionItem, ItemKind, StmtKind, TypeExpr};
+use bpc_resolver::{DefId, DefKind};
 
 pub(super) fn type_range(ty: &TypeExpr) -> Option<Interval> {
     let TypeExpr::Range { lo, hi, .. } = ty else {
@@ -36,6 +36,37 @@ pub(super) fn range_label(range: &Interval) -> String {
 }
 
 impl Rules<'_> {
+    pub(super) fn register_global_ranges(&mut self) {
+        let items = self.program.items();
+        for item in items {
+            let ItemKind::Global(statement) = &item.kind else {
+                continue;
+            };
+            let StmtKind::Let(let_stmt) = &statement.kind else {
+                continue;
+            };
+            let Some(ty) = &let_stmt.ty else {
+                continue;
+            };
+            let Some(range) = type_range(ty) else {
+                continue;
+            };
+            let id = self
+                .index
+                .local_at(statement.span, &let_stmt.name)
+                .or_else(|| self.index.local_at(item.span, &let_stmt.name))
+                .or_else(|| {
+                    self.resolution.defs().iter().find_map(|def| {
+                        (def.kind() == DefKind::Global && def.name() == let_stmt.name)
+                            .then_some(def.id())
+                    })
+                });
+            if let Some(id) = id {
+                self.global_ranges.insert(id, range);
+            }
+        }
+    }
+
     pub(super) fn register_range(&mut self, id: DefId, ty: &TypeExpr) -> Option<Interval> {
         let range = type_range(ty)?;
         self.declared_ranges.insert(id, range.clone());

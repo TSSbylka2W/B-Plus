@@ -206,6 +206,9 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             bump(uses, *dest);
             bump(uses, *left);
@@ -246,5 +249,20 @@ fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
         | MirInstr::GlobalAddr { .. }
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
+    }
+}
+
+impl Emitter<'_> {
+    pub(super) fn emit_read_event(
+        &mut self,
+        dest: MirVReg,
+        events: &[String],
+    ) -> Result<(), BackendError> {
+        let (table, count) = self.layout.event_table(self.asm, events);
+        self.asm.lea_rip(Reg::R10, table);
+        self.asm.mov_imm64(Reg::R11, count);
+        let read_event = self.layout.read_event();
+        self.asm.call_label(read_event);
+        self.store(dest)
     }
 }

@@ -116,6 +116,7 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut [Fact], types: &[Ty]) {
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::LoadBe { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::ShuffleLut { dest, .. } => set(state, *dest, Fact::top()),
         MirInstr::Call { dest, .. } => {

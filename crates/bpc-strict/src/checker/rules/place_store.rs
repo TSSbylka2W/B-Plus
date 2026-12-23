@@ -121,19 +121,28 @@ impl Rules<'_> {
         span: bpc_diagnostics::ByteSpan,
         allow_unchecked: bool,
         range: Option<&Interval>,
+        ty: &Ty,
     ) {
         state.initialized.insert(id);
         state.invalidate_relations(id);
         self.overwrite_resource(id, &value, state, span);
         Self::store_value_links(id, &value, state);
-        let ty = Ty::Any;
         if let Some(range) = range {
             self.check_range_value(value.interval.as_ref(), range, span, "assigned value");
             state.intervals.insert(id, range.clone());
         } else if let Some(interval) = value.interval.clone() {
             state.intervals.insert(id, interval);
-        } else if let Ty::Int(_) = ty {
-            state.intervals.insert(id, Interval::from_type(&ty));
+        } else if matches!(ty, Ty::Int(_)) {
+            state.intervals.insert(id, Interval::from_type(ty));
+        }
+        if ty.is_float() {
+            let float_interval = value
+                .float_interval
+                .clone()
+                .unwrap_or_else(|| super::float_domain::FloatInterval::from_type(ty));
+            state.float_intervals.insert(id, float_interval);
+        } else {
+            state.float_intervals.remove(&id);
         }
         if let Some(shape) = &value.shape {
             if matches!(ty, Ty::Named(_)) {

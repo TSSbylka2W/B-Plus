@@ -1,6 +1,7 @@
 use super::Rules;
 use super::domain::{InitState, Interval, State, clamp_interval, fits_interval};
 use super::expr::{ResourceRef, Value};
+use super::float_domain::FloatInterval;
 use super::index::resolve_type_expr;
 use bpc_parser::ast::{Expr, TypeExpr};
 use bpc_typecheck::Ty;
@@ -22,7 +23,7 @@ impl Rules<'_> {
         let source_shape = value.shape.clone();
         self.consume_value_allowing_resource(&value, state, operand.span, escaping);
         let resource = value.resource.clone();
-        let mut result = Self::cast_value(value, &target_ty);
+        let mut result = self.cast_typed(value, &operand_ty, &target_ty, operand.span);
         result.secret = secret;
         if matches!(target_ty, Ty::Vector { .. }) {
             if matches!(operand_ty, Ty::Array { .. }) && source_shape != Some(InitState::All) {
@@ -46,6 +47,60 @@ impl Rules<'_> {
         result
     }
 
+    fn cast_typed(
+        &mut self,
+        value: Value,
+        source_ty: &Ty,
+        target: &Ty,
+        span: bpc_diagnostics::ByteSpan,
+    ) -> Value {
+        if source_ty.is_float() {
+            let source = self.float_of(&value, source_ty);
+            if target.is_float() {
+                let (_, float_interval) =
+                    self.float_cast(span, &source, target, "floating-point cast");
+                return Value {
+                    interval: None,
+                    float_interval,
+                    ..value
+                };
+            }
+            if matches!(target, Ty::Int(_)) {
+                let (interval, float_interval) =
+                    self.float_cast(span, &source, target, "float-to-integer cast");
+                return Value {
+                    interval,
+                    float_interval,
+                    ..value
+                };
+            }
+            return Value {
+                interval: None,
+                float_interval: None,
+                ..value
+            };
+        }
+        if target.is_float() {
+            let float_interval = if matches!(source_ty, Ty::Int(_)) {
+                let source = value
+                    .interval
+                    .clone()
+                    .unwrap_or_else(|| Interval::from_type(source_ty));
+                let converted = FloatInterval::from_int_interval(&source).narrow_for_type(target);
+                self.check_float_value(span, &converted, "integer-to-float cast");
+                converted
+            } else {
+                FloatInterval::unknown()
+            };
+            return Value {
+                interval: None,
+                float_interval: Some(float_interval),
+                ..value
+            };
+        }
+        Self::cast_value(value, target)
+    }
+
     fn cast_value(value: Value, target: &Ty) -> Value {
         let interval = value.interval.map(|interval| {
             if fits_interval(&interval, target) {
@@ -54,6 +109,10 @@ impl Rules<'_> {
                 Interval::from_type(target)
             }
         });
-        Value { interval, ..value }
+        Value {
+            interval,
+            float_interval: None,
+            ..value
+        }
     }
 }

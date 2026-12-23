@@ -5,6 +5,7 @@ pub mod pattern;
 pub mod stmt;
 pub mod ty;
 mod type_text;
+mod type_text_const;
 
 pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
 pub use item::{

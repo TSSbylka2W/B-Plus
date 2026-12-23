@@ -9,6 +9,8 @@ pub enum VectorOp {
     Xor,
     And,
     Or,
+    SaturatingAdd,
+    SaturatingSubtract,
     FloatAdd,
     FloatSubtract,
     FloatMultiply,
@@ -33,6 +35,8 @@ impl VectorOp {
             Self::Xor => 0xEF,
             Self::And => 0xDB,
             Self::Or => 0xEB,
+            Self::SaturatingAdd => 0xDC,
+            Self::SaturatingSubtract => 0xD8,
             Self::FloatAdd => 0x58,
             Self::FloatSubtract => 0x5C,
             Self::FloatMultiply => 0x59,
@@ -166,6 +170,48 @@ impl Assembler {
         self.vex_38_reg(dest, Xmm::X0, source, 0x78);
     }
 
+    pub fn avx_movdqa_reg(&mut self, dest: Xmm, source: Xmm) {
+        self.vex_reg(dest, Xmm::X0, source, 1, 0x6F);
+    }
+
+    pub fn movdqa_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.sse_66_reg(0x6F, dest, source);
+    }
+
+    pub fn avx_vpmaxsd_reg(&mut self, dest: Xmm, first: Xmm, second: Xmm) {
+        self.vex_38_reg(dest, first, second, 0x3D);
+    }
+
+    pub fn avx_vpmaxsd_mem(&mut self, dest: Xmm, first: Xmm, mem: Mem) {
+        self.vex_38_mem(dest, first, mem, 0x3D);
+    }
+
+    pub fn pmaxsd_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.byte(0x66);
+        let rex = 0x40 | (u8::from(dest.code() >= 8) << 2) | u8::from(source.code() >= 8);
+        if rex != 0x40 {
+            self.byte(rex);
+        }
+        self.byte(0x0F);
+        self.byte(0x38);
+        self.byte(0x3D);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    fn vex_38_mem(&mut self, dest: Xmm, vvvv: Xmm, mem: Mem, opcode: u8) {
+        let r = u8::from(dest.code() >= 8);
+        let x = u8::from(mem.index_code() >= 8);
+        let b = u8::from(mem.base.code() >= 8);
+        let byte1 = ((r ^ 1) << 7) | ((x ^ 1) << 6) | ((b ^ 1) << 5) | 0x02;
+        let inverted = u8::try_from((!vvvv.code()) & 0x0F).unwrap_or(0);
+        let byte2 = (inverted << 3) | 0x05;
+        self.byte(0xC4);
+        self.byte(byte1);
+        self.byte(byte2);
+        self.byte(opcode);
+        self.memory(dest.code(), mem);
+    }
+
     pub fn avx_vextracti128_high(&mut self, dest: Xmm, source: Xmm) {
         self.byte(0xC4);
         self.byte(0xE3);
@@ -221,23 +267,6 @@ impl Assembler {
         self.byte(byte2);
         self.byte(opcode);
         self.modrm(3, dest.code(), second.code());
-    }
-
-    pub fn vzeroupper(&mut self) {
-        self.byte(0xC5);
-        self.byte(0xF8);
-        self.byte(0x77);
-    }
-
-    pub fn cpuid(&mut self) {
-        self.byte(0x0F);
-        self.byte(0xA2);
-    }
-
-    pub fn xgetbv(&mut self) {
-        self.byte(0x0F);
-        self.byte(0x01);
-        self.byte(0xD0);
     }
 
     fn vex(&mut self, mem: Mem, reg: usize, vvvv: usize, pp: u8, opcode: u8) {

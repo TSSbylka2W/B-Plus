@@ -1,7 +1,6 @@
-use crate::error::MirError;
-use crate::ids::{MirBlockId, MirVReg};
+﻿use crate::error::MirError;
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirProgram, MirTerminator};
-use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
+use bpc_diagnostics::Diagnostic;
 
 pub fn verify_program(program: &MirProgram, file: &str) -> Result<(), MirError> {
     let mut verifier = Verifier {
@@ -28,9 +27,9 @@ pub fn verify_one(function: &MirFunction) -> bool {
     verifier.errors.is_empty()
 }
 
-struct Verifier<'a> {
-    file: &'a str,
-    errors: Vec<Diagnostic>,
+pub struct Verifier<'a> {
+    pub file: &'a str,
+    pub errors: Vec<Diagnostic>,
 }
 
 impl Verifier<'_> {
@@ -119,6 +118,9 @@ impl Verifier<'_> {
                 dest, left, right, ..
             }
             | MirInstr::VectorCompare {
+                dest, left, right, ..
+            }
+            | MirInstr::VectorSimd {
                 dest, left, right, ..
             } => {
                 self.check_vreg(function, *dest, vreg_count);
@@ -251,49 +253,6 @@ impl Verifier<'_> {
                 }
             }
             _ => {}
-        }
-    }
-
-    fn check_vreg(&mut self, function: &MirFunction, reg: MirVReg, count: usize) {
-        if reg.index() >= count {
-            self.error(
-                "E0702",
-                format!(
-                    "function `{}` uses out-of-range vreg {}",
-                    function.name,
-                    reg.index()
-                ),
-            );
-        }
-    }
-
-    fn check_block(
-        &mut self,
-        function: &MirFunction,
-        block: usize,
-        target: MirBlockId,
-        count: usize,
-    ) {
-        if target.index() >= count {
-            self.error(
-                "E0702",
-                format!(
-                    "block {block} in `{}` targets missing block {}",
-                    function.name,
-                    target.index()
-                ),
-            );
-        }
-    }
-
-    fn error(&mut self, code: &str, message: String) {
-        let created = Diagnostic::try_new(code, Severity::Error, Stage::Mir, message);
-        if let Ok(diagnostic) = created {
-            self.errors.push(
-                diagnostic
-                    .with_file(self.file.to_owned())
-                    .with_span(ByteSpan::saturating_new(0, 0)),
-            );
         }
     }
 }

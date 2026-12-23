@@ -109,6 +109,9 @@ impl Rules<'_> {
                 if let Some(interval) = &source.interval {
                     state.intervals.insert(id, interval.clone());
                 }
+                if let Some(float_interval) = &source.float_interval {
+                    state.float_intervals.insert(id, float_interval.clone());
+                }
                 state.structs.insert(id, super::domain::InitState::All);
                 state.arrays.insert(id, super::domain::InitState::All);
             }

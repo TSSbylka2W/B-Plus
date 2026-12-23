@@ -91,8 +91,12 @@ impl Rules<'_> {
         let ty = self.expr_ty(expr);
         let interval =
             return_range.or_else(|| matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)));
+        let float_interval = ty
+            .is_float()
+            .then(|| super::float_domain::FloatInterval::from_type(&ty));
         let mut result = Value {
             interval,
+            float_interval,
             shape: match ty {
                 Ty::Array { .. } | Ty::Named(_) => Some(super::domain::InitState::All),
                 _ => None,
@@ -129,8 +133,12 @@ impl Rules<'_> {
         }
         let ty = self.expr_ty(expr);
         let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
+        let float_interval = ty
+            .is_float()
+            .then(|| super::float_domain::FloatInterval::from_type(&ty));
         Value {
             interval,
+            float_interval,
             secret: object_value.secret,
             ..Value::plain()
         }
@@ -166,6 +174,9 @@ impl Rules<'_> {
         let mut result = Value::plain();
         if matches!(ret_ty, Ty::Int(_)) {
             result.interval = Some(Interval::from_type(&ret_ty));
+        }
+        if ret_ty.is_float() {
+            result.float_interval = Some(super::float_domain::FloatInterval::from_type(&ret_ty));
         }
         if let Some(kind) = fresh_kind(name) {
             result.resource = Some(ResourceRef::Fresh(kind));

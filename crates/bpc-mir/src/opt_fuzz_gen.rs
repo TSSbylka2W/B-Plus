@@ -160,6 +160,8 @@ pub fn generate_program(seed: u64) -> MirProgram {
         return_range: None,
         total: false,
         secret: false,
+        algebra: bpc_hir::AlgebraMode::None,
+        neuro_flags: bpc_hir::NeuroFlags::NONE,
         sret: None,
         return_type: i64_type(),
         vregs: generator.vregs,

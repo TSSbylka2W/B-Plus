@@ -1,11 +1,15 @@
 use super::Rules;
 use super::domain::Interval;
 use super::expr::Value;
+use super::float_domain::FloatInterval;
+use super::float_parse::{literal_is_f32, parse_literal};
 use super::index::{resolve_named, resolve_type_expr};
 use bpc_parser::ast::{Expr, ExprKind, Literal, SizeofOperand};
+use bpc_typecheck::Ty;
 
 impl Rules<'_> {
-    pub(super) fn eval_literal(&self, expr: &Expr, literal: &Literal) -> Value {
+    #[allow(clippy::cast_possible_truncation)]
+    pub(super) fn eval_literal(&mut self, expr: &Expr, literal: &Literal) -> Value {
         match literal {
             Literal::Int(text) => {
                 let parsed = crate::literal::parse_integer(text)
@@ -16,11 +20,46 @@ impl Rules<'_> {
                 );
                 Value::int(interval)
             }
+            Literal::Float(text) => self.eval_float_literal(expr, text),
             Literal::Bool(value) => Value {
                 truth: Some(*value),
                 ..Value::plain()
             },
             _ => Value::plain(),
+        }
+    }
+
+    fn eval_float_literal(&mut self, expr: &Expr, text: &str) -> Value {
+        let wide = parse_literal(text);
+        let ty = self.expr_ty(expr);
+        let narrow = literal_is_f32(text) || matches!(ty, Ty::F32);
+        let value = match wide {
+            Some(raw) if narrow => f64::from(raw as f32),
+            Some(raw) => raw,
+            None => {
+                self.report(
+                    "E0468",
+                    format!("invalid float literal `{text}`"),
+                    expr.span,
+                    "use a finite decimal or exponent float literal",
+                );
+                return Value {
+                    float_interval: Some(FloatInterval::unknown()),
+                    ..Value::plain()
+                };
+            }
+        };
+        if !value.is_finite() {
+            self.report(
+                "E0468",
+                format!("float literal `{text}` is not finite"),
+                expr.span,
+                "use a finite literal that fits the target float type",
+            );
+        }
+        Value {
+            float_interval: Some(FloatInterval::from_f64(value)),
+            ..Value::plain()
         }
     }
 

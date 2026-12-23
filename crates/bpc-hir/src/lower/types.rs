@@ -25,7 +25,9 @@ fn resolve_stripped(ty: &TypeExpr, resolution: &Resolution) -> Ty {
             element: Box::new(resolve_type(element, resolution)),
         },
         TypeExpr::Reference(inner) => Ty::Ref(Box::new(resolve_type(inner, resolution))),
-        TypeExpr::MutableReference(inner) => Ty::MutRef(Box::new(resolve_type(inner, resolution))),
+        TypeExpr::MutableReference(inner) | TypeExpr::Plastic(inner) => {
+            Ty::MutRef(Box::new(resolve_type(inner, resolution)))
+        }
         TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type(inner, resolution))),
         TypeExpr::Function { params, ret } => Ty::Fn {
             params: params

@@ -34,6 +34,10 @@ Usage:
                       compile to a Windows DLL with an export table
   bpc hlsl <file> [-o <output.hlsl>]
                       generate HLSL from a B-Plus pipeline
+  bpc synth axioms <file> [-o <output.bpc-axioms>]
+                      collect #[total] contracts into an axiom database
+  bpc synth deduce <file> --goal <expr> [--param name:type]... [--require <expr>]...
+                      compose axioms for a target ensures and verify via bpc-strict
   bpc doctor          run compiler and backend self-checks
   bpc llms            print the LLM-oriented B-Plus guide (llms.txt)
   bpc init [dir]      create a starter B-Plus project (main.bplus and llms.txt)
@@ -146,6 +150,15 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
         Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
+        Command::SynthAxioms { path, output } => crate::synth::run_axioms(&path, output.as_deref())
+            .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
+        Command::SynthDeduce {
+            path,
+            goal,
+            params,
+            requires,
+        } => crate::synth::run_deduce(&path, &goal, &params, &requires)
+            .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
         _ => Ok(0),
     }
 }

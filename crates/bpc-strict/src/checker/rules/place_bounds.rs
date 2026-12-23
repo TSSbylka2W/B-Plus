@@ -217,6 +217,15 @@ impl Rules<'_> {
                 ..Value::plain()
             };
         }
+        if ty.is_float() {
+            return Value {
+                float_interval: Some(super::float_domain::FloatInterval::from_type(&ty)),
+                shape,
+                secret,
+                tainted,
+                ..Value::plain()
+            };
+        }
         let _ = overflow;
         Value {
             shape,

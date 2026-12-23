@@ -233,6 +233,7 @@ impl BlockState {
                 right: *right,
                 ty: ty.clone(),
             }),
+            MirInstr::VectorSimd { dest, .. } => Action::WritePtr(*dest),
             MirInstr::VectorCompare {
                 dest,
                 op,

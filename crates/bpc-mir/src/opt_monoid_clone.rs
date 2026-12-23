@@ -9,6 +9,7 @@ fn map_dest(instr: &mut MirInstr, map: &HashMap<MirVReg, MirVReg>) {
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::VectorCompare { dest, .. }
         | MirInstr::Unary { dest, .. }

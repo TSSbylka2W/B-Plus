@@ -1,11 +1,11 @@
 use crate::x64::Assembler;
 
 pub const DESCRIPTOR_SIZE: u32 = 80;
-pub const IAT_SIZE: u32 = 320;
-const KERNEL32_COUNT: usize = 18;
+pub const IAT_SIZE: u32 = 336;
+const KERNEL32_COUNT: usize = 20;
 const KERNELBASE_COUNT: usize = 3;
 const KERNELBASE_END: usize = KERNEL32_COUNT + KERNELBASE_COUNT;
-const TOTAL: usize = 40;
+const TOTAL: usize = 42;
 
 const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
@@ -26,6 +26,8 @@ const NAMES: [&[u8]; TOTAL] = [
     b"SetFileCompletionNotificationModes",
     b"LoadLibraryA",
     b"GetProcAddress",
+    b"VirtualAllocExNuma",
+    b"SetThreadGroupAffinity",
     b"WaitOnAddress",
     b"WakeByAddressSingle",
     b"WakeByAddressAll",
@@ -69,6 +71,8 @@ pub struct Imports {
     pub set_completion_modes: usize,
     pub load_library: usize,
     pub get_proc_address: usize,
+    pub virtual_alloc_ex_numa: usize,
+    pub set_thread_group_affinity: usize,
     pub wait_on_address: usize,
     pub wake_by_address_single: usize,
     pub wake_by_address_all: usize,
@@ -122,6 +126,8 @@ impl Imports {
             set_completion_modes: asm.label(),
             load_library: asm.label(),
             get_proc_address: asm.label(),
+            virtual_alloc_ex_numa: asm.label(),
+            set_thread_group_affinity: asm.label(),
             wait_on_address: asm.label(),
             wake_by_address_single: asm.label(),
             wake_by_address_all: asm.label(),
@@ -175,6 +181,8 @@ impl Imports {
             self.set_completion_modes,
             self.load_library,
             self.get_proc_address,
+            self.virtual_alloc_ex_numa,
+            self.set_thread_group_affinity,
             self.wait_on_address,
             self.wake_by_address_single,
             self.wake_by_address_all,

@@ -158,7 +158,8 @@ fn evaluates_every_example() {
         };
         checked += 1;
         let file = path.to_string_lossy();
-        let mir = lower_source(&source, &file);
+        let mut mir = lower_source(&source, &file);
+        bpc_mir::optimize_program(&mut mir);
         let input_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/e2e/input")
             .join(format!("{stem}.txt"));

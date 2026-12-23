@@ -16,8 +16,13 @@ mod expr;
 mod expr_cast;
 mod expr_control;
 mod expr_ops;
+mod expr_ops_values;
 mod expr_support;
 mod extended;
+mod float_domain;
+mod float_ops;
+mod float_parse;
+mod float_rules;
 mod flow;
 mod flow_let;
 mod flow_loop;
@@ -103,6 +108,7 @@ pub struct Rules<'a> {
     pub return_ty: Ty,
     pub return_range: Option<Interval>,
     pub declared_ranges: BTreeMap<DefId, Interval>,
+    pub global_ranges: BTreeMap<DefId, Interval>,
     pub thread: bool,
     pub generic: bool,
     pub total: bool,
@@ -137,6 +143,7 @@ impl<'a> Rules<'a> {
             return_ty: Ty::Void,
             return_range: None,
             declared_ranges: BTreeMap::new(),
+            global_ranges: BTreeMap::new(),
             thread: false,
             generic: false,
             total: false,
@@ -154,6 +161,7 @@ impl<'a> Rules<'a> {
     }
 
     fn run(&mut self) {
+        self.register_global_ranges();
         self.check_totality();
         self.check_arenas();
         self.check_capabilities();

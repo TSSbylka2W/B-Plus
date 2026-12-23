@@ -198,7 +198,10 @@ impl Rules<'_> {
         for item in self.program.items() {
             match &item.kind {
                 ItemKind::Function(function) => {
-                    let trusted = function.name == "main";
+                    let trusted = function.name == "main"
+                        || function.attributes.iter().any(|attribute| {
+                            attribute.name == "neuro" || attribute.name.starts_with("neuro_")
+                        });
                     let function_id = self.index.function_ids.get(&function.name).copied();
                     let mut scanner = CapabilityScanner::for_function(
                         &self.index,

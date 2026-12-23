@@ -20,6 +20,20 @@ pub fn optimize_program(program: &mut MirProgram) {
         }
         optimize_function(function, &builtins);
     }
+    for function in &mut program.functions {
+        if function.secret {
+            continue;
+        }
+        crate::opt_algebra_simd::lower_vector_simd(function);
+        verify_after_pass(function, "lower_vector_simd");
+    }
+    for function in &mut program.functions {
+        if function.secret {
+            continue;
+        }
+        crate::opt_prefetch::optimize_prefetch(function);
+        verify_after_pass(function, "optimize_prefetch");
+    }
     crate::opt_return_range::infer_return_ranges(program);
     crate::opt_string_free::free_strings(program);
     for function in &program.functions {
@@ -147,6 +161,8 @@ fn optimize_function(function: &mut MirFunction, builtins: &HashMap<FunctionId, 
     verify_after_pass(function, "apply_morton");
     crate::opt_cfg::eliminate_dead_code(function);
     verify_after_pass(function, "morton_dce");
+    crate::opt_algebra_simd::lower_vector_simd(function);
+    verify_after_pass(function, "lower_vector_simd");
 }
 
 pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
@@ -174,6 +190,7 @@ pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
         | MirInstr::VectorUnary { .. }
+        | MirInstr::VectorSimd { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }
         | MirInstr::BoundsCheck { .. }

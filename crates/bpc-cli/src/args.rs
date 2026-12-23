@@ -107,6 +107,16 @@ pub enum Command {
         path: String,
         output: Option<String>,
     },
+    SynthAxioms {
+        path: String,
+        output: Option<String>,
+    },
+    SynthDeduce {
+        path: String,
+        goal: String,
+        params: Vec<String>,
+        requires: Vec<String>,
+    },
     Init {
         path: Option<String>,
     },
@@ -142,6 +152,7 @@ where
         "explain" => crate::args_extra::explain_command(&mut iter),
         "dll" => crate::args_extra::dll_command(&mut iter),
         "hlsl" => crate::args_extra::hlsl_command(&mut iter),
+        "synth" => crate::args_synth::synth_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
         "llms" => reject_extra(&mut iter, Command::Llms),
         "init" => init_command(&mut iter),

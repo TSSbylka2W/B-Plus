@@ -33,6 +33,8 @@ pub struct MirFunction {
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
     pub secret: bool,
+    pub algebra: bpc_hir::AlgebraMode,
+    pub neuro_flags: bpc_hir::NeuroFlags,
     pub sret: Option<MirVReg>,
     pub return_type: Ty,
     pub vregs: Vec<MirVRegInfo>,
@@ -222,6 +224,22 @@ pub enum MirInstr {
         address: MirVReg,
         locality: u8,
     },
+    VectorSimd {
+        dest: MirVReg,
+        kind: VectorSimdKind,
+        left: MirVReg,
+        right: MirVReg,
+        ty: Ty,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VectorSimdKind {
+    Max,
+    SaturatingAdd,
+    SaturatingSubtract,
+    GaloisAdd,
+    GaloisSubtract,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

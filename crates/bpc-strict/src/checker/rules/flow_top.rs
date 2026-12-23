@@ -71,8 +71,15 @@ impl Rules<'_> {
             state.initialized.insert(id);
             if let Some(range) = self.declared_ranges.get(&id).cloned() {
                 state.intervals.insert(id, range);
+            } else if let Some(range) = self.global_ranges.get(&id).cloned() {
+                state.intervals.insert(id, range);
             } else if matches!(ty, Ty::Int(_)) {
                 state.intervals.insert(id, Interval::from_type(&ty));
+            }
+            if ty.is_float() {
+                state
+                    .float_intervals
+                    .insert(id, super::float_domain::FloatInterval::from_type(&ty));
             }
             match ty {
                 Ty::Array { length, .. } => {
@@ -145,7 +152,12 @@ impl Rules<'_> {
             let range = self
                 .index
                 .local_at(statement.span, &let_stmt.name)
-                .and_then(|id| self.declared_ranges.get(&id).cloned());
+                .and_then(|id| {
+                    self.global_ranges
+                        .get(&id)
+                        .or_else(|| self.declared_ranges.get(&id))
+                        .cloned()
+                });
             if let Some(range) = range {
                 self.check_range_value(value.interval.as_ref(), &range, init.span, "initial value");
             }

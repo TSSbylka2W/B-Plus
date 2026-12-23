@@ -1,5 +1,6 @@
 mod aggregate;
 mod expr;
+mod item_flags;
 mod items;
 mod literal;
 mod pattern;

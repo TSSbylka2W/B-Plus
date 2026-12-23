@@ -2,14 +2,22 @@ mod attr;
 mod closure;
 mod expr;
 mod expr_asm;
+mod expr_match;
+mod expr_ops;
 mod expr_primary;
 mod expr_when;
+mod fixes;
 mod import_item;
 mod item;
 mod item_field;
 mod item_prefix;
 mod item_trait;
 mod names;
+mod neuro;
+mod neuro_decl;
+mod neuro_gen;
+mod neuro_soma;
+mod neuro_spike;
 mod pattern;
 mod pipe;
 mod stmt;
@@ -18,8 +26,9 @@ mod ty;
 mod ty_range;
 
 use crate::ast::{Program, TestItem};
-use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
+use bpc_diagnostics::{ByteSpan, Diagnostic, Fix, Severity, Stage};
 use bpc_lexer::{Lexer, Token, TokenKind};
+use fixes::missing_delimiter_fix;
 
 pub type ParseResult<T> = Result<T, ()>;
 
@@ -34,6 +43,13 @@ pub struct Parser {
     allow_struct_literal: bool,
     tests: Vec<TestItem>,
     pending_functions: Vec<crate::ast::Item>,
+    neuro_leaky: Vec<neuro::LeakyInfo>,
+    neuro_somas: Vec<String>,
+    neuro_osc: Vec<(String, String)>,
+    plastic_params: Vec<neuro::PlasticParam>,
+    neuro_injected: std::collections::BTreeSet<String>,
+    neuro_base: u32,
+    neuro_span: u32,
     closure_counter: usize,
     async_depth: usize,
     depth: usize,
@@ -56,6 +72,13 @@ impl Parser {
             allow_struct_literal: true,
             tests: Vec::new(),
             pending_functions: Vec::new(),
+            neuro_leaky: Vec::new(),
+            neuro_somas: Vec::new(),
+            neuro_osc: Vec::new(),
+            plastic_params: Vec::new(),
+            neuro_injected: std::collections::BTreeSet::new(),
+            neuro_base: 0x4000_0000,
+            neuro_span: 0x7000_0000,
             closure_counter: 0,
             async_depth: 0,
             depth: 0,
@@ -270,17 +293,4 @@ impl Parser {
             self.advance();
         }
     }
-}
-
-fn missing_delimiter_fix(kind: TokenKind, span: ByteSpan) -> Option<Fix> {
-    if !matches!(
-        kind,
-        TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace
-    ) {
-        return None;
-    }
-    let symbol = kind.name();
-    let edit = Edit::try_new(span.start(), span.start(), symbol).ok()?;
-    let title = format!("insert missing `{symbol}`");
-    Fix::try_new(title, FixSafety::Safe, vec![edit]).ok()
 }

@@ -249,6 +249,9 @@ impl<'a> Mono<'a> {
             TypeExpr::MutableReference(inner) => Ok(TypeExpr::MutableReference(Box::new(
                 self.rewrite_type(inner, subst, span)?,
             ))),
+            TypeExpr::Plastic(inner) => Ok(TypeExpr::Plastic(Box::new(
+                self.rewrite_type(inner, subst, span)?,
+            ))),
             TypeExpr::Array { length, element } => {
                 if ty.as_bounded_bytes().is_some() {
                     return Ok(ty.clone());

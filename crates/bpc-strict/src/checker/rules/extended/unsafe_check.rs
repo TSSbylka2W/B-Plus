@@ -108,7 +108,9 @@ impl Checker<'_, '_> {
                 span,
                 "use references, arrays, or a safe wrapper instead of raw pointers",
             ),
-            TypeExpr::Reference(inner) | TypeExpr::MutableReference(inner) => {
+            TypeExpr::Reference(inner)
+            | TypeExpr::MutableReference(inner)
+            | TypeExpr::Plastic(inner) => {
                 self.check_type(inner, span);
             }
             TypeExpr::Array { element, .. } => self.check_type(element, span),

@@ -68,7 +68,11 @@ impl Rules<'_> {
         };
         self.check_thread_access(id, state, true, target.span);
         self.check_ptr_target_access(id, state, true, target.span);
-        let range = self.declared_ranges.get(&id).cloned();
+        let range = self
+            .declared_ranges
+            .get(&id)
+            .cloned()
+            .or_else(|| self.global_ranges.get(&id).cloned());
         let simple = *op == AssignOp::Assign;
         let old = if simple {
             None
@@ -76,8 +80,26 @@ impl Rules<'_> {
             Some(self.eval_identifier(target, state))
         };
         let value = self.eval_expr(rhs, state, *overflow);
+        let declared_ty = self.expr_ty(target);
         if simple {
-            self.store_var_value(id, value, state, rhs.span, true, range.as_ref());
+            self.store_var_value(
+                id,
+                value,
+                state,
+                rhs.span,
+                true,
+                range.as_ref(),
+                &declared_ty,
+            );
+        } else if declared_ty.is_float() {
+            let old_value = old.unwrap_or_default();
+            let left = self.float_of(&old_value, &declared_ty);
+            let right = self.float_of(&value, &declared_ty);
+            let result = self.float_compound_result(context.expr.span, *op, &left, &right);
+            state.float_intervals.insert(id, result);
+            state.initialized.insert(id);
+            state.invalidate_relations(id);
+            state.unchecked.remove(&id);
         } else {
             self.consume_value(&value, state, rhs.span);
             let old_value = old.unwrap_or_default();

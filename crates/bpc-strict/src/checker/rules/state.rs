@@ -139,6 +139,14 @@ impl Rules<'_> {
             };
             widened.intervals.insert(*id, Interval { lo, hi });
         }
+        for (id, interval) in &new.float_intervals {
+            let widened_interval = match old.float_intervals.get(id) {
+                Some(previous) if previous == interval => interval.clone(),
+                Some(_) => super::float_domain::FloatInterval::unknown(),
+                None => interval.clone(),
+            };
+            widened.float_intervals.insert(*id, widened_interval);
+        }
         for id in &new.initialized {
             if !old.initialized.contains(id) {
                 widened.initialized.remove(id);

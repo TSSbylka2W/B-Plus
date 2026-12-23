@@ -11,6 +11,7 @@ members = [
     "crates/bpc-resolver",
     "crates/bpc-typecheck",
     "crates/bpc-strict",
+    "crates/bpc-synth",
     "crates/bpc-hir",
     "crates/bpc-bir",
     "crates/bpc-mir",

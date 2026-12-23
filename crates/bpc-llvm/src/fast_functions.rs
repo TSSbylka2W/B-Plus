@@ -114,6 +114,7 @@ fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::VectorCompare { dest, .. }
         | MirInstr::Unary { dest, .. }
@@ -171,6 +172,7 @@ fn collect_uses(instr: &MirInstr, out: &mut Vec<MirVReg>) {
         }
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
+        | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }
         | MirInstr::BoundsCheck {
             index: left,

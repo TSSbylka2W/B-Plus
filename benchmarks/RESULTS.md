@@ -1,8 +1,8 @@
 # B-Plus benchmark results
 
-Generated: 2026-12-22 18:35
+Generated: 2026-12-22 23:21
 Compiler: `bpc 1.0.0-dev`
-1 warm-up run(s) discarded, 7 measured run(s) per cell.
+2 warm-up run(s) discarded, 15 measured run(s) per cell.
 Time is wall-clock of the whole process in milliseconds (startup and output included).
 Peak RSS is the maximum peak working set of the process in MiB observed over the measured runs.
 
@@ -10,12 +10,13 @@ Peak RSS is the maximum peak working set of the process in MiB observed over the
 
 | Item | Value |
 |------|-------|
-| CPU | AMD Ryzen 7 7730U with Radeon Graphics |
-| Cores / threads | 8 / 16 |
-| RAM | 15.4 GB |
+| CPU | Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz |
+| Cores / threads | 22 / 44 |
+| RAM | 31.9 GB |
 | OS | Майкрософт Windows 10 Домашняя 10.0.19045 |
 | B-Plus compiler | `bpc 1.0.0-dev`, `bpc run --release` |
 | B-Plus backend | LLVM `bpc-llvm` (`clang -O3 -march=native`), auto-selected by `--release` |
+| Affinity | single-threaded benchmarks pinned to logical CPU 43 (44 available); multi-threaded benchmarks run unpinned |
 | LLVM probe | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)` |
 | Rust | `rustc 1.100.1 (20ddd0171 2026-11-25)`, `rustc -O` |
 
@@ -25,35 +26,44 @@ Lower is better. `-` means no implementation for that benchmark.
 
 | Benchmark | Output | B-Plus min (ms) | B-Plus median (ms) | B-Plus peak RSS (MiB) | Rust min (ms) | Rust median (ms) | Rust peak RSS (MiB) | Time ratio | Memory ratio |
 |-----------|--------|------------:|---------------:|--------------:|--------------:|-----------------:|----------------:|-----------:|-------------:|
-| `arena_tree` | `1644519634` | 37.14 | 37.79 | 18.02 | 31.58 | 33.53 | 18.50 | 1.18x | 0.97x |
-| `astar_grid` | `2560704788` | 102.35 | 107.47 | 3.23 | 105.27 | 107.83 | 4.89 | 0.97x | 0.66x |
-| `chacha20` | `2958336011` | 82.23 | 82.76 | 3.23 | 110.17 | 115.84 | 3.65 | 0.75x | 0.89x |
-| `collatz` | `525` | 234.51 | 242.33 | 3.23 | 234.92 | 238.38 | 3.65 | 1.00x | 0.89x |
-| `conv2d_stencil` | `2886370` | 33.79 | 34.48 | 3.45 | 49.95 | 52.99 | 3.88 | 0.68x | 0.89x |
-| `fib` | `2178309` | 5.22 | 6.55 | 3.22 | 6.46 | 6.62 | 3.64 | 0.81x | 0.88x |
-| `field_stream` | `701245869` | 9.69 | 10.56 | 3.23 | 47.73 | 49.20 | 3.64 | 0.20x | 0.89x |
-| `hash_probe` | `32751545752` | 90.20 | 107.12 | 10.79 | 108.81 | 118.93 | 11.32 | 0.83x | 0.95x |
-| `http_json_serde` | `1574608826` | 163.59 | 174.07 | 3.24 | 163.23 | 176.33 | 3.68 | 1.00x | 0.88x |
-| `json_scan` | `299812917645950` | 76.12 | 77.84 | 3.24 | 97.91 | 101.11 | 3.66 | 0.78x | 0.88x |
-| `loop_sum` | `960000117` | 25.27 | 26.30 | 3.23 | 44.15 | 46.85 | 3.64 | 0.57x | 0.89x |
-| `lz_compress` | `986890884` | 59.93 | 60.59 | 7.30 | 54.79 | 55.31 | 7.83 | 1.09x | 0.93x |
-| `matmul` | `1572090` | 6.28 | 8.60 | 3.32 | 6.68 | 7.27 | 3.74 | 0.94x | 0.89x |
-| `matmul_large` | `805300217` | 56.13 | 58.92 | 8.80 | 110.28 | 114.51 | 9.32 | 0.51x | 0.94x |
-| `mpmc_pipeline` | `1787346045` | 85.30 | 88.98 | 3.26 | 142.66 | 147.92 | 3.74 | 0.60x | 0.87x |
-| `nbody` | `166292` | 6.00 | 6.28 | 3.23 | 8.01 | 8.41 | 3.66 | 0.75x | 0.88x |
-| `parallel_reduce` | `5759998178` | 8.74 | 9.85 | 3.25 | 15.60 | 16.81 | 3.74 | 0.56x | 0.87x |
-| `raytrace_bvh` | `2736244203` | 146.68 | 150.96 | 4.00 | 165.73 | 172.07 | 4.77 | 0.89x | 0.84x |
-| `regex_dfa` | `2069872706` | 76.08 | 77.69 | 10.86 | 76.98 | 78.32 | 11.40 | 0.99x | 0.95x |
-| `sha256_blocks` | `3455258826` | 43.44 | 44.47 | 3.23 | 48.93 | 51.40 | 3.66 | 0.89x | 0.88x |
-| `sieve` | `5133` | 5.20 | 5.30 | 3.43 | 6.42 | 7.23 | 3.70 | 0.81x | 0.93x |
-| `simd_hashmap` | `2685332941` | 188.26 | 195.93 | 20.80 | 239.85 | 244.78 | 21.32 | 0.78x | 0.98x |
-| `sobel_blur_simd` | `597058509` | 17.91 | 18.49 | 15.02 | 22.54 | 23.67 | 15.55 | 0.79x | 0.97x |
-| `sort` | `627399385` | 9.53 | 10.09 | 3.25 | 9.94 | 10.32 | 3.68 | 0.96x | 0.89x |
-| `varint_decode` | `750005000000` | 7.26 | 7.66 | 5.65 | 10.48 | 11.23 | 6.18 | 0.69x | 0.91x |
-| `work_stealing_queue` | `37784794377` | 54.68 | 62.82 | 3.26 | 53.66 | 58.29 | 3.73 | 1.02x | 0.87x |
+| `arena_tree` | `1644519634` | 27.77 | 31.97 | 18.00 | 26.68 | 30.67 | 18.57 | 1.04x | 0.97x |
+| `astar_grid` | `2560704788` | 60.00 | 61.03 | 3.21 | 63.90 | 66.82 | 4.85 | 0.94x | 0.66x |
+| `chacha20` | `2958336011` | 50.93 | 53.27 | 3.20 | 74.72 | 77.97 | 3.48 | 0.68x | 0.92x |
+| `collatz` | `525` | 131.41 | 140.04 | 3.20 | 145.62 | 152.75 | 3.48 | 0.90x | 0.92x |
+| `conv2d_stencil` | `2886370` | 29.76 | 30.76 | 3.59 | 38.68 | 41.15 | 3.85 | 0.77x | 0.93x |
+| `fib` | `2178309` | 4.36 | 4.64 | 3.18 | 5.26 | 5.64 | 3.46 | 0.83x | 0.92x |
+| `field_stream` | `701245869` | 8.86 | 9.65 | 3.19 | 42.67 | 44.18 | 3.48 | 0.21x | 0.92x |
+| `hash_probe` | `32751545752` | 75.56 | 78.76 | 10.77 | 69.54 | 74.14 | 11.43 | 1.09x | 0.94x |
+| `http_json_serde` | `1574608826` | 130.57 | 141.72 | 3.21 | 123.70 | 145.01 | 3.52 | 1.06x | 0.91x |
+| `json_scan` | `299812917645950` | 31.69 | 32.65 | 3.20 | 54.52 | 60.97 | 3.48 | 0.58x | 0.92x |
+| `loop_sum` | `960000117` | 21.68 | 25.51 | 3.19 | 22.82 | 25.62 | 3.46 | 0.95x | 0.92x |
+| `lz_compress` | `986890884` | 43.77 | 48.63 | 7.27 | 41.53 | 45.27 | 7.93 | 1.05x | 0.92x |
+| `matmul` | `1572090` | 4.19 | 4.94 | 3.28 | 5.30 | 5.86 | 3.55 | 0.79x | 0.92x |
+| `matmul_large` | `805300217` | 69.74 | 74.45 | 8.78 | 112.04 | 115.64 | 9.42 | 0.62x | 0.93x |
+| `mpmc_pipeline` | `1787346045` | 72.55 | 85.06 | 3.25 | 127.95 | 196.06 | 3.62 | 0.57x | 0.90x |
+| `nbody` | `166292` | 4.54 | 5.49 | 3.19 | 5.95 | 6.53 | 3.46 | 0.76x | 0.92x |
+| `neuro_tokens` | `4097375674` | 35.49 | 41.35 | 65.31 | 38.94 | 42.24 | 65.92 | 0.91x | 0.99x |
+| `parallel_reduce` | `5759998178` | 6.46 | 7.49 | 3.23 | 8.06 | 9.38 | 3.61 | 0.80x | 0.90x |
+| `raytrace_bvh` | `2736244203` | 106.04 | 108.69 | 3.99 | 106.67 | 110.03 | 4.85 | 0.99x | 0.82x |
+| `regex_dfa` | `2069872706` | 43.64 | 49.74 | 10.84 | 42.96 | 43.87 | 11.48 | 1.02x | 0.94x |
+| `sha256_blocks` | `3455258826` | 31.48 | 33.04 | 3.20 | 32.37 | 34.59 | 3.48 | 0.97x | 0.92x |
+| `sieve` | `5133` | 4.74 | 5.18 | 3.39 | 5.33 | 5.69 | 3.52 | 0.89x | 0.96x |
+| `simd_hashmap` | `2685332941` | 115.11 | 122.07 | 20.77 | 143.16 | 155.30 | 21.42 | 0.80x | 0.97x |
+| `sobel_blur_simd` | `597058509` | 13.37 | 15.45 | 14.99 | 16.84 | 17.39 | 15.64 | 0.79x | 0.96x |
+| `sort` | `627399385` | 6.73 | 7.33 | 3.21 | 7.28 | 7.65 | 3.50 | 0.92x | 0.92x |
+| `varint_decode` | `750005000000` | 6.21 | 6.95 | 5.62 | 8.15 | 8.81 | 6.27 | 0.76x | 0.90x |
+| `work_stealing_queue` | `37784794377` | 19.78 | 20.02 | 3.25 | 20.92 | 22.11 | 3.62 | 0.95x | 0.90x |
 
 Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster).
 Memory ratio = B-Plus peak RSS / Rust peak RSS (below 1.00 means B-Plus uses less memory).
+
+## Token throughput
+
+`tok/s = 100 * 1000 / min_ms` using the whole-process minimum wall time for the 100-token workload.
+
+| Benchmark | B-Plus min (ms) | B-Plus tok/s | Rust min (ms) | Rust tok/s |
+|-----------|----------------:|-------------:|--------------:|-----------:|
+| `neuro_tokens` | 35.49 | 2,817.68 | 38.94 | 2,568.08 |
 
 ## Latency and throughput
 
@@ -61,32 +71,33 @@ ns/unit and MB/s are computed from the median wall time of the whole process (st
 
 | Benchmark | Unit | Units | Bytes | B-Plus ns/unit | Rust ns/unit | B-Plus MB/s | Rust MB/s |
 |-----------|------|------:|------:|---------------:|-------------:|------------:|-----------:|
-| `arena_tree` | node allocs | 2,000,000 | 48,000,000 | 18.89 | 16.77 | 1,270.25 | 1,431.50 |
-| `astar_grid` | queries | 200 | 131,072 | 537,356.50 | 539,157.50 | 1.22 | 1.22 |
-| `chacha20` | blocks | 400,000 | 25,600,000 | 206.90 | 289.60 | 309.32 | 220.99 |
-| `collatz` | starts | 999,999 | 0 | 242.33 | 238.38 | - | - |
-| `conv2d_stencil` | cells | 25,563,136 | 2,045,050,880 | 1.35 | 2.07 | 59,304.51 | 38,592.49 |
-| `fib` | call | 1 | 0 | 6,547,500.00 | 6,622,500.00 | - | - |
-| `field_stream` | iterations | 3,000,000 | 96,000,000 | 3.52 | 16.40 | 9,092.72 | 1,951.37 |
-| `hash_probe` | queries | 250,000 | 40,000,000 | 428.46 | 475.73 | 373.43 | 336.32 |
-| `http_json_serde` | requests | 50,000 | 0 | 3,481.43 | 3,526.53 | - | - |
-| `json_scan` | iterations | 2,500,000 | 120,000,000 | 31.13 | 40.44 | 1,541.70 | 1,186.88 |
-| `loop_sum` | iterations | 20,000,000 | 0 | 1.32 | 2.34 | - | - |
-| `lz_compress` | input bytes | 1,048,576 | 1,048,576 | 57.78 | 52.75 | 17.31 | 18.96 |
-| `matmul` | FMAs | 262,144 | 98,304 | 32.81 | 27.74 | 11.43 | 13.52 |
-| `matmul_large` | FMAs | 134,217,728 | 6,291,456 | 0.44 | 0.85 | 106.78 | 54.94 |
-| `mpmc_pipeline` | items | 200,000 | 1,600,000 | 444.89 | 739.59 | 17.98 | 10.82 |
-| `nbody` | pairs | 48,000 | 640,000 | 130.78 | 175.28 | 101.96 | 76.07 |
-| `parallel_reduce` | iterations | 16,000,000 | 0 | 0.62 | 1.05 | - | - |
-| `raytrace_bvh` | rays | 60,000 | 2,200,000 | 2,515.93 | 2,867.90 | 14.57 | 12.79 |
-| `regex_dfa` | input bytes | 8,388,608 | 8,388,608 | 9.26 | 9.34 | 107.98 | 107.11 |
-| `sha256_blocks` | blocks | 65,536 | 4,194,304 | 678.53 | 784.23 | 94.32 | 81.61 |
-| `sieve` | integers | 50,000 | 400,008 | 106.01 | 144.51 | 75.47 | 55.36 |
-| `simd_hashmap` | operations | 3,733,334 | 18,874,368 | 52.48 | 65.57 | 96.33 | 77.11 |
-| `sobel_blur_simd` | pixels | 1,048,576 | 12,582,912 | 17.63 | 22.57 | 680.57 | 531.59 |
-| `sort` | elements | 4,000 | 32,000 | 2,523.33 | 2,579.00 | 3.17 | 3.10 |
-| `varint_decode` | values | 1,000,000 | 3,000,000 | 7.66 | 11.23 | 391.55 | 267.06 |
-| `work_stealing_queue` | tasks | 512 | 0 | 122,689.84 | 113,838.67 | - | - |
+| `arena_tree` | node allocs | 2,000,000 | 48,000,000 | 15.99 | 15.34 | 1,501.32 | 1,564.84 |
+| `astar_grid` | queries | 200 | 131,072 | 305,169.50 | 334,122.00 | 2.15 | 1.96 |
+| `chacha20` | blocks | 400,000 | 25,600,000 | 133.16 | 194.92 | 480.61 | 328.33 |
+| `collatz` | starts | 999,999 | 0 | 140.04 | 152.75 | - | - |
+| `conv2d_stencil` | cells | 25,563,136 | 2,045,050,880 | 1.20 | 1.61 | 66,480.42 | 49,698.56 |
+| `fib` | call | 1 | 0 | 4,636,600.00 | 5,640,500.00 | - | - |
+| `field_stream` | iterations | 3,000,000 | 96,000,000 | 3.22 | 14.73 | 9,950.76 | 2,173.03 |
+| `hash_probe` | queries | 250,000 | 40,000,000 | 315.05 | 296.56 | 507.85 | 539.52 |
+| `http_json_serde` | requests | 50,000 | 0 | 2,834.36 | 2,900.17 | - | - |
+| `json_scan` | iterations | 2,500,000 | 120,000,000 | 13.06 | 24.39 | 3,675.51 | 1,968.22 |
+| `loop_sum` | iterations | 20,000,000 | 0 | 1.28 | 1.28 | - | - |
+| `lz_compress` | input bytes | 1,048,576 | 1,048,576 | 46.37 | 43.18 | 21.56 | 23.16 |
+| `matmul` | FMAs | 262,144 | 98,304 | 18.83 | 22.36 | 19.92 | 16.77 |
+| `matmul_large` | FMAs | 134,217,728 | 6,291,456 | 0.55 | 0.86 | 84.50 | 54.40 |
+| `mpmc_pipeline` | items | 200,000 | 1,600,000 | 425.29 | 980.30 | 18.81 | 8.16 |
+| `nbody` | pairs | 48,000 | 640,000 | 114.40 | 136.08 | 116.55 | 97.98 |
+| `neuro_tokens` | tokens | 100 | 65,536,000 | 413,526.00 | 422,443.00 | 1,584.81 | 1,551.36 |
+| `parallel_reduce` | iterations | 16,000,000 | 0 | 0.47 | 0.59 | - | - |
+| `raytrace_bvh` | rays | 60,000 | 2,200,000 | 1,811.46 | 1,833.87 | 20.24 | 19.99 |
+| `regex_dfa` | input bytes | 8,388,608 | 8,388,608 | 5.93 | 5.23 | 168.65 | 191.22 |
+| `sha256_blocks` | blocks | 65,536 | 4,194,304 | 504.17 | 527.75 | 126.94 | 121.27 |
+| `sieve` | integers | 50,000 | 400,008 | 103.64 | 113.86 | 77.19 | 70.27 |
+| `simd_hashmap` | operations | 3,733,334 | 18,874,368 | 32.70 | 41.60 | 154.63 | 121.53 |
+| `sobel_blur_simd` | pixels | 1,048,576 | 12,582,912 | 14.74 | 16.59 | 814.29 | 723.37 |
+| `sort` | elements | 4,000 | 32,000 | 1,831.25 | 1,913.15 | 4.37 | 4.18 |
+| `varint_decode` | values | 1,000,000 | 3,000,000 | 6.95 | 8.81 | 431.95 | 340.50 |
+| `work_stealing_queue` | tasks | 512 | 0 | 39,104.10 | 43,175.39 | - | - |
 
 ## Workload metadata
 
@@ -108,6 +119,7 @@ ns/unit and MB/s are computed from the median wall time of the whole process (st
 | `matmul_large` | FMAs | 134,217,728 | 6,291,456 | 512^3 multiply-adds; dataset = 3 matrices x 512^2 x 8 B |
 | `mpmc_pipeline` | items | 200,000 | 1,600,000 | 200000 i64 values produced and transformed by 4 producer and 4 consumer threads over a bounded 1024-slot MPMC channel |
 | `nbody` | pairs | 48,000 | 640,000 | 4000 steps x 12 ordered pairs; state = 5 f64 arrays x 4 particles x 8 B per step |
+| `neuro_tokens` | tokens | 100 | 65,536,000 | 100 tokens x 3 spike ticks x 10240 64-byte blocks; 4 x 16384000-byte fully touched buffers (>55 MB L3); 2% active BitPlane<256> masks with saturating plastic updates and 32-bit tropical/Galois SIMD reductions |
 | `parallel_reduce` | iterations | 16,000,000 | 0 | 8 workers x 2000000 reduction iterations (compute only) |
 | `raytrace_bvh` | rays | 60,000 | 2,200,000 | 60000 rays against an 8192-triangle BVH; workload bytes = 2200000-byte scene/BVH workspace |
 | `regex_dfa` | input bytes | 8,388,608 | 8,388,608 | 8388608 input bytes scanned by a parsed regex DFA |
@@ -130,6 +142,15 @@ ns/unit and MB/s are computed from the median wall time of the whole process (st
   run used: **LLVM backend (clang -O3 -march=native)**.
 - Rust programs are built with `rustc -O`. Both sides implement the same
   workload and must print the same single-integer checksum.
+- `neuro_tokens` runs 100 tokens through 3 spike ticks (300 ticks) of
+  10,240 pseudo-randomly mixed 64-byte blocks. Four 16,384,000-byte buffers
+  (65,536,000 bytes total, fully initialized before timing) keep the working
+  set above the 55 MB L3 target; the strict checker caps each individual
+  allocation at 16 MiB. About 2% of blocks are active spikes that apply
+  saturating `#[plastic]` `BitPlane<256>` add/subtract updates; every
+  block feeds 32-bit `#[algebra(tropical)]` max and `#[algebra(galois)]`
+  sum reductions lowered to AVX2 intrinsics, with `opt_prefetch` inserting
+  4-iteration-ahead `PREFETCHT0` hints.
 - `field_stream` exercises field views (`field ... @ offset`),
   `BitPlane<256>`, `~>` and `when`. Its Rust equivalent uses `[u8; 32]`
   byte loops because safe portable SIMD is not stable in Rust; the B-Plus side
@@ -173,6 +194,11 @@ ns/unit and MB/s are computed from the median wall time of the whole process (st
   1024-slot channel with 4 producer and 4 consumer threads. The B-Plus
   side uses `std/sync.bplus` channels (spin-then-`futex_wait`),
   while the Rust mirror uses `Mutex<VecDeque>` with `Condvar`.
+- Single-threaded cells are pinned to logical CPU 43 to reduce
+  scheduler noise. `mpmc_pipeline`, `parallel_reduce` and
+  `work_stealing_queue` run unpinned on both sides so their 8-thread
+  workloads can use multiple CPUs and main-thread spin waits cannot starve
+  worker pools.
 - `simd_hashmap` performs 1M inserts, 2M lookups and 333334 removals
   on a 16-byte-group control array plus a 16 MiB table using `scan_eq`
   and bit-mask probing.

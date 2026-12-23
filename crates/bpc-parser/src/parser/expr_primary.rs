@@ -1,6 +1,6 @@
 use super::names::{can_start_expr, is_name_keyword};
 use super::{ParseResult, Parser};
-use crate::ast::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
+use crate::ast::{Expr, ExprKind, FieldInit, Literal, SizeofOperand};
 use bpc_lexer::TokenKind;
 
 impl Parser {
@@ -152,6 +152,12 @@ impl Parser {
         };
         self.parse_turbofish(&mut name)?;
         let start = span.start();
+        if name == "Spike" {
+            return Ok(Expr::new(ExprKind::Literal(Literal::Bool(true)), span));
+        }
+        if name == "None" {
+            return Ok(Expr::new(ExprKind::Literal(Literal::Bool(false)), span));
+        }
         if name == "Self" || self.kind() != TokenKind::LBrace || !self.allow_struct_literal {
             return Ok(Expr::new(ExprKind::Identifier(name), span));
         }
@@ -268,42 +274,6 @@ impl Parser {
                 condition: Box::new(condition),
                 then_branch,
                 else_branch,
-            },
-            self.span(keyword.start()),
-        ))
-    }
-
-    fn parse_match_expression(&mut self) -> ParseResult<Expr> {
-        let keyword = self.expect(TokenKind::KwMatch, "expected match")?;
-        let scrutinee = self.with_struct_literal(false, Self::parse_expr)?;
-        self.expect(TokenKind::LBrace, "expected { after match scrutinee")?;
-        let mut arms = Vec::new();
-        while !self.at(TokenKind::RBrace) {
-            if self.at(TokenKind::Eof) {
-                self.expect(TokenKind::RBrace, "unterminated match")?;
-            }
-            let arm_start = self.peek().start();
-            let pattern = self.parse_pattern()?;
-            let guard = if self.eat(TokenKind::KwIf).is_some() {
-                Some(self.with_struct_literal(false, Self::parse_expr)?)
-            } else {
-                None
-            };
-            self.expect(TokenKind::FatArrow, "expected => after pattern")?;
-            let body = self.parse_expr()?;
-            arms.push(MatchArm {
-                pattern,
-                guard,
-                body,
-                span: self.span(arm_start),
-            });
-            let _ = self.eat(TokenKind::Comma);
-        }
-        self.expect(TokenKind::RBrace, "expected } after match arms")?;
-        Ok(Expr::new(
-            ExprKind::Match {
-                scrutinee: Box::new(scrutinee),
-                arms,
             },
             self.span(keyword.start()),
         ))

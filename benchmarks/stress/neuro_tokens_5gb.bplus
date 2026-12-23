@@ -1,0 +1,267 @@
+struct Block64 {
+    w0: i64
+    w1: i64
+    w2: i64
+    w3: i64
+    w4: i64
+    w5: i64
+    w6: i64
+    w7: i64
+}
+
+#[plastic]
+fn plastic_add(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
+    return p + q
+}
+
+#[plastic]
+fn plastic_decay(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
+    return p - q
+}
+
+#[algebra(tropical)]
+fn tropical_max(a: i32x8, b: i32x8) -> i32x8 {
+    return a + b
+}
+
+#[algebra(galois)]
+fn galois_add(a: u32x8, b: u32x8) -> u32x8 {
+    return a + b
+}
+
+fn load_i32x8(addr: i64) -> i32x8 {
+    let p: *i32x8 = addr as *i32x8
+    return p[0]
+}
+
+fn load_u32x8(addr: i64) -> u32x8 {
+    let p: *u32x8 = addr as *u32x8
+    return p[0]
+}
+
+fn load_mask(addr: i64) -> BitPlane<256> {
+    let p: *BitPlane<256> = addr as *BitPlane<256>
+    return p[0]
+}
+
+fn init_chunk(base: i64, chunk: i64) {
+    var nblocks: i64 = 262144
+    if chunk == 298 { nblocks = 6088 }
+    let vp: *i32x8 = base as *i32x8
+    let up: *u32x8 = base as *u32x8
+    let blocks: *Block64 = base as *Block64
+    let sm: [8]i32 = [101, -7, 203, 55, -300, 42, 71, -19]
+    let sv: i32x8 = sm as i32x8
+    let gm: [8]u32 = [2147483647, 1000000007, 123456789, 987654321, 555555555, 42, 11, 3]
+    let gv: u32x8 = gm as u32x8
+    let gid: i64 = chunk * 262144
+    var b: i64 = 0
+    while b < nblocks {
+        vp[b * 2] = sv
+        up[b * 2 + 1] = gv
+        blocks[b].w0 = ((gid + b) * 2654435761 + 17) & 4294967295
+        b += 1
+    }
+}
+
+fn worker(arg: i64) -> i64 {
+    let ctx: *i64 = arg as *i64
+    let meta: i64 = ctx[0]
+    let id: i64 = ctx[1]
+    let bases: *i64 = meta as *i64
+    var chunk: i64 = id
+    while chunk < 299 {
+        init_chunk(bases[chunk], chunk)
+        chunk += 44
+    }
+    atomic_fence()
+    atomic_add(meta + 2560, 1)
+    while atomic_load(meta + 2560) < 44 { cpu_pause() }
+    atomic_fence()
+    let table_addr: i64 = meta + 65536 + id * 90912
+    let table: *i64 = table_addr as *i64
+    let z32: [32]u8 = [0; 32]
+    var mask: BitPlane<256> = z32 as BitPlane<256>
+    let zi: [8]i32 = [0; 8]
+    var tv: i32x8 = zi as i32x8
+    let zu: [8]u32 = [0; 8]
+    var gv: u32x8 = zu as u32x8
+    var rng: i64 = ((id + 1) * 2654435761 + 12345) & 4294967295
+    if rng == 0 { rng = 2463534242 }
+    var acc: i64 = 0
+    var tick: i64 = 0
+    while tick < 300 {
+        let chunk_idx: i64 = (tick * 44 + id) % 299
+        let base: i64 = bases[chunk_idx]
+        let blocks: *Block64 = base as *Block64
+        var j: i64 = 0
+        while j < 11364 {
+            rng = (rng ^ ((rng << 13) & 4294967295)) & 4294967295
+            rng = (rng ^ (rng >> 17)) & 4294967295
+            rng = (rng ^ ((rng << 5) & 4294967295)) & 4294967295
+            var off: i64 = rng & 262143
+            if chunk_idx == 298 { off = rng % 6088 }
+            table[j] = off
+            j += 1
+        }
+        var k: i64 = 0
+        while k < 11364 {
+            let off: i64 = table[k]
+            let word: i64 = blocks[off].w0 & 4294967295
+            let addr: i64 = base + off * 64
+            let tvin: i32x8 = load_i32x8(addr)
+            tv = tropical_max(tv, tvin)
+            let gvin: u32x8 = load_u32x8(addr + 32)
+            gv = galois_add(gv, gvin)
+            let mix: i64 = (word ^ (rng + k * 40503 + tick * 977)) & 4294967295
+            if (mix & 255) < 4 {
+                let bm: BitPlane<256> = load_mask(addr)
+                let dm: BitPlane<256> = load_mask(addr + 32)
+                mask = plastic_add(mask, bm)
+                mask = plastic_decay(mask, dm)
+                let mb: [32]u8 = mask as [32]u8
+                let mi: i64 = mix & 31
+                acc = (acc * 131 + (mb[mi] as i64) + 7) & 4294967295
+            } else {
+                acc = (acc * 131 + word + (mix & 255)) & 4294967295
+            }
+            k += 1
+        }
+        let ta: [8]i32 = tv as [8]i32
+        let ga: [8]u32 = gv as [8]u32
+        var lane: i64 = 0
+        while lane < 8 {
+            acc = (acc * 131 + (ta[lane] as i64) + (ga[lane] as i64) + tick) & 4294967295
+            lane += 1
+        }
+        let mb2: [32]u8 = mask as [32]u8
+        var mi2: i64 = 0
+        while mi2 < 32 {
+            acc = (acc * 131 + (mb2[mi2] as i64)) & 4294967295
+            mi2 += 1
+        }
+        tick += 1
+    }
+    return acc
+}
+
+fn main() {
+    let meta_raw: i64 = mem_alloc_zeroed(4194304)
+    if meta_raw == 0 { print_i64(0); return }
+    let meta: i64 = (meta_raw as *u8) as i64
+    let bases: *i64 = meta as *i64
+    var i: i64 = 0
+    while i < 299 {
+        var size: i64 = 16777216
+        if i == 298 { size = 389632 }
+        let raw: i64 = mem_alloc_zeroed(size)
+        if raw == 0 { print_i64(0); return }
+        let base: i64 = (raw as *u8) as i64
+        bases[i] = base
+        i += 1
+    }
+    i = 0
+    while i < 44 {
+        let c: i64 = meta + 4096 + i * 64
+        let ctx: *i64 = c as *i64
+        ctx[0] = meta
+        ctx[1] = i
+        i += 1
+    }
+    let t0: i64 = thread_spawn(worker, meta + 4096)
+    let t1: i64 = thread_spawn(worker, meta + 4160)
+    let t2: i64 = thread_spawn(worker, meta + 4224)
+    let t3: i64 = thread_spawn(worker, meta + 4288)
+    let t4: i64 = thread_spawn(worker, meta + 4352)
+    let t5: i64 = thread_spawn(worker, meta + 4416)
+    let t6: i64 = thread_spawn(worker, meta + 4480)
+    let t7: i64 = thread_spawn(worker, meta + 4544)
+    let t8: i64 = thread_spawn(worker, meta + 4608)
+    let t9: i64 = thread_spawn(worker, meta + 4672)
+    let t10: i64 = thread_spawn(worker, meta + 4736)
+    let t11: i64 = thread_spawn(worker, meta + 4800)
+    let t12: i64 = thread_spawn(worker, meta + 4864)
+    let t13: i64 = thread_spawn(worker, meta + 4928)
+    let t14: i64 = thread_spawn(worker, meta + 4992)
+    let t15: i64 = thread_spawn(worker, meta + 5056)
+    let t16: i64 = thread_spawn(worker, meta + 5120)
+    let t17: i64 = thread_spawn(worker, meta + 5184)
+    let t18: i64 = thread_spawn(worker, meta + 5248)
+    let t19: i64 = thread_spawn(worker, meta + 5312)
+    let t20: i64 = thread_spawn(worker, meta + 5376)
+    let t21: i64 = thread_spawn(worker, meta + 5440)
+    let t22: i64 = thread_spawn(worker, meta + 5504)
+    let t23: i64 = thread_spawn(worker, meta + 5568)
+    let t24: i64 = thread_spawn(worker, meta + 5632)
+    let t25: i64 = thread_spawn(worker, meta + 5696)
+    let t26: i64 = thread_spawn(worker, meta + 5760)
+    let t27: i64 = thread_spawn(worker, meta + 5824)
+    let t28: i64 = thread_spawn(worker, meta + 5888)
+    let t29: i64 = thread_spawn(worker, meta + 5952)
+    let t30: i64 = thread_spawn(worker, meta + 6016)
+    let t31: i64 = thread_spawn(worker, meta + 6080)
+    let t32: i64 = thread_spawn(worker, meta + 6144)
+    let t33: i64 = thread_spawn(worker, meta + 6208)
+    let t34: i64 = thread_spawn(worker, meta + 6272)
+    let t35: i64 = thread_spawn(worker, meta + 6336)
+    let t36: i64 = thread_spawn(worker, meta + 6400)
+    let t37: i64 = thread_spawn(worker, meta + 6464)
+    let t38: i64 = thread_spawn(worker, meta + 6528)
+    let t39: i64 = thread_spawn(worker, meta + 6592)
+    let t40: i64 = thread_spawn(worker, meta + 6656)
+    let t41: i64 = thread_spawn(worker, meta + 6720)
+    let t42: i64 = thread_spawn(worker, meta + 6784)
+    let t43: i64 = thread_spawn(worker, meta + 6848)
+    let r0: i64 = thread_join(t0)
+    let r1: i64 = thread_join(t1)
+    let r2: i64 = thread_join(t2)
+    let r3: i64 = thread_join(t3)
+    let r4: i64 = thread_join(t4)
+    let r5: i64 = thread_join(t5)
+    let r6: i64 = thread_join(t6)
+    let r7: i64 = thread_join(t7)
+    let r8: i64 = thread_join(t8)
+    let r9: i64 = thread_join(t9)
+    let r10: i64 = thread_join(t10)
+    let r11: i64 = thread_join(t11)
+    let r12: i64 = thread_join(t12)
+    let r13: i64 = thread_join(t13)
+    let r14: i64 = thread_join(t14)
+    let r15: i64 = thread_join(t15)
+    let r16: i64 = thread_join(t16)
+    let r17: i64 = thread_join(t17)
+    let r18: i64 = thread_join(t18)
+    let r19: i64 = thread_join(t19)
+    let r20: i64 = thread_join(t20)
+    let r21: i64 = thread_join(t21)
+    let r22: i64 = thread_join(t22)
+    let r23: i64 = thread_join(t23)
+    let r24: i64 = thread_join(t24)
+    let r25: i64 = thread_join(t25)
+    let r26: i64 = thread_join(t26)
+    let r27: i64 = thread_join(t27)
+    let r28: i64 = thread_join(t28)
+    let r29: i64 = thread_join(t29)
+    let r30: i64 = thread_join(t30)
+    let r31: i64 = thread_join(t31)
+    let r32: i64 = thread_join(t32)
+    let r33: i64 = thread_join(t33)
+    let r34: i64 = thread_join(t34)
+    let r35: i64 = thread_join(t35)
+    let r36: i64 = thread_join(t36)
+    let r37: i64 = thread_join(t37)
+    let r38: i64 = thread_join(t38)
+    let r39: i64 = thread_join(t39)
+    let r40: i64 = thread_join(t40)
+    let r41: i64 = thread_join(t41)
+    let r42: i64 = thread_join(t42)
+    let r43: i64 = thread_join(t43)
+    let total: i64 = (r0 + r1 + r2 + r3 + r4 + r5 + r6 + r7 + r8 + r9 + r10 + r11 + r12 + r13 + r14 + r15 + r16 + r17 + r18 + r19 + r20 + r21 + r22 + r23 + r24 + r25 + r26 + r27 + r28 + r29 + r30 + r31 + r32 + r33 + r34 + r35 + r36 + r37 + r38 + r39 + r40 + r41 + r42 + r43) & 4294967295
+    print_i64(total)
+    i = 0
+    while i < 299 {
+        mem_free(bases[i])
+        i += 1
+    }
+    mem_free(meta)
+}

@@ -32,6 +32,9 @@ pub(super) fn resolve_ty(
         TypeExpr::MutableReference(inner) => {
             TypeExpr::MutableReference(Box::new(resolve_ty(inner, self_ty, bindings)))
         }
+        TypeExpr::Plastic(inner) => {
+            TypeExpr::Plastic(Box::new(resolve_ty(inner, self_ty, bindings)))
+        }
         TypeExpr::Array { length, element } => TypeExpr::Array {
             length: length.clone(),
             element: Box::new(resolve_ty(element, self_ty, bindings)),

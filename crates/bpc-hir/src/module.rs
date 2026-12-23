@@ -77,6 +77,58 @@ pub struct HirVariant {
 
 pub use crate::builtins::BuiltinFunction;
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AlgebraMode {
+    #[default]
+    None,
+    Tropical,
+    Galois,
+}
+
+impl AlgebraMode {
+    pub fn from_attribute(arg: Option<&str>) -> Self {
+        match arg.map(str::trim) {
+            Some("tropical") => Self::Tropical,
+            Some("galois") => Self::Galois,
+            _ => Self::None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct NeuroFlags {
+    bits: u8,
+}
+
+impl NeuroFlags {
+    pub const NONE: Self = Self { bits: 0 };
+    const NEURO: u8 = 1;
+    const PLASTIC: u8 = 2;
+
+    pub const fn from_bools(neuro: bool, plastic: bool) -> Self {
+        let mut bits = 0_u8;
+        if neuro {
+            bits |= Self::NEURO;
+        }
+        if plastic {
+            bits |= Self::PLASTIC;
+        }
+        Self { bits }
+    }
+
+    pub const fn neuro(self) -> bool {
+        self.bits & Self::NEURO != 0
+    }
+
+    pub const fn plastic(self) -> bool {
+        self.bits & Self::PLASTIC != 0
+    }
+
+    pub const fn saturating(self) -> bool {
+        self.neuro() || self.plastic()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HirFunctionKind {
     Builtin(BuiltinFunction),
@@ -95,6 +147,8 @@ pub struct HirFunction {
     pub return_range: Option<(i64, i64)>,
     pub total: bool,
     pub secret: bool,
+    pub algebra: AlgebraMode,
+    pub neuro_flags: NeuroFlags,
     pub return_type: Ty,
     pub locals: Vec<HirLocal>,
     pub body: HirBlock,

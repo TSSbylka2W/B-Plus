@@ -153,6 +153,9 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             mark_use(*dest, uses, defs);
             mark_use(*left, uses, defs);

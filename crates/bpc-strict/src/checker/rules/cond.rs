@@ -154,6 +154,45 @@ impl Rules<'_> {
                 left_value.interval.as_ref(),
             );
         }
+        if self.expr_ty(left).is_float()
+            && let Some(id) = self.var_def_peeled(left)
+        {
+            let ty = self.expr_ty(left);
+            super::cond_refine::refine_float_var(
+                &mut then_state,
+                id,
+                &ty,
+                op,
+                right_value.float_interval.as_ref(),
+            );
+            super::cond_refine::refine_float_var(
+                &mut else_state,
+                id,
+                &ty,
+                negate_op(op),
+                right_value.float_interval.as_ref(),
+            );
+        }
+        if self.expr_ty(right).is_float()
+            && let Some(id) = self.var_def_peeled(right)
+        {
+            let ty = self.expr_ty(right);
+            let flipped = flip_op(op);
+            super::cond_refine::refine_float_var(
+                &mut then_state,
+                id,
+                &ty,
+                flipped,
+                left_value.float_interval.as_ref(),
+            );
+            super::cond_refine::refine_float_var(
+                &mut else_state,
+                id,
+                &ty,
+                negate_op(flipped),
+                left_value.float_interval.as_ref(),
+            );
+        }
         self.refine_resource(
             op,
             left,
