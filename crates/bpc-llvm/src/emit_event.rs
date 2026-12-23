@@ -1,16 +1,11 @@
 use crate::emit_fn::FnEmitter;
-use crate::error::LlvmError;
 use crate::support::I64;
 use bpc_mir::MirVReg;
 
 const READ_EVENT_DECL: &str = "declare i64 @bpc_c_read_event(ptr, i64)";
 
 impl FnEmitter<'_> {
-    pub fn emit_read_event(
-        &mut self,
-        dest: MirVReg,
-        events: &[String],
-    ) -> Result<(), LlvmError> {
+    pub fn emit_read_event(&mut self, dest: MirVReg, events: &[String]) {
         self.module
             .require_extern("bpc_c_read_event", READ_EVENT_DECL);
         let (table, count) = if events.is_empty() {
@@ -39,6 +34,5 @@ impl FnEmitter<'_> {
             "  {result} = call i64 @bpc_c_read_event(ptr {table}, i64 {count})"
         ));
         self.store_reg_typed(dest, result, I64);
-        Ok(())
     }
 }

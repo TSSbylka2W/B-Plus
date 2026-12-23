@@ -221,3 +221,23 @@ ns/unit and MB/s are computed from the median wall time of the whole process (st
   (0.97-1.13x) between runs; the table reports the measured values for this run.
 - Earlier results in git history were produced with the removed Zig-era
   compiler and are not comparable with these numbers.
+
+## Agent5 tick (release, `--backend llvm`)
+
+2026-12-23, Windows host. Workload: `agent5-bplus/bench/tick.bplus`
+(`engine/32_neuro.bplus` prelude + 1,000,000-tick sparse retrieval loop),
+compiled with `target/release/bpc.exe build ... --release --backend llvm`
+against `rustc -O -C target-cpu=native`. Both engines produce the same
+`413186777` result. Measured 7 runs each (first discarded):
+
+| Engine | Min (ms) | Median (ms) | Output |
+|---|---:|---:|---:|
+| B-Plus release LLVM | 30.63 | 30.94 | 413186777 |
+| Rust `-O -C target-cpu=native` | 32.35 | 34.07 | 413186777 |
+
+Ratio by min: `30.63 / 32.35 = 0.95x`; by median: `30.94 / 34.07 = 0.91x`.
+Four architecture mechanisms from `docs/FORMAL.md` §8.8.3 (whole-program
+dataflow/specialization, SoA layout, heterogeneous cost planner, bounded
+e-graph/SAT synthesis) are covered by the workspace tests; the release
+compiler rebuild and this Agent5 run confirm the end-to-end pipeline.
+

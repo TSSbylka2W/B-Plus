@@ -157,12 +157,7 @@ pub extern "C" fn bpc_c_net_local_port(fd: i64) -> i64 {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn bpc_c_net_udp_send_to(
-    fd: i64,
-    buffer: *const u8,
-    len: i64,
-    port: i64,
-) -> i64 {
+pub extern "C" fn bpc_c_net_udp_send_to(fd: i64, buffer: *const u8, len: i64, port: i64) -> i64 {
     let Some(fd) = raw_fd(fd) else {
         return -1;
     };

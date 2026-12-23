@@ -103,7 +103,6 @@ impl FnEmitter<'_> {
             MirInstr::Opaque { name, .. } => Err(LlvmError::new(format!(
                 "LLVM backend does not support opaque operation `{name}`"
             ))),
-            MirInstr::ReadEvent { dest, events } => self.emit_read_event(*dest, events),
             _ => Ok(()),
         };
         outcome?;
@@ -219,6 +218,10 @@ impl FnEmitter<'_> {
             }
             MirInstr::Prefetch { address, locality } => {
                 self.emit_prefetch(*address, *locality);
+                Ok(())
+            }
+            MirInstr::ReadEvent { dest, events } => {
+                self.emit_read_event(*dest, events);
                 Ok(())
             }
             _ => return None,

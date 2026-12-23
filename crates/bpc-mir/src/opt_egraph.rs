@@ -9,11 +9,11 @@ use crate::opt_telemetry::{record_applied, record_run, record_skip};
 use bpc_parser::ast::UnaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
-pub const MAX_INSTRS: usize = 40_000;
-pub const MAX_VREGS: usize = 8_000;
+pub const MAX_INSTRS: usize = 8_000;
+pub const MAX_VREGS: usize = 2_000;
 const MAX_LIGHT_REWRITES: usize = 8;
 const MAX_SLICE: usize = 24;
-const MAX_BLOCK_INSTRS: usize = 2_048;
+const MAX_BLOCK_INSTRS: usize = 1_024;
 
 pub struct Plan {
     pub block: usize,

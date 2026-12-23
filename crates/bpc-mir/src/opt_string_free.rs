@@ -32,6 +32,9 @@ impl Ctx<'_> {
     }
 }
 
+const MAX_FREE_INSTRS: usize = 300;
+const MAX_FREE_VREGS: usize = 2_048;
+
 pub fn free_strings(program: &mut MirProgram) {
     let mem_free_id = mem_free_id(program);
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
@@ -78,6 +81,13 @@ fn free_function(
 ) {
     let orig_vars = function.vregs.len();
     if orig_vars == 0
+        || orig_vars > MAX_FREE_VREGS
+        || function
+            .blocks
+            .iter()
+            .map(|block| block.instrs.len())
+            .sum::<usize>()
+            > MAX_FREE_INSTRS
         || !function
             .vregs
             .iter()
@@ -170,17 +180,17 @@ fn plan_group(
                 continue;
             }
             let instr = &ctx.function.blocks[b].instrs[p];
-            let before = live_before_instr(instr, after);
             let fresh_def = defined_vreg(instr).filter(|reg| {
                 member_set.contains(&reg.index())
                     && ctx.maybe.get(reg.index()).copied().unwrap_or(false)
             });
-            let live_before = group
-                .iter()
-                .any(|&m| before.get(m).copied().unwrap_or(false));
+            let live_before = crate::opt_string_cfg::instr_uses(instr)
+                .into_iter()
+                .any(|reg| member_set.contains(&reg.index()));
             if !live_before && fresh_def.is_none() {
                 continue;
             }
+            let before = live_before_instr(instr, after);
             if let Some(action) = choose_action(ctx, group, &before, fresh_def) {
                 instr_actions.entry((b, p)).or_default().push(action);
             }

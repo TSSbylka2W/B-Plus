@@ -139,9 +139,21 @@ fn optimize_core_prepare(function: &mut MirFunction) {
     crate::opt_slot_copy::forward_slot_copies(function);
 }
 
+const MAX_HEAVY_INSTRS: usize = 800;
+
+fn instr_count(function: &MirFunction) -> usize {
+    function.blocks.iter().map(|block| block.instrs.len()).sum()
+}
+
 fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     let core_start = std::time::Instant::now();
     optimize_core_prepare(function);
+    if instr_count(function) > MAX_HEAVY_INSTRS {
+        crate::opt_dse::eliminate_dead_stores(function);
+        crate::opt_cfg::eliminate_dead_code(function);
+        crate::opt_cfg_thread::simplify_gotos(function);
+        return;
+    }
     let start = std::time::Instant::now();
     crate::opt_bce::eliminate_bounds_checks(function);
     profile_pass("bce", start);
@@ -256,7 +268,11 @@ fn optimize_function(
     vectorize: bool,
 ) {
     let fn_start = std::time::Instant::now();
+    let heavy = instr_count(function) > MAX_HEAVY_INSTRS;
     optimize_function_before_polyhedral(function);
+    if heavy {
+        return;
+    }
     crate::opt_tropical::reduce_tropical(function, builtins);
     verify_after_pass(function, "reduce_tropical");
     let start = std::time::Instant::now();

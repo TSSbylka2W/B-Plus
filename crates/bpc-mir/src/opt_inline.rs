@@ -11,6 +11,7 @@ pub const MAX_INLINE_PER_FUNCTION: usize = 64;
 const MAX_CALLER_BLOCKS: usize = 1_024;
 const MAX_CALLER_INSTRS: usize = 12_000;
 const MAX_CALLER_VREGS: usize = 8_000;
+const MAX_CALLEE_INSTRS: usize = 150;
 
 pub fn inline_program(program: &mut MirProgram) -> HashSet<FunctionId> {
     record_run("inline");
@@ -116,6 +117,10 @@ fn find_site(
                 continue;
             };
             if args.len() != target.params.len() {
+                continue;
+            }
+            let target_instrs: usize = target.blocks.iter().map(|block| block.instrs.len()).sum();
+            if target_instrs > MAX_CALLEE_INSTRS {
                 continue;
             }
             if inlineable(target, callees, targets, builtins).is_err() {

@@ -1,5 +1,6 @@
 use crate::ids::MirSlotId;
 use crate::ir::MirFunction;
+use crate::ir::MirInstr;
 use crate::opt_hetero_plan::plan_nest;
 use crate::opt_hw_model::HwModel;
 use crate::opt_polyhedral_cache::{is_rectangular, symbolic_or_large};
@@ -13,7 +14,37 @@ use crate::opt_polyhedral_wavefront_emit::try_wavefront;
 use crate::opt_range::position_ranges;
 use std::collections::HashMap;
 
+const MAX_POLY_INSTRS: usize = 2048;
+const MAX_POLY_ACCESSES: usize = 256;
+
+fn within_budget(function: &MirFunction) -> bool {
+    let mut instrs = 0_usize;
+    let mut accesses = 0_usize;
+    for block in &function.blocks {
+        instrs = instrs.saturating_add(block.instrs.len());
+        if instrs > MAX_POLY_INSTRS {
+            return false;
+        }
+        for instr in &block.instrs {
+            if matches!(
+                instr,
+                MirInstr::Load { .. }
+                    | MirInstr::LoadBe { .. }
+                    | MirInstr::Store { .. }
+                    | MirInstr::StoreBe { .. }
+                    | MirInstr::MemCopy { .. }
+            ) {
+                accesses += 1;
+            }
+        }
+    }
+    accesses <= MAX_POLY_ACCESSES
+}
+
 pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
+    if !within_budget(function) {
+        return false;
+    }
     let model = HwModel::detect();
     let topology = bpc_rt::detect_topology();
     let initial = analyze_nests(function);

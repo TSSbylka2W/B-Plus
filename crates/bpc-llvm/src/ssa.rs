@@ -30,10 +30,51 @@ pub struct SsaPlan {
     pub exit: Vec<Vec<Option<String>>>,
 }
 
+const MAX_SSA_BLOCKS: usize = 96;
+const MAX_SSA_WORK: usize = 16_384;
+
 impl SsaPlan {
+    fn unpromoted(function: &MirFunction) -> Self {
+        let vars = function.vregs.len();
+        let blocks = function.blocks.len();
+        let mut storage = vec![false; vars];
+        for param in &function.params {
+            if param.index() < vars {
+                storage[param.index()] = true;
+            }
+        }
+        if let Some(sret) = function.sret
+            && sret.index() < vars
+        {
+            storage[sret.index()] = true;
+        }
+        for block in &function.blocks {
+            for instr in &block.instrs {
+                if let Some(dest) = ssa_dest(instr)
+                    && dest < vars
+                {
+                    storage[dest] = true;
+                }
+            }
+        }
+        Self {
+            promoted: vec![false; vars],
+            storage,
+            phis: vec![Vec::new(); blocks],
+            preds: vec![Vec::new(); blocks],
+            entry: vec![Vec::new(); blocks],
+            defs: vec![Vec::new(); blocks],
+            def_vars: vec![Vec::new(); blocks],
+            exit: vec![Vec::new(); blocks],
+        }
+    }
+
     pub fn build(function: &MirFunction) -> Self {
         let vars = function.vregs.len();
         let blocks = function.blocks.len();
+        if blocks > MAX_SSA_BLOCKS || blocks.saturating_mul(vars) > MAX_SSA_WORK {
+            return Self::unpromoted(function);
+        }
         let (preds, dom) = cfg(function);
         let children = dom_children(&dom);
         let mut promoted = vec![false; vars];
