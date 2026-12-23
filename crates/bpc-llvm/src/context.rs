@@ -223,6 +223,9 @@ impl Module {
     }
 
     pub fn mark_runtime(&mut self, kind: BuiltinFunction) {
+        if kind.is_system() {
+            return;
+        }
         if !self.runtime_needed.contains(&kind) {
             self.runtime_needed.push(kind);
         }

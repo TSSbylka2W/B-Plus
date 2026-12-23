@@ -12,6 +12,9 @@ impl Vm<'_> {
         else {
             return Ok(None);
         };
+        if crate::system::is_system_builtin(*kind) {
+            return crate::system::builtin(self, *kind, args).map(Some);
+        }
         if is_stdlib_builtin(*kind) {
             return crate::stdlib::builtin(self, *kind, args).map(Some);
         }

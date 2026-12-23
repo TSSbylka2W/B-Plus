@@ -17,6 +17,7 @@ const MUST_USE_BUILTINS: &[&str] = &[
     "read_file",
     "write_file",
     "append_file",
+    "mmap_open",
     "net_tcp_listen",
     "net_tcp_accept",
     "net_tcp_connect",

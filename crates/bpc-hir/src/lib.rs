@@ -17,6 +17,7 @@ pub use module::{
     AlgebraMode, BuiltinFunction, HirEntry, HirEnum, HirField, HirFire, HirFunction,
     HirFunctionKind, HirGlobal, HirLocal, HirPipeline, HirPipelinePass, HirPipelineResource,
     HirProgram, HirState, HirStateTarget, HirStruct, HirTransition, HirVariant, NeuroFlags,
+    SYSTEM_BUILTINS,
 };
 pub use stmt::{HirArm, HirBlock, HirPattern, HirStmt, HirStmtKind};
 

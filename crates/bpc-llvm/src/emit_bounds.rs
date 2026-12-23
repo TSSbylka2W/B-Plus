@@ -39,8 +39,8 @@ impl FnEmitter<'_> {
         ));
         self.push(format!("{fail_label}:"));
         self.module
-            .require_extern("abort", "declare void @abort() noreturn nounwind cold");
-        self.push("  call void @abort()".to_owned());
+            .require_extern("bpc_c_abort", "declare void @bpc_c_abort() noreturn");
+        self.push("  call void @bpc_c_abort()".to_owned());
         self.push("  unreachable".to_owned());
         self.push(format!("{ok_label}:"));
         self.active_label = ok_label;

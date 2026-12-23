@@ -1,7 +1,7 @@
 use bpc_proto::checksum::ChecksumKind;
 use bpc_proto::http::{Request, RequestBuilder, Response, ResponseBuilder};
 use bpc_proto::websocket::{Frame, FrameBuilder, Opcode};
-use bpc_sys::{TcpListener, TcpStream};
+use bpc_rt::{TcpListener, TcpStream};
 use std::thread;
 
 fn ok<T, E: std::fmt::Display>(result: Result<T, E>) -> T {

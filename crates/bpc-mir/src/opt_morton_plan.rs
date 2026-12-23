@@ -156,6 +156,9 @@ fn plan_index_access(
     if !index_is_64_bit(request.function, request.index) {
         return false;
     }
+    if !crate::opt_morton_linear::index_is_grid_linear(request.function, request.index) {
+        return false;
+    }
     let Ok(limit) = i64::try_from(request.elements) else {
         return false;
     };

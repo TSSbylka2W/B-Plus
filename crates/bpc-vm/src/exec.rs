@@ -59,6 +59,7 @@ pub struct Vm<'a> {
     pub(crate) net: crate::net::NetState,
     pub(crate) files: crate::file_io::FileState,
     pub(crate) threads: crate::threads::ThreadState,
+    pub(crate) mmaps: crate::system::MmapTable,
     steps: u64,
     depth: usize,
 }
@@ -76,6 +77,7 @@ impl<'a> Vm<'a> {
             net: crate::net::NetState::new(),
             files: crate::file_io::FileState::new(),
             threads: crate::threads::ThreadState::new(),
+            mmaps: crate::system::MmapTable::new(),
             steps: 0,
             depth: 0,
         }

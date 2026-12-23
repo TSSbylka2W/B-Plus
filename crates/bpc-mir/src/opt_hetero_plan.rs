@@ -6,7 +6,7 @@ use crate::opt_hw_plan::cascade;
 use crate::opt_polyhedral_cache::{distinct_roots, stride_for_level};
 use crate::opt_polyhedral_dep::Domain;
 use crate::opt_polyhedral_nest::Nest;
-use bpc_sys::Topology;
+use bpc_rt::Topology;
 
 pub fn plan_nest(
     nest: &Nest,

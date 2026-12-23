@@ -58,6 +58,7 @@ mod pe;
 mod perf_checksum;
 mod perf_find;
 mod perf_runtime;
+mod posix_system;
 mod print_runtime;
 mod raw_net_runtime;
 mod regalloc;
@@ -86,6 +87,7 @@ mod win_raw_net;
 mod win_runtime;
 mod win_stdlib;
 mod win_string;
+mod win_system;
 mod win_thread;
 pub mod x64;
 
@@ -94,6 +96,16 @@ pub use codegen_dll::compile_dll;
 pub use codegen_free::{FreestandingOptions, compile as compile_freestanding};
 pub use codegen_pe::compile_pe;
 pub use error::BackendError;
+
+pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
+    matches!(
+        kind,
+        bpc_hir::BuiltinFunction::AppendFile
+            | bpc_hir::BuiltinFunction::MmapOpen
+            | bpc_hir::BuiltinFunction::MmapClose
+            | bpc_hir::BuiltinFunction::BspRun
+    )
+}
 
 #[cfg(test)]
 mod backend_tests;

@@ -88,6 +88,9 @@ impl FnEmitter<'_> {
         args: &[MirVReg],
         kind: BuiltinFunction,
     ) -> Result<(), LlvmError> {
+        if kind.is_system() {
+            return self.emit_system_builtin_call(dest, args, kind);
+        }
         if !supported(kind) {
             return Err(LlvmError::new(format!(
                 "LLVM backend does not support builtin `{}`",

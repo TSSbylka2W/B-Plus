@@ -61,7 +61,11 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::FutexWait
             | BuiltinFunction::FutexWake
             | BuiltinFunction::CpuPause
-    )
+            | BuiltinFunction::AppendFile
+            | BuiltinFunction::MmapOpen
+            | BuiltinFunction::MmapClose
+            | BuiltinFunction::BspRun
+    ) || crate::runtime_io::handles(kind)
 }
 
 pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
@@ -86,7 +90,7 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::SecretEqCt
         | BuiltinFunction::MemCopy => index == 0 || index == 1,
         BuiltinFunction::MemFindPattern => index == 0 || index == 2,
-        _ => false,
+        _ => crate::runtime_io::arg_is_ptr(kind, index),
     }
 }
 
@@ -98,70 +102,26 @@ pub fn builtin_returns_ptr(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::ReadLine
             | BuiltinFunction::StrConcat
             | BuiltinFunction::I64ToString
-    )
+    ) || crate::runtime_io::returns_ptr(kind)
 }
 
 pub fn runtime_name(kind: BuiltinFunction) -> String {
     format!("@bpc_rt_{}", kind.name())
 }
 
-pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
+pub use crate::runtime_params::param_types as runtime_param_types;
+
+pub fn runtime_return_type(kind: BuiltinFunction) -> &'static str {
     match kind {
-        BuiltinFunction::Print
-        | BuiltinFunction::Len
-        | BuiltinFunction::Strlen
-        | BuiltinFunction::MemFree
-        | BuiltinFunction::MemMarkSecret => vec![PTR],
-        BuiltinFunction::PrintI64
-        | BuiltinFunction::PrintBool
-        | BuiltinFunction::I64ToString
-        | BuiltinFunction::AbsI64
-        | BuiltinFunction::CtzI64
-        | BuiltinFunction::MemAlloc
-        | BuiltinFunction::MemAllocZeroed
-        | BuiltinFunction::PinCurrentThread
-        | BuiltinFunction::AfXdpOpen
-        | BuiltinFunction::AfXdpClose
-        | BuiltinFunction::RioOpen
-        | BuiltinFunction::RioWait
-        | BuiltinFunction::RioClose
-        | BuiltinFunction::Assert
-        | BuiltinFunction::ThreadJoin
-        | BuiltinFunction::AtomicLoad
-        | BuiltinFunction::MutexLock
-        | BuiltinFunction::MutexUnlock => vec![I64],
-        BuiltinFunction::AfXdpRecv
-        | BuiltinFunction::AfXdpSend
-        | BuiltinFunction::RioRecv
-        | BuiltinFunction::RioSend => vec![I64, I64, I64, I64],
-        BuiltinFunction::Strcmp | BuiltinFunction::StrConcat => vec![PTR, PTR],
-        BuiltinFunction::MinI64
-        | BuiltinFunction::MaxI64
-        | BuiltinFunction::ThreadSpawn
-        | BuiltinFunction::AtomicStore
-        | BuiltinFunction::AtomicAdd
-        | BuiltinFunction::MutexRank
-        | BuiltinFunction::FutexWake => vec![I64, I64],
-        BuiltinFunction::AtomicCas | BuiltinFunction::FutexWait => vec![I64, I64, I64],
-        BuiltinFunction::MemChecksum32
-        | BuiltinFunction::MemFreeSecret
-        | BuiltinFunction::MemReadU8
-        | BuiltinFunction::MemReadI64
-        | BuiltinFunction::NonceConsume => vec![PTR, I64],
-        BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt | BuiltinFunction::MemCopy => {
-            vec![PTR, PTR, I64]
-        }
-        BuiltinFunction::MemFindPattern => vec![PTR, I64, PTR, I64],
-        BuiltinFunction::TaintSliceChecked => vec![PTR, I64, I64, I64],
-        BuiltinFunction::MemSet | BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 => {
-            vec![PTR, I64, I64]
-        }
-        _ => Vec::new(),
+        BuiltinFunction::MmapOpen => PTR,
+        BuiltinFunction::MmapClose | BuiltinFunction::BspRun => crate::support::VOID,
+        _ if builtin_returns_ptr(kind) => PTR,
+        _ => I64,
     }
 }
 
-pub fn runtime_return_type(kind: BuiltinFunction) -> &'static str {
-    if builtin_returns_ptr(kind) { PTR } else { I64 }
+pub fn implements_builtin(kind: BuiltinFunction) -> bool {
+    supported(kind)
 }
 
 pub fn define(
@@ -173,6 +133,12 @@ pub fn define(
             "LLVM backend does not support builtin `{}`",
             kind.name()
         )));
+    }
+    if kind.is_system() {
+        return Ok(crate::emit_system::declaration(kind).to_owned());
+    }
+    if crate::runtime_io::handles(kind) {
+        return crate::runtime_io::define(kind, module);
     }
     if is_sync(kind) {
         return crate::runtime_sync::define(kind, module);

@@ -1,5 +1,5 @@
 use crate::error::BackendError;
-use bpc_sys::ExecutablePage;
+use bpc_rt::ExecutablePage;
 use std::collections::HashMap;
 
 pub const HOT_PATTERN_THRESHOLD: u32 = 32;

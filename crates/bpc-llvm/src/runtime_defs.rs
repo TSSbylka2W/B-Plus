@@ -34,63 +34,37 @@ fn finish(kind: BuiltinFunction, lines: Vec<String>) -> String {
     body.join("\n")
 }
 
-fn require_printf(module: &mut Module) {
-    module.require_extern("printf", "declare i32 @printf(ptr, ...)");
-}
-
 fn print(module: &mut Module) -> String {
-    require_printf(module);
-    module.require_extern("strlen", "declare i64 @strlen(ptr)");
-    let fmt_s = module.intern_string("%s");
-    let fmt_nl = module.intern_string("\n");
+    module.require_extern("bpc_c_print_str", "declare i64 @bpc_c_print_str(ptr)");
     finish(
         BuiltinFunction::Print,
         vec![
             "entry:".to_owned(),
-            format!("  %shown = call i32 (ptr, ...) @printf(ptr {fmt_s}, ptr %a0)"),
-            "  %len = call i64 @strlen(ptr %a0)".to_owned(),
-            "  %empty = icmp eq i64 %len, 0".to_owned(),
-            "  br i1 %empty, label %newline, label %check".to_owned(),
-            "check:".to_owned(),
-            "  %last = sub i64 %len, 1".to_owned(),
-            "  %lastp = getelementptr i8, ptr %a0, i64 %last".to_owned(),
-            "  %ch = load i8, ptr %lastp, align 1".to_owned(),
-            "  %isnl = icmp eq i8 %ch, 10".to_owned(),
-            "  br i1 %isnl, label %done, label %newline".to_owned(),
-            "newline:".to_owned(),
-            format!("  %added = call i32 (ptr, ...) @printf(ptr {fmt_nl})"),
-            "  br label %done".to_owned(),
-            "done:".to_owned(),
+            "  %shown = call i64 @bpc_c_print_str(ptr %a0)".to_owned(),
             "  ret i64 0".to_owned(),
         ],
     )
 }
 
 fn print_i64(module: &mut Module) -> String {
-    require_printf(module);
-    let fmt = module.intern_string("%lld\n");
+    module.require_extern("bpc_c_print_i64", "declare i64 @bpc_c_print_i64(i64)");
     finish(
         BuiltinFunction::PrintI64,
         vec![
             "entry:".to_owned(),
-            format!("  %shown = call i32 (ptr, ...) @printf(ptr {fmt}, i64 %a0)"),
+            "  %shown = call i64 @bpc_c_print_i64(i64 %a0)".to_owned(),
             "  ret i64 0".to_owned(),
         ],
     )
 }
 
 fn print_bool(module: &mut Module) -> String {
-    require_printf(module);
-    let fmt = module.intern_string("%s");
-    let yes = module.intern_string("true\n");
-    let no = module.intern_string("false\n");
+    module.require_extern("bpc_c_print_bool", "declare i64 @bpc_c_print_bool(i64)");
     finish(
         BuiltinFunction::PrintBool,
         vec![
             "entry:".to_owned(),
-            "  %flag = icmp ne i64 %a0, 0".to_owned(),
-            format!("  %text = select i1 %flag, ptr {yes}, ptr {no}"),
-            format!("  %shown = call i32 (ptr, ...) @printf(ptr {fmt}, ptr %text)"),
+            "  %shown = call i64 @bpc_c_print_bool(i64 %a0)".to_owned(),
             "  ret i64 0".to_owned(),
         ],
     )
@@ -109,30 +83,26 @@ fn len() -> String {
 }
 
 fn strlen(module: &mut Module) -> String {
-    module.require_extern("strlen", "declare i64 @strlen(ptr)");
+    module.require_extern("bpc_c_strlen", "declare i64 @bpc_c_strlen(ptr)");
     finish(
         BuiltinFunction::Strlen,
         vec![
             "entry:".to_owned(),
-            "  %len = call i64 @strlen(ptr %a0)".to_owned(),
+            "  %len = call i64 @bpc_c_strlen(ptr %a0)".to_owned(),
             "  ret i64 %len".to_owned(),
         ],
     )
 }
 
 fn strcmp(module: &mut Module) -> String {
-    module.require_extern("strcmp", "declare i32 @strcmp(ptr, ptr)");
+    module.require_extern("bpc_c_strcmp", "declare i32 @bpc_c_strcmp(ptr, ptr)");
     finish(
         BuiltinFunction::Strcmp,
         vec![
             "entry:".to_owned(),
-            "  %raw = call i32 @strcmp(ptr %a0, ptr %a1)".to_owned(),
-            "  %neg = icmp slt i32 %raw, 0".to_owned(),
-            "  %pos = icmp sgt i32 %raw, 0".to_owned(),
-            "  %lo = sext i1 %neg to i64".to_owned(),
-            "  %hi = zext i1 %pos to i64".to_owned(),
-            "  %cmp = add i64 %lo, %hi".to_owned(),
-            "  ret i64 %cmp".to_owned(),
+            "  %raw = call i32 @bpc_c_strcmp(ptr %a0, ptr %a1)".to_owned(),
+            "  %wide = sext i32 %raw to i64".to_owned(),
+            "  ret i64 %wide".to_owned(),
         ],
     )
 }
@@ -159,7 +129,7 @@ fn ctz_i64(module: &mut Module) -> String {
         BuiltinFunction::CtzI64,
         vec![
             "entry:".to_owned(),
-            "  %count = call i64 @llvm.cttz.i64(i64 %a0, i1 true)".to_owned(),
+            "  %count = call i64 @llvm.cttz.i64(i64 %a0, i1 false)".to_owned(),
             "  ret i64 %count".to_owned(),
         ],
     )
@@ -190,7 +160,7 @@ fn max_i64() -> String {
 }
 
 fn read_i64(module: &mut Module) -> String {
-    module.require_extern("getchar", "declare i32 @getchar()");
+    module.require_extern("bpc_c_getchar", "declare i32 @bpc_c_getchar()");
     finish(
         BuiltinFunction::ReadI64,
         vec![
@@ -201,7 +171,7 @@ fn read_i64(module: &mut Module) -> String {
             "  %acc = phi i64 [ 0, %entry ], [ %acc_next, %cont ]".to_owned(),
             "  %neg = phi i32 [ 0, %entry ], [ %neg_next, %cont ]".to_owned(),
             "  %seen = phi i32 [ 0, %entry ], [ %seen_next, %cont ]".to_owned(),
-            "  %ch = call i32 @getchar()".to_owned(),
+            "  %ch = call i32 @bpc_c_getchar()".to_owned(),
             "  %is_eof = icmp eq i32 %ch, -1".to_owned(),
             "  br i1 %is_eof, label %done, label %loop_end".to_owned(),
             "loop_end:".to_owned(),
@@ -239,7 +209,7 @@ fn read_i64(module: &mut Module) -> String {
 }
 
 fn read_line(module: &mut Module) -> String {
-    module.require_extern("getchar", "declare i32 @getchar()");
+    module.require_extern("bpc_c_getchar", "declare i32 @bpc_c_getchar()");
     module.global_defs.push(
         "@bpc_read_line_buf = internal global [256 x i8] zeroinitializer, align 1".to_owned(),
     );
@@ -251,7 +221,7 @@ fn read_line(module: &mut Module) -> String {
             "  br label %loop".to_owned(),
             "loop:".to_owned(),
             "  %i = phi i64 [ 0, %entry ], [ %i_next, %put ]".to_owned(),
-            "  %ch = call i32 @getchar()".to_owned(),
+            "  %ch = call i32 @bpc_c_getchar()".to_owned(),
             "  %is_eof = icmp eq i32 %ch, -1".to_owned(),
             "  br i1 %is_eof, label %finish, label %got".to_owned(),
             "got:".to_owned(),
@@ -280,7 +250,7 @@ fn read_line(module: &mut Module) -> String {
 }
 
 fn assert(module: &mut Module) -> String {
-    module.require_extern("exit", "declare void @exit(i32)");
+    module.require_extern("bpc_c_abort", "declare void @bpc_c_abort() noreturn");
     finish(
         BuiltinFunction::Assert,
         vec![
@@ -288,7 +258,7 @@ fn assert(module: &mut Module) -> String {
             "  %failed = icmp eq i64 %a0, 0".to_owned(),
             "  br i1 %failed, label %fail, label %ok".to_owned(),
             "fail:".to_owned(),
-            "  call void @exit(i32 1)".to_owned(),
+            "  call void @bpc_c_abort()".to_owned(),
             "  unreachable".to_owned(),
             "ok:".to_owned(),
             "  ret i64 0".to_owned(),

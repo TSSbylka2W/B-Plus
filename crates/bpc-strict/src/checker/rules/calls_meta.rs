@@ -4,7 +4,7 @@ pub(super) fn size_arg(name: &str, index: usize) -> bool {
         "mem_copy" | "mem_set" | "file_read" | "file_write" | "net_send" | "net_recv"
         | "net_udp_send_to" | "net_udp_recv_from" | "raw_net_send" | "raw_net_recv"
         | "mem_const_eq" | "secret_eq_ct" | "mem_eq_secret" => index == 2,
-        "csprng_fill" | "nonce_consume" | "mem_checksum32" => index == 1,
+        "csprng_fill" | "nonce_consume" | "mem_checksum32" | "mmap_close" => index == 1,
         "taint_slice_checked" => index == 1 || index == 2 || index == 3,
         "mem_find_pattern" => index == 1 || index == 3,
         "io_uring_recv" | "io_uring_send" | "af_xdp_recv" | "af_xdp_send" | "rio_recv"
@@ -12,6 +12,7 @@ pub(super) fn size_arg(name: &str, index: usize) -> bool {
         "mem_read_u8" | "mem_read_i64" | "mem_write_u8" | "mem_write_i64" | "mem_free_secret" => {
             index == 1
         }
+        "bsp_run" => index == 0 || index == 1,
         _ => false,
     }
 }
@@ -26,6 +27,7 @@ pub(super) fn is_status_builtin(name: &str) -> bool {
             | "file_remove"
             | "write_file"
             | "append_file"
+            | "mmap_open"
             | "net_send"
             | "net_recv"
             | "net_close"

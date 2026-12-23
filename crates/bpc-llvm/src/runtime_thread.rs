@@ -3,8 +3,8 @@ use crate::error::LlvmError;
 use crate::runtime_mem::finish;
 use bpc_hir::BuiltinFunction;
 
-const MALLOC_DECL: &str = "declare ptr @malloc(i64)";
-const FREE_DECL: &str = "declare void @free(ptr)";
+const ALLOC_DECL: &str = "declare ptr @bpc_c_alloc(i64)";
+const FREE_DECL: &str = "declare void @bpc_c_free(ptr)";
 const WAIT_ADDRESS_DECL: &str = "declare i32 @WaitOnAddress(ptr, ptr, i64, i32)";
 const GET_LAST_ERROR_DECL: &str = "declare i32 @GetLastError()";
 const WAKE_SINGLE_DECL: &str = "declare void @WakeByAddressSingle(ptr)";
@@ -196,14 +196,14 @@ fn thunk_text(windows: bool) -> String {
 }
 
 fn thread_spawn(module: &mut Module, windows: bool) -> String {
-    module.require_extern("malloc", MALLOC_DECL);
-    module.require_extern("free", FREE_DECL);
+    module.require_extern("bpc_c_alloc", ALLOC_DECL);
+    module.require_extern("bpc_c_free", FREE_DECL);
     let mut lines = vec!["entry:".to_owned()];
     if !windows {
         lines.push("  %slot = alloca i64, align 8".to_owned());
     }
     lines.extend(lines_of(&[
-        "  %ctx = call ptr @malloc(i64 32)",
+        "  %ctx = call ptr @bpc_c_alloc(i64 32)",
         "  %empty = icmp eq ptr %ctx, null",
         "  br i1 %empty, label %fail, label %fill",
         "fill:",
@@ -244,7 +244,7 @@ fn thread_spawn(module: &mut Module, windows: bool) -> String {
     }
     lines.extend(lines_of(&[
         "release:",
-        "  call void @free(ptr %ctx)",
+        "  call void @bpc_c_free(ptr %ctx)",
         "  br label %fail",
         "fail:",
         "  ret i64 0",
@@ -256,7 +256,7 @@ fn thread_spawn(module: &mut Module, windows: bool) -> String {
 }
 
 fn thread_join(module: &mut Module, windows: bool) -> String {
-    module.require_extern("free", FREE_DECL);
+    module.require_extern("bpc_c_free", FREE_DECL);
     let mut lines = lines_of(&[
         "entry:",
         "  %null = icmp eq i64 %a0, 0",
@@ -283,7 +283,7 @@ fn thread_join(module: &mut Module, windows: bool) -> String {
     lines.extend(lines_of(&[
         "  %resultptr = getelementptr i8, ptr %ctx, i64 24",
         "  %result = load i64, ptr %resultptr, align 8",
-        "  call void @free(ptr %ctx)",
+        "  call void @bpc_c_free(ptr %ctx)",
         "  ret i64 %result",
         "fail:",
         "  ret i64 0",

@@ -4,21 +4,33 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn ir_text(program: &MirProgram) -> Result<String, CliError> {
-    bpc_llvm::emit(program)
+pub fn ir_text(program: &MirProgram, release: bool) -> Result<String, CliError> {
+    if release {
+        bpc_llvm::emit_release(program)
+    } else {
+        bpc_llvm::emit(program)
+    }
+    .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
+}
+
+pub fn build_llvm(program: &MirProgram, output: &str, release: bool) -> Result<(), CliError> {
+    let ir = ir_text(program, release)?;
+    compile(&ir, std::path::Path::new(output), release)
         .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
 }
 
-pub fn build_llvm(program: &MirProgram, output: &str) -> Result<(), CliError> {
-    let ir = ir_text(program)?;
-    bpc_llvm::compile_ir(&ir, std::path::Path::new(output))
-        .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
+fn compile(ir: &str, output: &std::path::Path, release: bool) -> Result<(), bpc_llvm::LlvmError> {
+    if release {
+        bpc_llvm::compile_ir_release(ir, output)
+    } else {
+        bpc_llvm::compile_ir(ir, output)
+    }
 }
 
-pub fn run_llvm(program: &MirProgram, output: Option<&str>) -> Result<u8, CliError> {
-    let ir = ir_text(program)?;
+pub fn run_llvm(program: &MirProgram, output: Option<&str>, release: bool) -> Result<u8, CliError> {
+    let ir = ir_text(program, release)?;
     let path = temp_exe_path();
-    bpc_llvm::compile_ir(&ir, &path)
+    compile(&ir, &path, release)
         .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))?;
     if let Some(output) = output
         && let Err(error) = std::fs::copy(&path, output)

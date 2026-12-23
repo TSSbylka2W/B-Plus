@@ -5,7 +5,7 @@ use crate::opt_hw_model::HwModel;
 use crate::opt_polyhedral::build_domain;
 use crate::opt_polyhedral_nest::analyze_nests;
 use crate::opt_stage5_tests::{function, lower_raw};
-use bpc_sys::Topology;
+use bpc_rt::Topology;
 
 const TWO_D: &str = "fn work(n: i64[0..8]) -> i64 {\n\
     var a: [8][8]i64 = [[1; 8]; 8]\n\
@@ -104,7 +104,7 @@ fn hetero_plan_handles_symbolic_trip_counts() {
     let domain = build_domain(nest, raw);
     assert_eq!(trip_estimate(nest), None);
     let model = HwModel::detect();
-    let topology = bpc_sys::detect_topology();
+    let topology = bpc_rt::detect_topology();
     let plan = plan_nest(nest, &domain, &model, &topology).expect("plan");
     assert_ne!(plan.chunks.len(), 0);
     assert!(plan.chunks.iter().all(|chunk| chunk.len > 0));

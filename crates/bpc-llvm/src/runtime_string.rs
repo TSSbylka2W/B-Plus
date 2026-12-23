@@ -21,15 +21,15 @@ fn str_concat(module: &mut Module) -> String {
         let id = module.branch_weights_node();
         format!(", !prof !{id}")
     };
-    module.require_extern("strlen", "declare i64 @strlen(ptr)");
+    module.require_extern("bpc_c_strlen", "declare i64 @bpc_c_strlen(ptr)");
     module.mark_runtime(BuiltinFunction::MemAlloc);
     module.require_intrinsic("llvm.memcpy.p0.p0.i64", MEMCPY_DECL);
     concat_lines(
         BuiltinFunction::StrConcat,
         vec![
             "entry:".to_owned(),
-            "  %left_len = call i64 @strlen(ptr %a0)".to_owned(),
-            "  %right_len = call i64 @strlen(ptr %a1)".to_owned(),
+            "  %left_len = call i64 @bpc_c_strlen(ptr %a0)".to_owned(),
+            "  %right_len = call i64 @bpc_c_strlen(ptr %a1)".to_owned(),
             "  %sum = add i64 %left_len, %right_len".to_owned(),
             "  %size = add i64 %sum, 1".to_owned(),
             "  %buffer = call fastcc ptr @bpc_rt_mem_alloc(i64 %size)".to_owned(),

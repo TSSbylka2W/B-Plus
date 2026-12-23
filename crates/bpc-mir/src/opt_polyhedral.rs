@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
     let model = HwModel::detect();
-    let topology = bpc_sys::detect_topology();
+    let topology = bpc_rt::detect_topology();
     let initial = analyze_nests(function);
     let mut changed = try_fusion(function, &initial);
     if changed {

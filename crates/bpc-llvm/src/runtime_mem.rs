@@ -67,7 +67,7 @@ pub fn finish(kind: BuiltinFunction, lines: Vec<String>) -> String {
 }
 
 fn mem_const_eq(module: &mut Module, secret: bool) -> String {
-    module.require_extern("memcmp", "declare i32 @memcmp(ptr, ptr, i64)");
+    module.require_extern("bpc_c_memcmp", "declare i32 @bpc_c_memcmp(ptr, ptr, i64)");
     let kind = if secret {
         BuiltinFunction::SecretEqCt
     } else {
@@ -81,7 +81,7 @@ fn mem_const_eq(module: &mut Module, secret: bool) -> String {
             "  %neg = icmp slt i64 %a2, 0".to_owned(),
             format!("  br i1 %neg, label %fail, label %compare{prof}"),
             "compare:".to_owned(),
-            "  %cmp = call i32 @memcmp(ptr %a0, ptr %a1, i64 %a2)".to_owned(),
+            "  %cmp = call i32 @bpc_c_memcmp(ptr %a0, ptr %a1, i64 %a2)".to_owned(),
             "  %same = icmp eq i32 %cmp, 0".to_owned(),
             "  %result = zext i1 %same to i64".to_owned(),
             "  ret i64 %result".to_owned(),

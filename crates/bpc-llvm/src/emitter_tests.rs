@@ -248,9 +248,12 @@ fn emits_bounds_failure_abort_for_unproven_checks() {
         Err(error) => panic!("emit failed: {error}"),
     };
     assert!(text.contains("icmp ult i64"), "{text}");
-    assert!(text.contains("call void @abort()"), "{text}");
+    assert!(text.contains("call void @bpc_c_abort()"), "{text}");
     assert!(text.contains("unreachable"), "{text}");
-    assert!(text.contains("declare void @abort()"), "{text}");
+    assert!(
+        text.contains("declare void @bpc_c_abort() noreturn"),
+        "{text}"
+    );
     assert!(
         text.contains("!{!\"branch_weights\", i32 2000, i32 1}"),
         "{text}"

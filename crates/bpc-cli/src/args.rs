@@ -33,6 +33,7 @@ impl Target {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Backend {
+    Vm,
     Native,
     Llvm,
 }
@@ -40,10 +41,11 @@ pub enum Backend {
 impl Backend {
     pub fn parse(value: &str) -> Result<Self, String> {
         match value {
+            "vm" => Ok(Self::Vm),
             "native" => Ok(Self::Native),
             "llvm" => Ok(Self::Llvm),
             other => Err(format!(
-                "unknown backend `{other}` (expected `native` or `llvm`)"
+                "unknown backend `{other}` (expected `vm`, `native` or `llvm`)"
             )),
         }
     }

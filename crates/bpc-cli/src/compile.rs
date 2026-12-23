@@ -95,13 +95,31 @@ fn execute(request: Request<'_>) -> Result<u8, CliError> {
             "LLVM backend does not support freestanding mode; use `--backend native`".to_owned(),
         ));
     }
+    if freestanding.is_some() && backend == Some(Backend::Vm) {
+        return Err(CliError::Runtime(
+            "VM backend does not support freestanding mode".to_owned(),
+        ));
+    }
     let chosen = backend.unwrap_or_else(|| {
-        if release && freestanding.is_none() && bpc_llvm::clang_available() {
+        let host_target = target.is_none_or(Target::is_host);
+        if freestanding.is_none() && host_target && bpc_llvm::clang_available() {
             Backend::Llvm
         } else {
             Backend::Native
         }
     });
+    let _ = release;
+    if chosen == Backend::Vm {
+        if mode == Mode::Build {
+            return Err(CliError::Runtime(
+                "VM backend only supports `bpc run`, not `bpc build`".to_owned(),
+            ));
+        }
+        let output = bpc_vm::run_program(program)
+            .map_err(|error| CliError::Runtime(format!("vm runtime error: {error}")))?;
+        native::write_stdout(&output.stdout)?;
+        return Ok(0);
+    }
     if chosen == Backend::Llvm {
         let host = target.unwrap_or_else(Target::host);
         if !host.is_host() {
@@ -111,9 +129,9 @@ fn execute(request: Request<'_>) -> Result<u8, CliError> {
         }
         if mode == Mode::Build {
             let output = output.map_or_else(|| default_output(source, host), str::to_owned);
-            return hybrid::build_llvm(program, &output).map(|()| 0);
+            return hybrid::build_llvm(program, &output, release).map(|()| 0);
         }
-        return hybrid::run_llvm(program, output);
+        return hybrid::run_llvm(program, output, release);
     }
     let target = target.unwrap_or_else(Target::host);
     let bytes = native::image(program, target, freestanding)?;

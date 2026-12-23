@@ -2,9 +2,9 @@ use crate::context::Module;
 use crate::error::LlvmError;
 use bpc_hir::BuiltinFunction;
 
-const MALLOC_DECL: &str = "declare ptr @malloc(i64)";
-const CALLOC_DECL: &str = "declare ptr @calloc(i64, i64)";
-const FREE_DECL: &str = "declare void @free(ptr)";
+const ALLOC_DECL: &str = "declare ptr @bpc_c_alloc(i64)";
+const ALLOC_ZEROED_DECL: &str = "declare ptr @bpc_c_alloc_zeroed(i64)";
+const FREE_DECL: &str = "declare void @bpc_c_free(ptr)";
 const MEMSET_DECL: &str = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)";
 
 pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, LlvmError> {
@@ -21,13 +21,13 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
 }
 
 fn alloc_lines(module: &mut Module, zeroed: bool) -> Vec<String> {
-    module.require_extern("free", FREE_DECL);
+    module.require_extern("bpc_c_free", FREE_DECL);
     let request = if zeroed {
-        module.require_extern("calloc", CALLOC_DECL);
-        "  %raw = call ptr @calloc(i64 1, i64 %a0)"
+        module.require_extern("bpc_c_alloc_zeroed", ALLOC_ZEROED_DECL);
+        "  %raw = call ptr @bpc_c_alloc_zeroed(i64 %a0)"
     } else {
-        module.require_extern("malloc", MALLOC_DECL);
-        "  %raw = call ptr @malloc(i64 %a0)"
+        module.require_extern("bpc_c_alloc", ALLOC_DECL);
+        "  %raw = call ptr @bpc_c_alloc(i64 %a0)"
     };
     let prof = {
         let id = module.branch_weights_node();
@@ -58,12 +58,12 @@ fn mem_alloc(module: &mut Module, zeroed: bool) -> String {
 }
 
 fn mem_free(module: &mut Module) -> String {
-    module.require_extern("free", FREE_DECL);
+    module.require_extern("bpc_c_free", FREE_DECL);
     crate::runtime_mem::finish(
         BuiltinFunction::MemFree,
         vec![
             "entry:".to_owned(),
-            "  call void @free(ptr %a0)".to_owned(),
+            "  call void @bpc_c_free(ptr %a0)".to_owned(),
             "  ret i64 0".to_owned(),
         ],
     )

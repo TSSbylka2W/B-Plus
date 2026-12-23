@@ -50,7 +50,10 @@ impl Capability {
         } else if name.starts_with("net_") || name.starts_with("io_uring_") {
             Some(Self::Net)
         } else if name.starts_with("file_")
-            || matches!(name, "read_file" | "write_file" | "append_file")
+            || matches!(
+                name,
+                "read_file" | "write_file" | "append_file" | "mmap_open" | "mmap_close"
+            )
         {
             Some(Self::Fs)
         } else if matches!(name, "dll_open" | "dll_sym" | "c_call") {

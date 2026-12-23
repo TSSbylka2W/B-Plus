@@ -1,12 +1,13 @@
 use crate::context::Module;
 use crate::emit_fn::emit_function;
 use crate::error::LlvmError;
+use crate::release_runtime::RELEASE_RUNTIME;
 use crate::support::VOID;
 use bpc_hir::FunctionId;
 use bpc_mir::{MirFunction, MirInstr, MirProgram};
 use std::collections::HashSet;
 
-pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
+pub fn emit(program: &MirProgram, triple: &str, release: bool) -> Result<String, LlvmError> {
     let mut module = Module::new(program, triple);
     let reachable = reachable_functions(program);
     let mut functions = Vec::with_capacity(program.functions.len());
@@ -16,7 +17,7 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
         }
         functions.push(emit_function(&mut module, program, function)?);
     }
-    let main = emit_main(&module, program)?;
+    let windows_release = release && triple.contains("windows");
     let mut runtime = Vec::new();
     let mut index = 0_usize;
     while index < module.runtime_needed.len() {
@@ -29,6 +30,11 @@ pub fn emit(program: &MirProgram, triple: &str) -> Result<String, LlvmError> {
             text.replacen("define fastcc ", "define ", 1)
         };
         runtime.push(text);
+    }
+    let mut main = emit_main(&mut module, program, windows_release)?;
+    if windows_release {
+        main.push_str("\n\n");
+        main.push_str(RELEASE_RUNTIME);
     }
     let mut output = Vec::new();
     output.push("; ModuleID = 'bpc'".to_owned());
@@ -109,7 +115,11 @@ fn reachable_functions(program: &MirProgram) -> HashSet<FunctionId> {
     reachable
 }
 
-fn emit_main(module: &Module, program: &MirProgram) -> Result<String, LlvmError> {
+fn emit_main(
+    module: &mut Module,
+    program: &MirProgram,
+    windows_release: bool,
+) -> Result<String, LlvmError> {
     let entry = find_entry(program)
         .ok_or_else(|| LlvmError::new("LLVM backend found no `main` entry point"))?;
     let signature = module
@@ -135,6 +145,16 @@ fn emit_main(module: &Module, program: &MirProgram) -> Result<String, LlvmError>
     }
     lines.push("  ret i32 0".to_owned());
     lines.push("}".to_owned());
+    if windows_release {
+        module.require_extern("ExitProcess", "declare void @ExitProcess(i32) noreturn");
+        lines.push(String::new());
+        lines.push("define void @_start() #0 {".to_owned());
+        lines.push("entry:".to_owned());
+        lines.push("  %status = call i32 @main()".to_owned());
+        lines.push("  call void @ExitProcess(i32 %status)".to_owned());
+        lines.push("  unreachable".to_owned());
+        lines.push("}".to_owned());
+    }
     Ok(lines.join("\n"))
 }
 

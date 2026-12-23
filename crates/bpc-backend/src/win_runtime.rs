@@ -133,6 +133,9 @@ fn emit_file(
         BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
         BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
         BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
+        BuiltinFunction::MmapOpen => crate::win_system::mmap_open(asm, imports),
+        BuiltinFunction::MmapClose => crate::win_system::mmap_close(asm, imports),
+        BuiltinFunction::BspRun => crate::win_system::bsp_run(asm),
         _ => return false,
     }
     true

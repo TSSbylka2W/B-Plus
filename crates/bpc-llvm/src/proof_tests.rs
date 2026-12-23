@@ -71,8 +71,8 @@ fn emits_aligned_heap_allocations_for_host_target() {
         text.contains("call fastcc align 16 noalias ptr @bpc_rt_mem_alloc(i64"),
         "{text}"
     );
-    assert!(text.contains("declare ptr @malloc(i64)"), "{text}");
-    assert!(text.contains("declare void @free(ptr)"), "{text}");
+    assert!(text.contains("declare ptr @bpc_c_alloc(i64)"), "{text}");
+    assert!(text.contains("declare void @bpc_c_free(ptr)"), "{text}");
 }
 
 #[test]
@@ -93,22 +93,33 @@ fn aligned_allocator_matches_target_triple() {
         Ok(text) => text,
         Err(error) => panic!("emit failed: {error}"),
     };
-    assert!(linux.contains("call ptr @malloc(i64 %a0)"), "{linux}");
+    assert!(linux.contains("declare ptr @bpc_c_alloc(i64)"), "{linux}");
     assert!(
-        linux.contains("call ptr @calloc(i64 1, i64 %a0)"),
+        linux.contains("declare ptr @bpc_c_alloc_zeroed(i64)"),
         "{linux}"
     );
-    assert!(linux.contains("declare void @free(ptr)"), "{linux}");
+    assert!(linux.contains("declare void @bpc_c_free(ptr)"), "{linux}");
+    assert!(!linux.contains("@malloc("), "{linux}");
+    assert!(!linux.contains("@calloc("), "{linux}");
     let windows = match emit_with_triple(&program, "x86_64-pc-windows-gnu") {
         Ok(text) => text,
         Err(error) => panic!("emit failed: {error}"),
     };
     assert!(
-        windows.contains("call ptr @calloc(i64 1, i64 %a0)"),
+        windows.contains("declare ptr @bpc_c_alloc(i64)"),
         "{windows}"
     );
-    assert!(windows.contains("declare void @free(ptr)"), "{windows}");
+    assert!(
+        windows.contains("declare ptr @bpc_c_alloc_zeroed(i64)"),
+        "{windows}"
+    );
+    assert!(
+        windows.contains("declare void @bpc_c_free(ptr)"),
+        "{windows}"
+    );
     assert!(!windows.contains("_aligned_malloc"), "{windows}");
+    assert!(!windows.contains("@malloc("), "{windows}");
+    assert!(!windows.contains("@calloc("), "{windows}");
 }
 
 #[test]

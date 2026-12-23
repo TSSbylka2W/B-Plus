@@ -197,6 +197,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "select_diamonds");
     crate::opt_if_convert::convert_if_statements(function);
     verify_after_pass(function, "convert_if_statements");
+    crate::opt_store_select::select_store_diamonds(function);
+    verify_after_pass(function, "select_store_diamonds");
     crate::opt_lut_synth::synthesize_luts(function);
     verify_after_pass(function, "synthesize_luts");
     crate::opt_select_div::specialize_select_divisions(function);

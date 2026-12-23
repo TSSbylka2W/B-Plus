@@ -144,6 +144,17 @@ impl Checker<'_> {
         self.bind_fn("read_file", vec![Ty::String], Ty::String);
         let two_strings = vec![Ty::String, Ty::String];
         self.bind_fn("write_file", two_strings.clone(), i64_ty.clone());
+        self.bind_fn(
+            "mmap_open",
+            vec![Ty::String, i64_ty.clone()],
+            i64_ty.clone(),
+        );
+        self.bind_fn("mmap_close", vec![i64_ty.clone(), i64_ty.clone()], Ty::Void);
+        self.bind_fn(
+            "bsp_run",
+            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone(), Ty::Any],
+            Ty::Void,
+        );
         self.bind_fn("append_file", two_strings, i64_ty);
     }
 

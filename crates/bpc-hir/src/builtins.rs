@@ -50,6 +50,9 @@ pub enum BuiltinFunction {
     ReadFile,
     WriteFile,
     AppendFile,
+    MmapOpen,
+    MmapClose,
+    BspRun,
     MemAlloc,
     ArenaAlloc,
     MemAllocZeroed,
@@ -134,7 +137,21 @@ pub enum BuiltinFunction {
     ShuffleLut,
 }
 
+pub const SYSTEM_BUILTINS: &[BuiltinFunction] = &[
+    BuiltinFunction::AppendFile,
+    BuiltinFunction::MmapOpen,
+    BuiltinFunction::MmapClose,
+    BuiltinFunction::BspRun,
+];
+
 impl BuiltinFunction {
+    pub const fn is_system(self) -> bool {
+        matches!(
+            self,
+            Self::AppendFile | Self::MmapOpen | Self::MmapClose | Self::BspRun
+        )
+    }
+
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "print" => Some(Self::Print),
@@ -193,6 +210,9 @@ impl BuiltinFunction {
             "read_file" => Some(Self::ReadFile),
             "write_file" => Some(Self::WriteFile),
             "append_file" => Some(Self::AppendFile),
+            "mmap_open" => Some(Self::MmapOpen),
+            "mmap_close" => Some(Self::MmapClose),
+            "bsp_run" => Some(Self::BspRun),
             "mem_alloc" => Some(Self::MemAlloc),
             "__bpc_arena_alloc" => Some(Self::ArenaAlloc),
             "mem_alloc_zeroed" => Some(Self::MemAllocZeroed),

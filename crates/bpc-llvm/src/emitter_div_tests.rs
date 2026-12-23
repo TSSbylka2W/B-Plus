@@ -84,8 +84,11 @@ fn guards_division_by_zero_and_overflow() {
     assert!(text.contains("icmp eq i64"), "{text}");
     assert!(text.contains(" = icmp eq i64"), "{text}");
     assert!(text.contains(", 0"), "{text}");
-    assert!(text.contains("declare void @abort()"), "{text}");
-    assert!(text.contains("call void @abort()"), "{text}");
+    assert!(
+        text.contains("declare void @bpc_c_abort() noreturn"),
+        "{text}"
+    );
+    assert!(text.contains("call void @bpc_c_abort()"), "{text}");
     assert!(
         text.contains("icmp eq i64") && text.contains("-9223372036854775808"),
         "{text}"

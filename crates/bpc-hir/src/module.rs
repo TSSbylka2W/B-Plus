@@ -75,7 +75,7 @@ pub struct HirVariant {
     pub fields: Vec<Ty>,
 }
 
-pub use crate::builtins::BuiltinFunction;
+pub use crate::builtins::{BuiltinFunction, SYSTEM_BUILTINS};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum AlgebraMode {

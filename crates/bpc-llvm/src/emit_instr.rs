@@ -103,9 +103,7 @@ impl FnEmitter<'_> {
             MirInstr::Opaque { name, .. } => Err(LlvmError::new(format!(
                 "LLVM backend does not support opaque operation `{name}`"
             ))),
-            MirInstr::ReadEvent { .. } => Err(LlvmError::new(
-                "LLVM backend does not support event reading",
-            )),
+            MirInstr::ReadEvent { dest, events } => self.emit_read_event(*dest, events),
             _ => Ok(()),
         };
         outcome?;
@@ -265,7 +263,11 @@ impl FnEmitter<'_> {
                     kind.name()
                 )));
             }
-            self.module.mark_runtime(kind);
+            if kind.is_system() {
+                crate::emit_system::require(self.module, kind);
+            } else {
+                self.module.mark_runtime(kind);
+            }
             runtime_name(kind)
         } else if self.module.signature(function).is_some() {
             crate::context::function_name(function)
