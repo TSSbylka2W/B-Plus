@@ -26,6 +26,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
             compare_bytes(&left, &right).cast_unsigned()
         }
         BuiltinFunction::AbsI64 => arg(args, 0)?.cast_signed().wrapping_abs().cast_unsigned(),
+        BuiltinFunction::CtzI64 => u64::from(arg(args, 0)?.trailing_zeros()),
         BuiltinFunction::MinI64 => arg(args, 0)?
             .cast_signed()
             .min(arg(args, 1)?.cast_signed())

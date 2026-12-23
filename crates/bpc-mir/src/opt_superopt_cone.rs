@@ -5,13 +5,13 @@ use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-const MAX_CONE: usize = 12;
-const MAX_LEAVES: usize = 3;
+const MAX_CONE: usize = 16;
+const MAX_LEAVES: usize = 5;
 
 pub struct Cone {
     pub selected: BTreeSet<usize>,
     pub leaves: Vec<MirVReg>,
-    pub target: u8,
+    pub target: u32,
     pub nvars: u8,
     pub ty: Ty,
 }
@@ -40,7 +40,7 @@ pub fn eligible(instr: &MirInstr) -> Option<MirVReg> {
     }
 }
 
-fn combine_sig(op: BinaryOp, left: u8, right: u8, full: u8) -> u8 {
+fn combine_sig(op: BinaryOp, left: u32, right: u32, full: u32) -> u32 {
     let value = match op {
         BinaryOp::BitAnd => left & right,
         BinaryOp::BitOr => left | right,
@@ -125,23 +125,23 @@ fn target_signature(
     selected: &BTreeSet<usize>,
     leaves: &[MirVReg],
     root: MirVReg,
-) -> Option<(u8, u8)> {
+) -> Option<(u32, u8)> {
     let nvars = u8::try_from(leaves.len()).ok()?;
-    if nvars > 3 {
+    if nvars > 5 {
         return None;
     }
     let rows = 1_u32 << nvars;
-    let full = if rows >= 8 {
-        u8::MAX
+    let full = if rows >= 32 {
+        u32::MAX
     } else {
-        (1_u8 << rows) - 1
+        (1_u32 << rows) - 1
     };
-    let mut sigs: HashMap<MirVReg, u8> = HashMap::new();
+    let mut sigs: HashMap<MirVReg, u32> = HashMap::new();
     for (index, reg) in leaves.iter().enumerate() {
-        let mut sig = 0_u8;
+        let mut sig = 0_u32;
         for assignment in 0..rows {
             if (assignment >> index) & 1 != 0 {
-                sig |= 1_u8 << assignment;
+                sig |= 1_u32 << assignment;
             }
         }
         sigs.insert(*reg, sig & full);

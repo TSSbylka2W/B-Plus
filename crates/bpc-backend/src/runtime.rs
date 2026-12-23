@@ -21,6 +21,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::Strlen => crate::stdlib_runtime::strlen(asm),
         BuiltinFunction::Strcmp => crate::stdlib_runtime::strcmp(asm),
         BuiltinFunction::AbsI64 => crate::stdlib_runtime::abs_i64(asm),
+        BuiltinFunction::CtzI64 => crate::stdlib_runtime::ctz_i64(asm),
         BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),

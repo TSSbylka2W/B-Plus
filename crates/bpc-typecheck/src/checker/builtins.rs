@@ -39,6 +39,7 @@ impl Checker<'_> {
         self.bind_fn("strlen", vec![Ty::String], i64_ty.clone());
         self.bind_fn("strcmp", vec![Ty::String, Ty::String], i64_ty.clone());
         self.bind_fn("abs_i64", vec![i64_ty.clone()], i64_ty.clone());
+        self.bind_fn("ctz_i64", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn("read_i64", Vec::new(), i64_ty.clone());
         self.bind_fn("read_line", Vec::new(), Ty::String);
         self.bind_fn(

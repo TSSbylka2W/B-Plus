@@ -11,28 +11,37 @@ pub struct Emission {
 }
 
 fn node_cost(node: ENode, costs: &HashMap<usize, u64>) -> Option<u64> {
+    let own = crate::opt_egraph_cost::node_latency(node);
     match node {
-        ENode::Leaf(_) | ENode::Const(_) => Some(0),
-        ENode::Not(child) => costs.get(&child).map(|cost| cost.saturating_add(1)),
+        ENode::Leaf(_) | ENode::Const(_) => Some(own),
+        ENode::Not(child) => costs.get(&child).map(|cost| cost.saturating_add(own)),
         ENode::Bin(_, left, right) => {
             let a = costs.get(&left)?;
             let b = costs.get(&right)?;
-            Some(a.saturating_add(*b).saturating_add(1))
+            Some(a.saturating_add(*b).saturating_add(own))
         }
     }
 }
 
-fn cheapest_nodes(eg: &mut EGraph) -> (HashMap<usize, u64>, HashMap<usize, usize>) {
+fn cheapest_nodes_with(
+    eg: &mut EGraph,
+    allowed_leaf: &impl Fn(MirVReg) -> bool,
+) -> (HashMap<usize, u64>, HashMap<usize, usize>) {
     let count = eg.count();
     let mut costs: HashMap<usize, u64> = HashMap::new();
     let mut best: HashMap<usize, usize> = HashMap::new();
-    let rounds = count.clamp(1, 64);
+    let rounds = count.clamp(1, 256);
     for _ in 0..rounds {
         let mut changed = false;
         for index in 0..count {
             let Some(node) = eg.canonical_node(index) else {
                 continue;
             };
+            if let ENode::Leaf(reg) = node
+                && !allowed_leaf(reg)
+            {
+                continue;
+            }
             let Some(cost) = node_cost(node, &costs) else {
                 continue;
             };
@@ -155,7 +164,17 @@ pub fn extract_and_emit(
     base: usize,
     ty: Ty,
 ) -> Option<Emission> {
-    let (_, best) = cheapest_nodes(eg);
+    extract_and_emit_available(eg, outputs, base, ty, &|_| true)
+}
+
+pub fn extract_and_emit_available(
+    eg: &mut EGraph,
+    outputs: &[(MirVReg, usize)],
+    base: usize,
+    ty: Ty,
+    allowed_leaf: &impl Fn(MirVReg) -> bool,
+) -> Option<Emission> {
+    let (_, best) = cheapest_nodes_with(eg, allowed_leaf);
     let mut state = EmitState {
         eg,
         best: &best,

@@ -107,7 +107,7 @@ fn slice_inputs(
     Some(sorted)
 }
 
-fn output_list(slice: &[MirInstr], uses: &[u32]) -> Option<Vec<MirVReg>> {
+pub(crate) fn output_list(slice: &[MirInstr], uses: &[u32]) -> Option<Vec<MirVReg>> {
     let mut defined = HashSet::new();
     let mut internal_uses: HashMap<MirVReg, u32> = HashMap::new();
     for instr in slice {

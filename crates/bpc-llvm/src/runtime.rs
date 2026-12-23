@@ -14,6 +14,7 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::StrConcat
             | BuiltinFunction::I64ToString
             | BuiltinFunction::AbsI64
+            | BuiltinFunction::CtzI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ReadI64
@@ -114,6 +115,7 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::PrintBool
         | BuiltinFunction::I64ToString
         | BuiltinFunction::AbsI64
+        | BuiltinFunction::CtzI64
         | BuiltinFunction::MemAlloc
         | BuiltinFunction::MemAllocZeroed
         | BuiltinFunction::MemFindPattern

@@ -2,8 +2,8 @@ use crate::ids::MirVReg;
 use bpc_parser::ast::BinaryOp;
 use std::collections::HashMap;
 
-const MAX_NODES: usize = 256;
-const MAX_CLASSES: usize = 128;
+const MAX_NODES: usize = 2500;
+const MAX_CLASSES: usize = 2500;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ENode {
@@ -156,6 +156,7 @@ pub fn eval_bin(op: BinaryOp, left: u64, right: u64) -> Option<u64> {
         BinaryOp::Add => Some(left.wrapping_add(right)),
         BinaryOp::Subtract => Some(left.wrapping_sub(right)),
         BinaryOp::Multiply => Some(left.wrapping_mul(right)),
+        BinaryOp::ShiftLeft => Some(left.wrapping_shl((right & 63) as u32)),
         BinaryOp::BitAnd => Some(left & right),
         BinaryOp::BitOr => Some(left | right),
         BinaryOp::BitXor => Some(left ^ right),
@@ -169,6 +170,10 @@ pub fn op_eligible(op: BinaryOp) -> bool {
         BinaryOp::Add
             | BinaryOp::Subtract
             | BinaryOp::Multiply
+            | BinaryOp::Divide
+            | BinaryOp::Remainder
+            | BinaryOp::ShiftLeft
+            | BinaryOp::ShiftRight
             | BinaryOp::BitAnd
             | BinaryOp::BitOr
             | BinaryOp::BitXor

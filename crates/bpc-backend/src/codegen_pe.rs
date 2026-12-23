@@ -14,8 +14,9 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
     let mut asm = Assembler::new();
     let mut layout = Layout::new(program, &mut asm);
     let imports = Imports::new(&mut asm);
+    let network = imports::uses_network(program);
     let helper = asm.label();
-    emit_start(&mut asm, &layout, program, &imports)?;
+    emit_start(&mut asm, &layout, program, &imports, network)?;
     for function in &program.functions {
         let label = layout
             .code_label(function.id)
@@ -58,7 +59,7 @@ pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
     layout.bind_data(&mut asm, program);
     let padding = 0_usize.wrapping_sub(asm.len()) & 7;
     asm.data(&vec![0; padding]);
-    imports.emit(&mut asm);
+    imports.emit(&mut asm, network);
     let start = layout.start();
     let mut code = asm.finish();
     patch(&mut code)?;
@@ -82,6 +83,7 @@ fn emit_start(
     layout: &Layout,
     program: &MirProgram,
     imports: &Imports,
+    network: bool,
 ) -> Result<(), BackendError> {
     let entry = program
         .functions
@@ -103,9 +105,11 @@ fn emit_start(
     asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 544);
     asm.mov_imm64(Reg::Rcx, 65001);
     asm.call_import(imports.set_console_output_cp);
-    asm.mov_imm64(Reg::Rcx, 0x0202);
-    asm.lea(Reg::Rdx, crate::x64::Mem::new(Reg::Rsp, 32));
-    asm.call_import(imports.wsa_startup);
+    if network {
+        asm.mov_imm64(Reg::Rcx, 0x0202);
+        asm.lea(Reg::Rdx, crate::x64::Mem::new(Reg::Rsp, 32));
+        asm.call_import(imports.wsa_startup);
+    }
     asm.call_label(label);
     asm.mov_imm64(Reg::Rcx, 0);
     asm.call_import(imports.exit_process);

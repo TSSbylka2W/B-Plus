@@ -1,9 +1,10 @@
 use crate::opt_egraph_core::{EGraph, ENode};
+use crate::opt_egraph_rules_ops::{apply_absorption, apply_multiply, merge_shift};
 use bpc_parser::ast::BinaryOp;
 use std::collections::HashMap;
 
-pub const MAX_ITERS: usize = 4;
-pub const MAX_APPLIES: usize = 256;
+pub const MAX_ITERS: usize = 6;
+pub const MAX_APPLIES: usize = 4096;
 
 pub fn saturate(egraph: &mut EGraph) {
     let mut budget = MAX_APPLIES;
@@ -106,11 +107,11 @@ fn apply_binary(
     right: usize,
     ctx: &mut ApplyContext<'_>,
 ) -> bool {
+    let a = egraph.find(left);
+    let b = egraph.find(right);
     let consts = ctx.consts;
     let by_class = ctx.by_class;
     let budget = &mut *ctx.budget;
-    let a = egraph.find(left);
-    let b = egraph.find(right);
     let va = consts.get(&a).copied();
     let vb = consts.get(&b).copied();
     let mut changed = false;
@@ -127,17 +128,29 @@ fn apply_binary(
             if va == Some(0) {
                 changed |= egraph.merge(class, b, budget);
             }
+            if a == b {
+                changed |= merge_shift(egraph, class, a, 1, budget);
+            }
         }
         BinaryOp::Subtract => {
             changed |= apply_subtract(egraph, class, a, b, consts, by_class, budget);
         }
         BinaryOp::Multiply => {
-            if va == Some(0) || vb == Some(0) {
-                changed |= merge_const(egraph, class, 0, budget);
-            } else if vb == Some(1) {
+            changed |= apply_multiply(egraph, class, a, b, va, vb, budget, &mut merge_const);
+        }
+        BinaryOp::Divide => {
+            if vb == Some(1) {
                 changed |= egraph.merge(class, a, budget);
-            } else if va == Some(1) {
-                changed |= egraph.merge(class, b, budget);
+            }
+        }
+        BinaryOp::Remainder => {
+            if vb == Some(1) {
+                changed |= merge_const(egraph, class, 0, budget);
+            }
+        }
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => {
+            if vb == Some(0) {
+                changed |= egraph.merge(class, a, budget);
             }
         }
         BinaryOp::BitAnd => {
@@ -151,6 +164,8 @@ fn apply_binary(
             } else if va == Some(u64::MAX) {
                 changed |= egraph.merge(class, b, budget);
             }
+            changed |= apply_absorption(egraph, class, a, b, BinaryOp::BitOr, by_class, budget);
+            changed |= apply_absorption(egraph, class, b, a, BinaryOp::BitOr, by_class, budget);
         }
         BinaryOp::BitOr => {
             if a == b {
@@ -162,6 +177,8 @@ fn apply_binary(
             if va == Some(0) {
                 changed |= egraph.merge(class, b, budget);
             }
+            changed |= apply_absorption(egraph, class, a, b, BinaryOp::BitAnd, by_class, budget);
+            changed |= apply_absorption(egraph, class, b, a, BinaryOp::BitAnd, by_class, budget);
         }
         BinaryOp::BitXor => {
             if a == b {

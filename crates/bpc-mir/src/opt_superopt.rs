@@ -10,7 +10,7 @@ const MAX_INSTRS: usize = 40_000;
 const MAX_VREGS: usize = 8_000;
 const MAX_REWRITES: usize = 4;
 const MAX_REWRITE_CAP: usize = 64;
-const MAX_CANDIDATE_COST: usize = 5;
+const MAX_CANDIDATE_COST: usize = 6;
 const MAX_BLOCK_INSTRS: usize = 2_048;
 
 struct Plan {
@@ -62,7 +62,7 @@ pub fn reduce_superopt(function: &mut MirFunction) {
     let weights = crate::opt_loop::block_weights(function);
     let order = crate::opt_loop::hot_order(&weights);
     let budget = crate::opt_loop::scaled_budget(&weights, MAX_REWRITES, MAX_REWRITE_CAP);
-    let mut cache: HashMap<(u8, u8, usize), Option<SatExpr>> = HashMap::new();
+    let mut cache: HashMap<(u32, u8, usize), Option<SatExpr>> = HashMap::new();
     for _ in 0..budget {
         if !rewrite_once(function, &order, &mut cache) {
             break;
@@ -73,7 +73,7 @@ pub fn reduce_superopt(function: &mut MirFunction) {
 fn rewrite_once(
     function: &mut MirFunction,
     order: &[usize],
-    cache: &mut HashMap<(u8, u8, usize), Option<SatExpr>>,
+    cache: &mut HashMap<(u32, u8, usize), Option<SatExpr>>,
 ) -> bool {
     let defs = definition_counts(function);
     let uses = use_counts(function);
@@ -90,7 +90,7 @@ fn plan_block(
     block_index: usize,
     defs: &[u32],
     uses: &[u32],
-    cache: &mut HashMap<(u8, u8, usize), Option<SatExpr>>,
+    cache: &mut HashMap<(u32, u8, usize), Option<SatExpr>>,
 ) -> Option<Plan> {
     let block = function.blocks.get(block_index)?;
     if block.instrs.len() > MAX_BLOCK_INSTRS {
@@ -142,7 +142,7 @@ fn plan_root(
     ctx: &RootContext<'_>,
     root_position: usize,
     root: MirVReg,
-    cache: &mut HashMap<(u8, u8, usize), Option<SatExpr>>,
+    cache: &mut HashMap<(u32, u8, usize), Option<SatExpr>>,
 ) -> Option<Plan> {
     let function = ctx.function;
     let block = function.blocks.get(ctx.block_index)?;

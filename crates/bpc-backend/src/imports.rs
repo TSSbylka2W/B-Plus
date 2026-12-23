@@ -1,4 +1,6 @@
 use crate::x64::Assembler;
+use bpc_hir::BuiltinFunction;
+use bpc_mir::MirProgram;
 
 pub const DESCRIPTOR_SIZE: u32 = 80;
 pub const IAT_SIZE: u32 = 336;
@@ -105,6 +107,32 @@ pub struct Imports {
     names: [usize; TOTAL],
 }
 
+pub fn uses_network(program: &MirProgram) -> bool {
+    program.builtins.iter().any(|(_, kind)| {
+        matches!(
+            kind,
+            BuiltinFunction::NetTcpListen
+                | BuiltinFunction::NetTcpAccept
+                | BuiltinFunction::NetTcpConnect
+                | BuiltinFunction::NetSend
+                | BuiltinFunction::NetRecv
+                | BuiltinFunction::NetClose
+                | BuiltinFunction::NetUdpBind
+                | BuiltinFunction::NetLocalPort
+                | BuiltinFunction::NetUdpSendTo
+                | BuiltinFunction::NetUdpRecvFrom
+                | BuiltinFunction::NetSetNonblocking
+                | BuiltinFunction::NetSetTimeout
+                | BuiltinFunction::NetTcpConnectTimeout
+                | BuiltinFunction::NetIocpCreate
+                | BuiltinFunction::NetIocpAssociate
+                | BuiltinFunction::NetIocpRecv
+                | BuiltinFunction::NetIocpSend
+                | BuiltinFunction::NetIocpWait
+        )
+    })
+}
+
 impl Imports {
     pub fn new(asm: &mut Assembler) -> Self {
         Self {
@@ -208,7 +236,7 @@ impl Imports {
         ]
     }
 
-    pub fn emit(&self, asm: &mut Assembler) {
+    pub fn emit(&self, asm: &mut Assembler, network: bool) {
         asm.bind(self.ilt);
         for name in &self.names[..KERNEL32_COUNT] {
             asm.address32(*name);
@@ -235,8 +263,12 @@ impl Imports {
         asm.bind(self.descriptor);
         Self::descriptor_entry(asm, self.ilt, self.dll, self.get_std_handle);
         Self::descriptor_entry(asm, self.kb_ilt, self.kb_dll, self.wait_on_address);
-        Self::descriptor_entry(asm, self.ws_ilt, self.ws_dll, self.wsa_startup);
-        asm.data(&[0; 20]);
+        if network {
+            Self::descriptor_entry(asm, self.ws_ilt, self.ws_dll, self.wsa_startup);
+            asm.data(&[0; 20]);
+        } else {
+            asm.data(&[0; 40]);
+        }
         for (label, name) in self.names.iter().zip(NAMES.iter()) {
             asm.bind(*label);
             asm.data(&[0; 2]);

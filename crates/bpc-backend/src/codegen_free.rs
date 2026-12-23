@@ -131,6 +131,7 @@ fn available(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::Strlen
             | BuiltinFunction::Strcmp
             | BuiltinFunction::AbsI64
+            | BuiltinFunction::CtzI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
             | BuiltinFunction::ArenaAlloc

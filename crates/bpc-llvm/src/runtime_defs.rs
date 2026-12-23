@@ -11,6 +11,7 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
         BuiltinFunction::Strlen => strlen(module),
         BuiltinFunction::Strcmp => strcmp(module),
         BuiltinFunction::AbsI64 => abs_i64(),
+        BuiltinFunction::CtzI64 => ctz_i64(module),
         BuiltinFunction::MinI64 => min_i64(),
         BuiltinFunction::MaxI64 => max_i64(),
         BuiltinFunction::ReadI64 => read_i64(module),
@@ -145,6 +146,21 @@ fn abs_i64() -> String {
             "  %zeroed = sub i64 0, %a0".to_owned(),
             "  %abs = select i1 %neg, i64 %zeroed, i64 %a0".to_owned(),
             "  ret i64 %abs".to_owned(),
+        ],
+    )
+}
+
+fn ctz_i64(module: &mut Module) -> String {
+    module.require_intrinsic(
+        "llvm.cttz.i64",
+        "declare i64 @llvm.cttz.i64(i64, i1 immarg)",
+    );
+    finish(
+        BuiltinFunction::CtzI64,
+        vec![
+            "entry:".to_owned(),
+            "  %count = call i64 @llvm.cttz.i64(i64 %a0, i1 true)".to_owned(),
+            "  ret i64 %count".to_owned(),
         ],
     )
 }

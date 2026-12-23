@@ -22,6 +22,7 @@ fn readonly_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::MemConstEq
             | BuiltinFunction::SecretEqCt
             | BuiltinFunction::AbsI64
+            | BuiltinFunction::CtzI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
     )

@@ -10,6 +10,7 @@ impl BuiltinFunction {
             Self::Strlen => "strlen",
             Self::Strcmp => "strcmp",
             Self::AbsI64 => "abs_i64",
+            Self::CtzI64 => "ctz_i64",
             Self::MinI64 => "min_i64",
             Self::MaxI64 => "max_i64",
             Self::ReadI64 => "read_i64",

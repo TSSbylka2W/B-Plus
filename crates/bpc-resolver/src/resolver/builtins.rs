@@ -6,6 +6,7 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "strlen",
     "strcmp",
     "abs_i64",
+    "ctz_i64",
     "min_i64",
     "max_i64",
     "read_i64",
