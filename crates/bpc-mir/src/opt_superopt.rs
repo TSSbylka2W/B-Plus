@@ -6,12 +6,12 @@ use crate::opt_superopt_cone::{build_cone, collect_cone, eligible};
 use crate::opt_superopt_emit::emit_candidate;
 use std::collections::{HashMap, HashSet};
 
-const MAX_INSTRS: usize = 40_000;
-const MAX_VREGS: usize = 8_000;
+const MAX_INSTRS: usize = 8_000;
+const MAX_VREGS: usize = 2_000;
 const MAX_REWRITES: usize = 4;
 const MAX_REWRITE_CAP: usize = 64;
 const MAX_CANDIDATE_COST: usize = 6;
-const MAX_BLOCK_INSTRS: usize = 2_048;
+const MAX_BLOCK_INSTRS: usize = 512;
 
 struct Plan {
     block: usize,

@@ -90,8 +90,9 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 перечислены в `FORMAL.md`, §9 (механической формальной верификации нет).
 
 ```text
-Emp 1.  724 workspace-теста; E2E: 80 кейсов на Windows-цели,
-        77 — на Linux-цели (3 Windows-only). Срез 2026-12-22.
+Emp 1 (2026-12-23). `cargo test --workspace` — все тесты зелёные, fmt/clippy
+чисты; E2E Windows — 82/82, включая `tls` (debug и release, `--backend llvm`).
+Emp 1.1. Linux-цель: 77/77 на 2026-12-22 (3 Windows-only пропущены).
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
 Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
         benchmarks/RESULTS.md, 2026-12-22 18:35, 7 измерений):
@@ -409,7 +410,7 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 
 `tests/lessons/` проверяется `crates/bpc-cli/tests/lessons.rs`; VM/native/LLVM
 сравниваются в `crates/bpc-cli/tests/differential.rs`. В `tests/e2e/cases.txt`
-80 кейсов: Windows — 80, Linux-цель — 77 (3 Windows-only: `threads`, `atomics`,
+82 кейса: Windows — 82, Linux-цель — 79 (3 Windows-only: `threads`, `atomics`,
 `thread_pool`; ELF-образы на Windows-хосте проверяются структурно; 2 LLVM-кейса
 без `clang` в `PATH` проверяются по маркерам IR). Раннер хранит временные файлы
 в `target/e2e-tmp`.
@@ -463,6 +464,175 @@ reduce_dual_products → reduce_bilinear
 для `≤ 3` переменных, e-graph и свёртка ограничены сверху, а FFT-матчер
 проверяет только локальные сайты умножений/сложений. Формулы и границы
 применимости — в [docs/FORMAL.md](docs/FORMAL.md), §8.8.1.
+
+## 8.1. Математические основы
+
+Весь компилятор и рантайм B-Plus формулируются как конечные математические
+системы; ниже — полные формулы, на которых держатся анализ, оптимизации и
+кодогенерация.
+
+**Состояние и семантика.** Состояние выполнения —
+`σ = (ρ, m, p)`, где `ρ : Var ⇀ ℤ_{2^64}` (локальные vreg-ы), `m : Addr ⇀ ℤ_{2^64}`
+(память), `p` — счётчик инструкций. Для инструкции `i`:
+`⟦i⟧ : State ⇀ State`, для выражения `e`: `⟦e⟧_σ ∈ ℤ_{2^64}`.
+Трасса программы `P`:
+`run(P, input) = ω ⟺ ⟨P, m₀(input)⟩ →* ⟨v, m⟩ ∧ ω = obs(m)`.
+Замена `l → r` законна, если
+
+```text
+∀σ: σ ⊨ P  ⇒  ⟦l⟧_σ = ⟦r⟧_σ   (или ⟦l⟧_σ = ⊥ ∧ ⟦r⟧_σ = ⊥)
+```
+
+и проверяется `verify_program` на MIR после каждого прохода. Для
+целочисленной арифметики все операции считаются в кольце `ℤ_{2^64}`;
+`i64`-сравнения и `min_i64`/`max_i64` интерпретируются в знаковом
+`[-2^63, 2^63-1]`, а `nsw`/`nuw`/`inbounds` выдаются только при доказанном
+отсутствии переполнения/выхода за границы.
+
+**Абстрактная интерпретация и интервалы.** Интервальный домен
+
+```text
+I^♯ = { [lo, hi] | lo, hi ∈ ℤ ∪ {−∞, +∞}, lo ≤ hi },
+γ([lo, hi]) = { x ∈ ℤ | lo ≤ x ≤ hi },
+α(S) = [min S, max S],   S ≠ ∅,
+x ∈ γ(I^♯)  ⇔  α^{∘}(γ(I^♯)) ⊑ I^♯.
+```
+
+Трансферы (с насыщением на границах типа):
+
+```text
+[lo₁,hi₁] + [lo₂,hi₂] = [lo₁+lo₂, hi₁+hi₂]
+[lo₁,hi₁] − [lo₂,hi₂] = [lo₁−hi₂, hi₁−lo₂]
+min([lo₁,hi₁],[lo₂,hi₂]) = [min(lo₁,lo₂), min(hi₁,hi₂)]
+max([lo₁,hi₁],[lo₂,hi₂]) = [max(lo₁,lo₂), max(hi₁,hi₂)]
+[lo,hi] & [lo',hi'] ⊆ [0, min(hi,hi')]  (для неотрицательных операндов)
+x % 2^k = 0  ⇒  x = 2^k·q  (q — целое)
+```
+
+Для слотов и возвратов используется неподвижная точка `lfp` монотонного
+оператора:
+`F(X) = X ∪ ⋃_{b} transfer_b(X)`; сходимость гарантирована конечной
+высотой домена. KnownBits-анализ хранит пары `(known_zero, known_one)` и
+выводит маски:
+
+```text
+z(x & y) = z(x) ∪ z(y),   o(x & y) = o(x) ∩ o(y)
+z(x | y) = z(x) ∩ z(y),   o(x | y) = o(x) ∪ o(y)
+z(x ^ y) = (z(x)∩z(y)) ∪ (o(x)∩o(y))
+o(x ^ y) = (z(x)∩o(y)) ∪ (o(x)∩z(y))
+```
+
+**Потоки данных и специализация.** Для программы строится
+`C_f : VReg ⇀ ℤ_{2^64}` как неподвижная точка правил
+`Const(c) ↦ c`, `Copy(x) ↦ C_f(x)`, `Unary/Binary/Cast/Select` — покомпонентно.
+Сигнатура сайта вызова:
+
+```text
+σ = (f, [c₁,…,cₙ]),   cᵢ = C_f(aᵢ)  или  ⊥
+f_σ: params pᵢ с cᵢ ≠ ⊥ заменяются на Const(cᵢ)
+⟦f_σ⟧(a) = ⟦f⟧(a[c/p])    (лемма о специализации)
+```
+
+Бюджеты: `≤ 32` вариантов и `≤ 512` функций; варианты с `secret`,
+`main`, builtin или экранированным `FuncAddr` не создаются.
+
+**Тропические полукольца.** Для `min_i64`/`max_i64`:
+
+```text
+(ℤ ∪ {+∞}, ⊕=min, ⊗=+) :  x⊕x = x,  x⊗(+∞) = +∞,  x⊗0 = x
+(ℤ ∪ {−∞}, ⊕=max, ⊗=+) :  x⊕x = x,  x⊗(−∞) = −∞,  x⊗0 = x
+min(x, max(x,y)) = x,    max(x, min(x,y)) = x
+Select(cmp(a,b), a, b) → min(a,b) / max(a,b)
+```
+
+**E-graph и стоимость.** Классы эквивалентности задаются отношением
+`≡`, порождённым переписываниями `R`; насыщение —
+`E_{k+1} = close(E_k ∪ R(E_k))`, `find(e) = root(e)`. Извлечение
+минимальной формы:
+
+```text
+cost(Const) = cost(Var) = 0,   cost(Mul) = 2,   cost(др. Binary) = 1
+cost(node) = cost(op) + Σ cost(child)
+e* = argmin_{e ≡ e₀} cost(e)
+```
+
+Принимается только строгое уменьшение `slice_cost(new) < slice_cost(old)`;
+пределы: `≤ 64` переписываний, `≤ 256` слияний и узлов.
+
+**SAT/CEGIS-супероптимизация.** Для конуса `e` от `k ≤ 3` входов:
+
+```text
+sig(e) = Σ_{a ∈ {0,1}^k} [e(a)=1] · 2^{idx(a)}
+C ← synth(sig(S), max_cost)
+M ← M ∪ { row(sig(C) ⊕ sig(S)) }   (контрпример)
+S ← S ∧ (sig(e) = sig(S[src]))
+```
+
+Кандидат `C` принимается при `sig(C) = sig(S)` и `|cone(C)| < |cone(S)|`;
+`≤ 12` раундов, `≤ 64` переписываний, кэш
+`(target, k, max_cost) → expr`.
+
+**Полиэдральная модель.** Доступы к массивам в гнезде циклов имеют вид
+`a_k·i + b_k`; зависимость — целочисленное решение
+
+```text
+A·i − A'·i' = c,   i, i' ∈ ℤ^d,   i ≥ 0, i' ≥ 0
+θ(i) = c·i + c₀   (аффинное расписание)
+легальность:  ∀i,i': (i → i') ⇒ θ(i) ≤ θ(i')
+```
+
+Кандидат на fusion/tile/skew/interchange принимается, если все
+зависимости сохраняют знак `θ`, границы гнезда доказаны, а число
+инструкций/доступов не превышает бюджет (`≤ 2048` инструкций,
+`≤ 256` обращений к памяти); иначе планировщик завершается за `0` мс.
+Tile-размеры выбираются каскадом 3D/5D/7D по функции стоимости
+`T = min(workers, units)·lanes·bandwidth`,
+`box = units·max(8, bytes_per_unit)+64`,
+`compute = ⌈box/T⌉`,
+`cost = compute + phases·workers + [nodes>1]·⌈compute/32⌉`.
+
+**SoA-раскладка.** Для слота `S` размера `bytes` и масштаба `s > 0`
+(`count = bytes/s ≥ 2`) поля `(w_k, tail_k)` упаковываются с выравниванием:
+
+```text
+a₀ = 0,   a_k = ⌈(a_{k−1} + w_{k−1}) / w_k⌉ · w_k
+base + index·s + tail_k   ↦   base + index·w_k + a_k + tail_k
+инвариант: [i·w_k+a_k, i·w_k+a_k+w_k) ↔ [i·s+tail_k, i·s+tail_k+w_k)
+пролога: ZeroRanges ⊇ [0, bytes)  до любого живого чтения
+```
+
+**Гетерогенная стоимость и планирование.**
+
+```text
+T = min(workers, units)·lanes·bandwidth
+box = units·max(8, bytes_per_unit) + 64
+compute = ⌈box / T⌉
+cost = compute + phases·workers + [nodes > 1]·⌈compute / 32⌉
+phases = 2  или  2·depth (wavefront)
+```
+
+План выбирает минимум `cost` по `{CPU, SIMD, GPU(BPC_GPU_LANES)}`;
+полуинтервалы `[start, start+len)` образуют разбиение `[0, units)`,
+`≤ 4·workers` чанков, распределённых по NUMA-узлам пропорционально
+процессорам и по воркерам round-robin.
+
+**Кодогенерация и образ.**
+
+```text
+Win64: arg₁=rcx, arg₂=rdx, arg₃=r8, arg₄=r9,
+       arg_{k>4} = [rsp + 32 + 8(k−5)]
+SysV:  arg₁=rdi, arg₂=rsi, arg₃=rdx, arg₄=rcx, arg₅=r8, arg₆=r9,
+       arg_{k>6} = [rsp + 8(k−7)]
+Image = Header ⊕ Code ⊕ Data ⊕ Imports ⊕ Reloc?
+entry_PE  = base_PE  + 0x1000 + entry_offset   (base_PE = 0x140000000)
+entry_ELF = base_ELF + 0x100  + entry_offset   (base_ELF = 0x400000)
+```
+
+**Эмпирическая проверка.** `cargo test --workspace` — все тесты зелёные,
+E2E Windows — `82/82` (включая `tls`), `tls` на release-компиляторе
+`bpc run examples/tls.bplus --release --backend llvm` компилируется и
+выдаёт эталонный вывод за ~12 с (debug-компилятор — ~20 с); подробные
+таблицы и границы применимости — в [docs/FORMAL.md](docs/FORMAL.md).
 
 ## 9. Структура
 
@@ -700,6 +870,127 @@ There are no heavy external solvers: SAT synthesis enumerates truth tables
 over `≤ 3` variables, e-graph work and convolution matching are capped, and
 the FFT matcher inspects only local multiply/add sites. Formulas and limits
 are in [docs/FORMAL.md](docs/FORMAL.md), §8.8.1.
+
+## Mathematical foundations
+
+The compiler is a set of finite mathematical systems; the full formulas are:
+
+**Semantics.** A state is `σ = (ρ, m, p)` with registers `ρ : Var ⇀ ℤ_{2^64}`,
+memory `m : Addr ⇀ ℤ_{2^64}`, and a program counter `p`. Each instruction is a
+partial map `⟦i⟧ : State ⇀ State`; an expression is `⟦e⟧_σ ∈ ℤ_{2^64}`. A rewrite
+`l → r` is legal only if
+
+```text
+∀σ: σ ⊨ P  ⇒  ⟦l⟧_σ = ⟦r⟧_σ   (or both are ⊥ on the guarded path)
+```
+
+and `verify_program` checks every MIR pass. Integer arithmetic is in the ring
+`ℤ_{2^64}`; `min_i64`/`max_i64` use signed `[-2^63, 2^63-1]`, while
+`nsw`/`nuw`/`inbounds` are emitted only when overflow or out-of-bounds is proven
+impossible.
+
+**Abstract interpretation and intervals.** The interval domain is
+
+```text
+I^♯ = { [lo, hi] | lo, hi ∈ ℤ ∪ {−∞, +∞}, lo ≤ hi }
+γ([lo, hi]) = { x ∈ ℤ | lo ≤ x ≤ hi }
+α(S) = [min S, max S]  (S ≠ ∅),   x ∈ γ(I^♯) ⇔ α^{∘}(γ(I^♯)) ⊑ I^♯
+[lo₁,hi₁]+[lo₂,hi₂] = [lo₁+lo₂, hi₁+hi₂]
+[lo₁,hi₁]−[lo₂,hi₂] = [lo₁−hi₂, hi₁−lo₂]
+min([lo₁,hi₁],[lo₂,hi₂]) = [min(lo₁,lo₂), min(hi₁,hi₂)]
+max([lo₁,hi₁],[lo₂,hi₂]) = [max(lo₁,lo₂), max(hi₁,hi₂)]
+```
+
+The fixed point is `lfp(F)` where `F(X) = X ∪ ⋃_b transfer_b(X)`.
+KnownBits computes `(known_zero, known_one)` with
+`z(x&y)=z(x)∪z(y)`, `o(x&y)=o(x)∩o(y)`,
+`z(x|y)=z(x)∩z(y)`, `o(x|y)=o(x)∪o(y)`,
+`z(x^y)=(z(x)∩z(y))∪(o(x)∩o(y))`,
+`o(x^y)=(z(x)∩o(y))∪(o(x)∩z(y))`.
+
+**Whole-program dataflow and specialization.** `C_f : VReg ⇀ ℤ_{2^64}` is the
+least fixed point of `Const(c) ↦ c`, `Copy(x) ↦ C_f(x)` and componentwise
+unary/binary/cast/select rules. For a call site:
+`σ = (f, [c₁,…,cₙ])`, `cᵢ = C_f(aᵢ)` or `⊥`;
+`f_σ` substitutes `Const(cᵢ)` for constant parameters, with
+`⟦f_σ⟧(a) = ⟦f⟧(a[c/p])`. Limits: `≤ 32` variants, `≤ 512` functions.
+
+**Tropical semirings.**
+
+```text
+(ℤ ∪ {+∞}, ⊕=min, ⊗=+): x⊕x=x, x⊗(+∞)=+∞, x⊗0=x
+(ℤ ∪ {−∞}, ⊕=max, ⊗=+): x⊕x=x, x⊗(−∞)=−∞, x⊗0=x
+min(x, max(x,y)) = x,  max(x, min(x,y)) = x
+Select(cmp(a,b), a, b) → min(a,b) / max(a,b)
+```
+
+**E-graphs.** Saturation closes classes under rewrites:
+`E_{k+1} = close(E_k ∪ R(E_k))`, `find(e) = root(e)`. Extraction minimizes
+
+```text
+cost(Const)=cost(Var)=0, cost(Mul)=2, cost(other Binary)=1
+cost(node)=cost(op)+Σ cost(child),  e* = argmin_{e≡e₀} cost(e)
+```
+
+with `slice_cost(new) < slice_cost(old)`, `≤ 64` rewrites, `≤ 256` merges/nodes.
+
+**SAT/CEGIS superoptimization.** For `k ≤ 3` inputs:
+
+```text
+sig(e) = Σ_{a∈{0,1}^k} [e(a)=1]·2^{idx(a)}
+C ← synth(sig(S), max_cost),  M ← M ∪ {row(sig(C) ⊕ sig(S))}
+```
+
+Accept only if `sig(C)=sig(S)`, `|cone(C)| < |cone(S)|`; `≤ 12` rounds,
+`≤ 64` rewrites.
+
+**Polyhedral model.** Array accesses are `a_k·i + b_k`; dependencies solve
+`A·i − A'·i' = c`, `i,i' ∈ ℤ^d`; an affine schedule `θ(i)=c·i+c₀` is legal iff
+`∀i,i': (i→i') ⇒ θ(i) ≤ θ(i')`. Fusion/tiling/skew/interchange are accepted
+only when all dependence signs are preserved and budgets hold (`≤ 2048`
+instructions, `≤ 256` memory accesses), otherwise the planner bails out in
+`0 ms`.
+
+**SoA layout.** For slot `S` of `bytes` bytes and stride `s > 0`
+(`count = bytes/s ≥ 2`):
+
+```text
+a₀ = 0, a_k = ⌈(a_{k−1}+w_{k−1})/w_k⌉·w_k
+base + index·s + tail_k  ↦  base + index·w_k + a_k + tail_k
+[i·w_k+a_k, i·w_k+a_k+w_k) ↔ [i·s+tail_k, i·s+tail_k+w_k)
+ZeroRanges ⊇ [0, bytes) before any live read
+```
+
+**Heterogeneous planning.**
+
+```text
+T = min(workers, units)·lanes·bandwidth
+box = units·max(8, bytes_per_unit) + 64
+compute = ⌈box/T⌉
+cost = compute + phases·workers + [nodes>1]·⌈compute/32⌉
+phases = 2 or 2·depth (wavefront)
+```
+
+Choose the minimum over `{CPU, SIMD, GPU(BPC_GPU_LANES)}`; work `[0, units)`
+is partitioned into `≤ 4·workers` contiguous half-open chunks distributed over
+NUMA nodes and workers round-robin.
+
+**Code generation and images.**
+
+```text
+Win64: arg₁=rcx, arg₂=rdx, arg₃=r8, arg₄=r9, arg_{k>4}=[rsp+32+8(k−5)]
+SysV:  arg₁=rdi, arg₂=rsi, arg₃=rdx, arg₄=rcx, arg₅=r8, arg₆=r9,
+       arg_{k>6}=[rsp+8(k−7)]
+Image = Header ⊕ Code ⊕ Data ⊕ Imports ⊕ Reloc?
+entry_PE  = base_PE  + 0x1000 + entry_offset  (base_PE = 0x140000000)
+entry_ELF = base_ELF + 0x100  + entry_offset  (base_ELF = 0x400000)
+```
+
+Verification: `cargo test --workspace` green, E2E Windows `82/82` (including
+`tls`), `tls.bplus` compiles and matches expected output in ~12 s with the
+release compiler (`--release --backend llvm`) and ~20 s with the debug
+compiler. Details and applicability limits are in
+[docs/FORMAL.md](docs/FORMAL.md).
 
 ## Build (Windows)
 

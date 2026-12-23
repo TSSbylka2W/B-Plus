@@ -5,8 +5,9 @@ use crate::opt_anf_poly::{Parser, PureNode, pure_node};
 use bpc_typecheck::Ty;
 use std::collections::HashMap;
 
-const MAX_INSTRS: usize = 50_000;
+const MAX_INSTRS: usize = 8_000;
 const MAX_REWRITES: usize = 24;
+const MAX_BLOCK_INSTRS: usize = 1024;
 
 struct BlockPure {
     pure: HashMap<usize, (MirVReg, PureNode)>,
@@ -179,6 +180,9 @@ pub fn simplify_anf(function: &mut MirFunction) -> bool {
         let Some(block) = function.blocks.get_mut(index) else {
             break;
         };
+        if block.instrs.len() > MAX_BLOCK_INSTRS {
+            continue;
+        }
         process_block(
             &mut block.instrs,
             &types,

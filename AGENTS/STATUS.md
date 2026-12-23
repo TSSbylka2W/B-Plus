@@ -32,7 +32,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | `cargo test --workspace` | 767 тестов, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
-| E2E Windows | 80 passed, 0 failed |
+| E2E Windows | 82 passed, 0 failed (включая `tls`) |
 | E2E Linux-цель | 77 passed, 0 failed; 3 Windows-only пропущены |
 | `bpc doctor` | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)`, self-test ok |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
@@ -339,6 +339,14 @@ vreg'ы не получают стек. Контракты аргументов/
    не выражается текущими векторными операциями B-Plus и заменён на
    `sha256_blocks`. `collatz` остаётся около 1.0x (ctz-батчинг не
    реализован). Фиктивных бенчмарков и непроверенных ускорений нет.
+
+- `benchmarks/RESULTS.md` обновлён; release-компилятор
+  (`cargo build -p bpc-cli --release`) собирает `examples/tls.bplus`
+  (`--backend llvm`) и печатает эталон за ~12 с; debug-компилятор ~20 с.
+  Ограничения тяжёлых MIR-проходов: polyhedral bailout при >2048 инструкций
+  или >256 обращений к памяти, core/ANF/superopt/egraph/string-free
+  пропускают функции >300–800 инструкций; inline не встраивает callee >150
+  инструкций; SSA отключается при >96 блоков или >16384 блок·vreg.
 
 ## 7. Бенчмарки (эмпирические)
 

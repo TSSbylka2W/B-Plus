@@ -1,5 +1,4 @@
 use crate::context::Module;
-use crate::error::LlvmError;
 use crate::support::{I64, PTR};
 use bpc_hir::BuiltinFunction;
 
@@ -50,9 +49,9 @@ pub fn arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::FileWrite
         | BuiltinFunction::NetSend
         | BuiltinFunction::NetRecv
-        | BuiltinFunction::NetUdpRecvFrom => index == 1,
+        | BuiltinFunction::NetUdpRecvFrom
+        | BuiltinFunction::NetUdpSendTo => index == 1,
         BuiltinFunction::WriteFile => index == 0 || index == 1,
-        BuiltinFunction::NetUdpSendTo => index == 1,
         _ => false,
     }
 }
@@ -63,8 +62,12 @@ pub fn returns_ptr(kind: BuiltinFunction) -> bool {
 
 pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
     match kind {
-        BuiltinFunction::FileOpen => vec![PTR, I64],
-        BuiltinFunction::FileRead | BuiltinFunction::FileWrite => vec![I64, PTR, I64],
+        BuiltinFunction::FileOpen | BuiltinFunction::CsprngFill => vec![PTR, I64],
+        BuiltinFunction::FileRead
+        | BuiltinFunction::FileWrite
+        | BuiltinFunction::NetSend
+        | BuiltinFunction::NetRecv
+        | BuiltinFunction::NetUdpRecvFrom => vec![I64, PTR, I64],
         BuiltinFunction::FileSize
         | BuiltinFunction::FileExists
         | BuiltinFunction::FileRemove
@@ -80,10 +83,6 @@ pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         BuiltinFunction::NetTcpConnectTimeout
         | BuiltinFunction::NetSetTimeout
         | BuiltinFunction::NetSetNonblocking => vec![I64, I64],
-        BuiltinFunction::CsprngFill => vec![PTR, I64],
-        BuiltinFunction::NetSend | BuiltinFunction::NetRecv | BuiltinFunction::NetUdpRecvFrom => {
-            vec![I64, PTR, I64]
-        }
         BuiltinFunction::NetUdpSendTo => vec![I64, PTR, I64, I64],
         _ => Vec::new(),
     }
@@ -101,12 +100,12 @@ fn is_cap(kind: BuiltinFunction) -> bool {
     )
 }
 
-pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, LlvmError> {
+pub fn define(kind: BuiltinFunction, module: &mut Module) -> String {
     if is_cap(kind) {
-        return Ok(crate::runtime_mem::finish(
+        return crate::runtime_mem::finish(
             kind,
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
-        ));
+        );
     }
     let ret = if returns_ptr(kind) { PTR } else { I64 };
     let params = param_types(kind);
@@ -123,5 +122,5 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
         format!("  %result = call {ret} @{symbol}({})", args.join(", ")),
         format!("  ret {ret} %result"),
     ];
-    Ok(crate::runtime_mem::finish(kind, lines))
+    crate::runtime_mem::finish(kind, lines)
 }

@@ -1,8 +1,8 @@
 use super::win_api::{wide, write_all};
 use super::win_decl::{
     CREATE_ALWAYS, CloseHandle, CreateFileW, DeleteFileW, FILE_APPEND_DATA, FILE_ATTRIBUTE_NORMAL,
-    FILE_SHARE_READ_WRITE, GENERIC_READ, GENERIC_WRITE, GetFileSizeEx, Handle, INVALID_HANDLE_VALUE,
-    OPEN_ALWAYS, OPEN_EXISTING, ReadFile, WriteFile,
+    FILE_SHARE_READ_WRITE, GENERIC_READ, GENERIC_WRITE, GetFileSizeEx, Handle,
+    INVALID_HANDLE_VALUE, OPEN_ALWAYS, OPEN_EXISTING, ReadFile, WriteFile,
 };
 use core::ffi::c_void;
 use core::ptr;
@@ -67,11 +67,7 @@ pub fn file_read(fd: i64, out: &mut [u8]) -> i64 {
             ptr::null_mut(),
         )
     };
-    if ok == 0 {
-        -1
-    } else {
-        i64::from(read)
-    }
+    if ok == 0 { -1 } else { i64::from(read) }
 }
 
 pub fn file_write(fd: i64, data: &[u8]) -> i64 {

@@ -138,7 +138,7 @@ pub fn define(
         return Ok(crate::emit_system::declaration(kind).to_owned());
     }
     if crate::runtime_io::handles(kind) {
-        return crate::runtime_io::define(kind, module);
+        return Ok(crate::runtime_io::define(kind, module));
     }
     if is_sync(kind) {
         return crate::runtime_sync::define(kind, module);

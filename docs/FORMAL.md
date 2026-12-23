@@ -873,7 +873,7 @@ AVX-512F/AVX2/AVX/SSE2, размеры L1d/L2/L3 — через CPUID (AMD exten
 проверкой переполнения и guard-веткой на исходный цикл.
 
 **Emp.** Тесты `opt_hw_plan_tests`, `opt_contraction_tests`,
-`opt_gosper_tests`, `opt_qualifier_tests`, E2E Windows 80/80; это проверка
+`opt_gosper_tests`, `opt_qualifier_tests`, E2E Windows 82/82; это проверка
 семантики и структуры, а не заявление о достигнутом ускорении.
 
 **Th/ограничения.** Физическая SoA-раскладка реализована ограниченным
@@ -1081,9 +1081,9 @@ stdout, файлы, сеть и код возврата; спецификаци�
 
 ## 9. Эмпирическая база
 
-`Emp 1 (на 2026-12-22, Windows-хост, база e7e1d16 и локальные правки).`
-`cargo test --workspace` — 724 теста, все зелёные; `fmt` и
-`clippy -D warnings` — чисто; E2E Windows — 80/80; E2E Linux-цель — 77/77
+`Emp 1 (на 2026-12-23, Windows-хост).`
+`cargo test --workspace` — 767 тестов, все зелёные; `fmt` и
+`clippy -D warnings` — чисто; E2E Windows — 82/82 (включая `tls`); E2E Linux-цель — 77/77
 (3 Windows-only пропущены, ELF-образы проверены структурно); E2E прогнан
 release-бинарником `target/release/bpc.exe` (debug-сборка на `examples/tls.bplus`
 неприемлемо медленна и на базовом коммите). `bpc doctor`
