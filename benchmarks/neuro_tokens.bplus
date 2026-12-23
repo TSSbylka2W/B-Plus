@@ -1,0 +1,157 @@
+struct Block64 {
+    w0: i64
+    w1: i64
+    w2: i64
+    w3: i64
+    w4: i64
+    w5: i64
+    w6: i64
+    w7: i64
+}
+
+#[plastic]
+fn plastic_add(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
+    return p + q
+}
+
+#[plastic]
+fn plastic_decay(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
+    return p - q
+}
+
+#[algebra(tropical)]
+fn tropical_max(a: i32x8, b: i32x8) -> i32x8 {
+    return a + b
+}
+
+#[algebra(galois)]
+fn galois_add(a: u32x8, b: u32x8) -> u32x8 {
+    return a + b
+}
+
+fn load_i32x8(addr: i64) -> i32x8 {
+    let p: *i32x8 = addr as *i32x8
+    return p[0]
+}
+
+fn load_u32x8(addr: i64) -> u32x8 {
+    let p: *u32x8 = addr as *u32x8
+    return p[0]
+}
+
+fn load_mask(addr: i64) -> BitPlane<256> {
+    let p: *BitPlane<256> = addr as *BitPlane<256>
+    return p[0]
+}
+
+fn store_mask(addr: i64, mask: BitPlane<256>) {
+    let p: *u8 = addr as *u8
+    let bytes: [32]u8 = mask as [32]u8
+    var j: i64 = 0
+    while j < 32 {
+        p[j] = bytes[j]
+        j += 1
+    }
+}
+
+fn init_buffer(base: i64, buffer_id: i64) {
+    let words: *u32 = base as *u32
+    var b: i64 = 0
+    while b < 256000 {
+        let gid: i64 = buffer_id * 256000 + b
+        var j: i64 = 0
+        while j < 16 {
+            let v: i64 = (gid * 2654435761 + j * 2246822519) & 4294967295
+            words[b * 16 + j] = v as u32
+            j += 1
+        }
+        b += 1
+    }
+}
+
+fn run_token(region: i64, token: i64) -> i64 {
+    let blocks: *Block64 = region as *Block64
+    var mask: BitPlane<256> = load_mask(region)
+    var tv: i32x8 = load_i32x8(region + 32)
+    var gv: u32x8 = load_u32x8(region + 32)
+    var acc: i64 = 0
+    var tick: i64 = 0
+    while tick < 3 {
+        var k: i64 = 0
+        while k < 10240 {
+            let word: i64 = blocks[k].w0 & 4294967295
+            let mix: i64 = (word ^ (k * 2654435761 + token * 40503 + tick * 977 + 17)) & 4294967295
+            let vin: i32x8 = load_i32x8(region + k * 64 + 32)
+            let gin: u32x8 = load_u32x8(region + k * 64 + 32)
+            tv = tropical_max(tv, vin)
+            gv = galois_add(gv, gin)
+            if (mix % 100) < 2 {
+                let bm: BitPlane<256> = load_mask(region + k * 64)
+                let drop: BitPlane<256> = load_mask(region + k * 64 + 32)
+                mask = plastic_add(mask, bm)
+                mask = plastic_decay(mask, drop)
+                let mb: [32]u8 = mask as [32]u8
+                let i1: i64 = mix & 31
+                let i2: i64 = (mix >> 5) & 31
+                acc = (acc * 131 + (mb[i1] as i64) + (mb[i2] as i64)) & 4294967295
+            } else {
+                acc = (acc * 131 + word + (mix & 255)) & 4294967295
+            }
+            k += 1
+        }
+        let ta: [8]i32 = tv as [8]i32
+        let ga: [8]u32 = gv as [8]u32
+        acc = (acc * 131 + (ta[0] as i64) + (ga[0] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[1] as i64) + (ga[1] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[2] as i64) + (ga[2] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[3] as i64) + (ga[3] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[4] as i64) + (ga[4] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[5] as i64) + (ga[5] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[6] as i64) + (ga[6] as i64) + 11) & 4294967295
+        acc = (acc * 131 + (ta[7] as i64) + (ga[7] as i64) + 11) & 4294967295
+        store_mask(region, mask)
+        tick += 1
+    }
+    return acc
+}
+
+fn main() {
+    let r0: i64 = mem_alloc_zeroed(16384000)
+    if r0 == 0 { print_i64(0); return }
+    let r1: i64 = mem_alloc_zeroed(16384000)
+    if r1 == 0 { mem_free(r0); print_i64(0); return }
+    let r2: i64 = mem_alloc_zeroed(16384000)
+    if r2 == 0 { mem_free(r0); mem_free(r1); print_i64(0); return }
+    let r3: i64 = mem_alloc_zeroed(16384000)
+    if r3 == 0 { mem_free(r0); mem_free(r1); mem_free(r2); print_i64(0); return }
+    let base0: i64 = (r0 as *u8) as i64
+    let base1: i64 = (r1 as *u8) as i64
+    let base2: i64 = (r2 as *u8) as i64
+    let base3: i64 = (r3 as *u8) as i64
+    init_buffer(base0, 0)
+    init_buffer(base1, 1)
+    init_buffer(base2, 2)
+    init_buffer(base3, 3)
+    var checksum: i64 = 0
+    var token: i64 = 0
+    while token < 100 {
+        var region: i64 = base0
+        let which: i64 = token & 3
+        if which == 1 {
+            region = base1
+        } else if which == 2 {
+            region = base2
+        } else if which == 3 {
+            region = base3
+        }
+        region += (token >> 2) * 655360
+        let contribution: i64 = run_token(region, token)
+        checksum = (checksum * 131 + contribution + token * 17 + 5) & 4294967295
+        token += 1
+    }
+    print_i64(checksum)
+    mem_free(base0)
+    mem_free(base1)
+    mem_free(base2)
+    mem_free(base3)
+}

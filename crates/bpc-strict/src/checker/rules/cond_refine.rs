@@ -144,6 +144,21 @@ pub(super) fn refine_var(
     state.intervals.insert(id, next);
 }
 
+pub(super) fn refine_float_var(
+    state: &mut State,
+    id: DefId,
+    ty: &Ty,
+    op: BinaryOp,
+    other: Option<&super::float_domain::FloatInterval>,
+) {
+    let Some(other) = other else {
+        return;
+    };
+    let current = state.float_interval_of(id, ty);
+    let next = current.refine_compare(op, other);
+    state.float_intervals.insert(id, next);
+}
+
 pub(super) fn refine_square(id: DefId, op: BinaryOp, bound: i128, state: &mut State) {
     let limit = match op {
         BinaryOp::LessEqual => bound,

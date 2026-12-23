@@ -43,6 +43,7 @@ fn removable(instr: &MirInstr, effect: &Effect, after: &[bool], safe: &[bool]) -
             | MirInstr::Zero { .. }
             | MirInstr::MemCopy { .. }
             | MirInstr::VectorBinary { .. }
+            | MirInstr::VectorSimd { .. }
             | MirInstr::VectorUnary { .. }
             | MirInstr::ShuffleLut { .. }
     );

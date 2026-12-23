@@ -201,4 +201,21 @@ impl Assembler {
             abs32: self.abs32,
         }
     }
+
+    pub fn vzeroupper(&mut self) {
+        self.byte(0xC5);
+        self.byte(0xF8);
+        self.byte(0x77);
+    }
+
+    pub fn cpuid(&mut self) {
+        self.byte(0x0F);
+        self.byte(0xA2);
+    }
+
+    pub fn xgetbv(&mut self) {
+        self.byte(0x0F);
+        self.byte(0x01);
+        self.byte(0xD0);
+    }
 }

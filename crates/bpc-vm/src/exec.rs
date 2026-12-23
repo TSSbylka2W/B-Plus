@@ -269,6 +269,7 @@ impl<'a> Vm<'a> {
             MirInstr::VectorBinary { .. }
             | MirInstr::VectorUnary { .. }
             | MirInstr::VectorCompare { .. }
+            | MirInstr::VectorSimd { .. }
             | MirInstr::ScanEq { .. }
             | MirInstr::ShuffleLut { .. } => self.exec_simd(instr, regs),
             MirInstr::Select {

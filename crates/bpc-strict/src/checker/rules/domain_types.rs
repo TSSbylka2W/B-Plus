@@ -1,4 +1,5 @@
 use super::domain::Interval;
+use super::float_domain::FloatInterval;
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
 use std::collections::{BTreeMap, BTreeSet};
@@ -188,6 +189,7 @@ pub struct Relation {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct State {
     pub intervals: BTreeMap<DefId, Interval>,
+    pub float_intervals: BTreeMap<DefId, FloatInterval>,
     pub relations: Vec<Relation>,
     pub initialized: BTreeSet<DefId>,
     pub arrays: BTreeMap<DefId, InitState>,
@@ -223,5 +225,12 @@ impl State {
             .get(&var)
             .cloned()
             .unwrap_or_else(|| Interval::from_type(ty))
+    }
+
+    pub fn float_interval_of(&self, var: DefId, ty: &Ty) -> FloatInterval {
+        self.float_intervals
+            .get(&var)
+            .cloned()
+            .unwrap_or_else(|| FloatInterval::from_type(ty))
     }
 }

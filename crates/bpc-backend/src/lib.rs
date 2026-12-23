@@ -3,6 +3,7 @@
 mod abi;
 mod asm_runtime;
 mod atomic_runtime;
+pub mod bsp_runtime;
 mod codegen;
 mod codegen_dll;
 mod codegen_free;
@@ -33,6 +34,7 @@ mod emit_util;
 mod emit_vector;
 mod emit_vector_cache;
 mod emit_vector_compare;
+mod emit_vector_simd;
 mod error;
 mod event;
 mod exports;

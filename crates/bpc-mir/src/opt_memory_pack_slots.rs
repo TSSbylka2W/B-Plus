@@ -109,6 +109,9 @@ fn check_uses(instr: &MirInstr, info: &AddrInfo, safe: &mut [bool]) {
         | MirInstr::Prefetch { .. } => {}
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             let _ = (dest, left, right);
         }
@@ -214,6 +217,13 @@ pub fn analyze_effect(instr: &MirInstr, info: &AddrInfo, slot_bytes: &[u32]) -> 
             push_write(&mut effect, info, *dest, Some(*bytes), slot_bytes);
         }
         MirInstr::VectorBinary {
+            dest,
+            left,
+            right,
+            ty,
+            ..
+        }
+        | MirInstr::VectorSimd {
             dest,
             left,
             right,

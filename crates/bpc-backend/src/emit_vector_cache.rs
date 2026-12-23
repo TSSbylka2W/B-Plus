@@ -26,6 +26,7 @@ impl Emitter<'_> {
             | MirInstr::ReadEvent { .. }
             | MirInstr::VectorUnary { .. }
             | MirInstr::VectorCompare { .. }
+            | MirInstr::VectorSimd { .. }
             | MirInstr::ScanEq { .. }
             | MirInstr::ShuffleLut { .. } => true,
             MirInstr::Load { ty, .. } => matches!(ty, Ty::F32),

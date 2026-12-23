@@ -89,6 +89,7 @@ pub fn escape_roots(
                     mark_root(&mut escaped, roots, *source);
                 }
                 MirInstr::VectorBinary { .. }
+                | MirInstr::VectorSimd { .. }
                 | MirInstr::VectorUnary { .. }
                 | MirInstr::VectorCompare { .. }
                 | MirInstr::ScanEq { .. }

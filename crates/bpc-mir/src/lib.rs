@@ -6,6 +6,7 @@ mod ir;
 mod lower;
 mod opt;
 mod opt_algebra;
+mod opt_algebra_simd;
 mod opt_anf;
 mod opt_anf_emit;
 mod opt_anf_poly;
@@ -72,6 +73,7 @@ mod opt_hw_plan;
 mod opt_if_convert;
 mod opt_inline;
 mod opt_inline_remap;
+mod opt_inline_remap_tail;
 mod opt_lattice;
 mod opt_lattice_bits;
 mod opt_lattice_flow;
@@ -128,11 +130,14 @@ mod opt_polyhedral_tiling;
 mod opt_polyhedral_wavefront;
 mod opt_polyhedral_wavefront_emit;
 mod opt_polyhedral_wavefront_live;
+mod opt_prefetch;
+mod opt_prefetch_emit;
 mod opt_qualifier_facts;
 mod opt_range;
 mod opt_range_ops;
 mod opt_report;
 mod opt_return_range;
+mod opt_return_regs;
 mod opt_sat;
 #[cfg(test)]
 mod opt_sat_egraph_tests;
@@ -144,6 +149,7 @@ mod opt_select_view;
 mod opt_simplify;
 mod opt_slot_analysis;
 mod opt_slot_copy;
+mod opt_slot_copy_base;
 mod opt_slot_range;
 mod opt_sparse;
 mod opt_sparse_ops;
@@ -175,9 +181,12 @@ mod opt_tropical_select;
 mod opt_tropical_select_tests;
 mod opt_unique_reuse;
 mod verify;
+mod verify_checks;
 
 #[cfg(test)]
 mod mir_tests;
+#[cfg(test)]
+mod opt_algebra_simd_tests;
 #[cfg(test)]
 mod opt_bilinear_tests;
 #[cfg(test)]
@@ -219,9 +228,13 @@ mod opt_polyhedral_model_tests;
 #[cfg(test)]
 mod opt_polyhedral_tests;
 #[cfg(test)]
+mod opt_prefetch_tests;
+#[cfg(test)]
 mod opt_qualifier_tests;
 #[cfg(test)]
 mod opt_select_tests;
+#[cfg(test)]
+mod opt_stage5_fixtures;
 #[cfg(test)]
 mod opt_stage5_range_tests;
 #[cfg(test)]
@@ -237,7 +250,7 @@ pub use error::MirError;
 pub use ids::{MirBlockId, MirSlotId, MirVReg};
 pub use ir::{
     MirBlock, MirConst, MirFunction, MirGlobal, MirInstr, MirProgram, MirSlot, MirTerminator,
-    MirVRegInfo,
+    MirVRegInfo, VectorSimdKind,
 };
 pub use lower::lower_program;
 pub use opt::optimize_program;

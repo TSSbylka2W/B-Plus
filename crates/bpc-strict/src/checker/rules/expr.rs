@@ -16,6 +16,7 @@ pub enum ResourceRef {
 #[derive(Clone, Debug, Default)]
 pub struct Value {
     pub interval: Option<Interval>,
+    pub float_interval: Option<super::float_domain::FloatInterval>,
     pub resource: Option<ResourceRef>,
     pub unchecked: Option<CheckKind>,
     pub shape: Option<InitState>,
@@ -42,6 +43,7 @@ impl Value {
     pub const fn plain() -> Self {
         Self {
             interval: None,
+            float_interval: None,
             resource: None,
             unchecked: None,
             shape: None,
@@ -64,6 +66,11 @@ impl Value {
             (Some(left), Some(right)) => Some(left.join(right)),
             _ => None,
         };
+        let float_interval = match (&self.float_interval, &other.float_interval) {
+            (Some(left), Some(right)) => Some(left.join(right)),
+            (Some(only), None) | (None, Some(only)) => Some(only.clone()),
+            (None, None) => None,
+        };
         let truth = if self.truth == other.truth {
             self.truth
         } else {
@@ -71,6 +78,7 @@ impl Value {
         };
         Self {
             interval,
+            float_interval,
             resource: self.resource.clone().or_else(|| other.resource.clone()),
             unchecked: self.unchecked.or(other.unchecked),
             shape: self.shape.clone().or_else(|| other.shape.clone()),
@@ -223,7 +231,19 @@ impl Rules<'_> {
             .intervals
             .get(&id)
             .cloned()
+            .or_else(|| self.global_ranges.get(&id).cloned())
             .or_else(|| matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty)));
+        let float_interval = if ty.is_float() {
+            Some(
+                state
+                    .float_intervals
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| super::float_domain::FloatInterval::from_type(&ty)),
+            )
+        } else {
+            None
+        };
         let resource = match state.resources.get(&id) {
             Some(ResourceState::Owned(_)) => Some(ResourceRef::Owned(id)),
             _ => None,
@@ -252,6 +272,7 @@ impl Rules<'_> {
         };
         Value {
             interval,
+            float_interval,
             resource,
             unchecked,
             shape,

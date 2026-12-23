@@ -271,6 +271,7 @@ impl<'a> Emitter<'a> {
             MirInstr::VectorBinary { .. } => self.emit_vector_binary(instr),
             MirInstr::VectorUnary { .. } => self.emit_vector_unary(instr),
             MirInstr::VectorCompare { .. } => self.emit_vector_compare(instr),
+            MirInstr::VectorSimd { .. } => self.emit_vector_simd(instr),
             MirInstr::ScanEq { .. } => self.emit_scan_eq(instr),
             MirInstr::ShuffleLut { .. } => self.emit_shuffle_lut(instr),
             MirInstr::Zero { address, bytes } => self.emit_zero(*address, *bytes),
@@ -287,14 +288,5 @@ impl<'a> Emitter<'a> {
             MirInstr::ReadEvent { dest, events } => self.emit_read_event(*dest, events),
             MirInstr::Prefetch { address, locality } => self.emit_prefetch(*address, *locality),
         }
-    }
-
-    fn emit_read_event(&mut self, dest: MirVReg, events: &[String]) -> Result<(), BackendError> {
-        let (table, count) = self.layout.event_table(self.asm, events);
-        self.asm.lea_rip(Reg::R10, table);
-        self.asm.mov_imm64(Reg::R11, count);
-        let read_event = self.layout.read_event();
-        self.asm.call_label(read_event);
-        self.store(dest)
     }
 }

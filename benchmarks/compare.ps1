@@ -1,7 +1,8 @@
 param(
     [string]$Filter = "",
-    [int]$Runs = 7,
-    [int]$Warmup = 1,
+    [int]$Runs = 15,
+    [int]$Warmup = 2,
+    [int]$Cpu = -1,
     [string]$Bpc = "",
     [switch]$NoRust,
     [string]$OutFile = ""
@@ -56,6 +57,11 @@ $bench = $PSScriptRoot
 $build = Join-Path $bench "build"
 New-Item -ItemType Directory -Force $build | Out-Null
 
+$logicalCpus = [Environment]::ProcessorCount
+$cpuIndex = if ($Cpu -ge 0) { $Cpu } else { $logicalCpus - 1 }
+if ($cpuIndex -ge $logicalCpus) { throw "Cpu $cpuIndex is outside 0..$($logicalCpus - 1)" }
+$affinityMask = [IntPtr]([int64]1 -shl $cpuIndex)
+
 $metadata = @{
     arena_tree = @{ Unit = "node allocs"; Units = 2000000.0; Bytes = 48000000.0; Note = "4 rounds x 500000 node allocations x 24-byte Node" }
     astar_grid = @{ Unit = "queries"; Units = 200.0; Bytes = 131072.0; Note = "200 A* queries on a 128x128 i64 weight grid (16384 weights x 8 B)" }
@@ -71,9 +77,10 @@ $metadata = @{
     lz_compress = @{ Unit = "input bytes"; Units = 1048576.0; Bytes = 1048576.0; Note = "4 rounds x 262144-byte input buffer" }
     matmul = @{ Unit = "FMAs"; Units = 262144.0; Bytes = 98304.0; Note = "64^3 multiply-adds; dataset = 3 matrices x 64^2 x 8 B" }
     matmul_large = @{ Unit = "FMAs"; Units = 134217728.0; Bytes = 6291456.0; Note = "512^3 multiply-adds; dataset = 3 matrices x 512^2 x 8 B" }
-    mpmc_pipeline = @{ Unit = "items"; Units = 200000.0; Bytes = 1600000.0; Note = "200000 i64 values produced and transformed by 4 producer and 4 consumer threads over a bounded 1024-slot MPMC channel" }
+    mpmc_pipeline = @{ Unit = "items"; Units = 200000.0; Bytes = 1600000.0; Threads = 8; Note = "200000 i64 values produced and transformed by 4 producer and 4 consumer threads over a bounded 1024-slot MPMC channel" }
     nbody = @{ Unit = "pairs"; Units = 48000.0; Bytes = 640000.0; Note = "4000 steps x 12 ordered pairs; state = 5 f64 arrays x 4 particles x 8 B per step" }
-    parallel_reduce = @{ Unit = "iterations"; Units = 16000000.0; Bytes = 0.0; Note = "8 workers x 2000000 reduction iterations (compute only)" }
+    neuro_tokens = @{ Unit = "tokens"; Units = 100.0; Bytes = 65536000.0; Note = "100 tokens x 3 spike ticks x 10240 64-byte blocks; 4 x 16384000-byte fully touched buffers (>55 MB L3); 2% active BitPlane<256> masks with saturating plastic updates and 32-bit tropical/Galois SIMD reductions" }
+    parallel_reduce = @{ Unit = "iterations"; Units = 16000000.0; Bytes = 0.0; Threads = 8; Note = "8 workers x 2000000 reduction iterations (compute only)" }
     raytrace_bvh = @{ Unit = "rays"; Units = 60000.0; Bytes = 2200000.0; Note = "60000 rays against an 8192-triangle BVH; workload bytes = 2200000-byte scene/BVH workspace" }
     regex_dfa = @{ Unit = "input bytes"; Units = 8388608.0; Bytes = 8388608.0; Note = "8388608 input bytes scanned by a parsed regex DFA" }
     sha256_blocks = @{ Unit = "blocks"; Units = 65536.0; Bytes = 4194304.0; Note = "65536 SHA-256 compression calls on 64-byte blocks" }
@@ -82,7 +89,7 @@ $metadata = @{
     sobel_blur_simd = @{ Unit = "pixels"; Units = 1048576.0; Bytes = 12582912.0; Note = "Sobel over 1024x1024 pixels after horizontal/vertical blur; dataset = three 2048x1024 i16 buffers" }
     sort = @{ Unit = "elements"; Units = 4000.0; Bytes = 32000.0; Note = "insertion sort of 4000 i64 values" }
     varint_decode = @{ Unit = "values"; Units = 1000000.0; Bytes = 3000000.0; Note = "1000000 3-byte varints decoded from a 3000000-byte payload" }
-    work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Note = "512 uneven compute tasks submitted to an 8-worker pool" }
+    work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Threads = 8; Note = "512 uneven compute tasks submitted to an 8-worker pool" }
 }
 
 if (-not $Bpc) {
@@ -103,7 +110,7 @@ if (-not $NoRust) {
     if ($onPath) { $rustc = $onPath.Source }
 }
 
-function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup) {
+function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup, $pinMask) {
     $samples = @()
     $memories = @()
     $output = ""
@@ -116,6 +123,9 @@ function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup) {
         $process = [System.Diagnostics.Process]::new()
         $process.StartInfo = $psi
         [void]$process.Start()
+        if ($null -ne $pinMask) {
+            try { $process.ProcessorAffinity = $pinMask } catch { }
+        }
         $handle = $process.Handle
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $text = $process.StandardOutput.ReadToEnd()
@@ -160,8 +170,11 @@ foreach ($name in $names) {
     & $Bpc run --release (Join-Path $bench "$name.bplus") -o $bpcExe | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "bpc failed for $name" }
 
+    $meta = $metadata[$name]
+    $threads = if ($meta -and $meta.Threads) { [int]$meta.Threads } else { 1 }
+    $pinMask = if ($threads -gt 1) { $null } else { $affinityMask }
     $entry = [ordered]@{}
-    $entry["bplus"] = Invoke-Sample $bpcExe $Runs $Warmup
+    $entry["bplus"] = Invoke-Sample $bpcExe $Runs $Warmup $pinMask
     if ($entry["bplus"].Code -ne 0) { throw "B-Plus binary failed for $name" }
 
     if ($rustc) {
@@ -171,7 +184,7 @@ foreach ($name in $names) {
             $rsExe = Join-Path $build "${name}_rs.exe"
             & $rustc -O $rs -o $rsExe 2>&1 | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "rustc failed for $name" }
-            $entry["rust"] = Invoke-Sample $rsExe $Runs $Warmup
+            $entry["rust"] = Invoke-Sample $rsExe $Runs $Warmup $pinMask
             if ($entry["rust"].Code -ne 0) { throw "Rust binary failed for $name" }
             if ($entry["rust"].Output -ne $entry["bplus"].Output) {
                 $mismatches += "$name/rust"
@@ -181,7 +194,7 @@ foreach ($name in $names) {
     $results[$name] = $entry
 }
 
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$cpuInfo = Get-CimInstance Win32_Processor | Select-Object -First 1
 $os = Get-CimInstance Win32_OperatingSystem
 $ramGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
 $bpcVer = (& $Bpc --version)
@@ -212,12 +225,13 @@ W "## Environment"
 W ""
 W "| Item | Value |"
 W "|------|-------|"
-W "| CPU | $($cpu.Name.Trim()) |"
-W "| Cores / threads | $($cpu.NumberOfCores) / $($cpu.NumberOfLogicalProcessors) |"
+W "| CPU | $($cpuInfo.Name.Trim()) |"
+W "| Cores / threads | $($cpuInfo.NumberOfCores) / $($cpuInfo.NumberOfLogicalProcessors) |"
 W "| RAM | $ramGb GB |"
 W "| OS | $($os.Caption) $($os.Version) |"
 W "| B-Plus compiler | ``$bpcVer``, ``bpc run --release`` |"
 W "| B-Plus backend | $backendLabel |"
+W "| Affinity | single-threaded benchmarks pinned to logical CPU $cpuIndex ($logicalCpus available); multi-threaded benchmarks run unpinned |"
 W "| LLVM probe | ``$llvmLine`` |"
 W "| Rust | ``$rsVer``, ``rustc -O`` |"
 W ""
@@ -244,6 +258,29 @@ foreach ($name in $names) {
 W ""
 W "Time ratio = B-Plus min / Rust min (below 1.00 means B-Plus is faster)."
 W "Memory ratio = B-Plus peak RSS / Rust peak RSS (below 1.00 means B-Plus uses less memory)."
+W ""
+W "## Token throughput"
+W ""
+W "``tok/s = 100 * 1000 / min_ms`` using the whole-process minimum wall time for the 100-token workload."
+W ""
+W "| Benchmark | B-Plus min (ms) | B-Plus tok/s | Rust min (ms) | Rust tok/s |"
+W "|-----------|----------------:|-------------:|--------------:|-----------:|"
+foreach ($name in $names) {
+    $meta = $metadata[$name]
+    if ($meta -and $meta.Unit -eq "tokens") {
+        $b = $results[$name]["bplus"]
+        $bTok = if ($b.MinMs -gt 0) { $meta.Units * 1000.0 / $b.MinMs } else { 0.0 }
+        $row = "| ``$name`` | $(Fmt $b.MinMs 'N2') | $(Fmt $bTok 'N2') |"
+        if ($results[$name].Contains("rust")) {
+            $r = $results[$name]["rust"]
+            $rTok = if ($r.MinMs -gt 0) { $meta.Units * 1000.0 / $r.MinMs } else { 0.0 }
+            $row += " $(Fmt $r.MinMs 'N2') | $(Fmt $rTok 'N2') |"
+        } else {
+            $row += " - | - |"
+        }
+        W $row
+    }
+}
 W ""
 W "## Latency and throughput"
 W ""
@@ -297,6 +334,15 @@ W "  The ``B-Plus backend`` and ``LLVM probe`` rows record which path was used; 
 W "  run used: **$backendNote**."
 W "- Rust programs are built with ``rustc -O``. Both sides implement the same"
 W "  workload and must print the same single-integer checksum."
+W "- ``neuro_tokens`` runs 100 tokens through 3 spike ticks (300 ticks) of" 
+W "  10,240 pseudo-randomly mixed 64-byte blocks. Four 16,384,000-byte buffers" 
+W "  (65,536,000 bytes total, fully initialized before timing) keep the working" 
+W "  set above the 55 MB L3 target; the strict checker caps each individual" 
+W "  allocation at 16 MiB. About 2% of blocks are active spikes that apply" 
+W "  saturating ``#[plastic]`` ``BitPlane<256>`` add/subtract updates; every" 
+W "  block feeds 32-bit ``#[algebra(tropical)]`` max and ``#[algebra(galois)]``" 
+W "  sum reductions lowered to AVX2 intrinsics, with ``opt_prefetch`` inserting" 
+W "  4-iteration-ahead ``PREFETCHT0`` hints."
 W "- ``field_stream`` exercises field views (``field ... @ offset``),"
 W "  ``BitPlane<256>``, ``~>`` and ``when``. Its Rust equivalent uses ``[u8; 32]``"
 W "  byte loops because safe portable SIMD is not stable in Rust; the B-Plus side"
@@ -340,6 +386,11 @@ W "- ``mpmc_pipeline`` sends 200000 transformed values through a bounded"
 W "  1024-slot channel with 4 producer and 4 consumer threads. The B-Plus"
 W "  side uses ``std/sync.bplus`` channels (spin-then-``futex_wait``),"
 W "  while the Rust mirror uses ``Mutex<VecDeque>`` with ``Condvar``."
+W "- Single-threaded cells are pinned to logical CPU $cpuIndex to reduce" 
+W "  scheduler noise. ``mpmc_pipeline``, ``parallel_reduce`` and" 
+W "  ``work_stealing_queue`` run unpinned on both sides so their 8-thread" 
+W "  workloads can use multiple CPUs and main-thread spin waits cannot starve" 
+W "  worker pools."
 W "- ``simd_hashmap`` performs 1M inserts, 2M lookups and 333334 removals"
 W "  on a 16-byte-group control array plus a 16 MiB table using ``scan_eq``"
 W "  and bit-mask probing."

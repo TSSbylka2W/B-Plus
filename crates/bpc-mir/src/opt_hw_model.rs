@@ -136,6 +136,24 @@ fn intel_caches() -> Option<(i64, i64, i64)> {
     ))
 }
 
+fn round_power_two(value: i64) -> i64 {
+    if value <= 1 {
+        return 1;
+    }
+    let mut result = 1_i64;
+    while result < value && result < (1 << 30) {
+        result <<= 1;
+    }
+    result
+}
+
+fn normalize_caches(l1: i64, l2: i64, l3: i64) -> (i64, i64, i64) {
+    let l1 = round_power_two(l1.max(1));
+    let l2 = round_power_two(l2.max(l1));
+    let l3 = round_power_two(l3.max(l2));
+    (l1, l2, l3)
+}
+
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub fn detect_cache_sizes() -> (i64, i64, i64) {
     let sizes = if is_amd() {
@@ -143,12 +161,13 @@ pub fn detect_cache_sizes() -> (i64, i64, i64) {
     } else {
         intel_caches().or_else(amd_caches)
     };
-    sizes.unwrap_or((DEFAULT_L1_BYTES, DEFAULT_L2_BYTES, DEFAULT_L3_BYTES))
+    let (l1, l2, l3) = sizes.unwrap_or((DEFAULT_L1_BYTES, DEFAULT_L2_BYTES, DEFAULT_L3_BYTES));
+    normalize_caches(l1, l2, l3)
 }
 
 #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
 pub fn detect_cache_sizes() -> (i64, i64, i64) {
-    (DEFAULT_L1_BYTES, DEFAULT_L2_BYTES, DEFAULT_L3_BYTES)
+    normalize_caches(DEFAULT_L1_BYTES, DEFAULT_L2_BYTES, DEFAULT_L3_BYTES)
 }
 
 impl HwModel {

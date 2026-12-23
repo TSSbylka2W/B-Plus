@@ -130,6 +130,7 @@ fn effect_of(instr: &MirInstr, addrs: &HashMap<MirVReg, AddrKey>) -> Effect {
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. }
         | MirInstr::VectorBinary { .. }
+        | MirInstr::VectorSimd { .. }
         | MirInstr::VectorUnary { .. }
         | MirInstr::VectorCompare { .. } => Effect::Barrier,
         _ => Effect::Pure,

@@ -69,6 +69,11 @@ impl Rules<'_> {
             Ty::Int(_) => {
                 state.intervals.insert(id, Interval::from_type(ty));
             }
+            Ty::F32 | Ty::F64 => {
+                state
+                    .float_intervals
+                    .insert(id, super::float_domain::FloatInterval::from_type(ty));
+            }
             Ty::Array { length, .. } => {
                 state.arrays.insert(id, InitState::All);
                 if let Some(length) = length {

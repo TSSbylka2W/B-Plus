@@ -183,6 +183,9 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             mark(state, *dest);
             mark(state, *left);

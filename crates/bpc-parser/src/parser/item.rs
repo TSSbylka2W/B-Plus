@@ -18,6 +18,9 @@ impl Parser {
             final_state,
             is_view,
         } = self.parse_item_prefix()?;
+        if let Some(item) = self.parse_neuro_item()? {
+            return Ok(item);
+        }
         let mut kind = match self.kind() {
             TokenKind::KwFn => {
                 let parsed = if async_token.is_some() {
@@ -105,6 +108,30 @@ impl Parser {
         })
     }
 
+    fn parse_neuro_item(&mut self) -> ParseResult<Option<Item>> {
+        if self.kind() != TokenKind::Identifier {
+            return Ok(None);
+        }
+        let word = self.text(self.peek()).to_owned();
+        let item = match word.as_str() {
+            "leaky" => self.parse_leaky()?,
+            "soma" => self.parse_soma()?,
+            "oscillator" => self.parse_oscillator()?,
+            "modulator" => self.parse_modulator()?,
+            "column" => {
+                let mut items = self.parse_column()?;
+                if items.is_empty() {
+                    return Err(());
+                }
+                let first = items.remove(0);
+                self.pending_functions.extend(items);
+                first
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(item))
+    }
+
     pub(super) fn parse_function(&mut self) -> ParseResult<FunctionItem> {
         self.expect(TokenKind::KwFn, "expected fn")?;
         let (name, _) = self.expect_name("function needs a name")?;
@@ -149,7 +176,9 @@ impl Parser {
             });
             let _ = self.eat(TokenKind::Comma);
         }
+        let previous_plastic = self.collect_plastic_params(&params);
         let body = self.parse_block()?;
+        self.plastic_params = previous_plastic;
         Ok(FunctionItem {
             name,
             type_params,

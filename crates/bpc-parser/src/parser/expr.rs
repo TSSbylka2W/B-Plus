@@ -1,6 +1,7 @@
+use super::expr_ops::{assign_op, binary_op, cast_i64};
 use super::names::can_start_expr;
 use super::{ParseResult, Parser};
-use crate::ast::{AssignOp, BinaryOp, Expr, ExprKind, UnaryOp};
+use crate::ast::{AssignOp, Expr, ExprKind, UnaryOp};
 use bpc_lexer::TokenKind;
 
 impl Parser {
@@ -18,6 +19,55 @@ impl Parser {
         let Some(op) = assign_op(self.kind()) else {
             return Ok(target);
         };
+        if op == AssignOp::AddAssign
+            && let ExprKind::Identifier(name) = &target.kind
+            && let Some(integrate) = self.leaky_integrate(name)
+        {
+            self.advance();
+            let value = self.parse_assign()?;
+            let span = self.span(start);
+            let mut call = self.neuro_call(&integrate, vec![cast_i64(value, span)]);
+            call.span = span;
+            return Ok(call);
+        }
+        let plastic = match &target.kind {
+            ExprKind::Index { object, .. } | ExprKind::Member { object, .. } => {
+                match &object.kind {
+                    ExprKind::Identifier(name) => self.plastic_param(name),
+                    _ => None,
+                }
+            }
+            ExprKind::Identifier(name) => self.plastic_param(name),
+            _ => None,
+        };
+        if let Some(is_u4) = plastic
+            && matches!(op, AssignOp::AddAssign | AssignOp::SubtractAssign)
+        {
+            let source = self.saturation_source();
+            self.ensure_neuro_helper("saturation", &source)?;
+            self.advance();
+            let value = self.parse_assign()?;
+            let suffix = if op == AssignOp::AddAssign {
+                if is_u4 { "sat_add_u4" } else { "sat_add_u8" }
+            } else if is_u4 {
+                "sat_sub_u4"
+            } else {
+                "sat_sub_u8"
+            };
+            let helper = self.neuro_sym(suffix);
+            let span = self.span(start);
+            let lhs = cast_i64(target.clone(), span);
+            let rhs = cast_i64(value, span);
+            let call = self.neuro_call(&helper, vec![lhs, rhs]);
+            return Ok(Expr::new(
+                ExprKind::Assign {
+                    target: Box::new(target),
+                    op: AssignOp::Assign,
+                    value: Box::new(call),
+                },
+                span,
+            ));
+        }
         self.advance();
         let value = self.parse_assign()?;
         Ok(Expr::new(
@@ -68,14 +118,22 @@ impl Parser {
         ))
     }
 
-    pub(crate) fn parse_range_bound(&mut self) -> ParseResult<Expr> {
-        self.parse_binary(0)
-    }
-
-    fn parse_binary(&mut self, min_precedence: u8) -> ParseResult<Expr> {
+    pub(crate) fn parse_binary(&mut self, min_precedence: u8) -> ParseResult<Expr> {
         let start = self.peek().start();
         let mut left = self.parse_unary()?;
         loop {
+            if self.at(TokenKind::Less) && self.kind_at(1) == TokenKind::TildeArrow {
+                if min_precedence > 0 {
+                    break;
+                }
+                self.advance();
+                self.advance();
+                let right = self.parse_binary(1)?;
+                let step = self.neuro_predict_site()?;
+                let residual = self.neuro_call(&step, vec![left]);
+                left = self.pipe_expr(residual, right, start)?;
+                continue;
+            }
             if self.at(TokenKind::TildeArrow) {
                 if min_precedence > 0 {
                     break;
@@ -142,8 +200,15 @@ impl Parser {
             return self.parse_postfix();
         };
         self.advance();
-        let op = if matches!(op, UnaryOp::Reference) && self.eat(TokenKind::KwMut).is_some() {
-            UnaryOp::MutableReference
+        let op = if matches!(op, UnaryOp::Reference) {
+            if self.eat(TokenKind::KwMut).is_some() || self.at_ident_word("plastic") {
+                if self.at_ident_word("plastic") {
+                    self.advance();
+                }
+                UnaryOp::MutableReference
+            } else {
+                UnaryOp::Reference
+            }
         } else {
             op
         };
@@ -228,61 +293,5 @@ impl Parser {
             }
         }
         Ok(expression)
-    }
-}
-
-fn assign_op(kind: TokenKind) -> Option<AssignOp> {
-    let op = match kind {
-        TokenKind::Eq => AssignOp::Assign,
-        TokenKind::PlusEq => AssignOp::AddAssign,
-        TokenKind::MinusEq => AssignOp::SubtractAssign,
-        TokenKind::StarEq => AssignOp::MultiplyAssign,
-        TokenKind::SlashEq => AssignOp::DivideAssign,
-        TokenKind::PercentEq => AssignOp::RemainderAssign,
-        TokenKind::AmpEq => AssignOp::BitAndAssign,
-        TokenKind::PipeEq => AssignOp::BitOrAssign,
-        TokenKind::CaretEq => AssignOp::BitXorAssign,
-        TokenKind::ShlEq => AssignOp::ShiftLeftAssign,
-        TokenKind::ShrEq => AssignOp::ShiftRightAssign,
-        _ => return None,
-    };
-    Some(op)
-}
-
-fn binary_op(kind: TokenKind) -> Option<(BinaryOp, u8)> {
-    let result = match kind {
-        TokenKind::PipePipe | TokenKind::KwOr => (BinaryOp::LogicalOr, 1),
-        TokenKind::AmpAmp | TokenKind::KwAnd => (BinaryOp::LogicalAnd, 2),
-        TokenKind::EqEq => (BinaryOp::Equal, 3),
-        TokenKind::BangEq => (BinaryOp::NotEqual, 3),
-        TokenKind::Less => (BinaryOp::Less, 4),
-        TokenKind::LessEq => (BinaryOp::LessEqual, 4),
-        TokenKind::Greater => (BinaryOp::Greater, 4),
-        TokenKind::GreaterEq => (BinaryOp::GreaterEqual, 4),
-        TokenKind::Pipe => (BinaryOp::BitOr, 5),
-        TokenKind::Caret => (BinaryOp::BitXor, 6),
-        TokenKind::Amp => (BinaryOp::BitAnd, 7),
-        TokenKind::Shl => (BinaryOp::ShiftLeft, 8),
-        TokenKind::Shr => (BinaryOp::ShiftRight, 8),
-        TokenKind::Plus => (BinaryOp::Add, 9),
-        TokenKind::Minus => (BinaryOp::Subtract, 9),
-        TokenKind::Star => (BinaryOp::Multiply, 10),
-        TokenKind::Slash => (BinaryOp::Divide, 10),
-        TokenKind::Percent => (BinaryOp::Remainder, 10),
-        _ => return None,
-    };
-    Some(result)
-}
-
-impl Parser {
-    pub(crate) fn parse_arguments(&mut self) -> ParseResult<Vec<Expr>> {
-        let mut args = Vec::new();
-        while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
-            args.push(self.parse_expr()?);
-            if self.eat(TokenKind::Comma).is_none() {
-                break;
-            }
-        }
-        Ok(args)
     }
 }

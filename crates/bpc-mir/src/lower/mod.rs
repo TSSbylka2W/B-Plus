@@ -35,7 +35,7 @@ pub fn lower_program(
         .map(|global| {
             let bytes = u32::try_from(lowerer.layouts.size_of(&global.ty)).unwrap_or(u32::MAX);
             let align = u32::try_from(lowerer.layouts.align_of(&global.ty).max(1)).unwrap_or(1);
-            let align = if bytes >= 64 { align.max(64) } else { align };
+            let align = if bytes >= 32 { align.max(64) } else { align };
             MirGlobal {
                 id: global.id,
                 def: global.def,
@@ -112,7 +112,7 @@ impl<'a> Lowerer<'a> {
             const_vregs: HashMap::new(),
         }
     }
-    fn lower_function(&mut self, function: &BirFunction) -> MirFunction {
+    fn reset_lowering_state(&mut self, function: &BirFunction) {
         self.reg_types = function.regs.iter().map(|reg| reg.ty.clone()).collect();
         self.storages.clear();
         self.vregs.clear();
@@ -126,6 +126,10 @@ impl<'a> Lowerer<'a> {
         self.bounded_slots.clear();
         self.bounded_addr.clear();
         self.const_vregs.clear();
+    }
+
+    fn lower_function(&mut self, function: &BirFunction) -> MirFunction {
+        self.reset_lowering_state(function);
         for block in &function.blocks {
             for instr in &block.instrs {
                 if let bpc_bir::BirInstr::AddressOf { place, .. } = instr
@@ -190,6 +194,11 @@ impl<'a> Lowerer<'a> {
                 self.lower_terminator(terminator);
             }
         }
+        let metadata = self
+            .hir
+            .functions
+            .iter()
+            .find(|item| item.id == function.id);
         MirFunction {
             id: function.id,
             def: function.def,
@@ -200,6 +209,8 @@ impl<'a> Lowerer<'a> {
             return_range: function.return_range,
             total: function.total,
             secret: function.secret,
+            algebra: metadata.map_or(bpc_hir::AlgebraMode::None, |item| item.algebra),
+            neuro_flags: metadata.map_or(bpc_hir::NeuroFlags::NONE, |item| item.neuro_flags),
             sret: self.sret,
             return_type: function.return_type.clone(),
             vregs: std::mem::take(&mut self.vregs),

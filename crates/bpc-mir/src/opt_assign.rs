@@ -111,6 +111,7 @@ fn count_uses(instr: &MirInstr, uses: &mut [u32]) {
         MirInstr::Cast { operand, .. } => add(*operand),
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
+        | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. } => {
             add(*left);
             add(*right);

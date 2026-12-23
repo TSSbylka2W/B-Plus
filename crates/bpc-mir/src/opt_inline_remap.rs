@@ -1,5 +1,6 @@
-use crate::ids::{MirBlockId, MirSlotId, MirVReg};
+﻿use crate::ids::{MirBlockId, MirVReg};
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirTerminator};
+use crate::opt_inline_remap_tail::remap_instr_rest;
 use std::collections::HashMap;
 
 pub fn remap_blocks(
@@ -57,11 +58,11 @@ pub fn remap_blocks(
     result
 }
 
-fn remap_vreg(reg: MirVReg, map: &HashMap<MirVReg, MirVReg>) -> MirVReg {
+pub fn remap_vreg(reg: MirVReg, map: &HashMap<MirVReg, MirVReg>) -> MirVReg {
     map.get(&reg).copied().unwrap_or(reg)
 }
 
-fn remap_opt(reg: Option<MirVReg>, map: &HashMap<MirVReg, MirVReg>) -> Option<MirVReg> {
+pub fn remap_opt(reg: Option<MirVReg>, map: &HashMap<MirVReg, MirVReg>) -> Option<MirVReg> {
     reg.map(|value| remap_vreg(value, map))
 }
 
@@ -120,172 +121,5 @@ fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>, slot_base: usi
             function: *function,
         },
         _ => remap_instr_rest(instr, map, slot_base),
-    }
-}
-
-fn remap_instr_rest(
-    instr: &MirInstr,
-    map: &HashMap<MirVReg, MirVReg>,
-    slot_base: usize,
-) -> MirInstr {
-    if let Some(mapped) = remap_vector(instr, map) {
-        return mapped;
-    }
-    match instr {
-        MirInstr::Call {
-            dest,
-            callee,
-            args,
-            sret,
-        } => MirInstr::Call {
-            dest: remap_opt(*dest, map),
-            callee: remap_vreg(*callee, map),
-            args: args.iter().map(|arg| remap_vreg(*arg, map)).collect(),
-            sret: remap_opt(*sret, map),
-        },
-        MirInstr::SlotAddr { dest, slot } => MirInstr::SlotAddr {
-            dest: remap_vreg(*dest, map),
-            slot: MirSlotId::new(slot.index().saturating_add(slot_base)),
-        },
-        MirInstr::GlobalAddr { dest, global } => MirInstr::GlobalAddr {
-            dest: remap_vreg(*dest, map),
-            global: *global,
-        },
-        MirInstr::Offset { dest, base, bytes } => MirInstr::Offset {
-            dest: remap_vreg(*dest, map),
-            base: remap_vreg(*base, map),
-            bytes: *bytes,
-        },
-        MirInstr::Index {
-            dest,
-            base,
-            index,
-            scale,
-        } => MirInstr::Index {
-            dest: remap_vreg(*dest, map),
-            base: remap_vreg(*base, map),
-            index: remap_vreg(*index, map),
-            scale: *scale,
-        },
-        MirInstr::Load { dest, address, ty } => MirInstr::Load {
-            dest: remap_vreg(*dest, map),
-            address: remap_vreg(*address, map),
-            ty: ty.clone(),
-        },
-        MirInstr::Store { address, value, ty } => MirInstr::Store {
-            address: remap_vreg(*address, map),
-            value: remap_vreg(*value, map),
-            ty: ty.clone(),
-        },
-        MirInstr::LoadBe {
-            dest,
-            address,
-            kind,
-        } => MirInstr::LoadBe {
-            dest: remap_vreg(*dest, map),
-            address: remap_vreg(*address, map),
-            kind: *kind,
-        },
-        MirInstr::StoreBe {
-            address,
-            value,
-            kind,
-        } => MirInstr::StoreBe {
-            address: remap_vreg(*address, map),
-            value: remap_vreg(*value, map),
-            kind: *kind,
-        },
-        MirInstr::MemCopy {
-            dest,
-            source,
-            bytes,
-        } => MirInstr::MemCopy {
-            dest: remap_vreg(*dest, map),
-            source: remap_vreg(*source, map),
-            bytes: *bytes,
-        },
-        MirInstr::Zero { address, bytes } => MirInstr::Zero {
-            address: remap_vreg(*address, map),
-            bytes: *bytes,
-        },
-        MirInstr::BoundsCheck { index, length } => MirInstr::BoundsCheck {
-            index: remap_vreg(*index, map),
-            length: remap_vreg(*length, map),
-        },
-        MirInstr::Opaque { dest, name, def } => MirInstr::Opaque {
-            dest: remap_vreg(*dest, map),
-            name: name.clone(),
-            def: *def,
-        },
-        MirInstr::ReadEvent { dest, events } => MirInstr::ReadEvent {
-            dest: remap_vreg(*dest, map),
-            events: events.clone(),
-        },
-        other => other.clone(),
-    }
-}
-
-fn remap_vector(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>) -> Option<MirInstr> {
-    match instr {
-        MirInstr::VectorBinary {
-            dest,
-            op,
-            left,
-            right,
-            ty,
-        } => Some(MirInstr::VectorBinary {
-            dest: remap_vreg(*dest, map),
-            op: *op,
-            left: remap_vreg(*left, map),
-            right: remap_vreg(*right, map),
-            ty: ty.clone(),
-        }),
-        MirInstr::VectorUnary {
-            dest,
-            op,
-            operand,
-            ty,
-        } => Some(MirInstr::VectorUnary {
-            dest: remap_vreg(*dest, map),
-            op: *op,
-            operand: remap_vreg(*operand, map),
-            ty: ty.clone(),
-        }),
-        MirInstr::VectorCompare {
-            dest,
-            op,
-            left,
-            right,
-            ty,
-        } => Some(MirInstr::VectorCompare {
-            dest: remap_vreg(*dest, map),
-            op: *op,
-            left: remap_vreg(*left, map),
-            right: remap_vreg(*right, map),
-            ty: ty.clone(),
-        }),
-        MirInstr::ScanEq {
-            dest,
-            source,
-            byte,
-            ty,
-        } => Some(MirInstr::ScanEq {
-            dest: remap_vreg(*dest, map),
-            source: remap_vreg(*source, map),
-            byte: remap_vreg(*byte, map),
-            ty: ty.clone(),
-        }),
-        MirInstr::ShuffleLut {
-            dest,
-            data,
-            table,
-            ty,
-        } => Some(MirInstr::ShuffleLut {
-            dest: remap_vreg(*dest, map),
-            data: remap_vreg(*data, map),
-            table: remap_vreg(*table, map),
-            ty: ty.clone(),
-        }),
-        _ => None,
     }
 }

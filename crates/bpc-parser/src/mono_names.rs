@@ -77,6 +77,7 @@ fn mangle_type(ty: &TypeExpr) -> String {
         TypeExpr::Pointer(inner) => format!("ptr_{}", mangle_type(inner)),
         TypeExpr::Reference(inner) => format!("ref_{}", mangle_type(inner)),
         TypeExpr::MutableReference(inner) => format!("mut_{}", mangle_type(inner)),
+        TypeExpr::Plastic(inner) => format!("plastic_{}", mangle_type(inner)),
         TypeExpr::Array { length, element } => {
             let size = length.as_deref().map_or_else(|| "d".to_owned(), sanitize);
             format!("arr{size}_{}", mangle_type(element))

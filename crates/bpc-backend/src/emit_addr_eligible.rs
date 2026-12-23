@@ -78,6 +78,9 @@ fn classify_uses(instr: &MirInstr, block: usize, def_block: &[usize], ok: &mut [
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             mark_address(*dest, block, def_block, ok);
             mark_address(*left, block, def_block, ok);

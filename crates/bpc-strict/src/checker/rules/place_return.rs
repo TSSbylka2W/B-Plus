@@ -12,6 +12,11 @@ impl Rules<'_> {
                 result.unchecked = None;
             }
             returned.clone_from(&result.interval);
+            if self.return_ty.is_float() {
+                let source_ty = self.expr_ty(value_expr);
+                let interval = self.float_of(&result, &source_ty);
+                self.check_float_value(value_expr.span, &interval, "returned value");
+            }
             if let Some(range) = self.return_range.clone() {
                 self.check_range_value(
                     result.interval.as_ref(),

@@ -245,6 +245,7 @@ impl Resolver<'_> {
             TypeExpr::Array { element, .. }
             | TypeExpr::Reference(element)
             | TypeExpr::MutableReference(element)
+            | TypeExpr::Plastic(element)
             | TypeExpr::Pointer(element) => self.resolve_type(element, span),
             TypeExpr::Function { params, ret } => {
                 for param in params {

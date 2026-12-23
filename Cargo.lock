@@ -39,6 +39,7 @@ dependencies = [
  "bpc-parser",
  "bpc-resolver",
  "bpc-strict",
+ "bpc-synth",
  "bpc-typecheck",
  "bpc-vm",
 ]
@@ -123,6 +124,17 @@ dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-typecheck",
+]
+
+[[package]]
+name = "bpc-synth"
+version = "1.0.0-dev"
+dependencies = [
+ "bpc-diagnostics",
+ "bpc-parser",
+ "bpc-resolver",
+ "bpc-strict",
  "bpc-typecheck",
 ]
 

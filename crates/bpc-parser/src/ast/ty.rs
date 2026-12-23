@@ -71,6 +71,7 @@ pub enum TypeExpr {
     },
     Reference(Box<Self>),
     MutableReference(Box<Self>),
+    Plastic(Box<Self>),
     Pointer(Box<Self>),
     Function {
         params: Vec<Self>,
@@ -89,6 +90,7 @@ impl TypeExpr {
             Self::Pointer(inner) => format!("*{}", inner.render()),
             Self::Reference(inner) => format!("&{}", inner.render()),
             Self::MutableReference(inner) => format!("&mut {}", inner.render()),
+            Self::Plastic(inner) => format!("&plastic {}", inner.render()),
             Self::Function { params, ret } => {
                 let params: Vec<String> = params.iter().map(Self::render).collect();
                 format!("fn({}) -> {}", params.join(","), ret.render())

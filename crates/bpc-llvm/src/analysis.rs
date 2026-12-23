@@ -35,6 +35,7 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::VectorCompare { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::ShuffleLut { dest, .. }
         | MirInstr::ScanEq { dest, .. }

@@ -1,7 +1,6 @@
-use crate::ids::{MirBlockId, MirSlotId, MirVReg};
-use crate::ir::{
-    MirBlock, MirConst, MirFunction, MirInstr, MirProgram, MirSlot, MirTerminator, MirVRegInfo,
-};
+use crate::ids::{MirSlotId, MirVReg};
+use crate::ir::{MirConst, MirFunction, MirInstr, MirProgram, MirTerminator};
+use crate::opt_stage5_fixtures::small_function;
 use bpc_parser::ast::BinaryOp;
 use bpc_parser::parse_program;
 use bpc_resolver::resolve_program;
@@ -57,46 +56,6 @@ fn has_binary(function: &MirFunction, op: BinaryOp) -> bool {
             .iter()
             .any(|instr| matches!(instr, MirInstr::Binary { op: other, .. } if *other == op))
     })
-}
-
-fn int_vregs(count: usize) -> Vec<MirVRegInfo> {
-    vec![
-        MirVRegInfo {
-            ty: Ty::Int(IntKind::I64),
-            unique: false,
-            disjoint: false
-        };
-        count
-    ]
-}
-
-fn small_function(vregs: usize, instrs: Vec<MirInstr>, ret: MirVReg) -> MirFunction {
-    let slot = MirSlot {
-        bytes: 8,
-        align: 8,
-        unique: false,
-        disjoint: false,
-    };
-    MirFunction {
-        id: bpc_hir::FunctionId::new(0),
-        def: bpc_resolver::DefId::new(0),
-        name: "small".to_owned(),
-        params: Vec::new(),
-        param_ranges: Vec::new(),
-        param_min_lengths: Vec::new(),
-        return_range: None,
-        total: false,
-        secret: false,
-        sret: None,
-        return_type: Ty::Int(IntKind::I64),
-        vregs: int_vregs(vregs),
-        slots: vec![slot.clone(), slot],
-        blocks: vec![MirBlock {
-            instrs,
-            terminator: Some(MirTerminator::Return(Some(ret))),
-        }],
-        entry: MirBlockId::new(0),
-    }
 }
 
 #[test]

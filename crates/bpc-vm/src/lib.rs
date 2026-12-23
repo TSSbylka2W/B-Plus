@@ -6,6 +6,7 @@ mod exec;
 mod exec_mem;
 mod exec_ops;
 mod exec_scan;
+mod exec_simd;
 mod exec_vector;
 mod f32_bits;
 mod file_io;

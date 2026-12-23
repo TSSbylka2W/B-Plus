@@ -15,6 +15,7 @@ pub fn instruction_uses(instr: &MirInstr) -> Vec<MirVReg> {
         MirInstr::Copy { source, .. } => uses.push(*source),
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
+        | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. } => {
             uses.push(*left);
             uses.push(*right);
@@ -90,6 +91,7 @@ pub fn instruction_dest(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::VectorCompare { dest, .. }
         | MirInstr::Unary { dest, .. }
@@ -120,6 +122,7 @@ pub fn supported_body_instr(instr: &MirInstr) -> bool {
     !matches!(
         instr,
         MirInstr::VectorBinary { .. }
+            | MirInstr::VectorSimd { .. }
             | MirInstr::VectorUnary { .. }
             | MirInstr::VectorCompare { .. }
             | MirInstr::ScanEq { .. }

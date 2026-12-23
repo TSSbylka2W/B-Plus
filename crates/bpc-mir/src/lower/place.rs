@@ -27,7 +27,7 @@ impl Lowerer<'_> {
     ) -> MirSlotId {
         let bytes = u32::try_from(bytes.max(1)).unwrap_or(u32::MAX);
         let align = u32::try_from(align.max(1)).unwrap_or(1);
-        let align = if bytes >= 64 { align.max(64) } else { align };
+        let align = if bytes >= 32 { align.max(64) } else { align };
         self.slots.push(MirSlot {
             bytes,
             align,

@@ -34,23 +34,28 @@ impl Parser {
         )?;
         let min =
             parse_bound_number(self.text(min_token)).and_then(|value| u64::try_from(value).ok());
-        self.expect(TokenKind::DotDot, "expected .. after minimum slice length")?;
         let max = if self.at(TokenKind::Greater) {
-            None
+            min
         } else {
-            let max_token = self.expect(TokenKind::IntLiteral, "expected maximum slice length")?;
-            let parsed = parse_bound_number(self.text(max_token))
-                .and_then(|value| u64::try_from(value).ok());
-            if parsed.is_none() {
-                self.error_code(
-                    "E0444",
-                    self.span(start),
-                    "invalid maximum slice length".to_owned(),
-                    "use a non-negative integer that fits in 64 bits",
-                );
-                return Err(());
+            self.expect(TokenKind::DotDot, "expected .. after minimum slice length")?;
+            if self.at(TokenKind::Greater) {
+                None
+            } else {
+                let max_token =
+                    self.expect(TokenKind::IntLiteral, "expected maximum slice length")?;
+                let parsed = parse_bound_number(self.text(max_token))
+                    .and_then(|value| u64::try_from(value).ok());
+                if parsed.is_none() {
+                    self.error_code(
+                        "E0444",
+                        self.span(start),
+                        "invalid maximum slice length".to_owned(),
+                        "use a non-negative integer that fits in 64 bits",
+                    );
+                    return Err(());
+                }
+                parsed
             }
-            parsed
         };
         self.expect(TokenKind::Greater, "expected > after bounded slice type")?;
         let valid = min.is_some_and(|min| min > 0 && max.is_none_or(|max| max >= min));
@@ -97,6 +102,30 @@ impl Parser {
             return Err(());
         };
         Ok(combined)
+    }
+
+    pub(crate) fn parse_const_param(
+        &mut self,
+        params: &mut Vec<String>,
+        const_params: &mut Vec<String>,
+    ) -> ParseResult<()> {
+        self.expect(TokenKind::KwConst, "expected const")?;
+        let (name, _) = self.expect_name("const parameter needs a name")?;
+        self.expect(TokenKind::Colon, "expected : after const parameter name")?;
+        let start = self.peek().start();
+        let ty = self.parse_type()?;
+        let rendered = ty.render();
+        if rendered != "i64" && rendered != "u64" {
+            self.error(
+                self.span(start),
+                "const parameter must have type i64 or u64".to_owned(),
+                "write `const N: i64` or `const N: u64`",
+            );
+            return Err(());
+        }
+        params.push(name.clone());
+        const_params.push(name);
+        Ok(())
     }
 
     fn parse_const_atom(&mut self) -> ParseResult<ConstExpr> {

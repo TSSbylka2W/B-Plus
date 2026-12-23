@@ -36,6 +36,7 @@ pub fn replace_instr_uses(instr: &mut MirInstr, from: MirVReg, to: MirVReg) {
         MirInstr::VectorUnary { operand, .. } => swap(operand),
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }
+        | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. } => {
             swap(left);
             swap(right);

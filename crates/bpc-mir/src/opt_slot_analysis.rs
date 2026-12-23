@@ -118,6 +118,9 @@ impl Analysis {
             }
             MirInstr::VectorBinary {
                 dest, left, right, ..
+            }
+            | MirInstr::VectorSimd {
+                dest, left, right, ..
             } => {
                 self.add_use(*dest, block, pos, UseKind::Write);
                 self.add_use(*left, block, pos, UseKind::Read);

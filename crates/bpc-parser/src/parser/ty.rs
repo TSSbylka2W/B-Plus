@@ -1,5 +1,5 @@
 use super::{ParseResult, Parser};
-use crate::ast::{TraitBound, TypeExpr};
+use crate::ast::{ConstExpr, TraitBound, TypeExpr};
 use bpc_lexer::TokenKind;
 
 const TYPE_KEYWORDS: &[TokenKind] = &[
@@ -35,9 +35,15 @@ impl Parser {
             }
             TokenKind::Amp | TokenKind::KwRef => {
                 self.advance();
-                let mutable = self.eat(TokenKind::KwMut).is_some();
+                let plastic = self.at_ident_word("plastic");
+                if plastic {
+                    self.advance();
+                }
+                let mutable = plastic || self.eat(TokenKind::KwMut).is_some();
                 let inner = Box::new(self.parse_type()?);
-                if mutable {
+                if plastic {
+                    Ok(TypeExpr::Plastic(inner))
+                } else if mutable {
                     Ok(TypeExpr::MutableReference(inner))
                 } else {
                     Ok(TypeExpr::Reference(inner))
@@ -47,8 +53,11 @@ impl Parser {
                 if self.text(self.peek()) == "view" && self.kind_at(1) == TokenKind::Identifier =>
             {
                 self.advance();
-                let inner = Box::new(self.parse_type()?);
-                Ok(TypeExpr::Pointer(inner))
+                let inner = self.parse_type()?;
+                if inner.as_bounded_bytes().is_some() {
+                    return Ok(inner);
+                }
+                Ok(TypeExpr::Pointer(Box::new(inner)))
             }
             TokenKind::KwSelf => {
                 self.advance();
@@ -79,6 +88,16 @@ impl Parser {
         }
         if name == "Bytes" && self.at(TokenKind::Less) {
             return self.parse_bounded_bytes_type();
+        }
+        if name == "spike" {
+            return Ok(TypeExpr::Named("bool".to_owned()));
+        }
+        if name == "u4" {
+            return Ok(TypeExpr::Range {
+                base: "u8".to_owned(),
+                lo: ConstExpr::Const(0),
+                hi: ConstExpr::Const(16),
+            });
         }
         if self.at(TokenKind::Less) {
             let args = self.parse_generic_args()?;
@@ -149,30 +168,6 @@ impl Parser {
         }
         self.expect_greater("expected > after type parameters")?;
         Ok((params, const_params, bounds))
-    }
-
-    fn parse_const_param(
-        &mut self,
-        params: &mut Vec<String>,
-        const_params: &mut Vec<String>,
-    ) -> ParseResult<()> {
-        self.expect(TokenKind::KwConst, "expected const")?;
-        let (name, _) = self.expect_name("const parameter needs a name")?;
-        self.expect(TokenKind::Colon, "expected : after const parameter name")?;
-        let start = self.peek().start();
-        let ty = self.parse_type()?;
-        let rendered = ty.render();
-        if rendered != "i64" && rendered != "u64" {
-            self.error(
-                self.span(start),
-                "const parameter must have type i64 or u64".to_owned(),
-                "write `const N: i64` or `const N: u64`",
-            );
-            return Err(());
-        }
-        params.push(name.clone());
-        const_params.push(name);
-        Ok(())
     }
 
     pub(crate) fn parse_turbofish(&mut self, name: &mut String) -> ParseResult<()> {

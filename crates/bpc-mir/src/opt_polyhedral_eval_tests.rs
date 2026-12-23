@@ -206,6 +206,7 @@ fn step_memory(instr: &MirInstr, state: &mut EvalState) -> Option<()> {
                 return None;
             }
         }
+        MirInstr::Prefetch { .. } => {}
         _ => return None,
     }
     Some(())

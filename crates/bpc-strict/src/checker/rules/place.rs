@@ -169,8 +169,12 @@ impl Rules<'_> {
         }
         let ty = self.expr_ty(expr);
         let interval = matches!(ty, Ty::Int(_)).then(|| Interval::from_type(&ty));
+        let float_interval = ty
+            .is_float()
+            .then(|| super::float_domain::FloatInterval::from_type(&ty));
         Value {
             interval,
+            float_interval,
             ref_root: value.ref_root,
             secret: value.secret || root_secret,
             tainted: value.tainted || root_tainted,
@@ -188,6 +192,18 @@ impl Rules<'_> {
         let value = self.eval_expr(operand, state, overflow);
         self.consume_value(&value, state, operand.span);
         let ty = self.expr_ty(expr);
+        if ty.is_float() {
+            let operand_ty = self.expr_ty(operand);
+            let source = self.float_of(&value, &operand_ty);
+            let negated = source.negate();
+            self.check_float_value(expr.span, &negated, "floating-point negation");
+            return Value {
+                float_interval: Some(negated),
+                secret: value.secret,
+                tainted: value.tainted,
+                ..Value::plain()
+            };
+        }
         let raw_negated = value.interval.as_ref().and_then(|iv| {
             let lo = iv.const_lo()?;
             let hi = iv.const_hi()?;

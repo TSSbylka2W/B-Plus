@@ -115,6 +115,8 @@ fn loop_function() -> MirFunction {
         return_range: None,
         total: false,
         secret: false,
+        algebra: bpc_hir::AlgebraMode::None,
+        neuro_flags: bpc_hir::NeuroFlags::NONE,
         sret: None,
         return_type: i64_ty.clone(),
         vregs: vec![

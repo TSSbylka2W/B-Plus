@@ -164,6 +164,7 @@ fn collect_memory(
         }
         MirInstr::Call { .. }
         | MirInstr::VectorBinary { .. }
+        | MirInstr::VectorSimd { .. }
         | MirInstr::VectorUnary { .. }
         | MirInstr::VectorCompare { .. }
         | MirInstr::Opaque { .. }

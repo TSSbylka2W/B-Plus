@@ -202,6 +202,22 @@ pub const STRICT_EXT: &[Entry] = &[
         example: "state Wait { timeout(0) -> Wait }",
     },
     Entry {
+        id: "E0468",
+        title: "non-finite float value",
+        stage: "strict",
+        message: "floating-point literal, operation, or cast produces NaN or infinity",
+        help: "use a finite literal, bound the operands, and avoid zero divisors or overflow",
+        example: "fn main() { let x: f64 = 0.0 / 0.0; print_i64(x as i64) }",
+    },
+    Entry {
+        id: "E0469",
+        title: "unsafe float operation in total function",
+        stage: "strict",
+        message: "total float arithmetic, cast, or return may produce NaN, infinity, or an out-of-range integer",
+        help: "guard or bound operands so the floating-point result is finite and fits the target type",
+        example: "#[total] fn half(x: f64) -> f64 { return x / 2.0 } fn main() { }",
+    },
+    Entry {
         id: "E0510",
         title: "non-exhaustive match",
         stage: "strict",

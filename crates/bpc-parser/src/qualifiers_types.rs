@@ -42,6 +42,7 @@ pub fn flags_of(ty: &TypeExpr) -> QualifierFlags {
         TypeExpr::Array { element, .. } => flags_of(element),
         TypeExpr::Reference(inner)
         | TypeExpr::MutableReference(inner)
+        | TypeExpr::Plastic(inner)
         | TypeExpr::Pointer(inner) => flags_of(inner),
         TypeExpr::Function { params, ret } => {
             let mut flags = flags_of(ret);
@@ -126,6 +127,7 @@ pub fn strip(ty: &TypeExpr) -> TypeExpr {
         },
         TypeExpr::Reference(inner) => TypeExpr::Reference(Box::new(strip(inner))),
         TypeExpr::MutableReference(inner) => TypeExpr::MutableReference(Box::new(strip(inner))),
+        TypeExpr::Plastic(inner) => TypeExpr::Plastic(Box::new(strip(inner))),
         TypeExpr::Pointer(inner) => TypeExpr::Pointer(Box::new(strip(inner))),
         TypeExpr::Function { params, ret } => TypeExpr::Function {
             params: params.iter().map(strip).collect(),

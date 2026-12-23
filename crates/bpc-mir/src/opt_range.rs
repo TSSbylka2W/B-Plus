@@ -224,6 +224,7 @@ pub fn transfer_instr_slots(
         | MirInstr::StoreBe { .. }
         | MirInstr::MemCopy { .. }
         | MirInstr::VectorBinary { .. }
+        | MirInstr::VectorSimd { .. }
         | MirInstr::VectorUnary { .. }
         | MirInstr::ShuffleLut { .. }
         | MirInstr::Zero { .. }

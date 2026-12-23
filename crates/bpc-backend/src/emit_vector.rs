@@ -186,13 +186,12 @@ pub fn block_has_wide_vector(block: &bpc_mir::MirBlock) -> bool {
     block.instrs.iter().any(|instr| match instr {
         MirInstr::VectorBinary { ty, .. }
         | MirInstr::VectorUnary { ty, .. }
-        | MirInstr::VectorCompare { ty, .. } => {
-            ty.vector_parts().is_some_and(|(element, lanes)| {
-                u64::from(lanes)
-                    .checked_mul(element.size())
-                    .is_some_and(|bytes| bytes == 32)
-            })
-        }
+        | MirInstr::VectorCompare { ty, .. }
+        | MirInstr::VectorSimd { ty, .. } => ty.vector_parts().is_some_and(|(element, lanes)| {
+            u64::from(lanes)
+                .checked_mul(element.size())
+                .is_some_and(|bytes| bytes == 32)
+        }),
         MirInstr::ScanEq { ty, .. } | MirInstr::ShuffleLut { ty, .. } => {
             ty.fixed_bytes() == Some(32)
         }

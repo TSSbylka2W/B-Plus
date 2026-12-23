@@ -27,13 +27,29 @@ impl Assembler {
         self.avx_shift_imm(dest, 0x73, count);
     }
 
+    pub fn avx_psrld_imm(&mut self, dest: Xmm, count: u8) {
+        self.avx_shift_group(dest, 0x72, 2, count);
+    }
+
+    pub fn psrld_xmm(&mut self, dest: Xmm, count: u8) {
+        self.byte(0x66);
+        self.byte(0x0F);
+        self.byte(0x72);
+        self.modrm(3, 2, dest.code());
+        self.byte(count);
+    }
+
     fn avx_shift_imm(&mut self, dest: Xmm, opcode: u8, count: u8) {
+        self.avx_shift_group(dest, opcode, 6, count);
+    }
+
+    fn avx_shift_group(&mut self, dest: Xmm, opcode: u8, group: usize, count: u8) {
         let inverted = u8::try_from((!dest.code()) & 0x0F).unwrap_or(0);
         self.byte(0xC4);
         self.byte(0xE1);
         self.byte((inverted << 3) | 0x05);
         self.byte(opcode);
-        self.modrm(3, 6, dest.code());
+        self.modrm(3, group, dest.code());
         self.byte(count);
     }
 

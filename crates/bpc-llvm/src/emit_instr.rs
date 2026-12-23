@@ -65,6 +65,13 @@ impl FnEmitter<'_> {
                 right,
                 ty,
             } => self.emit_vector_compare(*dest, *op, *left, *right, ty),
+            MirInstr::VectorSimd {
+                dest,
+                kind,
+                left,
+                right,
+                ty,
+            } => self.emit_vector_simd(*dest, *kind, *left, *right, ty),
             MirInstr::ScanEq {
                 dest,
                 source,
@@ -84,10 +91,6 @@ impl FnEmitter<'_> {
                 else_value,
             } => {
                 self.emit_select(*dest, *condition, *then_value, *else_value);
-                Ok(())
-            }
-            MirInstr::Prefetch { address, locality } => {
-                self.emit_prefetch(*address, *locality);
                 Ok(())
             }
             MirInstr::FuncAddr { dest, function } => self.emit_func_addr(*dest, *function),
@@ -214,6 +217,10 @@ impl FnEmitter<'_> {
             }
             MirInstr::BoundsCheck { index, length } => {
                 self.emit_bounds_check(*index, *length);
+                Ok(())
+            }
+            MirInstr::Prefetch { address, locality } => {
+                self.emit_prefetch(*address, *locality);
                 Ok(())
             }
             _ => return None,

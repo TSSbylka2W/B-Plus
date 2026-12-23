@@ -188,6 +188,9 @@ fn record_extra(
         }
         MirInstr::VectorBinary {
             dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
+            dest, left, right, ..
         } => {
             touch(*dest, position, starts, ends, used);
             touch(*left, position, starts, ends, used);

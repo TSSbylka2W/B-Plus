@@ -61,6 +61,11 @@ impl Rules<'_> {
                 Ty::Int(_) => {
                     state.intervals.insert(id, Interval::from_type(&ty));
                 }
+                Ty::F32 | Ty::F64 => {
+                    state
+                        .float_intervals
+                        .insert(id, super::float_domain::FloatInterval::from_type(&ty));
+                }
                 _ => {}
             }
         }
@@ -87,6 +92,15 @@ impl Rules<'_> {
             state.intervals.insert(id, interval);
         } else if matches!(ty, Ty::Int(_)) {
             state.intervals.insert(id, Interval::from_type(ty));
+        }
+        if ty.is_float() {
+            let float_interval = value
+                .float_interval
+                .clone()
+                .unwrap_or_else(|| super::float_domain::FloatInterval::from_type(ty));
+            state.float_intervals.insert(id, float_interval);
+        } else {
+            state.float_intervals.remove(&id);
         }
         self.install_local_shape(id, value, ty, state, init);
         self.overwrite_resource(id, value, state, init.span);

@@ -83,7 +83,7 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
 
 pub fn type_contains_ref(ty: &TypeExpr) -> bool {
     match ty {
-        TypeExpr::Reference(_) | TypeExpr::MutableReference(_) => true,
+        TypeExpr::Reference(_) | TypeExpr::MutableReference(_) | TypeExpr::Plastic(_) => true,
         TypeExpr::Array { length, element } => length.is_none() || type_contains_ref(element),
         TypeExpr::Pointer(element) => type_contains_ref(element),
         TypeExpr::Function { params, ret } => {
@@ -105,6 +105,7 @@ pub fn resolve_type_expr(ty: &TypeExpr, resolution: &Resolution) -> Ty {
         TypeExpr::MutableReference(inner) => {
             Ty::MutRef(Box::new(resolve_type_expr(inner, resolution)))
         }
+        TypeExpr::Plastic(inner) => Ty::MutRef(Box::new(resolve_type_expr(inner, resolution))),
         TypeExpr::Pointer(inner) => Ty::Ptr(Box::new(resolve_type_expr(inner, resolution))),
         TypeExpr::Function { params, ret } => Ty::Fn {
             params: params

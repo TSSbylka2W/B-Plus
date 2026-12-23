@@ -1,4 +1,5 @@
 use crate::context::FuncSig;
+use crate::signatures_align::{is_slice, pointee_align, pointee_bytes};
 use crate::support::{DOUBLE, I64, PTR, VOID, pointer_type, range_attribute};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
@@ -67,6 +68,7 @@ fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
         } => check(source),
         MirInstr::Binary { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
+        | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }
         | MirInstr::Index {
             base: left,
@@ -239,35 +241,6 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
     }
     attributes
 }
-fn is_slice(ty: &Ty) -> bool {
-    matches!(ty, Ty::Ref(_) | Ty::MutRef(_)) || matches!(ty, Ty::Array { length: None, .. })
-}
-fn pointee_align(ty: &Ty) -> Option<u64> {
-    match ty {
-        Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => type_align(inner),
-        _ => None,
-    }
-}
-
-fn type_align(ty: &Ty) -> Option<u64> {
-    match ty {
-        Ty::Bool => Some(1),
-        Ty::Int(kind) => Some(kind.size().min(8)),
-        Ty::F32 => Some(4),
-        Ty::F64 | Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_) => Some(8),
-        Ty::Array { element, .. } => type_align(element),
-        _ => None,
-    }
-}
-
-fn pointee_bytes(ty: &Ty) -> Option<u64> {
-    match ty {
-        Ty::Ref(inner) | Ty::MutRef(inner) | Ty::Ptr(inner) => inner.fixed_bytes(),
-        Ty::Array { .. } | Ty::Vector { .. } => ty.fixed_bytes(),
-        _ => None,
-    }
-}
-
 pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String {
     let mut parts = Vec::new();
     if matches!(signature.ret, I64 | DOUBLE) {

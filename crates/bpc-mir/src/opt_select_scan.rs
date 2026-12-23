@@ -28,6 +28,7 @@ fn any_written_dest(instr: &MirInstr) -> Option<MirVReg> {
         | MirInstr::Opaque { dest, .. }
         | MirInstr::ReadEvent { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
+        | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
         | MirInstr::VectorCompare { dest, .. } => Some(*dest),
         _ => written_dest(instr),
@@ -151,6 +152,9 @@ fn collect_all_mentions(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
             out.insert(*source);
         }
         MirInstr::VectorBinary {
+            dest, left, right, ..
+        }
+        | MirInstr::VectorSimd {
             dest, left, right, ..
         } => {
             out.insert(*dest);
