@@ -180,9 +180,7 @@ fn solve(
     if std::env::var_os("BPC_PROFILE_BCE").is_some() && visits > 150 {
         eprintln!(
             "BCE visits {}: visits={visits} work={work_units} v={} b={}",
-            function.name,
-            count,
-            blocks
+            function.name, count, blocks
         );
     }
     Some(states)

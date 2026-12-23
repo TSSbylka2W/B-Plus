@@ -1,7 +1,7 @@
+use crate::SynthError;
 use crate::ast::{parse_expr_text, render_expr, strip};
 use crate::rewrite_splice::{Edit, slice, splice};
 use crate::unify::substitute;
-use crate::SynthError;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{
     Block, Expr, ExprKind, FunctionItem, Item, ItemKind, SizeofOperand, StateItem, Stmt, StmtKind,
@@ -36,11 +36,7 @@ pub fn substitute_source_call_site(
     }
     let end = u32::try_from(source.len())
         .map_err(|_| SynthError::new("source too large for byte spans"))?;
-    let rewritten = splice(
-        source,
-        ByteSpan::saturating_new(0, end),
-        &mut edits,
-    )?;
+    let rewritten = splice(source, ByteSpan::saturating_new(0, end), &mut edits)?;
     Ok((rewritten, rewriter.count))
 }
 
@@ -91,11 +87,7 @@ impl Rewriter<'_> {
         splice(self.source, expr.span, &mut edits).map(Some)
     }
 
-    fn push_expr_edits(
-        &mut self,
-        expr: &Expr,
-        edits: &mut Vec<Edit>,
-    ) -> Result<(), SynthError> {
+    fn push_expr_edits(&mut self, expr: &Expr, edits: &mut Vec<Edit>) -> Result<(), SynthError> {
         if self.matching(expr).is_some() {
             let text = self.expr_text(expr)?;
             if let Some(text) = text {
@@ -107,7 +99,10 @@ impl Rewriter<'_> {
             ExprKind::Literal(_)
             | ExprKind::Identifier(_)
             | ExprKind::Break
-            | ExprKind::Continue => Ok(()),
+            | ExprKind::Continue
+            | ExprKind::Return(None)
+            | ExprKind::Sizeof(SizeofOperand::Type(_))
+            | ExprKind::Alignof(SizeofOperand::Type(_)) => Ok(()),
             ExprKind::Binary { left, right, .. } => self.pair(left, right, edits),
             ExprKind::Unary { operand, .. }
             | ExprKind::Try(operand)
@@ -160,12 +155,9 @@ impl Rewriter<'_> {
                 Ok(())
             }
             ExprKind::Assign { target, value, .. } => self.pair(target, value, edits),
-            ExprKind::Return(Some(value)) => self.push_expr_edits(value, edits),
-            ExprKind::Return(None) => Ok(()),
-            ExprKind::Sizeof(SizeofOperand::Expr(inner))
-            | ExprKind::Alignof(SizeofOperand::Expr(inner)) => self.push_expr_edits(inner, edits),
-            ExprKind::Sizeof(SizeofOperand::Type(_))
-            | ExprKind::Alignof(SizeofOperand::Type(_)) => Ok(()),
+            ExprKind::Return(Some(value))
+            | ExprKind::Sizeof(SizeofOperand::Expr(value))
+            | ExprKind::Alignof(SizeofOperand::Expr(value)) => self.push_expr_edits(value, edits),
         }
     }
 
@@ -216,7 +208,11 @@ impl Rewriter<'_> {
         }
     }
 
-    fn function(&mut self, function: &FunctionItem, edits: &mut Vec<Edit>) -> Result<(), SynthError> {
+    fn function(
+        &mut self,
+        function: &FunctionItem,
+        edits: &mut Vec<Edit>,
+    ) -> Result<(), SynthError> {
         for clause in &function.clauses {
             self.push_expr_edits(&clause.expr, edits)?;
         }
@@ -271,10 +267,9 @@ impl Rewriter<'_> {
                 Ok(())
             }
             ItemKind::Global(stmt) => self.stmt(stmt, edits),
-            ItemKind::Struct(_)
-            | ItemKind::Enum(_)
-            | ItemKind::Trait(_)
-            | ItemKind::Import(_) => Ok(()),
+            ItemKind::Struct(_) | ItemKind::Enum(_) | ItemKind::Trait(_) | ItemKind::Import(_) => {
+                Ok(())
+            }
         }
     }
 

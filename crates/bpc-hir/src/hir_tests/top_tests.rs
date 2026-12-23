@@ -197,3 +197,19 @@ fn lowers_function_local_through_let_chain() {
         Some("main")
     );
 }
+
+#[test]
+fn lowers_gpu_attributes_to_neuro_flags() {
+    let program = lower_source(
+        "#[gpu]\nfn gpu_step(x: i64) -> i64 { return x }\n#[gpu(persistent)]\nfn gpu_resident(x: i64) -> i64 { return x }\n#[neuro]\nfn cpu(x: i64) -> i64 { return x }",
+    );
+    let kernel = function(&program, "gpu_step");
+    assert!(kernel.neuro_flags.gpu());
+    assert!(!kernel.neuro_flags.gpu_persistent());
+    let resident = function(&program, "gpu_resident");
+    assert!(resident.neuro_flags.gpu());
+    assert!(resident.neuro_flags.gpu_persistent());
+    let cpu = function(&program, "cpu");
+    assert!(cpu.neuro_flags.neuro());
+    assert!(!cpu.neuro_flags.gpu());
+}

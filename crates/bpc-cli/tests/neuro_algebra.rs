@@ -222,7 +222,11 @@ fn synth_cli_substitutes_deduced_body_at_call_sites() {
     assert!(!rewritten.contains("inc(x)"), "{rewritten}");
     assert!(rewritten.contains("(5 + 1)"), "{rewritten}");
     assert!(rewritten.contains("(x + 1)"), "{rewritten}");
-    let check = bpc().arg("strict").arg(&output).output().expect("run strict");
+    let check = bpc()
+        .arg("strict")
+        .arg(&output)
+        .output()
+        .expect("run strict");
     assert!(
         check.status.success(),
         "rewritten program failed strict: {}",

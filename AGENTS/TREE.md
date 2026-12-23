@@ -1,6 +1,6 @@
 # Дерево репозитория
 
-Срез на 2026-12-22. Корень — `C:\B-Plus` (в Git путь может отличаться).
+Срез на 2026-12-23. Корень — `C:\B-Plus` (в Git путь может отличаться).
 Единственный компилятор — Rust-workspace в `crates/`. Артефакты `target/`,
 `benchmarks/build/`, `*.exe`, `*.dll`, `*.log` перечислены в `.gitignore` и
 в дерево не входят.
@@ -46,8 +46,8 @@ crates/
 ├── bpc-lexer/         токены, курсор, ключевые слова, литералы (11)
 ├── bpc-parser/        AST, парсер, module_loader, closures/, derive/, mono/,
 │                      traits/, comptime, defer, RAII, try-десугаринг,
-│                      qualifiers, qualifiers_types,
-│                      parser/{expr_asm,expr_when,item_field,pipe}.rs (80)
+│                      qualifiers, qualifiers_types, neuro_bits/neuro_soa,
+│                      parser/{expr_asm,expr_when,item_field,pipe}.rs (91)
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
 │                      vectors, vector_element, layout/, const_eval, qualifiers,
@@ -69,8 +69,12 @@ crates/
 │                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity,
 │                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests,
 │                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize,
-│                      opt_egraph_global/cost/rules_ops, opt_neuro_*),
-│                      verify, fuzz_gen/ops/shrink (221)
+│                      opt_egraph_global/cost/rules_ops, opt_neuro_*,
+│                      opt_cfg_thread, opt_hetero{,_plan,_tests},
+│                      opt_soa_{addr,fields,init,layout,model,scan,tests,zero,
+│                      zero_ranges}, opt_synth_{bridge,bridge_tests,expr,facts},
+│                      opt_whole_{apply,clone,consts,program,program_tests,sites}),
+│                      verify, fuzz_gen/ops/shrink (234)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
@@ -88,7 +92,7 @@ crates/
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
 │                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
 │                      uring, linux_thread, perf, raw_net, csprng, futex),
-│                      win_* (98)
+│                      bsp_runtime, win_* (101)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
 │                      exec_* (включая exec_scan) (27)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
@@ -96,9 +100,11 @@ crates/
 │                      explain*, render, diag_log, llms, init, mcp*;
 │                      tests/{build_command,lessons,tooling,differential,
 │                      differential_float_vectors,support,vector_copy,
-│                      field_diff,stream_fusion,select_inline} (55)
+│                      field_diff,stream_fusion,select_inline,neuro_algebra} (61)
 ├── bpc-proto/         checksum, http/, packet/, websocket, tests/, benches/ (16)
-└── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random (17)
+├── bpc-synth/         e-graph/алгебраический синтез выражений (14)
+└── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random,
+                       topology (18)
 ```
 
 Интеграционные тесты `bpc-cli`: `build_command` (`bpc build` native и

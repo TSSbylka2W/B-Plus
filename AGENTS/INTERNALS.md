@@ -107,8 +107,14 @@ verify_program   : MIR ⇀ {ok} ∪ {E0701, E0702}
 диапазонам, strength reduction степеней двойки, range-анализ, общий
 if-conversion коротких ромбов в Select (многозаписные ветви и условные обмены;
 память/вызовы не спекулируются), Loop/Stream Fusion для counted-циклов
-`for i in S..E` с независимыми
-телами. Не-степенные делители на LLVM-пути оптимизирует `clang -O3`, на
+`for i in S..E` с независимыми телами. Whole-program dataflow (`opt_whole_*.rs`)
+считает константы и специализирует вызовы в клоны `f__spec_*`;
+data-oriented synthesis (`opt_soa_*.rs`) перекладывает индексированные слоты в
+SoA при доказанном нулевом прологе; `opt_hetero*.rs` строит
+CPU/SIMD/GPU-план с NUMA-чанками и BSP-фазами по `bpc_sys::detect_topology()`;
+`opt_synth_*.rs` переписывает срезы выражений через `bpc-synth` при строгом
+снижении цены; `opt_cfg_thread::simplify_gotos` сворачивает пустые `Goto`.
+Не-степенные делители на LLVM-пути оптимизирует `clang -O3`, на
 нативном — `magic.rs`.
 
 `verify_program` проверяет структуру: `entry` и цели переходов в границах
@@ -133,7 +139,8 @@ if-conversion коротких ромбов в Select (многозаписны�
 | `layout.rs`, `magic.rs` | раскладка данных, деление на константы |
 | `pe.rs`, `elf.rs` | заголовки и таблицы образов |
 | `imports.rs`, `exports.rs` | импорт/экспорт |
-| `runtime.rs`, `*_runtime.rs` | встроенные функции: печать, память, строки, файлы, сеть, stdin, атомики, потоки, assert |
+| `runtime.rs`, `*_runtime.rs` | встроенные функции: печать, память, строки, файлы, сеть, stdin, атомики, потоки, assert; `bsp_runtime.rs` — BSP-планировщик с `with_workers` и барьерами |
+| `bpc-sys/src/topology.rs` | `Topology`/`detect_topology()`: NUMA-узлы и процессоры через ОС, fallback `single(available)` |
 
 ### ABI
 
@@ -147,10 +154,10 @@ if-conversion коротких ромбов в Select (многозаписны�
 - Один раздел `.text` (RVA `0x1000`), file alignment `0x200`, section
   alignment `0x1000`, headers `0x200`, база `0x140000000`, PE32+ x64,
   консольная подсистема (3), `DYNAMIC_BASE` выключен, релокаций нет.
-- Импорт: `kernel32.dll` (18 функций), `kernelbase.dll` (3 функции:
+- Импорт: `kernel32.dll` (20 функций), `kernelbase.dll` (3 функции:
   `WaitOnAddress`, `WakeByAddressSingle`, `WakeByAddressAll`) и
-  `ws2_32.dll` (19 функций) через IAT; всего 40 слотов, `DESCRIPTOR_SIZE = 80`
-  (4 записи по 20 байт), `IAT_SIZE = 320` (`crates/bpc-backend/src/imports.rs`).
+  `ws2_32.dll` (19 функций) через IAT; всего 42 слота, `DESCRIPTOR_SIZE = 80`,
+  `IAT_SIZE = 336` (`crates/bpc-backend/src/imports.rs`).
 - Точка входа exe: выравнивание стека, `SetConsoleOutputCP(65001)`,
   `WSAStartup(0x0202)`, вызов `__bpc_main` или `main`, затем
   `ExitProcess(0)`.

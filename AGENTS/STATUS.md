@@ -1,6 +1,6 @@
 # Состояние проекта
 
-Срез на 2026-12-21. Все числа — результат прогонов на указанной ревизии и
+Срез на 2026-12-23. Все числа — результат прогонов на указанной ревизии и
 окружении; при изменении кода их нужно перепроверять, а не переписывать по
 памяти.
 
@@ -8,15 +8,13 @@
 
 ```text
 repo      : C:\B-Plus, ветка main
-base      : efb61fe (Pack arena, share if-conversion, and widen alias scopes)
-состояние : поверх efb61fe в рабочем дереве: polyhedral-проход (fusion,
-            tile/interchange/skew), произведение доменов интервал ×
-            сравнение по модулю × KnownBits, закрытые формулы квадратичных
-            сумм, 4-полосное расщепление моноидных циклов, 5 ограниченных
-            проходов (SAT/CEGIS-супероптимизатор, e-graph, тропические
-            полукольца, 5-умножение свёртки, дуальные числа), разреженные
-            тензоры (std/sparse.bplus), 6 новых бенчмарков (26 пар), каналы
-            std/sync.bplus на TTAS lock + futex_wait
+base      : 0bd955f (Add neuro SIMD/tropical engine, unified verification, synthesis, and benchmark suite)
+состояние : поверх 0bd955f в рабочем дереве: whole-program dataflow
+            (константная специализация), data-oriented synthesis (SoA-раскладка
+            слотов), гетерогенное планирование (CPU/SIMD/GPU-модель стоимости,
+            NUMA-топология, BSP-планировщик), synth-мост equality saturation
+            и свёртка пустых Goto; плюс незавершённые правки парсера/хира
+            (neuro_bits/neuro_soa) и strict-правил
 компилятор: bpc 1.0.0-dev, Rust workspace из 16 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
@@ -31,7 +29,7 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 724 теста, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 767 тестов, 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 80 passed, 0 failed |
@@ -43,16 +41,16 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 724 тестов по крейтам:
+Разбиение 767 тестов по крейтам:
 
 ```text
-bpc-backend 40, bpc-bir 6, bpc-cli 72 (47 unit + advanced_optimizations 2 +
-build_command 1 + lessons 1 + tooling 5 + differential 5 +
-differential_float_vectors 1 + new_optimizations 3 + tensor_optimizations 3 +
-vector_copy 1 + field_diff 1 + stream_fusion 1 + select_inline 1),
-bpc-diagnostics 13, bpc-hir 9, bpc-lexer 10, bpc-llvm 28, bpc-mir 169,
+bpc-backend 44, bpc-bir 6, bpc-cli 76 (47 unit + advanced_optimizations 2 +
+build_command 1 + differential 5 + differential_float_vectors 1 + field_diff 1 +
+lessons 1 + neuro_algebra 4 + new_optimizations 3 + select_inline 1 +
+stream_fusion 1 + tensor_optimizations 3 + tooling 5 + vector_copy 1),
+bpc-diagnostics 13, bpc-hir 10, bpc-lexer 10, bpc-llvm 28, bpc-mir 192,
 bpc-parser 71, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
-bpc-sys 12, bpc-typecheck 50, bpc-vm 38; сумма 724.
+bpc-synth 9, bpc-sys 14, bpc-typecheck 50, bpc-vm 38; сумма 767.
 ```
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
@@ -143,6 +141,22 @@ KnownBits) уточняет факты и сворачивает ветви по
 `±2²²`) и дуальные числа `opt_dual_numbers.rs` + `opt_counts.rs` (нулевые и
 дублирующиеся произведения). Все проходы проверены unit-тестами и
 VM/native/LLVM-дифференциалом `advanced_optimizations.rs`.
+Четыре архитектурных механизма (`docs/FORMAL.md`, §8.8.3):
+whole-program dataflow (`opt_whole_*.rs`) считает константы по программе и
+специализирует вызовы `f(cᵢ)` в клоны `f__spec_*` (бюджеты 32 варианта/512
+функций; `opt_whole_apply.rs` переписывает сайты, мёртвые `FuncAddr` удаляет
+DCE); data-oriented synthesis (`opt_soa_*.rs` через `optimize_soa_layout`)
+упаковывает поля индексированного слота в раскладку SoA
+`base + index*field.size + field.array_offset` при доказанном нулевом
+прологе, едином масштабе и отсутствии escape; гетерогенное планирование
+(`opt_hetero*.rs`, `bpc-sys/src/topology.rs`, `bpc-backend/src/bsp_runtime.rs`)
+считает стоимость CPU/SIMD/GPU-профилей, делит работу на NUMA-чанки и
+BSP-фазы, `BspScheduler::with_workers` принимает запланированное число
+воркеров; synth-мост (`opt_synth_*.rs`) переписывает срезы выражений через
+`bpc-synth`, только если строго падает цена. `opt_cfg_thread::simplify_gotos`
+сворачивает цепочки пустых `Goto`/равные ветви `Branch` и обновляет
+`entry`; `opt_inline` корректно встраивает при ненулевом `entry`, а
+`opt_closed_form` понимает `ShiftLeft` как умножение на степень двойки.
 BCE/range-анализ уточняет границы по операндам `LogicalAnd`, по
 произведениям (`a * b <= k` уточняет множители, `opt_bce_refine.rs`) и
 расширяет диапазоны до порогов сравнений (`widen_range`), чтобы проверки
@@ -246,8 +260,8 @@ vreg'ы не получают стек. Контракты аргументов/
    без `-o` файл не пишется. ELF на Windows-хосте проверяется структурно;
    реального запуска ELF, `io_uring`, threads, freestanding, `asm!`, futex
    в этом окружении нет.
-3. **Импорты PE.** `kernel32.dll` (18), `kernelbase.dll` (3), `ws2_32.dll`
-   (19); всего 40 слотов, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320`.
+3. **Импорты PE.** `kernel32.dll` (20), `kernelbase.dll` (3), `ws2_32.dll`
+   (19); всего 42 слота, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=336`.
    Linux-образ — статический `ET_EXEC` без libc/`PT_INTERP`; `io_uring` и
    потоки через raw syscall (`mmap`, `clone`, `wait4`).
 4. **TLS.** `std/tls.bplus` реализует TLS 1.3 record/ClientHello и
@@ -283,15 +297,20 @@ vreg'ы не получают стек. Контракты аргументов/
    `x % 2^k == 0`/`!= 0` на `x & (2^k-1)`. `HwModel::detect()` читает размеры
    L1d/L2/L3 через CPUID (AMD extended leaves / Intel leaf 4) с fallback;
    `std/arena.bplus` объединяет stamps и links в один массив `meta` (8 байт на
-   слот вместо 16). Не реализованы: полная физическая SoA-раскладка (`Soa`/`SoA`
-   остаются прозрачными алиасами) и bit-packing, полноценные линейные in-place
-   типы, арена-индексные операции, полный Gosper/Zeilberger, аппаратный
-   SLP-векторный кодогенератор, отдельные типовые слои `Semiring`/`Dual<T>`/
-   Einsum/effect rows/defunctionalization/session types/общий NTT/FFT для
-   `N > 64` (`opt_conv_fft*` — только фиксированная 4-точечная свёртка),
-   физическая `Soa<T,N>`-раскладка, отдельный AVX2/AVX-512F aligned
-   SLP-кодоген (векторные загрузки/записи остаются `align 16`), октагональный
-   домен в `opt_slot_range`. Также не реализованы:
+   слот вместо 16). Физическая SoA-раскладка реализована ограниченным
+   MIR-проходом (`opt_soa_*.rs`): единый масштаб индекса, скалярные поля,
+   `count ≥ 2`, доказанный нулевой пролог в одном доминирующем блоке и
+   неэкранирующий слот; `Soa<T,N>`/`SoA` как языковой колоночный тип и
+   bit-packing остаются не реализованными. Гетерогенный план — модель
+   стоимости и разбиение работы (CPU/SIMD, GPU-профиль только через
+   `BPC_GPU_LANES`), без физического GPU/SIMD-кодогенератора. Также не
+   реализованы: полноценные линейные in-place типы, арена-индексные операции,
+   полный Gosper/Zeilberger, аппаратный SLP-векторный кодогенератор,
+   отдельные типовые слои `Semiring`/`Dual<T>`/Einsum/effect
+   rows/defunctionalization/session types/общий NTT/FFT для `N > 64`
+   (`opt_conv_fft*` — только фиксированная 4-точечная свёртка), отдельный
+   AVX2/AVX-512F aligned SLP-кодоген (векторные загрузки/записи остаются
+   `align 16`), октагональный домен в `opt_slot_range`. Также не реализованы:
    field/morphism IR, автопараллельный `~>` потоков, фиберы, единый сетевой
    поллер поверх IOCP/epoll/io_uring, расширенные доказательства границ
    срезов, SoA/стабильный ABI/DLL-инструменты, захватывающие замыкания в

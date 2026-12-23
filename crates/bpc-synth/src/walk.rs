@@ -164,18 +164,7 @@ impl Walker<'_> {
                     .as_ref()
                     .map(|branch| Box::new(self.expr(branch))),
             },
-            ExprKind::Match { scrutinee, arms } => ExprKind::Match {
-                scrutinee: Box::new(self.expr(scrutinee)),
-                arms: arms
-                    .iter()
-                    .map(|arm| MatchArm {
-                        pattern: arm.pattern.clone(),
-                        guard: arm.guard.as_ref().map(|guard| self.expr(guard)),
-                        body: self.expr(&arm.body),
-                        span: arm.span,
-                    })
-                    .collect(),
-            },
+            ExprKind::Match { scrutinee, arms } => self.match_expr(scrutinee, arms),
             ExprKind::Block(block) => ExprKind::Block(self.block(block)),
             ExprKind::Range {
                 start,
@@ -208,6 +197,21 @@ impl Walker<'_> {
         Expr {
             kind: rebuilt,
             span: expr.span,
+        }
+    }
+
+    fn match_expr(&mut self, scrutinee: &Expr, arms: &[MatchArm]) -> ExprKind {
+        ExprKind::Match {
+            scrutinee: Box::new(self.expr(scrutinee)),
+            arms: arms
+                .iter()
+                .map(|arm| MatchArm {
+                    pattern: arm.pattern.clone(),
+                    guard: arm.guard.as_ref().map(|guard| self.expr(guard)),
+                    body: self.expr(&arm.body),
+                    span: arm.span,
+                })
+                .collect(),
         }
     }
 

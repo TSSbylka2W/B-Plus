@@ -231,13 +231,8 @@ impl Parser {
                     self.advance();
                     let args = self.parse_arguments()?;
                     self.expect(TokenKind::RParen, "expected ) after arguments")?;
-                    expression = Expr::new(
-                        ExprKind::Call {
-                            callee: Box::new(expression),
-                            args,
-                        },
-                        self.span(start),
-                    );
+                    let span = self.span(start);
+                    expression = self.finish_call(expression, args, span)?;
                 }
                 TokenKind::Dot => {
                     self.advance();

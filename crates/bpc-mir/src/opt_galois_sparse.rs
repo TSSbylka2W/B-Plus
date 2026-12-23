@@ -12,32 +12,27 @@ const MAX_VISITS: usize = 8_192;
 const MAX_WORK: usize = 2_000_000;
 const MAX_FUNCTION_INSTRS: usize = 40_000;
 
-pub(crate) struct SparseSolution {
-    pub(crate) live: LiveInfo,
-    pub(crate) states: Vec<Option<Vec<Fact>>>,
+pub struct SparseSolution {
+    pub live: LiveInfo,
+    pub states: Vec<Option<Vec<Fact>>>,
 }
 
-pub(crate) fn solve(function: &MirFunction) -> Option<SparseSolution> {
-    let blocks = function.blocks.len();
-    let instr_count: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
-    if instr_count > MAX_FUNCTION_INSTRS {
-        return None;
-    }
-    let timer = std::time::Instant::now();
-    let live = LiveInfo::build(function);
-    let build_ms = timer.elapsed().as_secs_f64() * 1000.0;
-    let timer = std::time::Instant::now();
-    let ranges = crate::opt_bce::range_states(function);
-    let ranges_ms = timer.elapsed().as_secs_f64() * 1000.0;
-    let timer = std::time::Instant::now();
+struct Seed {
+    types: Vec<Ty>,
+    states: Vec<Option<Vec<Fact>>>,
+    queued: Vec<bool>,
+    work: Vec<usize>,
+}
+
+fn seed_states(
+    function: &MirFunction,
+    live: &LiveInfo,
+    ranges: &[Option<Vec<Range>>],
+    blocks: usize,
+) -> Option<Seed> {
     let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
-    let thresholds = collect_thresholds(function);
-    let dominators = Dominators::compute(function);
     let mut states: Vec<Option<Vec<Fact>>> = vec![None; blocks];
     let entry = function.entry.index();
-    if entry >= blocks {
-        return Some(SparseSolution { live, states });
-    }
     let entry_ranges = ranges.get(entry).and_then(|row| row.as_deref());
     let live_entry = live.live_list.get(entry)?;
     let mut initial = Vec::with_capacity(live_entry.len());
@@ -50,6 +45,83 @@ pub(crate) fn solve(function: &MirFunction) -> Option<SparseSolution> {
     let mut work = Vec::new();
     queued[entry] = true;
     work.push(entry);
+    Some(Seed {
+        types,
+        states,
+        queued,
+        work,
+    })
+}
+
+fn propagate_terminator(
+    terminator: &MirTerminator,
+    index: usize,
+    scratch: &Scratch,
+    states: &mut [Option<Vec<Fact>>],
+    propagation: &mut Propagation<'_>,
+    dominators: &Dominators,
+) {
+    match terminator {
+        MirTerminator::Goto(target) => propagation.propagate(
+            states,
+            target.index(),
+            scratch,
+            dominators.dominates(target.index(), index),
+        ),
+        MirTerminator::Branch {
+            condition,
+            then_block,
+            else_block,
+        } => {
+            let outcome = scratch.get(*condition).truth();
+            if outcome != Some(false) {
+                propagation.propagate(
+                    states,
+                    then_block.index(),
+                    scratch,
+                    dominators.dominates(then_block.index(), index),
+                );
+            }
+            if outcome != Some(true) {
+                propagation.propagate(
+                    states,
+                    else_block.index(),
+                    scratch,
+                    dominators.dominates(else_block.index(), index),
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn solve(function: &MirFunction) -> Option<SparseSolution> {
+    let blocks = function.blocks.len();
+    let instr_count: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
+    if instr_count > MAX_FUNCTION_INSTRS {
+        return None;
+    }
+    let timer = std::time::Instant::now();
+    let live = LiveInfo::build(function);
+    let build_ms = timer.elapsed().as_secs_f64() * 1000.0;
+    let timer = std::time::Instant::now();
+    let ranges = crate::opt_bce::range_states(function);
+    let ranges_ms = timer.elapsed().as_secs_f64() * 1000.0;
+    let timer = std::time::Instant::now();
+    if function.entry.index() >= blocks {
+        return Some(SparseSolution {
+            live,
+            states: vec![None; blocks],
+        });
+    }
+    let Seed {
+        types,
+        mut states,
+        mut queued,
+        mut work,
+    } = seed_states(function, &live, &ranges, blocks)?;
+    let thresholds = collect_thresholds(function);
+    let dominators = Dominators::compute(function);
     let mut propagation = Propagation {
         live: &live,
         ranges: &ranges,
@@ -92,40 +164,15 @@ pub(crate) fn solve(function: &MirFunction) -> Option<SparseSolution> {
         for instr in &block.instrs {
             transfer_instr(instr, &mut scratch, &types);
         }
-        let Some(terminator) = &block.terminator else {
-            continue;
-        };
-        match terminator {
-            MirTerminator::Goto(target) => propagation.propagate(
-                &mut states,
-                target.index(),
+        if let Some(terminator) = &block.terminator {
+            propagate_terminator(
+                terminator,
+                index,
                 &scratch,
-                dominators.dominates(target.index(), index),
-            ),
-            MirTerminator::Branch {
-                condition,
-                then_block,
-                else_block,
-            } => {
-                let outcome = scratch.get(*condition).truth();
-                if outcome != Some(false) {
-                    propagation.propagate(
-                        &mut states,
-                        then_block.index(),
-                        &scratch,
-                        dominators.dominates(then_block.index(), index),
-                    );
-                }
-                if outcome != Some(true) {
-                    propagation.propagate(
-                        &mut states,
-                        else_block.index(),
-                        &scratch,
-                        dominators.dominates(else_block.index(), index),
-                    );
-                }
-            }
-            _ => {}
+                &mut states,
+                &mut propagation,
+                &dominators,
+            );
         }
     }
     if truncated {
@@ -146,10 +193,9 @@ pub(crate) fn solve(function: &MirFunction) -> Option<SparseSolution> {
 }
 
 fn refine_live(fact: Fact, ranges: Option<&[Range]>, reg: MirVReg) -> Fact {
-    match ranges.and_then(|row| row.get(reg.index())) {
-        Some(range) => fact.refine_range(*range),
-        None => fact,
-    }
+    ranges
+        .and_then(|row| row.get(reg.index()))
+        .map_or(fact, |range| fact.refine_range(*range))
 }
 
 fn param_fact(function: &MirFunction, types: &[Ty], reg: MirVReg) -> Fact {
@@ -229,12 +275,7 @@ impl Propagation<'_> {
     }
 }
 
-fn narrow(
-    function: &MirFunction,
-    live: &LiveInfo,
-    types: &[Ty],
-    states: &mut [Option<Vec<Fact>>],
-) {
+fn narrow(function: &MirFunction, live: &LiveInfo, types: &[Ty], states: &mut [Option<Vec<Fact>>]) {
     let blocks = function.blocks.len();
     let mut scratch = Scratch::new(function.vregs.len());
     for _ in 0..MAX_NARROW_ROUNDS {
@@ -294,12 +335,7 @@ fn narrow(
     }
 }
 
-fn add_incoming(
-    next: &mut [Option<Vec<Fact>>],
-    live: &LiveInfo,
-    target: usize,
-    scratch: &Scratch,
-) {
+fn add_incoming(next: &mut [Option<Vec<Fact>>], live: &LiveInfo, target: usize, scratch: &Scratch) {
     let Some(slot) = next.get_mut(target) else {
         return;
     };

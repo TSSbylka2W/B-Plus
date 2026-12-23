@@ -5,7 +5,7 @@ use bpc_hir::BuiltinFunction;
 const MEMCPY_DECL: &str = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)";
 const MEMSET_DECL: &str = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)";
 
-pub(crate) fn prof(module: &mut Module) -> String {
+pub fn prof(module: &mut Module) -> String {
     let id = module.branch_weights_node();
     format!(", !prof !{id}")
 }

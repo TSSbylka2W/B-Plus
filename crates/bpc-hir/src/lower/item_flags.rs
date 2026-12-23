@@ -36,10 +36,18 @@ pub fn function_flags(function: &FunctionItem) -> FunctionFlags {
             .params
             .iter()
             .any(|param| matches!(param.ty, bpc_parser::ast::TypeExpr::Plastic(_)));
+    let gpu = function
+        .attributes
+        .iter()
+        .find(|attribute| attribute.name == "gpu");
+    let persistent = gpu
+        .and_then(|attribute| attribute.arg.as_deref())
+        .is_some_and(|arg| arg.split(',').any(|part| part.trim() == "persistent"));
     FunctionFlags {
         total,
         secret,
         algebra,
-        neuro_flags: NeuroFlags::from_bools(neuro, plastic),
+        neuro_flags: NeuroFlags::from_bools(neuro, plastic)
+            .with_gpu(gpu.is_some(), gpu.is_some() && persistent),
     }
 }

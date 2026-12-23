@@ -1,9 +1,10 @@
 # Дерево `AGENTS/` и правила поддержки
 
-Срез на 2026-12-22. Файлы каталога — рабочая документация для разработчиков
+Срез на 2026-12-23. Файлы каталога — рабочая документация для разработчиков
 и ИИ-агентов; источник истины по поведению — Rust-код в `crates/` и тесты.
-Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`)
-и `benchmarks/` (26 пар) ведётся в `TREE.md`.
+Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`,
+`opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread` и
+`bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
 
 ## 1. Состав
 

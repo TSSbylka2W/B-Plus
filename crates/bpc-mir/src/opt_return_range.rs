@@ -14,8 +14,28 @@ struct FunctionAnalysis {
     returns: Option<(i64, i64)>,
 }
 
-pub fn infer_return_ranges(program: &mut MirProgram) {
-    let timer = std::time::Instant::now();
+struct InferenceSetup {
+    builtins: HashMap<FunctionId, BuiltinFunction>,
+    original_params: Vec<Vec<Option<(i64, i64)>>>,
+    original_returns: Vec<Option<(i64, i64)>>,
+    index_of: HashMap<FunctionId, usize>,
+    eligible: Vec<bool>,
+    callees_all: Vec<HashMap<MirVReg, FunctionId>>,
+    callers_of: Vec<Vec<usize>>,
+    needs_flow: Vec<bool>,
+    returns: HashMap<FunctionId, (i64, i64)>,
+    non_secret: usize,
+}
+
+struct FlowContext<'a> {
+    callees: &'a HashMap<MirVReg, FunctionId>,
+    returns: &'a HashMap<FunctionId, (i64, i64)>,
+    builtins: &'a HashMap<FunctionId, BuiltinFunction>,
+    index_of: &'a HashMap<FunctionId, usize>,
+    eligible: &'a [bool],
+}
+
+fn prepare_inference(program: &MirProgram) -> InferenceSetup {
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let user_ids: HashSet<FunctionId> = program.functions.iter().map(|item| item.id).collect();
     let escaped = escaped_functions(program, &user_ids);
@@ -48,7 +68,11 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
         .collect();
     let mut callers_of: Vec<Vec<usize>> = vec![Vec::new(); count];
     for (caller, callees) in callees_all.iter().enumerate() {
-        if program.functions.get(caller).is_none_or(|function| function.secret) {
+        if program
+            .functions
+            .get(caller)
+            .is_none_or(|function| function.secret)
+        {
             continue;
         }
         let mut seen: HashSet<usize> = HashSet::new();
@@ -63,19 +87,44 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
     let needs_flow: Vec<bool> = (0..count)
         .map(|index| function_has_target(program, index, &callees_all[index], &index_of, &eligible))
         .collect();
+    let returns = collect_returns(program);
+    let non_secret = program
+        .functions
+        .iter()
+        .filter(|function| !function.secret)
+        .count();
+    InferenceSetup {
+        builtins,
+        original_params,
+        original_returns,
+        index_of,
+        eligible,
+        callees_all,
+        callers_of,
+        needs_flow,
+        returns,
+        non_secret,
+    }
+}
+
+pub fn infer_return_ranges(program: &mut MirProgram) {
+    let timer = std::time::Instant::now();
+    let mut setup = prepare_inference(program);
+    let count = program.functions.len();
     let mut contributions: Vec<HashMap<usize, Vec<Option<Range>>>> = vec![HashMap::new(); count];
-    let mut returns = collect_returns(program);
     let mut queued = vec![false; count];
     let mut queue = VecDeque::new();
-    let mut non_secret = 0_usize;
     for (index, function) in program.functions.iter().enumerate() {
         if !function.secret {
             queued[index] = true;
             queue.push_back(index);
-            non_secret += 1;
         }
     }
-    let budget = non_secret.saturating_mul(MAX_ROUNDS).saturating_mul(2).max(1);
+    let non_secret = setup.non_secret;
+    let budget = non_secret
+        .saturating_mul(MAX_ROUNDS)
+        .saturating_mul(2)
+        .max(1);
     let mut pops = 0_usize;
     let mut param_changes = 0_usize;
     let mut return_changes = 0_usize;
@@ -88,19 +137,20 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             break;
         }
         let analyze_start = std::time::Instant::now();
-        let analysis = analyze_function(
-            program,
-            index,
-            &callees_all[index],
-            &returns,
-            &builtins,
-            &index_of,
-            &eligible,
-            needs_flow[index],
-        );
+        let context = FlowContext {
+            callees: &setup.callees_all[index],
+            returns: &setup.returns,
+            builtins: &setup.builtins,
+            index_of: &setup.index_of,
+            eligible: &setup.eligible,
+        };
+        let analysis = analyze_function(program, index, &context, setup.needs_flow[index]);
         let analyze_ms = analyze_start.elapsed().as_secs_f64() * 1000.0;
         if analyze_ms >= 0.4 && std::env::var_os("BPC_PROFILE_RR").is_some() {
-            eprintln!("RR fn {}: {analyze_ms:.3} ms", program.functions[index].name);
+            eprintln!(
+                "RR fn {}: {analyze_ms:.3} ms",
+                program.functions[index].name
+            );
         }
         if std::env::var_os("BPC_PROFILE_RR_DETAIL").is_some() {
             eprintln!(
@@ -110,7 +160,8 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
                 analysis.returns
             );
         }
-        let old_contributions = std::mem::replace(&mut contributions[index], analysis.contributions);
+        let old_contributions =
+            std::mem::replace(&mut contributions[index], analysis.contributions);
         let mut touched: Vec<usize> = Vec::new();
         for (&target, values) in &contributions[index] {
             if old_contributions.get(&target) != Some(values) {
@@ -135,18 +186,18 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             return_changes += 1;
             program.functions[index].return_range = merged;
             if let Some(range) = merged {
-                returns.insert(id, range);
+                setup.returns.insert(id, range);
             }
-            for &caller in &callers_of[index] {
+            for &caller in &setup.callers_of[index] {
                 enqueue(&mut queue, &mut queued, caller);
             }
         }
     }
     if !converged {
-        for (function, params) in program.functions.iter_mut().zip(original_params) {
+        for (function, params) in program.functions.iter_mut().zip(setup.original_params) {
             function.param_ranges = params;
         }
-        for (function, range) in program.functions.iter_mut().zip(original_returns) {
+        for (function, range) in program.functions.iter_mut().zip(setup.original_returns) {
             function.return_range = range;
         }
     }
@@ -175,7 +226,11 @@ fn merge_return_range(
         (Some(current), Some(next)) => {
             let lo = current.0.max(next.0);
             let hi = current.1.min(next.1);
-            if lo <= hi { Some((lo, hi)) } else { Some(current) }
+            if lo <= hi {
+                Some((lo, hi))
+            } else {
+                Some(current)
+            }
         }
         (Some(current), None) => Some(current),
         (None, Some(next)) => Some(next),
@@ -241,13 +296,14 @@ fn local_return_candidate(function: &crate::ir::MirFunction) -> Option<(i64, i64
 fn analyze_function(
     program: &MirProgram,
     index: usize,
-    callees: &HashMap<MirVReg, FunctionId>,
-    returns: &HashMap<FunctionId, (i64, i64)>,
-    builtins: &HashMap<FunctionId, BuiltinFunction>,
-    index_of: &HashMap<FunctionId, usize>,
-    eligible: &[bool],
+    context: &FlowContext<'_>,
     needs_flow: bool,
 ) -> FunctionAnalysis {
+    let callees = context.callees;
+    let returns = context.returns;
+    let builtins = context.builtins;
+    let index_of = context.index_of;
+    let eligible = context.eligible;
     let Some(function) = program.functions.get(index) else {
         return FunctionAnalysis {
             contributions: HashMap::new(),
@@ -277,7 +333,10 @@ fn analyze_function(
                 && let Some(&target) = index_of.get(&id)
                 && eligible.get(target).copied() == Some(true)
             {
-                let arity = program.functions.get(target).map_or(0, |item| item.params.len());
+                let arity = program
+                    .functions
+                    .get(target)
+                    .map_or(0, |item| item.params.len());
                 if args.len() == arity {
                     for (position, arg) in args.iter().enumerate() {
                         let range = get(&state, *arg);

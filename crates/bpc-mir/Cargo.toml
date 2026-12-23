@@ -11,6 +11,8 @@ bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-hir = { path = "../bpc-hir" }
 bpc-parser = { path = "../bpc-parser" }
 bpc-resolver = { path = "../bpc-resolver" }
+bpc-synth = { path = "../bpc-synth" }
+bpc-sys = { path = "../bpc-sys" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 
 [dev-dependencies]

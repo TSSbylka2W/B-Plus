@@ -35,7 +35,7 @@ fn keeps_indirect_call_when_function_pointer_variable_is_reassigned() {
          if flag != 0 { f = second }\n\
          return f(x)\n\
          }\n\
-         fn main() { print_i64(pick(read_i64(), 4)) }\n");
+         fn main() { print_i64(pick(read_i64(), read_i64())) }\n");
     assert!(text.contains("call i64 %"), "{text}");
 }
 

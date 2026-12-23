@@ -7,7 +7,7 @@ pub use crate::opt_const::{const_instr, set_const};
 
 thread_local! {
     static PASS_PROFILE: std::cell::RefCell<std::collections::BTreeMap<&'static str, (f64, u64)>> =
-        std::cell::RefCell::new(std::collections::BTreeMap::new());
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
 fn profile_pass(name: &'static str, start: std::time::Instant) {
@@ -45,6 +45,7 @@ pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::
     crate::opt_telemetry::reset_opt_report();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let phase_start = std::time::Instant::now();
+    crate::opt_whole_program::specialize_constants(program);
     for function in &mut program.functions {
         if function.secret {
             continue;
@@ -55,6 +56,7 @@ pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::
     let phase_start = std::time::Instant::now();
     let _ = crate::opt_inline::inline_program(program);
     let _ = crate::opt_partial_eval::specialize_program(program);
+    crate::opt_whole_program::specialize_constants(program);
     profile_pass("phase_inline2", phase_start);
     let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
@@ -121,11 +123,12 @@ pub fn optimize_function_before_stream_fusion(function: &mut MirFunction) {
     optimize_function_core(function, false);
 }
 
-fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
-    let core_start = std::time::Instant::now();
+fn optimize_core_prepare(function: &mut MirFunction) {
     crate::opt_const::fold_constants(function);
     verify_after_pass(function, "fold_constants");
     crate::opt_cfg::remove_unreachable(function);
+    crate::opt_cfg_thread::simplify_gotos(function);
+    verify_after_pass(function, "simplify_gotos");
     crate::opt_cast::lower_noop_casts(function);
     verify_after_pass(function, "lower_noop_casts");
     crate::opt_bitplane::fold_bitplane(function);
@@ -134,6 +137,11 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_assign::coalesce_into_def(function);
     crate::opt_copy::coalesce_single_def_copies(function);
     crate::opt_slot_copy::forward_slot_copies(function);
+}
+
+fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
+    let core_start = std::time::Instant::now();
+    optimize_core_prepare(function);
     let start = std::time::Instant::now();
     crate::opt_bce::eliminate_bounds_checks(function);
     profile_pass("bce", start);
@@ -170,6 +178,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_egraph::reduce_egraph_light(function);
     profile_pass("egraph_light", start);
     verify_after_pass(function, "reduce_egraph_light");
+    crate::opt_synth_bridge::optimize_synth_bridge(function);
+    verify_after_pass(function, "optimize_synth_bridge");
     crate::opt_closed_form::reduce_closed_form(function);
     verify_after_pass(function, "reduce_closed_form");
     crate::opt_gosper::reduce_gosper(function);
@@ -219,6 +229,7 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "lower_copy_loops");
     crate::opt_dse::eliminate_dead_stores(function);
     crate::opt_cfg::eliminate_dead_code(function);
+    crate::opt_cfg_thread::simplify_gotos(function);
     profile_pass("core_total", core_start);
     verify_after_pass(function, "eliminate_dead_stores");
 }
@@ -273,6 +284,8 @@ fn optimize_function_tail(
     verify_after_pass(function, "narrow_slots");
     crate::opt_match_vectorize::vectorize_matches(function, builtins);
     verify_after_pass(function, "vectorize_matches");
+    crate::opt_soa_layout::optimize_soa_layout(function);
+    verify_after_pass(function, "optimize_soa_layout");
     crate::opt_morton::apply_morton(function);
     verify_after_pass(function, "apply_morton");
     crate::opt_cfg::eliminate_dead_code(function);

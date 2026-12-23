@@ -176,15 +176,11 @@ fn source_call_site_substitution_handles_nested_calls_and_all_positions() {
         }\n\
         fn main() { print_i64(target(1)) }\n";
     let replacement = parse("x + 0");
-    let (rewritten, count) = match substitute_source_call_site(
-        source,
-        "inc",
-        &replacement,
-        &["x".to_owned()],
-    ) {
-        Ok(result) => result,
-        Err(error) => panic!("rewrite failed: {error}"),
-    };
+    let (rewritten, count) =
+        match substitute_source_call_site(source, "inc", &replacement, &["x".to_owned()]) {
+            Ok(result) => result,
+            Err(error) => panic!("rewrite failed: {error}"),
+        };
     assert_eq!(count, 6);
     assert_eq!(rewritten.matches("inc(").count(), 1, "{rewritten}");
     assert!(rewritten.contains("((x + 0) + 0)"), "{rewritten}");

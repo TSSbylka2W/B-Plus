@@ -182,20 +182,15 @@ fn inline_site(
     position: usize,
     target: &MirFunction,
 ) -> bool {
-    let lowered = match target.algebra != bpc_hir::AlgebraMode::None
-        || target.neuro_flags.saturating()
+    let lowered = if target.algebra != bpc_hir::AlgebraMode::None || target.neuro_flags.saturating()
     {
-        true => {
-            let mut clone = target.clone();
-            crate::opt_algebra_simd::lower_vector_simd(&mut clone);
-            Some(clone)
-        }
-        false => None,
+        let mut clone = target.clone();
+        crate::opt_algebra_simd::lower_vector_simd(&mut clone);
+        Some(clone)
+    } else {
+        None
     };
-    let target = match lowered.as_ref() {
-        Some(lowered) => lowered,
-        None => target,
-    };
+    let target = lowered.as_ref().map_or(target, |lowered| lowered);
     let Some(MirInstr::Call {
         dest, args, sret, ..
     }) = caller
@@ -249,7 +244,12 @@ fn inline_site(
         return false;
     };
     block.instrs = prefix;
-    block.terminator = Some(crate::ir::MirTerminator::Goto(first_callee_block));
+    let callee_entry = MirBlockId::new(
+        first_callee_block
+            .index()
+            .saturating_add(target.entry.index()),
+    );
+    block.terminator = Some(crate::ir::MirTerminator::Goto(callee_entry));
     caller.blocks.push(suffix);
     caller.blocks.extend(remapped);
     true

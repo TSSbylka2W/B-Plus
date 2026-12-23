@@ -177,7 +177,10 @@ pub fn pure_body(block: &MirBlock) -> bool {
             MirInstr::Const { .. }
                 | MirInstr::Copy { .. }
                 | MirInstr::Binary {
-                    op: BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply,
+                    op: BinaryOp::Add
+                        | BinaryOp::Subtract
+                        | BinaryOp::Multiply
+                        | BinaryOp::ShiftLeft,
                     ..
                 }
         )

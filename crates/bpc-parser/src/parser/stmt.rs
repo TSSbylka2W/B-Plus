@@ -66,8 +66,9 @@ impl Parser {
                 StmtKind::Expr(call)
             }
             _ => {
-                let expression = self.parse_expr()?;
+                let mut expression = self.parse_expr()?;
                 let _ = self.eat(TokenKind::Semicolon);
+                Self::finalize_stmt_expr(&mut expression);
                 StmtKind::Expr(expression)
             }
         };
