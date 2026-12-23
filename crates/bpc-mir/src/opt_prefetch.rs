@@ -7,7 +7,7 @@ use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::HashMap;
 
-pub const DISTANCE: u64 = 4;
+pub const DISTANCE: u64 = 8;
 
 pub struct LoopShape {
     pub nodes: Vec<usize>,

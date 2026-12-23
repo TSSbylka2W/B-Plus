@@ -8,8 +8,8 @@ use crate::opt_string_cfg::{instr_uses, term_uses};
 use bpc_parser::ast::UnaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
-pub(crate) const MAX_INSTRS: usize = 40_000;
-pub(crate) const MAX_VREGS: usize = 8_000;
+pub const MAX_INSTRS: usize = 40_000;
+pub const MAX_VREGS: usize = 8_000;
 const MAX_LIGHT_REWRITES: usize = 8;
 const MAX_SLICE: usize = 24;
 const MAX_BLOCK_INSTRS: usize = 2_048;
@@ -52,7 +52,7 @@ fn run_rewrites(function: &mut MirFunction, base: usize, cap: usize, weighted: b
     }
 }
 
-pub(crate) fn definition_counts(function: &MirFunction) -> Vec<u32> {
+pub fn definition_counts(function: &MirFunction) -> Vec<u32> {
     let mut counts = vec![0_u32; function.vregs.len()];
     for block in &function.blocks {
         for instr in &block.instrs {
@@ -66,7 +66,7 @@ pub(crate) fn definition_counts(function: &MirFunction) -> Vec<u32> {
     counts
 }
 
-pub(crate) fn use_counts(function: &MirFunction) -> Vec<u32> {
+pub fn use_counts(function: &MirFunction) -> Vec<u32> {
     let mut counts = vec![0_u32; function.vregs.len()];
     for block in &function.blocks {
         for instr in &block.instrs {
@@ -89,7 +89,7 @@ fn vreg_ty(function: &MirFunction, reg: MirVReg) -> Option<Ty> {
     function.vregs.get(reg.index()).map(|info| info.ty.clone())
 }
 
-pub(crate) fn eligible_ty(function: &MirFunction, instr: &MirInstr, defs: &[u32]) -> Option<Ty> {
+pub fn eligible_ty(function: &MirFunction, instr: &MirInstr, defs: &[u32]) -> Option<Ty> {
     let dest = crate::opt::defined_vreg(instr)?;
     if defs.get(dest.index()).copied() != Some(1) {
         return None;
@@ -172,7 +172,7 @@ fn plan_block(
     None
 }
 
-pub(crate) fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
+pub fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
     let Some(block) = function.blocks.get_mut(plan.block) else {
         return false;
     };

@@ -42,6 +42,9 @@ mod opt_conv_fft_emit;
 mod opt_conv_fft_match;
 mod opt_conv_fft_sites;
 mod opt_copy;
+mod opt_copy_loop;
+#[cfg(test)]
+mod opt_copy_loop_tests;
 mod opt_counts;
 mod opt_ctfe;
 mod opt_ctfe_exec;

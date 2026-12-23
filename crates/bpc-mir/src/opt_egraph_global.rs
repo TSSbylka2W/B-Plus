@@ -92,26 +92,33 @@ fn build_whole_graph(
     Some((egraph, classes))
 }
 
+struct GlobalCtx<'a> {
+    defs: &'a [u32],
+    uses: &'a [u32],
+    sites: &'a HashMap<MirVReg, (usize, usize)>,
+    dominators: &'a Dominators,
+    egraph: EGraph,
+    classes: HashMap<MirVReg, usize>,
+}
+
 fn plan_run(
     function: &MirFunction,
-    egraph: &mut EGraph,
-    classes: &HashMap<MirVReg, usize>,
+    ctx: &mut GlobalCtx<'_>,
     block_index: usize,
     start: usize,
     end: usize,
     ty: &Ty,
-    uses: &[u32],
-    sites: &HashMap<MirVReg, (usize, usize)>,
-    dominators: &Dominators,
 ) -> Option<Plan> {
     let slice = function.blocks.get(block_index)?.instrs.get(start..end)?;
-    let outputs = output_list(slice, uses)?;
+    let outputs = output_list(slice, ctx.uses)?;
     let output_classes: Vec<(MirVReg, usize)> = outputs
         .iter()
-        .map(|reg| Some((*reg, *classes.get(reg)?)))
+        .map(|reg| Some((*reg, *ctx.classes.get(reg)?)))
         .collect::<Option<Vec<_>>>()?;
     let old_cost = instrs_latency(slice);
     let params = &function.params;
+    let sites = ctx.sites;
+    let dominators = ctx.dominators;
     let allowed = |reg: MirVReg| {
         if params.contains(&reg) {
             return true;
@@ -128,7 +135,7 @@ fn plan_run(
         }
     };
     let emission = extract_and_emit_available(
-        egraph,
+        &mut ctx.egraph,
         &output_classes,
         function.vregs.len(),
         ty.clone(),
@@ -148,16 +155,7 @@ fn plan_run(
     })
 }
 
-fn rewrite_block(
-    function: &mut MirFunction,
-    egraph: &mut EGraph,
-    classes: &HashMap<MirVReg, usize>,
-    block_index: usize,
-    defs: &[u32],
-    uses: &[u32],
-    sites: &HashMap<MirVReg, (usize, usize)>,
-    dominators: &Dominators,
-) {
+fn rewrite_block(function: &mut MirFunction, ctx: &mut GlobalCtx<'_>, block_index: usize) {
     let mut position = 0;
     loop {
         let Some(block) = function.blocks.get(block_index) else {
@@ -166,28 +164,17 @@ fn rewrite_block(
         if position >= block.instrs.len() {
             return;
         }
-        let Some(first_ty) = eligible_ty(function, &block.instrs[position], defs) else {
+        let Some(first_ty) = eligible_ty(function, &block.instrs[position], ctx.defs) else {
             position += 1;
             continue;
         };
         let mut end = position + 1;
         while end < block.instrs.len()
-            && eligible_ty(function, &block.instrs[end], defs) == Some(first_ty.clone())
+            && eligible_ty(function, &block.instrs[end], ctx.defs) == Some(first_ty.clone())
         {
             end += 1;
         }
-        if let Some(plan) = plan_run(
-            function,
-            egraph,
-            classes,
-            block_index,
-            position,
-            end,
-            &first_ty,
-            uses,
-            sites,
-            dominators,
-        ) {
+        if let Some(plan) = plan_run(function, ctx, block_index, position, end, &first_ty) {
             let emitted = plan.emission.instrs.len();
             if apply_plan(function, plan) {
                 position += emitted;
@@ -221,16 +208,15 @@ pub fn reduce_egraph_global(function: &mut MirFunction) {
     };
     saturate(&mut egraph);
     let dominators = Dominators::compute(function);
+    let mut ctx = GlobalCtx {
+        defs: &defs,
+        uses: &uses,
+        sites: &sites,
+        dominators: &dominators,
+        egraph,
+        classes,
+    };
     for block_index in 0..function.blocks.len() {
-        rewrite_block(
-            function,
-            &mut egraph,
-            &classes,
-            block_index,
-            &defs,
-            &uses,
-            &sites,
-            &dominators,
-        );
+        rewrite_block(function, &mut ctx, block_index);
     }
 }

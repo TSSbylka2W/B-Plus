@@ -2,13 +2,12 @@ use super::Rules;
 use super::domain::Interval;
 use super::expr::Value;
 use super::float_domain::FloatInterval;
-use super::float_parse::{literal_is_f32, parse_literal};
+use super::float_parse::{literal_is_f32, parse_literal, parse_literal_f32};
 use super::index::{resolve_named, resolve_type_expr};
 use bpc_parser::ast::{Expr, ExprKind, Literal, SizeofOperand};
 use bpc_typecheck::Ty;
 
 impl Rules<'_> {
-    #[allow(clippy::cast_possible_truncation)]
     pub(super) fn eval_literal(&mut self, expr: &Expr, literal: &Literal) -> Value {
         match literal {
             Literal::Int(text) => {
@@ -30,24 +29,24 @@ impl Rules<'_> {
     }
 
     fn eval_float_literal(&mut self, expr: &Expr, text: &str) -> Value {
-        let wide = parse_literal(text);
         let ty = self.expr_ty(expr);
         let narrow = literal_is_f32(text) || matches!(ty, Ty::F32);
-        let value = match wide {
-            Some(raw) if narrow => f64::from(raw as f32),
-            Some(raw) => raw,
-            None => {
-                self.report(
-                    "E0468",
-                    format!("invalid float literal `{text}`"),
-                    expr.span,
-                    "use a finite decimal or exponent float literal",
-                );
-                return Value {
-                    float_interval: Some(FloatInterval::unknown()),
-                    ..Value::plain()
-                };
-            }
+        let parsed = if narrow {
+            parse_literal_f32(text).map(f64::from)
+        } else {
+            parse_literal(text)
+        };
+        let Some(value) = parsed else {
+            self.report(
+                "E0468",
+                format!("invalid float literal `{text}`"),
+                expr.span,
+                "use a finite decimal or exponent float literal",
+            );
+            return Value {
+                float_interval: Some(FloatInterval::unknown()),
+                ..Value::plain()
+            };
         };
         if !value.is_finite() {
             self.report(

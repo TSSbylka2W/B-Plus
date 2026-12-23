@@ -63,3 +63,5 @@ mod strict_thread_scope_tests;
 mod strict_total_tests;
 #[cfg(test)]
 mod strict_trait_tests;
+#[cfg(test)]
+mod strict_unified_tests;

@@ -5,6 +5,7 @@ mod args_compile;
 mod args_extra;
 mod args_free;
 mod args_synth;
+mod bake;
 mod commands;
 mod compile;
 mod diag_log;

@@ -41,8 +41,8 @@ impl Rules<'_> {
         if ty.is_float() {
             let left_ty = self.expr_ty(left);
             let right_ty = self.expr_ty(right);
-            let left_f = self.float_of(&left_value, &left_ty);
-            let right_f = self.float_of(&right_value, &right_ty);
+            let left_f = Self::float_of(&left_value, &left_ty);
+            let right_f = Self::float_of(&right_value, &right_ty);
             let result = self.float_binary_result(expr.span, op, &left_f, &right_f);
             return Value {
                 float_interval: Some(result),

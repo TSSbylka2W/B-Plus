@@ -38,6 +38,8 @@ Usage:
                       collect #[total] contracts into an axiom database
   bpc synth deduce <file> --goal <expr> [--param name:type]... [--require <expr>]...
                       compose axioms for a target ensures and verify via bpc-strict
+  bpc bake <weights.bin> [-o <layer_metal.bplus>]
+                      compile sparse BPLW weights into a #[plastic] B-Plus layer
   bpc doctor          run compiler and backend self-checks
   bpc llms            print the LLM-oriented B-Plus guide (llms.txt)
   bpc init [dir]      create a starter B-Plus project (main.bplus and llms.txt)
@@ -150,6 +152,8 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
         Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
+        Command::Bake { input, output } => crate::bake::run_bake(&input, &output)
+            .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
         Command::SynthAxioms { path, output } => crate::synth::run_axioms(&path, output.as_deref())
             .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
         Command::SynthDeduce {

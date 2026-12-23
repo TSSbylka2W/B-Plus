@@ -4,6 +4,12 @@ use super::expr::{ResourceRef, Value};
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
 
+pub(super) struct StoreTarget<'a> {
+    pub allow_unchecked: bool,
+    pub range: Option<&'a Interval>,
+    pub ty: &'a Ty,
+}
+
 impl Rules<'_> {
     pub(super) fn resource_transfer(&self, id: DefId, state: &mut State) {
         if !matches!(state.resources.get(&id), Some(ResourceState::Owned(_))) {
@@ -119,10 +125,11 @@ impl Rules<'_> {
         value: Value,
         state: &mut State,
         span: bpc_diagnostics::ByteSpan,
-        allow_unchecked: bool,
-        range: Option<&Interval>,
-        ty: &Ty,
+        target: &StoreTarget<'_>,
     ) {
+        let allow_unchecked = target.allow_unchecked;
+        let range = target.range;
+        let ty = target.ty;
         state.initialized.insert(id);
         state.invalidate_relations(id);
         self.overwrite_resource(id, &value, state, span);

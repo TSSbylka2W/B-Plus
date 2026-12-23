@@ -86,6 +86,8 @@ fn moves_hot_slot_field_first_and_narrows_slot() {
         slots: vec![slot.clone()],
         blocks,
         entry: MirBlockId::new(0),
+        algebra: bpc_hir::AlgebraMode::None,
+        neuro_flags: bpc_hir::NeuroFlags::NONE,
     };
     assert!(narrow_slots(&mut function));
     slot = function.slots[0].clone();

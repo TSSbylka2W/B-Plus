@@ -7,7 +7,7 @@ use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::Ty;
 
 impl Rules<'_> {
-    pub(super) fn float_of(&self, value: &Value, ty: &Ty) -> FloatInterval {
+    pub(super) fn float_of(value: &Value, ty: &Ty) -> FloatInterval {
         value.float_interval.clone().unwrap_or_else(|| {
             if ty.is_float() {
                 FloatInterval::from_type(ty)

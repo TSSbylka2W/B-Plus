@@ -6,7 +6,7 @@ fn bits_equal(left: f64, right: f64) -> bool {
 }
 
 fn is_zero(value: f64) -> bool {
-    value.to_bits() & 0x7fff_ffff_ffff_ffff == 0
+    value.to_bits().trailing_zeros() >= 63
 }
 
 fn positive_infinity(value: f64) -> bool {

@@ -9,6 +9,7 @@ publish.workspace = true
 bpc-hir = { path = "../bpc-hir" }
 bpc-mir = { path = "../bpc-mir" }
 bpc-parser = { path = "../bpc-parser" }
+bpc-sys = { path = "../bpc-sys" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 
 [dev-dependencies]

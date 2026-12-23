@@ -111,6 +111,10 @@ pub enum Command {
         path: String,
         output: Option<String>,
     },
+    Bake {
+        input: String,
+        output: String,
+    },
     SynthDeduce {
         path: String,
         goal: String,
@@ -153,6 +157,7 @@ where
         "dll" => crate::args_extra::dll_command(&mut iter),
         "hlsl" => crate::args_extra::hlsl_command(&mut iter),
         "synth" => crate::args_synth::synth_command(&mut iter),
+        "bake" => bake_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
         "llms" => reject_extra(&mut iter, Command::Llms),
         "init" => init_command(&mut iter),
@@ -166,6 +171,34 @@ where
             false,
         ),
     }
+}
+
+fn bake_command<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut input: Option<String> = None;
+    let mut output: Option<String> = None;
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
+                output = Some(value);
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
+            other => {
+                if input.is_some() {
+                    return Err(format!("unexpected argument `{other}`"));
+                }
+                input = Some(other.to_owned());
+            }
+        }
+    }
+    let input = input.ok_or_else(|| "missing weights file path".to_owned())?;
+    let output = output.unwrap_or_else(|| "layer_metal.bplus".to_owned());
+    Ok(Command::Bake { input, output })
 }
 
 fn write_command<I>(iter: &mut I, build: fn(String, bool) -> Command) -> Result<Command, String>

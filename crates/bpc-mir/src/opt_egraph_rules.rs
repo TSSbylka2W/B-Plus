@@ -136,7 +136,7 @@ fn apply_binary(
             changed |= apply_subtract(egraph, class, a, b, consts, by_class, budget);
         }
         BinaryOp::Multiply => {
-            changed |= apply_multiply(egraph, class, a, b, va, vb, budget, &mut merge_const);
+            changed |= apply_multiply(egraph, class, (a, b), (va, vb), budget, &mut merge_const);
         }
         BinaryOp::Divide => {
             if vb == Some(1) {

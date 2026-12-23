@@ -4,12 +4,16 @@ use bpc_parser::ast::{BinaryOp, UnaryOp};
 
 pub fn op_latency(op: BinaryOp) -> u64 {
     match op {
-        BinaryOp::Add | BinaryOp::Subtract => 1,
         BinaryOp::Multiply => 3,
         BinaryOp::Divide | BinaryOp::Remainder => 20,
-        BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor => 1,
-        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 1,
-        BinaryOp::Equal
+        BinaryOp::Add
+        | BinaryOp::Subtract
+        | BinaryOp::BitAnd
+        | BinaryOp::BitOr
+        | BinaryOp::BitXor
+        | BinaryOp::ShiftLeft
+        | BinaryOp::ShiftRight
+        | BinaryOp::Equal
         | BinaryOp::NotEqual
         | BinaryOp::Less
         | BinaryOp::LessEqual

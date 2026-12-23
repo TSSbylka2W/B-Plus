@@ -15,7 +15,7 @@ fn bits_equal(left: f64, right: f64) -> bool {
 }
 
 fn is_zero(value: f64) -> bool {
-    value.to_bits() & 0x7fff_ffff_ffff_ffff == 0
+    value.to_bits().trailing_zeros() >= 63
 }
 
 fn clean(value: f64) -> f64 {
@@ -41,6 +41,26 @@ impl PartialEq for FloatInterval {
 }
 
 impl Eq for FloatInterval {}
+
+fn approx_f64(value: i128) -> f64 {
+    value.to_string().parse::<f64>().unwrap_or(if value < 0 {
+        f64::NEG_INFINITY
+    } else {
+        f64::INFINITY
+    })
+}
+
+fn approx_gt_int(approx: f64, value: i128) -> bool {
+    format!("{approx:.0}")
+        .parse::<i128>()
+        .map_or(approx > 0.0, |back| back > value)
+}
+
+fn approx_lt_int(approx: f64, value: i128) -> bool {
+    format!("{approx:.0}")
+        .parse::<i128>()
+        .map_or(approx < 0.0, |back| back < value)
+}
 
 impl FloatInterval {
     pub fn unknown() -> Self {
@@ -103,9 +123,8 @@ impl FloatInterval {
     fn lower_bound(bound: &Bound) -> f64 {
         match bound {
             Bound::Const(value) => {
-                let approx = *value as f64;
-                let back = approx as i128;
-                if back > *value {
+                let approx = approx_f64(*value);
+                if approx_gt_int(approx, *value) {
                     approx.next_down()
                 } else {
                     approx
@@ -119,9 +138,8 @@ impl FloatInterval {
     fn upper_bound(bound: &Bound) -> f64 {
         match bound {
             Bound::Const(value) => {
-                let approx = *value as f64;
-                let back = approx as i128;
-                if back < *value {
+                let approx = approx_f64(*value);
+                if approx_lt_int(approx, *value) {
                     approx.next_up()
                 } else {
                     approx
@@ -254,5 +272,24 @@ impl FloatInterval {
         narrowed.may_infinite |= self.may_infinite;
         narrowed.may_zero = self.may_zero && narrowed.lo <= 0.0 && narrowed.hi >= 0.0;
         narrowed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FloatInterval;
+
+    #[test]
+    fn arithmetic_and_join_are_consistent() {
+        let left = FloatInterval::from_f64(2.0);
+        let right = FloatInterval::from_f64(4.0);
+        assert_eq!(left.add(&right).exact_value(), Some(6.0));
+        assert_eq!(left.divide(&right).exact_value(), Some(0.5));
+        let zero = FloatInterval::from_f64(0.0);
+        assert!(zero.definitely_zero());
+        let bad = left.divide(&zero);
+        assert!(bad.may_be_nonfinite() || bad.may_nan);
+        let wide = left.join(&right);
+        assert!(wide.lo <= 2.0 && wide.hi >= 4.0);
     }
 }

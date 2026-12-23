@@ -1,6 +1,7 @@
 mod error;
 mod event;
 mod ffi;
+mod jit;
 mod random;
 mod raw;
 pub mod simd;
@@ -12,6 +13,7 @@ mod uring_ops;
 
 pub use error::SysError;
 pub use event::EventLoop;
+pub use jit::ExecutablePage;
 pub use random::fill_random;
 pub use raw::RawSocket;
 pub use socket::{TcpListener, TcpStream};
