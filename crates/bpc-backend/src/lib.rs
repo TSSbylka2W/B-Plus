@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod abi;
+pub mod aosoa;
 mod asm_runtime;
 mod atomic_runtime;
 pub mod bitmask_ring;

@@ -13,6 +13,26 @@ pub struct CallContext<'a> {
 
 pub const MIN_VALUE: i64 = i64::MIN;
 pub const MAX_VALUE: i64 = i64::MAX;
+const MAX_DENSE_CELLS: usize = 100_000;
+const MAX_POSITION_CELLS: usize = 250_000;
+
+pub fn dense_states_allowed(function: &MirFunction) -> bool {
+    let count = function.vregs.len();
+    let blocks = function.blocks.len();
+    if count == 0 || blocks == 0 {
+        return true;
+    }
+    count.saturating_mul(blocks) <= MAX_DENSE_CELLS
+}
+
+fn position_cells_allowed(function: &MirFunction) -> bool {
+    let count = function.vregs.len();
+    let instrs: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
+    if count == 0 || instrs == 0 {
+        return true;
+    }
+    count.saturating_mul(instrs) <= MAX_POSITION_CELLS
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Range {
@@ -103,7 +123,13 @@ pub fn position_ranges_with(
     calls: Option<&CallContext<'_>>,
 ) -> Vec<Vec<Vec<Range>>> {
     let count = function.vregs.len();
+    if !position_cells_allowed(function) {
+        return vec![Vec::new(); function.blocks.len()];
+    }
     let states = crate::opt_bce::range_states_with(function, calls);
+    if states.iter().all(Option::is_none) {
+        return vec![Vec::new(); function.blocks.len()];
+    }
     function
         .blocks
         .iter()

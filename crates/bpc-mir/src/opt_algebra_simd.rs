@@ -1,4 +1,5 @@
 use crate::ir::{MirFunction, MirInstr, VectorSimdKind};
+use crate::opt_telemetry::{record_applied, record_run, record_skip};
 use bpc_hir::AlgebraMode;
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::{IntKind, Ty};
@@ -32,7 +33,29 @@ fn simd_kind(mode: AlgebraMode, plastic: bool, op: BinaryOp, ty: &Ty) -> Option<
     }
 }
 
+fn tropical_mul(mode: AlgebraMode, op: BinaryOp, ty: &Ty) -> bool {
+    ty.vector_int_parts()
+        .is_some_and(|(kind, _)| kind.size() == 4)
+        && mode == AlgebraMode::Tropical
+        && op == BinaryOp::Multiply
+}
+
+fn skip_reason(mode: AlgebraMode, plastic: bool, ty: &Ty) -> &'static str {
+    if !valid_width(ty) {
+        return "width";
+    }
+    let Some((kind, _)) = ty.vector_int_parts() else {
+        return "mode";
+    };
+    let lane_ok = match mode {
+        AlgebraMode::None => plastic && kind == IntKind::U8,
+        AlgebraMode::Tropical | AlgebraMode::Galois => kind.size() == 4,
+    };
+    if lane_ok { "unsupported_op" } else { "mode" }
+}
+
 pub fn lower_vector_simd(function: &mut MirFunction) -> bool {
+    record_run("simd");
     let mode = function.algebra;
     let plastic = function.neuro_flags.saturating();
     let mut changed = false;
@@ -57,16 +80,16 @@ pub fn lower_vector_simd(function: &mut MirFunction) -> bool {
                     ty: ty.clone(),
                 };
                 changed = true;
+                record_applied("simd", 1);
                 continue;
             }
-            if let Some((kind, _)) = ty.vector_int_parts()
-                && kind.size() == 4
-                && mode == AlgebraMode::Tropical
-                && *op == BinaryOp::Multiply
-            {
+            if tropical_mul(mode, *op, ty) {
                 *op = BinaryOp::Add;
                 changed = true;
+                record_applied("simd", 1);
+                continue;
             }
+            record_skip("simd", skip_reason(mode, plastic, ty));
         }
     }
     changed

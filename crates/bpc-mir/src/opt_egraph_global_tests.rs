@@ -92,3 +92,28 @@ fn global_egraph_preserves_loop_results() {
         );
     }
 }
+
+#[test]
+fn egraph_records_applied_and_skip_telemetry() {
+    let mut function = int_function(
+        1,
+        vec![None],
+        4,
+        vec![constant(2, 8), binary(3, BinaryOp::Multiply, 0, 2)],
+        reg(3),
+    );
+    crate::opt_telemetry::reset_opt_report();
+    reduce_egraph(&mut function);
+    let report = crate::opt_telemetry::take_opt_report();
+    let stats = report.passes.get("egraph").cloned().unwrap_or_default();
+    assert_eq!(stats.runs, 1);
+    assert!(stats.applied >= 1);
+    let mut plain = int_function(1, vec![None], 2, vec![constant(1, 7)], reg(1));
+    crate::opt_telemetry::reset_opt_report();
+    crate::opt_egraph::reduce_egraph_light(&mut plain);
+    let report = crate::opt_telemetry::take_opt_report();
+    let stats = report.passes.get("egraph").cloned().unwrap_or_default();
+    assert_eq!(stats.runs, 1);
+    assert_eq!(stats.skipped, 1);
+    assert_eq!(stats.skip_reasons.get("no_match"), Some(&1));
+}

@@ -85,6 +85,7 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::MemConstEq
         | BuiltinFunction::SecretEqCt
         | BuiltinFunction::MemCopy => index == 0 || index == 1,
+        BuiltinFunction::MemFindPattern => index == 0 || index == 2,
         _ => false,
     }
 }
@@ -118,7 +119,6 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         | BuiltinFunction::CtzI64
         | BuiltinFunction::MemAlloc
         | BuiltinFunction::MemAllocZeroed
-        | BuiltinFunction::MemFindPattern
         | BuiltinFunction::PinCurrentThread
         | BuiltinFunction::AfXdpOpen
         | BuiltinFunction::AfXdpClose
@@ -151,6 +151,7 @@ pub fn runtime_param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         BuiltinFunction::MemConstEq | BuiltinFunction::SecretEqCt | BuiltinFunction::MemCopy => {
             vec![PTR, PTR, I64]
         }
+        BuiltinFunction::MemFindPattern => vec![PTR, I64, PTR, I64],
         BuiltinFunction::TaintSliceChecked => vec![PTR, I64, I64, I64],
         BuiltinFunction::MemSet | BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 => {
             vec![PTR, I64, I64]

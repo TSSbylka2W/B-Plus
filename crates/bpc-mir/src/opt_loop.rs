@@ -11,17 +11,13 @@ pub fn find_loops(function: &MirFunction) -> Vec<Loop> {
         return Vec::new();
     }
     let predecessors = collect_predecessors(function);
-    let dominators = compute_dominators(&predecessors, function.entry.index());
+    let dominators = crate::opt_dom::Dominators::compute(function);
     let mut headers: Vec<usize> = Vec::new();
     let mut sources: Vec<Vec<usize>> = Vec::new();
     for (source, block) in function.blocks.iter().enumerate() {
         for header in successors(block.terminator.as_ref()) {
-            let dominated = dominators
-                .get(source)
-                .and_then(|row| row.get(header))
-                .copied()
-                .unwrap_or(false);
-            if !dominated || header >= count {
+            let dominated = header < count && dominators.dominates(header, source);
+            if !dominated {
                 continue;
             }
             let index = headers
@@ -84,50 +80,6 @@ fn successors(terminator: Option<&MirTerminator>) -> Vec<usize> {
         }) => vec![then_block.index(), else_block.index()],
         _ => Vec::new(),
     }
-}
-
-fn compute_dominators(predecessors: &[Vec<usize>], entry: usize) -> Vec<Vec<bool>> {
-    let count = predecessors.len();
-    let mut dominators = vec![vec![true; count]; count];
-    if let Some(first) = dominators.get_mut(entry) {
-        first.fill(false);
-        if let Some(slot) = first.get_mut(entry) {
-            *slot = true;
-        }
-    }
-    loop {
-        let mut changed = false;
-        for block in 0..count {
-            if block == entry {
-                continue;
-            }
-            let mut next = vec![true; count];
-            let preds = predecessors.get(block).map_or(&[][..], Vec::as_slice);
-            if preds.is_empty() {
-                next.fill(false);
-            }
-            for &pred in preds {
-                if let Some(row) = dominators.get(pred) {
-                    for (slot, value) in next.iter_mut().zip(row) {
-                        *slot = *slot && *value;
-                    }
-                }
-            }
-            if let Some(slot) = next.get_mut(block) {
-                *slot = true;
-            }
-            if dominators.get(block) != Some(&next) {
-                if let Some(slot) = dominators.get_mut(block) {
-                    *slot = next;
-                }
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    dominators
 }
 
 fn collect_members(

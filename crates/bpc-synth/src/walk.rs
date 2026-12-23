@@ -1,6 +1,8 @@
 use crate::ast::strip;
 use crate::unify::substitute;
-use bpc_parser::ast::{Block, Expr, ExprKind, ItemKind, MatchArm, Program, Stmt, StmtKind};
+use bpc_parser::ast::{
+    Block, Expr, ExprKind, FieldInit, ItemKind, MatchArm, Program, SizeofOperand, Stmt, StmtKind,
+};
 use std::collections::BTreeMap;
 
 pub fn substitute_call_site(
@@ -141,6 +143,16 @@ impl Walker<'_> {
                 element: Box::new(self.expr(element)),
                 count: *count,
             },
+            ExprKind::StructLiteral { name, fields } => ExprKind::StructLiteral {
+                name: name.clone(),
+                fields: fields
+                    .iter()
+                    .map(|field| FieldInit {
+                        name: field.name.clone(),
+                        value: self.expr(&field.value),
+                    })
+                    .collect(),
+            },
             ExprKind::If {
                 condition,
                 then_branch,
@@ -182,17 +194,27 @@ impl Walker<'_> {
             ExprKind::Return(value) => {
                 ExprKind::Return(value.as_ref().map(|item| Box::new(self.expr(item))))
             }
+            ExprKind::Break => ExprKind::Break,
+            ExprKind::Continue => ExprKind::Continue,
             ExprKind::Try(inner) => ExprKind::Try(Box::new(self.expr(inner))),
+            ExprKind::Sizeof(operand) => ExprKind::Sizeof(self.sizeof(operand)),
+            ExprKind::Alignof(operand) => ExprKind::Alignof(self.sizeof(operand)),
             ExprKind::Cast { operand, target } => ExprKind::Cast {
                 operand: Box::new(self.expr(operand)),
                 target: target.clone(),
             },
             ExprKind::Paren(inner) => ExprKind::Paren(Box::new(self.expr(inner))),
-            other => other.clone(),
         };
         Expr {
             kind: rebuilt,
             span: expr.span,
+        }
+    }
+
+    fn sizeof(&mut self, operand: &SizeofOperand) -> SizeofOperand {
+        match operand {
+            SizeofOperand::Type(ty) => SizeofOperand::Type(ty.clone()),
+            SizeofOperand::Expr(expr) => SizeofOperand::Expr(Box::new(self.expr(expr))),
         }
     }
 }

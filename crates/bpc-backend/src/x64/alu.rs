@@ -30,7 +30,7 @@ impl Assembler {
     }
 
     pub fn bsf32(&mut self, dest: Reg, source: Reg) {
-        self.rex_opt(false, source.code(), 0, dest.code());
+        self.rex_opt(false, dest.code(), 0, source.code());
         self.byte(0x0F);
         self.byte(0xBC);
         self.modrm(3, dest.code(), source.code());

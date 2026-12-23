@@ -83,3 +83,29 @@ fn converts_boolean_mask_update_in_loop() {
     assert_eq!(select_count(mask_loop), 1);
     assert_eq!(branch_count(mask_loop), 1);
 }
+
+#[test]
+fn if_convert_records_applied_and_skip_telemetry() {
+    let mut raw = lower_raw(HEAVY_LOOP);
+    let heavy = raw
+        .functions
+        .iter_mut()
+        .find(|item| item.name == "heavy_loop")
+        .expect("heavy_loop function");
+    crate::opt_telemetry::reset_opt_report();
+    assert!(crate::opt_if_convert::convert_if_statements(heavy) >= 1);
+    let report = crate::opt_telemetry::take_opt_report();
+    let stats = report.passes.get("if_convert").cloned().unwrap_or_default();
+    assert_eq!(stats.runs, 1);
+    assert!(stats.applied >= 1);
+    let plain = "fn work(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(work(2)) }\n";
+    let raw = lower_raw(plain);
+    let work = function(&raw, "work");
+    let mut work = work.clone();
+    crate::opt_telemetry::reset_opt_report();
+    assert_eq!(crate::opt_if_convert::convert_if_statements(&mut work), 0);
+    let report = crate::opt_telemetry::take_opt_report();
+    let stats = report.passes.get("if_convert").cloned().unwrap_or_default();
+    assert_eq!(stats.skipped, 1);
+    assert_eq!(stats.skip_reasons.get("no_loops"), Some(&1));
+}

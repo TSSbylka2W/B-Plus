@@ -58,6 +58,7 @@ pub enum Command {
         backend: Option<Backend>,
         release: bool,
         freestanding: Option<crate::args_free::FreeOptions>,
+        opt_report: bool,
     },
     Build {
         path: String,
@@ -66,6 +67,7 @@ pub enum Command {
         backend: Option<Backend>,
         release: bool,
         freestanding: Option<crate::args_free::FreeOptions>,
+        opt_report: bool,
     },
     EmitLlvm {
         path: String,
@@ -120,6 +122,8 @@ pub enum Command {
         goal: String,
         params: Vec<String>,
         requires: Vec<String>,
+        substitute: Option<String>,
+        output: Option<String>,
     },
     Init {
         path: Option<String>,

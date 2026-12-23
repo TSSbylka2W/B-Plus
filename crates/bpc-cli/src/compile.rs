@@ -32,8 +32,10 @@ pub fn run(
     backend: Option<Backend>,
     release: bool,
     freestanding: Option<&FreeOptions>,
+    opt_report: bool,
 ) -> Result<u8, CliError> {
     let program = pipeline::lower_file(path)?;
+    emit_opt_report(opt_report)?;
     execute(Request {
         program: &program,
         source: path,
@@ -53,8 +55,10 @@ pub fn build(
     backend: Option<Backend>,
     release: bool,
     freestanding: Option<&FreeOptions>,
+    opt_report: bool,
 ) -> Result<u8, CliError> {
     let program = pipeline::lower_file(path)?;
+    emit_opt_report(opt_report)?;
     execute(Request {
         program: &program,
         source: path,
@@ -65,6 +69,14 @@ pub fn build(
         release,
         freestanding,
     })
+}
+
+fn emit_opt_report(enabled: bool) -> Result<(), CliError> {
+    if !enabled {
+        return Ok(());
+    }
+    let report = bpc_mir::take_opt_report();
+    native::write_stdout(report.render().as_bytes())
 }
 
 fn execute(request: Request<'_>) -> Result<u8, CliError> {

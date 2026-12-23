@@ -5,21 +5,66 @@ use std::collections::HashMap;
 
 pub use crate::opt_const::{const_instr, set_const};
 
+thread_local! {
+    static PASS_PROFILE: std::cell::RefCell<std::collections::BTreeMap<&'static str, (f64, u64)>> =
+        std::cell::RefCell::new(std::collections::BTreeMap::new());
+}
+
+fn profile_pass(name: &'static str, start: std::time::Instant) {
+    if std::env::var_os("BPC_PROFILE_PASSES").is_none() {
+        return;
+    }
+    let ms = start.elapsed().as_secs_f64() * 1000.0;
+    let _ = PASS_PROFILE.try_with(|cell| {
+        if let Ok(mut map) = cell.try_borrow_mut() {
+            let entry = map.entry(name).or_insert((0.0, 0));
+            entry.0 += ms;
+            entry.1 += 1;
+        }
+    });
+}
+
+fn dump_profile() {
+    if std::env::var_os("BPC_PROFILE_PASSES").is_none() {
+        return;
+    }
+    let _ = PASS_PROFILE.try_with(|cell| {
+        if let Ok(map) = cell.try_borrow() {
+            for (name, (ms, calls)) in map.iter() {
+                eprintln!("PASS {name}: {ms:.2} ms calls={calls}");
+            }
+        }
+    });
+}
+
 pub fn optimize_program(program: &mut MirProgram) {
+    optimize_program_with_profile(program, &crate::opt_pgo::Profile::new());
+}
+
+pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) {
+    crate::opt_telemetry::reset_opt_report();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
+    let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins);
+        optimize_function(function, &builtins, false);
     }
-    crate::opt_inline::inline_program(program);
+    profile_pass("phase_first", phase_start);
+    let phase_start = std::time::Instant::now();
+    let _ = crate::opt_inline::inline_program(program);
+    let _ = crate::opt_partial_eval::specialize_program(program);
+    profile_pass("phase_inline2", phase_start);
+    let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins);
+        optimize_function(function, &builtins, true);
     }
+    profile_pass("phase_second", phase_start);
+    let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
         if function.secret {
             continue;
@@ -27,6 +72,8 @@ pub fn optimize_program(program: &mut MirProgram) {
         crate::opt_algebra_simd::lower_vector_simd(function);
         verify_after_pass(function, "lower_vector_simd");
     }
+    profile_pass("phase_lower_simd", phase_start);
+    let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
         if function.secret {
             continue;
@@ -34,7 +81,11 @@ pub fn optimize_program(program: &mut MirProgram) {
         crate::opt_prefetch::optimize_prefetch(function);
         verify_after_pass(function, "optimize_prefetch");
     }
+    profile_pass("phase_prefetch", phase_start);
+    let phase_start = std::time::Instant::now();
     crate::opt_return_range::infer_return_ranges(program);
+    profile_pass("phase_return_range", phase_start);
+    let phase_start = std::time::Instant::now();
     crate::opt_string_free::free_strings(program);
     for function in &program.functions {
         if function.secret {
@@ -42,6 +93,9 @@ pub fn optimize_program(program: &mut MirProgram) {
         }
         verify_after_pass(function, "free_strings");
     }
+    profile_pass("phase_free_strings", phase_start);
+    crate::opt_pgo::apply_profile(program, profile);
+    dump_profile();
 }
 
 fn verify_after_pass(function: &MirFunction, stage: &str) {
@@ -68,6 +122,7 @@ pub fn optimize_function_before_stream_fusion(function: &mut MirFunction) {
 }
 
 fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
+    let core_start = std::time::Instant::now();
     crate::opt_const::fold_constants(function);
     verify_after_pass(function, "fold_constants");
     crate::opt_cfg::remove_unreachable(function);
@@ -79,21 +134,31 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_assign::coalesce_into_def(function);
     crate::opt_copy::coalesce_single_def_copies(function);
     crate::opt_slot_copy::forward_slot_copies(function);
+    let start = std::time::Instant::now();
     crate::opt_bce::eliminate_bounds_checks(function);
+    profile_pass("bce", start);
     verify_after_pass(function, "eliminate_bounds_checks");
+    let start = std::time::Instant::now();
     crate::opt_strength::reduce_strength(function);
+    profile_pass("strength", start);
+    let start = std::time::Instant::now();
     crate::opt_hensel::reduce_hensel(function);
+    profile_pass("hensel", start);
     verify_after_pass(function, "reduce_hensel");
     crate::opt_hensel_div::reduce_hensel_divisibility(function);
     verify_after_pass(function, "reduce_hensel_divisibility");
+    let start = std::time::Instant::now();
     crate::opt_algebra::simplify_algebra(function);
+    profile_pass("algebra", start);
     crate::opt_parity::simplify_parity_remainders(function);
     verify_after_pass(function, "simplify_parity_remainders");
     crate::opt_anf::simplify_anf(function);
     verify_after_pass(function, "simplify_anf");
     crate::opt_superopt::reduce_superopt(function);
     verify_after_pass(function, "reduce_superopt");
+    let start = std::time::Instant::now();
     crate::opt_egraph::reduce_egraph(function);
+    profile_pass("egraph", start);
     verify_after_pass(function, "reduce_egraph");
     crate::opt_conv_fft::reduce_conv_fft(function);
     verify_after_pass(function, "reduce_conv_fft");
@@ -101,15 +166,21 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "reduce_dual_products");
     crate::opt_bilinear::reduce_bilinear(function);
     verify_after_pass(function, "reduce_bilinear");
+    let start = std::time::Instant::now();
     crate::opt_egraph::reduce_egraph_light(function);
+    profile_pass("egraph_light", start);
     verify_after_pass(function, "reduce_egraph_light");
     crate::opt_closed_form::reduce_closed_form(function);
     verify_after_pass(function, "reduce_closed_form");
     crate::opt_gosper::reduce_gosper(function);
     verify_after_pass(function, "reduce_gosper");
+    let start = std::time::Instant::now();
     crate::opt_branch::fold_proven_branches(function);
+    profile_pass("proven", start);
     crate::opt_cfg::remove_unreachable(function);
+    let start = std::time::Instant::now();
     crate::opt_lattice_flow::fold_lattice_branches(function);
+    profile_pass("fold_lattice", start);
     verify_after_pass(function, "fold_lattice_branches");
     crate::opt_cfg::remove_unreachable(function);
     crate::opt_select::select_diamonds(function);
@@ -119,8 +190,12 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     crate::opt_lut_synth::synthesize_luts(function);
     verify_after_pass(function, "synthesize_luts");
     crate::opt_select_div::specialize_select_divisions(function);
+    let start = std::time::Instant::now();
     crate::opt_chain::simplify_address_chains(function);
+    profile_pass("chains", start);
+    let start = std::time::Instant::now();
     crate::opt_mem::forward_memory(function);
+    profile_pass("forward_mem", start);
     crate::opt_copy::propagate_copies(function);
     crate::opt_copy::coalesce_single_def_copies(function);
     verify_after_pass(function, "forward_memory");
@@ -144,19 +219,52 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "lower_copy_loops");
     crate::opt_dse::eliminate_dead_stores(function);
     crate::opt_cfg::eliminate_dead_code(function);
+    profile_pass("core_total", core_start);
     verify_after_pass(function, "eliminate_dead_stores");
 }
 
-fn optimize_function(function: &mut MirFunction, builtins: &HashMap<FunctionId, BuiltinFunction>) {
+fn vectorize_and_split(
+    function: &mut MirFunction,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+) -> bool {
+    let mut changed = crate::opt_vectorize::vectorize_loops(function, builtins);
+    verify_after_pass(function, "vectorize");
+    let model = crate::opt_hw_model::HwModel::detect();
+    if crate::opt_multiversion::split_loops_with_builtins(function, &model, builtins) {
+        changed = true;
+        verify_after_pass(function, "split_loops");
+    }
+    changed
+}
+
+fn optimize_function(
+    function: &mut MirFunction,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+    vectorize: bool,
+) {
+    let fn_start = std::time::Instant::now();
     optimize_function_before_polyhedral(function);
     crate::opt_tropical::reduce_tropical(function, builtins);
     verify_after_pass(function, "reduce_tropical");
+    let start = std::time::Instant::now();
     crate::opt_polyhedral::optimize_polyhedral(function);
+    profile_pass("polyhedral", start);
     verify_after_pass(function, "optimize_polyhedral");
-    let model = crate::opt_hw_model::HwModel::detect();
-    if crate::opt_multiversion::split_loops(function, &model) {
-        verify_after_pass(function, "split_loops");
+    if vectorize {
+        let start = std::time::Instant::now();
+        vectorize_and_split(function, builtins);
+        profile_pass("vectorize", start);
     }
+    let start = std::time::Instant::now();
+    optimize_function_tail(function, builtins);
+    profile_pass("tail_total", start);
+    profile_pass("fn_total", fn_start);
+}
+
+fn optimize_function_tail(
+    function: &mut MirFunction,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+) {
     crate::opt_memory_pack::optimize_memory_pack(function, builtins);
     verify_after_pass(function, "optimize_memory_pack");
     crate::opt_buffer_coloring::color_buffers(function, builtins);

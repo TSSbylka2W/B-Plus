@@ -6,6 +6,57 @@ use crate::opt_polyhedral_eval_tests::run_function;
 use crate::opt_polyhedral_nest::analyze_nests;
 use crate::opt_polyhedral_wavefront::wavefront_legal;
 use crate::opt_stage5_tests::{function, lower_raw, optimized};
+use bpc_hir::BuiltinFunction;
+use bpc_hir::FunctionId;
+use std::collections::HashMap;
+
+const RUNTIME_LOOP: &str = "fn work(n: i64[0..8]) -> i64 {\n\
+    var a: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
+    var b: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]\n\
+    for i in 0..n {\n\
+        b[i] = a[i] * 3 + 1\n\
+    }\n\
+    return b[7] + a[0]\n\
+    }\n\
+    fn main() { print_i64(work(7)) }\n";
+
+const SLICE_SUM: &str = "fn sum(values: []i64) -> i64 {\n\
+    var total: i64 = 0\n\
+    var i: i64 = 0\n\
+    while i < len(values) {\n\
+        total += values[i]\n\
+        i += 1\n\
+    }\n\
+    return total\n\
+    }\n\
+    fn main() {\n\
+        var xs: [11]i64 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]\n\
+        var s: []i64 = xs\n\
+        print_i64(sum(s))\n\
+    }\n";
+
+fn lower_strict(source: &str) -> Option<crate::ir::MirProgram> {
+    let parsed = bpc_parser::parse_program(source, "test.bplus").ok()?;
+    let resolution = bpc_resolver::resolve_program(&parsed, "test.bplus").ok()?;
+    let checked = bpc_typecheck::check_program(&parsed, &resolution, "test.bplus").ok()?;
+    let analysis =
+        bpc_strict::check_strict_with_analysis(&parsed, &resolution, &checked, "test.bplus")
+            .ok()?;
+    let hir = bpc_hir::lower_program_with_proven_indices(
+        &parsed,
+        &resolution,
+        &checked,
+        "test.bplus",
+        analysis.proven_indices(),
+    )
+    .ok()?;
+    let bir = bpc_bir::lower_program(&hir, "test.bplus").ok()?;
+    crate::lower_program(&hir, &bir, "test.bplus").ok()
+}
+
+fn builtin_map(program: &crate::ir::MirProgram) -> HashMap<FunctionId, BuiltinFunction> {
+    program.builtins.iter().copied().collect()
+}
 
 const TWO_D: &str = "fn work(n: i64[0..8]) -> i64 {\n\
     var a: [8][8]i64 = [[1; 8]; 8]\n\
@@ -156,4 +207,91 @@ fn multiversion_requires_proven_trip_count_and_whitelist() {
     assert!(crate::opt_multiversion::split_loops(&mut candidate, &model));
     let again = crate::opt_multiversion::split_loops(&mut candidate, &model);
     assert!(!again || candidate.blocks.len() > raw.blocks.len());
+}
+
+#[test]
+fn multiversion_runtime_bound_loop_preserves_results() {
+    let program = before_polyhedral(RUNTIME_LOOP);
+    let raw = function(&program, "work").clone();
+    let model = HwModel::detect();
+    let builtins = builtin_map(&program);
+    let mut candidate = raw.clone();
+    assert!(crate::opt_multiversion::split_loops_with_builtins(
+        &mut candidate,
+        &model,
+        &builtins
+    ));
+    assert!(candidate.blocks.len() > raw.blocks.len());
+    assert!(crate::verify::verify_one(&candidate));
+    for input in [0_u64, 1, 2, 3, 4, 5, 6, 7, 8] {
+        assert_eq!(
+            run_function(&raw, input),
+            run_function(&candidate, input),
+            "runtime bound input {input}"
+        );
+    }
+}
+
+#[test]
+fn multiversion_accepts_runtime_slice_length_bound() {
+    let mut program = lower_strict(SLICE_SUM).expect("strict slice program");
+    for function in &mut program.functions {
+        if function.name == "sum" {
+            crate::opt::optimize_function_before_polyhedral(function);
+        }
+    }
+    let raw = function(&program, "sum").clone();
+    let builtins = builtin_map(&program);
+    let model = HwModel::detect();
+    let mut candidate = raw.clone();
+    crate::opt_telemetry::reset_opt_report();
+    let split =
+        crate::opt_multiversion::split_loops_with_builtins(&mut candidate, &model, &builtins);
+    let report = crate::opt_telemetry::take_opt_report();
+    assert!(
+        split,
+        "slice loop skipped: {:?}",
+        report.passes.get("multiversion")
+    );
+    assert!(candidate.blocks.len() > raw.blocks.len());
+    assert!(crate::verify::verify_one(&candidate));
+    for function in &mut program.functions {
+        if function.name == "sum" {
+            *function = candidate.clone();
+        }
+    }
+    assert!(crate::verify_program(&program, "test.bplus").is_ok());
+}
+
+#[test]
+fn multiversion_skips_unproven_runtime_bound() {
+    let source = "fn work(n: i64) -> i64 {\n\
+        var a: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
+        var total: i64 = 0\n\
+        for i in 0..n {\n\
+            total += a[i]\n\
+        }\n\
+        return total\n\
+        }\n\
+        fn main() { print_i64(work(7)) }\n";
+    let program = before_polyhedral(source);
+    let mut candidate = function(&program, "work").clone();
+    let model = HwModel::detect();
+    let builtins = builtin_map(&program);
+    crate::opt_telemetry::reset_opt_report();
+    assert!(!crate::opt_multiversion::split_loops_with_builtins(
+        &mut candidate,
+        &model,
+        &builtins
+    ));
+    let report = crate::opt_telemetry::take_opt_report();
+    let stats = report.passes["multiversion"].clone();
+    assert!(stats.skipped >= 1);
+    assert!(
+        stats
+            .skip_reasons
+            .get("bound_unproven")
+            .map_or(0, |count| *count)
+            >= 1
+    );
 }

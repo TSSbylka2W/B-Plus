@@ -1,6 +1,6 @@
 use crate::{
     Algebra, AxiomDb, EGraph, deduce, optimize_expr, parse_expr_text, render_expr,
-    substitute_call_site, verify_program_text,
+    substitute_call_site, substitute_source_call_site, verify_program_text,
 };
 use bpc_parser::ast::{Expr, TypeExpr};
 
@@ -164,4 +164,36 @@ fn call_site_substitution_replaces_calls_with_arguments() {
     let probe = parse("x");
     let (_, remaining) = substitute_call_site(&rewritten, "inc", &probe, &["x".to_owned()]);
     assert_eq!(remaining, 0);
+}
+
+#[test]
+fn source_call_site_substitution_handles_nested_calls_and_all_positions() {
+    let source = "fn inc(x: i64) -> i64 { return x + 0 }\n\
+        fn target(x: i64) -> i64 {\n\
+        let v: i64 = if inc(inc(x)) > 0 { inc(x) } else { inc(1) }\n\
+        let xs: [2]i64 = [inc(2), inc(3)]\n\
+        return v + xs[0]\n\
+        }\n\
+        fn main() { print_i64(target(1)) }\n";
+    let replacement = parse("x + 0");
+    let (rewritten, count) = match substitute_source_call_site(
+        source,
+        "inc",
+        &replacement,
+        &["x".to_owned()],
+    ) {
+        Ok(result) => result,
+        Err(error) => panic!("rewrite failed: {error}"),
+    };
+    assert_eq!(count, 6);
+    assert_eq!(rewritten.matches("inc(").count(), 1, "{rewritten}");
+    assert!(rewritten.contains("((x + 0) + 0)"), "{rewritten}");
+    assert!(rewritten.contains("(1 + 0)"), "{rewritten}");
+    assert!(rewritten.contains("(2 + 0)"), "{rewritten}");
+    assert!(rewritten.contains("(3 + 0)"), "{rewritten}");
+    let parsed = match bpc_parser::parse_program(&rewritten, "rewritten.bplus") {
+        Ok(program) => program,
+        Err(error) => panic!("rewritten program does not parse: {error}"),
+    };
+    assert_eq!(parsed.items().len(), 3);
 }

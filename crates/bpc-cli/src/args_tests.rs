@@ -176,7 +176,8 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: None,
             release: false,
-            freestanding: None
+            freestanding: None,
+            opt_report: false
         })
     );
     assert_eq!(
@@ -194,7 +195,8 @@ fn parses_backend_and_release_flags() {
             output: Some("out.exe".to_owned()),
             backend: Some(crate::args::Backend::Llvm),
             release: true,
-            freestanding: None
+            freestanding: None,
+            opt_report: false
         })
     );
     assert_eq!(
@@ -211,11 +213,36 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: Some(crate::args::Backend::Native),
             release: true,
-            freestanding: None
+            freestanding: None,
+            opt_report: false
         })
     );
     assert!(parse(args(&["run", "a.bplus", "--backend=wasm"])).is_err());
     assert!(parse(args(&["run", "a.bplus", "--backend"])).is_err());
+    assert_eq!(
+        parse(args(&["run", "a.bplus", "--opt-report"])),
+        Ok(Command::Run {
+            path: "a.bplus".to_owned(),
+            target: None,
+            output: None,
+            backend: None,
+            release: false,
+            freestanding: None,
+            opt_report: true
+        })
+    );
+    assert_eq!(
+        parse(args(&["build", "a.bplus", "--opt-report"])),
+        Ok(Command::Build {
+            path: "a.bplus".to_owned(),
+            target: None,
+            output: None,
+            backend: None,
+            release: false,
+            freestanding: None,
+            opt_report: true
+        })
+    );
     assert_eq!(
         parse(args(&["emit-llvm", "a.bplus"])),
         Ok(Command::EmitLlvm {
@@ -244,7 +271,8 @@ fn parses_freestanding_flags() {
             output: None,
             backend: None,
             release: false,
-            freestanding: Some(crate::args_free::FreeOptions::default())
+            freestanding: Some(crate::args_free::FreeOptions::default()),
+            opt_report: false
         })
     );
     assert_eq!(
@@ -269,7 +297,8 @@ fn parses_freestanding_flags() {
                 flat: true,
                 base: Some(0x1_0000),
                 entry: Some("kernel_main".to_owned())
-            })
+            }),
+            opt_report: false
         })
     );
     assert!(parse(args(&["run", "a.bplus", "--flat"])).is_err());

@@ -9,6 +9,9 @@ mod egraph_extract;
 mod egraph_node;
 mod egraph_rules;
 mod proof;
+mod render;
+mod rewrite;
+mod rewrite_splice;
 mod unify;
 mod verify;
 mod walk;
@@ -18,6 +21,7 @@ pub use axiom_db::{Axiom, AxiomDb, AxiomParam};
 pub use deduce::{Deduction, DeductionStep, deduce, deduce_call};
 pub use egraph::{EGraph, optimize_expr};
 pub use egraph_node::Algebra;
+pub use rewrite::substitute_source_call_site;
 pub use verify::{verify_deduction, verify_program_text};
 pub use walk::substitute_call_site;
 

@@ -10,6 +10,7 @@ where
     let mut backend: Option<Backend> = None;
     let mut release = false;
     let mut freestanding = false;
+    let mut opt_report = false;
     let mut free = crate::args_free::FreeOptions::default();
     while let Some(arg) = iter.next() {
         if let Some(value) = arg.strip_prefix("--backend=") {
@@ -33,6 +34,7 @@ where
             }
             "--release" => release = true,
             "--freestanding" => freestanding = true,
+            "--opt-report" => opt_report = true,
             "--flat" => free.flat = true,
             "--base" => {
                 let value = iter
@@ -75,6 +77,7 @@ where
         backend,
         release,
         freestanding,
+        opt_report,
         free,
     };
     finish_compile(spec, build)
@@ -87,6 +90,7 @@ struct CompileSpec {
     backend: Option<Backend>,
     release: bool,
     freestanding: bool,
+    opt_report: bool,
     free: crate::args_free::FreeOptions,
 }
 
@@ -98,6 +102,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
         backend,
         release,
         freestanding,
+        opt_report,
         free,
     } = spec;
     let free_flags = free.flat || free.base.is_some() || free.entry.is_some();
@@ -124,6 +129,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
             backend,
             release,
             freestanding,
+            opt_report,
         })
     } else {
         Ok(Command::Run {
@@ -133,6 +139,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
             backend,
             release,
             freestanding,
+            opt_report,
         })
     }
 }

@@ -11,6 +11,7 @@ use crate::opt_egraph_plan::output_list;
 use crate::opt_egraph_rules::{MAX_APPLIES, saturate};
 use crate::opt_stream_fusion_ops::ValueFacts;
 use crate::opt_string_cfg::instr_uses;
+use crate::opt_telemetry::{record_applied, record_run, record_skip};
 use bpc_parser::ast::UnaryOp;
 use bpc_typecheck::Ty;
 use std::collections::HashMap;
@@ -155,14 +156,15 @@ fn plan_run(
     })
 }
 
-fn rewrite_block(function: &mut MirFunction, ctx: &mut GlobalCtx<'_>, block_index: usize) {
+fn rewrite_block(function: &mut MirFunction, ctx: &mut GlobalCtx<'_>, block_index: usize) -> u64 {
     let mut position = 0;
+    let mut applied = 0;
     loop {
         let Some(block) = function.blocks.get(block_index) else {
-            return;
+            return applied;
         };
         if position >= block.instrs.len() {
-            return;
+            return applied;
         }
         let Some(first_ty) = eligible_ty(function, &block.instrs[position], ctx.defs) else {
             position += 1;
@@ -178,6 +180,7 @@ fn rewrite_block(function: &mut MirFunction, ctx: &mut GlobalCtx<'_>, block_inde
             let emitted = plan.emission.instrs.len();
             if apply_plan(function, plan) {
                 position += emitted;
+                applied += 1;
                 continue;
             }
         }
@@ -186,8 +189,14 @@ fn rewrite_block(function: &mut MirFunction, ctx: &mut GlobalCtx<'_>, block_inde
 }
 
 pub fn reduce_egraph_global(function: &mut MirFunction) {
+    record_run("egraph");
     let total: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
-    if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS || function.secret {
+    if function.secret {
+        record_skip("egraph", "secret");
+        return;
+    }
+    if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS {
+        record_skip("egraph", "size");
         return;
     }
     let defs = definition_counts(function);
@@ -204,6 +213,7 @@ pub fn reduce_egraph_global(function: &mut MirFunction) {
         }
     }
     let Some((mut egraph, classes)) = build_whole_graph(function, &defs, &facts) else {
+        record_skip("egraph", "no_graph");
         return;
     };
     saturate(&mut egraph);
@@ -216,7 +226,13 @@ pub fn reduce_egraph_global(function: &mut MirFunction) {
         egraph,
         classes,
     };
+    let mut applied = 0_u64;
     for block_index in 0..function.blocks.len() {
-        rewrite_block(function, &mut ctx, block_index);
+        applied += rewrite_block(function, &mut ctx, block_index);
+    }
+    if applied > 0 {
+        record_applied("egraph", applied);
+    } else {
+        record_skip("egraph", "no_match");
     }
 }
