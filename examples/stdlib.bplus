@@ -15,4 +15,11 @@ fn main() {
     print_i64(max_i64(7, 3))
     print_i64(min_i64(-5, -9))
     print_i64(max_i64(-5, -9))
+    print_i64(ctz_i64(0))
+    print_i64(ctz_i64(1))
+    print_i64(ctz_i64(2))
+    print_i64(ctz_i64(8))
+    print_i64(ctz_i64(4096))
+    print_i64(ctz_i64(1099511627776))
+    print_i64(ctz_i64(-9223372036854775808))
 }

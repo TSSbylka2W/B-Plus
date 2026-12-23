@@ -66,7 +66,7 @@ pub fn compile_dll(
     let (export_label, export_size) = exports::emit(&mut asm, &entries, module);
     let padding = 0_usize.wrapping_sub(asm.len()) & 7;
     asm.data(&vec![0; padding]);
-    imports.emit(&mut asm);
+    imports.emit(&mut asm, imports::uses_network(program));
     let start = layout.start();
     let mut code = asm.finish();
     patch(&mut code)?;

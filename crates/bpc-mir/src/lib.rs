@@ -22,6 +22,9 @@ mod opt_bitplane_order;
 mod opt_bitplane_sym;
 mod opt_bitplane_vec;
 mod opt_branch;
+mod opt_buffer_coloring;
+#[cfg(test)]
+mod opt_buffer_coloring_tests;
 mod opt_cast;
 mod opt_cfg;
 mod opt_chain;
@@ -48,9 +51,14 @@ mod opt_dse;
 mod opt_dual_numbers;
 mod opt_egraph;
 mod opt_egraph_core;
+mod opt_egraph_cost;
 mod opt_egraph_emit;
+mod opt_egraph_global;
+#[cfg(test)]
+mod opt_egraph_global_tests;
 mod opt_egraph_plan;
 mod opt_egraph_rules;
+mod opt_egraph_rules_ops;
 #[cfg(test)]
 mod opt_experimental_support;
 mod opt_galois;
@@ -83,6 +91,9 @@ mod opt_licm;
 mod opt_loop;
 mod opt_lut_synth;
 mod opt_lut_synth_emit;
+mod opt_match_vectorize;
+#[cfg(test)]
+mod opt_match_vectorize_tests;
 mod opt_mem;
 mod opt_memory_pack;
 mod opt_memory_pack_addr;
@@ -151,6 +162,9 @@ mod opt_slot_analysis;
 mod opt_slot_copy;
 mod opt_slot_copy_base;
 mod opt_slot_range;
+mod opt_soa_narrowing;
+#[cfg(test)]
+mod opt_soa_narrowing_tests;
 mod opt_sparse;
 mod opt_sparse_ops;
 mod opt_stream_fusion;

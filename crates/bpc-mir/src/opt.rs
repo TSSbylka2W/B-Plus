@@ -157,6 +157,12 @@ fn optimize_function(function: &mut MirFunction, builtins: &HashMap<FunctionId, 
     }
     crate::opt_memory_pack::optimize_memory_pack(function, builtins);
     verify_after_pass(function, "optimize_memory_pack");
+    crate::opt_buffer_coloring::color_buffers(function, builtins);
+    verify_after_pass(function, "color_buffers");
+    crate::opt_soa_narrowing::narrow_slots(function);
+    verify_after_pass(function, "narrow_slots");
+    crate::opt_match_vectorize::vectorize_matches(function, builtins);
+    verify_after_pass(function, "vectorize_matches");
     crate::opt_morton::apply_morton(function);
     verify_after_pass(function, "apply_morton");
     crate::opt_cfg::eliminate_dead_code(function);

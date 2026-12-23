@@ -8,10 +8,8 @@ use crate::opt_string_cfg::{instr_uses, term_uses};
 use bpc_parser::ast::UnaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
-const MAX_INSTRS: usize = 40_000;
-const MAX_VREGS: usize = 8_000;
-const MAX_REWRITES: usize = 4;
-const MAX_REWRITE_CAP: usize = 64;
+pub(crate) const MAX_INSTRS: usize = 40_000;
+pub(crate) const MAX_VREGS: usize = 8_000;
 const MAX_LIGHT_REWRITES: usize = 8;
 const MAX_SLICE: usize = 24;
 const MAX_BLOCK_INSTRS: usize = 2_048;
@@ -24,7 +22,7 @@ pub struct Plan {
 }
 
 pub fn reduce_egraph(function: &mut MirFunction) {
-    run_rewrites(function, MAX_REWRITES, MAX_REWRITE_CAP, true);
+    crate::opt_egraph_global::reduce_egraph_global(function);
 }
 
 pub fn reduce_egraph_light(function: &mut MirFunction) {
@@ -54,7 +52,7 @@ fn run_rewrites(function: &mut MirFunction, base: usize, cap: usize, weighted: b
     }
 }
 
-fn definition_counts(function: &MirFunction) -> Vec<u32> {
+pub(crate) fn definition_counts(function: &MirFunction) -> Vec<u32> {
     let mut counts = vec![0_u32; function.vregs.len()];
     for block in &function.blocks {
         for instr in &block.instrs {
@@ -68,7 +66,7 @@ fn definition_counts(function: &MirFunction) -> Vec<u32> {
     counts
 }
 
-fn use_counts(function: &MirFunction) -> Vec<u32> {
+pub(crate) fn use_counts(function: &MirFunction) -> Vec<u32> {
     let mut counts = vec![0_u32; function.vregs.len()];
     for block in &function.blocks {
         for instr in &block.instrs {
@@ -91,7 +89,7 @@ fn vreg_ty(function: &MirFunction, reg: MirVReg) -> Option<Ty> {
     function.vregs.get(reg.index()).map(|info| info.ty.clone())
 }
 
-fn eligible_ty(function: &MirFunction, instr: &MirInstr, defs: &[u32]) -> Option<Ty> {
+pub(crate) fn eligible_ty(function: &MirFunction, instr: &MirInstr, defs: &[u32]) -> Option<Ty> {
     let dest = crate::opt::defined_vreg(instr)?;
     if defs.get(dest.index()).copied() != Some(1) {
         return None;
@@ -174,7 +172,7 @@ fn plan_block(
     None
 }
 
-fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
+pub(crate) fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
     let Some(block) = function.blocks.get_mut(plan.block) else {
         return false;
     };

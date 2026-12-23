@@ -199,8 +199,8 @@ fn evaluates_f32_fields_and_fractional_casts() {
 
 #[test]
 fn evaluates_stdlib_builtins() {
-    let source = "fn main() {\n print_bool(true)\n print_i64(strlen(\"hello\"))\n print_i64(strcmp(\"abc\", \"abd\"))\n print_i64(abs_i64(-42))\n print_i64(min_i64(7, 3))\n print_i64(max_i64(7, 3))\n}\n";
-    assert_eq!(run(source), "true\n5\n-1\n42\n3\n7\n");
+    let source = "fn main() {\n print_bool(true)\n print_i64(strlen(\"hello\"))\n print_i64(strcmp(\"abc\", \"abd\"))\n print_i64(abs_i64(-42))\n print_i64(min_i64(7, 3))\n print_i64(max_i64(7, 3))\n print_i64(ctz_i64(0))\n print_i64(ctz_i64(8))\n}\n";
+    assert_eq!(run(source), "true\n5\n-1\n42\n3\n7\n64\n3\n");
 }
 
 #[test]

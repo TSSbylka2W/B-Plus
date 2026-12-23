@@ -71,6 +71,18 @@ fn assembler_encodes_bsf() {
 }
 
 #[test]
+fn assembler_encodes_bsf_with_mixed_low_high_registers() {
+    let mut asm = Assembler::new();
+    asm.bsf(Reg::Rax, Reg::R10);
+    asm.bsf(Reg::R10, Reg::Rax);
+    let code = asm.finish();
+    assert_eq!(
+        code.bytes,
+        vec![0x49, 0x0F, 0xBC, 0xC2, 0x4C, 0x0F, 0xBC, 0xD0]
+    );
+}
+
+#[test]
 fn assembler_patches_relative_jump() {
     let mut asm = Assembler::new();
     let target = asm.label();

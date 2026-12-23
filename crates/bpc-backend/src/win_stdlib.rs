@@ -76,6 +76,16 @@ pub fn abs_i64(asm: &mut Assembler) {
     asm.ret();
 }
 
+pub fn ctz_i64(asm: &mut Assembler) {
+    let done = asm.label();
+    asm.mov_imm64(Reg::Rax, 64);
+    asm.test(Reg::Rcx, Reg::Rcx);
+    asm.jump_if(Cond::Equal, done);
+    asm.bsf(Reg::Rax, Reg::Rcx);
+    asm.bind(done);
+    asm.ret();
+}
+
 pub fn min_i64(asm: &mut Assembler) {
     asm.mov_reg(Reg::Rax, Reg::Rcx);
     asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rdx);

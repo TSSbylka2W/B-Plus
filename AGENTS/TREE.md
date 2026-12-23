@@ -67,8 +67,9 @@ crates/
 │                      opt_multiversion*, opt_string_{cfg,fresh,escape,live,
 │                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
 │                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity,
-│                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests),
-│                      verify, fuzz_gen/ops/shrink (201)
+│                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests,
+│                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize),
+│                      verify, fuzz_gen/ops/shrink (207)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,

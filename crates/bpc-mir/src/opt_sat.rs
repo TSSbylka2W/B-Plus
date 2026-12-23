@@ -2,7 +2,8 @@ use bpc_parser::ast::BinaryOp;
 use std::collections::HashMap;
 
 const MAX_CEGIS_ROUNDS: usize = 12;
-const MAX_NVARS: u8 = 3;
+const MAX_NVARS: u8 = 5;
+const MAX_LEVEL_ENTRIES: usize = 512;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SatExpr {
@@ -13,12 +14,12 @@ pub enum SatExpr {
 }
 
 impl SatExpr {
-    pub fn signature(&self, nvars: u8) -> u8 {
-        let mut result = 0_u8;
+    pub fn signature(&self, nvars: u8) -> u32 {
+        let mut result = 0_u32;
         let rows = 1_u32 << nvars;
         for assignment in 0..rows {
             if self.eval(assignment) {
-                result |= 1_u8 << assignment;
+                result |= 1_u32 << assignment;
             }
         }
         result
@@ -47,27 +48,27 @@ pub fn op_supported(op: BinaryOp) -> bool {
     matches!(op, BinaryOp::BitAnd | BinaryOp::BitOr | BinaryOp::BitXor)
 }
 
-fn row_mask(nvars: u8) -> u8 {
+fn row_mask(nvars: u8) -> u32 {
     let rows = 1_u32 << nvars;
-    if rows >= 8 {
-        u8::MAX
+    if rows >= 32 {
+        u32::MAX
     } else {
-        (1_u8 << rows) - 1
+        (1_u32 << rows) - 1
     }
 }
 
-fn variable_signature(index: u8, nvars: u8) -> u8 {
-    let mut result = 0_u8;
+fn variable_signature(index: u8, nvars: u8) -> u32 {
+    let mut result = 0_u32;
     let rows = 1_u32 << nvars;
     for assignment in 0..rows {
         if (assignment >> index) & 1 != 0 {
-            result |= 1_u8 << assignment;
+            result |= 1_u32 << assignment;
         }
     }
     result
 }
 
-fn combine(op: BinaryOp, a: u8, b: u8, mask: u8) -> u8 {
+fn combine(op: BinaryOp, a: u32, b: u32, mask: u32) -> u32 {
     let value = match op {
         BinaryOp::BitAnd => a & b,
         BinaryOp::BitOr => a | b,
@@ -77,7 +78,7 @@ fn combine(op: BinaryOp, a: u8, b: u8, mask: u8) -> u8 {
     value & mask
 }
 
-fn seed_level(level: &mut HashMap<u8, SatExpr>, nvars: u8, mask: u8, mask_zero: bool) {
+fn seed_level(level: &mut HashMap<u32, SatExpr>, nvars: u8, mask: u32, mask_zero: bool) {
     level.insert(0, SatExpr::Const(false));
     if !mask_zero {
         level.insert(mask, SatExpr::Const(true));
@@ -88,7 +89,7 @@ fn seed_level(level: &mut HashMap<u8, SatExpr>, nvars: u8, mask: u8, mask_zero: 
     }
 }
 
-fn unary_level(previous: &HashMap<u8, SatExpr>, mask: u8) -> HashMap<u8, SatExpr> {
+fn unary_level(previous: &HashMap<u32, SatExpr>, mask: u32) -> HashMap<u32, SatExpr> {
     let mut next = HashMap::new();
     for (sig, expr) in previous {
         let masked = (!*sig) & mask;
@@ -99,11 +100,11 @@ fn unary_level(previous: &HashMap<u8, SatExpr>, mask: u8) -> HashMap<u8, SatExpr
 }
 
 fn binary_level(
-    levels: &[HashMap<u8, SatExpr>],
+    levels: &[HashMap<u32, SatExpr>],
     cost: usize,
-    mask: u8,
+    mask: u32,
     max_entries: usize,
-) -> HashMap<u8, SatExpr> {
+) -> HashMap<u32, SatExpr> {
     let mut next = HashMap::new();
     let ops = [BinaryOp::BitAnd, BinaryOp::BitOr, BinaryOp::BitXor];
     for left_cost in 0..cost {
@@ -131,9 +132,9 @@ fn binary_level(
     next
 }
 
-fn synthesize_masked(target: u8, nvars: u8, max_cost: usize, mask: u8) -> Option<SatExpr> {
+fn synthesize_masked(target: u32, nvars: u8, max_cost: usize, mask: u32) -> Option<SatExpr> {
     let mask_zero = mask == 0;
-    let mut levels: Vec<HashMap<u8, SatExpr>> = Vec::new();
+    let mut levels: Vec<HashMap<u32, SatExpr>> = Vec::new();
     let mut level = HashMap::new();
     seed_level(&mut level, nvars, mask, mask_zero);
     let wanted = target & mask;
@@ -144,7 +145,7 @@ fn synthesize_masked(target: u8, nvars: u8, max_cost: usize, mask: u8) -> Option
     for cost in 1..=max_cost {
         let previous = levels.last()?;
         let mut next = unary_level(previous, mask);
-        let binary = binary_level(&levels, cost, mask, 256);
+        let binary = binary_level(&levels, cost, mask, MAX_LEVEL_ENTRIES);
         for (sig, expr) in binary {
             next.entry(sig).or_insert(expr);
         }
@@ -156,14 +157,14 @@ fn synthesize_masked(target: u8, nvars: u8, max_cost: usize, mask: u8) -> Option
     None
 }
 
-pub fn synthesize_cegis(target: u8, nvars: u8, max_cost: usize) -> Option<SatExpr> {
+pub fn synthesize_cegis(target: u32, nvars: u8, max_cost: usize) -> Option<SatExpr> {
     if nvars > MAX_NVARS {
         return None;
     }
     let full = row_mask(nvars);
     let rows = 1_u32 << nvars;
-    let last = u8::try_from(rows.saturating_sub(1)).ok()?;
-    let mut mask = 1_u8 | (1_u8 << last);
+    let last = rows.saturating_sub(1);
+    let mut mask = 1_u32 | (1_u32 << last);
     mask &= full;
     for _ in 0..MAX_CEGIS_ROUNDS {
         let candidate = synthesize_masked(target, nvars, max_cost, mask)?;
@@ -175,8 +176,8 @@ pub fn synthesize_cegis(target: u8, nvars: u8, max_cost: usize) -> Option<SatExp
         if difference == 0 {
             return None;
         }
-        let row = u8::try_from(difference.trailing_zeros()).ok()?;
-        mask |= 1_u8 << row;
+        let row = difference.trailing_zeros();
+        mask |= 1_u32 << row;
     }
     None
 }

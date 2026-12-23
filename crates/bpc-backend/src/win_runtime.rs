@@ -28,6 +28,7 @@ pub fn emit(
         BuiltinFunction::Strlen => crate::win_stdlib::strlen(asm),
         BuiltinFunction::Strcmp => crate::win_stdlib::strcmp(asm),
         BuiltinFunction::AbsI64 => crate::win_stdlib::abs_i64(asm),
+        BuiltinFunction::CtzI64 => crate::win_stdlib::ctz_i64(asm),
         BuiltinFunction::MinI64 => crate::win_stdlib::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::win_stdlib::max_i64(asm),
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),

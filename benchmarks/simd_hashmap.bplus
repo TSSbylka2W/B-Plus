@@ -54,14 +54,10 @@ fn hash_key(key: i64) -> i64 {
 }
 
 fn first_bit(mask: i64) -> i64 {
-    var bit: i64 = 0
-    while bit < 16 {
-        if ((mask >> bit) & 1) != 0 {
-            return bit
-        }
-        bit += 1
+    if mask == 0 {
+        return 0
     }
-    return 0
+    return ctz_i64(mask)
 }
 
 fn map_insert(ctrl: i64, table: i64, key: i64, value: i64) -> bool {

@@ -11,13 +11,33 @@ fn widths(params: usize) -> Vec<Option<(i64, i64)>> {
 
 #[test]
 fn sat_synthesizes_xor_from_partial_truth_table() {
-    let target = 0b0000_0110_u8;
+    let target = 0b0000_0110_u32;
     let expr = synthesize_cegis(target, 2, 3).expect("xor exists");
     assert_eq!(expr.signature(2), target);
     assert!(matches!(expr, SatExpr::Binary(BinaryOp::BitXor, _, _)));
     let constant_true = synthesize_cegis(0b0000_1111, 2, 0).expect("constant");
     assert_eq!(constant_true.signature(2), 0b0000_1111);
-    assert!(synthesize_cegis(target, 4, 3).is_none());
+    assert!(synthesize_cegis(target, 6, 3).is_none());
+}
+
+#[test]
+fn sat_synthesizes_four_variable_conjunction_of_disjunctions() {
+    let a = SatExpr::Var(0);
+    let b = SatExpr::Var(1);
+    let c = SatExpr::Var(2);
+    let d = SatExpr::Var(3);
+    let target = SatExpr::Binary(
+        BinaryOp::BitOr,
+        Box::new(SatExpr::Binary(BinaryOp::BitAnd, Box::new(a), Box::new(b))),
+        Box::new(SatExpr::Binary(BinaryOp::BitAnd, Box::new(c), Box::new(d))),
+    )
+    .signature(4);
+    let expr = synthesize_cegis(target, 4, 3).expect("four-variable target exists");
+    assert_eq!(expr.signature(4), target);
+    assert!(matches!(
+        expr,
+        SatExpr::Binary(BinaryOp::BitOr | BinaryOp::BitAnd, _, _)
+    ));
 }
 
 #[test]
