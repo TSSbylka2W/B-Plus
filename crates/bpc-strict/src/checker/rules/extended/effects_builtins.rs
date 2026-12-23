@@ -43,6 +43,9 @@ pub(super) fn is_builtin(name: &str) -> bool {
                 | "futex_wait"
                 | "futex_wake"
                 | "assert"
+                | "mmap_open"
+                | "mmap_close"
+                | "bsp_run"
         )
 }
 
@@ -67,6 +70,9 @@ pub(super) fn builtin_guard_impure(name: &str) -> bool {
                 | "futex_wait"
                 | "futex_wake"
                 | "assert"
+                | "mmap_open"
+                | "mmap_close"
+                | "bsp_run"
         )
 }
 
@@ -89,7 +95,10 @@ pub(super) fn builtin_effects(name: &str) -> u8 {
         || name == "read_i64"
         || name == "read_line"
         || name.starts_with("file_")
-        || matches!(name, "read_file" | "write_file" | "append_file")
+        || matches!(
+            name,
+            "read_file" | "write_file" | "append_file" | "mmap_open" | "mmap_close"
+        )
         || name.starts_with("net_")
         || name.starts_with("raw_net_")
         || name.starts_with("af_xdp_")
@@ -102,6 +111,7 @@ pub(super) fn builtin_effects(name: &str) -> u8 {
         || matches!(
             name,
             "thread_join"
+                | "bsp_run"
                 | "cli"
                 | "sti"
                 | "hlt"

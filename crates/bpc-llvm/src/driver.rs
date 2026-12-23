@@ -40,7 +40,122 @@ pub fn clang_available() -> bool {
     clang_program().is_some()
 }
 
+fn library_names() -> &'static [&'static str] {
+    &["libbpc_rt.a", "bpc_rt.lib", "libbpc_rt.lib"]
+}
+
+fn directory_has_library(directory: &Path) -> Option<PathBuf> {
+    library_names()
+        .iter()
+        .map(|name| directory.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
+fn profile_order(release: bool) -> [&'static str; 2] {
+    if release {
+        ["release", "debug"]
+    } else {
+        ["debug", "release"]
+    }
+}
+
+fn search_ancestors(start: &Path, release: bool) -> Option<PathBuf> {
+    let profiles = profile_order(release);
+    let mut current = Some(start);
+    while let Some(directory) = current {
+        for profile in profiles {
+            if let Some(found) = directory_has_library(&directory.join("target").join(profile)) {
+                return Some(found);
+            }
+            if let Some(found) = directory_has_library(&directory.join(profile)) {
+                return Some(found);
+            }
+        }
+        current = directory.parent();
+    }
+    let mut current = Some(start);
+    while let Some(directory) = current {
+        if directory
+            .file_name()
+            .is_some_and(|name| name == profiles[0])
+            && let Some(found) = directory_has_library(directory)
+        {
+            return Some(found);
+        }
+        current = directory.parent();
+    }
+    None
+}
+
+pub fn runtime_library(output: &Path, release: bool) -> Option<PathBuf> {
+    if let Some(configured) = std::env::var_os("BPC_RT_LIB").map(PathBuf::from) {
+        if configured.is_file() {
+            return Some(configured);
+        }
+        if let Some(found) = directory_has_library(&configured) {
+            return Some(found);
+        }
+    }
+    if let Some(parent) = output.parent()
+        && let Some(found) = search_ancestors(parent, release)
+    {
+        return Some(found);
+    }
+    if let Ok(current) = std::env::current_exe()
+        && let Some(parent) = current.parent()
+        && let Some(found) = search_ancestors(parent, release)
+    {
+        return Some(found);
+    }
+    if let Ok(current) = std::env::current_dir()
+        && let Some(found) = search_ancestors(&current, release)
+    {
+        return Some(found);
+    }
+    search_ancestors(Path::new(env!("CARGO_MANIFEST_DIR")), release)
+}
+
+fn release_flags(command: &mut Command, ir: &str) {
+    command
+        .arg("-fno-unwind-tables")
+        .arg("-fno-asynchronous-unwind-tables")
+        .arg("-fno-ident")
+        .arg("-ffunction-sections")
+        .arg("-fdata-sections");
+    if cfg!(target_arch = "x86_64") {
+        command.arg("-mno-stack-arg-probe");
+    }
+    if cfg!(windows) {
+        command
+            .arg("-nostdlib")
+            .arg("-Wl,--entry=_start")
+            .arg("-Wl,-s")
+            .arg("-Wl,--gc-sections")
+            .arg("-Wl,--icf=all")
+            .arg("-Wl,--file-alignment,512")
+            .arg("-Wl,--no-insert-timestamp")
+            .arg("-Xlinker")
+            .arg("--stack=65536,8192");
+        if ir.contains("___chkstk_ms") || ir.contains("__chkstk_ms") {
+            command.arg("-mstack-arg-probe");
+        }
+    } else {
+        command
+            .arg("-Wl,-s")
+            .arg("-Wl,--gc-sections")
+            .arg("-Wl,--icf=all");
+    }
+}
+
 pub fn compile_ir(ir: &str, output: &Path) -> Result<(), LlvmError> {
+    compile_ir_mode(ir, output, false)
+}
+
+pub fn compile_ir_release(ir: &str, output: &Path) -> Result<(), LlvmError> {
+    compile_ir_mode(ir, output, true)
+}
+
+fn compile_ir_mode(ir: &str, output: &Path, release: bool) -> Result<(), LlvmError> {
     let clang = clang_program().ok_or_else(|| {
         LlvmError::new(
             "LLVM backend requires `clang`, but it was not found on PATH or in standard locations; set BPC_CLANG",
@@ -53,23 +168,55 @@ pub fn compile_ir(ir: &str, output: &Path) -> Result<(), LlvmError> {
         std::env::temp_dir().join(format!("bpc_llvm_{}_{nanos}.ll", std::process::id()));
     std::fs::write(&temporary, ir)
         .map_err(|error| LlvmError::new(format!("cannot write temporary LLVM IR: {error}")))?;
+    let runtime = runtime_library(output, release).ok_or_else(|| {
+        LlvmError::new(
+            "LLVM backend requires the `bpc_rt` static library; build `bpc-sys` or set BPC_RT_LIB",
+        )
+    })?;
     let mut command = Command::new(&clang);
-    command.arg("-O3").arg("-march=native");
+    command
+        .arg("-O3")
+        .arg("-march=native")
+        .arg("-mtune=native")
+        .arg("-ffast-math")
+        .arg("-fno-math-errno")
+        .arg("-fomit-frame-pointer")
+        .arg("-mprefer-vector-width=256")
+        .arg("-flto=thin");
     if cfg!(target_arch = "x86_64") {
         command
             .arg("-mllvm")
             .arg("-x86-cmov-converter-threshold=20");
     }
+    if release {
+        release_flags(&mut command, ir);
+    }
     command
         .arg("-x")
         .arg("ir")
         .arg(&temporary)
+        .arg("-x")
+        .arg("none")
+        .arg(&runtime)
         .arg("-o")
         .arg(output);
-    if cfg!(windows) {
-        command.arg("-lsynchronization");
+    if cfg!(windows) && release {
+        command
+            .arg("-lsynchronization")
+            .arg("-lkernel32")
+            .arg("-lws2_32")
+            .arg("-lbcrypt");
+    } else if cfg!(windows) {
+        command
+            .arg("-static")
+            .arg("-lsynchronization")
+            .arg("-lws2_32")
+            .arg("-luserenv")
+            .arg("-lbcrypt")
+            .arg("-lntdll")
+            .arg("-ladvapi32");
     } else {
-        command.arg("-pthread");
+        command.arg("-pthread").arg("-ldl");
     }
     let result = command.output();
     let _ = std::fs::remove_file(&temporary);

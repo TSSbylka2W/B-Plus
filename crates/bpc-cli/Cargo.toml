@@ -22,9 +22,7 @@ bpc-resolver = { path = "../bpc-resolver" }
 bpc-strict = { path = "../bpc-strict" }
 bpc-synth = { path = "../bpc-synth" }
 bpc-typecheck = { path = "../bpc-typecheck" }
+bpc-vm = { path = "../bpc-vm" }
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-bpc-vm = { path = "../bpc-vm" }

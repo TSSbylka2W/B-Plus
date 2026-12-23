@@ -74,37 +74,18 @@ pub struct PackedU4 {
 
 impl PackedU4 {
     pub fn pack(lanes: [u8; 32]) -> Self {
-        let mut bytes = [0_u8; 16];
-        for index in 0..16 {
-            let low = lanes[index * 2] & 0x0f;
-            let high = lanes[index * 2 + 1] & 0x0f;
-            bytes[index] = low | (high << 4);
+        Self {
+            bytes: bpc_rt::pack_u4(&lanes),
         }
-        Self { bytes }
     }
     pub fn unpack(&self) -> [u8; 32] {
-        let mut lanes = [0_u8; 32];
-        for (index, byte) in self.bytes.iter().enumerate() {
-            lanes[index * 2] = byte & 0x0f;
-            lanes[index * 2 + 1] = (byte >> 4) & 0x0f;
-        }
-        lanes
+        bpc_rt::unpack_u4(&self.bytes)
     }
     pub fn swar_saturating_add(&mut self, delta: u8) {
-        let add = delta.min(15);
-        let mut lanes = self.unpack();
-        for lane in &mut lanes {
-            *lane = lane.saturating_add(add).min(15);
-        }
-        *self = Self::pack(lanes);
+        bpc_rt::sat_add_u4(&mut self.bytes, delta);
     }
     pub fn swar_saturating_sub(&mut self, delta: u8) {
-        let sub = delta.min(15);
-        let mut lanes = self.unpack();
-        for lane in &mut lanes {
-            *lane = lane.saturating_sub(sub);
-        }
-        *self = Self::pack(lanes);
+        bpc_rt::sat_sub_u4(&mut self.bytes, delta);
     }
 }
 

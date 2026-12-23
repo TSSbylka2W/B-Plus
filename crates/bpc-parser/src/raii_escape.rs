@@ -175,6 +175,11 @@ fn is_borrowing_builtin(name: &str) -> bool {
         || name.starts_with("abs_"))
         || matches!(
             name,
-            "read_file" | "write_file" | "append_file" | "i64_to_string"
+            "read_file"
+                | "write_file"
+                | "append_file"
+                | "mmap_open"
+                | "mmap_close"
+                | "i64_to_string"
         )
 }

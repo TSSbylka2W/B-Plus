@@ -1,7 +1,7 @@
 use crate::error::VmError;
 use crate::exec::Vm;
 use bpc_hir::BuiltinFunction;
-use bpc_sys::{SysError, TcpListener, TcpStream, UdpSocket};
+use bpc_rt::{SysError, TcpListener, TcpStream, UdpSocket};
 use std::collections::BTreeMap;
 
 enum Handle {

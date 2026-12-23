@@ -6,7 +6,7 @@ use crate::pipeline;
 pub const HELP: &str = "bpc - the B-Plus compiler
 
 Usage:
-  bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
+  bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend vm|native|llvm] [--release]
           [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report]
                       build a B-Plus program and run it when the target matches
   bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
@@ -234,7 +234,7 @@ fn build_diagram(path: &str, html: bool, output: Option<&str>) -> Result<(), Cli
 
 fn emit_llvm(path: &str, output: Option<&str>) -> Result<(), CliError> {
     let program = pipeline::lower_file(path)?;
-    let text = crate::hybrid::ir_text(&program)?;
+    let text = crate::hybrid::ir_text(&program, false)?;
     output.map_or_else(
         || write_stdout(text.as_bytes()),
         |output| {

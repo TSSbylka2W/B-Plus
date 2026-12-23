@@ -3,11 +3,11 @@ use bpc_hir::BuiltinFunction;
 use bpc_mir::MirProgram;
 
 pub const DESCRIPTOR_SIZE: u32 = 80;
-pub const IAT_SIZE: u32 = 336;
-const KERNEL32_COUNT: usize = 20;
+pub const IAT_SIZE: u32 = 360;
+const KERNEL32_COUNT: usize = 23;
 const KERNELBASE_COUNT: usize = 3;
 const KERNELBASE_END: usize = KERNEL32_COUNT + KERNELBASE_COUNT;
-const TOTAL: usize = 42;
+const TOTAL: usize = 45;
 
 const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
@@ -17,6 +17,9 @@ const NAMES: [&[u8]; TOTAL] = [
     b"CreateFileA",
     b"CloseHandle",
     b"GetFileSizeEx",
+    b"CreateFileMappingA",
+    b"MapViewOfFile",
+    b"UnmapViewOfFile",
     b"DeleteFileA",
     b"VirtualAlloc",
     b"SetConsoleOutputCP",
@@ -62,6 +65,9 @@ pub struct Imports {
     pub create_file: usize,
     pub close_handle: usize,
     pub get_file_size: usize,
+    pub create_mapping: usize,
+    pub map_view: usize,
+    pub unmap_view: usize,
     pub delete_file: usize,
     pub virtual_alloc: usize,
     pub set_console_output_cp: usize,
@@ -143,6 +149,9 @@ impl Imports {
             create_file: asm.label(),
             close_handle: asm.label(),
             get_file_size: asm.label(),
+            create_mapping: asm.label(),
+            map_view: asm.label(),
+            unmap_view: asm.label(),
             delete_file: asm.label(),
             virtual_alloc: asm.label(),
             set_console_output_cp: asm.label(),
@@ -198,6 +207,9 @@ impl Imports {
             self.create_file,
             self.close_handle,
             self.get_file_size,
+            self.create_mapping,
+            self.map_view,
+            self.unmap_view,
             self.delete_file,
             self.virtual_alloc,
             self.set_console_output_cp,

@@ -18,12 +18,16 @@ mod memory_ops;
 mod net;
 mod stdlib;
 mod stdlib_perf;
+mod system;
 mod text;
 mod threads;
 mod uring;
 mod value;
 
 pub use error::VmError;
+pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
+    system::is_system_builtin(kind)
+}
 pub use exec::{VmOutput, run_program, run_program_with_input, uses_stdin};
 
 #[cfg(test)]

@@ -136,7 +136,7 @@ impl Default for Fnv1a64 {
 }
 
 pub fn crc32c(bytes: &[u8]) -> u32 {
-    bpc_sys::simd::crc32c(bytes)
+    bpc_rt::simd::crc32c(bytes)
 }
 
 pub fn fnv1a32(bytes: &[u8]) -> u32 {
@@ -152,9 +152,9 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
 }
 
 pub fn internet_checksum(bytes: &[u8]) -> u16 {
-    bpc_sys::simd::internet_checksum(bytes)
+    bpc_rt::simd::internet_checksum(bytes)
 }
 
 pub fn internet_checksum_scalar(bytes: &[u8]) -> u16 {
-    bpc_sys::simd::internet_checksum_scalar(bytes)
+    bpc_rt::simd::internet_checksum_scalar(bytes)
 }

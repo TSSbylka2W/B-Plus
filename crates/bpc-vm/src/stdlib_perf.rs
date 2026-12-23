@@ -20,7 +20,7 @@ pub fn csprng_fill(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
         return Ok((-1_i64).cast_unsigned());
     }
     let mut bytes = vec![0_u8; count];
-    if bpc_sys::fill_random(&mut bytes).is_err() {
+    if bpc_rt::fill_random(&mut bytes).is_err() {
         return Ok((-1_i64).cast_unsigned());
     }
     vm.memory.write_bytes(address, &bytes)?;

@@ -30,7 +30,7 @@ impl FnEmitter<'_> {
         };
         if !info.rhs_nonzero {
             self.module
-                .require_extern("abort", "declare void @abort() noreturn nounwind cold");
+                .require_extern("bpc_c_abort", "declare void @bpc_c_abort() noreturn");
             let is_zero = self.fresh();
             let zero = self.fresh_label("div_zero");
             let check = self.fresh_label("div_check");
@@ -40,7 +40,7 @@ impl FnEmitter<'_> {
                 "  br i1 {is_zero}, label %{zero}, label %{check}, !prof !{weights}"
             ));
             self.push(format!("{zero}:"));
-            self.push("  call void @abort()".to_owned());
+            self.push("  call void @bpc_c_abort()".to_owned());
             self.push("  unreachable".to_owned());
             self.push(format!("{check}:"));
             self.active_label = check;

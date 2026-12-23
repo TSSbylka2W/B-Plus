@@ -3,7 +3,7 @@ use bpc_proto::packet::{
     IPPROTO_TCP, IPPROTO_UDP, Ipv4Header, TcpHeader, UdpHeader, ipv4_checksum, pseudo_header_sum,
     tcp_checksum, udp_checksum,
 };
-use bpc_sys::simd;
+use bpc_rt::simd;
 
 fn ok<T>(result: Result<T, ProtoError>) -> T {
     match result {

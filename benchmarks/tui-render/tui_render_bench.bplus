@@ -1,0 +1,107 @@
+// TUI render-core prototype benchmark in B-Plus.
+// Simulates the CPU-side hot path of a terminal UI renderer at 144 Hz:
+//   80x24 cell grid -> animation/shimmer/fade -> dirty-cell diff -> ANSI byte accounting
+//   -> circular output buffer writes + rolling checksum.
+// No terminal is attached; this measures renderer throughput only.
+
+fn digits(v: i64) -> i64 {
+    if v >= 1000 { return 4 }
+    if v >= 100 { return 3 }
+    if v >= 10 { return 2 }
+    return 1
+}
+
+fn main() {
+    let W: i64 = 80;
+    let H: i64 = 24;
+    let N: i64 = 1920;
+    let FRAMES: i64 = 5000;
+    let CAP: i64 = 4096;
+
+    var prev: [1920]i64
+    var curr: [1920]i64
+    var out: [4096]u8
+    var i: i64 = 0;
+    while i < N {
+        prev[i] = -1;
+        curr[i] = 0;
+        i += 1;
+    }
+    i = 0;
+    while i < CAP {
+        out[i] = 0;
+        i += 1;
+    }
+
+    var f: i64 = 0;
+    var out_len: i64 = 0;
+    var hash: i64 = 17;
+    var changed_total: i64 = 0;
+
+    while f < FRAMES {
+        // 1) Build the next frame: scrolling text + moving shimmer band + fade.
+        var y: i64 = 0;
+        while y < H {
+            var x: i64 = 0;
+            while x < W {
+                let idx: i64 = y * W + x;
+                let phase: i64 = (x + y * 3 + f) % 64;
+                let bg: i64 = 16 + phase / 4;
+                var fg: i64 = 250 - phase / 3;
+                if phase < 8 {
+                    fg = 231;
+                }
+                var ch: i64 = 32 + ((x * 7 + y * 13 + f) % 90);
+                if f % 12 == 0 {
+                    if x == (f / 12) % W {
+                        ch = 35;
+                    }
+                }
+                curr[idx] = ch + fg * 256 + bg * 65536;
+                x += 1;
+            }
+            y += 1;
+        }
+
+        // 2) Dirty-cell diff + ANSI output encoding accounting.
+        y = 0;
+        while y < H {
+            var x2: i64 = 0;
+            while x2 < W {
+                let idx2: i64 = y * W + x2;
+                let v: i64 = curr[idx2];
+                if v != prev[idx2] {
+                    let ch2: i64 = v % 256;
+                    let fg2: i64 = (v / 256) % 256;
+                    let bg2: i64 = (v / 65536) % 256;
+                    // ESC[row;colH + SGR fg + SGR bg
+                    let bytes: i64 = 8 + digits(x2 + 1) + digits(y + 1) + 8 + digits(fg2) + 8 + digits(bg2);
+                    out_len += bytes;
+                    var slot: i64 = out_len % CAP;
+                    if slot < 0 { slot = 0 }
+                    if slot >= CAP { slot = 0 }
+                    out[slot] = ch2 as u8;
+                    hash = (hash * 131 + v + bytes) % 1000000007;
+                    prev[idx2] = v;
+                    changed_total += 1;
+                }
+                x2 += 1;
+            }
+            y += 1;
+        }
+
+        f += 1;
+    }
+
+    print("engine=bplus");
+    print("frames=");
+    print_i64(FRAMES);
+    print("changed_cells=");
+    print_i64(changed_total);
+    print("out_bytes=");
+    print_i64(out_len);
+    print("hash=");
+    print_i64(hash);
+    print("out_sample=");
+    print_i64(out[0] as i64 + out[17] as i64 + out[1023] as i64);
+}

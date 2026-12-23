@@ -28,6 +28,17 @@ pub fn insert_own_defs(
     fresh: &HashSet<FunctionId>,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
 ) {
+    let mut init = Vec::new();
+    for vreg in own_map.iter().flatten() {
+        init.push(MirInstr::Const {
+            dest: *vreg,
+            value: MirConst::Int(0),
+        });
+    }
+    if let Some(entry) = function.blocks.get_mut(function.entry.index()) {
+        init.append(&mut entry.instrs);
+        entry.instrs = init;
+    }
     let callees = resolve_functions(function);
     for block in &mut function.blocks {
         let old = std::mem::take(&mut block.instrs);

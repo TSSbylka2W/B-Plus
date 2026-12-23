@@ -7,7 +7,7 @@ pub use tcp::TcpHeader;
 pub use udp::UdpHeader;
 
 use crate::ProtoError;
-use bpc_sys::simd;
+use bpc_rt::simd;
 
 pub const IPPROTO_TCP: u8 = 6;
 pub const IPPROTO_UDP: u8 = 17;
