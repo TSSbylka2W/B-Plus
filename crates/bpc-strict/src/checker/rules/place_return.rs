@@ -14,7 +14,7 @@ impl Rules<'_> {
             returned.clone_from(&result.interval);
             if self.return_ty.is_float() {
                 let source_ty = self.expr_ty(value_expr);
-                let interval = self.float_of(&result, &source_ty);
+                let interval = Self::float_of(&result, &source_ty);
                 self.check_float_value(value_expr.span, &interval, "returned value");
             }
             if let Some(range) = self.return_range.clone() {

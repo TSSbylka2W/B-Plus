@@ -140,6 +140,8 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     verify_after_pass(function, "split_monoid_loops");
     crate::opt_ctfe::fold_constant_loops(function);
     verify_after_pass(function, "fold_constant_loops");
+    crate::opt_copy_loop::lower_copy_loops(function);
+    verify_after_pass(function, "lower_copy_loops");
     crate::opt_dse::eliminate_dead_stores(function);
     crate::opt_cfg::eliminate_dead_code(function);
     verify_after_pass(function, "eliminate_dead_stores");

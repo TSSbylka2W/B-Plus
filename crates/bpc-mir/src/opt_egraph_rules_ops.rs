@@ -45,13 +45,13 @@ pub fn apply_absorption(
 pub fn apply_multiply(
     egraph: &mut EGraph,
     class: usize,
-    a: usize,
-    b: usize,
-    va: Option<u64>,
-    vb: Option<u64>,
+    operands: (usize, usize),
+    values: (Option<u64>, Option<u64>),
     budget: &mut usize,
     merge_const: &mut impl FnMut(&mut EGraph, usize, u64, &mut usize) -> bool,
 ) -> bool {
+    let (a, b) = operands;
+    let (va, vb) = values;
     let mut changed = false;
     if va == Some(0) || vb == Some(0) {
         changed |= merge_const(egraph, class, 0, budget);

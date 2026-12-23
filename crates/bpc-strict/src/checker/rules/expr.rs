@@ -205,27 +205,7 @@ impl Rules<'_> {
                 "initialize the variable on every path before reading it",
             );
         }
-        match state.resources.get(&id) {
-            Some(ResourceState::Released) => {
-                let name = self.def_name(id);
-                self.report(
-                    "E0413",
-                    format!("resource `{name}` is used after it was released"),
-                    expr.span,
-                    "remove the use or keep the resource open until its last use",
-                );
-            }
-            Some(ResourceState::Moved) => {
-                let name = self.def_name(id);
-                self.report(
-                    "E0413",
-                    format!("resource `{name}` is used after ownership was transferred"),
-                    expr.span,
-                    "use the new owner or acquire a fresh resource",
-                );
-            }
-            _ => {}
-        }
+        self.check_identifier_resource(id, state, expr.span);
         let ty = self.expr_ty(expr);
         let interval = state
             .intervals
@@ -292,6 +272,35 @@ impl Rules<'_> {
             alloc_root: state.alloc_roots.get(&id).copied(),
             ref_target: state.ptr_targets.get(&id).copied(),
             thread_token: state.task_tokens.get(&id).copied(),
+        }
+    }
+
+    fn check_identifier_resource(
+        &mut self,
+        id: DefId,
+        state: &State,
+        span: bpc_diagnostics::ByteSpan,
+    ) {
+        match state.resources.get(&id) {
+            Some(ResourceState::Released) => {
+                let name = self.def_name(id);
+                self.report(
+                    "E0413",
+                    format!("resource `{name}` is used after it was released"),
+                    span,
+                    "remove the use or keep the resource open until its last use",
+                );
+            }
+            Some(ResourceState::Moved) => {
+                let name = self.def_name(id);
+                self.report(
+                    "E0413",
+                    format!("resource `{name}` is used after ownership was transferred"),
+                    span,
+                    "use the new owner or acquire a fresh resource",
+                );
+            }
+            _ => {}
         }
     }
 }

@@ -11,6 +11,7 @@ dependencies = [
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-sys",
  "bpc-typecheck",
 ]
 

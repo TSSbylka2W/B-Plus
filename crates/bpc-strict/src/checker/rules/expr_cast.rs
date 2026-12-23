@@ -55,7 +55,7 @@ impl Rules<'_> {
         span: bpc_diagnostics::ByteSpan,
     ) -> Value {
         if source_ty.is_float() {
-            let source = self.float_of(&value, source_ty);
+            let source = Self::float_of(&value, source_ty);
             if target.is_float() {
                 let (_, float_interval) =
                     self.float_cast(span, &source, target, "floating-point cast");

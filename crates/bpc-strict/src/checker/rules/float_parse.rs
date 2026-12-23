@@ -11,6 +11,15 @@ pub fn parse_literal(text: &str) -> Option<f64> {
     trimmed.parse::<f64>().ok()
 }
 
+pub fn parse_literal_f32(text: &str) -> Option<f32> {
+    let cleaned = text.replace('_', "");
+    let trimmed = cleaned
+        .strip_suffix("f32")
+        .or_else(|| cleaned.strip_suffix("f64"))
+        .unwrap_or(&cleaned);
+    trimmed.parse::<f32>().ok()
+}
+
 pub fn literal_is_f32(text: &str) -> bool {
     text.ends_with("f32")
 }

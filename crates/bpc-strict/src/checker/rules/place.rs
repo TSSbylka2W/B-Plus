@@ -194,7 +194,7 @@ impl Rules<'_> {
         let ty = self.expr_ty(expr);
         if ty.is_float() {
             let operand_ty = self.expr_ty(operand);
-            let source = self.float_of(&value, &operand_ty);
+            let source = Self::float_of(&value, &operand_ty);
             let negated = source.negate();
             self.check_float_value(expr.span, &negated, "floating-point negation");
             return Value {

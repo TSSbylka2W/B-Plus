@@ -154,45 +154,13 @@ impl Rules<'_> {
                 left_value.interval.as_ref(),
             );
         }
-        if self.expr_ty(left).is_float()
-            && let Some(id) = self.var_def_peeled(left)
-        {
-            let ty = self.expr_ty(left);
-            super::cond_refine::refine_float_var(
-                &mut then_state,
-                id,
-                &ty,
-                op,
-                right_value.float_interval.as_ref(),
-            );
-            super::cond_refine::refine_float_var(
-                &mut else_state,
-                id,
-                &ty,
-                negate_op(op),
-                right_value.float_interval.as_ref(),
-            );
-        }
-        if self.expr_ty(right).is_float()
-            && let Some(id) = self.var_def_peeled(right)
-        {
-            let ty = self.expr_ty(right);
-            let flipped = flip_op(op);
-            super::cond_refine::refine_float_var(
-                &mut then_state,
-                id,
-                &ty,
-                flipped,
-                left_value.float_interval.as_ref(),
-            );
-            super::cond_refine::refine_float_var(
-                &mut else_state,
-                id,
-                &ty,
-                negate_op(flipped),
-                left_value.float_interval.as_ref(),
-            );
-        }
+        self.refine_float_compare(
+            op,
+            left,
+            right,
+            (&left_value, &right_value),
+            (&mut then_state, &mut else_state),
+        );
         self.refine_resource(
             op,
             left,
@@ -217,6 +185,57 @@ impl Rules<'_> {
         self.refine_relation(op, left, right, &mut then_state);
         self.refine_relation(negate_op(op), left, right, &mut else_state);
         (then_state, else_state)
+    }
+
+    fn refine_float_compare(
+        &self,
+        op: BinaryOp,
+        left: &Expr,
+        right: &Expr,
+        values: (&Value, &Value),
+        states: (&mut State, &mut State),
+    ) {
+        let (left_value, right_value) = values;
+        let (then_state, else_state) = states;
+        if self.expr_ty(left).is_float()
+            && let Some(id) = self.var_def_peeled(left)
+        {
+            let ty = self.expr_ty(left);
+            super::cond_refine::refine_float_var(
+                then_state,
+                id,
+                &ty,
+                op,
+                right_value.float_interval.as_ref(),
+            );
+            super::cond_refine::refine_float_var(
+                else_state,
+                id,
+                &ty,
+                negate_op(op),
+                right_value.float_interval.as_ref(),
+            );
+        }
+        if self.expr_ty(right).is_float()
+            && let Some(id) = self.var_def_peeled(right)
+        {
+            let ty = self.expr_ty(right);
+            let flipped = flip_op(op);
+            super::cond_refine::refine_float_var(
+                then_state,
+                id,
+                &ty,
+                flipped,
+                left_value.float_interval.as_ref(),
+            );
+            super::cond_refine::refine_float_var(
+                else_state,
+                id,
+                &ty,
+                negate_op(flipped),
+                left_value.float_interval.as_ref(),
+            );
+        }
     }
 
     fn guard_target(&mut self, expr: &Expr, state: &State) -> Option<(DefId, Ty)> {

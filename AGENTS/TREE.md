@@ -54,7 +54,7 @@ crates/
 │                      checker/scan_methods.rs (`scan_eq`/`shuffle_lut`),
 │                      CheckedProgram (44)
 ├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
-│                      secret, effects, heap_budget, taint, hot_path (109)
+│                      secret, effects, heap_budget, taint, hot_path (115)
 ├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs,
 │                      lower/scan_calls.rs (десугаринг scanner builtin'ов) (22)
 ├── bpc-bir/           BIR, lower/, verify (16)
@@ -68,8 +68,9 @@ crates/
 │                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
 │                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity,
 │                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests,
-│                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize),
-│                      verify, fuzz_gen/ops/shrink (207)
+│                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize,
+│                      opt_egraph_global/cost/rules_ops, opt_neuro_*),
+│                      verify, fuzz_gen/ops/shrink (221)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,

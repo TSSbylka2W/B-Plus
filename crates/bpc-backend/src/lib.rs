@@ -3,6 +3,7 @@
 mod abi;
 mod asm_runtime;
 mod atomic_runtime;
+pub mod bitmask_ring;
 pub mod bsp_runtime;
 mod codegen;
 mod codegen_dll;
@@ -46,6 +47,8 @@ mod layout;
 mod linux_thread;
 mod magic;
 mod memory_runtime;
+pub mod metal_transport;
+pub mod micro_jit;
 mod mmio_runtime;
 mod net_runtime;
 mod net_timeout;

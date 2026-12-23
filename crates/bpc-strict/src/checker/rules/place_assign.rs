@@ -87,14 +87,16 @@ impl Rules<'_> {
                 value,
                 state,
                 rhs.span,
-                true,
-                range.as_ref(),
-                &declared_ty,
+                &super::place_store::StoreTarget {
+                    allow_unchecked: true,
+                    range: range.as_ref(),
+                    ty: &declared_ty,
+                },
             );
         } else if declared_ty.is_float() {
             let old_value = old.unwrap_or_default();
-            let left = self.float_of(&old_value, &declared_ty);
-            let right = self.float_of(&value, &declared_ty);
+            let left = Self::float_of(&old_value, &declared_ty);
+            let right = Self::float_of(&value, &declared_ty);
             let result = self.float_compound_result(context.expr.span, *op, &left, &right);
             state.float_intervals.insert(id, result);
             state.initialized.insert(id);

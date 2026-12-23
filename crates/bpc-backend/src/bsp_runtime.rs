@@ -1,3 +1,4 @@
+use crate::bitmask_ring::BitmaskRing;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 
@@ -22,7 +23,6 @@ impl BitPlane256 {
         }
         Self { words }
     }
-
     pub fn bytes(&self) -> [u8; 32] {
         let mut bytes = [0_u8; 32];
         for (word_index, word) in self.words.iter().enumerate() {
@@ -36,7 +36,6 @@ impl BitPlane256 {
         }
         bytes
     }
-
     pub fn weighted_saturating_add(&mut self, weight: u8, delta: u8) {
         let increment = u64::from(weight).saturating_mul(u64::from(delta)).min(255);
         let increment = increment as u8;
@@ -46,7 +45,6 @@ impl BitPlane256 {
         }
         *self = Self::from_slice(&bytes);
     }
-
     pub fn weighted_saturating_sub(&mut self, weight: u8, delta: u8) {
         let decrement = u64::from(weight).saturating_mul(u64::from(delta)).min(255);
         let decrement = decrement as u8;
@@ -56,7 +54,6 @@ impl BitPlane256 {
         }
         *self = Self::from_slice(&bytes);
     }
-
     pub fn combine_saturating(&mut self, other: Self) {
         let mut bytes = self.bytes();
         let incoming = other.bytes();
@@ -65,7 +62,6 @@ impl BitPlane256 {
         }
         *self = Self::from_slice(&bytes);
     }
-
     pub fn popcount(&self) -> u32 {
         self.words.iter().map(|word| word.count_ones()).sum()
     }
@@ -86,7 +82,6 @@ impl PackedU4 {
         }
         Self { bytes }
     }
-
     pub fn unpack(&self) -> [u8; 32] {
         let mut lanes = [0_u8; 32];
         for (index, byte) in self.bytes.iter().enumerate() {
@@ -95,7 +90,6 @@ impl PackedU4 {
         }
         lanes
     }
-
     pub fn swar_saturating_add(&mut self, delta: u8) {
         let add = delta.min(15);
         let mut lanes = self.unpack();
@@ -104,7 +98,6 @@ impl PackedU4 {
         }
         *self = Self::pack(lanes);
     }
-
     pub fn swar_saturating_sub(&mut self, delta: u8) {
         let sub = delta.min(15);
         let mut lanes = self.unpack();
@@ -127,11 +120,9 @@ impl SpinBarrier {
             generation: AtomicU64::new(0),
         }
     }
-
     fn current(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
     }
-
     fn wait(&self, expected: u64) {
         let arrived = self.count.fetch_add(1, Ordering::AcqRel).saturating_add(1);
         if arrived == SOMA_THREADS {
@@ -148,6 +139,7 @@ impl SpinBarrier {
 pub struct BspScheduler {
     pub states: Vec<BitPlane256>,
     pub buffers: [Vec<AtomicU64>; 2],
+    pub active: BitmaskRing,
     phase1: SpinBarrier,
     phase2: SpinBarrier,
     pub generation: AtomicU64,
@@ -160,13 +152,13 @@ impl BspScheduler {
         Self {
             states: vec![BitPlane256::default(); SOMA_THREADS],
             buffers: [buffer(), buffer()],
+            active: BitmaskRing::new(SOMA_THREADS),
             phase1: SpinBarrier::new(),
             phase2: SpinBarrier::new(),
             generation: AtomicU64::new(0),
             flushed: AtomicU64::new(0),
         }
     }
-
     pub fn run_ticks(&mut self, ticks: usize, seed: u8) {
         for tick in 0..ticks {
             let parity = tick % 2;
@@ -195,13 +187,14 @@ impl BspScheduler {
                     }
                 }
             };
-            thread::scope(|scope| {
+            let masks = thread::scope(|scope| {
+                let mut handles = Vec::with_capacity(SOMA_THREADS);
                 for (worker, state) in self.states.chunks_mut(1).enumerate() {
                     let read = &read;
                     let write = &write;
-                    scope.spawn(move || {
+                    handles.push(scope.spawn(move || {
                         let Some(local) = state.first_mut() else {
-                            return;
+                            return BitPlane256::default();
                         };
                         let incoming = read(worker.saturating_add(1) % SOMA_THREADS);
                         let weight = u8::try_from(worker % 3).unwrap_or(0);
@@ -221,9 +214,21 @@ impl BspScheduler {
                         if worker == 0 {
                             flushed.fetch_add(1, Ordering::Release);
                         }
-                    });
+                        mask
+                    }));
                 }
+                handles
+                    .into_iter()
+                    .filter_map(|handle| handle.join().ok())
+                    .collect::<Vec<_>>()
             });
+            for (worker, mask) in masks.iter().enumerate() {
+                if mask.words.iter().any(|word| *word != 0) {
+                    self.active.set(worker);
+                } else {
+                    self.active.clear(worker);
+                }
+            }
             self.generation.fetch_add(1, Ordering::Release);
         }
     }
@@ -280,5 +285,13 @@ mod tests {
         );
         assert_eq!(scheduler.states.len(), SOMA_THREADS);
         assert!(scheduler.states.iter().any(|state| state.popcount() > 0));
+        assert!(scheduler.active.active_count() > 0);
+        assert!(scheduler.active.active_count() <= SOMA_THREADS);
+        let mut visited = 0_usize;
+        scheduler.active.for_each_active(|worker| {
+            assert!(worker < SOMA_THREADS);
+            visited = visited.saturating_add(1);
+        });
+        assert_eq!(visited, scheduler.active.active_count());
     }
 }
