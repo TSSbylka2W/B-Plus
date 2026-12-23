@@ -5,7 +5,7 @@ use bpc_hir::BuiltinFunction;
 const MEMCPY_DECL: &str = "declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1 immarg)";
 const MEMSET_DECL: &str = "declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)";
 
-fn prof(module: &mut Module) -> String {
+pub(crate) fn prof(module: &mut Module) -> String {
     let id = module.branch_weights_node();
     format!(", !prof !{id}")
 }
@@ -33,7 +33,7 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
             BuiltinFunction::NonceConsume,
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
         )),
-        BuiltinFunction::MemFindPattern => Ok(mem_find_pattern(module)),
+        BuiltinFunction::MemFindPattern => Ok(crate::runtime_find::mem_find_pattern(module)),
         BuiltinFunction::MemChecksum32 => Ok(crate::runtime_perf::mem_checksum32()),
         BuiltinFunction::PinCurrentThread => Ok(finish(
             BuiltinFunction::PinCurrentThread,
@@ -192,51 +192,4 @@ fn mem_write(module: &mut Module, wide: bool) -> String {
     body.push("fail:".to_owned());
     body.push("  ret i64 -1".to_owned());
     finish(kind, body)
-}
-
-fn mem_find_pattern(module: &mut Module) -> String {
-    let prof = prof(module);
-    finish(
-        BuiltinFunction::MemFindPattern,
-        vec![
-            "entry:".to_owned(),
-            "  %ptr = inttoptr i64 %a0 to ptr".to_owned(),
-            "  %pat = inttoptr i64 %a2 to ptr".to_owned(),
-            "  %lenbad = icmp sle i64 %a1, 0".to_owned(),
-            "  %patbad = icmp sle i64 %a3, 0".to_owned(),
-            "  %toobig = icmp sgt i64 %a3, %a1".to_owned(),
-            "  %bad1 = or i1 %lenbad, %patbad".to_owned(),
-            "  %bad = or i1 %bad1, %toobig".to_owned(),
-            format!("  br i1 %bad, label %notfound, label %init{prof}"),
-            "init:".to_owned(),
-            "  %limit = sub i64 %a1, %a3".to_owned(),
-            "  br label %outer".to_owned(),
-            "outer:".to_owned(),
-            "  %i = phi i64 [0, %init], [%inext, %next]".to_owned(),
-            "  %done = icmp sgt i64 %i, %limit".to_owned(),
-            "  br i1 %done, label %notfound, label %inner".to_owned(),
-            "inner:".to_owned(),
-            "  %j = phi i64 [0, %outer], [%jnext, %cont]".to_owned(),
-            "  %jdone = icmp eq i64 %j, %a3".to_owned(),
-            "  br i1 %jdone, label %found, label %cmp".to_owned(),
-            "cmp:".to_owned(),
-            "  %at = add i64 %i, %j".to_owned(),
-            "  %hp = getelementptr inbounds i8, ptr %ptr, i64 %at".to_owned(),
-            "  %np = getelementptr inbounds i8, ptr %pat, i64 %j".to_owned(),
-            "  %hc = load i8, ptr %hp, align 1".to_owned(),
-            "  %nc = load i8, ptr %np, align 1".to_owned(),
-            "  %same = icmp eq i8 %hc, %nc".to_owned(),
-            "  br i1 %same, label %cont, label %next".to_owned(),
-            "cont:".to_owned(),
-            "  %jnext = add i64 %j, 1".to_owned(),
-            "  br label %inner".to_owned(),
-            "next:".to_owned(),
-            "  %inext = add i64 %i, 1".to_owned(),
-            "  br label %outer".to_owned(),
-            "found:".to_owned(),
-            "  ret i64 %i".to_owned(),
-            "notfound:".to_owned(),
-            "  ret i64 -1".to_owned(),
-        ],
-    )
 }

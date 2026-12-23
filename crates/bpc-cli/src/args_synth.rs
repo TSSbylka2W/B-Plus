@@ -51,6 +51,8 @@ where
     let mut goal: Option<String> = None;
     let mut params: Vec<String> = Vec::new();
     let mut requires: Vec<String> = Vec::new();
+    let mut substitute: Option<String> = None;
+    let mut output: Option<String> = None;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--goal" => {
@@ -71,6 +73,18 @@ where
                     .ok_or_else(|| "missing value for `--require`".to_owned())?;
                 requires.push(value);
             }
+            "--substitute" | "--site" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--substitute`".to_owned())?;
+                substitute = Some(value);
+            }
+            "-o" | "--output" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
+                output = Some(value);
+            }
             other if other.starts_with("--goal=") => {
                 goal = Some(other["--goal=".len()..].to_owned());
             }
@@ -79,6 +93,15 @@ where
             }
             other if other.starts_with("--require=") => {
                 requires.push(other["--require=".len()..].to_owned());
+            }
+            other if other.starts_with("--substitute=") => {
+                substitute = Some(other["--substitute=".len()..].to_owned());
+            }
+            other if other.starts_with("--site=") => {
+                substitute = Some(other["--site=".len()..].to_owned());
+            }
+            other if other.starts_with("--output=") => {
+                output = Some(other["--output=".len()..].to_owned());
             }
             other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
             other => {
@@ -96,5 +119,7 @@ where
         goal,
         params,
         requires,
+        substitute,
+        output,
     })
 }

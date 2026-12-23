@@ -39,6 +39,14 @@ pub fn range_states_with(
     function: &MirFunction,
     calls: Option<&CallContext<'_>>,
 ) -> Vec<Option<Vec<Range>>> {
+    let debug = std::env::var_os("BPC_PROFILE_BCE").is_some();
+    let start = std::time::Instant::now();
     let slots = SlotRanges::build(function);
+    if debug {
+        eprintln!(
+            "BCE slots: {:.4} ms",
+            start.elapsed().as_secs_f64() * 1000.0
+        );
+    }
     opt_bce_states::range_states(function, calls, &slots)
 }

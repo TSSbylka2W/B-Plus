@@ -180,3 +180,53 @@ fn synth_cli_collects_axioms_and_deduces() {
     assert!(stdout.contains("step: trim(dbl(inc(x)))"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn synth_cli_substitutes_deduced_body_at_call_sites() {
+    let dir = temp_dir("synth-substitute");
+    let source = dir.join("site.bplus");
+    let output = dir.join("rewritten.bplus");
+    std::fs::write(
+        &source,
+        "#[total]\n\
+         fn inc(x: i64[0..100]) -> i64[0..101] requires(x >= 0) ensures(result == x + 1) {\n\
+         return x + 1\n\
+         }\n\
+         fn target(x: i64[0..100]) -> i64 { return inc(5) + inc(x) }\n\
+         fn main() { print_i64(target(1)) }\n",
+    )
+    .expect("write source");
+    let deduce = bpc()
+        .arg("synth")
+        .arg("deduce")
+        .arg(&source)
+        .arg("--goal")
+        .arg("result == x + 1")
+        .arg("--param")
+        .arg("x:i64")
+        .arg("--require")
+        .arg("x >= 0")
+        .arg("--site")
+        .arg("inc")
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .expect("run synth deduce");
+    assert!(
+        deduce.status.success(),
+        "synth deduce failed: {}",
+        String::from_utf8_lossy(&deduce.stderr)
+    );
+    let rewritten = std::fs::read_to_string(&output).expect("read rewritten source");
+    assert!(!rewritten.contains("inc(5)"), "{rewritten}");
+    assert!(!rewritten.contains("inc(x)"), "{rewritten}");
+    assert!(rewritten.contains("(5 + 1)"), "{rewritten}");
+    assert!(rewritten.contains("(x + 1)"), "{rewritten}");
+    let check = bpc().arg("strict").arg(&output).output().expect("run strict");
+    assert!(
+        check.status.success(),
+        "rewritten program failed strict: {}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

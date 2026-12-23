@@ -7,10 +7,10 @@ pub const HELP: &str = "bpc - the B-Plus compiler
 
 Usage:
   bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
-          [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report]
                       build a B-Plus program and run it when the target matches
   bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
-          [--freestanding] [--flat] [--base <addr>] [--entry <name>]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report]
                       build a B-Plus program to an executable or firmware image
   bpc emit-llvm <file> [-o <output.ll>]
                       emit annotated LLVM IR for a B-Plus program
@@ -37,7 +37,9 @@ Usage:
   bpc synth axioms <file> [-o <output.bpc-axioms>]
                       collect #[total] contracts into an axiom database
   bpc synth deduce <file> --goal <expr> [--param name:type]... [--require <expr>]...
-                      compose axioms for a target ensures and verify via bpc-strict
+          [--substitute <callee>] [-o <output.bplus>]
+                      compose axioms for a target ensures and verify via bpc-strict;
+                      rewrite call sites of <callee> with the deduced body
   bpc bake <weights.bin> [-o <layer_metal.bplus>]
                       compile sparse BPLW weights into a #[plastic] B-Plus layer
   bpc doctor          run compiler and backend self-checks
@@ -64,6 +66,7 @@ where
             backend,
             release,
             freestanding,
+            opt_report,
         } => crate::compile::run(
             &path,
             target,
@@ -71,6 +74,7 @@ where
             backend,
             release,
             freestanding.as_ref(),
+            opt_report,
         ),
         Command::Build {
             path,
@@ -79,6 +83,7 @@ where
             backend,
             release,
             freestanding,
+            opt_report,
         } => crate::compile::build(
             &path,
             target,
@@ -86,6 +91,7 @@ where
             backend,
             release,
             freestanding.as_ref(),
+            opt_report,
         ),
         Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
@@ -161,8 +167,17 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
             goal,
             params,
             requires,
-        } => crate::synth::run_deduce(&path, &goal, &params, &requires)
-            .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
+            substitute,
+            output,
+        } => crate::synth::run_deduce(
+            &path,
+            &goal,
+            &params,
+            &requires,
+            substitute.as_deref(),
+            output.as_deref(),
+        )
+        .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
         _ => Ok(0),
     }
 }

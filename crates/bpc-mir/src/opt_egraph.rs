@@ -5,6 +5,7 @@ use crate::opt_egraph_emit::Emission;
 use crate::opt_egraph_plan::{SliceContext, plan_slice};
 use crate::opt_stream_fusion_ops::ValueFacts;
 use crate::opt_string_cfg::{instr_uses, term_uses};
+use crate::opt_telemetry::{record_applied, record_run, record_skip};
 use bpc_parser::ast::UnaryOp;
 use bpc_typecheck::{IntKind, Ty};
 
@@ -30,8 +31,10 @@ pub fn reduce_egraph_light(function: &mut MirFunction) {
 }
 
 fn run_rewrites(function: &mut MirFunction, base: usize, cap: usize, weighted: bool) {
+    record_run("egraph");
     let total: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
     if total > MAX_INSTRS || function.vregs.len() > MAX_VREGS {
+        record_skip("egraph", "size");
         return;
     }
     let weights = crate::opt_loop::block_weights(function);
@@ -45,10 +48,17 @@ fn run_rewrites(function: &mut MirFunction, base: usize, cap: usize, weighted: b
     } else {
         base
     };
+    let mut applied = 0_u64;
     for _ in 0..budget {
         if !rewrite_once(function, &order) {
             break;
         }
+        applied += 1;
+    }
+    if applied > 0 {
+        record_applied("egraph", applied);
+    } else {
+        record_skip("egraph", "no_match");
     }
 }
 

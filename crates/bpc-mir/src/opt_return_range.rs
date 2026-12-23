@@ -1,12 +1,21 @@
-use crate::ir::{MirFunction, MirInstr, MirProgram, MirTerminator};
-use crate::opt_range::{CallContext, MAX_VALUE, MIN_VALUE, Range, get, position_ranges_with};
-use crate::opt_return_regs::{all_regs, instruction_value_regs};
+use crate::ids::MirVReg;
+use crate::ir::{MirInstr, MirProgram, MirTerminator};
+use crate::opt_range::{CallContext, MAX_VALUE, MIN_VALUE, Range, get, transfer_instr_with};
 use bpc_hir::{BuiltinFunction, FunctionId};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+
+mod escape;
+use escape::escaped_functions;
 
 const MAX_ROUNDS: usize = 16;
 
+struct FunctionAnalysis {
+    contributions: HashMap<usize, Vec<Option<Range>>>,
+    returns: Option<(i64, i64)>,
+}
+
 pub fn infer_return_ranges(program: &mut MirProgram) {
+    let timer = std::time::Instant::now();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let user_ids: HashSet<FunctionId> = program.functions.iter().map(|item| item.id).collect();
     let escaped = escaped_functions(program, &user_ids);
@@ -20,13 +29,117 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
         .iter()
         .map(|function| function.return_range)
         .collect();
-    let mut converged = false;
-    for _ in 0..MAX_ROUNDS {
-        let params_changed = propagate_param_ranges(program, &builtins, &escaped, &user_ids);
-        let returns_changed = propagate_return_ranges(program, &builtins);
-        if !params_changed && !returns_changed {
-            converged = true;
+    let count = program.functions.len();
+    let index_of: HashMap<FunctionId, usize> = program
+        .functions
+        .iter()
+        .enumerate()
+        .map(|(index, function)| (function.id, index))
+        .collect();
+    let eligible: Vec<bool> = program
+        .functions
+        .iter()
+        .map(|function| !function.secret && !escaped.contains(&function.id))
+        .collect();
+    let callees_all: Vec<HashMap<_, FunctionId>> = program
+        .functions
+        .iter()
+        .map(crate::opt_inline::resolve_functions)
+        .collect();
+    let mut callers_of: Vec<Vec<usize>> = vec![Vec::new(); count];
+    for (caller, callees) in callees_all.iter().enumerate() {
+        if program.functions.get(caller).is_none_or(|function| function.secret) {
+            continue;
+        }
+        let mut seen: HashSet<usize> = HashSet::new();
+        for id in callees.values() {
+            if let Some(&target) = index_of.get(id)
+                && seen.insert(target)
+            {
+                callers_of[target].push(caller);
+            }
+        }
+    }
+    let needs_flow: Vec<bool> = (0..count)
+        .map(|index| function_has_target(program, index, &callees_all[index], &index_of, &eligible))
+        .collect();
+    let mut contributions: Vec<HashMap<usize, Vec<Option<Range>>>> = vec![HashMap::new(); count];
+    let mut returns = collect_returns(program);
+    let mut queued = vec![false; count];
+    let mut queue = VecDeque::new();
+    let mut non_secret = 0_usize;
+    for (index, function) in program.functions.iter().enumerate() {
+        if !function.secret {
+            queued[index] = true;
+            queue.push_back(index);
+            non_secret += 1;
+        }
+    }
+    let budget = non_secret.saturating_mul(MAX_ROUNDS).saturating_mul(2).max(1);
+    let mut pops = 0_usize;
+    let mut param_changes = 0_usize;
+    let mut return_changes = 0_usize;
+    let mut converged = true;
+    while let Some(index) = queue.pop_front() {
+        queued[index] = false;
+        pops += 1;
+        if pops > budget {
+            converged = false;
             break;
+        }
+        let analyze_start = std::time::Instant::now();
+        let analysis = analyze_function(
+            program,
+            index,
+            &callees_all[index],
+            &returns,
+            &builtins,
+            &index_of,
+            &eligible,
+            needs_flow[index],
+        );
+        let analyze_ms = analyze_start.elapsed().as_secs_f64() * 1000.0;
+        if analyze_ms >= 0.4 && std::env::var_os("BPC_PROFILE_RR").is_some() {
+            eprintln!("RR fn {}: {analyze_ms:.3} ms", program.functions[index].name);
+        }
+        if std::env::var_os("BPC_PROFILE_RR_DETAIL").is_some() {
+            eprintln!(
+                "RR detail {}: targets={} ret={:?}",
+                program.functions[index].name,
+                analysis.contributions.len(),
+                analysis.returns
+            );
+        }
+        let old_contributions = std::mem::replace(&mut contributions[index], analysis.contributions);
+        let mut touched: Vec<usize> = Vec::new();
+        for (&target, values) in &contributions[index] {
+            if old_contributions.get(&target) != Some(values) {
+                touched.push(target);
+            }
+        }
+        for (&target, values) in &old_contributions {
+            if !contributions[index].contains_key(&target) && !values.is_empty() {
+                touched.push(target);
+            }
+        }
+        for target in touched {
+            if apply_incoming(program, target, &contributions) {
+                param_changes += 1;
+                enqueue(&mut queue, &mut queued, target);
+            }
+        }
+        let id = program.functions[index].id;
+        let current = program.functions[index].return_range;
+        let merged = merge_return_range(current, analysis.returns);
+        if merged != current {
+            return_changes += 1;
+            program.functions[index].return_range = merged;
+            if let Some(range) = merged {
+                returns.insert(id, range);
+            }
+            for &caller in &callers_of[index] {
+                enqueue(&mut queue, &mut queued, caller);
+            }
         }
     }
     if !converged {
@@ -37,129 +150,206 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             function.return_range = range;
         }
     }
+    if std::env::var_os("BPC_PROFILE_RR").is_some() {
+        eprintln!(
+            "RR total: {:.3} ms pops={pops} params={param_changes} returns={return_changes} n={non_secret} converged={converged}",
+            timer.elapsed().as_secs_f64() * 1000.0
+        );
+    }
 }
 
-fn propagate_param_ranges(
-    program: &mut MirProgram,
-    builtins: &HashMap<FunctionId, BuiltinFunction>,
-    escaped: &HashSet<FunctionId>,
-    user_ids: &HashSet<FunctionId>,
-) -> bool {
-    let returns = collect_returns(program);
-    let arities: HashMap<FunctionId, usize> = program
-        .functions
-        .iter()
-        .map(|function| (function.id, function.params.len()))
-        .collect();
-    let mut incoming: HashMap<FunctionId, Vec<Option<Range>>> = HashMap::new();
-    for function in &program.functions {
-        if function.secret {
-            continue;
-        }
-        let callees = crate::opt_inline::resolve_functions(function);
-        let context = CallContext {
-            callees: &callees,
-            returns: &returns,
-            builtins,
-        };
-        let states = position_ranges_with(function, Some(&context));
-        for (block_index, block) in function.blocks.iter().enumerate() {
-            for (position, instr) in block.instrs.iter().enumerate() {
-                let MirInstr::Call { callee, args, .. } = instr else {
-                    continue;
-                };
-                let Some(id) = callees.get(callee).copied() else {
-                    continue;
-                };
-                if !user_ids.contains(&id) || escaped.contains(&id) {
-                    continue;
-                }
-                let Some(arity) = arities.get(&id).copied() else {
-                    continue;
-                };
-                if args.len() != arity {
-                    continue;
-                }
-                let Some(row) = states
-                    .get(block_index)
-                    .and_then(|block| block.get(position))
-                else {
-                    continue;
-                };
-                for (index, arg) in args.iter().enumerate() {
-                    let range = get(row, *arg);
-                    if range == Range::top() {
-                        continue;
-                    }
-                    let entry = incoming.entry(id).or_insert_with(|| vec![None; arity]);
-                    let existing = entry[index];
-                    entry[index] = Some(existing.map_or(range, |current| current.union(range)));
-                }
-            }
-        }
+fn enqueue(queue: &mut VecDeque<usize>, queued: &mut [bool], index: usize) {
+    if let Some(mark) = queued.get_mut(index)
+        && !*mark
+    {
+        *mark = true;
+        queue.push_back(index);
     }
-    let mut changed = false;
-    for function in &mut program.functions {
-        if function.secret || escaped.contains(&function.id) {
-            continue;
+}
+
+fn merge_return_range(
+    current: Option<(i64, i64)>,
+    value: Option<(i64, i64)>,
+) -> Option<(i64, i64)> {
+    match (current, value) {
+        (Some(current), Some(next)) => {
+            let lo = current.0.max(next.0);
+            let hi = current.1.min(next.1);
+            if lo <= hi { Some((lo, hi)) } else { Some(current) }
         }
-        let Some(values) = incoming.get(&function.id) else {
-            continue;
-        };
-        for (slot, value) in function.param_ranges.iter_mut().zip(values.iter()) {
-            let merged = match (*slot, *value) {
-                (Some((lo, hi)), Some(range)) => Some((lo.min(range.lo), hi.max(range.hi))),
-                (Some(current), None) => Some(current),
-                (None, Some(range)) => Some((range.lo, range.hi)),
-                (None, None) => None,
+        (Some(current), None) => Some(current),
+        (None, Some(next)) => Some(next),
+        (None, None) => None,
+    }
+}
+
+fn function_has_target(
+    program: &MirProgram,
+    index: usize,
+    callees: &HashMap<MirVReg, FunctionId>,
+    index_of: &HashMap<FunctionId, usize>,
+    eligible: &[bool],
+) -> bool {
+    let Some(function) = program.functions.get(index) else {
+        return false;
+    };
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            let MirInstr::Call { callee, args, .. } = instr else {
+                continue;
             };
-            if *slot != merged {
-                *slot = merged;
-                changed = true;
+            if let Some(id) = callees.get(callee).copied()
+                && let Some(&target) = index_of.get(&id)
+                && eligible.get(target).copied() == Some(true)
+                && program
+                    .functions
+                    .get(target)
+                    .is_some_and(|item| item.params.len() == args.len())
+            {
+                return true;
             }
         }
     }
-    changed
+    false
 }
 
-fn propagate_return_ranges(
-    program: &mut MirProgram,
+fn local_return_candidate(function: &crate::ir::MirFunction) -> Option<(i64, i64)> {
+    let entry = function.entry.index();
+    if entry >= function.blocks.len() {
+        return None;
+    }
+    let mut return_value = None;
+    for (index, block) in function.blocks.iter().enumerate() {
+        let Some(MirTerminator::Return(Some(value))) = &block.terminator else {
+            continue;
+        };
+        if index != entry {
+            return None;
+        }
+        return_value = Some(*value);
+    }
+    let value = return_value?;
+    let state = crate::opt_range::entry_state(function);
+    let range = get(&state, value);
+    if range.lo == MIN_VALUE && range.hi == MAX_VALUE {
+        None
+    } else {
+        Some((range.lo, range.hi))
+    }
+}
+
+fn analyze_function(
+    program: &MirProgram,
+    index: usize,
+    callees: &HashMap<MirVReg, FunctionId>,
+    returns: &HashMap<FunctionId, (i64, i64)>,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
-) -> bool {
-    let returns = collect_returns(program);
-    let computed: Vec<Option<(i64, i64)>> = program
-        .functions
-        .iter()
-        .map(|function| {
-            if function.secret {
-                None
-            } else {
-                compute_return_range(function, builtins, &returns)
-            }
-        })
-        .collect();
-    let mut changed = false;
-    for (function, value) in program.functions.iter_mut().zip(computed) {
-        let merged = if function.secret {
-            function.return_range
-        } else {
-            match (function.return_range, value) {
-                (Some(current), Some(next)) => {
-                    let lo = current.0.max(next.0);
-                    let hi = current.1.min(next.1);
-                    if lo <= hi {
-                        Some((lo, hi))
-                    } else {
-                        Some(current)
+    index_of: &HashMap<FunctionId, usize>,
+    eligible: &[bool],
+    needs_flow: bool,
+) -> FunctionAnalysis {
+    let Some(function) = program.functions.get(index) else {
+        return FunctionAnalysis {
+            contributions: HashMap::new(),
+            returns: None,
+        };
+    };
+    if !needs_flow {
+        return FunctionAnalysis {
+            contributions: HashMap::new(),
+            returns: local_return_candidate(function),
+        };
+    }
+    let context = CallContext {
+        callees,
+        returns,
+        builtins,
+    };
+    let states = crate::opt_bce::range_states_with(function, Some(&context));
+    let mut contributions: HashMap<usize, Vec<Option<Range>>> = HashMap::new();
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        let Some(mut state) = states.get(block_index).cloned().flatten() else {
+            continue;
+        };
+        for instr in &block.instrs {
+            if let MirInstr::Call { callee, args, .. } = instr
+                && let Some(id) = callees.get(callee).copied()
+                && let Some(&target) = index_of.get(&id)
+                && eligible.get(target).copied() == Some(true)
+            {
+                let arity = program.functions.get(target).map_or(0, |item| item.params.len());
+                if args.len() == arity {
+                    for (position, arg) in args.iter().enumerate() {
+                        let range = get(&state, *arg);
+                        if range == Range::top() {
+                            continue;
+                        }
+                        let entry = contributions
+                            .entry(target)
+                            .or_insert_with(|| vec![None; arity]);
+                        let existing = entry[position];
+                        entry[position] =
+                            Some(existing.map_or(range, |current| current.union(range)));
                     }
                 }
-                (Some(current), None) => Some(current),
-                (None, Some(next)) => Some(next),
-                (None, None) => None,
             }
+            transfer_instr_with(instr, &mut state, Some(&context));
+        }
+    }
+    let mut total: Option<Range> = None;
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        let Some(MirTerminator::Return(Some(value))) = &block.terminator else {
+            continue;
         };
-        if function.return_range != merged {
-            function.return_range = merged;
+        let Some(state) = states.get(block_index).and_then(Option::as_ref) else {
+            continue;
+        };
+        let range = get(state, *value);
+        total = Some(total.map_or(range, |current| current.union(range)));
+    }
+    let returns = total.and_then(|range| {
+        if range.lo == MIN_VALUE && range.hi == MAX_VALUE {
+            None
+        } else {
+            Some((range.lo, range.hi))
+        }
+    });
+    FunctionAnalysis {
+        contributions,
+        returns,
+    }
+}
+
+fn apply_incoming(
+    program: &mut MirProgram,
+    target: usize,
+    contributions: &[HashMap<usize, Vec<Option<Range>>>],
+) -> bool {
+    let Some(function) = program.functions.get_mut(target) else {
+        return false;
+    };
+    let arity = function.params.len();
+    let mut aggregate: Vec<Option<Range>> = vec![None; arity];
+    for caller in contributions {
+        let Some(values) = caller.get(&target) else {
+            continue;
+        };
+        for (slot, value) in aggregate.iter_mut().zip(values.iter()) {
+            if let Some(range) = value {
+                *slot = Some(slot.map_or(*range, |current| current.union(*range)));
+            }
+        }
+    }
+    let mut changed = false;
+    for (slot, value) in function.param_ranges.iter_mut().zip(aggregate.iter()) {
+        let merged = match (*slot, *value) {
+            (Some((lo, hi)), Some(range)) => Some((lo.min(range.lo), hi.max(range.hi))),
+            (Some(current), None) => Some(current),
+            (None, Some(range)) => Some((range.lo, range.hi)),
+            (None, None) => None,
+        };
+        if *slot != merged {
+            *slot = merged;
             changed = true;
         }
     }
@@ -173,87 +363,4 @@ fn collect_returns(program: &MirProgram) -> HashMap<FunctionId, (i64, i64)> {
         .filter(|function| !function.secret)
         .filter_map(|function| function.return_range.map(|range| (function.id, range)))
         .collect()
-}
-
-fn compute_return_range(
-    function: &MirFunction,
-    builtins: &HashMap<FunctionId, BuiltinFunction>,
-    returns: &HashMap<FunctionId, (i64, i64)>,
-) -> Option<(i64, i64)> {
-    let callees = crate::opt_inline::resolve_functions(function);
-    let context = CallContext {
-        callees: &callees,
-        returns,
-        builtins,
-    };
-    let states = crate::opt_bce::range_states_with(function, Some(&context));
-    let mut total: Option<Range> = None;
-    for (index, block) in function.blocks.iter().enumerate() {
-        let Some(MirTerminator::Return(Some(value))) = &block.terminator else {
-            continue;
-        };
-        let Some(state) = states.get(index).and_then(Option::as_ref) else {
-            continue;
-        };
-        let range = get(state, *value);
-        total = Some(total.map_or(range, |current| current.union(range)));
-    }
-    let range = total?;
-    if range.lo == MIN_VALUE && range.hi == MAX_VALUE {
-        return None;
-    }
-    Some((range.lo, range.hi))
-}
-
-fn escaped_functions(program: &MirProgram, user_ids: &HashSet<FunctionId>) -> HashSet<FunctionId> {
-    let mut escaped = HashSet::new();
-    let mut unknown_call = false;
-    for function in &program.functions {
-        let resolved = crate::opt_inline::resolve_functions(function);
-        for block in &function.blocks {
-            for instr in &block.instrs {
-                if let MirInstr::Call { callee, args, .. } = instr {
-                    for arg in args {
-                        if let Some(target) = resolved.get(arg).copied() {
-                            escaped.insert(target);
-                        }
-                    }
-                    if !resolved.contains_key(callee) {
-                        unknown_call = true;
-                    }
-                }
-                if let MirInstr::Copy { dest, source } = instr
-                    && let Some(id) = resolved.get(source).copied()
-                    && !resolved.contains_key(dest)
-                {
-                    escaped.insert(id);
-                }
-                for reg in instruction_value_regs(instr) {
-                    if let Some(id) = resolved.get(&reg).copied() {
-                        escaped.insert(id);
-                    }
-                }
-            }
-            if let Some(MirTerminator::Return(Some(value))) = &block.terminator
-                && let Some(id) = resolved.get(value).copied()
-            {
-                escaped.insert(id);
-            }
-        }
-        for instr in function.blocks.iter().flat_map(|block| block.instrs.iter()) {
-            if let MirInstr::FuncAddr { .. } | MirInstr::Call { .. } | MirInstr::Copy { .. } = instr
-            {
-                continue;
-            }
-            for reg in all_regs(instr) {
-                if let Some(id) = resolved.get(&reg).copied() {
-                    escaped.insert(id);
-                }
-            }
-        }
-    }
-    if unknown_call {
-        return user_ids.clone();
-    }
-    escaped
 }

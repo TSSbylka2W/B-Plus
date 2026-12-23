@@ -73,6 +73,9 @@ pub fn exec_memory(instr: &MirInstr, state: &mut State) -> Result<(), ()> {
         MirInstr::Load { dest, address, ty } => {
             let loc = state.addrs.get(address).copied().ok_or(())?;
             let size = checked_size(ty)?;
+            if size > 8 {
+                return Err(());
+            }
             let mut bits = 0_u64;
             for offset in 0..size {
                 let delta = i64::try_from(offset).map_err(|_| ())?;
@@ -88,6 +91,9 @@ pub fn exec_memory(instr: &MirInstr, state: &mut State) -> Result<(), ()> {
             let loc = state.addrs.get(address).copied().ok_or(())?;
             let bits = state.values.get(value).copied().ok_or(())?;
             let size = checked_size(ty)?;
+            if size > 8 {
+                return Err(());
+            }
             for offset in 0..size {
                 let delta = i64::try_from(offset).map_err(|_| ())?;
                 let key = (loc.base, loc.disp.checked_add(delta).ok_or(())?);

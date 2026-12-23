@@ -23,8 +23,6 @@ mod opt_bitplane_sym;
 mod opt_bitplane_vec;
 mod opt_branch;
 mod opt_buffer_coloring;
-#[cfg(test)]
-mod opt_buffer_coloring_tests;
 mod opt_cast;
 mod opt_cfg;
 mod opt_chain;
@@ -34,8 +32,6 @@ mod opt_closed_form_emit;
 mod opt_const;
 mod opt_contraction;
 mod opt_contraction_addr;
-#[cfg(test)]
-mod opt_contraction_tests;
 mod opt_conv_fft;
 mod opt_conv_fft_build;
 mod opt_conv_fft_emit;
@@ -43,8 +39,6 @@ mod opt_conv_fft_match;
 mod opt_conv_fft_sites;
 mod opt_copy;
 mod opt_copy_loop;
-#[cfg(test)]
-mod opt_copy_loop_tests;
 mod opt_counts;
 mod opt_ctfe;
 mod opt_ctfe_exec;
@@ -57,46 +51,37 @@ mod opt_egraph_core;
 mod opt_egraph_cost;
 mod opt_egraph_emit;
 mod opt_egraph_global;
-#[cfg(test)]
-mod opt_egraph_global_tests;
 mod opt_egraph_plan;
 mod opt_egraph_rules;
 mod opt_egraph_rules_ops;
 #[cfg(test)]
-mod opt_experimental_support;
 mod opt_galois;
-#[cfg(test)]
-mod opt_galois_conn;
-#[cfg(test)]
-mod opt_galois_tests;
+mod opt_galois_sparse;
 mod opt_galois_widen;
 mod opt_gosper;
 mod opt_gosper_build;
 mod opt_gosper_emit;
 mod opt_gosper_limit;
 mod opt_gosper_match;
-#[cfg(test)]
-mod opt_gosper_tests;
 mod opt_hensel;
 mod opt_hensel_div;
 mod opt_hw_model;
 mod opt_hw_plan;
 mod opt_if_convert;
 mod opt_inline;
+mod opt_inline_policy;
 mod opt_inline_remap;
 mod opt_inline_remap_tail;
 mod opt_lattice;
 mod opt_lattice_bits;
 mod opt_lattice_flow;
 mod opt_lattice_ops;
-mod opt_lattice_transfer;
+mod opt_lattice_sparse;
 mod opt_licm;
 mod opt_loop;
 mod opt_lut_synth;
 mod opt_lut_synth_emit;
 mod opt_match_vectorize;
-#[cfg(test)]
-mod opt_match_vectorize_tests;
 mod opt_mem;
 mod opt_memory_pack;
 mod opt_memory_pack_addr;
@@ -113,8 +98,6 @@ mod opt_monoid_clone;
 mod opt_monoid_match;
 mod opt_monoid_rules;
 mod opt_monoid_scan;
-#[cfg(test)]
-mod opt_monoid_tests;
 mod opt_morton;
 mod opt_morton_bits;
 mod opt_morton_plan;
@@ -122,8 +105,14 @@ mod opt_morton_query;
 mod opt_morton_scan;
 mod opt_morton_scan_walk;
 mod opt_multiversion;
+mod opt_multiversion_emit;
 mod opt_multiversion_remap;
+mod opt_multiversion_rules;
+mod opt_multiversion_shape;
 mod opt_parity;
+mod opt_partial_eval;
+mod opt_partial_eval_clone;
+mod opt_pgo;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;
 mod opt_polyhedral_body;
@@ -153,8 +142,6 @@ mod opt_report;
 mod opt_return_range;
 mod opt_return_regs;
 mod opt_sat;
-#[cfg(test)]
-mod opt_sat_egraph_tests;
 mod opt_select;
 mod opt_select_apply;
 mod opt_select_div;
@@ -166,8 +153,6 @@ mod opt_slot_copy;
 mod opt_slot_copy_base;
 mod opt_slot_range;
 mod opt_soa_narrowing;
-#[cfg(test)]
-mod opt_soa_narrowing_tests;
 mod opt_sparse;
 mod opt_sparse_ops;
 mod opt_stream_fusion;
@@ -186,82 +171,23 @@ mod opt_string_live;
 mod opt_superopt;
 mod opt_superopt_cone;
 mod opt_superopt_emit;
-#[cfg(test)]
-mod opt_tiling;
-#[cfg(test)]
-mod opt_tiling_loops;
+mod opt_telemetry;
 mod opt_tropical;
-#[cfg(test)]
-mod opt_tropical_conv_dual_tests;
 mod opt_tropical_select;
-#[cfg(test)]
-mod opt_tropical_select_tests;
 mod opt_unique_reuse;
+mod opt_vectorize;
+mod opt_vectorize_body;
+mod opt_vectorize_body_mem;
+mod opt_vectorize_body_vec;
+mod opt_vectorize_emit;
+mod opt_vectorize_finish;
+mod opt_vectorize_header;
+mod opt_vectorize_reduce;
+mod opt_vectorize_shape;
+mod opt_vectorize_splat;
+mod opt_vectorize_state;
 mod verify;
 mod verify_checks;
-
-#[cfg(test)]
-mod mir_tests;
-#[cfg(test)]
-mod opt_algebra_simd_tests;
-#[cfg(test)]
-mod opt_bilinear_tests;
-#[cfg(test)]
-mod opt_bitplane_tests;
-#[cfg(test)]
-mod opt_ctfe_tests;
-#[cfg(test)]
-mod opt_fuzz_gen;
-#[cfg(test)]
-mod opt_fuzz_ops;
-#[cfg(test)]
-mod opt_fuzz_shrink;
-#[cfg(test)]
-mod opt_fuzz_tests;
-#[cfg(test)]
-mod opt_hensel_anf_tests;
-#[cfg(test)]
-mod opt_hw_plan_tests;
-#[cfg(test)]
-mod opt_if_convert_tests;
-#[cfg(test)]
-mod opt_inline_tests;
-#[cfg(test)]
-mod opt_lattice_tests;
-#[cfg(test)]
-mod opt_memory_lut_tests;
-#[cfg(test)]
-mod opt_morton_tests;
-#[cfg(test)]
-mod opt_parity_tests;
-#[cfg(test)]
-mod opt_polyhedral_eval_tests;
-#[cfg(test)]
-mod opt_polyhedral_extra_tests;
-#[cfg(test)]
-mod opt_polyhedral_gate_tests;
-#[cfg(test)]
-mod opt_polyhedral_model_tests;
-#[cfg(test)]
-mod opt_polyhedral_tests;
-#[cfg(test)]
-mod opt_prefetch_tests;
-#[cfg(test)]
-mod opt_qualifier_tests;
-#[cfg(test)]
-mod opt_select_tests;
-#[cfg(test)]
-mod opt_stage5_fixtures;
-#[cfg(test)]
-mod opt_stage5_range_tests;
-#[cfg(test)]
-mod opt_stage5_tests;
-#[cfg(test)]
-mod opt_stream_fusion_tests;
-#[cfg(test)]
-mod opt_tests;
-#[cfg(test)]
-mod opt_tiling_tests;
 
 pub use error::MirError;
 pub use ids::{MirBlockId, MirSlotId, MirVReg};
@@ -275,4 +201,17 @@ pub use opt_range::{
     CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,
 };
 pub use opt_report::{InstrFacts, range_facts, range_facts_with};
+pub use opt_telemetry::{
+    OptReport, PassStats, record_applied, record_failure, record_run, record_skip,
+    reset_opt_report, take_opt_report,
+};
 pub use verify::verify_program;
+
+#[cfg(test)]
+mod test_modules;
+#[cfg(test)]
+pub(crate) use test_modules::{
+    opt_experimental_support, opt_fuzz_gen, opt_fuzz_ops, opt_fuzz_tests, opt_galois_conn,
+    opt_polyhedral_eval_tests, opt_stage5_fixtures, opt_stage5_tests, opt_tiling, opt_tiling_loops,
+    opt_tiling_tests,
+};

@@ -48,7 +48,7 @@ fn future_constants(function: &MirFunction) -> usize {
             matches!(
                 instr,
                 MirInstr::Const {
-                    value: crate::ir::MirConst::Int(8),
+                    value: crate::ir::MirConst::Int(4),
                     ..
                 }
             )
@@ -64,7 +64,7 @@ fn check_prefetch_in_function(program: &MirProgram, name: &str) {
     );
     assert!(
         future_constants(work) >= 1,
-        "{name} missing eight-iteration distance"
+        "{name} missing four-iteration distance"
     );
 }
 

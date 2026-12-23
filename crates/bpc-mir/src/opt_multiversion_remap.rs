@@ -1,6 +1,8 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirVRegInfo};
-pub fn fresh(function: &mut MirFunction, ty: bpc_typecheck::Ty) -> MirVReg {
+use bpc_typecheck::Ty;
+
+pub fn fresh(function: &mut MirFunction, ty: Ty) -> MirVReg {
     let id = MirVReg::new(function.vregs.len());
     function.vregs.push(MirVRegInfo {
         ty,
@@ -10,21 +12,27 @@ pub fn fresh(function: &mut MirFunction, ty: bpc_typecheck::Ty) -> MirVReg {
     id
 }
 
+fn map_reg(
+    value: MirVReg,
+    map: &[(MirVReg, MirVReg)],
+    old_index: MirVReg,
+    new_index: MirVReg,
+) -> MirVReg {
+    if value == old_index {
+        return new_index;
+    }
+    map.iter()
+        .find(|(from, _)| *from == value)
+        .map_or(value, |(_, to)| *to)
+}
+
 pub fn remap(
     instr: &MirInstr,
     map: &[(MirVReg, MirVReg)],
     old_index: MirVReg,
     new_index: MirVReg,
 ) -> Option<MirInstr> {
-    let reg = |value: MirVReg| {
-        if value == old_index {
-            new_index
-        } else {
-            map.iter()
-                .find(|(from, _)| *from == value)
-                .map_or(value, |(_, to)| *to)
-        }
-    };
+    let reg = |value: MirVReg| map_reg(value, map, old_index, new_index);
     Some(match instr {
         MirInstr::Const { dest, value } => MirInstr::Const {
             dest: reg(*dest),
@@ -99,6 +107,70 @@ pub fn remap(
             condition: reg(*condition),
             then_value: reg(*then_value),
             else_value: reg(*else_value),
+        },
+        _ => return remap_extra(instr, &reg),
+    })
+}
+
+fn remap_extra(instr: &MirInstr, reg: &impl Fn(MirVReg) -> MirVReg) -> Option<MirInstr> {
+    Some(match instr {
+        MirInstr::FuncAddr { dest, function } => MirInstr::FuncAddr {
+            dest: reg(*dest),
+            function: *function,
+        },
+        MirInstr::Call {
+            dest,
+            callee,
+            args,
+            sret,
+        } => MirInstr::Call {
+            dest: dest.map(reg),
+            callee: reg(*callee),
+            args: args.iter().map(|arg| reg(*arg)).collect(),
+            sret: sret.map(reg),
+        },
+        MirInstr::GlobalAddr { dest, global } => MirInstr::GlobalAddr {
+            dest: reg(*dest),
+            global: *global,
+        },
+        MirInstr::LoadBe {
+            dest,
+            address,
+            kind,
+        } => MirInstr::LoadBe {
+            dest: reg(*dest),
+            address: reg(*address),
+            kind: *kind,
+        },
+        MirInstr::StoreBe {
+            address,
+            value,
+            kind,
+        } => MirInstr::StoreBe {
+            address: reg(*address),
+            value: reg(*value),
+            kind: *kind,
+        },
+        MirInstr::MemCopy {
+            dest,
+            source,
+            bytes,
+        } => MirInstr::MemCopy {
+            dest: reg(*dest),
+            source: reg(*source),
+            bytes: *bytes,
+        },
+        MirInstr::Zero { address, bytes } => MirInstr::Zero {
+            address: reg(*address),
+            bytes: *bytes,
+        },
+        MirInstr::BoundsCheck { index, length } => MirInstr::BoundsCheck {
+            index: reg(*index),
+            length: reg(*length),
+        },
+        MirInstr::Prefetch { address, locality } => MirInstr::Prefetch {
+            address: reg(*address),
+            locality: *locality,
         },
         _ => return None,
     })

@@ -10,6 +10,8 @@ use crate::opt_range::{CallContext, Range, transfer_instr_slots};
 use crate::opt_slot_range::SlotRanges;
 use std::collections::HashMap;
 
+const MAX_WORK: usize = 20_000_000;
+
 struct Facts {
     compares: Vec<HashMap<MirVReg, Compare>>,
     global_compares: HashMap<MirVReg, (usize, Compare)>,
@@ -50,9 +52,31 @@ pub fn range_states(
     if count == 0 || blocks == 0 {
         return vec![None; blocks];
     }
+    if !crate::opt_range::dense_states_allowed(function) {
+        return vec![None; blocks];
+    }
+    let debug = std::env::var_os("BPC_PROFILE_BCE").is_some();
+    let start = std::time::Instant::now();
     let facts = Facts::build(function);
-    let mut states = solve(function, &facts, calls, slots);
-    narrow(function, &facts, &mut states, calls, slots);
+    let facts_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let start = std::time::Instant::now();
+    let Some(mut states) = solve(function, &facts, calls, slots) else {
+        return vec![None; blocks];
+    };
+    let solve_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let start = std::time::Instant::now();
+    let rounds = narrow(function, &facts, &mut states, calls, slots);
+    let narrow_ms = start.elapsed().as_secs_f64() * 1000.0;
+    if debug && facts_ms + solve_ms + narrow_ms >= 0.5 {
+        let instrs: usize = function.blocks.iter().map(|b| b.instrs.len()).sum();
+        eprintln!(
+            "BCE slow {}: v={} b={} i={} facts={facts_ms:.3} solve={solve_ms:.3} narrow={narrow_ms:.3} rounds={rounds}",
+            function.name,
+            function.vregs.len(),
+            blocks,
+            instrs
+        );
+    }
     states
 }
 
@@ -61,8 +85,9 @@ fn solve(
     facts: &Facts,
     calls: Option<&CallContext<'_>>,
     slots: &SlotRanges,
-) -> Vec<Option<Vec<Range>>> {
+) -> Option<Vec<Option<Vec<Range>>>> {
     let blocks = function.blocks.len();
+    let count = function.vregs.len();
     let mut states: Vec<Option<Vec<Range>>> = vec![None; blocks];
     let entry = function.entry.index();
     if let Some(slot) = states.get_mut(entry) {
@@ -74,14 +99,22 @@ fn solve(
         queued[entry] = true;
         work.push(entry);
     }
+    let mut work_units = 0_usize;
+    let mut visits = 0_usize;
     while let Some(index) = work.pop() {
+        visits += 1;
         if let Some(slot) = queued.get_mut(index) {
             *slot = false;
         }
-        let Some(input) = states.get(index).cloned().flatten() else {
+        let Some(block) = function.blocks.get(index) else {
             continue;
         };
-        let Some(block) = function.blocks.get(index) else {
+        let cost = count.saturating_add(block.instrs.len().saturating_mul(2));
+        work_units = work_units.saturating_add(cost);
+        if work_units > MAX_WORK {
+            return None;
+        }
+        let Some(input) = states.get(index).cloned().flatten() else {
             continue;
         };
         let mut state = input;
@@ -144,7 +177,15 @@ fn solve(
             _ => {}
         }
     }
-    states
+    if std::env::var_os("BPC_PROFILE_BCE").is_some() && visits > 150 {
+        eprintln!(
+            "BCE visits {}: visits={visits} work={work_units} v={} b={}",
+            function.name,
+            count,
+            blocks
+        );
+    }
+    Some(states)
 }
 
 fn narrow(
@@ -153,9 +194,11 @@ fn narrow(
     states: &mut [Option<Vec<Range>>],
     calls: Option<&CallContext<'_>>,
     slots: &SlotRanges,
-) {
+) -> u32 {
     let blocks = function.blocks.len();
+    let mut rounds = 0;
     for _ in 0..8 {
+        rounds += 1;
         let mut next: Vec<Option<Vec<Range>>> = vec![None; blocks];
         for index in 0..blocks {
             let Some(input) = states.get(index).cloned().flatten() else {
@@ -211,6 +254,7 @@ fn narrow(
             break;
         }
     }
+    rounds
 }
 
 fn add_incoming(next: &mut [Option<Vec<Range>>], target: usize, state: &[Range]) {

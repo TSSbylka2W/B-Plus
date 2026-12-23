@@ -195,6 +195,7 @@ pub fn block_has_wide_vector(block: &bpc_mir::MirBlock) -> bool {
         MirInstr::ScanEq { ty, .. } | MirInstr::ShuffleLut { ty, .. } => {
             ty.fixed_bytes() == Some(32)
         }
+        MirInstr::MemCopy { bytes, .. } => *bytes >= 32,
         _ => false,
     })
 }

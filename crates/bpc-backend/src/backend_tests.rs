@@ -1,6 +1,6 @@
 use crate::elf::{BASE, CODE_OFFSET};
 use crate::pe::SECTION_RVA;
-use crate::x64::{Assembler, Reg};
+use crate::x64::{Assembler, Mem, Reg};
 use crate::{compile_dll, compile_elf, compile_pe};
 
 fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
@@ -75,10 +75,15 @@ fn assembler_encodes_bsf_with_mixed_low_high_registers() {
     let mut asm = Assembler::new();
     asm.bsf(Reg::Rax, Reg::R10);
     asm.bsf(Reg::R10, Reg::Rax);
+    asm.bsf32(Reg::Rdx, Reg::R11);
+    asm.bsf32(Reg::R11, Reg::Rdx);
     let code = asm.finish();
     assert_eq!(
         code.bytes,
-        vec![0x49, 0x0F, 0xBC, 0xC2, 0x4C, 0x0F, 0xBC, 0xD0]
+        vec![
+            0x49, 0x0F, 0xBC, 0xC2, 0x4C, 0x0F, 0xBC, 0xD0, 0x41, 0x0F, 0xBC, 0xD3, 0x44, 0x0F,
+            0xBC, 0xDA
+        ]
     );
 }
 
@@ -276,10 +281,10 @@ fn assembler_encodes_bswap_rol_and_byte_loads() {
 #[test]
 fn assembler_encodes_typed_memory_access() {
     let mut asm = Assembler::new();
-    asm.mov32_mem(Reg::Rax, crate::x64::Mem::new(Reg::Rax, 0));
-    asm.mov_mem_reg32(crate::x64::Mem::new(Reg::R10, 0), Reg::Rax);
-    asm.movsx8_mem(Reg::Rax, crate::x64::Mem::new(Reg::Rax, 0));
-    asm.movzx16_mem(Reg::Rax, crate::x64::Mem::new(Reg::Rax, 0));
+    asm.mov32_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
+    asm.mov_mem_reg32(Mem::new(Reg::R10, 0), Reg::Rax);
+    asm.movsx8_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
+    asm.movzx16_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
     let code = asm.finish();
     assert_eq!(
         code.bytes,
@@ -293,10 +298,7 @@ fn assembler_encodes_typed_memory_access() {
 #[test]
 fn assembler_encodes_scaled_index_memory() {
     let mut asm = Assembler::new();
-    asm.mov_reg_mem(
-        Reg::Rax,
-        crate::x64::Mem::with_scaled_index(Reg::R10, Reg::R11, 8, 8),
-    );
+    asm.mov_reg_mem(Reg::Rax, Mem::with_scaled_index(Reg::R10, Reg::R11, 8, 8));
     let code = asm.finish();
     assert_eq!(code.bytes, vec![0x4B, 0x8B, 0x84, 0xDA, 8, 0, 0, 0]);
 }

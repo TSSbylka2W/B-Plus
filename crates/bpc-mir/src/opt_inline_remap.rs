@@ -1,4 +1,4 @@
-﻿use crate::ids::{MirBlockId, MirVReg};
+use crate::ids::{MirBlockId, MirVReg};
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirTerminator};
 use crate::opt_inline_remap_tail::remap_instr_rest;
 use std::collections::HashMap;
@@ -66,7 +66,11 @@ pub fn remap_opt(reg: Option<MirVReg>, map: &HashMap<MirVReg, MirVReg>) -> Optio
     reg.map(|value| remap_vreg(value, map))
 }
 
-fn remap_instr(instr: &MirInstr, map: &HashMap<MirVReg, MirVReg>, slot_base: usize) -> MirInstr {
+pub fn remap_instr(
+    instr: &MirInstr,
+    map: &HashMap<MirVReg, MirVReg>,
+    slot_base: usize,
+) -> MirInstr {
     match instr {
         MirInstr::Const { dest, value } => MirInstr::Const {
             dest: remap_vreg(*dest, map),

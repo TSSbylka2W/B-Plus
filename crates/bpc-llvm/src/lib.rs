@@ -29,6 +29,7 @@ mod fast_functions;
 mod runtime;
 mod runtime_alloc;
 mod runtime_defs;
+mod runtime_find;
 mod runtime_mem;
 mod runtime_perf;
 mod runtime_string;
@@ -69,6 +70,8 @@ mod emitter_tests;
 mod optimization_tests;
 #[cfg(test)]
 mod proof_tests;
+#[cfg(test)]
+mod runtime_find_tests;
 #[cfg(test)]
 mod secret_tests;
 #[cfg(test)]

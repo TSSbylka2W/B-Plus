@@ -5,6 +5,11 @@ use bpc_typecheck::{IntKind, Ty};
 
 pub fn instr_uses(instr: &MirInstr) -> Vec<MirVReg> {
     let mut uses = Vec::new();
+    collect_instr_uses(instr, &mut uses);
+    uses
+}
+
+pub fn collect_instr_uses(instr: &MirInstr, uses: &mut Vec<MirVReg>) {
     match instr {
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
@@ -91,7 +96,6 @@ pub fn instr_uses(instr: &MirInstr) -> Vec<MirVReg> {
             uses.push(*length);
         }
     }
-    uses
 }
 
 pub fn term_uses(terminator: Option<&MirTerminator>) -> Vec<MirVReg> {
