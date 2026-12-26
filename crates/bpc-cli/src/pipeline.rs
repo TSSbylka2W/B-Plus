@@ -6,6 +6,7 @@ use bpc_mir::MirProgram;
 use bpc_parser::ast::{ItemKind, Program};
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
+use std::fmt::Write;
 use std::fs;
 
 fn read(path: &str) -> Result<String, CliError> {
@@ -109,6 +110,20 @@ pub fn lower_source(source: &str, file: &str) -> Result<MirProgram, Vec<Diagnost
     lower_checked(&parsed, &resolution, &checked, &analysis, file)
 }
 
+pub fn lower_source_unoptimized(source: &str, file: &str) -> Result<MirProgram, Vec<Diagnostic>> {
+    let (parsed, resolution, checked, analysis) = frontend_with_analysis(source, file)?;
+    let hir = bpc_hir::lower_program_with_proven_indices(
+        &parsed,
+        &resolution,
+        &checked,
+        file,
+        analysis.proven_indices(),
+    )
+    .map_err(|error| error.into_diagnostics())?;
+    let bir = bpc_bir::lower_program(&hir, file).map_err(|error| error.into_diagnostics())?;
+    bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())
+}
+
 pub fn lower_dll_source(
     source: &str,
     file: &str,
@@ -130,4 +145,27 @@ pub fn lower_dll_source(
 
 pub fn lower_file(path: &str) -> Result<MirProgram, CliError> {
     with_source(path, lower_source)
+}
+
+pub fn dry_run(path: &str) -> Result<u8, CliError> {
+    let program = with_source(path, lower_source_unoptimized)?;
+    let findings = bpc_mir::dry_run_findings(&program);
+    if findings.is_empty() {
+        return crate::native::write_stdout(b"ok\n").map(|()| 0);
+    }
+    let mut text = String::new();
+    for finding in &findings {
+        let _ = writeln!(
+            text,
+            "{}: {} {}: {}[{}:{}]: {}",
+            path,
+            finding.code(),
+            finding.label(),
+            finding.function,
+            finding.block,
+            finding.instr,
+            finding.detail
+        );
+    }
+    crate::native::write_stdout(text.as_bytes()).map(|()| 1)
 }
