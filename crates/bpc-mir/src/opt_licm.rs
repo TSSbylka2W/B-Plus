@@ -86,6 +86,17 @@ fn hoist_loop(
         }
         block.instrs = kept;
     }
+    let mut order = vec![usize::MAX; function.vregs.len()];
+    for (index, candidate) in candidates.iter().enumerate() {
+        if let Some(slot) = order.get_mut(candidate.dest.index()) {
+            *slot = index;
+        }
+    }
+    hoisted.sort_by_key(|instr| {
+        destination(instr)
+            .and_then(|dest| order.get(dest.index()).copied())
+            .unwrap_or(usize::MAX)
+    });
     if let Some(block) = function.blocks.get_mut(preheader) {
         block.instrs.append(&mut hoisted);
     }
@@ -174,7 +185,6 @@ fn select_candidates(candidates: &[Candidate], vreg_count: usize) -> Vec<bool> {
     }
     selected
 }
-
 fn is_root(instr: &MirInstr) -> bool {
     matches!(
         instr,
@@ -185,7 +195,6 @@ fn is_root(instr: &MirInstr) -> bool {
             | MirInstr::Index { .. }
     )
 }
-
 fn operands(instr: &MirInstr) -> Vec<MirVReg> {
     match instr {
         MirInstr::Copy { source, .. } => vec![*source],
@@ -202,7 +211,6 @@ fn operands(instr: &MirInstr) -> Vec<MirVReg> {
         _ => Vec::new(),
     }
 }
-
 fn can_hoist(instr: &MirInstr, defined_in_loop: &[bool], allowed: &[bool], types: &[Ty]) -> bool {
     let Some(dest) = destination(instr) else {
         return false;

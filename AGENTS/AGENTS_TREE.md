@@ -4,7 +4,7 @@
 и ИИ-агентов; источник истины по поведению — Rust-код в `crates/` и тесты.
 Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`,
 `opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread`,
-`opt_granlund*`, `opt_roofline*` и `bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
+`opt_granlund*`, `opt_roofline*`, `opt_licm*` и `bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
 
 ## 1. Состав
 
