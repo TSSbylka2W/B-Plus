@@ -99,6 +99,47 @@ pub fn compute_callees(function: &MirFunction) -> Vec<Option<FunctionId>> {
     callee
 }
 
+fn compute_const_int(function: &MirFunction, def_count: &[usize]) -> Vec<Option<u64>> {
+    let mut const_int = vec![None; function.vregs.len()];
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            if let MirInstr::Const {
+                dest,
+                value: bpc_mir::MirConst::Int(bits),
+            } = instr
+                && def_count.get(dest.index()).copied().unwrap_or(0) == 1
+                && let Some(slot) = const_int.get_mut(dest.index())
+            {
+                *slot = Some(*bits);
+            }
+        }
+    }
+    for _ in 0..64 {
+        let mut changed = false;
+        for block in &function.blocks {
+            for instr in &block.instrs {
+                let MirInstr::Copy { dest, source } = instr else {
+                    continue;
+                };
+                let Some(value) = const_int.get(source.index()).copied().flatten() else {
+                    continue;
+                };
+                if def_count.get(dest.index()).copied().unwrap_or(0) == 1
+                    && let Some(slot) = const_int.get_mut(dest.index())
+                    && slot.is_none()
+                {
+                    *slot = Some(value);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    const_int
+}
+
 fn compute_ranges(
     function: &MirFunction,
     def_count: &[usize],
@@ -148,7 +189,6 @@ impl FunctionAnalysis {
             .collect();
         let count = function.vregs.len();
         let mut def_count = vec![0_usize; count];
-        let mut const_int = vec![None; count];
         for block in &function.blocks {
             for instr in &block.instrs {
                 if let Some(dest) = dest_of(instr)
@@ -158,18 +198,7 @@ impl FunctionAnalysis {
                 }
             }
         }
-        for block in &function.blocks {
-            for instr in &block.instrs {
-                if let MirInstr::Const {
-                    dest,
-                    value: bpc_mir::MirConst::Int(bits),
-                } = instr
-                    && def_count.get(dest.index()).copied().unwrap_or(0) == 1
-                {
-                    const_int[dest.index()] = Some(*bits);
-                }
-            }
-        }
+        let const_int = compute_const_int(function, &def_count);
         let callee = compute_callees(function);
         let callees: HashMap<MirVReg, FunctionId> = callee
             .iter()

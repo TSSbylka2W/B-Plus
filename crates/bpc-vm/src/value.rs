@@ -102,7 +102,7 @@ pub fn reg_type(function: &MirFunction, reg: MirVReg) -> Ty {
         .map_or(Ty::Any, |info| info.ty.clone())
 }
 
-pub fn binary(op: BinaryOp, left: u64, right: u64) -> Result<u64, VmError> {
+pub fn binary(op: BinaryOp, left: u64, right: u64, unsigned: bool) -> Result<u64, VmError> {
     let signed_left = left.cast_signed();
     let signed_right = right.cast_signed();
     let value = match op {
@@ -113,27 +113,57 @@ pub fn binary(op: BinaryOp, left: u64, right: u64) -> Result<u64, VmError> {
             if right == 0 {
                 return Err(VmError::new("division by zero"));
             }
-            signed_left.wrapping_div(signed_right).cast_unsigned()
+            if unsigned {
+                left / right
+            } else {
+                signed_left.wrapping_div(signed_right).cast_unsigned()
+            }
         }
         BinaryOp::Remainder => {
             if right == 0 {
                 return Err(VmError::new("division by zero"));
             }
-            signed_left.wrapping_rem(signed_right).cast_unsigned()
+            if unsigned {
+                left % right
+            } else {
+                signed_left.wrapping_rem(signed_right).cast_unsigned()
+            }
         }
         BinaryOp::BitAnd => left & right,
         BinaryOp::BitOr => left | right,
         BinaryOp::BitXor => left ^ right,
         BinaryOp::ShiftLeft => left.wrapping_shl((right & 63) as u32),
-        BinaryOp::ShiftRight => signed_left
-            .wrapping_shr((right & 63) as u32)
-            .cast_unsigned(),
+        BinaryOp::ShiftRight => {
+            if unsigned {
+                left.wrapping_shr((right & 63) as u32)
+            } else {
+                signed_left
+                    .wrapping_shr((right & 63) as u32)
+                    .cast_unsigned()
+            }
+        }
         BinaryOp::Equal => u64::from(left == right),
         BinaryOp::NotEqual => u64::from(left != right),
-        BinaryOp::Less => u64::from(signed_left < signed_right),
-        BinaryOp::LessEqual => u64::from(signed_left <= signed_right),
-        BinaryOp::Greater => u64::from(signed_left > signed_right),
-        BinaryOp::GreaterEqual => u64::from(signed_left >= signed_right),
+        BinaryOp::Less => u64::from(if unsigned {
+            left < right
+        } else {
+            signed_left < signed_right
+        }),
+        BinaryOp::LessEqual => u64::from(if unsigned {
+            left <= right
+        } else {
+            signed_left <= signed_right
+        }),
+        BinaryOp::Greater => u64::from(if unsigned {
+            left > right
+        } else {
+            signed_left > signed_right
+        }),
+        BinaryOp::GreaterEqual => u64::from(if unsigned {
+            left >= right
+        } else {
+            signed_left >= signed_right
+        }),
         BinaryOp::LogicalAnd => u64::from(left != 0 && right != 0),
         BinaryOp::LogicalOr => u64::from(left != 0 || right != 0),
     };

@@ -115,7 +115,13 @@ impl Emitter<'_> {
                 self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R11);
                 self.asm.mov_imm64(Reg::Rcx, magic);
                 self.asm.mul(Reg::Rcx);
-                self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+                self.asm.mov_reg(Reg::Rax, Reg::R10);
+                self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::R11);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::R11);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rdx);
+                self.asm.mov_imm64(Reg::Rcx, 1);
+                self.asm.shift_cl(Shift::RightLogical, Reg::Rax);
+                self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rdx);
                 if shift > 0 {
                     self.asm.mov_imm64(Reg::Rcx, u64::from(shift));
                     self.asm.shift_cl(Shift::RightLogical, Reg::Rax);
@@ -159,7 +165,11 @@ impl Emitter<'_> {
                 self.asm.mov_reg(Reg::R10, Reg::Rax);
                 self.asm.mov_imm64(Reg::Rcx, magic);
                 self.asm.mul(Reg::Rcx);
-                self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+                self.asm.mov_reg(Reg::Rax, Reg::R10);
+                self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rdx);
+                self.asm.mov_imm64(Reg::Rcx, 1);
+                self.asm.shift_cl(Shift::RightLogical, Reg::Rax);
+                self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rdx);
                 if shift > 0 {
                     self.asm.mov_imm64(Reg::Rcx, u64::from(shift));
                     self.asm.shift_cl(Shift::RightLogical, Reg::Rax);

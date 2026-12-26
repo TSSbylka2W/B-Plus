@@ -86,13 +86,11 @@ fn hensel_rewrites_odd_constant_divisions() {
         u64::MAX - 1,
     ];
     for input in inputs {
-        let signed = i64::from_ne_bytes(input.to_ne_bytes());
-        let div_three = signed.wrapping_div(3);
-        let rem_seven = signed.wrapping_rem(7);
-        let div_thirteen = signed.wrapping_add(17).wrapping_div(13);
-        let rem_twenty_five = (signed ^ 0x63).wrapping_rem(25);
-        let value = div_three ^ rem_seven ^ div_thirteen ^ rem_twenty_five;
-        let expected = u64::from_ne_bytes(value.to_ne_bytes());
+        let div_three = input / 3;
+        let rem_seven = input % 7;
+        let div_thirteen = input.wrapping_add(17) / 13;
+        let rem_twenty_five = (input ^ 0x63) % 25;
+        let expected = div_three ^ rem_seven ^ div_thirteen ^ rem_twenty_five;
         assert_eq!(
             run_function(after, input),
             Some((expected, 0)),

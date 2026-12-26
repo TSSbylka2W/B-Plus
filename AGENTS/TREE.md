@@ -1,6 +1,6 @@
 # Дерево репозитория
 
-Срез на 2026-12-23. Корень — `C:\B-Plus` (в Git путь может отличаться).
+Срез на 2026-12-26. Корень — `C:\B-Plus` (в Git путь может отличаться).
 Единственный компилятор — Rust-workspace в `crates/`. Артефакты `target/`,
 `benchmarks/build/`, `*.exe`, `*.dll`, `*.log` перечислены в `.gitignore` и
 в дерево не входят.
@@ -66,7 +66,7 @@ crates/
 │                      opt_hw_model, opt_hw_plan, opt_contraction*,
 │                      opt_multiversion*, opt_string_{cfg,fresh,escape,live,
 │                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
-│                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity,
+│                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity, opt_granlund*, opt_roofline*,
 │                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests,
 │                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize,
 │                      opt_egraph_global/cost/rules_ops, opt_neuro_*,
@@ -123,7 +123,7 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 `opt_contraction_tests`, `opt_gosper_tests`, `opt_qualifier_tests`,
 `opt_polyhedral_tests`,
 `opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`,
-`opt_if_convert_tests`, `opt_parity_tests`
+`opt_if_convert_tests`, `opt_parity_tests`, `opt_granlund_tests`, `opt_roofline_tests`
 (включая запрет if-conversion для сравнений `i8`/`u8` с константой и
 сворачивание бриллианта с общим пустым `else`-блоком) и
 `opt_fuzz_tests`

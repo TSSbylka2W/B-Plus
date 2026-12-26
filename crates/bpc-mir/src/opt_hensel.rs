@@ -123,11 +123,6 @@ fn mul_high(builder: &mut Builder<'_>, x: MirVReg, multiplier: u64) -> MirVReg {
     builder.binary(BinaryOp::Add, h123, h3)
 }
 
-fn fix_sign(builder: &mut Builder<'_>, value: MirVReg, sign: MirVReg) -> MirVReg {
-    let flipped = builder.binary(BinaryOp::BitXor, value, sign);
-    builder.binary(BinaryOp::Subtract, flipped, sign)
-}
-
 fn build_plan(
     instr: &MirInstr,
     constants: &HashMap<MirVReg, u64>,
@@ -147,11 +142,7 @@ fn build_plan(
     }
     let divisor = *constants.get(right)?;
     let (multiplier, shift) = magic(divisor)?;
-    let sign_shift = builder.constant(63);
-    let sign = builder.binary(BinaryOp::ShiftRight, *left, sign_shift);
-    let flipped = builder.binary(BinaryOp::BitXor, *left, sign);
-    let magnitude = builder.binary(BinaryOp::Subtract, flipped, sign);
-    let high = mul_high(builder, magnitude, multiplier);
+    let high = mul_high(builder, *left, multiplier);
     let q0 = if shift == 0 {
         high
     } else {
@@ -160,7 +151,7 @@ fn build_plan(
     };
     let d = builder.constant(divisor);
     let product = builder.binary(BinaryOp::Multiply, q0, d);
-    let rem0 = builder.binary(BinaryOp::Subtract, magnitude, product);
+    let rem0 = builder.binary(BinaryOp::Subtract, *left, product);
     let condition = builder.compare(BinaryOp::GreaterEqual, rem0, d);
     let selected = builder.reg();
     if *op == BinaryOp::Divide {
@@ -181,10 +172,9 @@ fn build_plan(
             else_value: rem0,
         });
     }
-    let fixed = fix_sign(builder, selected, sign);
     builder.out.push(MirInstr::Copy {
         dest: *dest,
-        source: fixed,
+        source: selected,
     });
     Some(())
 }

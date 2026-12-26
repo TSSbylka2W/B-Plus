@@ -16,18 +16,34 @@ pub fn plan(divisor: i64) -> Option<Division> {
     if d.is_power_of_two() {
         return Some(Division::Shift(d.trailing_zeros()));
     }
-    let shift = d.ilog2();
-    let numerator = 1u128 << (64 + shift);
-    let magic = (numerator + u128::from(d) - 1) / u128::from(d);
+    let extra = 64 - (d - 1).leading_zeros();
+    let numerator = 1_u128 << (64 + extra);
+    let full = (numerator / u128::from(d)) + 1;
+    let magic = u64::try_from(full.checked_sub(1_u128 << 64)?).ok()?;
     Some(Division::Magic {
-        magic: u64::try_from(magic).ok()?,
-        shift,
+        magic,
+        shift: extra - 1,
     })
 }
 
 #[cfg(test)]
+fn simulate_unsigned(value: u64, division: Division) -> Option<u64> {
+    match division {
+        Division::One => Some(value),
+        Division::Shift(shift) => Some(value >> shift),
+        Division::Magic { magic, shift } => {
+            let product = u128::from(value) * u128::from(magic);
+            let high = u64::try_from(product >> 64).ok()?;
+            let adjusted = value.wrapping_sub(high) >> 1;
+            Some(adjusted.wrapping_add(high) >> shift)
+        }
+    }
+}
+
+#[cfg(test)]
 pub fn simulate(x: i64, divisor: i64) -> Option<i64> {
-    match plan(divisor)? {
+    let division = plan(divisor)?;
+    match division {
         Division::One => Some(x),
         Division::Shift(shift) => {
             let mask = (1u64 << shift) - 1;
@@ -35,12 +51,11 @@ pub fn simulate(x: i64, divisor: i64) -> Option<i64> {
             let bias = i64::try_from(bias).ok()?;
             Some(x.wrapping_add(bias) >> shift)
         }
-        Division::Magic { magic, shift } => {
+        Division::Magic { .. } => {
             let sign = x >> 63;
             let magnitude =
                 (x.cast_unsigned() ^ sign.cast_unsigned()).wrapping_sub(sign.cast_unsigned());
-            let high = ((u128::from(magnitude) * u128::from(magic)) >> 64) as u64;
-            let quotient = (high >> shift).cast_signed();
+            let quotient = simulate_unsigned(magnitude, division)?.cast_signed();
             Some((quotient ^ sign).wrapping_sub(sign))
         }
     }
@@ -48,7 +63,7 @@ pub fn simulate(x: i64, divisor: i64) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Division, plan, simulate};
+    use super::{Division, plan, simulate, simulate_unsigned};
 
     fn check(x: i64, divisor: i64) {
         let expected = x / divisor;
@@ -109,6 +124,37 @@ mod tests {
         for divisor in divisors {
             for value in edge {
                 check(value, divisor);
+            }
+        }
+    }
+
+    #[test]
+    fn matches_unsigned_division_on_full_range() {
+        let divisors = [3, 7, 10, 97, 1_000, 1_000_000, 1_000_000_007, i64::MAX];
+        let edge = [
+            0_u64,
+            1,
+            2,
+            999,
+            1_000,
+            1_001,
+            18_111_410_295_998_405_999,
+            (1_u64 << 63) - 1,
+            1_u64 << 63,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for divisor in divisors {
+            let division = plan(divisor);
+            assert!(division.is_some());
+            if let Some(division) = division {
+                for value in edge {
+                    assert_eq!(
+                        simulate_unsigned(value, division),
+                        Some(value / divisor.cast_unsigned()),
+                        "value={value} divisor={divisor}"
+                    );
+                }
             }
         }
     }

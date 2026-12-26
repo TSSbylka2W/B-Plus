@@ -72,7 +72,7 @@ fn lower_checked(
     let bir = bpc_bir::lower_program(&hir, file).map_err(|error| error.into_diagnostics())?;
     let mut mir =
         bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
-    bpc_mir::optimize_program(&mut mir);
+    bpc_mir::optimize_program_with_granlund(&mut mir);
     bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
     Ok(mir)
 }
