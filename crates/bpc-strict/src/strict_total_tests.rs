@@ -133,7 +133,11 @@ fn oversized_stack_frames_are_rejected() {
 
 #[test]
 fn abort_builtins_are_rejected_in_total_functions() {
-    rejects("fn main() { let ok: bool = true; assert(ok) }", "E0427");
+    accepts("fn main() { let ok: bool = true; assert(ok) }");
+    rejects(
+        "#[total] fn check(ok: bool) { assert(ok) } fn main() { let ok: bool = true; check(ok) }",
+        "E0427",
+    );
 }
 
 #[test]
