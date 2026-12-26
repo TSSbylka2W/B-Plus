@@ -1,3 +1,4 @@
+use crate::opt_roofline::RooflineReport;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -15,6 +16,7 @@ pub struct PassStats {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct OptReport {
     pub passes: BTreeMap<String, PassStats>,
+    pub roofline: Vec<RooflineReport>,
 }
 
 thread_local! {
@@ -76,6 +78,14 @@ pub fn record_failure(pass: &str, reason: &str) {
     });
 }
 
+pub fn record_roofline(report: RooflineReport) {
+    let _ = REPORT.try_with(|report_state| {
+        if let Ok(mut state) = report_state.try_borrow_mut() {
+            state.roofline.push(report);
+        }
+    });
+}
+
 impl OptReport {
     pub fn render(&self) -> String {
         let mut out = String::from("opt-report\n");
@@ -87,6 +97,20 @@ impl OptReport {
             );
             render_reasons(&mut out, "skip", &stats.skip_reasons);
             render_reasons(&mut out, "failure", &stats.failure_reasons);
+        }
+        for entry in &self.roofline {
+            let _ = writeln!(
+                out,
+                "roofline {} depth={} flops={} bytes={} working_set={} intensity_milli={} peak_milli={} verdict={}",
+                entry.function,
+                entry.depth,
+                entry.flops,
+                entry.bytes,
+                entry.working_set_bytes,
+                entry.intensity_milli,
+                entry.peak_flops_per_cycle_milli,
+                entry.verdict.label()
+            );
         }
         out
     }

@@ -1,4 +1,4 @@
-pub const RELEASE_RUNTIME: &str = "define void @\"_RNvCs6dWlJzLIJ2Z_7___rustc17rust_begin_unwind\"(ptr %msg) noreturn #1 {\nentry:\n  call void @ExitProcess(i32 3)\n  unreachable\n}\n\ndefine void @\"_RNvCs6dWlJzLIJ2Z_7___rustc12___rust_abort\"() noreturn #1 {\nentry:\n  call void @ExitProcess(i32 3)\n  unreachable\n}\n\ndefine i32 @rust_eh_personality(i32 %a, i64 %b, ptr %c, ptr %d) #1 {\nentry:\n  ret i32 0\n}\n\ndefine ptr @memset(ptr %dst, i8 %val, i64 %n) #1 {\nentry:
+pub const RELEASE_RUNTIME: &str = "define ptr @memset(ptr %dst, i8 %val, i64 %n) #1 {\nentry:
   br label %loop
 loop:
   %i = phi i64 [0, %entry], [%next, %body]

@@ -41,7 +41,19 @@ pub fn optimize_program(program: &mut MirProgram) {
     optimize_program_with_profile(program, &crate::opt_pgo::Profile::new());
 }
 
+pub fn optimize_program_with_granlund(program: &mut MirProgram) {
+    optimize_program_internal(program, &crate::opt_pgo::Profile::new(), true);
+}
+
 pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) {
+    optimize_program_internal(program, profile, false);
+}
+
+fn optimize_program_internal(
+    program: &mut MirProgram,
+    profile: &crate::opt_pgo::Profile,
+    full_granlund: bool,
+) {
     crate::opt_telemetry::reset_opt_report();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let phase_start = std::time::Instant::now();
@@ -50,7 +62,7 @@ pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins, false);
+        optimize_function(function, &builtins, false, full_granlund);
     }
     profile_pass("phase_first", phase_start);
     let phase_start = std::time::Instant::now();
@@ -63,7 +75,7 @@ pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins, true);
+        optimize_function(function, &builtins, true, full_granlund);
     }
     profile_pass("phase_second", phase_start);
     let phase_start = std::time::Instant::now();
@@ -115,12 +127,12 @@ fn verify_after_pass(function: &MirFunction, stage: &str) {
 }
 
 pub fn optimize_function_before_polyhedral(function: &mut MirFunction) {
-    optimize_function_core(function, true);
+    optimize_function_core(function, true, false);
 }
 
 #[cfg(test)]
 pub fn optimize_function_before_stream_fusion(function: &mut MirFunction) {
-    optimize_function_core(function, false);
+    optimize_function_core(function, false, false);
 }
 
 fn optimize_core_prepare(function: &mut MirFunction) {
@@ -145,7 +157,22 @@ fn instr_count(function: &MirFunction) -> usize {
     function.blocks.iter().map(|block| block.instrs.len()).sum()
 }
 
-fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
+fn reduce_divisions(function: &mut MirFunction, full_granlund: bool) {
+    let start = std::time::Instant::now();
+    crate::opt_hensel::reduce_hensel(function);
+    profile_pass("hensel", start);
+    verify_after_pass(function, "reduce_hensel");
+    let start = std::time::Instant::now();
+    if full_granlund {
+        crate::opt_granlund::reduce_granlund(function);
+    } else {
+        crate::opt_granlund::reduce_granlund_unsigned(function);
+    }
+    profile_pass("granlund", start);
+    verify_after_pass(function, "reduce_granlund");
+}
+
+fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_granlund: bool) {
     let core_start = std::time::Instant::now();
     optimize_core_prepare(function);
     if instr_count(function) > MAX_HEAVY_INSTRS {
@@ -161,10 +188,7 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool) {
     let start = std::time::Instant::now();
     crate::opt_strength::reduce_strength(function);
     profile_pass("strength", start);
-    let start = std::time::Instant::now();
-    crate::opt_hensel::reduce_hensel(function);
-    profile_pass("hensel", start);
-    verify_after_pass(function, "reduce_hensel");
+    reduce_divisions(function, full_granlund);
     crate::opt_hensel_div::reduce_hensel_divisibility(function);
     verify_after_pass(function, "reduce_hensel_divisibility");
     let start = std::time::Instant::now();
@@ -266,10 +290,15 @@ fn optimize_function(
     function: &mut MirFunction,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
     vectorize: bool,
+    full_granlund: bool,
 ) {
     let fn_start = std::time::Instant::now();
     let heavy = instr_count(function) > MAX_HEAVY_INSTRS;
-    optimize_function_before_polyhedral(function);
+    if full_granlund {
+        optimize_function_core(function, true, true);
+    } else {
+        optimize_function_before_polyhedral(function);
+    }
     if heavy {
         return;
     }
@@ -280,6 +309,10 @@ fn optimize_function(
     profile_pass("polyhedral", start);
     verify_after_pass(function, "optimize_polyhedral");
     if vectorize {
+        let model = crate::opt_roofline::RooflineModel::detect();
+        for report in crate::opt_roofline::analyze_roofline(function, &model) {
+            crate::opt_telemetry::record_roofline(report);
+        }
         let start = std::time::Instant::now();
         vectorize_and_split(function, builtins);
         profile_pass("vectorize", start);

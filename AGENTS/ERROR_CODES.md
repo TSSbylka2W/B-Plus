@@ -1477,7 +1477,7 @@ abort mechanism `assert` is not allowed in total functions
 **Пример:**
 
 ```bplus
-fn main() { let ok: bool = true; assert(ok) }
+#[total] fn check(ok: bool) { assert(ok) } fn main() { let ok: bool = true; check(ok) }
 ```
 
 <a id="E0428"></a>

@@ -1,5 +1,10 @@
 use crate::error::BackendError;
 use bpc_mir::{MirBlockId, MirInstr, MirVReg};
+use bpc_typecheck::Ty;
+
+pub fn is_unsigned(ty: &Ty) -> bool {
+    matches!(ty, Ty::Int(kind) if !kind.is_signed())
+}
 
 pub fn block_label(labels: &[usize], id: MirBlockId) -> Result<usize, BackendError> {
     labels

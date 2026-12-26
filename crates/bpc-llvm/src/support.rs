@@ -14,7 +14,6 @@ pub fn pointer_type(ty: &Ty) -> bool {
             | Ty::String
             | Ty::Fn { .. }
             | Ty::Null
-            | Ty::Named(_)
             | Ty::Array { .. }
             | Ty::Vector { .. }
     )
