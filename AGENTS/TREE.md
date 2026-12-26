@@ -68,6 +68,7 @@ crates/
 │                      free,apply}, opt_sat/superopt*/egraph*, opt_tropical*,
 │                      opt_conv_fft*, opt_dual_numbers, opt_if_convert, opt_parity, opt_granlund*, opt_roofline*,
 │                      opt_qualifier_facts, opt_unique_reuse, opt_inline_tests,
+│                      opt_licm_order_tests,
 │                      opt_buffer_coloring, opt_soa_narrowing, opt_match_vectorize,
 │                      opt_egraph_global/cost/rules_ops, opt_neuro_*,
 │                      opt_cfg_thread, opt_hetero{,_plan,_tests},
@@ -119,7 +120,7 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,
-`opt_lattice_tests`, `opt_monoid_tests`, `opt_hw_plan_tests`,
+`opt_licm_order_tests`, `opt_lattice_tests`, `opt_monoid_tests`, `opt_hw_plan_tests`,
 `opt_contraction_tests`, `opt_gosper_tests`, `opt_qualifier_tests`,
 `opt_polyhedral_tests`,
 `opt_polyhedral_eval_tests`, `opt_polyhedral_gate_tests`, `opt_select_tests`,
