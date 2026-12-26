@@ -35,10 +35,11 @@ impl Emitter<'_> {
         let Some(dest_reg) = self.alloc_regs.get(dest.index()).copied().flatten() else {
             return false;
         };
-        if let Some(cond) = crate::emit_opt::compare_cond(op) {
+        if let Some(cond) = crate::emit_opt::compare_cond_for(op, crate::emit_util::is_unsigned(ty))
+        {
             return self.emit_compare_fast(dest_reg, cond, left, right);
         }
-        self.emit_alu_fast(dest_reg, op, left, right)
+        self.emit_alu_fast(dest_reg, op, left, right, ty)
     }
 
     fn emit_compare_fast(
@@ -71,6 +72,7 @@ impl Emitter<'_> {
         op: BinaryOp,
         left: MirVReg,
         right: MirVReg,
+        ty: &Ty,
     ) -> bool {
         if let Some(alu) = alu_operation(op) {
             return self.emit_alu_reg_fast(dest_reg, alu, op, left, right);
@@ -79,7 +81,12 @@ impl Emitter<'_> {
             BinaryOp::Multiply => self.emit_multiply_fast(dest_reg, left, right),
             BinaryOp::ShiftLeft => self.emit_shift_fast(dest_reg, Shift::Left, left, right),
             BinaryOp::ShiftRight => {
-                self.emit_shift_fast(dest_reg, Shift::RightArithmetic, left, right)
+                let shift = if crate::emit_util::is_unsigned(ty) {
+                    Shift::RightLogical
+                } else {
+                    Shift::RightArithmetic
+                };
+                self.emit_shift_fast(dest_reg, shift, left, right)
             }
             _ => false,
         }

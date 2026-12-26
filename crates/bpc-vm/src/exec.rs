@@ -6,7 +6,8 @@ use crate::memory::Memory;
 use crate::value::{binary, cast, reg, reg_type, set, unary};
 use bpc_hir::FunctionId;
 use bpc_mir::{MirFunction, MirInstr, MirProgram, MirTerminator};
-use bpc_parser::ast::UnaryOp;
+use bpc_parser::ast::{BinaryOp, UnaryOp};
+use bpc_typecheck::Ty;
 
 const MAX_CALL_DEPTH: usize = 256;
 
@@ -46,6 +47,23 @@ pub fn run_program_with_input(program: &MirProgram, input: &[u8]) -> Result<VmOu
         .ok_or_else(|| VmError::new("program has no entry function"))?;
     vm.call(entry.id, &[], None)?;
     Ok(VmOutput { stdout: vm.output })
+}
+
+fn eval_binary(
+    function: &MirFunction,
+    op: BinaryOp,
+    left: bpc_mir::MirVReg,
+    right: bpc_mir::MirVReg,
+    regs: &[u64],
+) -> Result<u64, VmError> {
+    let left_value = reg(regs, left)?;
+    let right_value = reg(regs, right)?;
+    let left_ty = reg_type(function, left);
+    if left_ty.is_float() {
+        return float_binary(op, left_value, right_value);
+    }
+    let unsigned = matches!(&left_ty, Ty::Int(kind) if !kind.is_signed());
+    binary(op, left_value, right_value, unsigned)
 }
 
 pub struct Vm<'a> {
@@ -198,14 +216,7 @@ impl<'a> Vm<'a> {
                 left,
                 right,
             } => {
-                let left_value = reg(regs, *left)?;
-                let right_value = reg(regs, *right)?;
-                let left_ty = reg_type(function, *left);
-                let value = if left_ty.is_float() {
-                    float_binary(*op, left_value, right_value)?
-                } else {
-                    binary(*op, left_value, right_value)?
-                };
+                let value = eval_binary(function, *op, *left, *right, regs)?;
                 set(regs, *dest, value)
             }
             MirInstr::Unary { dest, op, operand } => {

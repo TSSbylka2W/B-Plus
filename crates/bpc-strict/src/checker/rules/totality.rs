@@ -217,7 +217,7 @@ impl Rules<'_> {
     }
 
     pub(super) fn check_abort_builtin(&mut self, name: &str, span: ByteSpan) {
-        if name == "assert" {
+        if self.total && name == "assert" {
             self.report(
                 "E0427",
                 "abort mechanism `assert` is not allowed in total functions".to_owned(),

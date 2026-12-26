@@ -96,6 +96,19 @@ fn emits_nsw_nuw_range_and_total_attributes() {
     );
 }
 #[test]
+fn windows_release_defers_rust_panic_symbols_to_runtime_archive() {
+    let program = lower("fn main() {\n print_i64(1)\n}\n");
+    let text = match crate::emit_module::emit(&program, "x86_64-pc-windows-gnu", true) {
+        Ok(text) => text,
+        Err(error) => panic!("emit failed: {error}"),
+    };
+    assert!(text.contains("define void @_start()"), "{text}");
+    assert!(text.contains("define ptr @memset"), "{text}");
+    assert!(!text.contains("rust_begin_unwind"), "{text}");
+    assert!(!text.contains("___rust_abort"), "{text}");
+    assert!(!text.contains("rust_eh_personality"), "{text}");
+}
+#[test]
 fn emits_range_metadata_on_direct_calls() {
     use std::fmt::Write as _;
     let mut body = String::new();

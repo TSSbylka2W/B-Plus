@@ -27,6 +27,33 @@ fn leaves_address_taken_functions_on_default_cc() {
 }
 
 #[test]
+fn passes_fieldless_enum_by_value_not_pointer() {
+    let text = ir("enum Mode { Off, On }\n\
+         #[secret]\n\
+         fn is_on(mode: Mode) -> bool {\n\
+             match mode {\n\
+                 Mode.Off => { return false }\n\
+                 Mode.On => { return true }\n\
+             }\n\
+         }\n\
+         fn main() {\n\
+             if is_on(Mode.On) {\n\
+                 print_i64(1)\n\
+             } else {\n\
+                 print_i64(0)\n\
+             }\n\
+         }\n");
+    assert!(
+        text.contains("define internal fastcc noundef i64 @fn_"),
+        "{text}"
+    );
+    assert!(text.contains("(i64 noundef %p0)"), "{text}");
+    assert!(!text.contains("ptr nonnull %p0"), "{text}");
+    assert!(!text.contains("inttoptr"), "{text}");
+    assert!(!text.contains("ptrtoint"), "{text}");
+}
+
+#[test]
 fn keeps_indirect_call_when_function_pointer_variable_is_reassigned() {
     let text = ir("fn first(x: i64) -> i64 { return x + 1 }\n\
          fn second(x: i64) -> i64 { return x + 2 }\n\

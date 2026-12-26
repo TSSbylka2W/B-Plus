@@ -1,4 +1,9 @@
+#[total]
+fn check(ok: bool) {
+    assert(ok)
+}
+
 fn main() {
     let ok: bool = true
-    assert(ok)
+    check(ok)
 }
