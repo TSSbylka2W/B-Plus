@@ -1,0 +1,93 @@
+struct ProcResult {
+    exit_code: i64,
+    output: string,
+    timed_out: bool,
+}
+
+fn proc_header_byte(text: string, index: i64) -> i64 {
+    if index < 0 {
+        return -1
+    }
+    return mem_read_u8(text as i64, index)
+}
+
+fn proc_parse_exit_code(text: string, end: i64) -> i64 {
+    if end <= 0 || end > 20 {
+        return -1
+    }
+    var index: i64 = 0
+    var negative: bool = false
+    if proc_header_byte(text, 0) == 45 {
+        negative = true
+        index = 1
+        if index >= end {
+            return -1
+        }
+    }
+    var value: i64 = 0
+    while index < end {
+        let byte: i64 = proc_header_byte(text, index)
+        if byte < 48 || byte > 57 {
+            return -1
+        }
+        if value > 922337203685477580 {
+            return -1
+        }
+        value = value * 10 + (byte - 48)
+        index += 1
+    }
+    if negative {
+        return 0 - value
+    }
+    return value
+}
+
+fn proc_find_newline(text: string, start: i64, length: i64) -> i64 {
+    var index: i64 = start
+    while index < length {
+        if proc_header_byte(text, index) == 10 {
+            return index
+        }
+        index += 1
+    }
+    return -1
+}
+
+fn exec_capture(cap: Proc, program: string, args: string, timeout_ms: i64) -> ProcResult {
+    let raw: string = proc_exec_capture(cap, program, args, timeout_ms)
+    let length: i64 = strlen(raw)
+    let first_end: i64 = proc_find_newline(raw, 0, length)
+    if first_end < 0 {
+        return ProcResult { exit_code: -1, output: "", timed_out: false }
+    }
+    let exit_code: i64 = proc_parse_exit_code(raw, first_end)
+    let flag_start: i64 = first_end + 1
+    let second_end: i64 = proc_find_newline(raw, flag_start, length)
+    if second_end < 0 {
+        return ProcResult { exit_code: exit_code, output: "", timed_out: false }
+    }
+    let timed_out: bool = flag_start < second_end && proc_header_byte(raw, flag_start) == 49
+    let output_start: i64 = second_end + 1
+    let output_len: i64 = length - output_start
+    if output_len <= 0 {
+        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    }
+    if output_len > 1048576 {
+        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    }
+    let buffer: i64 = mem_alloc(output_len + 1)
+    if buffer == 0 {
+        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    }
+    let copied: i64 = mem_copy(buffer, (raw as i64) + output_start, output_len)
+    if copied < 0 {
+        mem_free(buffer)
+        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    }
+    let written: i64 = mem_write_u8(buffer, output_len, 0)
+    if written < 0 {
+        mem_free(buffer)
+        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    }
+    return ProcResult { exit_code: exit_code, output: buffer as string, timed_out: timed_out }
+}

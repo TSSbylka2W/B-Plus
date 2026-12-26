@@ -33,6 +33,7 @@ pub fn handles(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CapFfi
             | BuiltinFunction::CapNetRaw
             | BuiltinFunction::CapNetLocal
+            | BuiltinFunction::CapProc
             | BuiltinFunction::CsprngFill
     )
 }
@@ -97,6 +98,7 @@ fn is_cap(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CapFfi
             | BuiltinFunction::CapNetRaw
             | BuiltinFunction::CapNetLocal
+            | BuiltinFunction::CapProc
     )
 }
 

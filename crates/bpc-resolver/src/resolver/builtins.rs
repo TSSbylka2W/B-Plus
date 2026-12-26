@@ -111,6 +111,8 @@ pub const BUILTIN_FUNCTIONS: &[&str] = &[
     "cap_ffi",
     "cap_net_raw",
     "cap_net_local",
+    "cap_proc",
+    "proc_exec_capture",
     "cli",
     "sti",
     "hlt",

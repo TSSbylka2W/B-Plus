@@ -53,6 +53,7 @@ const MUST_USE_BUILTINS: &[&str] = &[
     "io_uring_wait",
     "io_uring_close",
     "thread_spawn",
+    "proc_exec_capture",
     "dll_open",
     "dll_sym",
 ];

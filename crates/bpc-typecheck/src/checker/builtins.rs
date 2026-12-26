@@ -155,7 +155,12 @@ impl Checker<'_> {
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone(), Ty::Any],
             Ty::Void,
         );
-        self.bind_fn("append_file", two_strings, i64_ty);
+        self.bind_fn("append_file", two_strings, i64_ty.clone());
+        self.bind_fn(
+            "proc_exec_capture",
+            vec![Ty::String, Ty::String, Ty::String, i64_ty],
+            Ty::String,
+        );
     }
 
     fn declare_memory_builtins(&mut self) {
@@ -292,6 +297,7 @@ impl Checker<'_> {
             "cap_ffi",
             "cap_net_raw",
             "cap_net_local",
+            "cap_proc",
         ] {
             self.bind_fn(name, Vec::new(), Ty::Any);
         }

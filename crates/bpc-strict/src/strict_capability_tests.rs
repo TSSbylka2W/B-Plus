@@ -125,3 +125,22 @@ fn ffi_effects_are_forbidden_even_with_capability() {
         "E0450",
     );
 }
+
+#[test]
+fn process_capability_guards_exec_capture() {
+    accepts(
+        "fn exec_capture(cap: Proc, program: string, args: string, timeout_ms: i64) -> string { return proc_exec_capture(cap, program, args, timeout_ms) } fn main() { let r: string = exec_capture(cap_proc(), \"cmd\", \"\", 100); print(r) }",
+    );
+    rejects(
+        "fn launch() { let r: string = proc_exec_capture(\"cmd\", \"\", \"\", 100); print(r) } fn main() { }",
+        "E0430",
+    );
+    rejects(
+        "fn leak() -> Proc { return cap_proc() } fn main() { }",
+        "E0431",
+    );
+    rejects(
+        "fn launch(cap: Fs) { let r: string = proc_exec_capture(cap, \"cmd\", \"\", 100); print(r) } fn main() { }",
+        "E0430",
+    );
+}

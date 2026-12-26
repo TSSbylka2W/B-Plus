@@ -111,6 +111,8 @@ pub enum BuiltinFunction {
     CapFfi,
     CapNetRaw,
     CapNetLocal,
+    CapProc,
+    ProcExecCapture,
     Cli,
     Sti,
     Hlt,
@@ -271,6 +273,8 @@ impl BuiltinFunction {
             "cap_ffi" => Some(Self::CapFfi),
             "cap_net_raw" => Some(Self::CapNetRaw),
             "cap_net_local" => Some(Self::CapNetLocal),
+            "cap_proc" => Some(Self::CapProc),
+            "proc_exec_capture" => Some(Self::ProcExecCapture),
             _ => Self::hardware_from_name(name),
         }
     }

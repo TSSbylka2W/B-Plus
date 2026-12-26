@@ -88,6 +88,7 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::FutexWait => crate::futex_runtime::wait(asm),
         BuiltinFunction::FutexWake => crate::futex_runtime::wake(asm),
         BuiltinFunction::Assert => assert(asm),
+        BuiltinFunction::ProcExecCapture => crate::proc_runtime::emit(asm, layout),
         BuiltinFunction::NonceConsume
         | BuiltinFunction::MutexRank
         | BuiltinFunction::CpuPause
@@ -96,7 +97,8 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         | BuiltinFunction::CapNetLocal
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
-        | BuiltinFunction::CapFfi => zero(asm),
+        | BuiltinFunction::CapFfi
+        | BuiltinFunction::CapProc => zero(asm),
         _ => {}
     }
 }

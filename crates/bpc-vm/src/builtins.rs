@@ -24,6 +24,9 @@ impl Vm<'_> {
         if is_file_builtin(*kind) {
             return crate::file_io::builtin(self, *kind, args).map(Some);
         }
+        if matches!(kind, BuiltinFunction::ProcExecCapture) {
+            return crate::proc_io::builtin(self, *kind, args).map(Some);
+        }
         match kind {
             BuiltinFunction::Print => self.print_c_string(args)?,
             BuiltinFunction::PrintI64 => self.print_i64_value(args),
@@ -82,6 +85,7 @@ fn is_stdlib_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CapFs
             | BuiltinFunction::CapGlobal
             | BuiltinFunction::CapFfi
+            | BuiltinFunction::CapProc
             | BuiltinFunction::SanitizeString
             | BuiltinFunction::SanitizeI64
             | BuiltinFunction::CsprngFill
