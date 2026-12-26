@@ -46,6 +46,8 @@ pub mod opt_if_convert_tests;
 pub mod opt_inline_tests;
 #[path = "opt_lattice_tests.rs"]
 pub mod opt_lattice_tests;
+#[path = "opt_licm_order_tests.rs"]
+pub mod opt_licm_order_tests;
 #[path = "opt_match_vectorize_tests.rs"]
 pub mod opt_match_vectorize_tests;
 #[path = "opt_memory_lut_tests.rs"]
