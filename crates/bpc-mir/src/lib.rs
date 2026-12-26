@@ -64,6 +64,8 @@ mod opt_gosper_build;
 mod opt_gosper_emit;
 mod opt_gosper_limit;
 mod opt_gosper_match;
+mod opt_granlund;
+mod opt_granlund_emit;
 mod opt_hensel;
 mod opt_hensel_div;
 mod opt_hetero;
@@ -145,6 +147,7 @@ mod opt_range_ops;
 mod opt_report;
 mod opt_return_range;
 mod opt_return_regs;
+mod opt_roofline;
 mod opt_sat;
 mod opt_select;
 mod opt_select_apply;
@@ -217,13 +220,17 @@ pub use ir::{
     MirVRegInfo, VectorSimdKind,
 };
 pub use lower::lower_program;
-pub use opt::optimize_program;
+pub use opt::{optimize_program, optimize_program_with_granlund};
+pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund};
 pub use opt_range::{
     CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,
 };
 pub use opt_report::{InstrFacts, range_facts, range_facts_with};
+pub use opt_roofline::{
+    BoundVerdict, RooflineModel, RooflinePoint, RooflineReport, analyze_roofline, evaluate_roofline,
+};
 pub use opt_telemetry::{
-    OptReport, PassStats, record_applied, record_failure, record_run, record_skip,
+    OptReport, PassStats, record_applied, record_failure, record_roofline, record_run, record_skip,
     reset_opt_report, take_opt_report,
 };
 pub use verify::verify_program;

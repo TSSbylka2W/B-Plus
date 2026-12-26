@@ -37,6 +37,7 @@
 | 14 | [GOTCHAS.md](GOTCHAS.md) | известные ловушки |
 | 15 | [AI_ERRORS.md](AI_ERRORS.md) | контракт структурированной диагностики |
 | 16 | [schemas/README.md](schemas/README.md) | JSON Schema контрактов и примеры |
+| 17 | [TEST_AUDIT.md](TEST_AUDIT.md) | аудит правок тестов и доказательства |
 
 Остальная документация — [../docs/README.md](../docs/README.md).
 

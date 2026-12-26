@@ -11,6 +11,7 @@ pub struct BranchPlan {
     pub op: BinaryOp,
     pub left: MirVReg,
     pub right: MirVReg,
+    pub unsigned: bool,
 }
 
 pub fn dead_func_addrs(function: &MirFunction) -> Vec<Vec<bool>> {
@@ -61,6 +62,21 @@ pub fn compare_cond(op: BinaryOp) -> Option<Cond> {
     }
 }
 
+pub fn compare_cond_for(op: BinaryOp, unsigned: bool) -> Option<Cond> {
+    if !unsigned {
+        return compare_cond(op);
+    }
+    match op {
+        BinaryOp::Equal => Some(Cond::Equal),
+        BinaryOp::NotEqual => Some(Cond::NotEqual),
+        BinaryOp::Less => Some(Cond::Below),
+        BinaryOp::LessEqual => Some(Cond::BelowEqual),
+        BinaryOp::Greater => Some(Cond::Above),
+        BinaryOp::GreaterEqual => Some(Cond::AboveEqual),
+        _ => None,
+    }
+}
+
 pub fn plan(function: &MirFunction) -> Vec<Option<BranchPlan>> {
     let mut uses = vec![0_usize; function.vregs.len()];
     for block in &function.blocks {
@@ -98,11 +114,13 @@ pub fn plan(function: &MirFunction) -> Vec<Option<BranchPlan>> {
         if matches!(ty, Some(Ty::F32 | Ty::F64)) {
             continue;
         }
+        let unsigned = ty.is_some_and(crate::emit_util::is_unsigned);
         plans[block_index] = Some(BranchPlan {
             instr: index,
             op: *op,
             left: *left,
             right: *right,
+            unsigned,
         });
     }
     plans
@@ -115,7 +133,7 @@ pub fn emit_branch_plan(
     else_label: usize,
     next_label: Option<usize>,
 ) -> Result<(), BackendError> {
-    let cond = compare_cond(plan.op)
+    let cond = compare_cond_for(plan.op, plan.unsigned)
         .ok_or_else(|| BackendError::new("unsupported fused branch comparison"))?;
     let left_direct = emitter.plain_alloc_source(plan.left);
     let left_reg = left_direct.unwrap_or(Reg::Rax);

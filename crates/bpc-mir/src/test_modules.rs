@@ -32,6 +32,8 @@ pub mod opt_galois_conn;
 pub mod opt_galois_tests;
 #[path = "opt_gosper_tests.rs"]
 pub mod opt_gosper_tests;
+#[path = "opt_granlund_tests.rs"]
+pub mod opt_granlund_tests;
 #[path = "opt_hensel_anf_tests.rs"]
 pub mod opt_hensel_anf_tests;
 #[path = "opt_hetero_tests.rs"]
@@ -72,6 +74,8 @@ pub mod opt_polyhedral_tests;
 pub mod opt_prefetch_tests;
 #[path = "opt_qualifier_tests.rs"]
 pub mod opt_qualifier_tests;
+#[path = "opt_roofline_tests.rs"]
+pub mod opt_roofline_tests;
 #[path = "opt_sat_egraph_tests.rs"]
 pub mod opt_sat_egraph_tests;
 #[path = "opt_select_tests.rs"]

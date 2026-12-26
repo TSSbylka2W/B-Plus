@@ -54,7 +54,14 @@ impl Emitter<'_> {
             BinaryOp::BitOr => self.asm.alu_reg(AluOp::Or, Reg::Rax, Reg::Rcx),
             BinaryOp::BitXor => self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::Rcx),
             BinaryOp::ShiftLeft => self.asm.shift_cl(Shift::Left, Reg::Rax),
-            BinaryOp::ShiftRight => self.asm.shift_cl(Shift::RightArithmetic, Reg::Rax),
+            BinaryOp::ShiftRight => {
+                let shift = if crate::emit_util::is_unsigned(ty) {
+                    Shift::RightLogical
+                } else {
+                    Shift::RightArithmetic
+                };
+                self.asm.shift_cl(shift, Reg::Rax);
+            }
             BinaryOp::Equal => self.emit_compare(Cond::Equal),
             BinaryOp::NotEqual => self.emit_compare(Cond::NotEqual),
             BinaryOp::Less => self.emit_compare(Cond::Less),
@@ -71,7 +78,8 @@ impl Emitter<'_> {
         if is_float(ty) {
             return false;
         }
-        if let Some(cond) = crate::emit_opt::compare_cond(op) {
+        if let Some(cond) = crate::emit_opt::compare_cond_for(op, crate::emit_util::is_unsigned(ty))
+        {
             self.asm.alu_imm32(AluOp::Compare, Reg::Rax, value);
             self.asm.setcc(cond, Reg::Rax);
             self.asm.movzx8(Reg::Rax, Reg::Rax);
@@ -90,7 +98,12 @@ impl Emitter<'_> {
             }
             BinaryOp::ShiftRight => {
                 let count = u8::try_from(value & 63).unwrap_or(0);
-                self.asm.shift_imm8(Shift::RightArithmetic, Reg::Rax, count);
+                let shift = if crate::emit_util::is_unsigned(ty) {
+                    Shift::RightLogical
+                } else {
+                    Shift::RightArithmetic
+                };
+                self.asm.shift_imm8(shift, Reg::Rax, count);
                 return true;
             }
             _ => return false,

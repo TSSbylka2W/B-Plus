@@ -1,6 +1,7 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr, MirTerminator};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
+use bpc_typecheck::Ty;
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -12,6 +13,7 @@ struct EvalState {
 
 pub fn run_function(function: &MirFunction, input: u64) -> Option<(u64, u64)> {
     let mut state = EvalState::default();
+    let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
     if let Some(param) = function.params.first() {
         state.values.insert(*param, reinterpret(input));
     }
@@ -19,7 +21,7 @@ pub fn run_function(function: &MirFunction, input: u64) -> Option<(u64, u64)> {
     for _ in 0..1_000_000_usize {
         let current = function.blocks.get(block)?;
         for instr in &current.instrs {
-            step(instr, &mut state)?;
+            step(instr, &mut state, &types)?;
         }
         match current.terminator.as_ref()? {
             MirTerminator::Goto(target) => block = target.index(),
@@ -54,7 +56,7 @@ fn encoded(value: i64) -> u64 {
     u64::from_ne_bytes(value.to_ne_bytes())
 }
 
-fn step(instr: &MirInstr, state: &mut EvalState) -> Option<()> {
+fn step(instr: &MirInstr, state: &mut EvalState, types: &[Ty]) -> Option<()> {
     match instr {
         MirInstr::Const {
             dest,
@@ -78,9 +80,13 @@ fn step(instr: &MirInstr, state: &mut EvalState) -> Option<()> {
         } => {
             let first = *state.values.get(left)?;
             let second = *state.values.get(right)?;
+            let unsigned = matches!(
+                types.get(left.index()),
+                Some(Ty::Int(kind)) if !kind.is_signed()
+            );
             state
                 .values
-                .insert(*dest, evaluate_binary(*op, first, second)?);
+                .insert(*dest, evaluate_binary(*op, first, second, unsigned)?);
         }
         MirInstr::Unary { dest, op, operand } => {
             let value = *state.values.get(operand)?;
@@ -107,13 +113,31 @@ fn step(instr: &MirInstr, state: &mut EvalState) -> Option<()> {
     Some(())
 }
 
-fn evaluate_binary(op: BinaryOp, first: i64, second: i64) -> Option<i64> {
+fn evaluate_binary(op: BinaryOp, first: i64, second: i64, unsigned: bool) -> Option<i64> {
+    let unsigned_first = first.cast_unsigned();
+    let unsigned_second = second.cast_unsigned();
     let value = match op {
         BinaryOp::Add => first.wrapping_add(second),
         BinaryOp::Subtract => first.wrapping_sub(second),
         BinaryOp::Multiply => first.wrapping_mul(second),
+        BinaryOp::Divide if unsigned => {
+            if unsigned_second == 0 {
+                return None;
+            }
+            (unsigned_first / unsigned_second).cast_signed()
+        }
         BinaryOp::Divide => first.checked_div(second)?,
+        BinaryOp::Remainder if unsigned => {
+            if unsigned_second == 0 {
+                return None;
+            }
+            (unsigned_first % unsigned_second).cast_signed()
+        }
         BinaryOp::Remainder => first.checked_rem(second)?,
+        BinaryOp::Less if unsigned => i64::from(unsigned_first < unsigned_second),
+        BinaryOp::LessEqual if unsigned => i64::from(unsigned_first <= unsigned_second),
+        BinaryOp::Greater if unsigned => i64::from(unsigned_first > unsigned_second),
+        BinaryOp::GreaterEqual if unsigned => i64::from(unsigned_first >= unsigned_second),
         BinaryOp::Less => i64::from(first < second),
         BinaryOp::LessEqual => i64::from(first <= second),
         BinaryOp::Greater => i64::from(first > second),
@@ -126,6 +150,9 @@ fn evaluate_binary(op: BinaryOp, first: i64, second: i64) -> Option<i64> {
         BinaryOp::BitOr => first | second,
         BinaryOp::BitXor => first ^ second,
         BinaryOp::ShiftLeft => first.wrapping_shl(u32::try_from(second & 63).ok()?),
+        BinaryOp::ShiftRight if unsigned => unsigned_first
+            .wrapping_shr(u32::try_from(second & 63).ok()?)
+            .cast_signed(),
         BinaryOp::ShiftRight => first.wrapping_shr(u32::try_from(second & 63).ok()?),
     };
     Some(value)

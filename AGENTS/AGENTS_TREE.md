@@ -1,10 +1,10 @@
 # Дерево `AGENTS/` и правила поддержки
 
-Срез на 2026-12-23. Файлы каталога — рабочая документация для разработчиков
+Срез на 2026-12-26. Файлы каталога — рабочая документация для разработчиков
 и ИИ-агентов; источник истины по поведению — Rust-код в `crates/` и тесты.
 Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`,
-`opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread` и
-`bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
+`opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread`,
+`opt_granlund*`, `opt_roofline*` и `bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
 
 ## 1. Состав
 
@@ -26,6 +26,7 @@ C:\B-Plus\AGENTS\
 ├── AGENTS_TREE.md         этот файл
 ├── STATUS.md              проверенное состояние, счётчики, ограничения
 ├── GOTCHAS.md             проверенные ловушки
+├── TEST_AUDIT.md          аудит правок тестов и доказательства опечаток
 └── schemas\
     ├── README.md          контракты и примеры
     ├── diagnostic.schema.json   bpc_diagnostics::Diagnostic (13 полей)
