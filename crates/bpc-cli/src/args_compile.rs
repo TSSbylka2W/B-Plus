@@ -11,6 +11,7 @@ where
     let mut release = false;
     let mut freestanding = false;
     let mut opt_report = false;
+    let mut dry_run = false;
     let mut free = crate::args_free::FreeOptions::default();
     while let Some(arg) = iter.next() {
         if let Some(value) = arg.strip_prefix("--backend=") {
@@ -35,6 +36,7 @@ where
             "--release" => release = true,
             "--freestanding" => freestanding = true,
             "--opt-report" => opt_report = true,
+            "--dry-run" => dry_run = true,
             "--flat" => free.flat = true,
             "--base" => {
                 let value = iter
@@ -70,6 +72,9 @@ where
         }
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
+    if dry_run {
+        return Ok(Command::DryRun(path));
+    }
     let spec = CompileSpec {
         path,
         target,

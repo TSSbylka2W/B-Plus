@@ -7,11 +7,12 @@ pub const HELP: &str = "bpc - the B-Plus compiler
 
 Usage:
   bpc run <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend vm|native|llvm] [--release]
-          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report] [--dry-run]
                       build a B-Plus program and run it when the target matches
   bpc build <file> [--target windows|linux|x86_64-none] [-o <output>] [--backend native|llvm] [--release]
-          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report]
+          [--freestanding] [--flat] [--base <addr>] [--entry <name>] [--opt-report] [--dry-run]
                       build a B-Plus program to an executable or firmware image
+  bpc dry-run <file>  symbolic in-memory hazard check without building (ok or findings)
   bpc emit-llvm <file> [-o <output.ll>]
                       emit annotated LLVM IR for a B-Plus program
   bpc check <file>    parse, check and lower a B-Plus program
@@ -108,6 +109,7 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
             let _program = pipeline::lower_file(&path)?;
             write_stdout(b"ok\n").map(|()| 0)
         }
+        Command::DryRun(path) => pipeline::dry_run(&path),
         Command::Strict(path) => {
             pipeline::with_source(&path, |source, file| {
                 let (program, resolution, checked) = pipeline::frontend(source, file)?;
