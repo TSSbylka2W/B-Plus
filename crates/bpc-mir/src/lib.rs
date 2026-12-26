@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod dry_run;
 mod error;
 mod ids;
 mod ir;
@@ -213,6 +214,7 @@ mod opt_whole_sites;
 mod verify;
 mod verify_checks;
 
+pub use dry_run::{DryRunFinding, DryRunKind, dry_run_findings};
 pub use error::MirError;
 pub use ids::{MirBlockId, MirSlotId, MirVReg};
 pub use ir::{
