@@ -135,7 +135,7 @@ pub const STRICT: &[Entry] = &[
         stage: "strict",
         message: "abort mechanism `assert` is not allowed in total functions",
         help: "handle the condition with control flow or return an error status",
-        example: "fn main() { let ok: bool = true; assert(ok) }",
+        example: "#[total] fn check(ok: bool) { assert(ok) } fn main() { let ok: bool = true; check(ok) }",
     },
     Entry {
         id: "E0428",
