@@ -101,6 +101,9 @@ pub fn emit(
         }
         BuiltinFunction::CsprngFill => crate::win_crypto::csprng_fill(asm, imports, layout),
         BuiltinFunction::SanitizeString | BuiltinFunction::SanitizeI64 => sanitize(asm),
+        BuiltinFunction::ProcExecCapture => {
+            crate::win_proc::proc_exec_capture(asm, imports, layout);
+        }
         BuiltinFunction::NonceConsume
         | BuiltinFunction::CpuPause
         | BuiltinFunction::CapNet
@@ -108,7 +111,8 @@ pub fn emit(
         | BuiltinFunction::CapNetLocal
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
-        | BuiltinFunction::CapFfi => {
+        | BuiltinFunction::CapFfi
+        | BuiltinFunction::CapProc => {
             asm.mov_imm64(Reg::Rax, 0);
             asm.ret();
         }

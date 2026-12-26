@@ -17,6 +17,7 @@ pub enum Capability {
     Fs,
     Global,
     Ffi,
+    Proc,
 }
 
 impl Capability {
@@ -28,6 +29,7 @@ impl Capability {
             "Fs" => Some(Self::Fs),
             "Global" => Some(Self::Global),
             "Ffi" => Some(Self::Ffi),
+            "Proc" => Some(Self::Proc),
             _ => None,
         }
     }
@@ -40,6 +42,7 @@ impl Capability {
             "cap_fs" => Some(Self::Fs),
             "cap_global" => Some(Self::Global),
             "cap_ffi" => Some(Self::Ffi),
+            "cap_proc" => Some(Self::Proc),
             _ => None,
         }
     }
@@ -58,6 +61,8 @@ impl Capability {
             Some(Self::Fs)
         } else if matches!(name, "dll_open" | "dll_sym" | "c_call") {
             Some(Self::Ffi)
+        } else if name.starts_with("proc_") || name == "exec_capture" {
+            Some(Self::Proc)
         } else {
             None
         }
@@ -71,6 +76,7 @@ impl Capability {
             Self::Fs => "Fs",
             Self::Global => "Global",
             Self::Ffi => "Ffi",
+            Self::Proc => "Proc",
         }
     }
 
@@ -82,6 +88,7 @@ impl Capability {
             Self::Fs => "filesystem operation",
             Self::Global => "global state access",
             Self::Ffi => "FFI operation",
+            Self::Proc => "process execution operation",
         }
     }
 }

@@ -1,4 +1,70 @@
-use crate::vm_test_support::run;
+use crate::vm_test_support::{normalize, run};
+
+fn proc_source(program: &str, args: &str, timeout_ms: i64) -> String {
+    format!(
+        "fn main() {{\n let r: string = proc_exec_capture(cap_proc(), \"{program}\", \"{args}\", {timeout_ms})\n print(r)\n}}\n"
+    )
+}
+
+fn proc_case(program: &str, args: &str, timeout_ms: i64) -> String {
+    let source = proc_source(program, args, timeout_ms);
+    normalize(&run(&source))
+}
+
+#[test]
+fn proc_capture_returns_exit_code_and_stdout_stderr() {
+    if cfg!(windows) {
+        let ok = proc_case("cmd", "/c echo hello", 5000);
+        assert!(ok.starts_with("0\n0\n"), "unexpected envelope: {ok:?}");
+        assert!(ok.contains("hello"), "missing stdout: {ok:?}");
+        let bad = proc_case("cmd", "/c exit 7", 5000);
+        assert!(bad.starts_with("7\n0\n"), "unexpected exit: {bad:?}");
+        let mixed = proc_case("cmd", "/c echo out & echo err 1>&2", 5000);
+        assert!(mixed.starts_with("0\n0\n"), "unexpected mix: {mixed:?}");
+        assert!(
+            mixed.contains("out") && mixed.contains("err"),
+            "missing combined output: {mixed:?}"
+        );
+    } else {
+        let ok = proc_case("echo hello", "", 5000);
+        assert!(ok.starts_with("0\n0\n"), "unexpected envelope: {ok:?}");
+        assert!(ok.contains("hello"), "missing stdout: {ok:?}");
+        let bad = proc_case("exit 7", "", 5000);
+        assert!(bad.starts_with("7\n0\n"), "unexpected exit: {bad:?}");
+        let mixed = proc_case("echo out; echo err 1>&2", "", 5000);
+        assert!(mixed.starts_with("0\n0\n"), "unexpected mix: {mixed:?}");
+        assert!(
+            mixed.contains("out") && mixed.contains("err"),
+            "missing combined output: {mixed:?}"
+        );
+    }
+}
+
+#[test]
+fn proc_capture_enforces_timeout() {
+    let started = std::time::Instant::now();
+    let out = if cfg!(windows) {
+        proc_case("cmd", "/c ping -n 6 127.0.0.1 > nul", 500)
+    } else {
+        proc_case("sleep 6", "", 500)
+    };
+    assert!(out.starts_with("-1\n1\n"), "unexpected timeout: {out:?}");
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(4),
+        "timeout took too long: {:?}",
+        started.elapsed()
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn proc_capture_reports_spawn_failure() {
+    let out = proc_case("bpc_missing_program_xyz_12345", "", 5000);
+    assert!(
+        out.starts_with("-1\n0\n"),
+        "unexpected spawn failure: {out:?}"
+    );
+}
 
 #[test]
 fn evaluates_threads_and_collects_results() {

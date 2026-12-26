@@ -50,6 +50,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
         | BuiltinFunction::CapFfi
+        | BuiltinFunction::CapProc
         | BuiltinFunction::MutexRank
         | BuiltinFunction::NonceConsume
         | BuiltinFunction::PinCurrentThread => 0,

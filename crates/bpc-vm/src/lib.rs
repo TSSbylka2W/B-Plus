@@ -16,6 +16,7 @@ mod hardware;
 mod memory;
 mod memory_ops;
 mod net;
+mod proc_io;
 mod stdlib;
 mod stdlib_perf;
 mod system;

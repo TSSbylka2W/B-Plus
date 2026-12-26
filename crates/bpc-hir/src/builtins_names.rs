@@ -120,6 +120,8 @@ impl BuiltinFunction {
             Self::CapFfi => "cap_ffi",
             Self::CapNetRaw => "cap_net_raw",
             Self::CapNetLocal => "cap_net_local",
+            Self::CapProc => "cap_proc",
+            Self::ProcExecCapture => "proc_exec_capture",
             _ => self.extra_name(),
         }
     }

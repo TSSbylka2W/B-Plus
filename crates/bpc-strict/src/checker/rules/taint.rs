@@ -13,6 +13,7 @@ pub const SINK_BUILTINS: &[&str] = &[
     "read_file",
     "write_file",
     "append_file",
+    "proc_exec_capture",
 ];
 
 pub const SINK_FUNCTIONS: &[&str] = &[

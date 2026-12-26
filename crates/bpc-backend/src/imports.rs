@@ -3,11 +3,11 @@ use bpc_hir::BuiltinFunction;
 use bpc_mir::MirProgram;
 
 pub const DESCRIPTOR_SIZE: u32 = 80;
-pub const IAT_SIZE: u32 = 360;
-const KERNEL32_COUNT: usize = 23;
+pub const IAT_SIZE: u32 = 440;
+const KERNEL32_COUNT: usize = 33;
 const KERNELBASE_COUNT: usize = 3;
 const KERNELBASE_END: usize = KERNEL32_COUNT + KERNELBASE_COUNT;
-const TOTAL: usize = 45;
+const TOTAL: usize = 55;
 
 const NAMES: [&[u8]; TOTAL] = [
     b"GetStdHandle",
@@ -33,6 +33,16 @@ const NAMES: [&[u8]; TOTAL] = [
     b"GetProcAddress",
     b"VirtualAllocExNuma",
     b"SetThreadGroupAffinity",
+    b"CreateProcessW",
+    b"CreatePipe",
+    b"MultiByteToWideChar",
+    b"TerminateProcess",
+    b"GetExitCodeProcess",
+    b"PeekNamedPipe",
+    b"GetTickCount64",
+    b"CreateJobObjectW",
+    b"SetInformationJobObject",
+    b"AssignProcessToJobObject",
     b"WaitOnAddress",
     b"WakeByAddressSingle",
     b"WakeByAddressAll",
@@ -81,6 +91,16 @@ pub struct Imports {
     pub get_proc_address: usize,
     pub virtual_alloc_ex_numa: usize,
     pub set_thread_group_affinity: usize,
+    pub create_process: usize,
+    pub create_pipe: usize,
+    pub multi_byte_to_wide_char: usize,
+    pub terminate_process: usize,
+    pub get_exit_code_process: usize,
+    pub peek_named_pipe: usize,
+    pub get_tick_count64: usize,
+    pub create_job_object: usize,
+    pub set_information_job_object: usize,
+    pub assign_process_to_job_object: usize,
     pub wait_on_address: usize,
     pub wake_by_address_single: usize,
     pub wake_by_address_all: usize,
@@ -165,6 +185,16 @@ impl Imports {
             get_proc_address: asm.label(),
             virtual_alloc_ex_numa: asm.label(),
             set_thread_group_affinity: asm.label(),
+            create_process: asm.label(),
+            create_pipe: asm.label(),
+            multi_byte_to_wide_char: asm.label(),
+            terminate_process: asm.label(),
+            get_exit_code_process: asm.label(),
+            peek_named_pipe: asm.label(),
+            get_tick_count64: asm.label(),
+            create_job_object: asm.label(),
+            set_information_job_object: asm.label(),
+            assign_process_to_job_object: asm.label(),
             wait_on_address: asm.label(),
             wake_by_address_single: asm.label(),
             wake_by_address_all: asm.label(),
@@ -223,6 +253,16 @@ impl Imports {
             self.get_proc_address,
             self.virtual_alloc_ex_numa,
             self.set_thread_group_affinity,
+            self.create_process,
+            self.create_pipe,
+            self.multi_byte_to_wide_char,
+            self.terminate_process,
+            self.get_exit_code_process,
+            self.peek_named_pipe,
+            self.get_tick_count64,
+            self.create_job_object,
+            self.set_information_job_object,
+            self.assign_process_to_job_object,
             self.wait_on_address,
             self.wake_by_address_single,
             self.wake_by_address_all,

@@ -173,6 +173,7 @@ fn available(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CapFs
             | BuiltinFunction::CapGlobal
             | BuiltinFunction::CapFfi
+            | BuiltinFunction::CapProc
             | BuiltinFunction::Cli
             | BuiltinFunction::Sti
             | BuiltinFunction::Hlt

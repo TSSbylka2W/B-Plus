@@ -73,6 +73,7 @@ pub(super) fn builtin_guard_impure(name: &str) -> bool {
                 | "mmap_open"
                 | "mmap_close"
                 | "bsp_run"
+                | "proc_exec_capture"
         )
 }
 
@@ -107,6 +108,7 @@ pub(super) fn builtin_effects(name: &str) -> u8 {
         || name == "monotonic_ms"
         || name == "csprng_fill"
         || name.starts_with("io_uring_")
+        || name.starts_with("proc_")
         || name.starts_with("mmio_")
         || matches!(
             name,
