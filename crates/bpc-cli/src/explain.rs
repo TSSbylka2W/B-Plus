@@ -1,3 +1,6 @@
+#[path = "explain_hard_style.rs"]
+pub mod explain_hard_style;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Entry {
     pub id: &'static str,
@@ -43,6 +46,7 @@ pub fn lookup(raw: &str) -> Result<&'static Entry, String> {
         .chain(crate::explain_layout::LAYOUT)
         .chain(crate::explain_strict::STRICT)
         .chain(crate::explain_strict_ext::STRICT_EXT)
+        .chain(explain_hard_style::HARD_STYLE)
         .chain(crate::explain_middle::MIDDLE)
         .find(|entry| entry.id == id_text)
         .ok_or_else(|| format!("bpc explain: unknown code {id_text}"))

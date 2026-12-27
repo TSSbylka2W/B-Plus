@@ -1,4 +1,4 @@
-﻿use super::ast::{
+use super::ast::{
     Block, EntryItem, Expr, ExprKind, FieldInit, ForCStmt, ForRangeStmt, FunctionItem, Item,
     ItemKind, Literal, MatchArm, Program, SizeofOperand, Stmt, StmtKind, TestItem,
 };
@@ -152,7 +152,7 @@ fn fold_expr(expr: Expr, fns: &Fns) -> Expr {
             operand: Box::new(fold_expr(*operand, fns)),
         },
         ExprKind::Call { callee, args } => {
-            return fold_call(*callee, args, span, fns, named_arguments);
+            return fold_call(*callee, args, span, fns, named_arguments.as_ref());
         }
         ExprKind::Member { object, name } => ExprKind::Member {
             object: Box::new(fold_expr(*object, fns)),
@@ -243,7 +243,7 @@ fn fold_call(
     args: Vec<Expr>,
     span: bpc_diagnostics::ByteSpan,
     fns: &Fns,
-    named_arguments: Option<crate::ast::NamedArguments>,
+    named_arguments: Option<&crate::ast::NamedArguments>,
 ) -> Expr {
     let callee = fold_expr(callee, fns);
     let args: Vec<Expr> = args.into_iter().map(|arg| fold_expr(arg, fns)).collect();
@@ -255,7 +255,7 @@ fn fold_call(
             },
             span,
         )
-        .with_named_arguments(named_arguments.clone())
+        .with_named_arguments(named_arguments.cloned())
     };
     if named_arguments.is_some() {
         return fallback();

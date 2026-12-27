@@ -1,9 +1,11 @@
-use super::named::NamedCallPlan;
 use super::super::Checker;
+use super::named::NamedCallPlan;
 use crate::ty::Ty;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, NamedArguments};
 use bpc_resolver::DefKind;
+
+type ParameterBounds = Option<(u64, Option<u64>)>;
 
 impl Checker<'_> {
     pub(crate) fn infer_call(
@@ -24,10 +26,9 @@ impl Checker<'_> {
                 return ty;
             }
         }
-        let plan = match named {
-            None => NamedCallPlan::Positional,
-            Some(names) => self.plan_named_call(callee, args, call_span, names),
-        };
+        let plan = named.map_or(NamedCallPlan::Positional, |mapping| {
+            self.plan_named_call(callee, args, call_span, mapping)
+        });
         let bounded_name = match &callee.kind {
             ExprKind::Identifier(name) if self.bounded_functions.contains_key(name) => {
                 Some(name.clone())
@@ -42,12 +43,11 @@ impl Checker<'_> {
         if let NamedCallPlan::Ordered(order) = &plan
             && matches!(callee_ty, Ty::Fn { .. } | Ty::Any)
         {
-            self.named_call_order
-                .insert(call_span, order.clone());
+            self.named_call_order.insert(call_span, order.clone());
         }
         match callee_ty {
             Ty::Fn { params, ret } => {
-                self.check_function_arguments(callee, args, &params, bounds.as_ref(), &plan);
+                self.check_function_arguments(callee, args, &params, bounds.as_deref(), &plan);
                 *ret
             }
             Ty::Any => {
@@ -77,10 +77,10 @@ impl Checker<'_> {
         callee: &Expr,
         args: &[Expr],
         params: &[Ty],
-        bounds: Option<&Vec<Option<(u64, Option<u64>)>>>,
+        bounds: Option<&[ParameterBounds]>,
         plan: &NamedCallPlan,
     ) {
-        if let NamedCallPlan::Invalid = plan {
+        if matches!(plan, NamedCallPlan::Invalid) {
             for arg in args {
                 self.check_expr(arg, None);
             }

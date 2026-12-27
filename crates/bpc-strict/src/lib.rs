@@ -7,7 +7,7 @@ mod plan_graph;
 
 pub use checker::{
     StrictAnalysis, StrictCache, StrictCacheEntry, StrictCacheOutcome, check_hard_style,
-    check_strict, check_strict_with_analysis, check_strict_with_cache,
+    check_hard_style_syntax, check_strict, check_strict_with_analysis, check_strict_with_cache,
 };
 pub use error::StrictError;
 pub use plan_graph::{PlanGraph, PlanState, PlanTransition, build_plan_graph};

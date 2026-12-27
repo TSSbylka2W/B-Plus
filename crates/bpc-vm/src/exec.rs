@@ -251,6 +251,11 @@ impl<'a> Vm<'a> {
                 let value = eval_binary(function, *op, *left, *right, regs)?;
                 set(regs, *dest, value)
             }
+            MirInstr::MulHigh { dest, left, right } => {
+                let lhs = u128::from(reg(regs, *left)?);
+                let rhs = u128::from(reg(regs, *right)?);
+                set(regs, *dest, ((lhs * rhs) >> 64) as u64)
+            }
             MirInstr::Unary { dest, op, operand } => {
                 let value = reg(regs, *operand)?;
                 let ty = reg_type(function, *operand);

@@ -1,29 +1,27 @@
 use crate::error::BackendError;
-use crate::spirv::ctx::{Addr, FuncCtx};
-use crate::spirv::opcodes::*;
+use crate::spirv::ctx::FuncCtx;
+use crate::spirv::opcodes::{
+    OP_ACCESS_CHAIN, OP_BITWISE_AND, OP_BITWISE_OR, OP_LOAD, OP_NOT, OP_SHIFT_LEFT_LOGICAL,
+    OP_SHIFT_RIGHT_LOGICAL, OP_STORE, OP_U_CONVERT,
+};
 use bpc_typecheck::Ty;
 
 impl FuncCtx<'_> {
-    pub(crate) fn memory_word_ptr(
-        &mut self,
-        var: u32,
-        storage: u32,
-        word_index: u32,
-    ) -> u32 {
+    pub fn memory_word_ptr(&mut self, var: u32, storage: u32, word_index: u32) -> u32 {
         let ptr_ty = self.tt.pointer(self.em, storage, self.u32_ty);
         self.result_op(OP_ACCESS_CHAIN, ptr_ty, &[var, word_index])
     }
 
-    pub(crate) fn memory_word_index(&mut self, offset: Option<u32>) -> u32 {
+    pub fn memory_word_index(&mut self, offset: Option<u32>) -> u32 {
         match offset {
-            Some(id) => self.shift_right_const(id, 2).unwrap_or(id),
+            Some(id) => self.shift_right_const(id, 2),
             None => self.const_i64(0),
         }
     }
 
-    fn shift_right_const(&mut self, value: u32, amount: i64) -> Result<u32, BackendError> {
+    fn shift_right_const(&mut self, value: u32, amount: i64) -> u32 {
         let shift = self.const_i64(amount);
-        Ok(self.emit_i64_shift(OP_SHIFT_RIGHT_LOGICAL, value, shift))
+        self.emit_i64_shift(OP_SHIFT_RIGHT_LOGICAL, value, shift)
     }
 
     fn word_and_shift(&mut self, offset: Option<u32>) -> (u32, u32) {
@@ -64,14 +62,7 @@ impl FuncCtx<'_> {
         self.em.fn_inst(OP_STORE, &[ptr, bits]);
     }
 
-    fn store_small(
-        &mut self,
-        var: u32,
-        storage: u32,
-        offset: Option<u32>,
-        width: u32,
-        bits: u32,
-    ) {
+    fn store_small(&mut self, var: u32, storage: u32, offset: Option<u32>, width: u32, bits: u32) {
         let (word_index, bit_shift) = self.word_and_shift(offset);
         let ptr = self.memory_word_ptr(var, storage, word_index);
         let u32_ty = self.u32_ty;
@@ -111,7 +102,7 @@ impl FuncCtx<'_> {
         self.store_word(var, storage, next_offset, high);
     }
 
-    pub(crate) fn load_memory_scalar(
+    pub fn load_memory_scalar(
         &mut self,
         var: u32,
         storage: u32,
@@ -142,7 +133,7 @@ impl FuncCtx<'_> {
         }
     }
 
-    pub(crate) fn store_memory_scalar(
+    pub fn store_memory_scalar(
         &mut self,
         var: u32,
         storage: u32,
@@ -175,16 +166,6 @@ impl FuncCtx<'_> {
             other => Err(BackendError::new(format!(
                 "unsupported workgroup scalar width {other} in SPIR-V"
             ))),
-        }
-    }
-
-    pub(crate) fn clone_offset(&mut self, addr: &Addr, delta: i64) -> Option<(u32, Option<u32>)> {
-        match addr {
-            Addr::Memory { var, storage, byte_offset, .. } => {
-                let offset = self.add_const_bytes(*byte_offset, delta);
-                Some((*var, offset))
-            }
-            Addr::Global { .. } => None,
         }
     }
 }

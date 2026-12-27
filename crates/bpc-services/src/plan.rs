@@ -58,7 +58,10 @@ impl ProviderPlan {
     }
 
     pub fn clock_manual(&self) -> bool {
-        matches!(self.spec_for(Service::Clock), Some(ProviderSpec::ClockManual))
+        matches!(
+            self.spec_for(Service::Clock),
+            Some(ProviderSpec::ClockManual)
+        )
     }
 
     pub fn clock_fixed(&self) -> Option<u64> {

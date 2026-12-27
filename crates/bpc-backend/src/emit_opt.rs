@@ -187,7 +187,9 @@ fn count_terminator(terminator: &MirTerminator, uses: &mut [usize]) {
 fn count_uses(instr: &MirInstr, uses: &mut [usize]) {
     match instr {
         MirInstr::Copy { source, .. } => bump(uses, *source),
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
+        MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
+        | MirInstr::VectorCompare { left, right, .. } => {
             bump(uses, *left);
             bump(uses, *right);
         }

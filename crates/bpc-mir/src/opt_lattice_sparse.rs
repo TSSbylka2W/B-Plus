@@ -245,7 +245,8 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut Scratch, types: &[Ty]) {
             };
             state.set(*dest, fact);
         }
-        MirInstr::FuncAddr { dest, .. }
+        MirInstr::MulHigh { dest, .. }
+        | MirInstr::FuncAddr { dest, .. }
         | MirInstr::SlotAddr { dest, .. }
         | MirInstr::GlobalAddr { dest, .. }
         | MirInstr::Offset { dest, .. }

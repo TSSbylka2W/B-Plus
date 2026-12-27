@@ -11,19 +11,19 @@ const FUNCTION_DOMAIN: &[u8] = b"bpc-check-function/1";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FunctionFingerprint {
-    pub(crate) label: String,
-    pub(crate) digest: String,
+    pub label: String,
+    pub digest: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FingerprintSnapshot {
-    pub(crate) compiler: String,
-    pub(crate) environment: String,
-    pub(crate) functions: Vec<FunctionFingerprint>,
+    pub compiler: String,
+    pub environment: String,
+    pub functions: Vec<FunctionFingerprint>,
 }
 
 impl FingerprintSnapshot {
-    pub(crate) fn build(program: &Program, file: &str) -> Self {
+    pub fn build(program: &Program, file: &str) -> Self {
         let items = program.items();
         let compiler = env!("CARGO_PKG_VERSION").to_owned();
         let environment = environment_digest(program, file, &compiler);
@@ -96,7 +96,7 @@ impl FingerprintSnapshot {
         }
     }
 
-    pub(crate) fn manifests_by_item(&self, program: &Program) -> BTreeMap<usize, String> {
+    pub fn manifests_by_item(&self, program: &Program) -> BTreeMap<usize, String> {
         let mut manifests = BTreeMap::new();
         let mut position = 0;
         for (index, item) in program.items().iter().enumerate() {

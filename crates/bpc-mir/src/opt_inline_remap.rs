@@ -91,6 +91,11 @@ pub fn remap_instr(
             left: remap_vreg(*left, map),
             right: remap_vreg(*right, map),
         },
+        MirInstr::MulHigh { dest, left, right } => MirInstr::MulHigh {
+            dest: remap_vreg(*dest, map),
+            left: remap_vreg(*left, map),
+            right: remap_vreg(*right, map),
+        },
         MirInstr::Unary { dest, op, operand } => MirInstr::Unary {
             dest: remap_vreg(*dest, map),
             op: *op,

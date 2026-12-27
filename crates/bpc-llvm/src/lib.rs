@@ -15,6 +15,7 @@ mod emit_helpers;
 mod emit_instr;
 mod emit_mem;
 mod emit_module;
+mod emit_mulhigh;
 mod emit_ops;
 mod emit_proof;
 mod emit_rotate;

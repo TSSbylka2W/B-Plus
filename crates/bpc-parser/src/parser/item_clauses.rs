@@ -109,10 +109,8 @@ impl Parser {
                 raw.push_str(&member);
             }
             if self.eat(TokenKind::LParen).is_some() {
-                let token = self.expect(
-                    TokenKind::IntLiteral,
-                    "expected integer provider argument",
-                )?;
+                let token =
+                    self.expect(TokenKind::IntLiteral, "expected integer provider argument")?;
                 let digits = self.text(token).replace('_', "");
                 raw.push('(');
                 raw.push_str(&digits);

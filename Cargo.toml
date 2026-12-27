@@ -20,6 +20,7 @@ members = [
     "crates/bpc-vm",
     "crates/bpc-cli",
     "crates/bpc-backend",
+    "crates/bpc-vault",
 ]
 
 [workspace.package]

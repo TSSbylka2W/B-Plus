@@ -1,4 +1,4 @@
-﻿mod attr;
+mod attr;
 mod closure;
 mod expr;
 mod expr_asm;

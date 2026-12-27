@@ -6,38 +6,38 @@ use std::collections::BTreeSet;
 
 const ENCODER_DOMAIN: &[u8] = b"bpc-check-canonical/1";
 
-pub(crate) struct CanonicalEncoder {
+pub struct CanonicalEncoder {
     bytes: Vec<u8>,
 }
 
 impl CanonicalEncoder {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             bytes: ENCODER_DOMAIN.to_vec(),
         }
     }
 
-    pub(crate) fn tag(&mut self, tag: u8) {
+    pub fn tag(&mut self, tag: u8) {
         self.bytes.push(tag);
     }
 
-    pub(crate) fn flag(&mut self, value: bool) {
+    pub fn flag(&mut self, value: bool) {
         self.bytes.push(u8::from(value));
     }
 
-    pub(crate) fn count(&mut self, value: usize) {
-        self.u64(u64::try_from(value).map_or(u64::MAX, |length| length));
+    pub fn count(&mut self, value: usize) {
+        self.u64(u64::try_from(value).unwrap_or(u64::MAX));
     }
 
-    pub(crate) fn u64(&mut self, value: u64) {
+    pub fn u64(&mut self, value: u64) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 
-    pub(crate) fn i128(&mut self, value: i128) {
+    pub fn i128(&mut self, value: i128) {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 
-    pub(crate) fn text(&mut self, value: &str) {
+    pub fn text(&mut self, value: &str) {
         self.count(value.len());
         self.bytes.extend_from_slice(value.as_bytes());
     }

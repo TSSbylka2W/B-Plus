@@ -3,17 +3,23 @@ use crate::spirv::emitter::Emitter;
 use bpc_mir::{MirFunction, MirTerminator};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) struct LoopInfo {
+pub struct LoopInfo {
     pub merge: usize,
     pub continue_target: usize,
 }
 
-pub(crate) enum Extra {
+type LoopBuild = (
+    Vec<Extra>,
+    BTreeMap<usize, LoopInfo>,
+    BTreeMap<(usize, usize), usize>,
+);
+
+pub enum Extra {
     Branch(usize),
     Return,
 }
 
-pub(crate) struct Cfg {
+pub struct Cfg {
     pub original: usize,
     pub order: Vec<usize>,
     pub extras: Vec<Extra>,
@@ -24,7 +30,7 @@ pub(crate) struct Cfg {
 }
 
 impl Cfg {
-    pub(crate) fn build(em: &mut Emitter, function: &MirFunction) -> Result<Self, BackendError> {
+    pub fn build(em: &mut Emitter, function: &MirFunction) -> Result<Self, BackendError> {
         let n = function.blocks.len();
         let entry = function.entry.index();
         if entry >= n {
@@ -34,7 +40,11 @@ impl Cfg {
         for (index, block) in function.blocks.iter().enumerate() {
             let list = match &block.terminator {
                 Some(MirTerminator::Goto(target)) => vec![target.index()],
-                Some(MirTerminator::Branch { then_block, else_block, .. }) => {
+                Some(MirTerminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                }) => {
                     vec![then_block.index(), else_block.index()]
                 }
                 _ => Vec::new(),
@@ -59,59 +69,19 @@ impl Cfg {
             }
         }
         let dom = dominators(entry, &order, &preds, n);
-        let mut latch_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-        for &node in &order {
-            if function.blocks[node].terminator.is_none() {
-                return Err(BackendError::new(format!("MIR block {node} has no terminator")));
-            }
-            for &succ in &succs[node] {
-                if reachable.contains(&succ) && dom[node].contains(&succ) {
-                    latch_map.entry(succ).or_default().push(node);
-                }
-            }
-        }
         let pdom = postdominators(&order, &succs, n, &reachable);
-        let mut extras: Vec<Extra> = Vec::new();
-        let mut loops = BTreeMap::new();
-        let mut redirect = BTreeMap::new();
-        for (&header, latches) in &latch_map {
-            let natural = natural_loop(header, latches, &preds);
-            let mut merge = immediate_postdom(header, n, &pdom);
-            while merge != n && natural.contains(&merge) {
-                merge = immediate_postdom(merge, n, &pdom);
-            }
-            let merge = if merge == n {
-                let index = n + extras.len();
-                extras.push(Extra::Return);
-                index
-            } else {
-                merge
-            };
-            let continue_target = if latches.len() == 1 {
-                latches.first().copied().unwrap_or(header)
-            } else {
-                let index = n + extras.len();
-                extras.push(Extra::Branch(header));
-                for &latch in latches {
-                    redirect.insert((latch, header), index);
-                }
-                index
-            };
-            loops.insert(
-                header,
-                LoopInfo {
-                    merge,
-                    continue_target,
-                },
-            );
-        }
+        let (mut extras, loops, redirect) =
+            build_loops(function, &order, &succs, &reachable, &dom, n, &pdom)?;
         let mut merges = BTreeMap::new();
         for &node in &order {
             if loops.contains_key(&node) {
                 continue;
             }
-            if let Some(MirTerminator::Branch { then_block, else_block, .. }) =
-                &function.blocks[node].terminator
+            if let Some(MirTerminator::Branch {
+                then_block,
+                else_block,
+                ..
+            }) = &function.blocks[node].terminator
             {
                 if then_block.index() == else_block.index() {
                     continue;
@@ -144,12 +114,83 @@ impl Cfg {
         })
     }
 
-    pub(crate) fn label(&self, index: usize) -> Result<u32, BackendError> {
+    pub fn label(&self, index: usize) -> Result<u32, BackendError> {
         self.labels
             .get(index)
             .copied()
             .ok_or_else(|| BackendError::new(format!("missing block label for index {index}")))
     }
+}
+
+fn build_loops(
+    function: &MirFunction,
+    order: &[usize],
+    succs: &[Vec<usize>],
+    reachable: &BTreeSet<usize>,
+    dom: &[BTreeSet<usize>],
+    n: usize,
+    pdom: &[BTreeSet<usize>],
+) -> Result<LoopBuild, BackendError> {
+    let mut latch_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for &node in order {
+        if function.blocks[node].terminator.is_none() {
+            return Err(BackendError::new(format!(
+                "MIR block {node} has no terminator"
+            )));
+        }
+        for &succ in &succs[node] {
+            if reachable.contains(&succ) && dom[node].contains(&succ) {
+                latch_map.entry(succ).or_default().push(node);
+            }
+        }
+    }
+    let mut extras: Vec<Extra> = Vec::new();
+    let mut loops = BTreeMap::new();
+    let mut redirect = BTreeMap::new();
+    for (&header, latches) in &latch_map {
+        let natural = natural_loop(header, latches, &preds_of(order, succs, reachable));
+        let mut merge = immediate_postdom(header, n, pdom);
+        while merge != n && natural.contains(&merge) {
+            merge = immediate_postdom(merge, n, pdom);
+        }
+        let merge = if merge == n {
+            let index = n + extras.len();
+            extras.push(Extra::Return);
+            index
+        } else {
+            merge
+        };
+        let continue_target = if latches.len() == 1 {
+            latches.first().copied().unwrap_or(header)
+        } else {
+            let index = n + extras.len();
+            extras.push(Extra::Branch(header));
+            for &latch in latches {
+                redirect.insert((latch, header), index);
+            }
+            index
+        };
+        loops.insert(
+            header,
+            LoopInfo {
+                merge,
+                continue_target,
+            },
+        );
+    }
+    Ok((extras, loops, redirect))
+}
+
+fn preds_of(order: &[usize], succs: &[Vec<usize>], reachable: &BTreeSet<usize>) -> Vec<Vec<usize>> {
+    let mut preds = vec![Vec::new(); succs.len()];
+    for &node in order {
+        for &succ in &succs[node] {
+            if reachable.contains(&succ) {
+                preds[succ].push(node);
+            }
+        }
+    }
+    preds
 }
 
 fn rpo(entry: usize, succs: &[Vec<usize>]) -> Vec<usize> {
@@ -182,7 +223,11 @@ fn dominators(
     let all: BTreeSet<usize> = order.iter().copied().collect();
     let mut dom = vec![BTreeSet::new(); n];
     for &node in order {
-        dom[node] = if node == entry { BTreeSet::from([entry]) } else { all.clone() };
+        dom[node] = if node == entry {
+            BTreeSet::from([entry])
+        } else {
+            all.clone()
+        };
     }
     loop {
         let mut changed = false;
@@ -197,7 +242,7 @@ fn dominators(
                     continue;
                 }
                 if first {
-                    next = dom[pred].clone();
+                    next.clone_from(&dom[pred]);
                     first = false;
                 } else {
                     next = next.intersection(&dom[pred]).copied().collect();
@@ -226,9 +271,13 @@ fn postdominators(
 ) -> Vec<BTreeSet<usize>> {
     let exit = n;
     let mut pdom = vec![BTreeSet::new(); n + 1];
-    let all: BTreeSet<usize> = reachable.iter().copied().chain(std::iter::once(exit)).collect();
+    let all: BTreeSet<usize> = reachable
+        .iter()
+        .copied()
+        .chain(std::iter::once(exit))
+        .collect();
     for &node in order {
-        pdom[node] = all.clone();
+        pdom[node].clone_from(&all);
     }
     pdom[exit] = BTreeSet::from([exit]);
     loop {
@@ -241,7 +290,7 @@ fn postdominators(
                     continue;
                 }
                 if first {
-                    next = pdom[succ].clone();
+                    next.clone_from(&pdom[succ]);
                     first = false;
                 } else {
                     next = next.intersection(&pdom[succ]).copied().collect();
@@ -266,12 +315,10 @@ fn immediate_postdom(node: usize, _n: usize, pdom: &[BTreeSet<usize>]) -> usize 
     let exit = pdom.len().saturating_sub(1);
     let strict: Vec<usize> = pdom
         .get(node)
-        .map(|set| set.iter().copied().filter(|&item| item != node).collect())
-        .unwrap_or_default();
+        .map_or_default(|set| set.iter().copied().filter(|&item| item != node).collect());
     for &candidate in &strict {
         let dominates_all = strict.iter().all(|&other| {
-            other == candidate
-                || pdom.get(other).is_some_and(|set| set.contains(&candidate))
+            other == candidate || pdom.get(other).is_some_and(|set| set.contains(&candidate))
         });
         if dominates_all {
             return candidate;

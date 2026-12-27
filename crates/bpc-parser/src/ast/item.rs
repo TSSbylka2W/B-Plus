@@ -1,4 +1,4 @@
-﻿use super::expr::Expr;
+use super::expr::Expr;
 use super::stmt::{Block, Stmt};
 use super::ty::TypeExpr;
 use bpc_diagnostics::ByteSpan;

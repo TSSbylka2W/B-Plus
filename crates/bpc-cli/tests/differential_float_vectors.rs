@@ -1,6 +1,6 @@
 mod support;
 
-use support::{bpc, check_case, temp_dir};
+use support::{bpc, check_case, legacy_source, temp_dir};
 
 const FLOAT_VECTOR_SOURCE: &str = "fn mix(a: f32x8, b: f32x8) -> f32x8 {\n\
     return (a + b) * b - a / b\n\
@@ -49,7 +49,7 @@ fn vm_native_and_llvm_agree_on_float_vectors_and_fma_contract() {
     assert_eq!(vm, EXPECTED_OUTPUT, "unexpected float vector output");
     let dir = temp_dir("float-vectors-ir");
     let path = dir.join("float_vectors.bplus");
-    std::fs::write(&path, FLOAT_VECTOR_SOURCE).expect("write float vector source");
+    std::fs::write(&path, legacy_source(FLOAT_VECTOR_SOURCE)).expect("write float vector source");
     let path_text = path.to_string_lossy().into_owned();
     let ir = bpc()
         .args(["emit-llvm", &path_text])

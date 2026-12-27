@@ -62,7 +62,7 @@ fn process_source() -> String {
         ""
     };
     format!(
-        "import \"{import}\"\nfn main() {{\n    let ok: ProcResult = exec_capture(cap_proc(), \"{ok_prog}\", \"{ok_args}\", 5000)\n    print_i64(ok.exit_code)\n    print_bool(ok.timed_out)\n    print(ok.output)\n    let bad: ProcResult = exec_capture(cap_proc(), \"{bad_prog}\", \"{bad_args}\", 5000)\n    print_i64(bad.exit_code)\n    print_bool(bad.timed_out)\n    let mixed: ProcResult = exec_capture(cap_proc(), \"{mix_prog}\", \"{mix_args}\", 5000)\n    print_i64(mixed.exit_code)\n    print_bool(mixed.timed_out)\n    print(mixed.output)\n    let slow: ProcResult = exec_capture(cap_proc(), \"{slow_prog}\", \"{slow_args}\", 500)\n    print_i64(slow.exit_code)\n    print_bool(slow.timed_out)\n{missing}}}\n"
+        "#![allow_legacy_style]\nimport \"{import}\"\nfn main() {{\n    let ok: ProcResult = exec_capture(cap_proc(), \"{ok_prog}\", \"{ok_args}\", 5000)\n    print_i64(ok.exit_code)\n    print_bool(ok.timed_out)\n    print(ok.output)\n    let bad: ProcResult = exec_capture(cap_proc(), \"{bad_prog}\", \"{bad_args}\", 5000)\n    print_i64(bad.exit_code)\n    print_bool(bad.timed_out)\n    let mixed: ProcResult = exec_capture(cap_proc(), \"{mix_prog}\", \"{mix_args}\", 5000)\n    print_i64(mixed.exit_code)\n    print_bool(mixed.timed_out)\n    print(mixed.output)\n    let slow: ProcResult = exec_capture(cap_proc(), \"{slow_prog}\", \"{slow_args}\", 500)\n    print_i64(slow.exit_code)\n    print_bool(slow.timed_out)\n{missing}}}\n"
     )
 }
 

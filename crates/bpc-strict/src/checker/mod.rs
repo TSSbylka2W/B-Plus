@@ -2,8 +2,6 @@ mod cache;
 mod expr;
 mod rules;
 
-pub use cache::{StrictCache, StrictCacheEntry, StrictCacheOutcome, check_strict_with_cache};
-pub use rules::check_hard_style;
 use crate::error::StrictError;
 use crate::literal::{int_kind, integer_limit, parse_integer};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
@@ -13,6 +11,8 @@ use bpc_parser::ast::{
 };
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
+pub use cache::{StrictCache, StrictCacheEntry, StrictCacheOutcome, check_strict_with_cache};
+pub use rules::{check_hard_style, check_hard_style_syntax};
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, Default)]

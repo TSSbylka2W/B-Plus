@@ -1,4 +1,4 @@
-﻿use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
+use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
 use crate::parse_program;
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use std::collections::BTreeSet;

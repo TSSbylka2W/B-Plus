@@ -218,7 +218,8 @@ pub fn transfer_instr_slots(
             let range = get(state, *then_value).union(get(state, *else_value));
             set(state, *dest, range);
         }
-        MirInstr::FuncAddr { dest, .. }
+        MirInstr::MulHigh { dest, .. }
+        | MirInstr::FuncAddr { dest, .. }
         | MirInstr::SlotAddr { dest, .. }
         | MirInstr::GlobalAddr { dest, .. }
         | MirInstr::Offset { dest, .. }

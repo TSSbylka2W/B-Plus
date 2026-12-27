@@ -153,7 +153,7 @@ fn vm_native_and_llvm_agree_on_vectors() {
     check_case("vectors", VECTOR_SOURCE);
     let dir = temp_dir("vectors-ir");
     let path = dir.join("vectors.bplus");
-    std::fs::write(&path, VECTOR_SOURCE).expect("write vector source");
+    std::fs::write(&path, support::legacy_source(VECTOR_SOURCE)).expect("write vector source");
     let ir = bpc()
         .args(["emit-llvm", &path.to_string_lossy()])
         .output()
@@ -230,7 +230,7 @@ fn vm_native_and_llvm_agree_on_scanner_builtins() {
     check_case("scanner", SCANNER_SOURCE);
     let dir = temp_dir("scanner-ir");
     let path = dir.join("scanner.bplus");
-    std::fs::write(&path, SCANNER_SOURCE).expect("write scanner source");
+    std::fs::write(&path, support::legacy_source(SCANNER_SOURCE)).expect("write scanner source");
     let ir = bpc()
         .args(["emit-llvm", &path.to_string_lossy()])
         .output()

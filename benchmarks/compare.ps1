@@ -1,7 +1,7 @@
 param(
     [string]$Filter = "",
     [int]$Runs = 15,
-    [int]$Warmup = 2,
+    [int]$Warmup = 100,
     [int]$Cpu = -1,
     [string]$Bpc = "",
     [switch]$NoRust,

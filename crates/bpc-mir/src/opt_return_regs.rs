@@ -1,4 +1,4 @@
-﻿use crate::ids::MirVReg;
+use crate::ids::MirVReg;
 use crate::ir::MirInstr;
 
 pub fn instruction_value_regs(instr: &MirInstr) -> Vec<MirVReg> {
@@ -13,6 +13,7 @@ pub fn all_regs(instr: &MirInstr) -> Vec<MirVReg> {
     let mut regs = Vec::new();
     match instr {
         MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. } => regs.extend([*left, *right]),

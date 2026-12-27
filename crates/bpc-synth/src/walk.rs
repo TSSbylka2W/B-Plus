@@ -99,7 +99,10 @@ impl Walker<'_> {
 
     fn expr(&mut self, expr: &Expr) -> Expr {
         let rebuilt = match &expr.kind {
-            ExprKind::Identifier(_) | ExprKind::Literal(_) => expr.kind.clone(),
+            ExprKind::Identifier(_)
+            | ExprKind::Literal(_)
+            | ExprKind::Break
+            | ExprKind::Continue => expr.kind.clone(),
             ExprKind::Binary { op, left, right } => ExprKind::Binary {
                 op: *op,
                 left: Box::new(self.expr(left)),
@@ -180,11 +183,7 @@ impl Walker<'_> {
                 op: *op,
                 value: Box::new(self.expr(value)),
             },
-            ExprKind::Return(value) => {
-                ExprKind::Return(value.as_ref().map(|item| Box::new(self.expr(item))))
-            }
-            ExprKind::Break => ExprKind::Break,
-            ExprKind::Continue => ExprKind::Continue,
+            ExprKind::Return(value) => ExprKind::Return(value.as_ref().map(|item| Box::new(self.expr(item)))),
             ExprKind::Try(inner) => ExprKind::Try(Box::new(self.expr(inner))),
             ExprKind::Sizeof(operand) => ExprKind::Sizeof(self.sizeof(operand)),
             ExprKind::Alignof(operand) => ExprKind::Alignof(self.sizeof(operand)),

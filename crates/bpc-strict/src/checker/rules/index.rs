@@ -94,6 +94,10 @@ pub fn type_contains_ref(ty: &TypeExpr) -> bool {
 }
 
 pub fn resolve_type_expr(ty: &TypeExpr, resolution: &Resolution) -> Ty {
+    let stripped = bpc_parser::strip_qualifiers(ty);
+    if stripped != *ty {
+        return resolve_type_expr(&stripped, resolution);
+    }
     match ty {
         TypeExpr::Named(name) => resolve_named(name, resolution),
         TypeExpr::Range { base, .. } => resolve_named(base, resolution),

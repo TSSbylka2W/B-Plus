@@ -33,6 +33,10 @@ impl FnEmitter<'_> {
                 left,
                 right,
             } => self.emit_binary(block, position, *dest, *op, *left, *right),
+            MirInstr::MulHigh { dest, left, right } => {
+                self.emit_mul_high(*dest, *left, *right);
+                Ok(())
+            }
             MirInstr::Unary { dest, op, operand } => {
                 self.emit_unary(*dest, *op, *operand);
                 Ok(())

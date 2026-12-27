@@ -1,4 +1,4 @@
-﻿use super::Context;
+use super::Context;
 use super::types::{Derive, TypeDef};
 use crate::ast::{
     Attribute, Block, FunctionItem, ImplItem, Item, ItemKind, Param, TraitItem, TraitMethod,
@@ -135,7 +135,7 @@ pub(super) fn impl_item(context: &mut Context<'_>, def: &TypeDef, derive: Derive
         const_params: Vec::new(),
         bounds: Vec::new(),
         exported: false,
-            public: false,
+        public: false,
         attributes: Vec::<Attribute>::new(),
         params,
         return_type,

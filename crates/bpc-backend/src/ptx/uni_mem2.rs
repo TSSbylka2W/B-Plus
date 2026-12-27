@@ -1,50 +1,43 @@
-use crate::error::BackendError;
 use crate::ptx::uni::Uni;
 use bpc_mir::MirVReg;
 use std::fmt::Write;
 
 impl Uni<'_> {
-    pub(crate) fn emit_mem_copy(
-        &mut self,
-        dest: MirVReg,
-        source: MirVReg,
-        bytes: u64,
-    ) -> Result<(), BackendError> {
+    pub fn emit_mem_copy(&mut self, dest: MirVReg, source: MirVReg, bytes: u64) {
         if bytes == 0 {
-            return Ok(());
+            return;
         }
-        let dst_space = self.space_of(dest).name();
-        let src_space = self.space_of(source).name();
-        let dst = self.reg_of(dest);
-        let src = self.reg_of(source);
+        let dest_space = self.space_of(dest).name();
+        let source_space = self.space_of(source).name();
+        let dest_reg = self.reg_of(dest);
+        let source_reg = self.reg_of(source);
         if bytes <= 64 {
-            self.emit_copy_unrolled(&dst, &src, bytes, src_space, dst_space)?;
+            self.emit_copy_unrolled(&dest_reg, &source_reg, bytes, source_space, dest_space);
         } else {
-            self.emit_copy_loop(&dst, &src, bytes, src_space, dst_space)?;
+            self.emit_copy_loop(&dest_reg, &source_reg, bytes, source_space, dest_space);
         }
-        Ok(())
     }
 
     fn emit_copy_unrolled(
         &mut self,
-        dst: &str,
-        src: &str,
+        dest_ptr: &str,
+        source_ptr: &str,
         bytes: u64,
-        src_space: &str,
-        dst_space: &str,
-    ) -> Result<(), BackendError> {
+        source_seg: &str,
+        dest_seg: &str,
+    ) {
         let mut offset = 0u64;
         while offset + 4 <= bytes {
             let word = self.new_r();
             let _ = writeln!(
                 self.out,
-                "    ld.{src_space}.u32 {word}, {};",
-                addr_at(src, offset)
+                "    ld.{source_seg}.u32 {word}, {};",
+                addr_at(source_ptr, offset)
             );
             let _ = writeln!(
                 self.out,
-                "    st.{dst_space}.u32 {}, {word};",
-                addr_at(dst, offset)
+                "    st.{dest_seg}.u32 {}, {word};",
+                addr_at(dest_ptr, offset)
             );
             offset += 4;
         }
@@ -52,27 +45,26 @@ impl Uni<'_> {
             let byte = self.new_r();
             let _ = writeln!(
                 self.out,
-                "    ld.{src_space}.u8 {byte}, {};",
-                addr_at(src, offset)
+                "    ld.{source_seg}.u8 {byte}, {};",
+                addr_at(source_ptr, offset)
             );
             let _ = writeln!(
                 self.out,
-                "    st.{dst_space}.u8 {}, {byte};",
-                addr_at(dst, offset)
+                "    st.{dest_seg}.u8 {}, {byte};",
+                addr_at(dest_ptr, offset)
             );
             offset += 1;
         }
-        Ok(())
     }
 
     fn emit_copy_loop(
         &mut self,
-        dst: &str,
-        src: &str,
+        dest_ptr: &str,
+        source_ptr: &str,
         bytes: u64,
-        src_space: &str,
-        dst_space: &str,
-    ) -> Result<(), BackendError> {
+        source_seg: &str,
+        dest_seg: &str,
+    ) {
         let full = bytes & !3_u64;
         let word = self.new_r();
         let offset = self.new_rd();
@@ -82,10 +74,10 @@ impl Uni<'_> {
         let label = self.new_label("copy");
         let _ = writeln!(self.out, "    mov.u64 {offset}, 0;");
         let _ = writeln!(self.out, "{label}:");
-        let _ = writeln!(self.out, "    add.u64 {from}, {src}, {offset};");
-        let _ = writeln!(self.out, "    ld.{src_space}.u32 {word}, [{from}];");
-        let _ = writeln!(self.out, "    add.u64 {to}, {dst}, {offset};");
-        let _ = writeln!(self.out, "    st.{dst_space}.u32 [{to}], {word};");
+        let _ = writeln!(self.out, "    add.u64 {from}, {source_ptr}, {offset};");
+        let _ = writeln!(self.out, "    ld.{source_seg}.u32 {word}, [{from}];");
+        let _ = writeln!(self.out, "    add.u64 {to}, {dest_ptr}, {offset};");
+        let _ = writeln!(self.out, "    st.{dest_seg}.u32 [{to}], {word};");
         let _ = writeln!(self.out, "    add.u64 {offset}, {offset}, 4;");
         let _ = writeln!(self.out, "    setp.lt.u64 {pred}, {offset}, {full};");
         let _ = writeln!(self.out, "    @{pred} bra {label};");
@@ -94,26 +86,21 @@ impl Uni<'_> {
             let byte = self.new_r();
             let _ = writeln!(
                 self.out,
-                "    ld.{src_space}.u8 {byte}, {};",
-                addr_at(src, tail)
+                "    ld.{source_seg}.u8 {byte}, {};",
+                addr_at(source_ptr, tail)
             );
             let _ = writeln!(
                 self.out,
-                "    st.{dst_space}.u8 {}, {byte};",
-                addr_at(dst, tail)
+                "    st.{dest_seg}.u8 {}, {byte};",
+                addr_at(dest_ptr, tail)
             );
             tail += 1;
         }
-        Ok(())
     }
 
-    pub(crate) fn emit_zero(
-        &mut self,
-        address: MirVReg,
-        bytes: u64,
-    ) -> Result<(), BackendError> {
+    pub fn emit_zero(&mut self, address: MirVReg, bytes: u64) {
         if bytes == 0 {
-            return Ok(());
+            return;
         }
         let space = self.space_of(address).name();
         let addr = self.reg_of(address);
@@ -152,11 +139,10 @@ impl Uni<'_> {
             );
             offset += 1;
         }
-        Ok(())
     }
 }
 
-pub(crate) fn addr_at(reg: &str, offset: u64) -> String {
+pub fn addr_at(reg: &str, offset: u64) -> String {
     if offset == 0 {
         format!("[{reg}]")
     } else {

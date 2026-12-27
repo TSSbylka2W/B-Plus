@@ -1,12 +1,15 @@
-use super::{Context, push};
 use super::super::extended::walk;
+use super::{Context, push};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
 use bpc_parser::ast::{Block, Expr, ExprKind, FunctionItem, ItemKind};
 use std::collections::BTreeMap;
 
 fn garbage_param(name: &str) -> bool {
     name.chars().count() <= 1
-        || matches!(name, "xs" | "tmp" | "buf" | "ptr" | "arg" | "val" | "res" | "data_ptr")
+        || matches!(
+            name,
+            "xs" | "tmp" | "buf" | "ptr" | "arg" | "val" | "res" | "data_ptr"
+        )
 }
 
 fn public_function(function: &FunctionItem) -> bool {
@@ -14,12 +17,16 @@ fn public_function(function: &FunctionItem) -> bool {
 }
 
 fn documented(function: &FunctionItem) -> bool {
-    function.attributes.iter().any(|attribute| {
-        attribute.name == "pure" || attribute.name == "needs"
-    })
+    function
+        .attributes
+        .iter()
+        .any(|attribute| attribute.name == "pure" || attribute.name == "needs")
 }
 
-fn find_name<'a>(callee: &Expr, functions: &'a BTreeMap<String, &'a FunctionItem>) -> Option<&'a FunctionItem> {
+fn find_name<'a>(
+    callee: &Expr,
+    functions: &'a BTreeMap<String, &'a FunctionItem>,
+) -> Option<&'a FunctionItem> {
     let ExprKind::Identifier(name) = &callee.kind else {
         return None;
     };
@@ -73,6 +80,9 @@ fn check_params(
     span: ByteSpan,
     out: &mut Vec<Diagnostic>,
 ) {
+    if function.params.len() < 3 {
+        return;
+    }
     let bad: Vec<&str> = function
         .params
         .iter()

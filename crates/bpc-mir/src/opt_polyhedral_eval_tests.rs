@@ -88,6 +88,12 @@ fn step(instr: &MirInstr, state: &mut EvalState, types: &[Ty]) -> Option<()> {
                 .values
                 .insert(*dest, evaluate_binary(*op, first, second, unsigned)?);
         }
+        MirInstr::MulHigh { dest, left, right } => {
+            let lhs = state.values.get(left)?.cast_unsigned();
+            let rhs = state.values.get(right)?.cast_unsigned();
+            let high = ((u128::from(lhs) * u128::from(rhs)) >> 64) as u64;
+            state.values.insert(*dest, high.cast_signed());
+        }
         MirInstr::Unary { dest, op, operand } => {
             let value = *state.values.get(operand)?;
             let result = match op {

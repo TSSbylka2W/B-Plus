@@ -113,6 +113,7 @@ fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
+        | MirInstr::MulHigh { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
         | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }
@@ -171,6 +172,7 @@ fn collect_uses(instr: &MirInstr, out: &mut Vec<MirVReg>) {
             out.push(*table);
         }
         MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }

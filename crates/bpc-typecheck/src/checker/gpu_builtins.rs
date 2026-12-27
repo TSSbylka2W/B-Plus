@@ -38,11 +38,7 @@ impl Checker<'_> {
         ] {
             self.bind_fn(name, vec![Ty::F32], Ty::F32);
         }
-        self.bind_same(
-            &["gpu_min", "gpu_max"],
-            vec![Ty::F32, Ty::F32],
-            Ty::F32,
-        );
+        self.bind_same(&["gpu_min", "gpu_max"], vec![Ty::F32, Ty::F32], Ty::F32);
         self.bind_fn("gpu_fma", vec![Ty::F32, Ty::F32, Ty::F32], Ty::F32);
         self.bind_fn("gpu_popc", vec![i64_ty.clone()], i64_ty.clone());
         self.bind_fn(
@@ -55,11 +51,7 @@ impl Checker<'_> {
             vec![i64_ty.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
-        self.bind_fn(
-            "gpu_atomic_add_f32",
-            vec![i64_ty.clone(), Ty::F32],
-            Ty::F32,
-        );
+        self.bind_fn("gpu_atomic_add_f32", vec![i64_ty.clone(), Ty::F32], Ty::F32);
         self.bind_fn(
             "gpu_atomic_cas_i64",
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],

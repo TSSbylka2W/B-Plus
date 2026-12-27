@@ -60,7 +60,7 @@ where
     I: IntoIterator<Item = String>,
 {
     let command = crate::args::parse(args).map_err(CliError::usage)?;
-    if let Some(result) = dispatch_tooling(&command) {
+    if let Some(result) = crate::tooling_cmd::dispatch_tooling(&command) {
         return result;
     }
     match command {
@@ -155,21 +155,25 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         Command::Graph { path, html, output } => {
             build_diagram(&path, html, output.as_deref()).map(|()| 0)
         }
-        Command::Fmt { path, write } => format_source(&path, write).map(|()| 0),
-        Command::Fix { path, write } => fix_source_file(&path, write).map(|()| 0),
-        Command::Explain { code, json } => explain_code(&code, json).map(|()| 0),
+        Command::Fmt { path, write } => crate::tooling_cmd::format_source(&path, write).map(|()| 0),
+        Command::Fix { path, write } => {
+            crate::tooling_cmd::fix_source_file(&path, write).map(|()| 0)
+        }
+        Command::Explain { code, json } => {
+            crate::tooling_cmd::explain_code(&code, json).map(|()| 0)
+        }
         Command::Dll {
             path,
             output,
             exports,
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
-        Command::Ptx { path, output, sm } => {
-            crate::gpu_cmd::run_ptx(&path, output.as_deref(), &sm)
-        }
-        Command::Spirv { path, output, local_size } => {
-            crate::gpu_cmd::run_spirv(&path, output.as_deref(), &local_size)
-        }
+        Command::Ptx { path, output, sm } => crate::gpu_cmd::run_ptx(&path, output.as_deref(), &sm),
+        Command::Spirv {
+            path,
+            output,
+            local_size,
+        } => crate::gpu_cmd::run_spirv(&path, output.as_deref(), &local_size),
         Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
         Command::Bake { input, output } => crate::bake::run_bake(&input, &output)
             .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
@@ -192,40 +196,6 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         )
         .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
         _ => Ok(0),
-    }
-}
-
-fn format_source(path: &str, write: bool) -> Result<(), CliError> {
-    let formatted = pipeline::with_source(path, crate::formatter::format_source)?;
-    if write {
-        std::fs::write(path, formatted.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
-        Ok(())
-    } else {
-        write_stdout(formatted.as_bytes())
-    }
-}
-
-fn explain_code(code: &str, json: bool) -> Result<(), CliError> {
-    let entry = crate::explain::lookup(code).map_err(CliError::usage)?;
-    let format = if json {
-        crate::explain::Format::Json
-    } else {
-        crate::explain::Format::Human
-    };
-    write_stdout(crate::explain::render(entry, format).as_bytes())
-}
-
-fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
-    match command {
-        Command::Llms => Some(write_stdout(crate::llms::render().as_bytes()).map(|()| 0)),
-        Command::Init { path } => Some(
-            crate::init::run(path.as_deref())
-                .map_err(CliError::io)
-                .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),
-        ),
-        Command::Mcp => Some(crate::mcp::serve().map_err(CliError::Runtime).map(|()| 0)),
-        _ => None,
     }
 }
 
@@ -255,18 +225,6 @@ fn emit_llvm(path: &str, output: Option<&str>) -> Result<(), CliError> {
                 .map_err(|error| CliError::io(format!("cannot write `{output}`: {error}")))
         },
     )
-}
-
-fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {
-    let (original, fixed) = crate::fixer::fix_file(path)?;
-    if !write {
-        return write_stdout(fixed.as_bytes());
-    }
-    if fixed != original {
-        std::fs::write(path, fixed.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
-    }
-    Ok(())
 }
 
 fn build_dll(path: &str, output: Option<&str>, exports: Vec<String>) -> Result<(), CliError> {

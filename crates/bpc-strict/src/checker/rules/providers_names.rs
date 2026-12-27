@@ -1,4 +1,4 @@
-﻿use super::capabilities::Capability;
+use super::capabilities::Capability;
 use bpc_parser::ast::{
     Block, Expr, ExprKind, FunctionItem, ItemKind, Program, SizeofOperand, Stmt, StmtKind,
 };
@@ -46,7 +46,12 @@ impl Names {
 
     pub(super) fn collect_expr(&mut self, expr: &Expr) {
         match &expr.kind {
-            ExprKind::Literal(_) | ExprKind::Break | ExprKind::Continue | ExprKind::Return(None) => {}
+            ExprKind::Literal(_)
+            | ExprKind::Break
+            | ExprKind::Continue
+            | ExprKind::Return(None)
+            | ExprKind::Sizeof(SizeofOperand::Type(_))
+            | ExprKind::Alignof(SizeofOperand::Type(_)) => {}
             ExprKind::Identifier(name) => {
                 self.referenced.insert(name.clone());
             }
@@ -72,7 +77,8 @@ impl Names {
             | ExprKind::Return(Some(operand))
             | ExprKind::ArrayRepeat {
                 element: operand, ..
-            } => self.collect_expr(operand),
+            }
+            | ExprKind::Cast { operand, .. } => self.collect_expr(operand),
             ExprKind::Index { object, index } => {
                 self.collect_expr(object);
                 self.collect_expr(index);
@@ -123,9 +129,6 @@ impl Names {
             }
             ExprKind::Sizeof(SizeofOperand::Expr(inner))
             | ExprKind::Alignof(SizeofOperand::Expr(inner)) => self.collect_expr(inner),
-            ExprKind::Sizeof(SizeofOperand::Type(_))
-            | ExprKind::Alignof(SizeofOperand::Type(_)) => {}
-            ExprKind::Cast { operand, .. } => self.collect_expr(operand),
         }
     }
 }
@@ -191,7 +194,6 @@ pub(super) fn collect_global_names(program: &Program) -> BTreeSet<String> {
     }
     names
 }
-
 
 pub(super) fn collect_item_roots(kind: &ItemKind, roots: &mut BTreeSet<String>) {
     match kind {

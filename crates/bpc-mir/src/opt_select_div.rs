@@ -61,6 +61,25 @@ fn collect_block_rewrites(
     }
 }
 
+fn resolve_def<'a>(
+    reg: MirVReg,
+    limit: usize,
+    definitions: &HashMap<MirVReg, (usize, &'a MirInstr)>,
+) -> Option<(MirVReg, usize, &'a MirInstr)> {
+    let mut current = reg;
+    for _ in 0..16 {
+        let (position, instr) = definitions.get(&current).copied()?;
+        if position >= limit {
+            return None;
+        }
+        match instr {
+            MirInstr::Copy { source, .. } => current = *source,
+            _ => return Some((current, position, instr)),
+        }
+    }
+    None
+}
+
 fn match_rewrite(
     select_position: usize,
     condition: MirVReg,
@@ -70,18 +89,14 @@ fn match_rewrite(
     facts: &ValueFacts,
     uses: &[u32],
 ) -> Option<(usize, Rewrite)> {
-    let (condition_position, condition_instr) = definitions.get(&condition).copied()?;
-    if condition_position >= select_position {
-        return None;
-    }
+    let (_, condition_position, condition_instr) =
+        resolve_def(condition, select_position, definitions)?;
     let (compared, fact_on_then) = zero_compare(condition_instr, facts)?;
-    let (remainder_position, remainder_instr) = definitions.get(&compared).copied()?;
-    if remainder_position >= select_position {
-        return None;
-    }
+    let (_, _, remainder_instr) = resolve_def(compared, condition_position, definitions)?;
     let (dividend, divisor) = divisibility(remainder_instr, facts)?;
     let target = if fact_on_then { then_value } else { else_value };
     let (
+        target_dest,
         target_position,
         MirInstr::Binary {
             dest,
@@ -89,11 +104,14 @@ fn match_rewrite(
             left,
             right,
         },
-    ) = definitions.get(&target).copied()?
+    ) = resolve_def(target, select_position, definitions)?
     else {
         return None;
     };
-    if target_position >= select_position || *left != dividend {
+    if target_position >= select_position || *dest != target_dest {
+        return None;
+    }
+    if facts.key(*left) != facts.key(dividend) {
         return None;
     }
     if uses.get(dest.index()).copied().unwrap_or(0) != 1 {

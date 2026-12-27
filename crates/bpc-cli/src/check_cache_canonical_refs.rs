@@ -1,9 +1,10 @@
 use bpc_parser::ast::{
-    Block, Expr, ExprKind, FunctionItem, ItemKind, SizeofOperand, Stmt, StmtKind, TraitMethod, TypeExpr,
+    Block, Expr, ExprKind, FunctionItem, ItemKind, SizeofOperand, Stmt, StmtKind, TraitMethod,
+    TypeExpr,
 };
 use std::collections::BTreeSet;
 
-pub(crate) fn collect_item(kind: &ItemKind) -> BTreeSet<String> {
+pub fn collect_item(kind: &ItemKind) -> BTreeSet<String> {
     let mut output = BTreeSet::new();
     collect_kind(kind, &mut output);
     output
@@ -159,7 +160,12 @@ fn collect_stmt(statement: &Stmt, output: &mut BTreeSet<String>) {
 
 fn collect_expr(expr: &Expr, output: &mut BTreeSet<String>) {
     match &expr.kind {
-        ExprKind::Literal(_) | ExprKind::Break | ExprKind::Continue | ExprKind::Return(None) => {}
+        ExprKind::Literal(_)
+        | ExprKind::Break
+        | ExprKind::Continue
+        | ExprKind::Return(None)
+        | ExprKind::Sizeof(SizeofOperand::Type(_))
+        | ExprKind::Alignof(SizeofOperand::Type(_)) => {}
         ExprKind::Identifier(name) => {
             output.insert(name.clone());
         }
@@ -225,7 +231,7 @@ fn collect_expr(expr: &Expr, output: &mut BTreeSet<String>) {
         }
         ExprKind::Sizeof(SizeofOperand::Expr(inner))
         | ExprKind::Alignof(SizeofOperand::Expr(inner)) => collect_expr(inner, output),
-        ExprKind::Sizeof(SizeofOperand::Type(_)) | ExprKind::Alignof(SizeofOperand::Type(_)) => {}
+
         ExprKind::Cast { operand, target } => {
             collect_expr(operand, output);
             collect_type(target, output);

@@ -34,11 +34,10 @@ impl FixedRng {
     }
 
     pub fn fill(&mut self, output: &mut [u8]) {
-        let mut chunks = output.chunks_exact_mut(8);
-        for chunk in &mut chunks {
-            chunk.copy_from_slice(&self.next_u64().to_le_bytes());
+        let (chunks, remainder) = output.as_chunks_mut::<8>();
+        for chunk in chunks {
+            *chunk = self.next_u64().to_le_bytes();
         }
-        let remainder = chunks.into_remainder();
         if !remainder.is_empty() {
             let bytes = self.next_u64().to_le_bytes();
             remainder.copy_from_slice(&bytes[..remainder.len()]);

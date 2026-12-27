@@ -3,7 +3,7 @@ use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Expr, ExprKind, NamedArguments};
 
 #[derive(Clone, Debug)]
-pub(crate) enum NamedCallPlan {
+pub enum NamedCallPlan {
     Positional,
     Ordered(Vec<usize>),
     Invalid,
@@ -33,9 +33,7 @@ impl Checker<'_> {
         if names.iter().any(Option::is_none) {
             self.error(
                 "E0305",
-                format!(
-                    "cannot mix positional and named arguments in call to `{callee_name}`"
-                ),
+                format!("cannot mix positional and named arguments in call to `{callee_name}`"),
                 call_span,
                 "name every argument or pass every argument positionally",
             );
@@ -118,9 +116,7 @@ impl Checker<'_> {
             if assigned[parameter_index].is_none() {
                 self.error(
                     "E0305",
-                    format!(
-                        "missing named argument `{parameter}` for function `{callee_name}`"
-                    ),
+                    format!("missing named argument `{parameter}` for function `{callee_name}`"),
                     call_span,
                     &format!("pass `{parameter}: value` in the call"),
                 );

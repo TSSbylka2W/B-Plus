@@ -68,14 +68,23 @@ fn scan_expr(expr: &Expr, in_loop: bool, out: &mut Vec<AllocSite>) {
             scan_expr(left, in_loop, out);
             scan_expr(right, in_loop, out);
         }
-        ExprKind::Unary { operand, .. } => scan_expr(operand, in_loop, out),
+        ExprKind::Unary { operand, .. }
+        | ExprKind::Member {
+            object: operand, ..
+        }
+        | ExprKind::ArrayRepeat {
+            element: operand, ..
+        }
+        | ExprKind::Cast { operand, .. }
+        | ExprKind::Return(Some(operand))
+        | ExprKind::Try(operand)
+        | ExprKind::Paren(operand) => scan_expr(operand, in_loop, out),
         ExprKind::Call { callee, args } => {
             scan_expr(callee, in_loop, out);
             for arg in args {
                 scan_expr(arg, in_loop, out);
             }
         }
-        ExprKind::Member { object, .. } => scan_expr(object, in_loop, out),
         ExprKind::Index { object, index } => {
             scan_expr(object, in_loop, out);
             scan_expr(index, in_loop, out);
@@ -85,7 +94,6 @@ fn scan_expr(expr: &Expr, in_loop: bool, out: &mut Vec<AllocSite>) {
                 scan_expr(element, in_loop, out);
             }
         }
-        ExprKind::ArrayRepeat { element, .. } => scan_expr(element, in_loop, out),
         ExprKind::StructLiteral { fields, .. } => {
             for field in fields {
                 scan_expr(&field.value, in_loop, out);
@@ -124,9 +132,6 @@ fn scan_expr(expr: &Expr, in_loop: bool, out: &mut Vec<AllocSite>) {
             scan_expr(target, in_loop, out);
             scan_expr(value, in_loop, out);
         }
-        ExprKind::Return(Some(value)) => scan_expr(value, in_loop, out),
-        ExprKind::Try(inner) | ExprKind::Paren(inner) => scan_expr(inner, in_loop, out),
-        ExprKind::Cast { operand, .. } => scan_expr(operand, in_loop, out),
         _ => {}
     }
 }
@@ -157,8 +162,10 @@ fn check_function(ctx: &Context<'_>, function: &FunctionItem, out: &mut Vec<Diag
                 ),
                 site.span,
                 "preallocate one aligned start arena in an #[init_alloc] function and pass a view or slice instead of calling mem_alloc",
-                "replace mem_alloc with a preallocated view or slice from the start arena",
-                "0",
+                (
+                    "replace mem_alloc with a preallocated view or slice from the start arena",
+                    "0",
+                ),
             );
         }
         return;
@@ -175,8 +182,10 @@ fn check_function(ctx: &Context<'_>, function: &FunctionItem, out: &mut Vec<Diag
                 ),
                 site.span,
                 "allocate one aligned start arena once before any loop and slice it with views",
-                "replace extra mem_alloc with a view or slice from the start arena",
-                "0",
+                (
+                    "replace extra mem_alloc with a view or slice from the start arena",
+                    "0",
+                ),
             );
         }
     }

@@ -113,6 +113,7 @@ pub fn read_operands(instr: &MirInstr) -> Vec<MirVReg> {
             operand: source, ..
         } => out.push(*source),
         MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }
         | MirInstr::VectorSimd { left, right, .. } => {

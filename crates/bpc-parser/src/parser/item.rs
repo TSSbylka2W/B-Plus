@@ -1,6 +1,6 @@
-﻿mod item_state;
+mod item_state;
 
-use super::item_prefix::ItemPrefix;
+use super::item_prefix::{ItemHint, ItemPrefix};
 use super::{ParseResult, Parser};
 use crate::ast::{
     EntryItem, EnumItem, EnumVariantDef, FireItem, FunctionItem, Item, ItemKind, Param, StructItem,
@@ -16,8 +16,7 @@ impl Parser {
             public,
             async_token,
             comptime_token,
-            final_state,
-            is_view,
+            hint,
         } = self.parse_item_prefix()?;
         if let Some(item) = self.parse_neuro_item()? {
             return Ok(item);
@@ -64,7 +63,7 @@ impl Parser {
             TokenKind::KwStruct => {
                 let mut item = self.parse_struct()?;
                 item.attributes = attributes;
-                item.is_view = is_view;
+                item.is_view = matches!(hint, ItemHint::View);
                 ItemKind::Struct(item)
             }
             TokenKind::Identifier
@@ -82,7 +81,7 @@ impl Parser {
             }
             TokenKind::KwState => {
                 let mut state = self.parse_state()?;
-                state.final_state = final_state;
+                state.final_state = matches!(hint, ItemHint::FinalState);
                 ItemKind::State(state)
             }
             TokenKind::KwEntry => ItemKind::Entry(self.parse_entry()?),

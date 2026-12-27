@@ -195,7 +195,7 @@ fn empty_string(vm: &mut Vm<'_>) -> Result<u64, VmError> {
     alloc_string(vm, &[])
 }
 
-pub(crate) fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {
+pub fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {
     let Some(capacity) = bytes.len().checked_add(1) else {
         return Err(VmError::new("string too large"));
     };

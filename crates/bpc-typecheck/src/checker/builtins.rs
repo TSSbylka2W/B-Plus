@@ -267,7 +267,7 @@ impl Checker<'_> {
             vec![i64_ty.clone()],
             Ty::Void,
         );
-        self.bind_fn("test_clock_now", Vec::new(), i64_ty.clone());
+        self.bind_fn("test_clock_now", Vec::new(), i64_ty);
         self.bind_fn("test_fs_reset", Vec::new(), Ty::Void);
         for name in [
             "cap_net",

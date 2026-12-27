@@ -67,6 +67,7 @@ fn instr_hits(instr: &MirInstr, reg: MirVReg) -> bool {
             operand: source, ..
         } => check(source),
         MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. }
@@ -199,12 +200,11 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
             .get(param.index())
             .map_or(&Ty::Any, |info| &info.ty);
         let mut parts = Vec::new();
-        if matches!(ty, Ty::MutRef(_)) {
+        if matches!(ty, Ty::MutRef(_) | Ty::Ptr(_)) {
             parts.push("noalias".to_owned());
         }
         let pointer = is_slice(ty)
-            || (signature.param_ptrs.get(index).copied().unwrap_or(false)
-                && !matches!(ty, Ty::Ptr(_)));
+            || signature.param_ptrs.get(index).copied().unwrap_or(false);
         if pointer {
             parts.push("nonnull".to_owned());
             if let Some(align) = pointee_align(ty)
@@ -261,15 +261,28 @@ pub fn return_attributes(function: &MirFunction, signature: &FuncSig) -> String 
     parts.join(" ")
 }
 
+fn is_small_helper(function: &MirFunction) -> bool {
+    if function.name == "__bpc_main" {
+        return false;
+    }
+    let count: usize = function
+        .blocks
+        .iter()
+        .map(|block| block.instrs.len().saturating_add(1))
+        .sum();
+    count <= 40
+}
+
 pub fn function_attributes(function: &MirFunction, secret: bool) -> String {
     let mut attributes = String::new();
-    if function.total {
-        attributes.push_str(" #0");
-    } else if !secret {
-        attributes.push_str(" #2");
-    }
     if secret {
         attributes.push_str(" #1");
+    } else if function.total {
+        attributes.push_str(" #0");
+    } else if is_small_helper(function) {
+        attributes.push_str(" #3");
+    } else {
+        attributes.push_str(" #2");
     }
     attributes
 }

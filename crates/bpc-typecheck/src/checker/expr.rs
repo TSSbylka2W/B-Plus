@@ -109,25 +109,7 @@ impl Checker<'_> {
             ExprKind::Unary { op, operand } => {
                 self.infer_unary_expr(*op, operand, expected, expr.span)
             }
-            ExprKind::Call { callee, args } => {
-                let ty = self.infer_call(
-                    callee,
-                    args,
-                    expr.span,
-                    expr.named_arguments.as_ref(),
-                );
-                let arena = matches!(
-                    &callee.kind,
-                    ExprKind::Identifier(name) if name == "__bpc_arena_alloc"
-                );
-                let origins = if arena {
-                    BTreeSet::new()
-                } else {
-                    let spans: Vec<ByteSpan> = args.iter().map(|arg| arg.span).collect();
-                    self.origins_from(&spans)
-                };
-                self.with_origins(expr.span, ty, origins)
-            }
+            ExprKind::Call { callee, args } => self.infer_call_expr(expr, callee, args),
             ExprKind::Member { object, name } => self.infer_member_place(expr, object, name),
             ExprKind::Index { object, index } => self.infer_index_place(expr, object, index),
             ExprKind::Array(elements) => {
@@ -207,6 +189,21 @@ impl Checker<'_> {
             }
             ExprKind::Sizeof(operand) | ExprKind::Alignof(operand) => self.infer_sizeof(operand),
         }
+    }
+
+    fn infer_call_expr(&mut self, expr: &Expr, callee: &Expr, args: &[Expr]) -> Ty {
+        let ty = self.infer_call(callee, args, expr.span, expr.named_arguments.as_ref());
+        let arena = matches!(
+            &callee.kind,
+            ExprKind::Identifier(name) if name == "__bpc_arena_alloc"
+        );
+        let origins = if arena {
+            BTreeSet::new()
+        } else {
+            let spans: Vec<ByteSpan> = args.iter().map(|arg| arg.span).collect();
+            self.origins_from(&spans)
+        };
+        self.with_origins(expr.span, ty, origins)
     }
 
     fn infer_try(&mut self, inner: &Expr, expected: Option<&Ty>, span: ByteSpan) -> Ty {

@@ -199,7 +199,7 @@ const FIVE_D_SOURCE: &str = "fn work(n: i64[0..3]) -> i64 {\n\
 fn ir_text(name: &str, source: &str) -> String {
     let dir = temp_dir(&format!("{name}-ir"));
     let path = dir.join("case.bplus");
-    std::fs::write(&path, source).expect("write source");
+    std::fs::write(&path, support::legacy_source(source)).expect("write source");
     let output = bpc().arg("ir").arg(&path).output().expect("run bpc ir");
     assert!(
         output.status.success(),

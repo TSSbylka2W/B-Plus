@@ -3,6 +3,7 @@ mod support;
 use support::{bpc, check_case, temp_dir};
 
 const CONV_SOURCE: &str = r"
+#![allow_legacy_style]
 fn conv4(a0: i64[-100..100], a1: i64[-100..100], a2: i64[-100..100], a3: i64[-100..100], b0: i64[-100..100], b1: i64[-100..100], b2: i64[-100..100], b3: i64[-100..100]) -> i64 {
     let c0: i64 = (a0 * b0 + a1 * b3) + (a2 * b2 + a3 * b1)
     let c1: i64 = (a0 * b1 + a1 * b0) + (a2 * b3 + a3 * b2)
@@ -17,6 +18,7 @@ fn main() {
 ";
 
 const TROPICAL_SOURCE: &str = r"
+#![allow_legacy_style]
 fn pick(a: i64, b: i64) -> i64 {
     let lo: i64 = min_i64(a, a)
     let hi: i64 = max_i64(a, max_i64(a, b))
@@ -30,6 +32,7 @@ fn main() {
 ";
 
 const EGGRAPH_AND_DUAL_SOURCE: &str = r"
+#![allow_legacy_style]
 fn tidy(a: i64, b: i64, c: i64) -> i64 {
     let z: i64 = a + 0
     let w: i64 = z - 0

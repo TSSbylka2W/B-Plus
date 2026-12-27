@@ -172,6 +172,18 @@ fn reduce_divisions(function: &mut MirFunction, full_granlund: bool) {
     verify_after_pass(function, "reduce_granlund");
 }
 
+fn run_early_parity_passes(function: &mut MirFunction) {
+    crate::opt_select::select_diamonds(function);
+    verify_after_pass(function, "early_select_diamonds");
+    crate::opt_if_convert::convert_if_statements(function);
+    verify_after_pass(function, "early_if_convert");
+    crate::opt_copy::propagate_copies(function);
+    crate::opt_cfg::eliminate_dead_code(function);
+    verify_after_pass(function, "early_copy_propagation");
+    crate::opt_select_div::specialize_select_divisions(function);
+    verify_after_pass(function, "early_select_divisions");
+}
+
 fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_granlund: bool) {
     let core_start = std::time::Instant::now();
     optimize_core_prepare(function);
@@ -188,14 +200,17 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_
     let start = std::time::Instant::now();
     crate::opt_strength::reduce_strength(function);
     profile_pass("strength", start);
+    let parity_hits = crate::opt_parity::simplify_parity_remainders(function);
+    verify_after_pass(function, "simplify_parity_remainders");
+    if parity_hits > 0 {
+        run_early_parity_passes(function);
+    }
     reduce_divisions(function, full_granlund);
     crate::opt_hensel_div::reduce_hensel_divisibility(function);
     verify_after_pass(function, "reduce_hensel_divisibility");
     let start = std::time::Instant::now();
     crate::opt_algebra::simplify_algebra(function);
     profile_pass("algebra", start);
-    crate::opt_parity::simplify_parity_remainders(function);
-    verify_after_pass(function, "simplify_parity_remainders");
     crate::opt_anf::simplify_anf(function);
     verify_after_pass(function, "simplify_anf");
     crate::opt_superopt::reduce_superopt(function);
@@ -350,6 +365,7 @@ pub fn defined_vreg(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
+        | MirInstr::MulHigh { dest, .. }
         | MirInstr::Unary { dest, .. }
         | MirInstr::Cast { dest, .. }
         | MirInstr::FuncAddr { dest, .. }

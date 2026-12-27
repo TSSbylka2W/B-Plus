@@ -3,7 +3,7 @@ use crate::ptx::uni_prep::emit_narrow_normalize;
 use bpc_typecheck::{IntKind, Ty};
 use std::fmt::Write;
 
-pub(crate) fn is_float(ty: &Ty) -> bool {
+pub fn is_float(ty: &Ty) -> bool {
     matches!(ty, Ty::F32 | Ty::F64)
 }
 
@@ -17,8 +17,9 @@ fn is_pointer_like(ty: &Ty) -> bool {
 fn is_i32_bits(ty: &Ty) -> bool {
     matches!(
         ty,
-        Ty::Int(IntKind::I32 | IntKind::U32 | IntKind::I8 | IntKind::U8 | IntKind::I16 | IntKind::U16)
-            | Ty::Bool
+        Ty::Int(
+            IntKind::I32 | IntKind::U32 | IntKind::I8 | IntKind::U8 | IntKind::I16 | IntKind::U16
+        ) | Ty::Bool
     )
 }
 
@@ -27,18 +28,20 @@ fn is_i64_bits(ty: &Ty) -> bool {
 }
 
 fn int_signed(ty: &Ty) -> bool {
-    matches!(ty, Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64))
+    matches!(
+        ty,
+        Ty::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
+    )
 }
 
 fn int_width(ty: &Ty) -> u32 {
     match ty {
-        Ty::Bool => 32,
         Ty::Int(kind) => kind.bits(),
         _ => 32,
     }
 }
 
-pub(crate) fn mov_suffix(ty: &Ty) -> &'static str {
+pub fn mov_suffix(ty: &Ty) -> &'static str {
     match ty {
         Ty::F32 => "f32",
         Ty::F64 => "f64",
@@ -47,7 +50,7 @@ pub(crate) fn mov_suffix(ty: &Ty) -> &'static str {
     }
 }
 
-pub(crate) fn convert_value(
+pub fn convert_value(
     out: &mut String,
     dst_ty: &Ty,
     dst: &str,
@@ -61,7 +64,9 @@ pub(crate) fn convert_value(
         return Ok(());
     }
     if dst_ty.is_vector() || src_ty.is_vector() {
-        return Err(BackendError::new("vector value casts are not supported in PTX"));
+        return Err(BackendError::new(
+            "vector value casts are not supported in PTX",
+        ));
     }
     if *dst_ty == Ty::Void || *src_ty == Ty::Void {
         return Ok(());
@@ -78,18 +83,34 @@ pub(crate) fn convert_value(
         let suffix = match src_ty {
             Ty::Bool => "u32",
             Ty::Int(kind) if kind.bits() <= 32 => {
-                if int_signed(src_ty) { "s32" } else { "u32" }
+                if int_signed(src_ty) {
+                    "s32"
+                } else {
+                    "u32"
+                }
             }
             _ => {
-                if int_signed(src_ty) { "s64" } else { "u64" }
+                if int_signed(src_ty) {
+                    "s64"
+                } else {
+                    "u64"
+                }
             }
         };
-        let f = if matches!(dst_ty, Ty::F32) { "f32" } else { "f64" };
+        let f = if matches!(dst_ty, Ty::F32) {
+            "f32"
+        } else {
+            "f64"
+        };
         let _ = writeln!(out, "    cvt.rn.{f}.{suffix} {dst}, {src};");
         return Ok(());
     }
     if is_int_like(dst_ty) && is_float(src_ty) {
-        let f = if matches!(src_ty, Ty::F32) { "f32" } else { "f64" };
+        let f = if matches!(src_ty, Ty::F32) {
+            "f32"
+        } else {
+            "f64"
+        };
         if matches!(dst_ty, Ty::Bool) {
             let _ = writeln!(out, "    cvt.rzi.s32.{f} {dst}, {src};");
             let _ = writeln!(out, "    setp.ne.b32 %p0, {dst}, 0;");
@@ -111,7 +132,8 @@ pub(crate) fn convert_value(
         return convert_pointer_int(out, dst_ty, dst, src_ty, src);
     }
     if is_int_like(dst_ty) && is_int_like(src_ty) {
-        return convert_int_int(out, dst_ty, dst, src_ty, src);
+        convert_int_int(out, dst_ty, dst, src_ty, src);
+        return Ok(());
     }
     Err(BackendError::new(format!(
         "unsupported PTX cast from `{src_ty:?}` to `{dst_ty:?}`"
@@ -157,19 +179,16 @@ fn convert_pointer_int(
     Err(BackendError::new("unsupported PTX pointer conversion"))
 }
 
-fn convert_int_int(
-    out: &mut String,
-    dst_ty: &Ty,
-    dst: &str,
-    src_ty: &Ty,
-    src: &str,
-) -> Result<(), BackendError> {
+fn convert_int_int(out: &mut String, dst_ty: &Ty, dst: &str, src_ty: &Ty, src: &str) {
     if matches!(dst_ty, Ty::Bool) {
-        let src64 = matches!(src_ty, Ty::Int(IntKind::I64 | IntKind::U64 | IntKind::BeU64));
+        let src64 = matches!(
+            src_ty,
+            Ty::Int(IntKind::I64 | IntKind::U64 | IntKind::BeU64)
+        );
         let op = if src64 { "b64" } else { "b32" };
         let _ = writeln!(out, "    setp.ne.{op} %p0, {src}, 0;");
         let _ = writeln!(out, "    selp.b32 {dst}, 1, 0, %p0;");
-        return Ok(());
+        return;
     }
     if matches!(src_ty, Ty::Bool) {
         if is_i64_bits(dst_ty) {
@@ -178,7 +197,7 @@ fn convert_int_int(
             let _ = writeln!(out, "    mov.b32 {dst}, {src};");
         }
         emit_narrow_normalize(out, dst_ty, dst);
-        return Ok(());
+        return;
     }
     let dst_wide = is_i64_bits(dst_ty);
     let src_wide = is_i64_bits(src_ty);
@@ -203,5 +222,4 @@ fn convert_int_int(
             }
         }
     }
-    Ok(())
 }

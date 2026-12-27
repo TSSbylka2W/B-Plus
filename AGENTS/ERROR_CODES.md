@@ -4,7 +4,7 @@
 для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
 в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
-В компиляторе **119** активных кодов. Полноту каталога
+В компиляторе **132** активных кода. Полноту каталога
 проверяет unit-тест `explain_tests.rs`: `ACTIVE_CODES` должен точно
 совпадать с множеством кодов в `explain_*.rs`, которое реально выдаёт
 компилятор. Если вы
@@ -171,6 +171,9 @@
 | [E0465](#E0465) | nonce reused or not generated | `strict` |
 | [E0466](#E0466) | invalid hot-path or core-pinning attribute | `strict` |
 | [E0467](#E0467) | invalid state timeout | `strict` |
+| [E0468](#E0468) | non-finite float value | `strict` |
+| [E0469](#E0469) | unsafe float operation in total function | `strict` |
+| [E0470](#E0470) | missing or invalid test provider | `strict` |
 
 ### E05xx — Понижение HIR и расширенная строгая проверка
 
@@ -186,6 +189,26 @@
 | [E0513](#E0513) | effect promise violated | `strict` |
 | [E0514](#E0514) | ignored must-use value | `strict` |
 | [E0515](#E0515) | unsafe construct forbidden | `strict` |
+| [E0520](#E0520) | heap allocation outside init_alloc or repeated | `strict` |
+| [E0521](#E0521) | runtime bounds check in loop | `strict` |
+| [E0522](#E0522) | unaligned buffer in hot, GPU, or SIMD code | `strict` |
+| [E0523](#E0523) | unclear call or parameter style | `strict` |
+| [E0524](#E0524) | hot-path function is not vectorized | `mir` |
+| [E0525](#E0525) | test without a real assertion | `strict` |
+| [E0526](#E0526) | stub function ignores parameters | `strict` |
+| [E0527](#E0527) | ignored return value or masked error | `strict` |
+| [E0528](#E0528) | hardcoded test constant | `strict` |
+| [E0529](#E0529) | test survives degenerate mutation | `strict` |
+| [E0530](#E0530) | bloated magic allocation without a size formula | `strict` |
+| [E0531](#E0531) | copy-paste or duplicated function body | `strict` |
+| [E0532](#E0532) | parameter has no real dataflow use | `strict` |
+| [E0533](#E0533) | cast hack or unproven narrowing cast | `strict` |
+| [E0534](#E0534) | magic number in logic or indexing | `strict` |
+| [E0535](#E0535) | spaghetti control flow exceeds depth or complexity limit | `strict` |
+| [E0536](#E0536) | empty branch body | `strict` |
+| [E0537](#E0537) | hidden copy of a large aggregate | `strict` |
+| [E0538](#E0538) | hot struct cache-line layout is ragged | `strict` |
+| [E0539](#E0539) | var is mutable without a real mutation | `strict` |
 
 ### E06xx — BIR: понижение и верификация
 
@@ -2280,6 +2303,66 @@ state timeout must be a constant literal between 1 and 600000 milliseconds
 state Wait { timeout(0) -> Wait }
 ```
 
+<a id="E0468"></a>
+
+### E0468 — non-finite float value
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/expr_support.rs`, `crates/bpc-strict/src/checker/rules/float_rules.rs`
+- **Шаблон сообщения:**
+
+```text
+floating-point literal, operation, or cast produces NaN or infinity
+```
+
+**Подсказка:** use a finite literal, bound the operands, and avoid zero divisors or overflow
+
+**Пример:**
+
+```bplus
+fn main() { let x: f64 = 0.0 / 0.0; print_i64(x as i64) }
+```
+
+<a id="E0469"></a>
+
+### E0469 — unsafe float operation in total function
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/float_rules.rs`
+- **Шаблон сообщения:**
+
+```text
+total float arithmetic, cast, or return may produce NaN, infinity, or an out-of-range integer
+```
+
+**Подсказка:** guard or bound operands so the floating-point result is finite and fits the target type
+
+**Пример:**
+
+```bplus
+#[total] fn half(x: f64) -> f64 { return x / 2.0 } fn main() { }
+```
+
+<a id="E0470"></a>
+
+### E0470 — missing or invalid test provider
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/providers.rs`
+- **Шаблон сообщения:**
+
+```text
+test requires a capability or test control that its `provide` block does not cover
+```
+
+**Подсказка:** add a matching provider such as `Fs.Mem`, `Net.Mock`, `Clock.Manual`, or `Random.Fixed(seed)` to `provide`
+
+**Пример:**
+
+```bplus
+test "reads" provide { Fs.Mem } { let x: i64 = read_file("note.txt") } fn main() { }
+```
+
 ## E05xx — Понижение HIR и расширенная строгая проверка
 
 <a id="E0501"></a>
@@ -2480,6 +2563,406 @@ raw pointer or `unsafe` identifier is forbidden by `#![forbid(unsafe)]`
 
 ```bplus
 #![forbid(unsafe)] fn f(p: *i64) { } fn main() { }
+```
+
+<a id="E0520"></a>
+
+### E0520 — heap allocation outside init_alloc or repeated
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/alloc.rs`
+- **Шаблон сообщения:**
+
+```text
+allocation inside `{name}` is forbidden: mem_alloc is allowed only once in an #[init_alloc] function
+```
+
+**Подсказка:** preallocate one aligned start arena once before any loop in an #[init_alloc] function, then pass a view or slice instead of calling mem_alloc
+
+**Пример:**
+
+```bplus
+fn load() -> i64 { let raw: i64 = mem_alloc(64); if raw == 0 { return 0 } mem_free(raw); return 1 } fn main() { print_i64(load()) }
+```
+
+<a id="E0521"></a>
+
+### E0521 — runtime bounds check in loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/place_bounds.rs`
+- **Шаблон сообщения:**
+
+```text
+cannot prove this index is within bounds inside a loop; runtime BoundsCheck is forbidden
+```
+
+**Подсказка:** iterate with a static range `i64[0..N]` or guard the index so 0 <= index < length is provable without runtime BoundsCheck
+
+**Пример:**
+
+```bplus
+fn sum_all(values: [4]i64, count: i64) -> i64 { var total: i64 = 0; var index: i64 = 0; while index < count { total += values[index]; index += 1 } return total } fn main() { }
+```
+
+<a id="E0522"></a>
+
+### E0522 — unaligned buffer in hot, GPU, or SIMD code
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/align.rs`
+- **Шаблон сообщения:**
+
+```text
+struct `{name}` participates in hot-path, GPU, or SIMD work but is not 64-byte aligned
+```
+
+**Подсказка:** add #[align(64)] to the struct and wrap anonymous buffers as Aligned<64, T>; attributes cannot align function parameters or locals
+
+**Пример:**
+
+```bplus
+struct Samples { values: [4]i64 } #[hot_path] fn first(samples: Samples) -> i64 { return samples.values[0] } fn main() { }
+```
+
+<a id="E0523"></a>
+
+### E0523 — unclear call or parameter style
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/calls.rs`
+- **Шаблон сообщения:**
+
+```text
+call to `{name}` with {count} arguments must use named arguments `param: value`
+```
+
+**Подсказка:** write every argument as `param: value`, use descriptive parameter names, and mark public functions `pure` or `needs { ... }`
+
+**Пример:**
+
+```bplus
+fn mix(first: i64, second: i64, third: i64) -> i64 { return first + second + third } fn main() { print_i64(mix(1, 2, 3)) }
+```
+
+<a id="E0524"></a>
+
+### E0524 — hot-path function is not vectorized
+
+- **Слой:** `mir`
+- **Где выдаётся:** `crates/bpc-cli/src/hard_vector_check.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` is marked #[hot_path] but MIR optimization produced no vectorized instruction (no u8x16/u8x32/BitPlane<256> operation and no auto-vectorized or tiled loop)
+```
+
+**Подсказка:** use explicit u8x16/u8x32/BitPlane<256> SIMD over static i64[0..N] ranges, or remove #[hot_path] from scalar code
+
+**Пример:**
+
+```bplus
+#[hot_path] fn add_one(value: i64) -> i64 { return value + 1 } fn main() { print_i64(add_one(1)) }
+```
+
+<a id="E0525"></a>
+
+### E0525 — test without a real assertion
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/tests.rs`
+- **Шаблон сообщения:**
+
+```text
+test `{name}` has no assert checks
+```
+
+**Подсказка:** add `assert(actual == expected)` over the result of a real function call and avoid tautologies
+
+**Пример:**
+
+```bplus
+test "adds" { let value: i64 = 0 } fn main() { }
+```
+
+<a id="E0526"></a>
+
+### E0526 — stub function ignores parameters
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/stubs.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` is a stub: it ignores every parameter and returns a literal constant
+```
+
+**Подсказка:** compute the result from the parameters or remove the stub
+
+**Пример:**
+
+```bplus
+fn double(value: i64) -> i64 { return 42 } fn main() { print_i64(double(1)) }
+```
+
+<a id="E0527"></a>
+
+### E0527 — ignored return value or masked error
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/returns.rs`
+- **Шаблон сообщения:**
+
+```text
+return value of a non-void function call is ignored
+```
+
+**Подсказка:** bind the result and check it, return it, or propagate the error with `?`; never mask an error branch with a success code in `otherwise =>`
+
+**Пример:**
+
+```bplus
+fn compute(value: i64) -> i64 { return value + 1 } fn main() { compute(1) }
+```
+
+<a id="E0528"></a>
+
+### E0528 — hardcoded test constant
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hardcode.rs`
+- **Шаблон сообщения:**
+
+```text
+comparison against test constant `{constant}` looks hardcoded to inline test data
+```
+
+**Подсказка:** compute from the input value or express the rule as a general invariant instead of matching a test literal
+
+**Пример:**
+
+```bplus
+fn check(value: i64) -> bool { return value == 42 } test "answer" { assert(check(42)) } fn main() { }
+```
+
+<a id="E0529"></a>
+
+### E0529 — test survives degenerate mutation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-cli/src/tester.rs`
+- **Шаблон сообщения:**
+
+```text
+test `{name}` survived a degenerate mutation: return -> constant, inverted comparison, or zero loop step
+```
+
+**Подсказка:** strengthen assertions so every degenerate mutant fails; run `bpc test --audit` to check mutation coverage
+
+**Пример:**
+
+```bplus
+fn square(value: i64) -> i64 { return value * value } test "square" { assert(square(3) >= 0) } fn main() { }
+```
+
+<a id="E0530"></a>
+
+### E0530 — bloated magic allocation without a size formula
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/bloat.rs`
+- **Шаблон сообщения:**
+
+```text
+allocation `{call}` is a magic bloat constant without a size formula
+```
+
+**Подсказка:** derive the byte count from element count and type size, such as `COUNT * sizeof(i64)` or a named `const` dimension; do not encode 65536/100000/1048576 magic sizes
+
+**Пример:**
+
+```bplus
+fn main() { let raw: i64 = mem_alloc(65536); }
+```
+
+<a id="E0531"></a>
+
+### E0531 — copy-paste or duplicated function body
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/copy_paste.rs`
+- **Шаблон сообщения:**
+
+```text
+copy-paste detected: the same statement block repeats 3 times in a row
+```
+
+**Подсказка:** replace the repeated block with a loop over a static range or extract a shared helper function; duplicate function bodies are rejected too
+
+**Пример:**
+
+```bplus
+fn fill() -> i64 { var total: i64 = 0; total += 1; total += 1; total += 1; return total } fn main() { print_i64(fill()) }
+```
+
+<a id="E0532"></a>
+
+### E0532 — parameter has no real dataflow use
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/taint_params.rs`
+- **Шаблон сообщения:**
+
+```text
+parameter `{name}` of `{function}` has no real dataflow into the result or memory state
+```
+
+**Подсказка:** feed the parameter into the returned value, a written `mut view`, or a real effect; `let _ = param`, `param + 0`, and `param * 1` are not real uses
+
+**Пример:**
+
+```bplus
+fn compute(value: i64) -> i64 { let _ = value; return 7 } fn main() { print_i64(compute(1)) }
+```
+
+<a id="E0533"></a>
+
+### E0533 — cast hack or unproven narrowing cast
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/casts.rs`
+- **Шаблон сообщения:**
+
+```text
+chained cast detected: multi-step type laundering is forbidden
+```
+
+**Подсказка:** convert once through a checked, range-proven cast or explicit byte helper; pointer casts belong only to FFI modules and `&mut owner as *View`; narrowing requires proven `i64[0..MAX]` ranges
+
+**Пример:**
+
+```bplus
+fn main() { let value: i64 = 1; let laundered: u64 = value as u64 as i64 as u64; }
+```
+
+<a id="E0534"></a>
+
+### E0534 — magic number in logic or indexing
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/magic.rs`
+- **Шаблон сообщения:**
+
+```text
+magic number `{literal}` in {place} must be a named constant
+```
+
+**Подсказка:** declare `const UPPER_SNAKE: i64 = VALUE` and reference it in conditions, loop bounds, and indices; only 0, 1, 2, 4, 8, 16, 32, 64 literals are allowed
+
+**Пример:**
+
+```bplus
+fn clamp_limit(value: i64) -> i64 { return when { value > 100 => 100, otherwise => value } } fn main() { print_i64(clamp_limit(5)) }
+```
+
+<a id="E0535"></a>
+
+### E0535 — spaghetti control flow exceeds depth or complexity limit
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/complexity.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` nests control flow {depth} levels deep (limit 3)
+```
+
+**Подсказка:** flatten control flow with pure helper functions and `when ... otherwise` chains; keep nesting <= 3 and cyclomatic complexity <= 12
+
+**Пример:**
+
+```bplus
+fn deep(a: i64, b: i64, c: i64, d: i64) -> i64 { if a > 0 { if b > 0 { if c > 0 { if d > 0 { return 1 } } } } return 0 } fn main() { print_i64(deep(1, 1, 1, 1)) }
+```
+
+<a id="E0536"></a>
+
+### E0536 — empty branch body
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/empty_branch.rs`
+- **Шаблон сообщения:**
+
+```text
+empty branch body in {place} is forbidden
+```
+
+**Подсказка:** handle the case explicitly, return an error/status value, or remove the dead branch instead of silencing it with `{ }` or `otherwise => { }`
+
+**Пример:**
+
+```bplus
+fn pick(value: i64) -> i64 { return when { value > 0 => 1, otherwise => { } } } fn main() { print_i64(pick(0)) }
+```
+
+<a id="E0537"></a>
+
+### E0537 — hidden copy of a large aggregate
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/copy_bloat.rs`
+- **Шаблон сообщения:**
+
+```text
+parameter copies a value larger than 32 bytes; pass a view, slice, or reference instead
+```
+
+**Подсказка:** pass `&T`, `&mut T`, or a `view` slice so the callee borrows the data without copying
+
+**Пример:**
+
+```bplus
+struct Packet { data: [8]i64 } fn total(packet: Packet) -> i64 { return packet.data[0] } fn main() { let packet: Packet = Packet { data: [1, 2, 3, 4, 5, 6, 7, 8] }; print_i64(total(packet: packet)) }
+```
+
+<a id="E0538"></a>
+
+### E0538 — hot struct cache-line layout is ragged
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/layout.rs`
+- **Шаблон сообщения:**
+
+```text
+hot struct `{name}` is {size} bytes: {reason}
+```
+
+**Подсказка:** order hot struct fields from largest alignment to smallest and add explicit padding to a whole 64-byte cache-line multiple
+
+**Пример:**
+
+```bplus
+#[align(64)] struct Sample { tag: u8, value: i64, extra: i64, tail: i64 } fn main() { }
+```
+
+<a id="E0539"></a>
+
+### E0539 — var is mutable without a real mutation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/immutability.rs`
+- **Шаблон сообщения:**
+
+```text
+`var` binding is never mutated; declare it with immutable `let` instead
+```
+
+**Подсказка:** use `let` for values that never change; reserve `var` for local counters and accumulators actually mutated in a loop, and initialize mutable values from parameters instead of overwriting them
+
+**Пример:**
+
+```bplus
+fn total() -> i64 { var value: i64 = 1; return value } fn main() { print_i64(total()) }
 ```
 
 ## E06xx — BIR: понижение и верификация

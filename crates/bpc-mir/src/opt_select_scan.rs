@@ -114,7 +114,9 @@ fn collect_all_mentions(instr: &MirInstr, out: &mut HashSet<MirVReg>) {
         MirInstr::Copy { source, .. } => {
             out.insert(*source);
         }
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
+        MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
+        | MirInstr::VectorCompare { left, right, .. } => {
             out.insert(*left);
             out.insert(*right);
         }

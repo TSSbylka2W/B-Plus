@@ -81,33 +81,14 @@ impl Builder<'_> {
 }
 
 fn mul_high(builder: &mut Builder<'_>, x: MirVReg, multiplier: u64) -> MirVReg {
-    let mask = builder.u64_const(0xFFFF_FFFF);
-    let shift = builder.u64_const(32);
-    let low_mask = multiplier & 0xFFFF_FFFF;
-    let high_mask = multiplier >> 32;
-    let xl = builder.u64_binary(BinaryOp::BitAnd, x, mask);
-    let x_shifted = builder.u64_binary(BinaryOp::ShiftRight, x, shift);
-    let xh = builder.u64_binary(BinaryOp::BitAnd, x_shifted, mask);
-    let ml = builder.u64_const(low_mask);
-    let mh = builder.u64_const(high_mask);
-    let p0 = builder.u64_binary(BinaryOp::Multiply, xl, ml);
-    let p1 = builder.u64_binary(BinaryOp::Multiply, xl, mh);
-    let p2 = builder.u64_binary(BinaryOp::Multiply, xh, ml);
-    let p3 = builder.u64_binary(BinaryOp::Multiply, xh, mh);
-    let t0_shifted = builder.u64_binary(BinaryOp::ShiftRight, p0, shift);
-    let t1 = builder.u64_binary(BinaryOp::BitAnd, t0_shifted, mask);
-    let t2 = builder.u64_binary(BinaryOp::BitAnd, p1, mask);
-    let t3 = builder.u64_binary(BinaryOp::BitAnd, p2, mask);
-    let t12 = builder.u64_binary(BinaryOp::Add, t1, t2);
-    let mid = builder.u64_binary(BinaryOp::Add, t12, t3);
-    let h1_shifted = builder.u64_binary(BinaryOp::ShiftRight, p1, shift);
-    let h1 = builder.u64_binary(BinaryOp::BitAnd, h1_shifted, mask);
-    let h2_shifted = builder.u64_binary(BinaryOp::ShiftRight, p2, shift);
-    let h2 = builder.u64_binary(BinaryOp::BitAnd, h2_shifted, mask);
-    let h3 = builder.u64_binary(BinaryOp::ShiftRight, mid, shift);
-    let h12 = builder.u64_binary(BinaryOp::Add, p3, h1);
-    let h123 = builder.u64_binary(BinaryOp::Add, h12, h2);
-    builder.u64_binary(BinaryOp::Add, h123, h3)
+    let right = builder.u64_const(multiplier);
+    let dest = builder.reg(int_ty(IntKind::U64));
+    builder.out.push(MirInstr::MulHigh {
+        dest,
+        left: x,
+        right,
+    });
+    dest
 }
 
 fn divide_unsigned(

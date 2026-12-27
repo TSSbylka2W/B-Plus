@@ -5,7 +5,7 @@ const SOURCE: &str = "fn double(x: i64) -> i64 { return x * 2 }\n\
 fn add(a: i64, b: i64) -> i64 { return a + b }\n\
 fn fused(n: i64) -> i64 {\n\
     if n < 0 || n > 8 { return 0 }\n\
-    var xs: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
+    let xs: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
     var ys: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]\n\
     var zs: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]\n\
     for i in 0..n { ys[i] = xs[i] * 2 }\n\

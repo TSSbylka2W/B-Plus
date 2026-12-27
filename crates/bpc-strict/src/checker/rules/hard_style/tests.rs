@@ -1,5 +1,5 @@
-﻿use super::{Context, push};
 use super::super::extended::walk;
+use super::{Context, push};
 use bpc_diagnostics::Diagnostic;
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind, Literal};
 
@@ -30,11 +30,11 @@ fn tautology(expr: &Expr) -> bool {
     match &expr.kind {
         ExprKind::Literal(Literal::Bool(true)) => true,
         ExprKind::Paren(inner) => tautology(inner),
-        ExprKind::Binary { op, left, right }
-            if matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) =>
-        {
-            left == right
-        }
+        ExprKind::Binary {
+            op: BinaryOp::Equal | BinaryOp::NotEqual,
+            left,
+            right,
+        } => left == right,
         _ => false,
     }
 }

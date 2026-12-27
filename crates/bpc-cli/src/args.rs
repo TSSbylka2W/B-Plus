@@ -141,6 +141,18 @@ pub enum Command {
     Init {
         path: Option<String>,
     },
+    VaultQuery {
+        query: String,
+        layers: u8,
+        budget: usize,
+    },
+    VaultIndex {
+        root: Option<String>,
+    },
+    Modernize {
+        path: String,
+        write: bool,
+    },
     Llms,
     Mcp,
     Help,
@@ -177,6 +189,8 @@ where
         "ptx" => crate::gpu_cmd::ptx_command(&mut iter),
         "spirv" => crate::gpu_cmd::spirv_command(&mut iter),
         "synth" => crate::args_synth::synth_command(&mut iter),
+        "vault" => crate::args_vault::vault_command(&mut iter),
+        "modernize" => write_command(&mut iter, |path, write| Command::Modernize { path, write }),
         "bake" => bake_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
         "llms" => reject_extra(&mut iter, Command::Llms),

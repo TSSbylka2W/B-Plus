@@ -161,6 +161,18 @@ fn eligible(
     ))
 }
 
+fn proven_nonnegative(
+    ranges: &[Vec<Vec<crate::opt_range::Range>>],
+    block: usize,
+    position: usize,
+    left: MirVReg,
+) -> bool {
+    ranges
+        .get(block)
+        .and_then(|rows| rows.get(position))
+        .is_some_and(|state| crate::opt_range::get(state, left).lo >= 0)
+}
+
 fn reduce_scoped(function: &mut MirFunction, include_signed: bool) -> bool {
     let instr_count: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
     if instr_count > MAX_INSTRS || function.vregs.len() > MAX_VREGS {
@@ -168,31 +180,44 @@ fn reduce_scoped(function: &mut MirFunction, include_signed: bool) -> bool {
     }
     let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
     let constants = constant_bits(function);
+    let ranges = if include_signed {
+        crate::opt_range::position_ranges(function)
+    } else {
+        Vec::new()
+    };
     let base = function.vregs.len();
     let mut extra = Vec::new();
     let mut rewrites = 0_usize;
-    for block in &mut function.blocks {
+    for (block_index, block) in function.blocks.iter_mut().enumerate() {
         if rewrites >= MAX_REWRITES {
             break;
         }
         let old = std::mem::take(&mut block.instrs);
         let mut kept = Vec::with_capacity(old.len());
-        for instr in old {
+        for (position, instr) in old.into_iter().enumerate() {
             if rewrites < MAX_REWRITES
-                && let Some((dest, left, kind, divisor, plan, remainder)) =
+                && let Some((dest, left, raw_kind, divisor, plan, remainder)) =
                     eligible(&instr, &types, &constants)
-                && (include_signed || kind == OperandKind::Unsigned)
             {
-                let mut replacement = Vec::new();
-                let mut builder = Builder {
-                    out: &mut replacement,
-                    extra: &mut extra,
-                    base,
+                let kind = if raw_kind == OperandKind::Signed
+                    && proven_nonnegative(&ranges, block_index, position, left)
+                {
+                    OperandKind::Unsigned
+                } else {
+                    raw_kind
                 };
-                build_plan(&mut builder, dest, left, kind, divisor, plan, remainder);
-                kept.extend(replacement);
-                rewrites = rewrites.saturating_add(1);
-                continue;
+                if include_signed || kind == OperandKind::Unsigned {
+                    let mut replacement = Vec::new();
+                    let mut builder = Builder {
+                        out: &mut replacement,
+                        extra: &mut extra,
+                        base,
+                    };
+                    build_plan(&mut builder, dest, left, kind, divisor, plan, remainder);
+                    kept.extend(replacement);
+                    rewrites = rewrites.saturating_add(1);
+                    continue;
+                }
             }
             kept.push(instr);
         }

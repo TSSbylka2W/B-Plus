@@ -33,27 +33,27 @@ pub fn check_strict_with_cache(
     manifests: &BTreeMap<usize, String>,
 ) -> Result<StrictCacheOutcome, StrictError> {
     let mut reused: BTreeMap<usize, &StrictCacheEntry> = BTreeMap::new();
-    let mut labels: BTreeMap<usize, String> = BTreeMap::new();
+    let mut label_map: BTreeMap<usize, String> = BTreeMap::new();
     let mut position = 0_usize;
     for (index, item) in program.items().iter().enumerate() {
         if let ItemKind::Function(function) = &item.kind {
-            let label = format!("{}#{position}", function.name);
+            let tag = format!("{}#{position}", function.name);
             position += 1;
             let Some(manifest) = manifests.get(&index) else {
                 continue;
             };
-            if let Some(entry) = cache.and_then(|cache| cache.entries.get(&label))
+            if let Some(entry) = cache.and_then(|cache| cache.entries.get(&tag))
                 && &entry.manifest == manifest
             {
                 reused.insert(index, entry);
             }
-            labels.insert(index, label);
+            label_map.insert(index, tag);
         }
     }
     let skipped: BTreeSet<usize> = reused.keys().copied().collect();
-    let mut checker = Checker::new(program, resolution, checked, file);
-    checker.run(&skipped);
-    let mut diagnostics = checker.errors;
+    let mut strict_checker = Checker::new(program, resolution, checked, file);
+    strict_checker.run(&skipped);
+    let mut diagnostics = strict_checker.errors;
     let (rule_diagnostics, _proven, item_proven) =
         rule_diagnostics_cached(program, resolution, checked, file, &skipped);
     diagnostics.extend(rule_diagnostics);
@@ -69,7 +69,7 @@ pub fn check_strict_with_cache(
                 let end = item.span.start().saturating_add(relative_end);
                 proven_indices.insert(ByteSpan::saturating_new(start, end));
             }
-            if let Some(label) = labels.get(&index) {
+            if let Some(label) = label_map.get(&index) {
                 entries.insert(label.clone(), (*entry).clone());
             }
             continue;
@@ -82,7 +82,7 @@ pub fn check_strict_with_cache(
                 span.end().saturating_sub(item.span.start()),
             ));
         }
-        if let (Some(label), Some(manifest)) = (labels.get(&index), manifests.get(&index)) {
+        if let (Some(label), Some(manifest)) = (label_map.get(&index), manifests.get(&index)) {
             entries.insert(
                 label.clone(),
                 StrictCacheEntry {

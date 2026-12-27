@@ -43,6 +43,7 @@ dependencies = [
  "bpc-strict",
  "bpc-synth",
  "bpc-typecheck",
+ "bpc-vault",
  "bpc-vm",
 ]
 
@@ -162,6 +163,10 @@ dependencies = [
  "bpc-parser",
  "bpc-resolver",
 ]
+
+[[package]]
+name = "bpc-vault"
+version = "0.0.0-10"
 
 [[package]]
 name = "bpc-vm"

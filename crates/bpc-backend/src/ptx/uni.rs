@@ -1,4 +1,5 @@
 use crate::error::BackendError;
+use crate::gpu_fma::FmaPlan;
 use crate::gpu_inline::{func_targets, inline_for_kernel};
 use crate::ptx::types::{is_64, is_pointer, reg, vreg_ty};
 use crate::ptx::uni_prep::{
@@ -10,32 +11,30 @@ use bpc_typecheck::Ty;
 use std::collections::HashMap;
 use std::fmt::Write;
 
-pub(crate) struct Uni<'a> {
-    pub(crate) program: &'a MirProgram,
-    pub(crate) function: MirFunction,
-    pub(crate) builtins: HashMap<FunctionId, BuiltinFunction>,
-    pub(crate) targets: Vec<Option<FunctionId>>,
-    pub(crate) out: String,
-    pub(crate) label_next: usize,
-    pub(crate) r_next: usize,
-    pub(crate) rd_next: usize,
-    pub(crate) f_next: usize,
-    pub(crate) fd_next: usize,
-    pub(crate) p_next: usize,
-    pub(crate) spaces: HashMap<usize, Space>,
-    pub(crate) uses_shared: bool,
+pub struct Uni<'a> {
+    pub program: &'a MirProgram,
+    pub function: MirFunction,
+    pub builtins: HashMap<FunctionId, BuiltinFunction>,
+    pub targets: Vec<Option<FunctionId>>,
+    pub out: String,
+    pub label_next: usize,
+    pub r_next: usize,
+    pub rd_next: usize,
+    pub f_next: usize,
+    pub fd_next: usize,
+    pub p_next: usize,
+    pub spaces: HashMap<usize, Space>,
+    pub uses_shared: bool,
+    pub fma: FmaPlan,
 }
 
-pub(crate) fn emit_function(
-    program: &MirProgram,
-    function: &MirFunction,
-) -> Result<String, BackendError> {
+pub fn emit_function(program: &MirProgram, function: &MirFunction) -> Result<String, BackendError> {
     let inlined = inline_for_kernel(program, function)?;
-    let builtins: HashMap<FunctionId, BuiltinFunction> =
-        program.builtins.iter().copied().collect();
+    let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let targets = func_targets(&inlined);
     let spaces = compute_spaces(&inlined, &targets, &builtins);
     let uses_shared = spaces.values().any(|space| *space == Space::Shared);
+    let fma = FmaPlan::build(&inlined);
     let count = inlined.vregs.len().saturating_add(2);
     let mut emitter = Uni {
         program,
@@ -51,60 +50,64 @@ pub(crate) fn emit_function(
         p_next: 1,
         spaces,
         uses_shared,
+        fma,
     };
     emitter.emit_entry()
 }
 
 impl Uni<'_> {
-    pub(crate) fn vty(&self, vreg: MirVReg) -> Ty {
+    pub fn vty(&self, vreg: MirVReg) -> Ty {
         vreg_ty(&self.function, vreg)
     }
 
-    pub(crate) fn reg_of(&self, vreg: MirVReg) -> String {
+    pub fn reg_of(&self, vreg: MirVReg) -> String {
         reg(&self.vty(vreg), vreg.index())
     }
 
-    pub(crate) fn new_r(&mut self) -> String {
+    pub fn new_r(&mut self) -> String {
         let index = self.r_next;
         self.r_next = self.r_next.saturating_add(1);
         format!("%r{index}")
     }
 
-    pub(crate) fn new_rd(&mut self) -> String {
+    pub fn new_rd(&mut self) -> String {
         let index = self.rd_next;
         self.rd_next = self.rd_next.saturating_add(1);
         format!("%rd{index}")
     }
 
-    pub(crate) fn new_f(&mut self) -> String {
+    pub fn new_f(&mut self) -> String {
         let index = self.f_next;
         self.f_next = self.f_next.saturating_add(1);
         format!("%f{index}")
     }
 
-    pub(crate) fn new_fd(&mut self) -> String {
+    pub fn new_fd(&mut self) -> String {
         let index = self.fd_next;
         self.fd_next = self.fd_next.saturating_add(1);
         format!("%fd{index}")
     }
 
-    pub(crate) fn new_p(&mut self) -> String {
+    pub fn new_p(&mut self) -> String {
         let index = self.p_next;
         self.p_next = self.p_next.saturating_add(1);
         format!("%p{index}")
     }
 
-    pub(crate) fn new_label(&mut self, prefix: &str) -> String {
+    pub fn new_label(&mut self, prefix: &str) -> String {
         let index = self.label_next;
         self.label_next = self.label_next.saturating_add(1);
         format!("L_{prefix}_{index}")
     }
 
-    pub(crate) fn space_of(&self, vreg: MirVReg) -> Space {
-        self.spaces.get(&vreg.index()).copied().unwrap_or(Space::Global)
+    pub fn space_of(&self, vreg: MirVReg) -> Space {
+        self.spaces
+            .get(&vreg.index())
+            .copied()
+            .unwrap_or(Space::Global)
     }
 
-    pub(crate) fn builtin_of(&self, callee: MirVReg) -> Option<BuiltinFunction> {
+    pub fn builtin_of(&self, callee: MirVReg) -> Option<BuiltinFunction> {
         let target = self.targets.get(callee.index()).copied().flatten()?;
         self.builtins.get(&target).copied()
     }
@@ -180,14 +183,46 @@ impl Uni<'_> {
         for (block_index, block) in blocks.iter().enumerate() {
             let _ = writeln!(self.out, "L{block_index}:");
             for instr in &block.instrs {
+                if self.fma.should_skip(instr) {
+                    continue;
+                }
                 self.emit_instr(instr)?;
             }
-            self.emit_terminator(block.terminator.as_ref())?;
+            self.emit_terminator(block.terminator.as_ref());
         }
         Ok(())
     }
 
+    fn emit_vector_instr(&mut self, instr: &MirInstr) -> Option<Result<(), BackendError>> {
+        match instr {
+            MirInstr::VectorBinary {
+                dest,
+                op,
+                left,
+                right,
+                ty,
+            } => Some(self.emit_vector_binary(*dest, *op, *left, *right, ty)),
+            MirInstr::VectorUnary {
+                dest,
+                op,
+                operand,
+                ty,
+            } => Some(self.emit_vector_unary(*dest, *op, *operand, ty)),
+            MirInstr::VectorCompare {
+                dest,
+                op,
+                left,
+                right,
+                ty,
+            } => Some(self.emit_vector_compare(*dest, *op, *left, *right, ty)),
+            _ => None,
+        }
+    }
+
     fn emit_instr(&mut self, instr: &MirInstr) -> Result<(), BackendError> {
+        if let Some(result) = self.emit_vector_instr(instr) {
+            return result;
+        }
         match instr {
             MirInstr::Const { dest, value } => self.emit_const(*dest, value),
             MirInstr::Copy { dest, source } => self.emit_copy(*dest, *source),
@@ -197,7 +232,14 @@ impl Uni<'_> {
                 left,
                 right,
             } => self.emit_binary(*dest, *op, *left, *right),
-            MirInstr::Unary { dest, op, operand } => self.emit_unary(*dest, *op, *operand),
+            MirInstr::MulHigh { dest, left, right } => {
+                self.emit_mul_high(*dest, *left, *right)?;
+                Ok(())
+            }
+            MirInstr::Unary { dest, op, operand } => {
+                self.emit_unary(*dest, *op, *operand);
+                Ok(())
+            }
             MirInstr::Cast {
                 dest,
                 operand,
@@ -208,25 +250,78 @@ impl Uni<'_> {
                 condition,
                 then_value,
                 else_value,
-            } => self.emit_select(*dest, *condition, *then_value, *else_value),
-            MirInstr::SlotAddr { dest, slot } => self.emit_slot_addr(*dest, slot.index()),
-            MirInstr::GlobalAddr { dest, global } => self.emit_global_addr(*dest, global.index()),
+            } => {
+                self.emit_select(*dest, *condition, *then_value, *else_value);
+                Ok(())
+            }
+            MirInstr::SlotAddr { dest, slot } => {
+                self.emit_slot_addr(*dest, slot.index());
+                Ok(())
+            }
+            MirInstr::GlobalAddr { dest, global } => {
+                self.emit_global_addr(*dest, global.index());
+                Ok(())
+            }
             MirInstr::Index {
                 dest,
                 base,
                 index,
                 scale,
-            } => self.emit_index(*dest, *base, *index, *scale),
-            MirInstr::Offset { dest, base, bytes } => self.emit_offset(*dest, *base, *bytes),
+            } => {
+                self.emit_index(*dest, *base, *index, *scale);
+                Ok(())
+            }
+            MirInstr::Offset { dest, base, bytes } => {
+                self.emit_offset(*dest, *base, *bytes);
+                Ok(())
+            }
             MirInstr::Load { dest, address, ty } => self.emit_load(*dest, *address, ty),
             MirInstr::Store { address, value, ty } => self.emit_store(*address, *value, ty),
+            MirInstr::LoadBe {
+                dest,
+                address,
+                kind,
+            } => self.emit_load_be(*dest, *address, *kind),
+            MirInstr::StoreBe {
+                address,
+                value,
+                kind,
+            } => self.emit_store_be(*address, *value, *kind),
+            MirInstr::ScanEq {
+                dest,
+                source,
+                byte,
+                ty,
+            } => self.emit_scan_eq(*dest, *source, *byte, ty),
+            MirInstr::ShuffleLut {
+                dest,
+                data,
+                table,
+                ty,
+            } => self.emit_shuffle_lut(*dest, *data, *table, ty),
+            MirInstr::VectorSimd {
+                dest,
+                kind,
+                left,
+                right,
+                ty,
+            } => self.emit_vector_simd(*dest, *kind, *left, *right, ty),
             MirInstr::MemCopy {
                 dest,
                 source,
                 bytes,
-            } => self.emit_mem_copy(*dest, *source, *bytes),
-            MirInstr::Zero { address, bytes } => self.emit_zero(*address, *bytes),
-            MirInstr::Prefetch { address, .. } => self.emit_prefetch(*address),
+            } => {
+                self.emit_mem_copy(*dest, *source, *bytes);
+                Ok(())
+            }
+            MirInstr::Zero { address, bytes } => {
+                self.emit_zero(*address, *bytes);
+                Ok(())
+            }
+            MirInstr::Prefetch { address, .. } => {
+                self.emit_prefetch(*address);
+                Ok(())
+            }
             MirInstr::BoundsCheck { .. } | MirInstr::FuncAddr { .. } => Ok(()),
             MirInstr::Call {
                 dest,
@@ -234,26 +329,6 @@ impl Uni<'_> {
                 args,
                 sret: _,
             } => self.emit_call(*dest, *callee, args),
-            MirInstr::VectorBinary {
-                dest,
-                op,
-                left,
-                right,
-                ty,
-            } => self.emit_vector_binary(*dest, *op, *left, *right, ty),
-            MirInstr::VectorUnary {
-                dest,
-                op,
-                operand,
-                ty,
-            } => self.emit_vector_unary(*dest, *op, *operand, ty),
-            MirInstr::VectorCompare {
-                dest,
-                op,
-                left,
-                right,
-                ty,
-            } => self.emit_vector_compare(*dest, *op, *left, *right, ty),
             other => Err(BackendError::new(format!(
                 "kernel `{}`: unsupported MIR instruction in universal PTX emitter: {other:?}",
                 self.function.name
@@ -261,7 +336,7 @@ impl Uni<'_> {
         }
     }
 
-    fn emit_terminator(&mut self, terminator: Option<&MirTerminator>) -> Result<(), BackendError> {
+    fn emit_terminator(&mut self, terminator: Option<&MirTerminator>) {
         match terminator {
             Some(MirTerminator::Goto(target)) => {
                 let _ = writeln!(self.out, "    bra L{};", target.index());
@@ -285,6 +360,5 @@ impl Uni<'_> {
             Some(MirTerminator::Return(_)) | None => self.out.push_str("    ret;\n"),
             Some(MirTerminator::Unreachable) => self.out.push_str("    trap;\n"),
         }
-        Ok(())
     }
 }

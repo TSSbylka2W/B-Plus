@@ -1,4 +1,4 @@
-﻿use super::{ParseResult, Parser};
+use super::{ParseResult, Parser};
 use crate::ast::Attribute;
 use bpc_lexer::TokenKind;
 

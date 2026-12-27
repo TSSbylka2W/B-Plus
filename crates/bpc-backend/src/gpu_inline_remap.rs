@@ -1,27 +1,26 @@
 use bpc_mir::{MirBlockId, MirInstr, MirSlotId, MirVReg};
 
-pub(crate) struct Remap {
-    pub(crate) vregs: usize,
-    pub(crate) slots: usize,
-    pub(crate) blocks: usize,
+pub struct Remap {
+    pub vregs: usize,
+    pub slots: usize,
+    pub blocks: usize,
 }
 
 impl Remap {
-    pub(crate) fn vreg(&self, vreg: MirVReg) -> MirVReg {
+    pub fn vreg(&self, vreg: MirVReg) -> MirVReg {
         MirVReg::new(self.vregs + vreg.index())
     }
 
-    pub(crate) fn slot(&self, slot: MirSlotId) -> MirSlotId {
+    pub fn slot(&self, slot: MirSlotId) -> MirSlotId {
         MirSlotId::new(self.slots + slot.index())
     }
 
-    pub(crate) fn block(&self, block: MirBlockId) -> MirBlockId {
+    pub fn block(&self, block: MirBlockId) -> MirBlockId {
         MirBlockId::new(self.blocks + block.index())
     }
 }
 
-
-pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
+pub fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
     let v = |item: &MirVReg| map.vreg(*item);
     match instr {
         MirInstr::Const { dest, value } => MirInstr::Const {
@@ -91,6 +90,13 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
             byte: v(byte),
             ty: ty.clone(),
         },
+        _ => remap_instr_mid(instr, map),
+    }
+}
+
+fn remap_instr_mid(instr: &MirInstr, map: &Remap) -> MirInstr {
+    let v = |item: &MirVReg| map.vreg(*item);
+    match instr {
         MirInstr::ShuffleLut {
             dest,
             data,
@@ -116,6 +122,11 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
             operand: v(operand),
             target: target.clone(),
         },
+        MirInstr::MulHigh { dest, left, right } => MirInstr::MulHigh {
+            dest: v(dest),
+            left: v(left),
+            right: v(right),
+        },
         MirInstr::FuncAddr { dest, function } => MirInstr::FuncAddr {
             dest: v(dest),
             function: *function,
@@ -128,9 +139,16 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
         } => MirInstr::Call {
             dest: dest.map(|item| v(&item)),
             callee: v(callee),
-            args: args.iter().map(|item| v(item)).collect(),
+            args: args.iter().map(|item| map.vreg(*item)).collect(),
             sret: sret.map(|item| v(&item)),
         },
+        _ => remap_instr_mem(instr, map),
+    }
+}
+
+fn remap_instr_mem(instr: &MirInstr, map: &Remap) -> MirInstr {
+    let v = |item: &MirVReg| map.vreg(*item);
+    match instr {
         MirInstr::SlotAddr { dest, slot } => MirInstr::SlotAddr {
             dest: v(dest),
             slot: map.slot(*slot),
@@ -165,7 +183,11 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
             value: v(value),
             ty: ty.clone(),
         },
-        MirInstr::LoadBe { dest, address, kind } => MirInstr::LoadBe {
+        MirInstr::LoadBe {
+            dest,
+            address,
+            kind,
+        } => MirInstr::LoadBe {
             dest: v(dest),
             address: v(address),
             kind: *kind,
@@ -205,6 +227,13 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
             dest: v(dest),
             events: events.clone(),
         },
+        _ => remap_instr_tail(instr, map),
+    }
+}
+
+fn remap_instr_tail(instr: &MirInstr, map: &Remap) -> MirInstr {
+    let v = |item: &MirVReg| map.vreg(*item);
+    match instr {
         MirInstr::Select {
             dest,
             condition,
@@ -233,5 +262,6 @@ pub(crate) fn remap_instr(instr: &MirInstr, map: &Remap) -> MirInstr {
             right: v(right),
             ty: ty.clone(),
         },
+        other => other.clone(),
     }
 }

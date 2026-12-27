@@ -5,7 +5,7 @@ use bpc_mir::MirVReg;
 use std::fmt::Write;
 
 impl Uni<'_> {
-    pub(crate) fn emit_builtin(
+    pub fn emit_builtin(
         &mut self,
         kind: BuiltinFunction,
         dest: Option<MirVReg>,
@@ -58,9 +58,10 @@ impl Uni<'_> {
             BuiltinFunction::GpuDp4a => self.emit_dp4a(dest, args),
             BuiltinFunction::GpuAtomicAddI64 => self.emit_atomic_add_u64(dest, args),
             BuiltinFunction::GpuAtomicAddF32 => self.emit_atomic_add_f32(dest, args),
-            BuiltinFunction::GpuAtomicCasI64 => self.emit_atomic_cas(dest, args),
+            BuiltinFunction::GpuAtomicCasI64 | BuiltinFunction::AtomicCas => {
+                self.emit_atomic_cas(dest, args)
+            }
             BuiltinFunction::AtomicAdd => self.emit_legacy_atomic_add(dest, args),
-            BuiltinFunction::AtomicCas => self.emit_atomic_cas(dest, args),
             BuiltinFunction::AtomicLoad => self.emit_atomic_load(dest, args),
             BuiltinFunction::AtomicStore => self.emit_atomic_store(args),
             BuiltinFunction::AtomicFence => {
@@ -82,7 +83,10 @@ impl Uni<'_> {
         let _ = writeln!(self.out, "    mov.u32 {block}, %ctaid.x;");
         let _ = writeln!(self.out, "    mov.u32 {dim}, %ntid.x;");
         let _ = writeln!(self.out, "    mov.u32 {thread}, %tid.x;");
-        let _ = writeln!(self.out, "    mad.lo.u32 {block}, {block}, {dim}, {thread};");
+        let _ = writeln!(
+            self.out,
+            "    mad.lo.u32 {block}, {block}, {dim}, {thread};"
+        );
         let _ = writeln!(self.out, "    cvt.u64.u32 {target}, {block};");
         Ok(())
     }
@@ -137,7 +141,11 @@ impl Uni<'_> {
         let target = self.dest_reg(dest)?;
         let left = self.arg(args, 0)?;
         let right = self.arg(args, 1)?;
-        let op = if kind == BuiltinFunction::GpuMin { "min.f32" } else { "max.f32" };
+        let op = if kind == BuiltinFunction::GpuMin {
+            "min.f32"
+        } else {
+            "max.f32"
+        };
         let _ = writeln!(self.out, "    {op} {target}, {left}, {right};");
         Ok(())
     }
@@ -177,7 +185,10 @@ impl Uni<'_> {
         let address = self.arg(args, 0)?;
         let value = self.arg(args, 1)?;
         let space = self.space_of(args[0]).name();
-        let _ = writeln!(self.out, "    atom.{space}.add.u64 {target}, [{address}], {value};");
+        let _ = writeln!(
+            self.out,
+            "    atom.{space}.add.u64 {target}, [{address}], {value};"
+        );
         Ok(())
     }
 

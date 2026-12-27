@@ -1,5 +1,5 @@
-use super::{Context, push};
 use super::super::extended::walk;
+use super::{Context, push};
 use bpc_diagnostics::Diagnostic;
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind, ItemKind, Literal};
 use std::collections::BTreeSet;
@@ -50,19 +50,19 @@ fn check_expr(ctx: &Context<'_>, expr: &Expr, keys: &BTreeSet<Key>, out: &mut Ve
     if !matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) {
         return;
     }
-    let matched = (is_identifier(left) && literal_side(right).is_some_and(|key| keys.contains(&key)))
+    let matched = (is_identifier(left)
+        && literal_side(right).is_some_and(|key| keys.contains(&key)))
         || (is_identifier(right) && literal_side(left).is_some_and(|key| keys.contains(&key)));
     if !matched {
         return;
     }
     let constant = literal_side(right)
         .or_else(|| literal_side(left))
-        .map(|key| match key {
+        .map_or_default(|key| match key {
             Key::Int(value) => value,
             Key::Text(value) => format!("\"{value}\""),
             Key::Bool(value) => value.to_string(),
-        })
-        .unwrap_or_default();
+        });
     push(
         ctx,
         out,
@@ -79,7 +79,7 @@ pub(super) fn check(ctx: &Context<'_>, out: &mut Vec<Diagnostic>) {
     let mut keys = BTreeSet::new();
     for test in ctx.program.tests() {
         walk::visit_block(&test.body, &mut |expr| {
-            collect_test_literals(expr, &mut keys)
+            collect_test_literals(expr, &mut keys);
         });
     }
     if keys.is_empty() {
@@ -93,7 +93,7 @@ pub(super) fn check(ctx: &Context<'_>, out: &mut Vec<Diagnostic>) {
             continue;
         }
         walk::visit_block(&function.body, &mut |expr| {
-            check_expr(ctx, expr, &keys, out)
+            check_expr(ctx, expr, &keys, out);
         });
     }
 }

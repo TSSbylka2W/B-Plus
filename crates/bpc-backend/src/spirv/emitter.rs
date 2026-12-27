@@ -1,7 +1,11 @@
-use crate::spirv::opcodes::*;
+use crate::spirv::opcodes::{
+    ADDRESSING_LOGICAL, CAP_SHADER, EXEC_GL_COMPUTE, GENERATOR, MAGIC, MEMORY_GLSL450,
+    OP_CAPABILITY, OP_DECORATE, OP_ENTRY_POINT, OP_EXECUTION_MODE, OP_EXT_INST_IMPORT,
+    OP_EXTENSION, OP_MEMBER_DECORATE, OP_MEMORY_MODEL, VERSION,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) struct Emitter {
+pub struct Emitter {
     next_id: u32,
     caps: Vec<u32>,
     extensions: Vec<u32>,
@@ -19,8 +23,14 @@ pub(crate) struct Emitter {
     import_set: BTreeMap<String, u32>,
 }
 
+impl Default for Emitter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Emitter {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             next_id: 1,
             caps: Vec::new(),
@@ -40,7 +50,7 @@ impl Emitter {
         }
     }
 
-    pub(crate) fn id(&mut self) -> u32 {
+    pub fn id(&mut self) -> u32 {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         id
@@ -68,7 +78,7 @@ impl Emitter {
         Self::instruction(target, opcode, &operands);
     }
 
-    pub(crate) fn capability(&mut self, capability: u32) {
+    pub fn capability(&mut self, capability: u32) {
         if !self.cap_set.insert(capability) {
             return;
         }
@@ -82,14 +92,14 @@ impl Emitter {
         }
     }
 
-    pub(crate) fn extension(&mut self, name: &str) {
+    pub fn extension(&mut self, name: &str) {
         if !self.ext_set.insert(name.to_owned()) {
             return;
         }
         Self::string_instruction(&mut self.extensions, OP_EXTENSION, &[], name, &[]);
     }
 
-    pub(crate) fn memory_model(&mut self) {
+    pub fn memory_model(&mut self) {
         self.memory_model.clear();
         Self::instruction(
             &mut self.memory_model,
@@ -98,7 +108,7 @@ impl Emitter {
         );
     }
 
-    pub(crate) fn ext_inst_import(&mut self, name: &str) -> u32 {
+    pub fn ext_inst_import(&mut self, name: &str) -> u32 {
         if let Some(id) = self.import_set.get(name) {
             return *id;
         }
@@ -108,7 +118,7 @@ impl Emitter {
         id
     }
 
-    pub(crate) fn entry_point(&mut self, entry: u32, name: &str, interfaces: &[u32]) {
+    pub fn entry_point(&mut self, entry: u32, name: &str, interfaces: &[u32]) {
         Self::string_instruction(
             &mut self.entry_points,
             OP_ENTRY_POINT,
@@ -118,7 +128,7 @@ impl Emitter {
         );
     }
 
-    pub(crate) fn execution_mode(&mut self, entry: u32, mode: u32, literals: &[u32]) {
+    pub fn execution_mode(&mut self, entry: u32, mode: u32, literals: &[u32]) {
         let mut operands = Vec::with_capacity(2 + literals.len());
         operands.push(entry);
         operands.push(mode);
@@ -126,7 +136,7 @@ impl Emitter {
         Self::instruction(&mut self.execution_modes, OP_EXECUTION_MODE, &operands);
     }
 
-    pub(crate) fn decorate(&mut self, target: u32, decoration: u32, literals: &[u32]) {
+    pub fn decorate(&mut self, target: u32, decoration: u32, literals: &[u32]) {
         let mut operands = Vec::with_capacity(2 + literals.len());
         operands.push(target);
         operands.push(decoration);
@@ -134,13 +144,7 @@ impl Emitter {
         Self::instruction(&mut self.decorations, OP_DECORATE, &operands);
     }
 
-    pub(crate) fn member_decorate(
-        &mut self,
-        target: u32,
-        member: u32,
-        decoration: u32,
-        literals: &[u32],
-    ) {
+    pub fn member_decorate(&mut self, target: u32, member: u32, decoration: u32, literals: &[u32]) {
         let mut operands = Vec::with_capacity(3 + literals.len());
         operands.push(target);
         operands.push(member);
@@ -149,23 +153,23 @@ impl Emitter {
         Self::instruction(&mut self.decorations, OP_MEMBER_DECORATE, &operands);
     }
 
-    pub(crate) fn type_inst(&mut self, opcode: u32, operands: &[u32]) {
+    pub fn type_inst(&mut self, opcode: u32, operands: &[u32]) {
         Self::instruction(&mut self.types, opcode, operands);
     }
 
-    pub(crate) fn const_inst(&mut self, opcode: u32, operands: &[u32]) {
+    pub fn const_inst(&mut self, opcode: u32, operands: &[u32]) {
         Self::instruction(&mut self.constants, opcode, operands);
     }
 
-    pub(crate) fn global_inst(&mut self, opcode: u32, operands: &[u32]) {
+    pub fn global_inst(&mut self, opcode: u32, operands: &[u32]) {
         Self::instruction(&mut self.globals, opcode, operands);
     }
 
-    pub(crate) fn fn_inst(&mut self, opcode: u32, operands: &[u32]) {
+    pub fn fn_inst(&mut self, opcode: u32, operands: &[u32]) {
         Self::instruction(&mut self.functions, opcode, operands);
     }
 
-    pub(crate) fn finish(self) -> Vec<u32> {
+    pub fn finish(self) -> Vec<u32> {
         let mut words = Vec::new();
         words.extend_from_slice(&[MAGIC, VERSION, GENERATOR, self.next_id, 0]);
         words.extend_from_slice(&self.caps);

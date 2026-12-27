@@ -214,6 +214,7 @@ fn propagate_instr(ctx: &Ctx<'_>, instr: &MirInstr, state: &mut PtrState<'_>) {
             ..
         } => propagate_select(*dest, *then_value, *else_value, state),
         MirInstr::Binary { .. }
+        | MirInstr::MulHigh { .. }
         | MirInstr::Unary { .. }
         | MirInstr::BoundsCheck { .. }
         | MirInstr::Opaque { .. }

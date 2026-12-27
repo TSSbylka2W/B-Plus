@@ -126,7 +126,7 @@ fn uses_rdx(function: &MirFunction) -> bool {
                 MirInstr::Binary {
                     op: BinaryOp::Divide | BinaryOp::Remainder,
                     ..
-                }
+                } | MirInstr::MulHigh { .. }
             )
         })
     })

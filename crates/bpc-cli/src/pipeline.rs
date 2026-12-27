@@ -81,8 +81,14 @@ pub fn check_resolved_with_cache(
     cache: Option<&bpc_strict::StrictCache>,
     manifests: &BTreeMap<usize, String>,
 ) -> Result<StrictCheckOutcome, Vec<Diagnostic>> {
-    let checked = bpc_typecheck::check_program(program, resolution, file)
-        .map_err(|error| error.into_diagnostics())?;
+    let checked = match bpc_typecheck::check_program(program, resolution, file) {
+        Ok(checked) => checked,
+        Err(error) => {
+            let mut diagnostics = error.into_diagnostics();
+            diagnostics.extend(bpc_strict::check_hard_style_syntax(program, file));
+            return Err(diagnostics);
+        }
+    };
     let outcome =
         bpc_strict::check_strict_with_cache(program, resolution, &checked, file, cache, manifests)
             .map_err(|error| error.into_diagnostics())?;

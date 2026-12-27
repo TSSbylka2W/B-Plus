@@ -1,4 +1,4 @@
-﻿use crate::ast::{
+use crate::ast::{
     Attribute, Block, EntryItem, Expr, ExprKind, FieldDef, ForCStmt, Item, ItemKind, LetStmt,
     MatchArm, PipelineItem, Program, SizeofOperand, StateItem, StateMember, Stmt, StmtKind,
     StructItem, TypeExpr,

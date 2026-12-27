@@ -1,12 +1,18 @@
 use crate::error::BackendError;
 use crate::spirv::ctx::{FuncCtx, spv_ty};
-use crate::spirv::opcodes::*;
+use crate::spirv::opcodes::{
+    GLSL_FMA, OP_BITWISE_AND, OP_CONVERT_F_TO_S, OP_CONVERT_F_TO_U, OP_CONVERT_S_TO_F,
+    OP_CONVERT_U_TO_F, OP_F_CONVERT, OP_F_NEGATE, OP_I_ADD, OP_I_MUL, OP_I_NOT_EQUAL,
+    OP_LOGICAL_NOT, OP_NOT, OP_S_CONVERT, OP_S_NEGATE, OP_SELECT, OP_SHIFT_RIGHT_LOGICAL,
+    OP_U_CONVERT,
+};
+use crate::spirv::ops_table::{binary_opcode, int_width, is_float_ty, mask, vector_opcode};
 use bpc_mir::MirConst;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
-use bpc_typecheck::{Ty, VectorElement};
+use bpc_typecheck::Ty;
 
-impl<'a> FuncCtx<'a> {
-    pub(crate) fn emit_const(&mut self, dest: u32, value: &MirConst) -> Result<(), BackendError> {
+impl FuncCtx<'_> {
+    pub fn emit_const(&mut self, dest: u32, value: &MirConst) -> Result<(), BackendError> {
         let ty = self.vreg_ty(dest)?;
         if matches!(ty, Ty::Void) {
             return Ok(());
@@ -14,7 +20,9 @@ impl<'a> FuncCtx<'a> {
         let id = match value {
             MirConst::Int(bits) => {
                 let Ty::Int(kind) = ty else {
-                    return Err(BackendError::new("integer constant for non-integer MIR vreg"));
+                    return Err(BackendError::new(
+                        "integer constant for non-integer MIR vreg",
+                    ));
                 };
                 let ty_id = self.tt.int(self.em, kind.bits(), kind.is_signed());
                 let masked = mask(*bits, kind.bits());
@@ -48,17 +56,43 @@ impl<'a> FuncCtx<'a> {
                     .map_err(|_| BackendError::new(format!("invalid f64 constant `{text}`")))?;
                 Ok(self.tt.const_f64(self.em, value.to_bits()))
             }
-            _ => Err(BackendError::new("floating constant for non-float MIR vreg")),
+            _ => Err(BackendError::new(
+                "floating constant for non-float MIR vreg",
+            )),
         }
     }
 
-    pub(crate) fn emit_binary(
+    pub fn emit_binary(
         &mut self,
         dest: u32,
         op: BinaryOp,
         left: u32,
         right: u32,
     ) -> Result<(), BackendError> {
+        if let Some(plan) = self.fma.op(bpc_mir::MirVReg::new(dest as usize)) {
+            let to_reg = |value: usize| -> Result<u32, BackendError> {
+                u32::try_from(value)
+                    .map_err(|_| BackendError::new("fused multiply-add register overflow"))
+            };
+            let a_reg = to_reg(plan.a)?;
+            let b_reg = to_reg(plan.b)?;
+            let c_reg = to_reg(plan.c)?;
+            let mut a = self.load_var(a_reg)?;
+            let b = self.load_var(b_reg)?;
+            let mut c = self.load_var(c_reg)?;
+            let f32_ty = self.f32_ty;
+            if plan.neg_a {
+                a.id = self.result_op(OP_F_NEGATE, f32_ty, &[a.id]);
+            }
+            if plan.neg_c {
+                c.id = self.result_op(OP_F_NEGATE, f32_ty, &[c.id]);
+            }
+            let glsl = self.tt.glsl(self.em);
+            let fused = self
+                .tt
+                .ext_inst(self.em, f32_ty, glsl, GLSL_FMA, &[a.id, b.id, c.id]);
+            return self.store_var(dest, fused);
+        }
         let left_ty = self.vreg_ty(left)?;
         let left_val = self.load_var(left)?;
         let right_val = self.load_var(right)?;
@@ -67,18 +101,54 @@ impl<'a> FuncCtx<'a> {
         self.store_var(dest, id)
     }
 
-    pub(crate) fn emit_unary(
+    pub fn emit_mul_high(
         &mut self,
         dest: u32,
-        op: UnaryOp,
-        operand: u32,
+        left: u32,
+        right: u32,
     ) -> Result<(), BackendError> {
+        let u64_ty = self.tt.int(self.em, 64, false);
+        let left_val = self.load_var(left)?;
+        let right_val = self.load_var(right)?;
+        let a = self.bitcast_same(left_val.id, left_val.ty, u64_ty);
+        let b = self.bitcast_same(right_val.id, right_val.ty, u64_ty);
+        let mask = self.tt.const_int(self.em, u64_ty, 64, 0xFFFF_FFFF);
+        let shift = self.tt.const_int(self.em, u64_ty, 64, 32);
+        let a_lo = self.result_op(OP_BITWISE_AND, u64_ty, &[a, mask]);
+        let a_hi = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[a, shift]);
+        let b_lo = self.result_op(OP_BITWISE_AND, u64_ty, &[b, mask]);
+        let b_hi = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[b, shift]);
+        let p0 = self.result_op(OP_I_MUL, u64_ty, &[a_lo, b_lo]);
+        let p1 = self.result_op(OP_I_MUL, u64_ty, &[a_lo, b_hi]);
+        let p2 = self.result_op(OP_I_MUL, u64_ty, &[a_hi, b_lo]);
+        let p3 = self.result_op(OP_I_MUL, u64_ty, &[a_hi, b_hi]);
+        let t0 = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[p0, shift]);
+        let t1 = self.result_op(OP_BITWISE_AND, u64_ty, &[p1, mask]);
+        let t2 = self.result_op(OP_BITWISE_AND, u64_ty, &[p2, mask]);
+        let t01 = self.result_op(OP_I_ADD, u64_ty, &[t0, t1]);
+        let total = self.result_op(OP_I_ADD, u64_ty, &[t01, t2]);
+        let carry = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[total, shift]);
+        let h1 = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[p1, shift]);
+        let h2 = self.result_op(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[p2, shift]);
+        let h01 = self.result_op(OP_I_ADD, u64_ty, &[p3, h1]);
+        let h012 = self.result_op(OP_I_ADD, u64_ty, &[h01, h2]);
+        let high = self.result_op(OP_I_ADD, u64_ty, &[h012, carry]);
+        let target = spv_ty(self.tt, self.em, &self.vreg_ty(dest)?)?;
+        let out = self.bitcast_same(high, u64_ty, target);
+        self.store_var(dest, out)
+    }
+
+    pub fn emit_unary(&mut self, dest: u32, op: UnaryOp, operand: u32) -> Result<(), BackendError> {
         let src_ty = self.vreg_ty(operand)?;
         let value = self.load_var(operand)?;
         let result_ty = spv_ty(self.tt, self.em, &src_ty)?;
         let id = match op {
             UnaryOp::Negate => {
-                let opcode = if is_float_ty(&src_ty) { OP_F_NEGATE } else { OP_S_NEGATE };
+                let opcode = if is_float_ty(&src_ty) {
+                    OP_F_NEGATE
+                } else {
+                    OP_S_NEGATE
+                };
                 self.result_op(opcode, result_ty, &[value.id])
             }
             UnaryOp::Not => self.result_op(OP_LOGICAL_NOT, result_ty, &[value.id]),
@@ -88,18 +158,16 @@ impl<'a> FuncCtx<'a> {
         self.store_var(dest, id)
     }
 
-    pub(crate) fn emit_cast(
-        &mut self,
-        dest: u32,
-        operand: u32,
-        target: &Ty,
-    ) -> Result<(), BackendError> {
+    pub fn emit_cast(&mut self, dest: u32, operand: u32, target: &Ty) -> Result<(), BackendError> {
+        if !self.has_var(dest) {
+            if let Ok(address) = self.addr_of(operand) {
+                self.addr.insert(dest, address);
+            }
+            return Ok(());
+        }
         let source = self.vreg_ty(operand)?;
         let value = self.load_var(operand)?;
         let target_ty = spv_ty(self.tt, self.em, target)?;
-        if self.vars.get(&dest).is_none() {
-            return Ok(());
-        }
         let id = self.cast_value(&source, target, value.id, target_ty)?;
         self.store_var(dest, id)
     }
@@ -120,18 +188,30 @@ impl<'a> FuncCtx<'a> {
                 if src.bits() == dst.bits() {
                     return Ok(value);
                 }
-                let opcode = if src.is_signed() { OP_S_CONVERT } else { OP_U_CONVERT };
+                let opcode = if src.is_signed() {
+                    OP_S_CONVERT
+                } else {
+                    OP_U_CONVERT
+                };
                 Ok(self.result_op(opcode, target_ty, &[value]))
             }
             (Ty::F32, Ty::F64) | (Ty::F64, Ty::F32) => {
                 Ok(self.result_op(OP_F_CONVERT, target_ty, &[value]))
             }
             (Ty::Int(src), Ty::F32 | Ty::F64) => {
-                let opcode = if src.is_signed() { OP_CONVERT_S_TO_F } else { OP_CONVERT_U_TO_F };
+                let opcode = if src.is_signed() {
+                    OP_CONVERT_S_TO_F
+                } else {
+                    OP_CONVERT_U_TO_F
+                };
                 Ok(self.result_op(opcode, target_ty, &[value]))
             }
             (Ty::F32 | Ty::F64, Ty::Int(dst)) => {
-                let opcode = if dst.is_signed() { OP_CONVERT_F_TO_S } else { OP_CONVERT_F_TO_U };
+                let opcode = if dst.is_signed() {
+                    OP_CONVERT_F_TO_S
+                } else {
+                    OP_CONVERT_F_TO_U
+                };
                 Ok(self.result_op(opcode, target_ty, &[value]))
             }
             (Ty::Bool, Ty::Int(dst)) => {
@@ -149,7 +229,7 @@ impl<'a> FuncCtx<'a> {
         }
     }
 
-    pub(crate) fn emit_select(
+    pub fn emit_select(
         &mut self,
         dest: u32,
         condition: u32,
@@ -165,7 +245,7 @@ impl<'a> FuncCtx<'a> {
         self.store_var(dest, id)
     }
 
-    pub(crate) fn emit_vector_binary(
+    pub fn emit_vector_binary(
         &mut self,
         dest: u32,
         op: BinaryOp,
@@ -177,15 +257,14 @@ impl<'a> FuncCtx<'a> {
             return Err(BackendError::new("VectorBinary requires a vector type"));
         };
         let vec_ty = spv_ty(self.tt, self.em, ty)?;
-        let comp_ty = component_ty(self, *element)?;
-        let left_vec = self.load_vec_from_addr(left, vec_ty, comp_ty, u32::from(*lanes))?;
-        let right_vec = self.load_vec_from_addr(right, vec_ty, comp_ty, u32::from(*lanes))?;
+        let left_vec = self.load_vec_from_addr(left, vec_ty, *element, u32::from(*lanes))?;
+        let right_vec = self.load_vec_from_addr(right, vec_ty, *element, u32::from(*lanes))?;
         let opcode = vector_opcode(*element, op)?;
         let result = self.result_op(opcode, vec_ty, &[left_vec, right_vec]);
-        self.store_vec_to_addr(dest, result, comp_ty, u32::from(*lanes), vec_ty)
+        self.store_vec_to_addr(dest, result, *element, u32::from(*lanes))
     }
 
-    pub(crate) fn emit_vector_unary(
+    pub fn emit_vector_unary(
         &mut self,
         dest: u32,
         op: UnaryOp,
@@ -196,8 +275,7 @@ impl<'a> FuncCtx<'a> {
             return Err(BackendError::new("VectorUnary requires a vector type"));
         };
         let vec_ty = spv_ty(self.tt, self.em, ty)?;
-        let comp_ty = component_ty(self, *element)?;
-        let input = self.load_vec_from_addr(operand, vec_ty, comp_ty, u32::from(*lanes))?;
+        let input = self.load_vec_from_addr(operand, vec_ty, *element, u32::from(*lanes))?;
         let opcode = match op {
             UnaryOp::Negate => {
                 if element.is_float() {
@@ -213,154 +291,6 @@ impl<'a> FuncCtx<'a> {
             }
         };
         let result = self.result_op(opcode, vec_ty, &[input]);
-        self.store_vec_to_addr(dest, result, comp_ty, u32::from(*lanes), vec_ty)
-    }
-}
-
-fn mask(bits: u64, width: u32) -> u64 {
-    if width >= 64 {
-        bits
-    } else {
-        bits & ((1_u64 << width) - 1)
-    }
-}
-
-fn int_width(ty: &Ty) -> Result<u32, BackendError> {
-    match ty {
-        Ty::Int(kind) => Ok(kind.bits()),
-        _ => Err(BackendError::new("expected integer type")),
-    }
-}
-
-fn is_float_ty(ty: &Ty) -> bool {
-    match ty {
-        Ty::F32 | Ty::F64 => true,
-        Ty::Vector { element, .. } => element.is_float(),
-        _ => false,
-    }
-}
-
-fn binary_opcode(ty: &Ty, op: BinaryOp, ctx: &mut FuncCtx<'_>) -> Result<(u32, u32), BackendError> {
-    if matches!(ty, Ty::Bool) {
-        let bool_ty = ctx.bool_ty;
-        let opcode = match op {
-            BinaryOp::LogicalAnd => OP_LOGICAL_AND,
-            BinaryOp::LogicalOr => OP_LOGICAL_OR,
-            BinaryOp::Equal => OP_LOGICAL_EQUAL,
-            BinaryOp::NotEqual => OP_LOGICAL_NOT_EQUAL,
-            _ => return Err(BackendError::new("unsupported boolean SPIR-V operator")),
-        };
-        return Ok((opcode, bool_ty));
-    }
-    if matches!(ty, Ty::F32 | Ty::F64) {
-        let opcode = float_opcode(op)?;
-        let result_ty = if is_comparison(op) {
-            ctx.bool_ty
-        } else {
-            spv_ty(ctx.tt, ctx.em, ty)?
-        };
-        return Ok((opcode, result_ty));
-    }
-    let Ty::Int(kind) = ty else {
-        return Err(BackendError::new(format!("unsupported SPIR-V binary operand `{ty:?}`")));
-    };
-    let signed = kind.is_signed();
-    let opcode = match op {
-        BinaryOp::Add => OP_I_ADD,
-        BinaryOp::Subtract => OP_I_SUB,
-        BinaryOp::Multiply => OP_I_MUL,
-        BinaryOp::Divide => if signed { OP_S_DIV } else { OP_U_DIV },
-        BinaryOp::Remainder => if signed { OP_S_REM } else { OP_U_MOD },
-        BinaryOp::BitAnd => OP_BITWISE_AND,
-        BinaryOp::BitOr => OP_BITWISE_OR,
-        BinaryOp::BitXor => OP_BITWISE_XOR,
-        BinaryOp::ShiftLeft => OP_SHIFT_LEFT_LOGICAL,
-        BinaryOp::ShiftRight => {
-            if signed {
-                OP_SHIFT_RIGHT_ARITHMETIC
-            } else {
-                OP_SHIFT_RIGHT_LOGICAL
-            }
-        }
-        BinaryOp::Equal => OP_I_EQUAL,
-        BinaryOp::NotEqual => OP_I_NOT_EQUAL,
-        BinaryOp::Less => if signed { OP_S_LESS_THAN } else { OP_U_LESS_THAN },
-        BinaryOp::LessEqual => if signed { OP_S_LESS_THAN_EQUAL } else { OP_U_LESS_THAN_EQUAL },
-        BinaryOp::Greater => if signed { OP_S_GREATER_THAN } else { OP_U_GREATER_THAN },
-        BinaryOp::GreaterEqual => {
-            if signed {
-                OP_S_GREATER_THAN_EQUAL
-            } else {
-                OP_U_GREATER_THAN_EQUAL
-            }
-        }
-        BinaryOp::LogicalAnd | BinaryOp::LogicalOr => {
-            return Err(BackendError::new("logical operator on integer in SPIR-V"));
-        }
-    };
-    let result_ty = if is_comparison(op) {
-        ctx.bool_ty
-    } else {
-        spv_ty(ctx.tt, ctx.em, ty)?
-    };
-    Ok((opcode, result_ty))
-}
-
-fn is_comparison(op: BinaryOp) -> bool {
-    matches!(
-        op,
-        BinaryOp::Equal
-            | BinaryOp::NotEqual
-            | BinaryOp::Less
-            | BinaryOp::LessEqual
-            | BinaryOp::Greater
-            | BinaryOp::GreaterEqual
-    )
-}
-
-fn float_opcode(op: BinaryOp) -> Result<u32, BackendError> {
-    match op {
-        BinaryOp::Add => Ok(OP_F_ADD),
-        BinaryOp::Subtract => Ok(OP_F_SUB),
-        BinaryOp::Multiply => Ok(OP_F_MUL),
-        BinaryOp::Divide => Ok(OP_F_DIV),
-        BinaryOp::Remainder => Ok(OP_F_REM),
-        BinaryOp::Equal => Ok(OP_F_ORD_EQUAL),
-        BinaryOp::NotEqual => Ok(OP_F_ORD_NOT_EQUAL),
-        BinaryOp::Less => Ok(OP_F_ORD_LESS_THAN),
-        BinaryOp::LessEqual => Ok(OP_F_ORD_LESS_THAN_EQUAL),
-        BinaryOp::Greater => Ok(OP_F_ORD_GREATER_THAN),
-        BinaryOp::GreaterEqual => Ok(OP_F_ORD_GREATER_THAN_EQUAL),
-        _ => Err(BackendError::new("unsupported floating SPIR-V operator")),
-    }
-}
-
-fn component_ty(ctx: &mut FuncCtx<'_>, element: VectorElement) -> Result<u32, BackendError> {
-    match element {
-        VectorElement::F32 => Ok(ctx.tt.float(ctx.em, 32)),
-        VectorElement::F64 => Ok(ctx.tt.float(ctx.em, 64)),
-        VectorElement::Int(kind) => Ok(ctx.tt.int(ctx.em, kind.bits(), kind.is_signed())),
-    }
-}
-
-fn vector_opcode(element: VectorElement, op: BinaryOp) -> Result<u32, BackendError> {
-    if element.is_float() {
-        return float_opcode(op);
-    }
-    let signed = element.int_kind().is_some_and(|kind| kind.is_signed());
-    match op {
-        BinaryOp::Add => Ok(OP_I_ADD),
-        BinaryOp::Subtract => Ok(OP_I_SUB),
-        BinaryOp::Multiply => Ok(OP_I_MUL),
-        BinaryOp::Divide => Ok(if signed { OP_S_DIV } else { OP_U_DIV }),
-        BinaryOp::Remainder => Ok(if signed { OP_S_REM } else { OP_U_MOD }),
-        BinaryOp::BitAnd => Ok(OP_BITWISE_AND),
-        BinaryOp::BitOr => Ok(OP_BITWISE_OR),
-        BinaryOp::BitXor => Ok(OP_BITWISE_XOR),
-        BinaryOp::ShiftLeft => Ok(OP_SHIFT_LEFT_LOGICAL),
-        BinaryOp::ShiftRight => {
-            Ok(if signed { OP_SHIFT_RIGHT_ARITHMETIC } else { OP_SHIFT_RIGHT_LOGICAL })
-        }
-        _ => Err(BackendError::new("unsupported integer vector operator")),
+        self.store_vec_to_addr(dest, result, *element, u32::from(*lanes))
     }
 }

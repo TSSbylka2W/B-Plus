@@ -4,16 +4,17 @@ use bpc_mir::{MirFunction, MirInstr};
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::HashMap;
 use std::fmt::Write;
+use std::hash::BuildHasher;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Space {
+pub enum Space {
     Global,
     Local,
     Shared,
 }
 
 impl Space {
-    pub(crate) const fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Global => "global",
             Self::Local => "local",
@@ -22,10 +23,10 @@ impl Space {
     }
 }
 
-pub(crate) fn compute_spaces(
+pub fn compute_spaces<S: BuildHasher>(
     function: &MirFunction,
     targets: &[Option<FunctionId>],
-    builtins: &HashMap<FunctionId, BuiltinFunction>,
+    builtins: &HashMap<FunctionId, BuiltinFunction, S>,
 ) -> HashMap<usize, Space> {
     let mut spaces: HashMap<usize, Space> = HashMap::new();
     for param in &function.params {
@@ -46,11 +47,11 @@ pub(crate) fn compute_spaces(
     }
 }
 
-fn propagate_instr(
+fn propagate_instr<S: BuildHasher>(
     instr: &MirInstr,
     spaces: &mut HashMap<usize, Space>,
     targets: &[Option<FunctionId>],
-    builtins: &HashMap<FunctionId, BuiltinFunction>,
+    builtins: &HashMap<FunctionId, BuiltinFunction, S>,
 ) -> bool {
     match instr {
         MirInstr::SlotAddr { dest, .. } => set_space(spaces, dest.index(), Space::Local),
@@ -70,9 +71,12 @@ fn propagate_instr(
                 false
             }
         }
-        MirInstr::Copy { dest, source } | MirInstr::Cast { dest, operand: source, .. } => {
-            copy_space(spaces, source.index(), dest.index())
-        }
+        MirInstr::Copy { dest, source }
+        | MirInstr::Cast {
+            dest,
+            operand: source,
+            ..
+        } => copy_space(spaces, source.index(), dest.index()),
         MirInstr::Index { dest, base, .. } | MirInstr::Offset { dest, base, .. } => {
             copy_space(spaces, base.index(), dest.index())
         }
@@ -113,11 +117,11 @@ fn copy_space(spaces: &mut HashMap<usize, Space>, source: usize, dest: usize) ->
     true
 }
 
-pub(crate) fn global_symbol(kernel: &str, index: usize) -> String {
+pub fn global_symbol(kernel: &str, index: usize) -> String {
     format!("__gpu_global_{kernel}_{index}")
 }
 
-pub(crate) fn param_decl(ty: &Ty, index: usize) -> String {
+pub fn param_decl(ty: &Ty, index: usize) -> String {
     let ptx = match ty {
         Ty::F32 => ".f32",
         Ty::F64 => ".f64",
@@ -127,7 +131,7 @@ pub(crate) fn param_decl(ty: &Ty, index: usize) -> String {
     format!(".param {ptx} p_arg_{index}")
 }
 
-pub(crate) fn param_load(ty: &Ty, index: usize, target: &str) -> String {
+pub fn param_load(ty: &Ty, index: usize, target: &str) -> String {
     let op = match ty {
         Ty::F32 => "ld.param.f32",
         Ty::F64 => "ld.param.f64",
@@ -137,7 +141,7 @@ pub(crate) fn param_load(ty: &Ty, index: usize, target: &str) -> String {
     format!("    {op} {target}, [p_arg_{index}];\n")
 }
 
-pub(crate) fn emit_narrow_normalize(out: &mut String, ty: &Ty, target: &str) {
+pub fn emit_narrow_normalize(out: &mut String, ty: &Ty, target: &str) {
     match ty {
         Ty::Int(IntKind::I8) => {
             let _ = writeln!(

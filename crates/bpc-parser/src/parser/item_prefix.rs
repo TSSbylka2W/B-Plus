@@ -1,14 +1,19 @@
 use super::{ParseResult, Parser};
 use bpc_lexer::{Token, TokenKind};
 
+pub(super) enum ItemHint {
+    None,
+    FinalState,
+    View,
+}
+
 pub(super) struct ItemPrefix {
     pub(super) attributes: Vec<crate::ast::Attribute>,
     pub(super) exported: bool,
     pub(super) public: bool,
     pub(super) async_token: Option<Token>,
     pub(super) comptime_token: Option<Token>,
-    pub(super) final_state: bool,
-    pub(super) is_view: bool,
+    pub(super) hint: ItemHint,
 }
 
 impl Parser {
@@ -41,15 +46,19 @@ impl Parser {
         let final_state = self.at(TokenKind::Identifier)
             && self.text(self.peek()) == "final"
             && self.kind_at(1) == TokenKind::KwState;
-        if final_state {
-            self.advance();
-        }
         let is_view = self.at(TokenKind::Identifier)
             && self.text(self.peek()) == "view"
             && self.kind_at(1) == TokenKind::KwStruct;
-        if is_view {
+        let hint = if final_state || is_view {
             self.advance();
-        }
+            if final_state {
+                ItemHint::FinalState
+            } else {
+                ItemHint::View
+            }
+        } else {
+            ItemHint::None
+        };
         if !attributes.is_empty()
             && !matches!(
                 self.kind(),
@@ -79,8 +88,7 @@ impl Parser {
             public,
             async_token,
             comptime_token,
-            final_state,
-            is_view,
+            hint,
         })
     }
 }

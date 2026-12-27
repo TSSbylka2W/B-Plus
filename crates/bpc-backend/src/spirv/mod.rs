@@ -1,20 +1,29 @@
-mod addr;
-mod cfg;
-mod ctx;
-mod emitter;
-mod generic;
-mod opcodes;
-mod ops;
-mod setup;
-mod special;
-mod types;
-mod validate;
+pub mod addr;
+pub mod addr_copy;
+pub mod addr_vec;
+pub mod bits;
+pub mod calls;
+pub mod calls_math;
+pub mod cfg;
+pub mod ctx;
+pub mod emitter;
+pub mod generic;
+pub mod globals;
+pub mod mem;
+pub mod opcodes;
+pub mod ops;
+pub mod ops_table;
+pub mod scan;
+pub mod setup;
+pub mod types;
+pub mod validate;
+pub mod vec_ops;
 
 use crate::error::BackendError;
 use bpc_mir::{MirFunction, MirProgram};
 use bpc_typecheck::{Ty, VectorElement};
 use emitter::Emitter;
-use opcodes::*;
+use opcodes::{CAP_FLOAT64, CAP_INT8, CAP_INT16, CAP_INT64, CAP_SHADER};
 use types::TypeTable;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,22 +33,28 @@ pub struct SpirvOptions {
 
 impl Default for SpirvOptions {
     fn default() -> Self {
-        Self { local_size: [64, 1, 1] }
+        Self {
+            local_size: [64, 1, 1],
+        }
     }
 }
 
 impl SpirvOptions {
     pub fn new(local_size: [u32; 3]) -> Result<Self, BackendError> {
-        if local_size.iter().any(|value| *value == 0) {
-            return Err(BackendError::new("SPIR-V LocalSize dimensions must be non-zero"));
+        if local_size.contains(&0) {
+            return Err(BackendError::new(
+                "SPIR-V LocalSize dimensions must be non-zero",
+            ));
         }
         Ok(Self { local_size })
     }
 }
 
 pub fn generate(program: &MirProgram, options: &SpirvOptions) -> Result<Vec<u32>, BackendError> {
-    if options.local_size.iter().any(|value| *value == 0) {
-        return Err(BackendError::new("SPIR-V LocalSize dimensions must be non-zero"));
+    if options.local_size.contains(&0) {
+        return Err(BackendError::new(
+            "SPIR-V LocalSize dimensions must be non-zero",
+        ));
     }
     let kernels: Vec<&MirFunction> = program
         .functions
@@ -55,25 +70,30 @@ pub fn generate(program: &MirProgram, options: &SpirvOptions) -> Result<Vec<u32>
     let mut tt = TypeTable::new();
     em.capability(CAP_SHADER);
     em.memory_model();
-    for function in &kernels {
-        scan_function(&mut em, function);
-    }
+    let builtins: std::collections::HashMap<_, _> = program.builtins.iter().copied().collect();
     for function in kernels {
         let entry_id = em.id();
-        if special::is_sdot(function) {
-            special::emit_sdot(&mut em, &mut tt, function, entry_id)?;
-        } else if special::is_coop(function) {
-            special::emit_coop(&mut em, &mut tt, function, entry_id)?;
-        } else {
-            generic::emit_kernel(&mut em, &mut tt, function, options, entry_id)?;
-        }
+        let inlined = crate::gpu_inline::inline_for_kernel(program, function)?;
+        scan_function(&mut em, &inlined);
+        let targets = crate::gpu_inline::func_targets(&inlined);
+        let input = generic::KernelInput {
+            function: &inlined,
+            options,
+            entry_id,
+            targets: &targets,
+            globals: &program.globals,
+        };
+        generic::emit_kernel(&mut em, &mut tt, &input, &builtins)?;
     }
     let words = em.finish();
     validate_words(&words)?;
     Ok(words)
 }
 
-pub fn generate_bytes(program: &MirProgram, options: &SpirvOptions) -> Result<Vec<u8>, BackendError> {
+pub fn generate_bytes(
+    program: &MirProgram,
+    options: &SpirvOptions,
+) -> Result<Vec<u8>, BackendError> {
     let words = generate(program, options)?;
     let mut bytes = Vec::with_capacity(words.len().saturating_mul(4));
     for word in words {
@@ -120,4 +140,4 @@ fn scan_int_bits(em: &mut Emitter, bits: u32) {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

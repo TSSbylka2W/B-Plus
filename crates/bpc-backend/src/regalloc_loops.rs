@@ -114,7 +114,9 @@ fn record_instr(instr: &MirInstr, uses: &mut [bool], defs: &mut [bool]) {
         | MirInstr::Opaque { .. }
         | MirInstr::ReadEvent { .. } => {}
         MirInstr::Copy { source, .. } => mark_use(*source, uses, defs),
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
+        MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
+        | MirInstr::VectorCompare { left, right, .. } => {
             mark_use(*left, uses, defs);
             mark_use(*right, uses, defs);
         }
@@ -201,6 +203,7 @@ fn destination(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
+        | MirInstr::MulHigh { dest, .. }
         | MirInstr::Unary { dest, .. }
         | MirInstr::Cast { dest, .. }
         | MirInstr::FuncAddr { dest, .. }

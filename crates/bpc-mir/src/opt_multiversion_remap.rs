@@ -53,6 +53,11 @@ pub fn remap(
             left: reg(*left),
             right: reg(*right),
         },
+        MirInstr::MulHigh { dest, left, right } => MirInstr::MulHigh {
+            dest: reg(*dest),
+            left: reg(*left),
+            right: reg(*right),
+        },
         MirInstr::Unary { dest, op, operand } => MirInstr::Unary {
             dest: reg(*dest),
             op: *op,

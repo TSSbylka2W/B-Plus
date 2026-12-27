@@ -27,7 +27,7 @@ fn scratch(uni: &mut Uni<'_>, ty: &Ty) -> String {
 }
 
 impl Uni<'_> {
-    pub(crate) fn emit_vector_binary(
+    pub fn emit_vector_binary(
         &mut self,
         dest: MirVReg,
         op: BinaryOp,
@@ -65,14 +65,7 @@ impl Uni<'_> {
                 right_space.name(),
                 offset_at(&right_reg, offset)
             );
-            let line = arithmetic_line(
-                op,
-                &elem_ty,
-                &result,
-                &lhs,
-                &rhs,
-                &self.function.name,
-            )?;
+            let line = arithmetic_line(op, &elem_ty, &result, &lhs, &rhs, &self.function.name)?;
             let _ = writeln!(self.out, "    {line}");
             if !matches!(elem_ty, Ty::F32 | Ty::F64) {
                 emit_narrow_normalize(&mut self.out, &elem_ty, &result);
@@ -87,7 +80,7 @@ impl Uni<'_> {
         Ok(())
     }
 
-    pub(crate) fn emit_vector_unary(
+    pub fn emit_vector_unary(
         &mut self,
         dest: MirVReg,
         op: UnaryOp,
@@ -148,7 +141,7 @@ impl Uni<'_> {
         Ok(())
     }
 
-    pub(crate) fn emit_vector_compare(
+    pub fn emit_vector_compare(
         &mut self,
         dest: MirVReg,
         op: BinaryOp,
@@ -167,8 +160,16 @@ impl Uni<'_> {
         let right_space = self.space_of(right);
         let load_op = scalar_load_op(&elem_ty)?;
         let target = self.reg_of(dest);
-        let accumulate = if op == BinaryOp::NotEqual { "or" } else { "and" };
-        let _ = writeln!(self.out, "    mov.u32 {target}, {};", u32::from(op != BinaryOp::NotEqual));
+        let accumulate = if op == BinaryOp::NotEqual {
+            "or"
+        } else {
+            "and"
+        };
+        let _ = writeln!(
+            self.out,
+            "    mov.u32 {target}, {};",
+            u32::from(op != BinaryOp::NotEqual)
+        );
         let suffix = match &elem_ty {
             Ty::F32 => "f32",
             Ty::F64 => "f64",
@@ -195,7 +196,10 @@ impl Uni<'_> {
             );
             let _ = writeln!(self.out, "    setp.{cmp}.{suffix} {pred}, {lhs}, {rhs};");
             let _ = writeln!(self.out, "    selp.b32 {lane_value}, 1, 0, {pred};");
-            let _ = writeln!(self.out, "    {accumulate}.b32 {target}, {target}, {lane_value};");
+            let _ = writeln!(
+                self.out,
+                "    {accumulate}.b32 {target}, {target}, {lane_value};"
+            );
         }
         Ok(())
     }

@@ -30,10 +30,8 @@ fn function_is_vectorized(function: &MirFunction) -> bool {
 fn matching_function<'a>(mir: &'a MirProgram, name: &str) -> Option<&'a MirFunction> {
     mir.functions.iter().find(|function| {
         function.name == name
-            || function
-                .name
-                .starts_with(&format!("{name}::"))
-                || function.name.starts_with(&format!("{name}<"))
+            || function.name.starts_with(&format!("{name}::"))
+            || function.name.starts_with(&format!("{name}<"))
     })
 }
 
@@ -63,9 +61,7 @@ pub fn check(parsed: &Program, mir: &MirProgram, file: &str) -> Vec<Diagnostic> 
             "function `{}` is marked #[hot_path] but MIR optimization produced no vectorized instruction (no u8x16/u8x32/BitPlane<256> operation and no auto-vectorized or tiled loop)",
             function.name
         );
-        if let Ok(diagnostic) =
-            Diagnostic::try_new("E0524", Severity::Error, Stage::Mir, reason)
-        {
+        if let Ok(diagnostic) = Diagnostic::try_new("E0524", Severity::Error, Stage::Mir, reason) {
             out.push(
                 diagnostic
                     .with_file(file.to_owned())

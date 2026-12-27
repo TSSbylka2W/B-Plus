@@ -1,0 +1,78 @@
+#[init_alloc]
+fn vault_arena() -> Aligned<64, [8]u64> {
+    let buffer: Aligned<64, [8]u64> = [0, 0, 0, 0, 0, 0, 0, 0]
+    return buffer
+}
+
+pure fn vault_empty() -> Aligned<64, BitPlane<256>> {
+    let raw: Aligned<64, [32]u8> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    return raw as Aligned<64, BitPlane<256>>
+}
+
+pure fn vault_mask(index: i64[0..256]) -> Aligned<64, BitPlane<256>> {
+    var bytes: Aligned<64, [32]u8> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let byte_index: i64 = index / 8
+    let bit_index: i64 = index % 8
+    let bit: u8 = (1 as u8) << bit_index
+    bytes[byte_index] = bit
+    return bytes as Aligned<64, BitPlane<256>>
+}
+
+pure fn vault_insert(plane: Aligned<64, BitPlane<256>>, index: i64[0..256]) -> Aligned<64, BitPlane<256>> {
+    let mask: Aligned<64, BitPlane<256>> = vault_mask(index: index)
+    return plane | mask
+}
+
+pure fn vault_remove(plane: Aligned<64, BitPlane<256>>, index: i64[0..256]) -> Aligned<64, BitPlane<256>> {
+    let mask: Aligned<64, BitPlane<256>> = vault_mask(index: index)
+    let keep: Aligned<64, BitPlane<256>> = ~mask
+    return plane & keep
+}
+
+pure fn vault_contains(plane: Aligned<64, BitPlane<256>>, index: i64[0..256]) -> bool {
+    let mask: Aligned<64, BitPlane<256>> = vault_mask(index: index)
+    let hit: Aligned<64, BitPlane<256>> = plane & mask
+    return hit != vault_empty()
+}
+
+pure fn vault_union(left: Aligned<64, BitPlane<256>>, right: Aligned<64, BitPlane<256>>) -> Aligned<64, BitPlane<256>> {
+    return left | right
+}
+
+pure fn vault_intersect(left: Aligned<64, BitPlane<256>>, right: Aligned<64, BitPlane<256>>) -> Aligned<64, BitPlane<256>> {
+    return left & right
+}
+
+pure fn vault_layer_mask(enabled_layers: u8) -> Aligned<64, BitPlane<256>> {
+    let layer_one: Aligned<64, BitPlane<256>> = vault_mask(0)
+    let layer_two: Aligned<64, BitPlane<256>> = vault_mask(1)
+    let layer_three: Aligned<64, BitPlane<256>> = vault_mask(2)
+    let layer_four: Aligned<64, BitPlane<256>> = vault_mask(2 + 1)
+    let layer_five: Aligned<64, BitPlane<256>> = vault_mask(4)
+    let layer_six: Aligned<64, BitPlane<256>> = vault_mask(4 + 1)
+    let layer_seven: Aligned<64, BitPlane<256>> = vault_mask(4 + 2)
+    let bits: u8 = enabled_layers & 127
+    var mask: Aligned<64, BitPlane<256>> = vault_empty()
+    if (bits & 1) == 1 {
+        mask = mask | layer_one
+    }
+    if (bits & 2) == 2 {
+        mask = mask | layer_two
+    }
+    if (bits & 4) == 4 {
+        mask = mask | layer_three
+    }
+    if (bits & 8) == 8 {
+        mask = mask | layer_four
+    }
+    if (bits & 16) == 16 {
+        mask = mask | layer_five
+    }
+    if (bits & 32) == 32 {
+        mask = mask | layer_six
+    }
+    if (bits & 64) == 64 {
+        mask = mask | layer_seven
+    }
+    return mask
+}

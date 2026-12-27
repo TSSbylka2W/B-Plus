@@ -172,7 +172,7 @@ impl Analysis {
                 self.add_use(*source, block, pos, UseKind::Other);
             }
             MirInstr::Cast { operand, .. } => self.add_use(*operand, block, pos, UseKind::Other),
-            MirInstr::Binary { left, right, .. } => {
+            MirInstr::Binary { left, right, .. } | MirInstr::MulHigh { left, right, .. } => {
                 self.add_use(*left, block, pos, UseKind::Other);
                 self.add_use(*right, block, pos, UseKind::Other);
             }

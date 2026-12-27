@@ -16,14 +16,20 @@ fn parses_canonical_and_parameterized_providers() {
     assert_eq!(plan.rng_seed(), Some(42));
     assert!(plan.net_mock());
     assert!(plan.stdio_capture());
-    assert_eq!(plan.spec_for(Service::Clock), Some(&ProviderSpec::ClockManual));
+    assert_eq!(
+        plan.spec_for(Service::Clock),
+        Some(&ProviderSpec::ClockManual)
+    );
     assert!(plan.covers_capability("Fs"));
     assert!(plan.covers_capability("Net"));
     assert!(plan.covers_capability("NetLocal"));
     assert!(!plan.covers_capability("Global"));
     assert!(ProviderCatalog::is_known("Clock.Fixed(1500)"));
     assert!(!ProviderCatalog::is_known("Clock.Fixed(not-a-number)"));
-    assert!(ProviderSpec::parse("Clock.Fixed(1500)").is_some_and(|spec| spec.canonical() == "Clock.Fixed(1500)"));
+    assert!(
+        ProviderSpec::parse("Clock.Fixed(1500)")
+            .is_some_and(|spec| spec.canonical() == "Clock.Fixed(1500)")
+    );
 }
 
 #[test]
@@ -33,7 +39,10 @@ fn legacy_effect_names_remain_supported() {
     assert!(plan.fs_mem());
     assert!(plan.net_mock());
     assert!(plan.covers_capability("Proc"));
-    assert_eq!(ProviderPlan::from_names(&["Unknown.X".to_owned()]).expect_err("unknown"), "Unknown.X");
+    assert_eq!(
+        ProviderPlan::from_names(&["Unknown.X".to_owned()]).expect_err("unknown"),
+        "Unknown.X"
+    );
 }
 
 #[test]

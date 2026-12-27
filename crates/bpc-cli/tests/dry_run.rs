@@ -31,7 +31,7 @@ const OVERFLOW_CASES: &[(&str, &str)] = &[
 
 const BOUNDS_SOURCE: &str = "struct Row {\n    data: [2]i64\n}\n\
 fn main() {\n\
-    var rows: [2]Row = [Row { data: [1, 2] }, Row { data: [3, 4] }]\n\
+    let rows: [2]Row = [Row { data: [1, 2] }, Row { data: [3, 4] }]\n\
     let i: i64 = 2\n\
     print_i64(rows[i].data[0])\n\
 }\n";

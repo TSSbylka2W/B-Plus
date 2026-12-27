@@ -1,20 +1,17 @@
-use crate::gpu_inline_remap::{Remap, remap_instr};
 use crate::error::BackendError;
+use crate::gpu_inline_remap::{Remap, remap_instr};
 use bpc_hir::{BuiltinFunction, FunctionId};
-use bpc_mir::{
-    MirBlock, MirBlockId, MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg,
-};
+use bpc_mir::{MirBlock, MirBlockId, MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg};
 use std::collections::HashMap;
 
 const MAX_ROUNDS: usize = 2048;
 const MAX_VREGS: usize = 262_144;
 
-pub(crate) fn inline_for_kernel(
+pub fn inline_for_kernel(
     program: &MirProgram,
     function: &MirFunction,
 ) -> Result<MirFunction, BackendError> {
-    let builtins: HashMap<FunctionId, BuiltinFunction> =
-        program.builtins.iter().copied().collect();
+    let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let mut out = function.clone();
     let mut rounds = 0usize;
     loop {
@@ -28,7 +25,7 @@ pub(crate) fn inline_for_kernel(
                 function.name
             )));
         }
-        inline_call(program, &mut out, job)?;
+        inline_call(program, &mut out, &job)?;
     }
 }
 
@@ -87,7 +84,7 @@ fn find_user_call(
     Ok(None)
 }
 
-pub(crate) fn func_targets(function: &MirFunction) -> Vec<Option<FunctionId>> {
+pub fn func_targets(function: &MirFunction) -> Vec<Option<FunctionId>> {
     let mut targets = vec![None; function.vregs.len()];
     for block in &function.blocks {
         for instr in &block.instrs {
@@ -127,7 +124,7 @@ fn set_target(targets: &mut [Option<FunctionId>], dest: MirVReg, value: Function
 fn inline_call(
     program: &MirProgram,
     out: &mut MirFunction,
-    job: CallJob,
+    job: &CallJob,
 ) -> Result<(), BackendError> {
     let Some(callee) = program
         .functions
@@ -155,7 +152,12 @@ fn inline_call(
         return Err(BackendError::new("invalid call position during inlining"));
     }
     let mut prefix: Vec<MirInstr> = original.instrs.iter().take(job.instr).cloned().collect();
-    let suffix: Vec<MirInstr> = original.instrs.iter().skip(job.instr + 1).cloned().collect();
+    let suffix: Vec<MirInstr> = original
+        .instrs
+        .iter()
+        .skip(job.instr + 1)
+        .cloned()
+        .collect();
     if callee.params.len() != job.args.len() {
         return Err(BackendError::new(format!(
             "kernel `{}`: device call arity mismatch for `{}`",
@@ -175,7 +177,7 @@ fn inline_call(
     }
     let cont_block = MirBlock {
         instrs: suffix,
-        terminator: original.terminator.clone(),
+        terminator: original.terminator,
     };
     out.blocks.push(cont_block);
     let cont_id = MirBlockId::new(cont_index);
@@ -197,13 +199,7 @@ fn inline_call(
     Ok(())
 }
 
-
-fn remap_block(
-    block: &MirBlock,
-    map: &Remap,
-    dest: Option<MirVReg>,
-    cont: MirBlockId,
-) -> MirBlock {
+fn remap_block(block: &MirBlock, map: &Remap, dest: Option<MirVReg>, cont: MirBlockId) -> MirBlock {
     let instrs: Vec<MirInstr> = block
         .instrs
         .iter()
@@ -235,9 +231,5 @@ fn remap_block(
         }
         Some(MirTerminator::Unreachable) | None => Some(MirTerminator::Unreachable),
     };
-    MirBlock {
-        instrs,
-        terminator,
-    }
+    MirBlock { instrs, terminator }
 }
-

@@ -5,14 +5,14 @@ use bpc_parser::ast::{
     Param, TraitMethod, TypeExpr,
 };
 
-pub(crate) fn encode_type_list(encoder: &mut CanonicalEncoder, names: &[String]) {
+pub fn encode_type_list(encoder: &mut CanonicalEncoder, names: &[String]) {
     encoder.count(names.len());
     for name in names {
         encoder.text(name);
     }
 }
 
-pub(crate) fn encode_attributes(encoder: &mut CanonicalEncoder, attributes: &[Attribute]) {
+pub fn encode_attributes(encoder: &mut CanonicalEncoder, attributes: &[Attribute]) {
     encoder.count(attributes.len());
     for attribute in attributes {
         encoder.text(&attribute.name);
@@ -23,7 +23,7 @@ pub(crate) fn encode_attributes(encoder: &mut CanonicalEncoder, attributes: &[At
     }
 }
 
-pub(crate) fn encode_params(encoder: &mut CanonicalEncoder, params: &[Param]) {
+pub fn encode_params(encoder: &mut CanonicalEncoder, params: &[Param]) {
     encoder.count(params.len());
     for param in params {
         encoder.text(&param.name);
@@ -31,7 +31,7 @@ pub(crate) fn encode_params(encoder: &mut CanonicalEncoder, params: &[Param]) {
     }
 }
 
-pub(crate) fn encode_clauses(encoder: &mut CanonicalEncoder, clauses: &[ContractClause]) {
+pub fn encode_clauses(encoder: &mut CanonicalEncoder, clauses: &[ContractClause]) {
     encoder.count(clauses.len());
     for clause in clauses {
         encoder.tag(match clause.kind {
@@ -43,7 +43,7 @@ pub(crate) fn encode_clauses(encoder: &mut CanonicalEncoder, clauses: &[Contract
     }
 }
 
-pub(crate) fn encode_field(encoder: &mut CanonicalEncoder, field: &FieldDef) {
+pub fn encode_field(encoder: &mut CanonicalEncoder, field: &FieldDef) {
     encoder.text(&field.name);
     encode_type(encoder, &field.ty);
     encode_attributes(encoder, &field.attributes);
@@ -53,22 +53,22 @@ pub(crate) fn encode_field(encoder: &mut CanonicalEncoder, field: &FieldDef) {
     }
 }
 
-pub(crate) fn encode_assoc_decl(encoder: &mut CanonicalEncoder, item_type: &AssocTypeDecl) {
+pub fn encode_assoc_decl(encoder: &mut CanonicalEncoder, item_type: &AssocTypeDecl) {
     encoder.text(&item_type.name);
 }
 
-pub(crate) fn encode_trait_method(encoder: &mut CanonicalEncoder, method: &TraitMethod) {
+pub fn encode_trait_method(encoder: &mut CanonicalEncoder, method: &TraitMethod) {
     encoder.text(&method.name);
     encode_params(encoder, &method.params);
     encode_type(encoder, &method.return_type);
 }
 
-pub(crate) fn encode_binding(encoder: &mut CanonicalEncoder, binding: &AssocTypeBinding) {
+pub fn encode_binding(encoder: &mut CanonicalEncoder, binding: &AssocTypeBinding) {
     encoder.text(&binding.name);
     encode_type(encoder, &binding.ty);
 }
 
-pub(crate) fn encode_type(encoder: &mut CanonicalEncoder, ty: &TypeExpr) {
+pub fn encode_type(encoder: &mut CanonicalEncoder, ty: &TypeExpr) {
     match ty {
         TypeExpr::Named(name) => {
             encoder.tag(1);

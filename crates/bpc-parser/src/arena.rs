@@ -1,4 +1,4 @@
-﻿mod arena_expr;
+mod arena_expr;
 
 use crate::ast::{
     Block, EntryItem, Expr, ExprKind, FireItem, FunctionItem, ImplItem, Item, ItemKind, LetKeyword,

@@ -1,4 +1,4 @@
-﻿use bpc_typecheck::Ty;
+use bpc_typecheck::Ty;
 
 pub fn is_slice(ty: &Ty) -> bool {
     matches!(ty, Ty::Ref(_) | Ty::MutRef(_)) || matches!(ty, Ty::Array { length: None, .. })

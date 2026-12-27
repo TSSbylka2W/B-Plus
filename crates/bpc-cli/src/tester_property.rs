@@ -21,8 +21,10 @@ fn bounds_for(ty: &TypeExpr, name: &str) -> Result<(i64, i64), String> {
             "property parameter `{name}` needs constant static range bounds"
         ));
     };
-    let lo = i64::try_from(lo).map_err(|_| format!("range lower bound of `{name}` overflows i64"))?;
-    let hi = i64::try_from(hi).map_err(|_| format!("range upper bound of `{name}` overflows i64"))?;
+    let lo =
+        i64::try_from(lo).map_err(|_| format!("range lower bound of `{name}` overflows i64"))?;
+    let hi =
+        i64::try_from(hi).map_err(|_| format!("range upper bound of `{name}` overflows i64"))?;
     if lo > hi {
         return Err(format!("property parameter `{name}` has an empty range"));
     }

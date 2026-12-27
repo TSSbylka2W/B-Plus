@@ -55,9 +55,9 @@ pub(super) fn binary_op(kind: TokenKind) -> Option<(BinaryOp, u8)> {
     Some(result)
 }
 
-pub(crate) struct ParsedArguments {
-    pub(crate) expressions: Vec<Expr>,
-    pub(crate) names: Option<crate::ast::NamedArguments>,
+pub struct ParsedArguments {
+    pub expressions: Vec<Expr>,
+    pub names: Option<crate::ast::NamedArguments>,
 }
 
 impl Parser {

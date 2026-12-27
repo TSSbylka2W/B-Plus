@@ -1,4 +1,4 @@
-﻿use crate::error::MirError;
+use crate::error::MirError;
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirProgram, MirTerminator};
 use bpc_diagnostics::Diagnostic;
 
@@ -114,6 +114,7 @@ impl Verifier<'_> {
             MirInstr::Binary {
                 dest, left, right, ..
             }
+            | MirInstr::MulHigh { dest, left, right }
             | MirInstr::VectorBinary {
                 dest, left, right, ..
             }

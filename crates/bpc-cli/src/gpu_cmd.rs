@@ -12,13 +12,18 @@ where
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-o" | "--output" => {
-                output = Some(iter.next().ok_or_else(|| "missing value for `-o`".to_owned())?);
+                output = Some(
+                    iter.next()
+                        .ok_or_else(|| "missing value for `-o`".to_owned())?,
+                );
             }
             "--sm" => {
-                sm = iter.next().ok_or_else(|| "missing value for `--sm`".to_owned())?;
+                sm = iter
+                    .next()
+                    .ok_or_else(|| "missing value for `--sm`".to_owned())?;
             }
             other if other.starts_with("--sm=") => {
-                sm = other.trim_start_matches("--sm=").to_owned();
+                other.trim_start_matches("--sm=").clone_into(&mut sm);
             }
             other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
             other => {
@@ -43,7 +48,10 @@ where
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-o" | "--output" => {
-                output = Some(iter.next().ok_or_else(|| "missing value for `-o`".to_owned())?);
+                output = Some(
+                    iter.next()
+                        .ok_or_else(|| "missing value for `-o`".to_owned())?,
+                );
             }
             "--local-size" => {
                 local_size = iter
@@ -51,7 +59,9 @@ where
                     .ok_or_else(|| "missing value for `--local-size`".to_owned())?;
             }
             other if other.starts_with("--local-size=") => {
-                local_size = other.trim_start_matches("--local-size=").to_owned();
+                other
+                    .trim_start_matches("--local-size=")
+                    .clone_into(&mut local_size);
             }
             other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
             other => {
@@ -63,7 +73,11 @@ where
         }
     }
     let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    Ok(Command::Spirv { path, output, local_size })
+    Ok(Command::Spirv {
+        path,
+        output,
+        local_size,
+    })
 }
 
 fn parse_local_size(text: &str) -> Result<[u32; 3], CliError> {

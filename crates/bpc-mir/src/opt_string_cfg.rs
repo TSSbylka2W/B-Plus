@@ -28,7 +28,9 @@ pub fn collect_instr_uses(instr: &MirInstr, uses: &mut Vec<MirVReg>) {
             uses.push(*dest);
             uses.push(*operand);
         }
-        MirInstr::Binary { left, right, .. } | MirInstr::VectorCompare { left, right, .. } => {
+        MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
+        | MirInstr::VectorCompare { left, right, .. } => {
             uses.push(*left);
             uses.push(*right);
         }

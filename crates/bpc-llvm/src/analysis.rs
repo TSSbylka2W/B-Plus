@@ -22,6 +22,7 @@ pub fn dest_of(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
+        | MirInstr::MulHigh { dest, .. }
         | MirInstr::Unary { dest, .. }
         | MirInstr::Cast { dest, .. }
         | MirInstr::FuncAddr { dest, .. }

@@ -5,14 +5,14 @@ use bpc_parser::ast::{
     MatchArm, Pattern, SizeofOperand, Stmt, StmtKind, UnaryOp,
 };
 
-pub(crate) fn encode_block(encoder: &mut CanonicalEncoder, block: &Block) {
+pub fn encode_block(encoder: &mut CanonicalEncoder, block: &Block) {
     encoder.count(block.statements.len());
     for statement in &block.statements {
         encode_stmt(encoder, statement);
     }
 }
 
-pub(crate) fn encode_stmt(encoder: &mut CanonicalEncoder, statement: &Stmt) {
+pub fn encode_stmt(encoder: &mut CanonicalEncoder, statement: &Stmt) {
     match &statement.kind {
         StmtKind::Let(let_stmt) => {
             encoder.tag(1);
@@ -75,12 +75,12 @@ fn encode_for_c(encoder: &mut CanonicalEncoder, for_c: &ForCStmt) {
     encode_block(encoder, &for_c.body);
 }
 
-pub(crate) fn encode_field_init(encoder: &mut CanonicalEncoder, field: &FieldInit) {
+pub fn encode_field_init(encoder: &mut CanonicalEncoder, field: &FieldInit) {
     encoder.text(&field.name);
     encode_expr(encoder, &field.value);
 }
 
-pub(crate) fn encode_match_arm(encoder: &mut CanonicalEncoder, arm: &MatchArm) {
+pub fn encode_match_arm(encoder: &mut CanonicalEncoder, arm: &MatchArm) {
     encode_pattern(encoder, &arm.pattern);
     encoder.flag(arm.guard.is_some());
     if let Some(guard) = &arm.guard {
@@ -89,7 +89,7 @@ pub(crate) fn encode_match_arm(encoder: &mut CanonicalEncoder, arm: &MatchArm) {
     encode_expr(encoder, &arm.body);
 }
 
-pub(crate) fn encode_sizeof(encoder: &mut CanonicalEncoder, operand: &SizeofOperand) {
+pub fn encode_sizeof(encoder: &mut CanonicalEncoder, operand: &SizeofOperand) {
     match operand {
         SizeofOperand::Type(ty) => {
             encoder.tag(1);
@@ -169,7 +169,7 @@ fn encode_literal(encoder: &mut CanonicalEncoder, literal: &Literal) {
     }
 }
 
-pub(crate) const fn binary_tag(op: BinaryOp) -> u8 {
+pub const fn binary_tag(op: BinaryOp) -> u8 {
     match op {
         BinaryOp::Add => 1,
         BinaryOp::Subtract => 2,
@@ -192,7 +192,7 @@ pub(crate) const fn binary_tag(op: BinaryOp) -> u8 {
     }
 }
 
-pub(crate) const fn unary_tag(op: UnaryOp) -> u8 {
+pub const fn unary_tag(op: UnaryOp) -> u8 {
     match op {
         UnaryOp::Negate => 1,
         UnaryOp::Not => 2,
@@ -203,7 +203,7 @@ pub(crate) const fn unary_tag(op: UnaryOp) -> u8 {
     }
 }
 
-pub(crate) const fn assign_tag(op: AssignOp) -> u8 {
+pub const fn assign_tag(op: AssignOp) -> u8 {
     match op {
         AssignOp::Assign => 1,
         AssignOp::AddAssign => 2,

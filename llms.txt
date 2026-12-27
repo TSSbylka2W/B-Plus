@@ -9,38 +9,117 @@ checking, explicit ownership resources, Arena/PLAN state machines, and native/LL
 - `bpc check <file>` parse, resolve, type-check, strict-check and lower
 - `bpc strict <file>` run the strict checker only
 - `bpc test <file>` compile and run inline test blocks
+- `bpc test --audit <file>` run inline tests plus mutation audit checks
 - `bpc graph <file>` print the PLAN state-machine/pipeline graph
 - `bpc explain <code>` explain a diagnostic code (human or `--format=json`)
 - `bpc llms` print this guide
 - `bpc init [dir]` create a starter project (`main.bplus`)
+- `bpc modernize <path> [--write]` rewrite legacy syntax to canonical B-Plus
+- `bpc vault index` build the workspace knowledge index (`.bpc/vault.idx`)
+- `bpc vault query "<query>" [--layers 127] [--budget 4000]` search the 7-layer vault
 - `bpc mcp` run the Model Context Protocol server over stdio
 - `bpc fmt <file>` / `bpc fix <file>` format or apply safe fixes
 
 ## Core language
 
 ```bplus
-fn add(a: i64, b: i64) -> i64 {
-    return a + b
+#[align(64)]
+struct Buffer {
+    data: [4]i64
+}
+
+view struct BufferView {
+    data: [4]i64
+}
+
+fn pick(buffer: [4]i64, index: i64[0..4]) -> i64 {
+    return buffer[index]
+}
+
+fn classify(value: i64) -> i64 {
+    return when {
+        value < 0 => -1,
+        value == 0 => 0,
+        otherwise => 1
+    }
+}
+
+fn scale(value: i64, factor: i64, bias: i64) -> i64 {
+    return value * factor + bias
 }
 
 fn main() {
-    let value: i64 = add(20, 22)
-    print_i64(value)
+    var buffer: Buffer = Buffer { data: [10, 20, 30, 40] }
+    let view: *BufferView = (&mut buffer) as *BufferView
+    let index: i64[0..4] = 2
+    let picked: i64 = pick(buffer: (*view).data, index: index)
+    let scaled: i64 = scale(value: picked, factor: 2, bias: classify(value: -1))
+    print_i64(scaled)
 }
 ```
 
 - Bindings use `let` (immutable) or `var` (mutable); types follow `name: Type`.
 - Functions declare parameter and return types. `main` is the entry point.
 - Structs: `struct Name { field: i64 }`; layouts respect ABI rules and `#[repr(C)]`.
+  Buffers, arenas, and structs used in `#[hot_path]`, `#[gpu]`, or SIMD code use
+  `#[align(64)]`; anonymous buffers use `Aligned<64, T>`.
 - View structs: `view struct Name { ... }` must be accessed through a rooted pointer
-  (`raw as *Name`). A view freezes and owns its source for the pointer's lifetime; view values
-  cannot be copied, returned, stored in fields or globals, and a source has only one view.
+  (`(&mut owner) as *Name`). A view freezes and owns its source for the pointer's lifetime; view
+  values cannot be copied, returned, stored in fields or globals, and a source has only one view.
+- Conditional expressions use `when { condition => value, otherwise => fallback }`.
+- Calls with three or more arguments use named arguments: `f(first: a, second: b, third: c)`.
+- Public functions declare `pure` or `needs { ... }`; parameter names must be descriptive.
 - Enums, `match`, arrays, tuples, loops, `if`, `Result`/`Option` with `?` are supported.
 - Module imports use relative paths: `import "./std/string.bplus"`.
 
+## Hard style (`E0520`–`E0539`)
+
+- `mem_alloc` is allowed only inside a single `#[init_alloc]` function, once, before any loop;
+  pass a `view` or slice to the rest of the program. Derive the size from a real formula or
+  `sizeof(...)`; bloat constants such as `65536`/`100000`/`1048576` are `E0530`.
+- Index inside loops with a static range `i64[0..N]` or a guarding condition so no runtime
+  `BoundsCheck` is needed (`E0521`).
+- `#[hot_path]` functions must lower to vectorized MIR instructions (`E0524`).
+- `#[hot_path]`, `#[gpu]`, and SIMD code require 64-byte aligned buffers (`E0522`).
+- Calls use complete `param: value` arguments; no one-letter or garbage parameter names;
+  public functions are `pure` or `needs { ... }` (`E0523`).
+- Tests assert over real function calls, avoid tautologies and test-literal hardcoding, and
+  survive degenerate mutations checked by `bpc test --audit` (`E0525`, `E0528`, `E0529`).
+- Non-void calls must not ignore results; `otherwise =>` must not mask errors with success
+  codes; non-void functions with parameters must not return literal constants (`E0526`, `E0527`).
+- No copy-paste bloat: three identical consecutive statements and duplicate function bodies
+  are rejected (`E0531`). Every parameter must have real dataflow into the result or memory
+  state; `let _ = param`, `param + 0`, and `param * 1` do not count (`E0532`).
+- Cast once: no chained casts such as `value as u64 as i64`, no casts through `any`, no
+  pointer/value casts outside FFI modules, and narrowing casts need a proven range such as
+  `i64[0..MAX]` (`E0533`).
+- Magic numbers in conditions, loop bounds, and indices must be named constants; only
+  `0, 1, 2, 4, 8, 16, 32, 64` are allowed inline (`E0534`).
+- Keep nesting depth <= 3 and cyclomatic complexity <= 12; extract pure helpers and use
+  `when ... otherwise` (`E0535`).
+- Empty branches `{ }` and `otherwise => { }` are forbidden (`E0536`).
+- Do not pass aggregates larger than 32 bytes by value; pass `&T`, `&mut T`, or a view (`E0537`).
+- Hot structs must order fields largest-alignment-first, avoid internal padding holes, and pad
+  to a whole 64-byte cache line (`E0538`).
+- Use `let` for immutable bindings; `var` must be actually mutated and cannot be an overwrite
+  crutch (`E0539`).
+
+## Vault and modernization
+
+- `bpc vault query "<query>" [--layers 127] [--budget 4000]` searches seven knowledge layers
+  (`core`, `syntax`, `hard_style`, `diagnostics`, `mir`, `std`, `patterns`) using
+  `BitPlane<256>` bitsets, `[[wikilinks]]`, and a token budget. `bpc vault index` scans the
+  workspace `.bplus` files and writes `.bpc/vault.idx`.
+- `std/vault.bplus` is the canonical vault module; use it as the reference for `BitPlane<256>`,
+  aligned buffers, and bounded query APIs.
+- `bpc modernize <path>` rewrites legacy syntax (`let mut` -> `var`, comments stripped,
+  `~>` pipes -> `then`, `_` wildcard -> `otherwise`, `#[aligned(N)]` -> `#[align(N)]`,
+  arena attributes -> `#[init_alloc]`, positional calls -> named arguments). Add `--write`
+  to update files in place.
+
 ## Strictness and safety
 
-- Strict diagnostics use codes `E04xx`; run `bpc strict` on every change.
+- Strict diagnostics use codes `E04xx`, `E05xx`, and hard-style checks `E0520`–`E0539`; run `bpc strict` on every change.
 - No unchecked indexing, overflow, division by zero, null pointers, or allocation leaks.
 - Allocation results must be validated before use (for example `if raw <= 0 { return }`).
 - Resources are affine: ownership moves and must be released exactly once on every path.

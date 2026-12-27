@@ -89,7 +89,8 @@ fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
 fn wide_vector_slot_copies_match_vm_and_native() {
     let dir = temp_dir();
     let path = dir.join("wide_copy.bplus");
-    std::fs::write(&path, WIDE_COPY_SOURCE).expect("write source");
+    std::fs::write(&path, format!("#![allow_legacy_style]\n{WIDE_COPY_SOURCE}"))
+        .expect("write source");
     let path_text = path.to_string_lossy().into_owned();
     let mir = lower(WIDE_COPY_SOURCE, &path_text);
     let vm = match bpc_vm::run_program(&mir) {

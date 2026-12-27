@@ -24,6 +24,7 @@ bpc-strict = { path = "../bpc-strict" }
 bpc-synth = { path = "../bpc-synth" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 bpc-vm = { path = "../bpc-vm" }
+bpc-vault = { path = "../bpc-vault" }
 
 [lints]
 workspace = true

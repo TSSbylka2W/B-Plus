@@ -10,7 +10,7 @@ use bpc_parser::ast::{
     StateMember, StructItem, TraitItem, Transition,
 };
 
-pub(crate) fn encode_item(encoder: &mut CanonicalEncoder, item: &Item) {
+pub fn encode_item(encoder: &mut CanonicalEncoder, item: &Item) {
     match &item.kind {
         ItemKind::Function(function) => {
             encoder.tag(1);

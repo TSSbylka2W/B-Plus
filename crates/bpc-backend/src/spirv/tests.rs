@@ -1,7 +1,13 @@
-use crate::spirv::opcodes::*;
-use crate::spirv::{
-    SpirvOptions, generate, generate_bytes, validate_bytes, validate_words,
+use crate::spirv::opcodes::{
+    CAP_DOT_PACKED, CAP_DOT_PRODUCT, CAP_FLOAT64, CAP_INT8, CAP_INT16, CAP_INT64, CAP_SHADER,
+    CAP_STORAGE_BUFFER_8, CAP_STORAGE_BUFFER_16, GENERATOR, MAGIC, MODE_LOCAL_SIZE,
+    OP_ACCESS_CHAIN, OP_BITCAST, OP_BRANCH_CONDITIONAL, OP_CAPABILITY, OP_COMPOSITE_CONSTRUCT,
+    OP_COMPOSITE_EXTRACT, OP_ENTRY_POINT, OP_EXECUTION_MODE, OP_EXTENSION, OP_F_ADD, OP_F_MUL,
+    OP_FUNCTION_END, OP_LOAD, OP_LOOP_MERGE, OP_MEMORY_MODEL, OP_S_DOT, OP_SELECTION_MERGE,
+    OP_STORE, OP_TYPE_POINTER, OP_TYPE_RUNTIME_ARRAY, OP_TYPE_STRUCT, OP_TYPE_VECTOR, OP_VARIABLE,
+    STORAGE_PUSH_CONSTANT, STORAGE_STORAGE_BUFFER, STORAGE_WORKGROUP, VERSION,
 };
+use crate::spirv::{SpirvOptions, generate, generate_bytes, validate_bytes, validate_words};
 use bpc_mir::{MirInstr, MirProgram, MirVReg};
 
 fn lower(source: &str) -> MirProgram {
@@ -72,9 +78,7 @@ fn has_extension(words: &[u32], name: &str) -> bool {
 
 fn has_storage_variable(words: &[u32], storage: u32) -> bool {
     opcodes(words).iter().any(|(index, op, count)| {
-        *op == OP_VARIABLE
-            && *count >= 4
-            && words.get(index + 3).copied() == Some(storage)
+        *op == OP_VARIABLE && *count >= 4 && words.get(index + 3).copied() == Some(storage)
     })
 }
 
@@ -82,9 +86,10 @@ const GPU_ADD: &str = "#[gpu]\nfn gpu_add(a: *f32, b: *f32, out: *f32, n: i64) {
 
 const GPU_VEC4: &str = "#[gpu]\nfn gpu_vec4(a: *f32x4, out: *f32x4, n: i64) {\n    for i in 0..4 {\n        out[i] = a[i] + a[i]\n    }\n}\n";
 
-const QUANT_DOT: &str = "#[gpu]\nfn quant_dot(a: *i8, b: *i8, out: *i32, n: i64) {\n    out[0] = (a[0] as i32) * (b[0] as i32)\n}\n";
+const DP4A_DOT: &str = "#[gpu]\nfn packed_dot(a: *i8, b: *i8, out: *i64, n: i64) {\n    let left: i64 = a[0] as i64\n    let right: i64 = b[0] as i64\n    out[0] = gpu_dp4a(left, right, n)\n}\n";
 
-const GEMM: &str = "#[gpu]\nfn gemm_tiled(a: *f32, b: *f32, c: *f32, n: i64) {\n    c[0] = a[0] * b[0]\n}\n";
+const GEMM: &str =
+    "#[gpu]\nfn gemm_tiled(a: *f32, b: *f32, c: *f32, n: i64) {\n    c[0] = a[0] * b[0]\n}\n";
 
 #[test]
 fn emits_valid_spirv_1_5_header_and_glsl450_module() {
@@ -144,8 +149,8 @@ fn emits_needed_capabilities_for_scalar_widths() {
 }
 
 #[test]
-fn emits_sdot_for_quantized_dot_kernel() {
-    let words = words_for(QUANT_DOT);
+fn emits_sdot_for_dp4a_builtin_call() {
+    let words = words_for(DP4A_DOT);
     assert!(has_opcode(&words, OP_S_DOT));
     assert!(has_extension(&words, "SPV_KHR_integer_dot_product"));
     let caps = capabilities(&words);
@@ -154,24 +159,21 @@ fn emits_sdot_for_quantized_dot_kernel() {
     assert!(caps.contains(&CAP_DOT_PACKED));
     assert!(caps.contains(&CAP_DOT_PRODUCT));
     assert!(caps.contains(&CAP_INT64));
-    assert!(has_opcode(&words, OP_LOOP_MERGE));
     assert!(has_storage_variable(&words, STORAGE_STORAGE_BUFFER));
     assert!(has_storage_variable(&words, STORAGE_PUSH_CONSTANT));
 }
 
 #[test]
-fn emits_cooperative_matrix_khr_for_gemm_kernel() {
+fn emits_universal_f32_multiply_without_specialized_matrix_path() {
     let words = words_for(GEMM);
-    assert!(has_opcode(&words, OP_TYPE_COOPERATIVE_MATRIX));
-    assert!(has_opcode(&words, OP_COOP_MATRIX_LOAD));
-    assert!(has_opcode(&words, OP_COOP_MATRIX_MUL_ADD));
-    assert!(has_opcode(&words, OP_COOP_MATRIX_STORE));
-    assert!(has_extension(&words, "SPV_KHR_cooperative_matrix"));
+    assert!(has_opcode(&words, OP_F_MUL));
+    assert!(!has_opcode(&words, OP_S_DOT));
+    assert!(!has_extension(&words, "SPV_KHR_cooperative_matrix"));
     let caps = capabilities(&words);
     assert!(caps.contains(&CAP_SHADER));
-    assert!(caps.contains(&CAP_FLOAT16));
-    assert!(caps.contains(&CAP_COOP_MATRIX));
-    assert!(caps.contains(&CAP_STORAGE_BUFFER_16));
+    assert!(caps.contains(&CAP_INT64));
+    assert!(has_storage_variable(&words, STORAGE_STORAGE_BUFFER));
+    assert!(has_storage_variable(&words, STORAGE_PUSH_CONSTANT));
 }
 
 #[test]

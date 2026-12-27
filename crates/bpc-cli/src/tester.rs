@@ -1,9 +1,7 @@
-﻿use crate::error::CliError;
+use crate::error::CliError;
 use crate::pipeline;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{
-    Block, FunctionItem, Item, ItemKind, Param, Program, TestItem, TypeExpr,
-};
+use bpc_parser::ast::{Block, FunctionItem, Item, ItemKind, Param, Program, TestItem, TypeExpr};
 use bpc_services::{ProviderPlan, ProviderSpec};
 use bpc_vm::VmServices;
 
@@ -100,13 +98,16 @@ fn run_case(
 
 fn property_seed(plan: &ProviderPlan, index: usize) -> u64 {
     let slot = u64::try_from(index).unwrap_or(0);
-    match plan.specs().iter().find_map(|spec| match spec {
-        ProviderSpec::RandomFixed(seed) => Some(*seed),
-        _ => None,
-    }) {
-        Some(seed) => seed.wrapping_add(slot),
-        None => 0xA5A5_5A5A_1234_5678_u64.wrapping_add(slot),
-    }
+    plan.specs()
+        .iter()
+        .find_map(|spec| match spec {
+            ProviderSpec::RandomFixed(seed) => Some(*seed),
+            _ => None,
+        })
+        .map_or_else(
+            || 0xA5A5_5A5A_1234_5678_u64.wrapping_add(slot),
+            |seed| seed.wrapping_add(slot),
+        )
 }
 
 fn build_test_program(
@@ -120,9 +121,9 @@ fn build_test_program(
     let mut items: Vec<Item> = program
         .items()
         .iter()
-        .filter(|item| {
-            !matches!(&item.kind, ItemKind::Function(function) if function.name == "main")
-        })
+        .filter(
+            |item| !matches!(&item.kind, ItemKind::Function(function) if function.name == "main"),
+        )
         .cloned()
         .collect();
     let name = format!("__bplus_test_{index}");
@@ -150,12 +151,7 @@ fn next_span(counter: &mut u32) -> ByteSpan {
     ByteSpan::saturating_new(start, start.saturating_add(1))
 }
 
-fn function_item(
-    name: &str,
-    body: Block,
-    params: Vec<Param>,
-    counter: &mut u32,
-) -> Item {
+fn function_item(name: &str, body: Block, params: Vec<Param>, counter: &mut u32) -> Item {
     Item {
         kind: ItemKind::Function(FunctionItem {
             name: name.to_owned(),

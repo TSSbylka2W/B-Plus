@@ -134,7 +134,7 @@ fn check_uses(instr: &MirInstr, info: &AddrInfo, safe: &mut [bool]) {
         MirInstr::Store { value, .. } | MirInstr::StoreBe { value, .. } => {
             escape(info, safe, *value);
         }
-        MirInstr::Binary { left, right, .. } => {
+        MirInstr::Binary { left, right, .. } | MirInstr::MulHigh { left, right, .. } => {
             escape(info, safe, *left);
             escape(info, safe, *right);
         }

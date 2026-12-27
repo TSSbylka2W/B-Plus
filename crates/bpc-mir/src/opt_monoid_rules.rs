@@ -14,6 +14,7 @@ pub fn instruction_uses(instr: &MirInstr) -> Vec<MirVReg> {
         | MirInstr::ReadEvent { .. } => {}
         MirInstr::Copy { source, .. } => uses.push(*source),
         MirInstr::Binary { left, right, .. }
+        | MirInstr::MulHigh { left, right, .. }
         | MirInstr::VectorBinary { left, right, .. }
         | MirInstr::VectorSimd { left, right, .. }
         | MirInstr::VectorCompare { left, right, .. } => {
@@ -90,6 +91,7 @@ pub fn instruction_dest(instr: &MirInstr) -> Option<MirVReg> {
         MirInstr::Const { dest, .. }
         | MirInstr::Copy { dest, .. }
         | MirInstr::Binary { dest, .. }
+        | MirInstr::MulHigh { dest, .. }
         | MirInstr::VectorBinary { dest, .. }
         | MirInstr::VectorSimd { dest, .. }
         | MirInstr::VectorUnary { dest, .. }

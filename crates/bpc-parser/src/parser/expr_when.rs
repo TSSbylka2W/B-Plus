@@ -45,8 +45,7 @@ impl Parser {
         matches!(
             self.kind(),
             TokenKind::Underscore | TokenKind::UnderscoreTok
-        ) || (self.at(TokenKind::Identifier)
-            && matches!(self.text(self.peek()), "_" | "otherwise"))
+        ) || (self.at(TokenKind::Identifier) && matches!(self.text(self.peek()), "_" | "otherwise"))
     }
 
     fn build_when(&mut self, mut arms: Vec<WhenArm>, span: ByteSpan) -> ParseResult<Expr> {

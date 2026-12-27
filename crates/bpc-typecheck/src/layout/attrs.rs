@@ -18,7 +18,12 @@ fn apply_repr(
     errors: &mut Vec<Diagnostic>,
 ) {
     let Some(raw) = attribute.arg.as_deref() else {
-        bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+        bad_argument(
+            errors,
+            file,
+            attribute.span,
+            "#[repr(C)] expects `C` or align(N)",
+        );
         return;
     };
     let mut saw_any = false;
@@ -27,24 +32,42 @@ fn apply_repr(
         if part == "C" {
             attrs.repr_c = true;
             saw_any = true;
-        } else if let Some(inner) = part.strip_prefix("align(").and_then(|rest| rest.strip_suffix(')')) {
+        } else if let Some(inner) = part
+            .strip_prefix("align(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        {
             match inner.parse::<u64>() {
-                Ok(value) if value.is_power_of_two() && value >= 1 && value <= 4096 => {
+                Ok(value) if value.is_power_of_two() && (1..=4096).contains(&value) => {
                     attrs.align = Some(attrs.align.unwrap_or(1).max(value));
                     saw_any = true;
                 }
                 _ => {
-                    bad_argument(errors, file, attribute.span, "repr align must be a power of two up to 4096");
+                    bad_argument(
+                        errors,
+                        file,
+                        attribute.span,
+                        "repr align must be a power of two up to 4096",
+                    );
                     return;
                 }
             }
         } else {
-            bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+            bad_argument(
+                errors,
+                file,
+                attribute.span,
+                "#[repr(C)] expects `C` or align(N)",
+            );
             return;
         }
     }
     if !saw_any {
-        bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+        bad_argument(
+            errors,
+            file,
+            attribute.span,
+            "#[repr(C)] expects `C` or align(N)",
+        );
     }
 }
 

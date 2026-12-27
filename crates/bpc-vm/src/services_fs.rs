@@ -65,9 +65,7 @@ fn file_open(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     if mode == 0 && !vm.services.files.contains_key(&path) {
         return Ok(-1);
     }
-    if mode == 1 {
-        vm.services.files.insert(path.clone(), Vec::new());
-    } else if mode == 2 && !vm.services.files.contains_key(&path) {
+    if mode == 1 || (mode == 2 && !vm.services.files.contains_key(&path)) {
         vm.services.files.insert(path.clone(), Vec::new());
     }
     let position = if mode == 2 {
@@ -156,7 +154,8 @@ fn file_size(vm: &Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
 
 fn file_exists(vm: &Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let path = path(vm, args, 0)?;
-    let exists = vm.services.files.contains_key(&path) || vm.services.directories.contains_key(&path);
+    let exists =
+        vm.services.files.contains_key(&path) || vm.services.directories.contains_key(&path);
     Ok(i64::from(exists))
 }
 
@@ -215,7 +214,7 @@ fn write_text(vm: &mut Vm<'_>, args: &[u64], append: bool) -> Result<i64, VmErro
     if append {
         entry.extend_from_slice(&text);
     } else {
-        *entry = text.clone();
+        entry.clone_from(&text);
     }
     Ok(i64::try_from(text.len()).unwrap_or(-1))
 }

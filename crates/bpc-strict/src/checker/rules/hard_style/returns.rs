@@ -50,8 +50,7 @@ fn scan_stmt(ctx: &Context<'_>, statement: &Stmt, out: &mut Vec<Diagnostic>) {
         }
         StmtKind::ForRange(for_range) => scan_block(ctx, &for_range.body, out),
         StmtKind::ForC(for_c) => scan_block(ctx, &for_c.body, out),
-        StmtKind::While { body, .. } => scan_block(ctx, body, out),
-        StmtKind::Loop(body) => scan_block(ctx, body, out),
+        StmtKind::While { body, .. } | StmtKind::Loop(body) => scan_block(ctx, body, out),
         StmtKind::Let(_) => {}
     }
 }

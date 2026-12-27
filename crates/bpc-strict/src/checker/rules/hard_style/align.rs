@@ -1,5 +1,5 @@
-﻿use super::{Context, is_gpu, is_hot, push, push_insert_fix};
 use super::super::extended::walk;
+use super::{Context, is_gpu, is_hot, push, push_insert_fix};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
 use bpc_parser::ast::{Block, FunctionItem, ItemKind, StmtKind, TypeExpr};
 use bpc_typecheck::Ty;
@@ -39,8 +39,10 @@ fn is_vector_name(name: &str) -> bool {
     let Some((element, lanes)) = name.split_once('x') else {
         return false;
     };
-    matches!(element, "u8" | "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64")
-        && lanes.chars().all(|ch| ch.is_ascii_digit())
+    matches!(
+        element,
+        "u8" | "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" | "f32" | "f64"
+    ) && lanes.chars().all(|ch| ch.is_ascii_digit())
         && !lanes.is_empty()
 }
 
@@ -119,14 +121,18 @@ fn block_let_names(block: &Block, names: &mut BTreeSet<String>, buffers: &mut Ve
             StmtKind::ForC(for_c) => {
                 block_let_names(&for_c.body, names, buffers);
             }
-            StmtKind::While { body, .. } => block_let_names(body, names, buffers),
-            StmtKind::Loop(body) => block_let_names(body, names, buffers),
+            StmtKind::While { body, .. } | StmtKind::Loop(body) => {
+                block_let_names(body, names, buffers);
+            }
         }
     }
 }
 
 fn uses_simd(ctx: &Context<'_>, block: &Block, function: &FunctionItem) -> bool {
-    if function.params.iter().any(|param| type_has_vector(&param.ty))
+    if function
+        .params
+        .iter()
+        .any(|param| type_has_vector(&param.ty))
         || type_has_vector(&function.return_type)
     {
         return true;
@@ -224,12 +230,12 @@ pub(super) fn check(ctx: &Context<'_>, out: &mut Vec<Diagnostic>) {
                 ctx,
                 out,
                 "E0522",
-                format!("struct `{name}` participates in hot-path, GPU, or SIMD work but is not 64-byte aligned"),
+                format!(
+                    "struct `{name}` participates in hot-path, GPU, or SIMD work but is not 64-byte aligned"
+                ),
                 *span,
                 "add #[align(64)] to the struct so each cache line access is aligned",
-                "add #[align(64)]",
-                "#[align(64)]\n",
-                span.start(),
+                ("add #[align(64)]", "#[align(64)]\n", span.start()),
             );
         }
     }

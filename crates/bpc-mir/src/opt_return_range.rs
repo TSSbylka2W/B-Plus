@@ -195,6 +195,17 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             }
         }
     }
+    let tainted = secret_tainted(program, &setup);
+    rollback_inference(program, &setup, tainted, converged);
+    if std::env::var_os("BPC_PROFILE_RR").is_some() {
+        eprintln!(
+            "RR total: {:.3} ms pops={pops} params={param_changes} returns={return_changes} n={non_secret} converged={converged}",
+            timer.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+}
+
+fn secret_tainted(program: &MirProgram, setup: &InferenceSetup) -> HashSet<usize> {
     let mut tainted: HashSet<usize> = HashSet::new();
     for (index, function) in program.functions.iter().enumerate() {
         if !function.secret {
@@ -208,26 +219,29 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             }
         }
     }
+    tainted
+}
+
+fn rollback_inference(
+    program: &mut MirProgram,
+    setup: &InferenceSetup,
+    tainted: HashSet<usize>,
+    converged: bool,
+) {
     for target in tainted {
         if let Some(function) = program.functions.get_mut(target)
             && let Some(original) = setup.original_params.get(target)
         {
-            function.param_ranges = original.clone();
+            function.param_ranges.clone_from(original);
         }
     }
     if !converged {
-        for (function, params) in program.functions.iter_mut().zip(setup.original_params) {
-            function.param_ranges = params;
+        for (function, params) in program.functions.iter_mut().zip(&setup.original_params) {
+            function.param_ranges.clone_from(params);
         }
-        for (function, range) in program.functions.iter_mut().zip(setup.original_returns) {
-            function.return_range = range;
+        for (function, range) in program.functions.iter_mut().zip(&setup.original_returns) {
+            function.return_range = *range;
         }
-    }
-    if std::env::var_os("BPC_PROFILE_RR").is_some() {
-        eprintln!(
-            "RR total: {:.3} ms pops={pops} params={param_changes} returns={return_changes} n={non_secret} converged={converged}",
-            timer.elapsed().as_secs_f64() * 1000.0
-        );
     }
 }
 
@@ -254,9 +268,8 @@ fn merge_return_range(
                 Some((lo, hi))
             }
         }
-        (Some(_), None) => None,
+        (_, None) => None,
         (None, Some(next)) => Some(next),
-        (None, None) => None,
     }
 }
 
@@ -359,7 +372,7 @@ fn analyze_function(
         };
         for instr in &block.instrs {
             if let MirInstr::Call { callee, args, .. } = instr {
-                record_call_args(program, callee, args, &state, &flow, &mut contributions);
+                record_call_args(program, *callee, args, &state, &flow, &mut contributions);
             }
             transfer_instr_with(instr, &mut state, Some(&context));
         }
@@ -390,13 +403,13 @@ fn analyze_function(
 
 fn record_call_args(
     program: &MirProgram,
-    callee: &MirVReg,
+    callee: MirVReg,
     args: &[MirVReg],
     state: &[Range],
     flow: &FlowContext<'_>,
     contributions: &mut HashMap<usize, Vec<Option<Range>>>,
 ) {
-    let Some(id) = flow.callees.get(callee).copied() else {
+    let Some(id) = flow.callees.get(&callee).copied() else {
         return;
     };
     let Some(&target) = flow.index_of.get(&id) else {

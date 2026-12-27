@@ -5,7 +5,7 @@ use crate::check_cache_canonical_stmt::{
 };
 use bpc_parser::ast::{Expr, ExprKind, Literal};
 
-pub(crate) fn encode_expr(encoder: &mut CanonicalEncoder, expr: &Expr) {
+pub fn encode_expr(encoder: &mut CanonicalEncoder, expr: &Expr) {
     match &expr.kind {
         ExprKind::Literal(literal) => {
             encoder.tag(1);
@@ -85,6 +85,12 @@ pub(crate) fn encode_expr(encoder: &mut CanonicalEncoder, expr: &Expr) {
                 encode_match_arm(encoder, arm);
             }
         }
+        _ => encode_expr_tail(encoder, expr),
+    }
+}
+
+fn encode_expr_tail(encoder: &mut CanonicalEncoder, expr: &Expr) {
+    match &expr.kind {
         ExprKind::Block(block) => {
             encoder.tag(13);
             encode_block(encoder, block);
@@ -141,19 +147,7 @@ pub(crate) fn encode_expr(encoder: &mut CanonicalEncoder, expr: &Expr) {
             encoder.tag(23);
             encode_expr(encoder, inner);
         }
-    }
-    encoder.flag(expr.named_arguments.is_some());
-    if let Some(names) = &expr.named_arguments {
-        encoder.count(names.len());
-        for name in names {
-            match name {
-                Some(name) => {
-                    encoder.flag(true);
-                    encoder.text(name);
-                }
-                None => encoder.flag(false),
-            }
-        }
+        _ => {}
     }
 }
 

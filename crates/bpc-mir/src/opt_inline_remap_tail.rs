@@ -1,4 +1,4 @@
-﻿use crate::ids::{MirSlotId, MirVReg};
+use crate::ids::{MirSlotId, MirVReg};
 use crate::ir::MirInstr;
 use crate::opt_inline_remap::{remap_opt, remap_vreg};
 use std::collections::HashMap;

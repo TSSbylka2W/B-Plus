@@ -1,9 +1,21 @@
-﻿mod align;
+mod align;
 mod alloc;
+mod bloat;
 mod calls;
+mod casts;
+mod complexity;
+mod copy_bloat;
+mod copy_paste;
+mod copy_paste_hash;
+mod empty_branch;
 mod hardcode;
+mod immutability;
+mod layout;
+mod magic;
 mod returns;
 mod stubs;
+mod taint_deps;
+mod taint_params;
 mod tests;
 
 use super::extended::Context;
@@ -34,7 +46,21 @@ pub fn check_hard_style(
     tests::check(&ctx, &mut out);
     stubs::check(&ctx, &mut out);
     hardcode::check(&ctx, &mut out);
+    bloat::check(&ctx, &mut out);
+    casts::check(&ctx, &mut out);
+    complexity::check(&ctx, &mut out);
+    copy_paste::check(&ctx, &mut out);
+    empty_branch::check(&ctx, &mut out);
+    magic::check(&ctx, &mut out);
+    taint_params::check(&ctx, &mut out);
+    copy_bloat::check(&ctx, &mut out);
+    layout::check(&ctx, &mut out);
+    immutability::check(&ctx, &mut out);
     out
+}
+
+pub fn check_hard_style_syntax(program: &bpc_parser::ast::Program, file: &str) -> Vec<Diagnostic> {
+    empty_branch::check_program(program, file)
 }
 
 pub(super) fn push(
@@ -62,9 +88,9 @@ pub(super) fn push_with_fix(
     message: String,
     span: ByteSpan,
     help: &str,
-    title: &str,
-    replacement: &str,
+    fix: (&str, &str),
 ) {
+    let (title, replacement) = fix;
     let fix = Edit::try_new(span.start(), span.end(), replacement)
         .ok()
         .and_then(|edit| Fix::try_new(title, FixSafety::Unsafe, vec![edit]).ok());
@@ -87,10 +113,9 @@ pub(super) fn push_insert_fix(
     message: String,
     span: ByteSpan,
     help: &str,
-    title: &str,
-    insertion: &str,
-    at: u32,
+    fix: (&str, &str, u32),
 ) {
+    let (title, insertion, at) = fix;
     let fix = Edit::try_new(at, at, insertion)
         .ok()
         .and_then(|edit| Fix::try_new(title, FixSafety::Safe, vec![edit]).ok());

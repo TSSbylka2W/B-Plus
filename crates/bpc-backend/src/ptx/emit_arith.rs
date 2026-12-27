@@ -3,7 +3,7 @@ use crate::ptx::types::{is_64, signed};
 use bpc_parser::ast::BinaryOp;
 use bpc_typecheck::Ty;
 
-pub(crate) fn arithmetic_line(
+pub fn arithmetic_line(
     op: BinaryOp,
     ty: &Ty,
     target: &str,
@@ -37,6 +37,15 @@ pub(crate) fn arithmetic_line(
             )));
         }
         BinaryOp::Remainder => format!("rem.{suffix} {target}, {lhs}, {rhs};"),
+        BinaryOp::BitAnd if !is_64(ty) => {
+            format!("lop3.b32 {target}, {lhs}, {rhs}, {lhs}, 0xC0;")
+        }
+        BinaryOp::BitOr if !is_64(ty) => {
+            format!("lop3.b32 {target}, {lhs}, {rhs}, {lhs}, 0xFC;")
+        }
+        BinaryOp::BitXor if !is_64(ty) => {
+            format!("lop3.b32 {target}, {lhs}, {rhs}, {lhs}, 0x3C;")
+        }
         BinaryOp::BitAnd => format!("and.{bits} {target}, {lhs}, {rhs};"),
         BinaryOp::BitOr => format!("or.{bits} {target}, {lhs}, {rhs};"),
         BinaryOp::BitXor => format!("xor.{bits} {target}, {lhs}, {rhs};"),
@@ -55,15 +64,15 @@ pub(crate) fn arithmetic_line(
     Ok(line)
 }
 
-pub(crate) fn float_suffix(ty: &Ty) -> &'static str {
+pub fn float_suffix(ty: &Ty) -> &'static str {
     if matches!(ty, Ty::F64) { "f64" } else { "f32" }
 }
 
-pub(crate) fn is_signed_ty(ty: &Ty) -> bool {
+pub fn is_signed_ty(ty: &Ty) -> bool {
     matches!(ty, Ty::Int(kind) if signed(*kind))
 }
 
-pub(crate) fn int_suffix(ty: &Ty) -> &'static str {
+pub fn int_suffix(ty: &Ty) -> &'static str {
     match ty {
         Ty::Int(kind) if kind.bits() <= 32 => {
             if signed(*kind) {
@@ -84,6 +93,6 @@ pub(crate) fn int_suffix(ty: &Ty) -> &'static str {
     }
 }
 
-pub(crate) fn bit_suffix(ty: &Ty) -> &'static str {
+pub fn bit_suffix(ty: &Ty) -> &'static str {
     if is_64(ty) { "b64" } else { "b32" }
 }

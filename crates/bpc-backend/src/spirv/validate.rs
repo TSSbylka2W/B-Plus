@@ -1,7 +1,7 @@
 use crate::error::BackendError;
-use crate::spirv::opcodes::*;
+use crate::spirv::opcodes::{MAGIC, VERSION};
 
-pub(crate) fn validate_words(words: &[u32]) -> Result<(), BackendError> {
+pub fn validate_words(words: &[u32]) -> Result<(), BackendError> {
     let Some(&magic) = words.first() else {
         return Err(BackendError::new("SPIR-V module is empty"));
     };
@@ -45,7 +45,9 @@ pub(crate) fn validate_words(words: &[u32]) -> Result<(), BackendError> {
             .checked_add(count)
             .ok_or_else(|| BackendError::new("SPIR-V instruction extent overflow"))?;
         if end > words.len() {
-            return Err(BackendError::new("SPIR-V instruction extends past the module end"));
+            return Err(BackendError::new(
+                "SPIR-V instruction extends past the module end",
+            ));
         }
         instructions += 1;
         index = end;
@@ -56,17 +58,15 @@ pub(crate) fn validate_words(words: &[u32]) -> Result<(), BackendError> {
     Ok(())
 }
 
-pub(crate) fn validate_bytes(bytes: &[u8]) -> Result<(), BackendError> {
-    if bytes.len() < 20 || bytes.len() % 4 != 0 {
+pub fn validate_bytes(bytes: &[u8]) -> Result<(), BackendError> {
+    if bytes.len() < 20 || !bytes.len().is_multiple_of(4) {
         return Err(BackendError::new(
             "SPIR-V byte stream must be at least 20 bytes and word aligned",
         ));
     }
     let mut words = Vec::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
-        let mut raw = [0u8; 4];
-        raw.copy_from_slice(chunk);
-        words.push(u32::from_le_bytes(raw));
+    for chunk in bytes.as_chunks::<4>().0 {
+        words.push(u32::from_le_bytes(*chunk));
     }
     validate_words(&words)
 }

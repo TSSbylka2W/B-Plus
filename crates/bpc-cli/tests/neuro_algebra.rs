@@ -89,7 +89,7 @@ fn neuro_algebra_metadata_propagates_to_mir() {
 fn neuro_algebra_bench_codegen_is_bounds_free_and_vectorized() {
     let dir = temp_dir("neuro-algebra-codegen");
     let path = dir.join("bench.bplus");
-    std::fs::write(&path, BENCH).expect("write bench source");
+    std::fs::write(&path, support::legacy_source(BENCH)).expect("write bench source");
     let path_text = path.to_string_lossy().into_owned();
     let mir = bpc().args(["ir", &path_text]).output().expect("dump mir");
     assert!(

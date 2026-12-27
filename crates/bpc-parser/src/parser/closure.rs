@@ -1,4 +1,4 @@
-﻿use super::{ParseResult, Parser};
+use super::{ParseResult, Parser};
 use crate::ast::{
     BinaryOp, Block, Expr, ExprKind, FunctionItem, Item, ItemKind, Literal, Param, Stmt, StmtKind,
     TypeExpr, UnaryOp,
