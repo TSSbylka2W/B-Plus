@@ -174,19 +174,6 @@ fn emit_instr(ctx: &mut FuncCtx<'_>, instr: &MirInstr) -> Result<(), BackendErro
             vreg_id(*then_value)?,
             vreg_id(*else_value)?,
         ),
-        MirInstr::VectorBinary {
-            dest,
-            op,
-            left,
-            right,
-            ty,
-        } => ctx.emit_vector_binary(vreg_id(*dest)?, *op, vreg_id(*left)?, vreg_id(*right)?, ty),
-        MirInstr::VectorUnary {
-            dest,
-            op,
-            operand,
-            ty,
-        } => ctx.emit_vector_unary(vreg_id(*dest)?, *op, vreg_id(*operand)?, ty),
         MirInstr::SlotAddr { dest, slot } => ctx.emit_slot_addr(vreg_id(*dest)?, slot.index()),
         MirInstr::Index {
             dest,
@@ -228,6 +215,36 @@ fn emit_instr(ctx: &mut FuncCtx<'_>, instr: &MirInstr) -> Result<(), BackendErro
             value,
             kind,
         } => ctx.emit_store_be(vreg_id(*address)?, vreg_id(*value)?, *kind),
+        MirInstr::VectorBinary { .. }
+        | MirInstr::VectorUnary { .. }
+        | MirInstr::VectorCompare { .. }
+        | MirInstr::ScanEq { .. }
+        | MirInstr::ShuffleLut { .. }
+        | MirInstr::VectorSimd { .. } => emit_vector_instr(ctx, instr),
+        MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
+            "unsupported MIR instruction in SPIR-V: opaque `{name}`"
+        ))),
+        MirInstr::ReadEvent { .. } => Err(BackendError::new(
+            "unsupported MIR instruction in SPIR-V: read_event",
+        )),
+    }
+}
+
+fn emit_vector_instr(ctx: &mut FuncCtx<'_>, instr: &MirInstr) -> Result<(), BackendError> {
+    match instr {
+        MirInstr::VectorBinary {
+            dest,
+            op,
+            left,
+            right,
+            ty,
+        } => ctx.emit_vector_binary(vreg_id(*dest)?, *op, vreg_id(*left)?, vreg_id(*right)?, ty),
+        MirInstr::VectorUnary {
+            dest,
+            op,
+            operand,
+            ty,
+        } => ctx.emit_vector_unary(vreg_id(*dest)?, *op, vreg_id(*operand)?, ty),
         MirInstr::VectorCompare {
             dest,
             op,
@@ -260,12 +277,7 @@ fn emit_instr(ctx: &mut FuncCtx<'_>, instr: &MirInstr) -> Result<(), BackendErro
             vreg_id(*right)?,
             ty,
         ),
-        MirInstr::Opaque { name, .. } => Err(BackendError::new(format!(
-            "unsupported MIR instruction in SPIR-V: opaque `{name}`"
-        ))),
-        MirInstr::ReadEvent { .. } => Err(BackendError::new(
-            "unsupported MIR instruction in SPIR-V: read_event",
-        )),
+        _ => Ok(()),
     }
 }
 

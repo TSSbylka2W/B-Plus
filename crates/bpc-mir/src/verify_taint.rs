@@ -1,332 +1,240 @@
 use crate::ids::MirVReg;
-use crate::ir::{MirFunction, MirInstr, MirProgram};
+use crate::ir::{MirFunction, MirProgram};
 use crate::opt::defined_vreg;
 use crate::opt_string_cfg::{collect_instr_uses, successors, term_uses};
-use crate::verify_bits::BitMask256;
+use crate::verify_system::{Axis, AxisFinding, AxisReport};
+use std::collections::VecDeque;
 
-const MASK_LIMIT: usize = 256;
+pub const MASK_BITS: usize = 256;
+const WORDS: usize = MASK_BITS / 64;
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct UseBeforeDef {
-    pub function: String,
-    pub block: usize,
-    pub vreg: usize,
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Mask256 {
+    words: [u64; WORDS],
 }
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct TaintSink {
-    pub function: String,
-    pub block: usize,
-    pub callee: usize,
-    pub secret_args: Vec<usize>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct TaintReport {
-    pub uninitialized: Vec<UseBeforeDef>,
-    pub sinks: Vec<TaintSink>,
-    pub defined_in: Vec<BitMask256>,
-    pub tainted_out: Vec<BitMask256>,
-    pub complete: bool,
-}
-
-fn source_mask(function: &MirFunction) -> BitMask256 {
-    let mut mask = BitMask256::empty();
-    for reg in function.params.iter().chain(function.sret.as_ref()) {
-        mask.insert(reg.index());
+impl Mask256 {
+    pub const fn empty() -> Self {
+        Self { words: [0; WORDS] }
     }
-    mask
-}
 
-fn block_use_def(function: &MirFunction, block: usize) -> (BitMask256, BitMask256, bool) {
-    let mut uses = BitMask256::empty();
-    let mut defs = BitMask256::empty();
-    let mut collected = Vec::new();
-    let mut complete = true;
-    if let Some(item) = function.blocks.get(block) {
-        for instr in &item.instrs {
-            collected.clear();
-            collect_instr_uses(instr, &mut collected);
-            for reg in &collected {
-                register(&mut uses, *reg, &defs, &mut complete);
-            }
-            if let Some(dest) = defined_vreg(instr) {
-                complete &= defs.insert(dest.index());
-            }
-        }
-        for reg in term_uses(item.terminator.as_ref()) {
-            register(&mut uses, reg, &defs, &mut complete);
+    pub const fn full() -> Self {
+        Self {
+            words: [u64::MAX; WORDS],
         }
     }
-    (uses, defs, complete)
-}
 
-fn register(uses: &mut BitMask256, reg: MirVReg, defs: &BitMask256, complete: &mut bool) {
-    let index = reg.index();
-    if index >= MASK_LIMIT {
-        *complete = false;
-    } else if !defs.contains(index) {
-        uses.insert(index);
+    pub fn set(&mut self, index: usize) {
+        if index < MASK_BITS {
+            self.words[index / 64] |= 1_u64 << (index % 64);
+        }
+    }
+
+    pub fn contains(self, index: usize) -> bool {
+        index >= MASK_BITS || (self.words[index / 64] >> (index % 64)) & 1 != 0
+    }
+
+    #[must_use]
+    pub fn intersect(self, other: Self) -> Self {
+        let mut words = [0_u64; WORDS];
+        for (slot, (left, right)) in words.iter_mut().zip(self.words.iter().zip(other.words)) {
+            *slot = left & right;
+        }
+        Self { words }
+    }
+
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        let mut words = [0_u64; WORDS];
+        for (slot, (left, right)) in words.iter_mut().zip(self.words.iter().zip(other.words)) {
+            *slot = left | right;
+        }
+        Self { words }
+    }
+
+    pub fn count(self) -> usize {
+        self.words
+            .iter()
+            .map(|word| word.count_ones() as usize)
+            .sum()
     }
 }
 
-fn reachable_blocks(succs: &[Vec<usize>], entry: usize) -> Vec<bool> {
-    let mut reachable = vec![false; succs.len()];
-    let mut stack = vec![entry];
-    while let Some(block) = stack.pop() {
-        let Some(flag) = reachable.get_mut(block) else {
+struct Chunk {
+    base: usize,
+}
+
+impl Chunk {
+    fn new(base: usize) -> Self {
+        Self { base }
+    }
+
+    fn local(&self, reg: MirVReg) -> Option<usize> {
+        let absolute = reg.index();
+        let local = absolute.checked_sub(self.base)?;
+        (local < MASK_BITS).then_some(local)
+    }
+
+    fn initial(&self, function: &MirFunction) -> Vec<Mask256> {
+        let mut mask = Mask256::empty();
+        for reg in function.params.iter().copied().chain(function.sret) {
+            if let Some(local) = self.local(reg) {
+                mask.set(local);
+            }
+        }
+        let mut states = vec![Mask256::full(); function.blocks.len()];
+        if let Some(entry) = states.get_mut(function.entry.index()) {
+            *entry = mask;
+        }
+        states
+    }
+}
+
+pub fn verify_program(program: &MirProgram) -> AxisReport {
+    let mut report = AxisReport::new(Axis::Taint, 0, "must-defined bitset taint matrix [u64; 4]");
+    for function in &program.functions {
+        verify_function(function, &mut report);
+    }
+    report
+}
+
+fn verify_function(function: &MirFunction, report: &mut AxisReport) {
+    let vars = function.vregs.len();
+    let chunks = vars.div_ceil(MASK_BITS);
+    for chunk_index in 0..chunks {
+        let chunk = Chunk::new(chunk_index * MASK_BITS);
+        let states = solve_chunk(function, &chunk);
+        inspect_chunk(function, &chunk, &states, report);
+    }
+}
+
+fn solve_chunk(function: &MirFunction, chunk: &Chunk) -> Vec<Mask256> {
+    let blocks = function.blocks.len();
+    let succs = successors(function);
+    let reachable = reachable_blocks(function, &succs);
+    let mut states = chunk.initial(function);
+    for (index, state) in states.iter_mut().enumerate() {
+        if index != function.entry.index() && !reachable.get(index).copied().unwrap_or(false) {
+            *state = Mask256::empty();
+        }
+    }
+    let mut queued = vec![false; blocks];
+    let mut work = VecDeque::new();
+    let entry = function.entry.index();
+    if entry < blocks {
+        queued[entry] = true;
+        work.push_back(entry);
+    }
+    while let Some(index) = work.pop_front() {
+        if let Some(mark) = queued.get_mut(index) {
+            *mark = false;
+        }
+        let Some(block) = function.blocks.get(index) else {
             continue;
         };
-        if *flag {
+        let mut outgoing = states.get(index).copied().unwrap_or_else(Mask256::empty);
+        for instr in &block.instrs {
+            if let Some(dest) = defined_vreg(instr)
+                && let Some(local) = chunk.local(dest)
+            {
+                outgoing.set(local);
+            }
+        }
+        for &target in succs.get(index).map_or(&[][..], Vec::as_slice) {
+            if !reachable.get(target).copied().unwrap_or(false) {
+                continue;
+            }
+            let Some(slot) = states.get_mut(target) else {
+                continue;
+            };
+            let merged = slot.intersect(outgoing);
+            if merged != *slot {
+                *slot = merged;
+                if let Some(mark) = queued.get_mut(target)
+                    && !*mark
+                {
+                    *mark = true;
+                    work.push_back(target);
+                }
+            }
+        }
+    }
+    states
+}
+
+fn reachable_blocks(function: &MirFunction, succs: &[Vec<usize>]) -> Vec<bool> {
+    let mut reachable = vec![false; function.blocks.len()];
+    let mut stack = vec![function.entry.index()];
+    while let Some(index) = stack.pop() {
+        let Some(slot) = reachable.get_mut(index) else {
+            continue;
+        };
+        if *slot {
             continue;
         }
-        *flag = true;
-        if let Some(targets) = succs.get(block) {
-            stack.extend(targets.iter().copied());
+        *slot = true;
+        if let Some(next) = succs.get(index) {
+            stack.extend(next.iter().copied());
         }
     }
     reachable
 }
 
-fn predecessors(succs: &[Vec<usize>]) -> Vec<Vec<usize>> {
-    let mut preds = vec![Vec::new(); succs.len()];
-    for (source, targets) in succs.iter().enumerate() {
-        for &target in targets {
-            if let Some(row) = preds.get_mut(target) {
-                row.push(source);
-            }
-        }
-    }
-    preds
-}
-
-fn solve_definite(function: &MirFunction, report: &mut TaintReport) {
-    let blocks = function.blocks.len();
-    let entry = function.entry.index();
-    if blocks == 0 || entry >= blocks {
-        return;
-    }
-    let succs = successors(function);
-    let preds = predecessors(&succs);
-    let reachable = reachable_blocks(&succs, entry);
-    let mut block_defs = Vec::with_capacity(blocks);
-    for block in 0..blocks {
-        let (_uses, defs, complete) = block_use_def(function, block);
-        report.complete &= complete;
-        block_defs.push(defs);
-    }
-    if function.vregs.len() > MASK_LIMIT {
-        report.complete = false;
-    }
-    let mut defined_in = vec![BitMask256::full(); blocks];
-    let mut defined_out = vec![BitMask256::empty(); blocks];
-    defined_in[entry] = source_mask(function);
-    let mut entry_out = defined_in[entry];
-    entry_out.union_with(block_defs[entry]);
-    defined_out[entry] = entry_out;
-    loop {
-        let mut changed = false;
-        for block in 0..blocks {
-            if block == entry || !reachable.get(block).copied().unwrap_or(false) {
-                continue;
-            }
-            let mut incoming = None;
-            for &pred in &preds[block] {
-                if !reachable.get(pred).copied().unwrap_or(false) {
-                    continue;
-                }
-                let out = defined_out[pred];
-                incoming = Some(incoming.map_or(out, |current: BitMask256| {
-                    let mut next = current;
-                    next.intersect_with(out);
-                    next
-                }));
-            }
-            let next_in = incoming.unwrap_or_default();
-            let mut next_out = next_in;
-            next_out.union_with(block_defs[block]);
-            if defined_in[block] != next_in || defined_out[block] != next_out {
-                defined_in[block] = next_in;
-                defined_out[block] = next_out;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    for (block, &mask) in defined_in.iter().enumerate() {
-        if reachable.get(block).copied().unwrap_or(false) {
-            collect_use_before_def(function, block, mask, report);
-        }
-    }
-    report.defined_in = defined_in;
-}
-
-fn collect_use_before_def(
+fn inspect_chunk(
     function: &MirFunction,
-    block: usize,
-    incoming: BitMask256,
-    report: &mut TaintReport,
+    chunk: &Chunk,
+    states: &[Mask256],
+    report: &mut AxisReport,
 ) {
-    let mut defined = incoming;
-    let mut collected = Vec::new();
-    let Some(item) = function.blocks.get(block) else {
-        return;
-    };
-    for instr in &item.instrs {
-        collected.clear();
-        collect_instr_uses(instr, &mut collected);
-        for reg in &collected {
-            let index = reg.index();
-            if index >= MASK_LIMIT {
-                report.complete = false;
-            } else if !defined.contains(index) {
-                report.uninitialized.push(UseBeforeDef {
-                    function: function.name.clone(),
-                    block,
-                    vreg: index,
-                });
-            }
-        }
-        if let Some(dest) = defined_vreg(instr) {
-            report.complete &= defined.insert(dest.index());
-        }
-    }
-}
-
-fn instr_tainted(instr: &MirInstr, taint: &BitMask256) -> bool {
-    let mut uses = Vec::new();
-    collect_instr_uses(instr, &mut uses);
-    uses.iter().any(|reg| taint.contains(reg.index()))
-}
-
-fn apply_taint(
-    function: &MirFunction,
-    block: usize,
-    mut taint: BitMask256,
-    report: &mut TaintReport,
-) -> BitMask256 {
-    let Some(item) = function.blocks.get(block) else {
-        return taint;
-    };
-    for instr in &item.instrs {
-        match instr {
-            MirInstr::ReadEvent { dest, .. } | MirInstr::Opaque { dest, .. } => {
-                if dest.index() < MASK_LIMIT {
-                    taint.insert(dest.index());
-                }
-            }
-            MirInstr::Call {
-                callee, args, dest, ..
-            } => {
-                let secret_args: Vec<usize> = args
-                    .iter()
-                    .map(|arg| arg.index())
-                    .filter(|index| taint.contains(*index))
-                    .collect();
-                if !secret_args.is_empty() {
-                    report.sinks.push(TaintSink {
-                        function: function.name.clone(),
-                        block,
-                        callee: callee.index(),
-                        secret_args,
-                    });
-                }
-                if let Some(dest) = dest
-                    && args.iter().any(|arg| taint.contains(arg.index()))
-                    && dest.index() < MASK_LIMIT
-                {
-                    taint.insert(dest.index());
-                }
-            }
-            _ => {
-                if let Some(dest) = defined_vreg(instr)
-                    && instr_tainted(instr, &taint)
-                    && dest.index() < MASK_LIMIT
-                {
-                    taint.insert(dest.index());
-                }
-            }
-        }
-    }
-    taint
-}
-
-fn solve_taint(function: &MirFunction, report: &mut TaintReport) {
-    let blocks = function.blocks.len();
-    let entry = function.entry.index();
-    if blocks == 0 || entry >= blocks {
-        return;
-    }
     let succs = successors(function);
-    let preds = predecessors(&succs);
-    let reachable = reachable_blocks(&succs, entry);
-    let base = source_mask(function);
-    let mut tainted_in = vec![BitMask256::empty(); blocks];
-    let mut tainted_out = vec![BitMask256::empty(); blocks];
-    tainted_in[entry] = base;
-    loop {
-        let mut changed = false;
-        for block in 0..blocks {
-            if !reachable.get(block).copied().unwrap_or(false) {
-                continue;
-            }
-            let mut incoming = if block == entry {
-                base
-            } else {
-                BitMask256::empty()
-            };
-            for &pred in &preds[block] {
-                if reachable.get(pred).copied().unwrap_or(false) {
-                    incoming.union_with(tainted_out[pred]);
-                }
-            }
-            let next_out = apply_taint(function, block, incoming, report);
-            if tainted_in[block] != incoming || tainted_out[block] != next_out {
-                tainted_in[block] = incoming;
-                tainted_out[block] = next_out;
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    report.tainted_out = tainted_out;
-}
-
-pub fn analyze_taint_function(function: &MirFunction) -> TaintReport {
-    let mut report = TaintReport {
-        complete: true,
-        ..TaintReport::default()
-    };
-    solve_definite(function, &mut report);
-    solve_taint(function, &mut report);
-    report.uninitialized.sort();
-    report.uninitialized.dedup();
-    report.sinks.sort();
-    report.sinks.dedup();
-    report
-}
-
-pub fn audit_taint_program(program: &MirProgram) -> TaintReport {
-    let mut combined = TaintReport {
-        complete: true,
-        ..TaintReport::default()
-    };
-    for function in &program.functions {
-        if function.secret {
+    let reachable = reachable_blocks(function, &succs);
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        if !reachable.get(block_index).copied().unwrap_or(false) {
             continue;
         }
-        let report = analyze_taint_function(function);
-        combined.complete &= report.complete;
-        combined.uninitialized.extend(report.uninitialized);
-        combined.sinks.extend(report.sinks);
+        let mut defined = states
+            .get(block_index)
+            .copied()
+            .unwrap_or_else(Mask256::empty);
+        let mut uses = Vec::new();
+        for instr in &block.instrs {
+            report.checked = report.checked.saturating_add(1);
+            uses.clear();
+            collect_instr_uses(instr, &mut uses);
+            check_uses(function, block_index, &uses, chunk, defined, report);
+            if let Some(dest) = defined_vreg(instr)
+                && let Some(local) = chunk.local(dest)
+            {
+                defined.set(local);
+            }
+        }
+        uses.clear();
+        uses.extend(term_uses(block.terminator.as_ref()));
+        check_uses(function, block_index, &uses, chunk, defined, report);
     }
-    combined.uninitialized.sort();
-    combined.uninitialized.dedup();
-    combined.sinks.sort();
-    combined.sinks.dedup();
-    combined
+}
+
+fn check_uses(
+    function: &MirFunction,
+    block: usize,
+    uses: &[MirVReg],
+    chunk: &Chunk,
+    defined: Mask256,
+    report: &mut AxisReport,
+) {
+    let mut reported = Mask256::empty();
+    for &reg in uses {
+        let Some(local) = chunk.local(reg) else {
+            continue;
+        };
+        if !defined.contains(local) && !reported.contains(local) {
+            reported.set(local);
+            report.push(AxisFinding::new(
+                "V2-READ-BEFORE-INIT",
+                &function.name,
+                Some(block),
+                format!("vreg {} may be read before initialization", reg.index()),
+            ));
+        }
+    }
 }

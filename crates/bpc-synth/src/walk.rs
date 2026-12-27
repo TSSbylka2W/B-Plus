@@ -139,9 +139,7 @@ impl Walker<'_> {
                 object: Box::new(self.expr(object)),
                 index: Box::new(self.expr(index)),
             },
-            ExprKind::Array(items) => {
-                ExprKind::Array(items.iter().map(|item| self.expr(item)).collect())
-            }
+            ExprKind::Array(items) => self.array_expr(items),
             ExprKind::ArrayRepeat { element, count } => ExprKind::ArrayRepeat {
                 element: Box::new(self.expr(element)),
                 count: *count,
@@ -183,7 +181,9 @@ impl Walker<'_> {
                 op: *op,
                 value: Box::new(self.expr(value)),
             },
-            ExprKind::Return(value) => ExprKind::Return(value.as_ref().map(|item| Box::new(self.expr(item)))),
+            ExprKind::Return(value) => {
+                ExprKind::Return(value.as_ref().map(|item| Box::new(self.expr(item))))
+            }
             ExprKind::Try(inner) => ExprKind::Try(Box::new(self.expr(inner))),
             ExprKind::Sizeof(operand) => ExprKind::Sizeof(self.sizeof(operand)),
             ExprKind::Alignof(operand) => ExprKind::Alignof(self.sizeof(operand)),
@@ -198,6 +198,10 @@ impl Walker<'_> {
             span: expr.span,
             named_arguments: expr.named_arguments.clone(),
         }
+    }
+
+    fn array_expr(&mut self, items: &[Expr]) -> ExprKind {
+        ExprKind::Array(items.iter().map(|item| self.expr(item)).collect())
     }
 
     fn match_expr(&mut self, scrutinee: &Expr, arms: &[MatchArm]) -> ExprKind {

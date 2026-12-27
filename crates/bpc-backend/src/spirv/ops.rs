@@ -101,12 +101,7 @@ impl FuncCtx<'_> {
         self.store_var(dest, id)
     }
 
-    pub fn emit_mul_high(
-        &mut self,
-        dest: u32,
-        left: u32,
-        right: u32,
-    ) -> Result<(), BackendError> {
+    pub fn emit_mul_high(&mut self, dest: u32, left: u32, right: u32) -> Result<(), BackendError> {
         let u64_ty = self.tt.int(self.em, 64, false);
         let left_val = self.load_var(left)?;
         let right_val = self.load_var(right)?;

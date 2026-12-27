@@ -54,6 +54,7 @@ mod render;
 mod synth;
 mod tester;
 mod tooling_cmd;
+mod verify;
 
 #[cfg(test)]
 mod args_tests;

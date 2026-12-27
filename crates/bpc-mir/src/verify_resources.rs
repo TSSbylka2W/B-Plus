@@ -1,227 +1,267 @@
+use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirProgram};
-use crate::opt_dom::Dominators;
-use crate::opt_roofline::{RooflineModel, RooflineReport, analyze_roofline};
+use crate::opt_hw_model::HwModel;
+use crate::opt_loop::find_loops;
+use crate::verify_system::{Axis, AxisFinding, AxisReport};
 use bpc_hir::{BuiltinFunction, FunctionId};
+use bpc_parser::ast::BinaryOp;
 use std::collections::{HashMap, HashSet};
-use std::hash::BuildHasher;
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct AllocationInLoop {
-    pub function: String,
-    pub block: usize,
-    pub loop_header: usize,
-    pub callee: usize,
-    pub builtin: String,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ResourceReport {
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct LoopResources {
+    pub header: usize,
+    pub instructions: usize,
+    pub arithmetic_ops: usize,
+    pub memory_ops: usize,
+    pub vector_ops: usize,
+    pub bytes_accessed: i128,
+    pub calls: usize,
     pub allocations: usize,
-    pub loop_allocations: usize,
-    pub issues: Vec<AllocationInLoop>,
-    pub roofline: Vec<RooflineReport>,
-    pub issued_instructions: usize,
 }
 
-fn allocation_name(kind: BuiltinFunction) -> Option<&'static str> {
-    match kind {
-        BuiltinFunction::MemAlloc => Some("mem_alloc"),
-        BuiltinFunction::ArenaAlloc => Some("arena_alloc"),
-        BuiltinFunction::MemAllocZeroed => Some("mem_alloc_zeroed"),
-        _ => None,
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct FunctionResources {
+    pub name: String,
+    pub loops: Vec<LoopResources>,
+    pub total_instructions: usize,
+    pub total_allocations: usize,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ProgramResources {
+    pub functions: Vec<FunctionResources>,
+    pub hot_instructions: usize,
+    pub hot_allocations: usize,
+}
+
+struct CallIndex {
+    callees: HashMap<MirVReg, FunctionId>,
+    builtins: HashMap<FunctionId, BuiltinFunction>,
+}
+
+impl CallIndex {
+    fn build(function: &MirFunction, program: &MirProgram) -> Self {
+        let mut callees = HashMap::new();
+        for block in &function.blocks {
+            for instr in &block.instrs {
+                if let MirInstr::FuncAddr { dest, function } = instr {
+                    callees.insert(*dest, *function);
+                }
+            }
+        }
+        let builtins = program.builtins.iter().copied().collect();
+        Self { callees, builtins }
+    }
+
+    fn allocation(&self, callee: MirVReg) -> Option<BuiltinFunction> {
+        let id = self.callees.get(&callee)?;
+        let kind = self.builtins.get(id)?;
+        matches!(
+            kind,
+            BuiltinFunction::MemAlloc
+                | BuiltinFunction::MemAllocZeroed
+                | BuiltinFunction::ArenaAlloc
+        )
+        .then_some(*kind)
     }
 }
 
-fn successors(function: &MirFunction) -> Vec<Vec<usize>> {
-    let mut result = vec![Vec::new(); function.blocks.len()];
-    for (index, block) in function.blocks.iter().enumerate() {
-        let Some(terminator) = block.terminator.as_ref() else {
+pub fn collect_program_resources(program: &MirProgram) -> ProgramResources {
+    let mut result = ProgramResources::default();
+    for function in &program.functions {
+        let resources = collect_function(function, program);
+        result.hot_instructions = result.hot_instructions.saturating_add(
+            resources
+                .loops
+                .iter()
+                .map(|item| item.instructions)
+                .sum::<usize>(),
+        );
+        result.hot_allocations = result.hot_allocations.saturating_add(
+            resources
+                .loops
+                .iter()
+                .map(|item| item.allocations)
+                .sum::<usize>(),
+        );
+        result.functions.push(resources);
+    }
+    result
+}
+
+fn collect_function(function: &MirFunction, program: &MirProgram) -> FunctionResources {
+    let calls = CallIndex::build(function, program);
+    let loops = find_loops(function);
+    let mut entries = Vec::with_capacity(loops.len());
+    let mut all_allocations = 0_usize;
+    for item in &loops {
+        let entry = collect_loop(function, &item.nodes, &calls);
+        all_allocations = all_allocations.saturating_add(entry.allocations);
+        entries.push(entry);
+    }
+    let total_instructions = function.blocks.iter().map(|block| block.instrs.len()).sum();
+    FunctionResources {
+        name: function.name.clone(),
+        loops: entries,
+        total_instructions,
+        total_allocations: all_allocations,
+    }
+}
+
+fn collect_loop(function: &MirFunction, nodes: &[usize], calls: &CallIndex) -> LoopResources {
+    let mut result = LoopResources {
+        header: nodes.iter().copied().min().unwrap_or(0),
+        ..LoopResources::default()
+    };
+    for &node in nodes {
+        let Some(block) = function.blocks.get(node) else {
             continue;
         };
-        match terminator {
-            crate::ir::MirTerminator::Goto(target) => {
-                if let Some(row) = result.get_mut(index) {
-                    row.push(target.index());
-                }
-            }
-            crate::ir::MirTerminator::Branch {
-                then_block,
-                else_block,
-                ..
-            } => {
-                if let Some(row) = result.get_mut(index) {
-                    row.push(then_block.index());
-                    row.push(else_block.index());
-                }
-            }
-            _ => {}
+        for instr in &block.instrs {
+            result.instructions = result.instructions.saturating_add(1);
+            classify_instr(instr, calls, &mut result);
         }
     }
     result
 }
 
-fn predecessors(succs: &[Vec<usize>]) -> Vec<Vec<usize>> {
-    let mut preds = vec![Vec::new(); succs.len()];
-    for (source, targets) in succs.iter().enumerate() {
-        for &target in targets {
-            if let Some(row) = preds.get_mut(target) {
-                row.push(source);
+fn classify_instr(instr: &MirInstr, calls: &CallIndex, result: &mut LoopResources) {
+    match instr {
+        MirInstr::Binary { .. } | MirInstr::Unary { .. } => {
+            result.arithmetic_ops = result.arithmetic_ops.saturating_add(1);
+        }
+        MirInstr::Load { ty, .. } | MirInstr::Store { ty, .. } => {
+            result.memory_ops = result.memory_ops.saturating_add(1);
+            result.bytes_accessed = result
+                .bytes_accessed
+                .saturating_add(i128::from(ty.fixed_bytes().unwrap_or(8)));
+        }
+        MirInstr::LoadBe { .. } | MirInstr::StoreBe { .. } => {
+            result.memory_ops = result.memory_ops.saturating_add(1);
+            result.bytes_accessed = result.bytes_accessed.saturating_add(8);
+        }
+        MirInstr::MemCopy { bytes, .. } => {
+            result.memory_ops = result.memory_ops.saturating_add(1);
+            result.bytes_accessed = result
+                .bytes_accessed
+                .saturating_add(i128::from(*bytes).saturating_mul(2));
+        }
+        MirInstr::Zero { bytes, .. } => {
+            result.memory_ops = result.memory_ops.saturating_add(1);
+            result.bytes_accessed = result.bytes_accessed.saturating_add(i128::from(*bytes));
+        }
+        MirInstr::VectorBinary { .. }
+        | MirInstr::VectorUnary { .. }
+        | MirInstr::VectorCompare { .. }
+        | MirInstr::VectorSimd { .. } => {
+            result.vector_ops = result.vector_ops.saturating_add(1);
+            result.arithmetic_ops = result.arithmetic_ops.saturating_add(1);
+        }
+        MirInstr::Call { callee, .. } => {
+            result.calls = result.calls.saturating_add(1);
+            if calls.allocation(*callee).is_some() {
+                result.allocations = result.allocations.saturating_add(1);
             }
         }
-    }
-    preds
-}
-
-fn natural_loop(header: usize, latch: usize, preds: &[Vec<usize>], blocks: usize) -> Vec<bool> {
-    let mut in_loop = vec![false; blocks];
-    if header >= blocks || latch >= blocks {
-        return in_loop;
-    }
-    in_loop[header] = true;
-    in_loop[latch] = true;
-    let mut stack = vec![latch];
-    while let Some(node) = stack.pop() {
-        if node == header {
-            continue;
-        }
-        if let Some(row) = preds.get(node) {
-            for &pred in row {
-                if pred < blocks && !in_loop[pred] {
-                    in_loop[pred] = true;
-                    stack.push(pred);
-                }
-            }
-        }
-    }
-    in_loop
-}
-
-fn alloc_targets<S: BuildHasher>(
-    function: &MirFunction,
-    builtins: &HashMap<FunctionId, BuiltinFunction, S>,
-) -> HashMap<usize, (&'static str, FunctionId)> {
-    let mut targets = HashMap::new();
-    for block in &function.blocks {
-        for instr in &block.instrs {
-            if let MirInstr::FuncAddr { dest, function } = instr
-                && let Some(kind) = builtins.get(function).copied().and_then(allocation_name)
-            {
-                targets.insert(dest.index(), (kind, *function));
-            }
-        }
-    }
-    targets
-}
-
-fn call_site(
-    callee: usize,
-    targets: &HashMap<usize, (&'static str, FunctionId)>,
-) -> Option<&'static str> {
-    targets.get(&callee).map(|entry| entry.0)
-}
-
-fn audit_function<S: BuildHasher>(
-    function: &MirFunction,
-    builtins: &HashMap<FunctionId, BuiltinFunction, S>,
-    report: &mut ResourceReport,
-) {
-    let targets = alloc_targets(function, builtins);
-    if targets.is_empty() {
-        return;
-    }
-    let blocks = function.blocks.len();
-    let succs = successors(function);
-    let preds = predecessors(&succs);
-    let dominators = Dominators::compute(function);
-    let mut loops: Vec<(usize, Vec<bool>)> = Vec::new();
-    for source in 0..blocks {
-        for target in succs.get(source).map_or(&[][..], Vec::as_slice) {
-            if *target < blocks && dominators.dominates(*target, source) {
-                let set = natural_loop(*target, source, &preds, blocks);
-                loops.push((*target, set));
-            }
-        }
-    }
-    for (block_index, block) in function.blocks.iter().enumerate() {
-        for instr in &block.instrs {
-            if let MirInstr::FuncAddr { dest, .. } = instr
-                && targets.contains_key(&dest.index())
-            {
-                report.allocations += 1;
-            }
-            let MirInstr::Call { callee, .. } = instr else {
-                continue;
-            };
-            let Some(name) = call_site(callee.index(), &targets) else {
-                continue;
-            };
-            report.issued_instructions = report.issued_instructions.saturating_add(1);
-            let mut headers: Vec<usize> = loops
-                .iter()
-                .filter(|(_, set)| set.get(block_index).copied().unwrap_or(false))
-                .map(|(header, _)| *header)
-                .collect();
-            headers.sort_unstable();
-            headers.dedup();
-            for header in headers {
-                report.loop_allocations = report.loop_allocations.saturating_add(1);
-                report.issues.push(AllocationInLoop {
-                    function: function.name.clone(),
-                    block: block_index,
-                    loop_header: header,
-                    callee: callee.index(),
-                    builtin: name.to_owned(),
-                });
-            }
-        }
+        _ => {}
     }
 }
 
-pub fn analyze_resources_function<S: BuildHasher>(
-    function: &MirFunction,
-    builtins: &HashMap<FunctionId, BuiltinFunction, S>,
-    model: &RooflineModel,
-) -> ResourceReport {
-    let mut report = ResourceReport {
-        roofline: analyze_roofline(function, model),
-        ..ResourceReport::default()
-    };
-    audit_function(function, builtins, &mut report);
-    report.issues.sort();
-    report.issues.dedup();
+pub fn verify_program(program: &MirProgram) -> AxisReport {
+    let resources = collect_program_resources(program);
+    let model = HwModel::detect();
+    let mut report = AxisReport::new(Axis::Resources, program.functions.len(), String::new());
+    for (function, stats) in program.functions.iter().zip(&resources.functions) {
+        report.checked = report.checked.saturating_add(stats.loops.len());
+        report_hot_allocations(function, program, &mut report);
+    }
+    report.summary = format!(
+        "hot loop instructions={}, hot allocations={}, simd lanes={}, vregs on-chip model={}",
+        resources.hot_instructions, resources.hot_allocations, model.simd_lanes, model.registers
+    );
     report
 }
 
-pub fn audit_resources_program(program: &MirProgram) -> Vec<ResourceReport> {
-    let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
-    let model = RooflineModel::detect();
-    let mut reports = Vec::new();
-    for function in &program.functions {
-        if function.secret {
-            continue;
-        }
-        let report = analyze_resources_function(function, &builtins, &model);
-        if report.allocations > 0 || !report.roofline.is_empty() {
-            reports.push(report);
-        }
-    }
-    reports
-}
-
-pub fn allocation_free(report: &ResourceReport) -> bool {
-    report.loop_allocations == 0 && report.issues.is_empty()
-}
-
-pub fn referenced_builtins(program: &MirProgram) -> HashSet<FunctionId> {
-    let mut found = HashSet::new();
-    for function in &program.functions {
-        for block in &function.blocks {
+fn report_hot_allocations(function: &MirFunction, program: &MirProgram, report: &mut AxisReport) {
+    let calls = CallIndex::build(function, program);
+    let loops = find_loops(function);
+    let mut reported = HashSet::new();
+    for item in &loops {
+        for &node in &item.nodes {
+            let Some(block) = function.blocks.get(node) else {
+                continue;
+            };
             for instr in &block.instrs {
-                if let MirInstr::FuncAddr { function, .. } = instr {
-                    found.insert(*function);
+                let MirInstr::Call { callee, .. } = instr else {
+                    continue;
+                };
+                let Some(kind) = calls.allocation(*callee) else {
+                    continue;
+                };
+                if !reported.insert(node) {
+                    continue;
                 }
+                report.push(AxisFinding::new(
+                    "V6-HOT-ALLOC",
+                    &function.name,
+                    Some(node),
+                    format!("allocation builtin {kind:?} is called inside a hot loop"),
+                ));
             }
         }
     }
-    found
+}
+
+pub fn verify_resource_transition(before: &MirProgram, after: &MirProgram) -> AxisReport {
+    let old = collect_program_resources(before);
+    let new = collect_program_resources(after);
+    let mut report = AxisReport::new(
+        Axis::Resources,
+        before.functions.len(),
+        "resource regression check",
+    );
+    if new.hot_allocations > old.hot_allocations {
+        report.push(AxisFinding::new(
+            "V6-RESOURCE-REGRESSION",
+            "program",
+            None,
+            format!(
+                "hot-loop allocations grew from {} to {}",
+                old.hot_allocations, new.hot_allocations
+            ),
+        ));
+    }
+    if new.hot_instructions > old.hot_instructions {
+        report.push(AxisFinding::new(
+            "V6-RESOURCE-REGRESSION",
+            "program",
+            None,
+            format!(
+                "hot-loop instruction count grew from {} to {}",
+                old.hot_instructions, new.hot_instructions
+            ),
+        ));
+    }
+    report
+}
+
+fn clamped_f64(value: u128) -> f64 {
+    u32::try_from(value).map_or_else(|_| f64::from(u32::MAX), f64::from)
+}
+
+pub fn arithmetic_intensity(loop_stats: &LoopResources) -> f64 {
+    let bytes = clamped_f64(loop_stats.bytes_accessed.max(1).cast_unsigned());
+    let operations = u128::try_from(loop_stats.arithmetic_ops).unwrap_or(u128::MAX);
+    clamped_f64(operations) / bytes
+}
+
+pub const fn compute_operation_count(op: BinaryOp) -> bool {
+    matches!(
+        op,
+        BinaryOp::Add
+            | BinaryOp::Subtract
+            | BinaryOp::Multiply
+            | BinaryOp::Divide
+            | BinaryOp::Remainder
+    )
 }

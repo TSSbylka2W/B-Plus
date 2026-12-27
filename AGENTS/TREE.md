@@ -13,7 +13,7 @@ C:\B-Plus\
 ├── .github/workflows/ci.yml
 ├── .gitignore
 ├── AGENTS/                 документация для разработчиков и агентов (AGENTS_TREE.md)
-├── Cargo.toml              workspace: 16 крейтов, edition 2024, lints
+├── Cargo.toml              workspace: 17 крейтов, edition 2024, lints
 ├── Cargo.lock              только bpc-* (внешних зависимостей в workspace нет)
 ├── CODE_RULES.md           правила кода, стека, сборки, диагностики
 ├── README.md               обзор, сборка, команды, тесты (RU + EN)
@@ -78,7 +78,8 @@ crates/
 │                      opt_soa_{addr,fields,init,layout,model,scan,tests,zero,
 │                      zero_ranges}, opt_synth_{bridge,bridge_tests,expr,facts},
 │                      opt_whole_{apply,clone,consts,program,program_tests,sites}),
-│                      verify, fuzz_gen/ops/shrink (234)
+│                      verify_{xray,taint,memory,memory_geom,dual,dual_rules,cfg,
+│                      resources,system,system_tests}, verify, fuzz_gen/ops/shrink (251)
 ├── bpc-llvm/          LLVM IR, аннотации, emit_{select,vector,proof,division,
 │                      scan,rotate,store}, SSA по Брауну (ssa.rs, ssa_cfg.rs),
 │                      liveness/pruned phi (ssa_live.rs) и phi в emit_fn.rs,
@@ -98,16 +99,19 @@ crates/
 │                      file_dir/{sort,unix_list,unix_make,win_list,win_make}
 │                      (`file_list`/`file_make_dir`), runtime* (asm, mmio,
 │                      uring, linux_thread, perf, raw_net, csprng, futex),
-│                      bsp_runtime, win_*, assembler_tests (120)
+│                      bsp_runtime, win_*, verify_clobber{,_tests},
+│                      assembler_tests (120)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
 │                      exec_* (включая exec_scan) (30)
+├── bpc-verify/        ось 7: дифференциальный суд VM/native x64/LLVM/GPU,
+│                      generator/mutator/campaign/shrinker, clobber-отчёт (5)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
-│                      fixer, formatter, doctor, tester, dump, graph*, hlsl*,
-│                      explain*, render, diag_log, llms, init, mcp*, check_cache*;
-│                      tests/{build_command,lessons,tooling,differential,
-│                      differential_float_vectors,support,vector_copy,
-│                      field_diff,stream_fusion,select_inline,neuro_algebra,
-│                      file_dirs} (72)
+│                      fixer, formatter, doctor, tester, verify, dump, graph*,
+│                      hlsl*, explain*, render, diag_log, llms, init, mcp*,
+│                      check_cache*; tests/{build_command,lessons,tooling,
+│                      differential,differential_float_vectors,support,
+│                      vector_copy,field_diff,stream_fusion,select_inline,
+│                      neuro_algebra,file_dirs,verify_command} (72)
 ├── bpc-proto/         checksum, http/, packet/, websocket, tests/, benches/ (16)
 ├── bpc-synth/         e-graph/алгебраический синтез выражений (14)
 └── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random,
@@ -123,7 +127,9 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 (32-байтовые копии в широких векторных блоках), `field_diff`
 (zero-copy `field`/`view`), `stream_fusion` (Stream Fusion и `~>`),
 `select_inline` (ремап операндов `Select` при инлайне), `file_dirs`
-(`file_list`/`file_make_dir` в VM, native и LLVM).
+(`file_list`/`file_make_dir` в VM, native и LLVM), `verify_command`
+(7-осевой `bpc verify`, `V1-CAST-LOSS` и справка). Ось 7 дифференциального
+суда живёт в `bpc-verify` (генератор, мутатор, кампания, шаринкер).
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,

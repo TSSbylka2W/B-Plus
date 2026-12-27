@@ -36,6 +36,7 @@ impl ClobberMask {
         code < 16 && (self.bits >> code) & 1 != 0
     }
 
+    #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self {
             bits: self.bits | other.bits,

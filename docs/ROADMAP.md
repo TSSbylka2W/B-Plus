@@ -5,7 +5,7 @@
 
 ## 1. Текущее состояние
 
-`bpc 0.0.0.10` — Rust-workspace из 16 крейтов, edition 2024, исходники
+`bpc 0.0.0.10` — Rust-workspace из 17 крейтов, edition 2024, исходники
 `.bplus`. Конвейер:
 
 ```text

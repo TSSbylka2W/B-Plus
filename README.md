@@ -8,7 +8,7 @@
 view-структуры `field Name : Bytes<N>`, векторы `u8x16`/`BitPlane<N>`,
 автоматы `state` с `timeout` и `final state`. Название языка пишется
 **B-Plus** (не `B+`); исходники — `.bplus`. Компилятор
-`bpc` (`0.0.0.10`) написан на Rust (workspace из 16 крейтов, edition 2024)
+`bpc` (`0.0.0.10`) написан на Rust (workspace из 17 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
 внешнего линкера, libc и CRT.
 
@@ -414,6 +414,7 @@ bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
 bpc test <file>
+bpc verify <file>
 bpc ir <file>        # MIR
 bpc hir <file>       # HIR
 bpc bir <file>       # BIR (псевдоним: bpc bpl)
@@ -444,6 +445,13 @@ bpc --help
 - `bpc check` печатает `ok` при успехе. Диагностики:
   `{file}:{start}:{end}: {severity}[{id}]: {message}`, затем `  help: ...`,
   `  fix [safety]: ...`.
+- `bpc verify` запускает 7-осевую проверку компилятора и печатает отчёт по
+  осям 1–7, находки `V1-*`…`V7-*`, `result: passed|failed (N finding(s))` и
+  `engines: ...`; при находках возвращает код 1. Ось 7 сравнивает вывод VM,
+  native x64 и LLVM (если найден `clang`); GPU выполняется только внешним
+  валидатором `BPC_GPU_VALIDATOR`, иначе честно помечается
+  `unavailable`/`skipped` и не считается провалом. Сужающее приведение
+  (`i64 as i8`) даёт `V1-CAST-LOSS`.
 
 ## 7. Тесты
 
@@ -456,7 +464,8 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 ```
 
 `tests/lessons/` проверяется `crates/bpc-cli/tests/lessons.rs`; VM/native/LLVM
-сравниваются в `crates/bpc-cli/tests/differential.rs`. В `tests/e2e/cases.txt`
+сравниваются в `crates/bpc-cli/tests/differential.rs`; 7-осевой `bpc verify`
+проверяется в `crates/bpc-cli/tests/verify_command.rs`. В `tests/e2e/cases.txt`
 82 кейса: Windows — 82, Linux-цель — 79 (3 Windows-only: `threads`, `atomics`,
 `thread_pool`; ELF-образы на Windows-хосте проверяются структурно; 2 LLVM-кейса
 без `clang` в `PATH` проверяются по маркерам IR). Раннер хранит временные файлы

@@ -15,7 +15,7 @@ base      : 0bd955f (Add neuro SIMD/tropical engine, unified verification, synth
             NUMA-топология, BSP-планировщик), synth-мост equality saturation
             и свёртка пустых Goto; плюс незавершённые правки парсера/хира
             (neuro_bits/neuro_soa) и strict-правил
-компилятор: bpc 0.0.0.10, Rust workspace из 16 крейтов, edition 2024
+компилятор: bpc 0.0.0.10, Rust workspace из 17 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
 ```

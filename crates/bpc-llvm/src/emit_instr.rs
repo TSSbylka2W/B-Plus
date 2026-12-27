@@ -104,9 +104,7 @@ impl FnEmitter<'_> {
                 args,
                 sret,
             } => self.emit_call(block, position, *dest, *callee, args, *sret),
-            MirInstr::Opaque { name, .. } => Err(LlvmError::new(format!(
-                "LLVM backend does not support opaque operation `{name}`"
-            ))),
+            MirInstr::Opaque { name, .. } => Err(opaque_error(name)),
             _ => Ok(()),
         };
         outcome?;
@@ -295,4 +293,10 @@ impl FnEmitter<'_> {
         self.store_reg(dest, &pointer);
         Ok(())
     }
+}
+
+fn opaque_error(name: &str) -> LlvmError {
+    LlvmError::new(format!(
+        "LLVM backend does not support opaque operation `{name}`"
+    ))
 }

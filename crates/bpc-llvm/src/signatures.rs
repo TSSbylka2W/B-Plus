@@ -203,8 +203,7 @@ pub fn param_attributes(function: &MirFunction, signature: &FuncSig) -> Vec<Stri
         if matches!(ty, Ty::MutRef(_) | Ty::Ptr(_)) {
             parts.push("noalias".to_owned());
         }
-        let pointer = is_slice(ty)
-            || signature.param_ptrs.get(index).copied().unwrap_or(false);
+        let pointer = is_slice(ty) || signature.param_ptrs.get(index).copied().unwrap_or(false);
         if pointer {
             parts.push("nonnull".to_owned());
             if let Some(align) = pointee_align(ty)

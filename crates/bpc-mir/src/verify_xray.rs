@@ -1,239 +1,281 @@
-use crate::ir::{MirFunction, MirInstr, MirProgram, MirTerminator};
-use crate::opt::defined_vreg;
+use crate::ids::MirVReg;
+use crate::ir::{MirFunction, MirInstr, MirProgram};
 use crate::opt_galois_sparse::solve;
 use crate::opt_lattice::Fact;
 use crate::opt_lattice_sparse::{Scratch, transfer_instr};
-use bpc_parser::ast::BinaryOp;
+use crate::verify_system::{Axis, AxisFinding, AxisReport};
+use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::{IntKind, Ty};
 
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum XrayIssue {
-    ShiftOutOfRange {
-        function: String,
-        block: usize,
-        amount: i64,
-    },
-    DivideByZero {
-        function: String,
-        block: usize,
-    },
-    SignedDivisionOverflow {
-        function: String,
-        block: usize,
-    },
-    HighBitsLost {
-        function: String,
-        block: usize,
-        bits: u32,
-    },
+pub fn verify_program(program: &MirProgram) -> AxisReport {
+    let mut report = AxisReport::new(
+        Axis::Xray,
+        0,
+        "Interval x KnownBits abstract interpretation",
+    );
+    for function in &program.functions {
+        verify_function(function, &mut report);
+    }
+    if report.checked == 0 {
+        report.summary.push_str("; no supported function bodies");
+    }
+    report
 }
 
-#[derive(Clone, Debug)]
-pub struct XrayReport {
-    pub issues: Vec<XrayIssue>,
-    pub facts: Vec<Fact>,
-    pub mul_high_sites: usize,
-    pub shift_sites: usize,
-    pub solved: bool,
-}
-
-fn mul_high_fact(left: Fact, right: Fact) -> Fact {
-    if let (Some(first), Some(second)) = (left.exact(), right.exact()) {
-        let product = u128::from(first) * u128::from(second);
-        let high = u64::try_from(product >> 64).unwrap_or(0);
-        return Fact::constant_bits(high);
-    }
-    if left.bits.is_zero() || right.bits.is_zero() {
-        return Fact::constant_bits(0);
-    }
-    let upper = !0_u64 << 32;
-    if left.bits.zeros & upper == upper && right.bits.zeros & upper == upper {
-        return Fact::constant_bits(0);
-    }
-    Fact::top()
-}
-
-fn target_bounds(kind: IntKind) -> (i128, i128) {
-    let bits = kind.bits();
-    if bits == 64 {
-        return if kind.is_signed() {
-            (i128::from(i64::MIN), i128::from(i64::MAX))
-        } else {
-            (0, i128::from(u64::MAX))
+fn verify_function(function: &MirFunction, report: &mut AxisReport) {
+    let Some(solution) = solve(function) else {
+        return;
+    };
+    let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
+    let mut scratch = Scratch::new(function.vregs.len());
+    for (block_index, block) in function.blocks.iter().enumerate() {
+        let Some(live) = solution.live.live_list.get(block_index) else {
+            continue;
         };
-    }
-    let span = 1_i128 << bits;
-    if kind.is_signed() {
-        (-(span / 2), span / 2 - 1)
-    } else {
-        (0, span - 1)
+        let Some(state) = solution.states.get(block_index).and_then(Option::as_ref) else {
+            continue;
+        };
+        scratch.load(live, state);
+        for instr in &block.instrs {
+            report.checked = report.checked.saturating_add(1);
+            inspect_instr(function, block_index, instr, &scratch, &types, report);
+            transfer_instr(instr, &mut scratch, &types);
+        }
     }
 }
 
-fn shift_amount(fact: Fact) -> Option<i64> {
-    fact.exact().map(|bits| bits.cast_signed())
-}
-
-fn check_binary(
+fn inspect_instr(
     function: &MirFunction,
     block: usize,
-    op: BinaryOp,
-    left: Fact,
-    right: Fact,
-    issues: &mut Vec<XrayIssue>,
-    shift_sites: &mut usize,
+    instr: &MirInstr,
+    scratch: &Scratch,
+    types: &[Ty],
+    report: &mut AxisReport,
 ) {
-    match op {
-        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => {
-            *shift_sites += 1;
-            if let Some(amount) = shift_amount(right)
-                && !(0..64).contains(&amount)
-            {
-                issues.push(XrayIssue::ShiftOutOfRange {
-                    function: function.name.clone(),
-                    block,
-                    amount,
-                });
-            }
+    match instr {
+        MirInstr::Binary {
+            dest,
+            op,
+            left,
+            right,
+        } => {
+            let left_fact = scratch.get(*left);
+            let right_fact = scratch.get(*right);
+            let left_ty = value_type(types, *left);
+            inspect_binary(
+                function, block, *op, left_fact, right_fact, &left_ty, report,
+            );
+            let _ = dest;
         }
-        BinaryOp::Divide | BinaryOp::Remainder => {
-            let zero = right.exact().is_some_and(|bits| bits == 0);
-            if zero {
-                issues.push(XrayIssue::DivideByZero {
-                    function: function.name.clone(),
-                    block,
-                });
-                return;
-            }
-            let min = i64::MIN.cast_unsigned();
-            let minus_one = (-1_i64).cast_unsigned();
-            if left.exact() == Some(min)
-                && right.exact() == Some(minus_one)
-                && op == BinaryOp::Divide
-            {
-                issues.push(XrayIssue::SignedDivisionOverflow {
-                    function: function.name.clone(),
-                    block,
-                });
-            }
+        MirInstr::Unary { op, operand, .. } => {
+            inspect_unary(function, block, *op, scratch.get(*operand), report);
+        }
+        MirInstr::Cast {
+            operand, target, ..
+        } => {
+            let source_ty = value_type(types, *operand);
+            inspect_cast(
+                function,
+                block,
+                scratch.get(*operand),
+                &source_ty,
+                target,
+                report,
+            );
         }
         _ => {}
     }
 }
 
-fn check_cast(
+fn value_type(types: &[Ty], reg: MirVReg) -> Ty {
+    types.get(reg.index()).cloned().unwrap_or(Ty::Any)
+}
+
+fn inspect_binary(
+    function: &MirFunction,
+    block: usize,
+    op: BinaryOp,
+    left: Fact,
+    right: Fact,
+    left_ty: &Ty,
+    report: &mut AxisReport,
+) {
+    match op {
+        BinaryOp::Divide | BinaryOp::Remainder => {
+            inspect_division(function, block, left, right, report);
+        }
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => {
+            inspect_shift(function, block, op, left, right, report);
+        }
+        BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply if is_i64_width(left_ty) => {
+            inspect_arithmetic(function, block, op, left, right, report);
+        }
+        _ => {}
+    }
+}
+
+fn is_i64_width(ty: &Ty) -> bool {
+    matches!(ty, Ty::Int(IntKind::I64 | IntKind::U64))
+}
+
+fn inspect_division(
+    function: &MirFunction,
+    block: usize,
+    left: Fact,
+    right: Fact,
+    report: &mut AxisReport,
+) {
+    if right.range.lo == 0 && right.range.hi == 0 {
+        report.push(AxisFinding::new(
+            "V1-DIV-ZERO",
+            &function.name,
+            Some(block),
+            "divisor is provably zero",
+        ));
+    }
+    if left.exact() == Some(i64::MIN.cast_unsigned()) && right.exact() == Some(u64::MAX) {
+        report.push(AxisFinding::new(
+            "V1-DIV-OVERFLOW",
+            &function.name,
+            Some(block),
+            "i64::MIN / -1 overflows x64 idiv and wraps in the VM",
+        ));
+    }
+}
+
+fn inspect_shift(
+    function: &MirFunction,
+    block: usize,
+    op: BinaryOp,
+    left: Fact,
+    right: Fact,
+    report: &mut AxisReport,
+) {
+    let Some(amount) = right.exact() else {
+        return;
+    };
+    if amount >= 64 {
+        report.push(AxisFinding::new(
+            "V1-SHIFT-RANGE",
+            &function.name,
+            Some(block),
+            format!("shift amount {amount} is outside 0..63"),
+        ));
+        return;
+    }
+    if op != BinaryOp::ShiftLeft || amount == 0 {
+        return;
+    }
+    let lost_mask = !0_u64 << (64 - amount);
+    if left.bits.ones & lost_mask != 0 {
+        report.push(AxisFinding::new(
+            "V1-SHIFT-HIGH-LOSS",
+            &function.name,
+            Some(block),
+            format!("left shift by {amount} drops provably set high bits"),
+        ));
+    }
+}
+
+fn inspect_arithmetic(
+    function: &MirFunction,
+    block: usize,
+    op: BinaryOp,
+    left: Fact,
+    right: Fact,
+    report: &mut AxisReport,
+) {
+    let overflows = match op {
+        BinaryOp::Add => {
+            i128::from(left.range.lo) + i128::from(right.range.lo) > i128::from(i64::MAX)
+                || i128::from(left.range.hi) + i128::from(right.range.hi) < i128::from(i64::MIN)
+        }
+        BinaryOp::Subtract => {
+            i128::from(left.range.lo) - i128::from(right.range.hi) > i128::from(i64::MAX)
+                || i128::from(left.range.hi) - i128::from(right.range.lo) < i128::from(i64::MIN)
+        }
+        BinaryOp::Multiply => multiply_overflows(left.range, right.range),
+        _ => false,
+    };
+    if overflows {
+        report.push(AxisFinding::new(
+            "V1-WRAP",
+            &function.name,
+            Some(block),
+            format!("{op:?} provably wraps modulo 2^64"),
+        ));
+    }
+}
+
+fn multiply_overflows(left: crate::opt_range::Range, right: crate::opt_range::Range) -> bool {
+    let corners = [
+        i128::from(left.lo) * i128::from(right.lo),
+        i128::from(left.lo) * i128::from(right.hi),
+        i128::from(left.hi) * i128::from(right.lo),
+        i128::from(left.hi) * i128::from(right.hi),
+    ];
+    let upper = i128::from(i64::MAX);
+    let lower = i128::from(i64::MIN);
+    corners.iter().all(|value| *value > upper) || corners.iter().all(|value| *value < lower)
+}
+
+fn inspect_unary(
+    function: &MirFunction,
+    block: usize,
+    op: UnaryOp,
+    operand: Fact,
+    report: &mut AxisReport,
+) {
+    if op != UnaryOp::Negate {
+        return;
+    }
+    if operand.range.lo == i64::MIN && operand.range.hi == i64::MIN {
+        report.push(AxisFinding::new(
+            "V1-NEG-OVERFLOW",
+            &function.name,
+            Some(block),
+            "negation of i64::MIN wraps",
+        ));
+    }
+}
+
+fn inspect_cast(
     function: &MirFunction,
     block: usize,
     operand: Fact,
+    source: &Ty,
     target: &Ty,
-    issues: &mut Vec<XrayIssue>,
+    report: &mut AxisReport,
 ) {
     let Ty::Int(kind) = target else {
         return;
     };
-    let (lo, hi) = target_bounds(*kind);
-    let source_lo = i128::from(operand.range.lo);
-    let source_hi = i128::from(operand.range.hi);
-    if source_lo < lo || source_hi > hi {
-        issues.push(XrayIssue::HighBitsLost {
-            function: function.name.clone(),
-            block,
-            bits: kind.bits(),
-        });
+    if kind.bits() >= 64 || !source.is_integer() {
+        return;
+    }
+    if cast_loses_information(operand, *kind) {
+        report.push(AxisFinding::new(
+            "V1-CAST-LOSS",
+            &function.name,
+            Some(block),
+            format!(
+                "narrowing cast to `{}` discards provable high bits",
+                kind.name()
+            ),
+        ));
     }
 }
 
-fn record_fact(facts: &mut [Fact], dest: crate::ids::MirVReg, fact: Fact) {
-    if let Some(slot) = facts.get_mut(dest.index()) {
-        *slot = if *slot == Fact::top() {
-            fact
-        } else {
-            slot.join(fact)
-        };
+fn cast_loses_information(operand: Fact, target: IntKind) -> bool {
+    let bits = target.bits();
+    let mask = (1_u64 << bits) - 1;
+    if operand.bits.ones & !mask != 0 {
+        return true;
     }
-}
-
-pub fn xray_function(function: &MirFunction) -> XrayReport {
-    let mut report = XrayReport {
-        issues: Vec::new(),
-        facts: vec![Fact::top(); function.vregs.len()],
-        mul_high_sites: 0,
-        shift_sites: 0,
-        solved: false,
-    };
-    let Some(solution) = solve(function) else {
-        return report;
-    };
-    report.solved = true;
-    let types: Vec<Ty> = function.vregs.iter().map(|info| info.ty.clone()).collect();
-    let mut scratch = Scratch::new(function.vregs.len());
-    for (index, block) in function.blocks.iter().enumerate() {
-        let Some(entry) = solution.states.get(index).and_then(Option::as_ref) else {
-            continue;
-        };
-        let Some(live) = solution.live.live_list.get(index) else {
-            continue;
-        };
-        scratch.load(live, entry);
-        for &reg in live {
-            record_fact(&mut report.facts, reg, scratch.get(reg));
-        }
-        for instr in &block.instrs {
-            match instr {
-                MirInstr::Binary {
-                    op, left, right, ..
-                } => {
-                    let first = scratch.get(*left);
-                    let second = scratch.get(*right);
-                    check_binary(
-                        function,
-                        index,
-                        *op,
-                        first,
-                        second,
-                        &mut report.issues,
-                        &mut report.shift_sites,
-                    );
-                    transfer_instr(instr, &mut scratch, &types);
-                }
-                MirInstr::MulHigh { dest, left, right } => {
-                    report.mul_high_sites += 1;
-                    let fact = mul_high_fact(scratch.get(*left), scratch.get(*right));
-                    scratch.set(*dest, fact);
-                }
-                MirInstr::Cast {
-                    dest,
-                    operand,
-                    target,
-                } => {
-                    check_cast(function, index, scratch.get(*operand), target, &mut report.issues);
-                    transfer_instr(instr, &mut scratch, &types);
-                    record_fact(&mut report.facts, *dest, scratch.get(*dest));
-                }
-                _ => transfer_instr(instr, &mut scratch, &types),
-            }
-            if let Some(dest) = defined_vreg(instr) {
-                record_fact(&mut report.facts, dest, scratch.get(dest));
-            }
-        }
-        if let Some(MirTerminator::Branch { condition, .. }) = &block.terminator {
-            record_fact(&mut report.facts, *condition, scratch.get(*condition));
-        }
+    if target.is_signed() {
+        let limit = 1_i64 << (bits - 1);
+        operand.range.lo < -limit || operand.range.hi >= limit
+    } else {
+        operand.range.lo < 0 || operand.range.hi > i64::try_from(mask).unwrap_or(i64::MAX)
     }
-    report.issues.sort();
-    report.issues.dedup();
-    report
-}
-
-pub fn audit_xray_program(program: &MirProgram) -> Vec<XrayIssue> {
-    let mut issues = Vec::new();
-    for function in &program.functions {
-        if function.secret {
-            continue;
-        }
-        issues.extend(xray_function(function).issues);
-    }
-    issues.sort();
-    issues.dedup();
-    issues
 }

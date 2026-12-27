@@ -223,37 +223,10 @@ impl Uni<'_> {
         if let Some(result) = self.emit_vector_instr(instr) {
             return result;
         }
+        if let Some(result) = self.emit_plain_instr(instr) {
+            return result;
+        }
         match instr {
-            MirInstr::Const { dest, value } => self.emit_const(*dest, value),
-            MirInstr::Copy { dest, source } => self.emit_copy(*dest, *source),
-            MirInstr::Binary {
-                dest,
-                op,
-                left,
-                right,
-            } => self.emit_binary(*dest, *op, *left, *right),
-            MirInstr::MulHigh { dest, left, right } => {
-                self.emit_mul_high(*dest, *left, *right)?;
-                Ok(())
-            }
-            MirInstr::Unary { dest, op, operand } => {
-                self.emit_unary(*dest, *op, *operand);
-                Ok(())
-            }
-            MirInstr::Cast {
-                dest,
-                operand,
-                target,
-            } => self.emit_cast(*dest, *operand, target),
-            MirInstr::Select {
-                dest,
-                condition,
-                then_value,
-                else_value,
-            } => {
-                self.emit_select(*dest, *condition, *then_value, *else_value);
-                Ok(())
-            }
             MirInstr::SlotAddr { dest, slot } => {
                 self.emit_slot_addr(*dest, slot.index());
                 Ok(())
@@ -322,6 +295,42 @@ impl Uni<'_> {
                 self.emit_prefetch(*address);
                 Ok(())
             }
+            other => Err(BackendError::new(format!(
+                "kernel `{}`: unsupported MIR instruction in universal PTX emitter: {other:?}",
+                self.function.name
+            ))),
+        }
+    }
+
+    fn emit_plain_instr(&mut self, instr: &MirInstr) -> Option<Result<(), BackendError>> {
+        Some(match instr {
+            MirInstr::Const { dest, value } => self.emit_const(*dest, value),
+            MirInstr::Copy { dest, source } => self.emit_copy(*dest, *source),
+            MirInstr::Binary {
+                dest,
+                op,
+                left,
+                right,
+            } => self.emit_binary(*dest, *op, *left, *right),
+            MirInstr::MulHigh { dest, left, right } => self.emit_mul_high(*dest, *left, *right),
+            MirInstr::Unary { dest, op, operand } => {
+                self.emit_unary(*dest, *op, *operand);
+                Ok(())
+            }
+            MirInstr::Cast {
+                dest,
+                operand,
+                target,
+            } => self.emit_cast(*dest, *operand, target),
+            MirInstr::Select {
+                dest,
+                condition,
+                then_value,
+                else_value,
+            } => {
+                self.emit_select(*dest, *condition, *then_value, *else_value);
+                Ok(())
+            }
             MirInstr::BoundsCheck { .. } | MirInstr::FuncAddr { .. } => Ok(()),
             MirInstr::Call {
                 dest,
@@ -329,11 +338,8 @@ impl Uni<'_> {
                 args,
                 sret: _,
             } => self.emit_call(*dest, *callee, args),
-            other => Err(BackendError::new(format!(
-                "kernel `{}`: unsupported MIR instruction in universal PTX emitter: {other:?}",
-                self.function.name
-            ))),
-        }
+            _ => return None,
+        })
     }
 
     fn emit_terminator(&mut self, terminator: Option<&MirTerminator>) {

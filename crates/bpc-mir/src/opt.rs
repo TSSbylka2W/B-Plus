@@ -1,40 +1,35 @@
 use crate::ids::MirVReg;
 use crate::ir::{MirFunction, MirInstr, MirProgram};
 use bpc_hir::{BuiltinFunction, FunctionId};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{LazyLock, Mutex};
 
 pub use crate::opt_const::{const_instr, set_const};
 
-thread_local! {
-    static PASS_PROFILE: std::cell::RefCell<std::collections::BTreeMap<&'static str, (f64, u64)>> =
-        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
-}
+static PASS_PROFILE: LazyLock<Mutex<BTreeMap<&'static str, (f64, u64)>>> =
+    LazyLock::new(|| Mutex::new(BTreeMap::new()));
 
 fn profile_pass(name: &'static str, start: std::time::Instant) {
     if std::env::var_os("BPC_PROFILE_PASSES").is_none() {
         return;
     }
     let ms = start.elapsed().as_secs_f64() * 1000.0;
-    let _ = PASS_PROFILE.try_with(|cell| {
-        if let Ok(mut map) = cell.try_borrow_mut() {
-            let entry = map.entry(name).or_insert((0.0, 0));
-            entry.0 += ms;
-            entry.1 += 1;
-        }
-    });
+    if let Ok(mut map) = PASS_PROFILE.lock() {
+        let entry = map.entry(name).or_insert((0.0, 0));
+        entry.0 += ms;
+        entry.1 += 1;
+    }
 }
 
 fn dump_profile() {
     if std::env::var_os("BPC_PROFILE_PASSES").is_none() {
         return;
     }
-    let _ = PASS_PROFILE.try_with(|cell| {
-        if let Ok(map) = cell.try_borrow() {
-            for (name, (ms, calls)) in map.iter() {
-                eprintln!("PASS {name}: {ms:.2} ms calls={calls}");
-            }
+    if let Ok(map) = PASS_PROFILE.lock() {
+        for (name, (ms, calls)) in map.iter() {
+            eprintln!("PASS {name}: {ms:.2} ms calls={calls}");
         }
-    });
+    }
 }
 
 pub fn optimize_program(program: &mut MirProgram) {

@@ -27,11 +27,5 @@ pub fn lower_noop_casts(function: &mut MirFunction) {
 }
 
 fn noop_cast(source: &Ty, target: &Ty) -> bool {
-    if matches!(source, Ty::F32 | Ty::F64) || matches!(target, Ty::F32 | Ty::F64 | Ty::Bool) {
-        return false;
-    }
-    match target {
-        Ty::Int(kind) => kind.bits() >= 64,
-        _ => true,
-    }
+    source == target
 }

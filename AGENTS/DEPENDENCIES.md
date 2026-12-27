@@ -3,12 +3,12 @@
 ## 1. Замыкание зависимостей
 
 ```text
-Dep(workspace) = { bpc-* }              (16 крейтов, path-зависимости)
+Dep(workspace) = { bpc-* }              (17 крейтов, path-зависимости)
 Dep(bpc-sys)   = { std, core }
 Dep(fuzz)      = { libfuzzer-sys }      (вне workspace, для fuzz-корпуса)
 ```
 
-`Cargo.lock` содержит только 16 крейтов `bpc-*`; внешних крейтов в
+`Cargo.lock` содержит только 17 крейтов `bpc-*`; внешних крейтов в
 workspace нет. `fuzz/` исключён из workspace и для обычной сборки не нужен.
 `rust-toolchain.toml` отсутствует.
 

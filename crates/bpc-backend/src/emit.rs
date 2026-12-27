@@ -211,9 +211,7 @@ impl<'a> Emitter<'a> {
                 left,
                 right,
             } => self.emit_binary_instr(*dest, *op, *left, *right),
-            MirInstr::MulHigh { dest, left, right } => {
-                self.emit_mul_high(*dest, *left, *right)
-            }
+            MirInstr::MulHigh { dest, left, right } => self.emit_mul_high(*dest, *left, *right),
             MirInstr::Unary { dest, op, operand } => {
                 let ty = self.vreg_ty(*operand);
                 self.load(*operand)?;

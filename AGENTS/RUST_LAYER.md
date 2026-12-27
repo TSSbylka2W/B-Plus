@@ -1,6 +1,6 @@
 # Rust-слой: границы и правила
 
-Компилятор B-Plus целиком реализован на Rust: workspace из 16 крейтов в
+Компилятор B-Plus целиком реализован на Rust: workspace из 17 крейтов в
 `crates/`, edition 2024, `0.0.0.10`. Внешних крейтов нет. Нативный путь
 не требует LLVM, libc, CRT или внешнего линкера; `clang` нужен только
 явному LLVM-режиму и `--release` на host-цели.
@@ -22,6 +22,7 @@
 | `bpc-llvm` | LLVM IR, аннотации, запуск `clang` | только host-триплет |
 | `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, рантаймы | `TOTAL=40`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320` |
 | `bpc-vm` | байткод-VM, встроенные функции | эталон для дифференциальных тестов; нативный путь её не использует |
+| `bpc-verify` | ось 7: дифференциальный суд VM/native/LLVM/GPU, генератор, мутатор, кампания, шаринкер | GPU только через `BPC_GPU_VALIDATOR`; иначе `unavailable`/`skipped` |
 | `bpc-proto` | IP/TCP/UDP, HTTP, WebSocket | общий код для тестов/инструментов |
 | `bpc-sys` | сокеты, IOCP/epoll/io_uring, SIMD | единственный крейт с `unsafe` |
 | `bpc-cli` | бинарник `bpc`, команды, `fmt`, `fix`, `explain`, `hlsl`, `graph` | единственный корень графа зависимостей |

@@ -1,184 +1,127 @@
-use crate::ir::{MirFunction, MirProgram};
-use crate::verify::verify_program;
-use crate::verify_cfg::{
-    CfgIssue, CfgSummary, audit_cfg_program, check_cfg_preservation, summarize_cfg,
-};
-use crate::verify_dual::{
-    EquivalenceMismatch, EquivalenceReport, audit_equivalence_program, check_equivalence,
-    check_equivalence_with_reference,
-};
-use crate::verify_geometry::{
-    GeometryIssue, GeometryReport, analyze_geometry_function, audit_geometry_program,
-};
-use crate::verify_resources::{
-    AllocationInLoop, ResourceReport, allocation_free, analyze_resources_function,
-    audit_resources_program, referenced_builtins,
-};
-use crate::verify_taint::{TaintReport, TaintSink, UseBeforeDef, audit_taint_program};
-use crate::verify_xray::{XrayIssue, XrayReport, audit_xray_program, xray_function};
-use bpc_hir::{BuiltinFunction, FunctionId};
-use crate::opt_roofline::RooflineModel;
-use std::collections::HashMap;
+use crate::ir::MirProgram;
 
-pub const AXES: [&str; 7] = [
-    "structure",
-    "xray",
-    "taint",
-    "geometry",
-    "cfg",
-    "dual",
-    "resources",
-];
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Axis {
+    Xray = 1,
+    Taint = 2,
+    Memory = 3,
+    Dual = 4,
+    Cfg = 5,
+    Resources = 6,
+    Differential = 7,
+}
 
-#[derive(Clone, Debug, Default)]
+impl Axis {
+    pub const ALL: [Self; 7] = [
+        Self::Xray,
+        Self::Taint,
+        Self::Memory,
+        Self::Dual,
+        Self::Cfg,
+        Self::Resources,
+        Self::Differential,
+    ];
+
+    pub const fn number(self) -> u8 {
+        self as u8
+    }
+
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Xray => "Interval x KnownBits bit X-ray",
+            Self::Taint => "Taint and clobber guard",
+            Self::Memory => "Polyhedral memory geometry",
+            Self::Dual => "Dual numbers and e-graph rules",
+            Self::Cfg => "Control-flow graph isomorphism",
+            Self::Resources => "Roofline and zero allocation",
+            Self::Differential => "VM / Native x64 / LLVM / GPU differential court",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AxisFinding {
+    pub code: &'static str,
+    pub function: String,
+    pub block: Option<usize>,
+    pub detail: String,
+}
+
+impl AxisFinding {
+    pub fn new(
+        code: &'static str,
+        function: impl Into<String>,
+        block: Option<usize>,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            code,
+            function: function.into(),
+            block,
+            detail: detail.into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AxisReport {
+    pub axis: Axis,
+    pub findings: Vec<AxisFinding>,
+    pub checked: usize,
+    pub summary: String,
+}
+
+impl AxisReport {
+    pub fn new(axis: Axis, checked: usize, summary: impl Into<String>) -> Self {
+        Self {
+            axis,
+            findings: Vec::new(),
+            checked,
+            summary: summary.into(),
+        }
+    }
+
+    pub fn push(&mut self, finding: AxisFinding) {
+        self.findings.push(finding);
+    }
+
+    pub fn passed(&self) -> bool {
+        self.findings.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SystemReport {
-    pub structure: Vec<String>,
-    pub xray: Vec<XrayIssue>,
-    pub xray_reports: Vec<XrayReport>,
-    pub taint: TaintReport,
-    pub geometry: Vec<GeometryIssue>,
-    pub geometry_reports: Vec<GeometryReport>,
-    pub cfg: Vec<CfgIssue>,
-    pub cfg_summaries: Vec<CfgSummary>,
-    pub equivalence: Vec<EquivalenceReport>,
-    pub resources: Vec<ResourceReport>,
-    pub loop_allocations: Vec<AllocationInLoop>,
-    pub builtins: Vec<FunctionId>,
+    pub axes: Vec<AxisReport>,
 }
 
 impl SystemReport {
-    pub fn compile_axes(&self) -> [bool; 7] {
-        [
-            self.structure.is_empty(),
-            self.xray.is_empty() && self.xray_reports.iter().all(|item| item.issues.is_empty()),
-            self.taint.uninitialized.is_empty() && self.taint.sinks.is_empty(),
-            self.geometry.is_empty(),
-            self.cfg.is_empty(),
-            self.equivalence
-                .iter()
-                .all(|report| report.mismatches.is_empty()),
-            self.loop_allocations.is_empty()
-                && self.resources.iter().all(allocation_free),
-        ]
+    pub const fn new(axes: Vec<AxisReport>) -> Self {
+        Self { axes }
     }
 
-    pub fn failed_axes(&self) -> Vec<&'static str> {
-        AXES.iter()
-            .zip(self.compile_axes())
-            .filter_map(|(name, ok)| if ok { None } else { Some(*name) })
-            .collect()
+    pub fn passed(&self) -> bool {
+        self.axes.iter().all(AxisReport::passed)
     }
 
-    pub fn is_clean(&self) -> bool {
-        self.compile_axes().iter().all(|ok| *ok)
+    pub fn findings(&self) -> usize {
+        self.axes.iter().map(|report| report.findings.len()).sum()
+    }
+
+    #[must_use]
+    pub fn with_axis(mut self, report: AxisReport) -> Self {
+        self.axes.push(report);
+        self
     }
 }
 
-pub fn audit_system(program: &MirProgram, file: &str) -> SystemReport {
-    let structure = match verify_program(program, file) {
-        Ok(()) => Vec::new(),
-        Err(error) => error
-            .into_diagnostics()
-            .iter()
-            .map(|item| item.message().to_owned())
-            .collect(),
-    };
-    let xray_reports = program
-        .functions
-        .iter()
-        .filter(|function| !function.secret)
-        .map(xray_function)
-        .collect();
-    let geometry_reports = program
-        .functions
-        .iter()
-        .filter(|function| !function.secret)
-        .map(analyze_geometry_function)
-        .collect();
-    let cfg_summaries: Vec<CfgSummary> = program.functions.iter().map(summarize_cfg).collect();
-    let resources = audit_resources_program(program);
-    let loop_allocations = resources
-        .iter()
-        .flat_map(|report| report.issues.iter().cloned())
-        .collect();
-    let mut builtins: Vec<FunctionId> = referenced_builtins(program).into_iter().collect();
-    builtins.sort();
-    SystemReport {
-        structure,
-        xray: audit_xray_program(program),
-        xray_reports,
-        taint: audit_taint_program(program),
-        geometry: audit_geometry_program(program),
-        geometry_reports,
-        cfg: audit_cfg_program(program),
-        cfg_summaries,
-        equivalence: Vec::new(),
-        resources,
-        loop_allocations,
-        builtins,
-    }
-}
-
-pub fn audit_optimization(before: &MirProgram, after: &MirProgram, file: &str) -> SystemReport {
-    let mut report = audit_system(after, file);
-    let mut cfg_mismatch = Vec::new();
-    for source in &before.functions {
-        if source.secret {
-            continue;
-        }
-        if let Some(target) = after.functions.iter().find(|item| item.id == source.id) {
-            cfg_mismatch.extend(check_cfg_preservation(source, target));
-        }
-    }
-    report.cfg.extend(cfg_mismatch);
-    report.equivalence = audit_equivalence_program(before, after);
-    report
-}
-
-pub fn check_dual_equivalence(
-    before: &MirFunction,
-    after: &MirFunction,
-    inputs: &[u64],
-) -> EquivalenceReport {
-    check_equivalence(before, after, inputs)
-}
-
-pub fn check_dual_reference(
-    before: &MirFunction,
-    after: &MirFunction,
-    inputs: &[u64],
-) -> EquivalenceReport {
-    check_equivalence_with_reference(before, after, inputs)
-}
-
-pub fn first_mismatch(reports: &[EquivalenceReport]) -> Option<EquivalenceMismatch> {
-    reports
-        .iter()
-        .flat_map(|report| report.mismatches.iter().cloned())
-        .next()
-}
-
-pub fn taint_findings(report: &TaintReport) -> Vec<UseBeforeDef> {
-    report.uninitialized.clone()
-}
-
-pub fn taint_sinks(report: &TaintReport) -> Vec<TaintSink> {
-    report.sinks.clone()
-}
-
-pub fn builtin_names(program: &MirProgram) -> HashMap<FunctionId, BuiltinFunction> {
-    program.builtins.iter().copied().collect()
-}
-
-pub fn resource_snapshot(
-    program: &MirProgram,
-    model: &RooflineModel,
-) -> Vec<ResourceReport> {
-    let builtins = builtin_names(program);
-    program
-        .functions
-        .iter()
-        .filter(|function| !function.secret)
-        .map(|function| analyze_resources_function(function, &builtins, model))
-        .collect()
+pub fn verify_program_axes(program: &MirProgram) -> SystemReport {
+    SystemReport::new(vec![
+        crate::verify_xray::verify_program(program),
+        crate::verify_taint::verify_program(program),
+        crate::verify_memory::verify_program(program),
+        crate::verify_dual::verify_program(program),
+        crate::verify_cfg::verify_program(program),
+        crate::verify_resources::verify_program(program),
+    ])
 }

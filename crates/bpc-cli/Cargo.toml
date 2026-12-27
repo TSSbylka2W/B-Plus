@@ -23,6 +23,7 @@ bpc-services = { path = "../bpc-services" }
 bpc-strict = { path = "../bpc-strict" }
 bpc-synth = { path = "../bpc-synth" }
 bpc-typecheck = { path = "../bpc-typecheck" }
+bpc-verify = { path = "../bpc-verify" }
 bpc-vm = { path = "../bpc-vm" }
 bpc-vault = { path = "../bpc-vault" }
 

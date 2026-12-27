@@ -82,6 +82,7 @@ mod string_runtime;
 mod text;
 mod uring_io;
 mod uring_runtime;
+mod verify_clobber;
 mod win_assert;
 mod win_atomics;
 mod win_console;
@@ -110,6 +111,10 @@ pub use codegen_dll::compile_dll;
 pub use codegen_free::{FreestandingOptions, compile as compile_freestanding};
 pub use codegen_pe::compile_pe;
 pub use error::BackendError;
+pub use verify_clobber::{
+    ClobberAbi, ClobberFinding, ClobberMask, ClobberReport, MASK_WORDS, register_name,
+    verify_function_clobbers, verify_program_clobbers,
+};
 
 pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     matches!(
@@ -131,3 +136,5 @@ mod backend_unit_tests;
 mod div_tests;
 #[cfg(test)]
 mod freestanding_tests;
+#[cfg(test)]
+mod verify_clobber_tests;

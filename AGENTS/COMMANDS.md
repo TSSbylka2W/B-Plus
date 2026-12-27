@@ -24,7 +24,7 @@ Windows-суффикса, бинарник — `./target/debug/bpc`.
 
 ## 2. Сборка компилятора
 
-Workspace: `Cargo.toml`, 16 крейтов, edition 2024, `0.0.0.10`. Отдельный
+Workspace: `Cargo.toml`, 17 крейтов, edition 2024, `0.0.0.10`. Отдельный
 `rust-toolchain.toml` не требуется; используется установленный stable (на
 Windows в этой среде — `stable-x86_64-pc-windows-gnu`).
 
@@ -44,14 +44,15 @@ cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warni
 cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```
 
-`cargo test --workspace` включает unit-тесты 16 крейтов и интеграционные
+`cargo test --workspace` включает unit-тесты 17 крейтов и интеграционные
 наборы: `tests/lessons.rs` (14 исходников `tests/lessons/`, каждый обязан
 быть отклонён с ожидаемым кодом), `tests/tooling.rs`
 (`llms`/`init`/`mcp`/`graph`), `tests/differential.rs` (VM/native/LLVM),
 `tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
 `tests/stream_fusion.rs`, `tests/select_inline.rs`,
 `tests/new_optimizations.rs`, `tests/advanced_optimizations.rs`,
-`tests/tensor_optimizations.rs`. База: 724 теста.
+`tests/tensor_optimizations.rs`, `tests/verify_command.rs` (`bpc verify`).
+База: 919 тестов.
 
 ## 4. Команды `bpc`
 
@@ -63,6 +64,7 @@ bpc emit-llvm <file> [-o <output.ll>]
 bpc check <file>
 bpc strict <file>
 bpc test <file>
+bpc verify <file>
 bpc ir <file>
 bpc hir <file>
 bpc bir <file>        # псевдоним: bpc bpl <file>
@@ -166,7 +168,37 @@ run(file, flags) =
 .\target\debug\bpc.exe test examples\inline_tests.bplus
 ```
 
-### 4.6. Дампы IR и графов
+### 4.6. `bpc verify`
+
+Запускает 7-осевую проверку компилятора. Понижение идёт через
+`bpc_verify::lower_source` (parser → resolver → typecheck → strict → HIR → BIR
+→ MIR → optimize → `verify_program`), чтобы hard-style отказы не скрывали
+находки осей; например, сужающее приведение `i64 as i8` даёт `V1-CAST-LOSS`.
+Команда печатает строки `axis 1`…`axis 7` со статусом `ok`/`FAIL`, находки
+`V1-*`…`V7-*`, `result: passed|failed (N finding(s))` и `engines: ...`;
+возвращает 0 при отсутствии находок и 1 при находках или ошибке компиляции.
+
+| Ось | Проверка |
+|-----|----------|
+| 1 | Interval × KnownBits bit X-ray (приведения, деления, сдвиги, переполнения) |
+| 2 | Taint-матрица `[u64; 4]` и clobber-guard бэкенда (живые регистры при вызовах/делении) |
+| 3 | Полиэдральная геометрия памяти: аффинные следы, 64-байтовые линии кэша, OOB/aliasing/off-by-one |
+| 4 | Дуальные числа и правила e-graph на граничном корпусе |
+| 5 | CFG: завершаемость, потерянный `return`, бесконечные и новые циклы |
+| 6 | Roofline/zero-alloc: горячие циклы, аллокации, SIMD-ширина и модель регистров |
+| 7 | Дифференциальный суд VM / native x64 / LLVM / GPU: генератор, мутатор, кампания и шаринкер |
+
+Ось 7 сравнивает нормализованный stdout движков; при расхождении или падении
+печатает `V7-DIFF-MISMATCH`/`V7-ENGINE-FAILURE` и сокращённый шаринкером
+контрпример (≤ 5 строк). GPU-движок выполняется только через внешний
+валидатор из `BPC_GPU_VALIDATOR`; без него он помечается
+`unavailable`/`skipped` и не считается провалом.
+
+```powershell
+.\target\debug\bpc.exe verify examples\hello.bplus
+```
+
+### 4.7. Дампы IR и графов
 
 | Команда | Вывод |
 |---------|-------|
@@ -178,7 +210,7 @@ run(file, flags) =
 | `bpc loops <file>` | естественные циклы MIR |
 | `bpc graph <file>` | PLAN/pipeline: Mermaid `stateDiagram-v2` / `flowchart` |
 
-### 4.7. `bpc graph`
+### 4.8. `bpc graph`
 
 Парсит файл без typecheck/strict. По умолчанию — Mermaid: состояния PLAN с
 переходами `on`/`always` (guard помечается `[guard]`), финальные состояния
@@ -193,7 +225,7 @@ run(file, flags) =
 .\target\debug\bpc.exe graph examples\stage9_unified.bplus --html -o frame.html
 ```
 
-### 4.8. `bpc fmt` и `bpc fix`
+### 4.9. `bpc fmt` и `bpc fix`
 
 - `fmt`: по токенам, 4 пробела на уровень, пробелы вокруг операторов,
   пустые блоки `{}`, `} else {`, однострочные заголовки `for`; комментарии
@@ -205,7 +237,7 @@ run(file, flags) =
   исходник; с `-w` перезаписывает, только если исходник изменился. Ошибки
   MIR/бэкенда не исправляет.
 
-### 4.9. `bpc explain`
+### 4.10. `bpc explain`
 
 Карточка кода (синхронизирована с `AGENTS/ERROR_CODES.md`): заголовок, слой
 каталога, шаблон сообщения, подсказка, пример. Код: `E0301`, `e0301` или
@@ -215,7 +247,7 @@ JSON `bpc.explain/1` (`schema`, `id`, `title`, `stage`, `message`, `help`,
 `example`, `docs`). Всего 119 активных кодов. Единственная команда с
 `--format`.
 
-### 4.10. `bpc dll`
+### 4.11. `bpc dll`
 
 PE32+ DLL на любом хосте (исполнение — только Windows): `DllMain`-заглушка
 возвращает 1; таблица экспорта — `export fn` плюс `-exports`/`--exports`;
@@ -225,12 +257,12 @@ PE32+ DLL на любом хосте (исполнение — только Wind
 .\target\debug\bpc.exe dll examples\hello.bplus -o hello.dll -exports bplus_start
 ```
 
-### 4.11. `bpc hlsl`
+### 4.12. `bpc hlsl`
 
 HLSL из `pipeline`: ресурсы `input`/`transient`/`output`/`texture*`/
 `structured`, проходы, `dispatch`, `#include`, `tN`/`uN`. Без `-o` — stdout.
 
-### 4.12. `bpc llms`, `bpc init`, `bpc mcp`
+### 4.13. `bpc llms`, `bpc init`, `bpc mcp`
 
 - `llms` печатает встроенный `llms.txt` (язык, команды, stdlib, MCP).
 - `init [dir]` создаёт `main.bplus` (`print("hello from B-Plus")`) и `llms.txt`
@@ -247,7 +279,7 @@ HLSL из `pipeline`: ресурсы `input`/`transient`/`output`/`texture*`/
   Ошибка JSON — `-32700`, неизвестный метод — `-32601`; сервер работает до
   EOF на stdin.
 
-### 4.13. `bpc doctor`
+### 4.14. `bpc doctor`
 
 Собирает встроенный исходник в PE и ELF, проверяет размеры ≥ 64 байт,
 печатает версию, хост, цели, конвейер, `llvm:` и self-test. `llvm:` —
@@ -294,6 +326,7 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 |------------|----------|------------|
 | `BPC_DIAG_LOG` | путь к файлу | JSONL-журнал неуспешных (`Err`) вызовов `bpc` |
 | `BPC_CLANG` | путь к `clang` | приоритетный поиск компилятора LLVM |
+| `BPC_GPU_VALIDATOR` | путь к исполняемому файлу | внешний GPU-валидатор для оси 7 `bpc verify`; без него GPU помечается `unavailable`/`skipped` |
 
 | Код `bpc` | Значение |
 |-----------|----------|

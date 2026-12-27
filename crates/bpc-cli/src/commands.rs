@@ -18,6 +18,7 @@ Usage:
   bpc check <file>    parse, check and lower a B-Plus program
   bpc strict <file>   run the strict checker on a B-Plus program
   bpc test <file>     compile and run inline test blocks from a B-Plus program
+  bpc verify <file>   run the 7-axis compiler verification (X-ray, taint, memory, duals, CFG, roofline, VM/native/LLVM/GPU differential)
   bpc ir <file>       print the lowered MIR for a B-Plus program
   bpc hir <file>      print the lowered HIR for a B-Plus program
   bpc bir <file>      print the lowered BIR for a B-Plus program
@@ -124,6 +125,7 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
             write_stdout(b"ok\n").map(|()| 0)
         }
         Command::Test(path) => crate::tester::run(&path),
+        Command::Verify(path) => crate::verify::run(&path),
         Command::Doctor => {
             let text = crate::doctor::run()?;
             write_stdout(text.as_bytes()).map(|()| 0)

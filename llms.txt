@@ -10,6 +10,7 @@ checking, explicit ownership resources, Arena/PLAN state machines, and native/LL
 - `bpc strict <file>` run the strict checker only
 - `bpc test <file>` compile and run inline test blocks
 - `bpc test --audit <file>` run inline tests plus mutation audit checks
+- `bpc verify <file>` run the 7-axis compiler verification (VM/native/LLVM/GPU differential; exit 1 on findings)
 - `bpc graph <file>` print the PLAN state-machine/pipeline graph
 - `bpc explain <code>` explain a diagnostic code (human or `--format=json`)
 - `bpc llms` print this guide
@@ -103,6 +104,17 @@ fn main() {
   to a whole 64-byte cache line (`E0538`).
 - Use `let` for immutable bindings; `var` must be actually mutated and cannot be an overwrite
   crutch (`E0539`).
+
+## Verification
+
+- `bpc verify <file>` runs 7 axes: Interval × KnownBits X-ray, taint/clobber guard,
+  polyhedral memory geometry, dual numbers/e-graph rules, CFG safety, roofline/zero-alloc,
+  and the VM/native x64/LLVM/GPU differential court. Findings use `V1-*`..`V7-*` codes
+  and make the command exit 1; the report prints every axis, `result`, and `engines`.
+- Axis 7 compares VM, native x64 and LLVM when `clang` is available. GPU execution requires
+  an external validator in `BPC_GPU_VALIDATOR`; otherwise it is reported as
+  `unavailable`/`skipped` rather than treated as a failure. Mismatches include a shrunk
+  counterexample of at most 5 lines.
 
 ## Vault and modernization
 

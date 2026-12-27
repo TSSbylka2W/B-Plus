@@ -213,12 +213,12 @@ mod opt_whole_consts;
 mod opt_whole_program;
 mod opt_whole_sites;
 mod verify;
-mod verify_bits;
 mod verify_cfg;
 mod verify_checks;
 mod verify_dual;
-mod verify_dual_eval;
-mod verify_geometry;
+mod verify_dual_rules;
+mod verify_memory;
+mod verify_memory_geom;
 mod verify_resources;
 mod verify_system;
 mod verify_taint;
@@ -247,33 +247,19 @@ pub use opt_telemetry::{
     reset_opt_report, take_opt_report,
 };
 pub use verify::verify_program;
-pub use verify_bits::BitMask256;
-pub use verify_cfg::{
-    CfgIssue, CfgSummary, audit_cfg_program, check_cfg_preservation, summarize_cfg,
-};
-pub use verify_dual::{
-    EquivalenceMismatch, EquivalenceReport, audit_equivalence_program, boundary_inputs,
-    check_equivalence, check_equivalence_with_reference,
-};
-pub use verify_dual_eval::{dual_evaluate, evaluate_function};
-pub use verify_geometry::{
-    GeometryIssue, GeometryReport, analyze_geometry_function, audit_geometry_program,
-};
+pub use verify_cfg::{cfg_isomorphic, verify_cfg_transition};
+pub use verify_dual::{BOUNDARY_CORPUS, Dual, DualExpr, DualRule, verify_rules};
 pub use verify_resources::{
-    AllocationInLoop, ResourceReport, allocation_free, analyze_resources_function,
-    audit_resources_program, referenced_builtins,
+    FunctionResources, LoopResources, ProgramResources, arithmetic_intensity,
+    collect_program_resources, compute_operation_count, verify_resource_transition,
 };
-pub use verify_system::{
-    AXES, SystemReport, audit_optimization, audit_system, builtin_names, check_dual_equivalence,
-    check_dual_reference, first_mismatch, resource_snapshot, taint_findings, taint_sinks,
-};
-pub use verify_taint::{
-    TaintReport, TaintSink, UseBeforeDef, analyze_taint_function, audit_taint_program,
-};
-pub use verify_xray::{XrayIssue, XrayReport, audit_xray_program, xray_function};
+pub use verify_system::{Axis, AxisFinding, AxisReport, SystemReport, verify_program_axes};
+pub use verify_taint::Mask256;
 
 #[cfg(test)]
 mod test_modules;
+#[cfg(test)]
+mod verify_system_tests;
 #[cfg(test)]
 pub(crate) use test_modules::{
     opt_experimental_support, opt_fuzz_gen, opt_fuzz_ops, opt_fuzz_tests, opt_galois_conn,
