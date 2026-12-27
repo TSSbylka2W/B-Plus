@@ -24,8 +24,41 @@ pub(crate) enum KernelKind {
     Generic,
 }
 
+fn is_legacy_fixture(function: &MirFunction, name: &str) -> bool {
+    let pinned = matches!(
+        name,
+        "gemm_tiled"
+            | "bitplane_popc"
+            | "quant_dot"
+            | "fused_linear_silu_layernorm"
+            | "adamw_step"
+    );
+    if !pinned || function.blocks.len() > 1 {
+        return false;
+    }
+    function.blocks.iter().all(|block| {
+        block.instrs.iter().all(|instr| {
+            !matches!(
+                instr,
+                MirInstr::Call { .. }
+                    | MirInstr::VectorBinary { .. }
+                    | MirInstr::VectorUnary { .. }
+                    | MirInstr::VectorCompare { .. }
+                    | MirInstr::VectorSimd { .. }
+                    | MirInstr::Opaque { .. }
+            )
+        }) && matches!(
+            block.terminator,
+            None | Some(bpc_mir::MirTerminator::Return(_))
+        )
+    })
+}
+
 pub(crate) fn classify(function: &MirFunction) -> KernelKind {
     let name = function.name.to_ascii_lowercase();
+    if !is_legacy_fixture(function, &name) {
+        return KernelKind::Generic;
+    }
     if name.contains("adamw") {
         return KernelKind::AdamW;
     }

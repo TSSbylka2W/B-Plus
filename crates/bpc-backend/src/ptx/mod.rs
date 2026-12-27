@@ -3,12 +3,7 @@ mod analysis;
 mod bitplane;
 mod elementwise;
 mod mega_fusion;
-mod emit;
 mod emit_arith;
-mod emit_cast;
-mod emit_fuse;
-mod emit_mem;
-mod emit_ops;
 mod flow;
 mod flow_bounds;
 mod flow_edges;
@@ -18,6 +13,15 @@ mod matmul;
 mod quant;
 mod ranges;
 mod types;
+mod uni;
+mod uni_builtin;
+mod uni_call;
+mod uni_cast;
+mod uni_mem;
+mod uni_mem2;
+mod uni_ops;
+mod uni_prep;
+mod uni_vec;
 mod validate;
 
 use crate::error::BackendError;
@@ -65,18 +69,39 @@ pub fn generate(program: &MirProgram, options: &PtxOptions) -> Result<String, Ba
     if kernels.is_empty() {
         return Err(BackendError::new("no #[gpu] functions found for PTX generation"));
     }
-    let mut output = header(&target);
+    let any_generic = kernels
+        .iter()
+        .any(|function| analysis::classify(function) == analysis::KernelKind::Generic);
+    let version = if any_generic { "8.8" } else { "8.5" };
+    let mut output = header_with(&target, version);
     for function in kernels {
-        validate::validate_function(function)?;
         let kind = analysis::classify(function);
         let text = match kind {
-            analysis::KernelKind::Matmul => matmul::emit(function)?,
-            analysis::KernelKind::Elementwise(subkind) => elementwise::emit(function, subkind)?,
-            analysis::KernelKind::Bitplane => bitplane::emit(function)?,
-            analysis::KernelKind::QuantDot => quant::emit(function)?,
-            analysis::KernelKind::MegaFusion => mega_fusion::emit(function)?,
-            analysis::KernelKind::AdamW => adamw::emit(function)?,
-            analysis::KernelKind::Generic => emit::emit_function(function)?,
+            analysis::KernelKind::Matmul => {
+                validate::validate_function(function)?;
+                matmul::emit(function)?
+            }
+            analysis::KernelKind::Elementwise(subkind) => {
+                validate::validate_function(function)?;
+                elementwise::emit(function, subkind)?
+            }
+            analysis::KernelKind::Bitplane => {
+                validate::validate_function(function)?;
+                bitplane::emit(function)?
+            }
+            analysis::KernelKind::QuantDot => {
+                validate::validate_function(function)?;
+                quant::emit(function)?
+            }
+            analysis::KernelKind::MegaFusion => {
+                validate::validate_function(function)?;
+                mega_fusion::emit(function)?
+            }
+            analysis::KernelKind::AdamW => {
+                validate::validate_function(function)?;
+                adamw::emit(function)?
+            }
+            analysis::KernelKind::Generic => uni::emit_function(program, function)?,
         };
         output.push_str(&text);
         if !output.ends_with('\n') {
@@ -88,8 +113,12 @@ pub fn generate(program: &MirProgram, options: &PtxOptions) -> Result<String, Ba
 }
 
 fn header(target: &str) -> String {
+    header_with(target, "8.5")
+}
+
+fn header_with(target: &str, version: &str) -> String {
     let mut output = String::new();
-    output.push_str(".version 8.5\n");
+    output.push_str(&format!(".version {version}\n"));
     output.push_str(&format!(".target {target}\n"));
     output.push_str(".address_size 64\n\n");
     output

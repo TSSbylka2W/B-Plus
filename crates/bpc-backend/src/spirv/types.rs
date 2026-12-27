@@ -14,6 +14,9 @@ pub(crate) struct TypeTable {
     fn_ty: Option<u32>,
     const_ints: HashMap<(u32, u64), u32>,
     const_floats: HashMap<(u32, u64), u32>,
+    glsl: Option<u32>,
+    bool_true: Option<u32>,
+    bool_false: Option<u32>,
 }
 
 impl TypeTable {
@@ -30,6 +33,9 @@ impl TypeTable {
             fn_ty: None,
             const_ints: HashMap::new(),
             const_floats: HashMap::new(),
+            glsl: None,
+            bool_true: None,
+            bool_false: None,
         }
     }
 
@@ -224,4 +230,44 @@ impl TypeTable {
         id
     }
 
+    pub(crate) fn const_bool(&mut self, em: &mut Emitter, value: bool) -> u32 {
+        let slot = if value { &mut self.bool_true } else { &mut self.bool_false };
+        if let Some(id) = *slot {
+            return id;
+        }
+        let ty = self.bool_ty(em);
+        let id = em.id();
+        let opcode = if value { OP_CONSTANT_TRUE } else { OP_CONSTANT_FALSE };
+        em.const_inst(opcode, &[ty, id]);
+        *slot = Some(id);
+        id
+    }
+
+    pub(crate) fn glsl(&mut self, em: &mut Emitter) -> u32 {
+        if let Some(id) = self.glsl {
+            return id;
+        }
+        let id = em.ext_inst_import("GLSL.std.450");
+        self.glsl = Some(id);
+        id
+    }
+
+    pub(crate) fn ext_inst(
+        &mut self,
+        em: &mut Emitter,
+        result_ty: u32,
+        set: u32,
+        instruction: u32,
+        args: &[u32],
+    ) -> u32 {
+        let id = em.id();
+        let mut operands = Vec::with_capacity(args.len() + 4);
+        operands.push(result_ty);
+        operands.push(id);
+        operands.push(set);
+        operands.push(instruction);
+        operands.extend_from_slice(args);
+        em.fn_inst(OP_EXT_INST, &operands);
+        id
+    }
 }

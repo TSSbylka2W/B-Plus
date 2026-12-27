@@ -30,6 +30,7 @@ mod explain_strict_ext;
 mod fixer;
 mod formatter;
 mod graph;
+mod gpu_cmd;
 mod graph_html;
 mod graph_pipeline;
 mod graph_plan;

@@ -1,9 +1,13 @@
 use crate::error::BackendError;
-use crate::spirv::ctx::{Addr, FuncCtx, SlotVar, ValueVar, byte_size, pointee, spv_ty, vreg_id};
+use crate::spirv::ctx::{
+    Addr, BuiltinUsage, FuncCtx, SlotVar, ValueVar, byte_size, pointee, spv_ty, vreg_id,
+};
 use crate::spirv::opcodes::*;
+use bpc_hir::BuiltinFunction;
 use bpc_mir::{MirFunction, MirInstr};
-use bpc_typecheck::{Ty, VectorElement};
-use std::collections::BTreeSet;
+use bpc_parser::ast::BinaryOp;
+use bpc_typecheck::{IntKind, Ty, VectorElement};
+use std::collections::{BTreeSet, HashMap};
 
 pub(crate) struct ScalarParam {
     pub index: u32,
@@ -23,11 +27,9 @@ pub(crate) fn setup_params(ctx: &mut FuncCtx<'_>) -> Result<PcSetup, BackendErro
         let index = vreg_id(param)?;
         let ty = ctx.vreg_ty(index)?;
         if let Some(inner) = pointee(&ty) {
-            let elem = inner.clone();
+            let (elem, stride) = storage_element(inner)?;
             let elem_ty = spv_ty(ctx.tt, ctx.em, &elem)?;
-            let stride = byte_size(&elem)?;
-            let width = storage_width(&elem);
-            ctx.tt.ensure_storage_bits(ctx.em, width);
+            ctx.tt.ensure_storage_bits(ctx.em, storage_width(inner));
             let array_ty = ctx.tt.runtime_array(ctx.em, elem_ty, stride);
             let block_ty = ctx.tt.block_struct(ctx.em, &[(array_ty, 0)]);
             let block_ptr = ctx.tt.pointer(ctx.em, STORAGE_STORAGE_BUFFER, block_ty);
@@ -43,7 +45,7 @@ pub(crate) fn setup_params(ctx: &mut FuncCtx<'_>) -> Result<PcSetup, BackendErro
                     elem_ty,
                     elem_ptr_ty,
                     stride,
-                    index: None,
+                    byte_offset: None,
                 },
             );
         } else {
@@ -74,7 +76,113 @@ pub(crate) fn setup_params(ctx: &mut FuncCtx<'_>) -> Result<PcSetup, BackendErro
     Ok(PcSetup { var: Some(var), params: info })
 }
 
-pub(crate) fn address_vregs(function: &MirFunction) -> Result<BTreeSet<u32>, BackendError> {
+fn storage_element(inner: &Ty) -> Result<(Ty, u32), BackendError> {
+    match inner {
+        Ty::Int(kind) => Ok((Ty::Int(*kind), kind.bits() / 8)),
+        Ty::F32 => Ok((Ty::F32, 4)),
+        Ty::F64 => Ok((Ty::F64, 8)),
+        Ty::Bool => Ok((Ty::Int(IntKind::U32), 4)),
+        Ty::Vector { element, .. } => {
+            let elem = match element {
+                VectorElement::Int(kind) => Ty::Int(*kind),
+                VectorElement::F32 => Ty::F32,
+                VectorElement::F64 => Ty::F64,
+            };
+            let size = byte_size(&elem)?;
+            Ok((elem, size))
+        }
+        _ => Err(BackendError::new(format!(
+            "unsupported SPIR-V buffer element type `{inner:?}`"
+        ))),
+    }
+}
+
+pub(crate) fn scan_builtin_usage(
+    function: &MirFunction,
+    targets: &[Option<bpc_hir::FunctionId>],
+    builtins: &HashMap<bpc_hir::FunctionId, BuiltinFunction>,
+) -> BuiltinUsage {
+    let mut usage = BuiltinUsage {
+        local_id: false,
+        workgroup_id: false,
+        num_workgroups: false,
+        shared: false,
+    };
+    for block in &function.blocks {
+        for instr in &block.instrs {
+            let MirInstr::Call { callee, .. } = instr else {
+                continue;
+            };
+            let Some(kind) = targets
+                .get(callee.index())
+                .copied()
+                .flatten()
+                .and_then(|id| builtins.get(&id).copied())
+            else {
+                continue;
+            };
+            match kind {
+                BuiltinFunction::GpuGlobalId => {
+                    usage.local_id = true;
+                    usage.workgroup_id = true;
+                }
+                BuiltinFunction::GpuThreadX
+                | BuiltinFunction::GpuThreadY
+                | BuiltinFunction::GpuThreadZ => usage.local_id = true,
+                BuiltinFunction::GpuBlockX
+                | BuiltinFunction::GpuBlockY
+                | BuiltinFunction::GpuBlockZ => usage.workgroup_id = true,
+                BuiltinFunction::GpuGridDimX
+                | BuiltinFunction::GpuGridDimY
+                | BuiltinFunction::GpuGridDimZ => usage.num_workgroups = true,
+                BuiltinFunction::GpuSharedBase => usage.shared = true,
+                _ => {}
+            }
+        }
+    }
+    usage
+}
+
+fn input_vec3(ctx: &mut FuncCtx<'_>, builtin: u32) -> u32 {
+    let vec3 = ctx.tt.vector(ctx.em, ctx.u32_ty, 3);
+    let ptr_ty = ctx.tt.pointer(ctx.em, STORAGE_INPUT, vec3);
+    let var = ctx.em.id();
+    ctx.em.global_inst(OP_VARIABLE, &[ptr_ty, var, STORAGE_INPUT]);
+    ctx.em.decorate(var, DECORATION_BUILT_IN, &[builtin]);
+    ctx.interface.push(var);
+    var
+}
+
+pub(crate) fn setup_builtin_vars(
+    ctx: &mut FuncCtx<'_>,
+    usage: &BuiltinUsage,
+) -> Result<(), BackendError> {
+    if usage.local_id {
+        ctx.local_id_var = Some(input_vec3(ctx, BUILT_IN_LOCAL_INVOCATION_ID));
+    }
+    if usage.workgroup_id {
+        ctx.workgroup_id_var = Some(input_vec3(ctx, BUILT_IN_WORKGROUP_ID));
+    }
+    if usage.num_workgroups {
+        ctx.num_workgroups_var = Some(input_vec3(ctx, BUILT_IN_NUM_WORKGROUPS));
+    }
+    if usage.shared {
+        let words = ctx.const_u32(16384 / 4);
+        let array_ty = ctx.tt.fixed_array(ctx.em, ctx.u32_ty, words);
+        let block_ptr = ctx.tt.pointer(ctx.em, STORAGE_WORKGROUP, array_ty);
+        let var = ctx.em.id();
+        ctx.em.global_inst(OP_VARIABLE, &[block_ptr, var, STORAGE_WORKGROUP]);
+        ctx.interface.push(var);
+        ctx.shared_var = Some(var);
+    }
+    Ok(())
+}
+
+pub(crate) fn address_vregs(
+    function: &MirFunction,
+    targets: &[Option<bpc_hir::FunctionId>],
+    builtins: &HashMap<bpc_hir::FunctionId, BuiltinFunction>,
+) -> Result<BTreeSet<u32>, BackendError> {
     let mut set = BTreeSet::new();
     for param in &function.params {
         let index = vreg_id(*param)?;
@@ -87,7 +195,7 @@ pub(crate) fn address_vregs(function: &MirFunction) -> Result<BTreeSet<u32>, Bac
         let mut changed = false;
         for block in &function.blocks {
             for instr in &block.instrs {
-                changed |= mark_address(instr, &mut set)?;
+                changed |= mark_address(instr, &mut set, targets, builtins)?;
             }
         }
         if !changed {
@@ -96,9 +204,16 @@ pub(crate) fn address_vregs(function: &MirFunction) -> Result<BTreeSet<u32>, Bac
     }
 }
 
-fn mark_address(instr: &MirInstr, set: &mut BTreeSet<u32>) -> Result<bool, BackendError> {
+fn mark_address(
+    instr: &MirInstr,
+    set: &mut BTreeSet<u32>,
+    targets: &[Option<bpc_hir::FunctionId>],
+    builtins: &HashMap<bpc_hir::FunctionId, BuiltinFunction>,
+) -> Result<bool, BackendError> {
     match instr {
-        MirInstr::SlotAddr { dest, .. } => Ok(set.insert(vreg_id(*dest)?)),
+        MirInstr::SlotAddr { dest, .. } | MirInstr::GlobalAddr { dest, .. } => {
+            Ok(set.insert(vreg_id(*dest)?))
+        }
         MirInstr::Index { dest, base, .. } | MirInstr::Offset { dest, base, .. } => {
             let base_id = vreg_id(*base)?;
             if set.contains(&base_id) {
@@ -107,9 +222,40 @@ fn mark_address(instr: &MirInstr, set: &mut BTreeSet<u32>) -> Result<bool, Backe
                 Ok(false)
             }
         }
-        MirInstr::Copy { dest, source } => {
+        MirInstr::Copy { dest, source } | MirInstr::Cast { dest, operand: source, .. } => {
             let source_id = vreg_id(*source)?;
             if set.contains(&source_id) {
+                Ok(set.insert(vreg_id(*dest)?))
+            } else {
+                Ok(false)
+            }
+        }
+        MirInstr::Call {
+            dest: Some(dest),
+            callee,
+            ..
+        } => {
+            let kind = targets
+                .get(callee.index())
+                .copied()
+                .flatten()
+                .and_then(|id| builtins.get(&id).copied());
+            if kind == Some(BuiltinFunction::GpuSharedBase) {
+                Ok(set.insert(vreg_id(*dest)?))
+            } else {
+                Ok(false)
+            }
+        }
+        MirInstr::Binary {
+            dest,
+            op: BinaryOp::Add | BinaryOp::Subtract,
+            left,
+            right,
+        } => {
+            let left_is = set.contains(&vreg_id(*left)?);
+            let right_is = set.contains(&vreg_id(*right)?);
+            if left_is || (right_is && matches!(instr, MirInstr::Binary { op: BinaryOp::Add, .. }))
+            {
                 Ok(set.insert(vreg_id(*dest)?))
             } else {
                 Ok(false)
@@ -124,7 +270,7 @@ pub(crate) fn setup_slots(ctx: &mut FuncCtx<'_>) -> Result<(), BackendError> {
     for bytes in slots {
         let words = bytes.saturating_add(3) / 4;
         let words = words.max(1);
-        let length = ctx.tt.const_u32(ctx.em, words);
+        let length = ctx.const_u32(words);
         let array_ty = ctx.tt.fixed_array(ctx.em, ctx.u32_ty, length);
         let block_ptr = ctx.tt.pointer(ctx.em, STORAGE_WORKGROUP, array_ty);
         let var = ctx.em.id();
@@ -148,7 +294,10 @@ pub(crate) fn setup_value_vars(
             continue;
         }
         let ty = ctx.vreg_ty(index)?;
-        if matches!(ty, Ty::Void | Ty::Ptr(_) | Ty::Ref(_) | Ty::MutRef(_)) {
+        if matches!(
+            ty,
+            Ty::Void | Ty::Ptr(_) | Ty::Ref(_) | Ty::MutRef(_) | Ty::Fn { .. }
+        ) {
             continue;
         }
         let ty_id = spv_ty(ctx.tt, ctx.em, &ty)?;

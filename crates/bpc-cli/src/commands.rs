@@ -35,6 +35,10 @@ Usage:
                       compile to a Windows DLL with an export table
   bpc hlsl <file> [-o <output.hlsl>]
                       generate HLSL from a B-Plus pipeline
+  bpc ptx <file> [-o <output.ptx>] [--sm sm_120]
+                      generate PTX for #[gpu] kernels
+  bpc spirv <file> [-o <output.spv>] [--local-size X,Y,Z]
+                      generate SPIR-V for #[gpu] kernels
   bpc synth axioms <file> [-o <output.bpc-axioms>]
                       collect #[total] contracts into an axiom database
   bpc synth deduce <file> --goal <expr> [--param name:type]... [--require <expr>]...
@@ -160,6 +164,12 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
             exports,
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
+        Command::Ptx { path, output, sm } => {
+            crate::gpu_cmd::run_ptx(&path, output.as_deref(), &sm)
+        }
+        Command::Spirv { path, output, local_size } => {
+            crate::gpu_cmd::run_spirv(&path, output.as_deref(), &local_size)
+        }
         Command::EmitLlvm { path, output } => emit_llvm(&path, output.as_deref()).map(|()| 0),
         Command::Bake { input, output } => crate::bake::run_bake(&input, &output)
             .and_then(|text| write_stdout(text.as_bytes()).map(|()| 0)),

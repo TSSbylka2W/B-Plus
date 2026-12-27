@@ -112,6 +112,16 @@ pub enum Command {
         path: String,
         output: Option<String>,
     },
+    Ptx {
+        path: String,
+        output: Option<String>,
+        sm: String,
+    },
+    Spirv {
+        path: String,
+        output: Option<String>,
+        local_size: String,
+    },
     SynthAxioms {
         path: String,
         output: Option<String>,
@@ -164,6 +174,8 @@ where
         "explain" => crate::args_extra::explain_command(&mut iter),
         "dll" => crate::args_extra::dll_command(&mut iter),
         "hlsl" => crate::args_extra::hlsl_command(&mut iter),
+        "ptx" => crate::gpu_cmd::ptx_command(&mut iter),
+        "spirv" => crate::gpu_cmd::spirv_command(&mut iter),
         "synth" => crate::args_synth::synth_command(&mut iter),
         "bake" => bake_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),

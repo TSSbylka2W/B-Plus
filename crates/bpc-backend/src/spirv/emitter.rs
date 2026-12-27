@@ -1,10 +1,12 @@
 use crate::spirv::opcodes::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct Emitter {
     next_id: u32,
     caps: Vec<u32>,
     extensions: Vec<u32>,
+    imports: Vec<u32>,
+    memory_model: Vec<u32>,
     entry_points: Vec<u32>,
     execution_modes: Vec<u32>,
     decorations: Vec<u32>,
@@ -14,6 +16,7 @@ pub(crate) struct Emitter {
     functions: Vec<u32>,
     cap_set: BTreeSet<u32>,
     ext_set: BTreeSet<String>,
+    import_set: BTreeMap<String, u32>,
 }
 
 impl Emitter {
@@ -22,6 +25,8 @@ impl Emitter {
             next_id: 1,
             caps: Vec::new(),
             extensions: Vec::new(),
+            imports: Vec::new(),
+            memory_model: Vec::new(),
             entry_points: Vec::new(),
             execution_modes: Vec::new(),
             decorations: Vec::new(),
@@ -31,6 +36,7 @@ impl Emitter {
             functions: Vec::new(),
             cap_set: BTreeSet::new(),
             ext_set: BTreeSet::new(),
+            import_set: BTreeMap::new(),
         }
     }
 
@@ -84,11 +90,22 @@ impl Emitter {
     }
 
     pub(crate) fn memory_model(&mut self) {
+        self.memory_model.clear();
         Self::instruction(
-            &mut self.extensions,
+            &mut self.memory_model,
             OP_MEMORY_MODEL,
             &[ADDRESSING_LOGICAL, MEMORY_GLSL450],
         );
+    }
+
+    pub(crate) fn ext_inst_import(&mut self, name: &str) -> u32 {
+        if let Some(id) = self.import_set.get(name) {
+            return *id;
+        }
+        let id = self.id();
+        Self::string_instruction(&mut self.imports, OP_EXT_INST_IMPORT, &[id], name, &[]);
+        self.import_set.insert(name.to_owned(), id);
+        id
     }
 
     pub(crate) fn entry_point(&mut self, entry: u32, name: &str, interfaces: &[u32]) {
@@ -153,6 +170,8 @@ impl Emitter {
         words.extend_from_slice(&[MAGIC, VERSION, GENERATOR, self.next_id, 0]);
         words.extend_from_slice(&self.caps);
         words.extend_from_slice(&self.extensions);
+        words.extend_from_slice(&self.imports);
+        words.extend_from_slice(&self.memory_model);
         words.extend_from_slice(&self.entry_points);
         words.extend_from_slice(&self.execution_modes);
         words.extend_from_slice(&self.decorations);
