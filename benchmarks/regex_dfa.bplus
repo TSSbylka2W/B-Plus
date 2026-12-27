@@ -1,295 +1,800 @@
-struct Frag {
-    start: i64,
-    finish: i64,
-}
-
-fn field_get(ctx: *i64, sid: i64, field: i64) -> i64 {
-    if sid < 0 || sid >= 500 || field < 0 || field >= 4 {
-        return 0
+fn meta_get(storage_base: i64, meta_index: i64) -> i64 {
+    const META_OFFSET: i64 = 0
+    const META_FIELD_COUNT: i64 = 2
+    const META_INDEX_MASK: i64 = 1
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || meta_index < ZERO || meta_index >= META_FIELD_COUNT {
+        return ZERO
     }
-    return ctx[4 + sid * 4 + field]
+    let byte_offset: i64 = META_OFFSET + (meta_index & META_INDEX_MASK) * SLOT_BYTES
+    return mem_read_i64(storage_base, byte_offset)
 }
 
-fn field_set(ctx: *i64, sid: i64, field: i64, value: i64) {
-    if sid < 0 || sid >= 500 || field < 0 || field >= 4 {
+fn meta_set(storage_base: i64, meta_index: i64, stored_value: i64) {
+    const META_OFFSET: i64 = 0
+    const META_FIELD_COUNT: i64 = 2
+    const META_INDEX_MASK: i64 = 1
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || meta_index < ZERO || meta_index >= META_FIELD_COUNT {
         return
     }
-    ctx[4 + sid * 4 + field] = value
-}
-
-fn allocate_plain(ctx: *i64) -> i64 {
-    let sid: i64 = ctx[0]
-    if sid < 0 || sid >= 500 {
-        return -1
+    let byte_offset: i64 = META_OFFSET + (meta_index & META_INDEX_MASK) * SLOT_BYTES
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
     }
-    ctx[0] = sid + 1
-    field_set(ctx, sid, 0, -1)
-    field_set(ctx, sid, 1, -1)
-    field_set(ctx, sid, 2, -1)
-    field_set(ctx, sid, 3, 0)
-    return sid
 }
 
-fn set_char_state(ctx: *i64, sid: i64, code: i64, wild: i64, target: i64) {
-    field_set(ctx, sid, 0, target)
-    field_set(ctx, sid, 2, code)
-    field_set(ctx, sid, 3, wild)
+fn state_field_get(storage_base: i64, state_id: i64, field_index: i64) -> i64 {
+    const STATE_TABLE_OFFSET: i64 = 64
+    const STATE_LIMIT: i64 = 500
+    const FIELD_COUNT: i64 = 4
+    const STATE_ID_MASK: i64 = 1023
+    const FIELD_INDEX_MASK: i64 = 7
+    const STATE_SLOT_MASK: i64 = 4095
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || state_id < ZERO || state_id >= STATE_LIMIT || field_index < ZERO || field_index >= FIELD_COUNT {
+        return ZERO
+    }
+    let state_slot: i64 = (state_id & STATE_ID_MASK) * FIELD_COUNT + (field_index & FIELD_INDEX_MASK)
+    let byte_offset: i64 = STATE_TABLE_OFFSET + (state_slot & STATE_SLOT_MASK) * SLOT_BYTES
+    return mem_read_i64(storage_base, byte_offset)
 }
 
-fn make_char_fragment(ctx: *i64, code: i64, wild: i64) -> Frag {
-    let source: i64 = allocate_plain(ctx)
-    let target: i64 = allocate_plain(ctx)
-    set_char_state(ctx, source, code, wild, target)
-    return Frag { start: source, finish: target }
+fn state_field_set(storage_base: i64, state_id: i64, field_index: i64, stored_value: i64) -> i64 {
+    const STATE_TABLE_OFFSET: i64 = 64
+    const STATE_LIMIT: i64 = 500
+    const FIELD_COUNT: i64 = 4
+    const STATE_ID_MASK: i64 = 1023
+    const FIELD_INDEX_MASK: i64 = 7
+    const STATE_SLOT_MASK: i64 = 4095
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if storage_base <= ZERO || state_id < ZERO || state_id >= STATE_LIMIT || field_index < ZERO || field_index >= FIELD_COUNT {
+        return NONE
+    }
+    let state_slot: i64 = (state_id & STATE_ID_MASK) * FIELD_COUNT + (field_index & FIELD_INDEX_MASK)
+    let byte_offset: i64 = STATE_TABLE_OFFSET + (state_slot & STATE_SLOT_MASK) * SLOT_BYTES
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
+    return status
 }
 
-fn make_empty_fragment(ctx: *i64) -> Frag {
-    let sid: i64 = allocate_plain(ctx)
-    return Frag { start: sid, finish: sid }
+fn pattern_put(storage_base: i64, pattern_pos: i64, stored_value: i64) {
+    const PATTERN_OFFSET: i64 = 16064
+    const PATTERN_LEN: i64 = 24
+    const PATTERN_POS_MASK: i64 = 31
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || pattern_pos < ZERO || pattern_pos >= PATTERN_LEN {
+        return
+    }
+    let byte_offset: i64 = PATTERN_OFFSET + (pattern_pos & PATTERN_POS_MASK)
+    let status: i64 = mem_write_u8(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
 }
 
-fn concat_fragments(ctx: *i64, left: Frag, right: Frag) -> Frag {
-    field_set(ctx, left.finish, 0, right.start)
-    return Frag { start: left.start, finish: right.finish }
+fn pattern_get(storage_base: i64, pattern_pos: i64) -> i64 {
+    const PATTERN_OFFSET: i64 = 16064
+    const PATTERN_LEN: i64 = 24
+    const PATTERN_POS_MASK: i64 = 31
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || pattern_pos < ZERO || pattern_pos >= PATTERN_LEN {
+        return ZERO
+    }
+    let byte_offset: i64 = PATTERN_OFFSET + (pattern_pos & PATTERN_POS_MASK)
+    return mem_read_u8(storage_base, byte_offset)
 }
 
-fn alternate_fragments(ctx: *i64, left: Frag, right: Frag) -> Frag {
-    let start: i64 = allocate_plain(ctx)
-    let finish: i64 = allocate_plain(ctx)
-    field_set(ctx, start, 0, left.start)
-    field_set(ctx, start, 1, right.start)
-    field_set(ctx, left.finish, 0, finish)
-    field_set(ctx, right.finish, 0, finish)
-    return Frag { start: start, finish: finish }
+fn write_pattern(storage_base: i64) {
+    const PATTERN_LEN: i64 = 24
+    const CHAR_OPEN: u8 = 40
+    const CHAR_CLOSE: u8 = 41
+    const CHAR_STAR: u8 = 42
+    const CHAR_DOT: u8 = 46
+    const CHAR_A: u8 = 97
+    const CHAR_B: u8 = 98
+    const CHAR_PIPE: u8 = 124
+    const ZERO: i64 = 0
+    let pattern_bytes: [24]u8 = [CHAR_OPEN, CHAR_A, CHAR_PIPE, CHAR_B, CHAR_CLOSE, CHAR_STAR, CHAR_A, CHAR_OPEN, CHAR_A, CHAR_PIPE, CHAR_B, CHAR_CLOSE, CHAR_OPEN, CHAR_A, CHAR_PIPE, CHAR_B, CHAR_CLOSE, CHAR_B, CHAR_OPEN, CHAR_A, CHAR_PIPE, CHAR_B, CHAR_CLOSE, CHAR_STAR]
+    if storage_base <= ZERO {
+        return
+    }
+    var index: i64 = ZERO
+    while index < PATTERN_LEN {
+        let byte_value: i64 = pattern_bytes[index] as i64
+        pattern_put(storage_base: storage_base, pattern_pos: index, stored_value: byte_value)
+        index += 1
+    }
 }
 
-fn star_fragment(ctx: *i64, inner: Frag) -> Frag {
-    let start: i64 = allocate_plain(ctx)
-    let finish: i64 = allocate_plain(ctx)
-    field_set(ctx, start, 0, inner.start)
-    field_set(ctx, start, 1, finish)
-    field_set(ctx, inner.finish, 0, inner.start)
-    field_set(ctx, inner.finish, 1, finish)
-    return Frag { start: start, finish: finish }
+fn subset_get(storage_base: i64, subset_index: i64) -> i64 {
+    const SUBSET_OFFSET: i64 = 16128
+    const SUBSET_CAPACITY: i64 = 1024
+    const SUBSET_MASK: i64 = 1023
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || subset_index < ZERO || subset_index >= SUBSET_CAPACITY {
+        return ZERO
+    }
+    let byte_offset: i64 = SUBSET_OFFSET + (subset_index & SUBSET_MASK) * SLOT_BYTES
+    return mem_read_i64(storage_base, byte_offset)
+}
+
+fn subset_set(storage_base: i64, subset_index: i64, stored_value: i64) {
+    const SUBSET_OFFSET: i64 = 16128
+    const SUBSET_CAPACITY: i64 = 1024
+    const SUBSET_MASK: i64 = 1023
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || subset_index < ZERO || subset_index >= SUBSET_CAPACITY {
+        return
+    }
+    let byte_offset: i64 = SUBSET_OFFSET + (subset_index & SUBSET_MASK) * SLOT_BYTES
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
+}
+
+fn trans_get(storage_base: i64, dfa_state: i64, byte_value: i64) -> i64 {
+    const TRANS_OFFSET: i64 = 24320
+    const DFA_CAPACITY: i64 = 1024
+    const BYTE_COUNT: i64 = 256
+    const DFA_MASK: i64 = 1023
+    const BYTE_MASK: i64 = 255
+    const TRANS_SLOT_MASK: i64 = 262143
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || dfa_state < ZERO || dfa_state >= DFA_CAPACITY || byte_value < ZERO || byte_value >= BYTE_COUNT {
+        return ZERO
+    }
+    let trans_slot: i64 = (dfa_state & DFA_MASK) * BYTE_COUNT + (byte_value & BYTE_MASK)
+    let byte_offset: i64 = TRANS_OFFSET + (trans_slot & TRANS_SLOT_MASK) * SLOT_BYTES
+    return mem_read_i64(storage_base, byte_offset)
+}
+
+fn trans_set(storage_base: i64, dfa_state: i64, byte_value: i64, stored_value: i64) {
+    const TRANS_OFFSET: i64 = 24320
+    const DFA_CAPACITY: i64 = 1024
+    const BYTE_COUNT: i64 = 256
+    const DFA_MASK: i64 = 1023
+    const BYTE_MASK: i64 = 255
+    const TRANS_SLOT_MASK: i64 = 262143
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || dfa_state < ZERO || dfa_state >= DFA_CAPACITY || byte_value < ZERO || byte_value >= BYTE_COUNT {
+        return
+    }
+    let trans_slot: i64 = (dfa_state & DFA_MASK) * BYTE_COUNT + (byte_value & BYTE_MASK)
+    let byte_offset: i64 = TRANS_OFFSET + (trans_slot & TRANS_SLOT_MASK) * SLOT_BYTES
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
+}
+
+fn flag_get(storage_base: i64, dfa_state: i64) -> i64 {
+    const FLAGS_OFFSET: i64 = 2121472
+    const DFA_CAPACITY: i64 = 1024
+    const DFA_MASK: i64 = 1023
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || dfa_state < ZERO || dfa_state >= DFA_CAPACITY {
+        return ZERO
+    }
+    let byte_offset: i64 = FLAGS_OFFSET + (dfa_state & DFA_MASK) * SLOT_BYTES
+    return mem_read_i64(storage_base, byte_offset)
+}
+
+fn flag_set(storage_base: i64, dfa_state: i64, stored_value: i64) {
+    const FLAGS_OFFSET: i64 = 2121472
+    const DFA_CAPACITY: i64 = 1024
+    const DFA_MASK: i64 = 1023
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || dfa_state < ZERO || dfa_state >= DFA_CAPACITY {
+        return
+    }
+    let byte_offset: i64 = FLAGS_OFFSET + (dfa_state & DFA_MASK) * SLOT_BYTES
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
+}
+
+fn buffer_get(storage_base: i64, byte_index: i64) -> i64 {
+    const BUFFER_OFFSET: i64 = 2129664
+    const BUFFER_BYTES: i64 = 8388608
+    const BUFFER_MASK: i64 = 8388607
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || byte_index < ZERO || byte_index >= BUFFER_BYTES {
+        return ZERO
+    }
+    let byte_offset: i64 = BUFFER_OFFSET + (byte_index & BUFFER_MASK)
+    return mem_read_u8(storage_base, byte_offset)
+}
+
+fn buffer_put(storage_base: i64, byte_index: i64, stored_value: i64) {
+    const BUFFER_OFFSET: i64 = 2129664
+    const BUFFER_BYTES: i64 = 8388608
+    const BUFFER_MASK: i64 = 8388607
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || byte_index < ZERO || byte_index >= BUFFER_BYTES {
+        return
+    }
+    let byte_offset: i64 = BUFFER_OFFSET + (byte_index & BUFFER_MASK)
+    let status: i64 = mem_write_u8(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        print_i64(status)
+    }
+}
+
+fn make_fragment(start_id: i64, finish_id: i64) -> i64 {
+    const FRAGMENT_MASK: i64 = 1023
+    const FRAGMENT_SHIFT: i64 = 16
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if start_id < ZERO || finish_id < ZERO {
+        return NONE
+    }
+    return ((start_id & FRAGMENT_MASK) << FRAGMENT_SHIFT) | (finish_id & FRAGMENT_MASK)
+}
+
+fn fragment_start(fragment_value: i64) -> i64 {
+    const FRAGMENT_MASK: i64 = 1023
+    const FRAGMENT_SHIFT: i64 = 16
+    const ZERO: i64 = 0
+    if fragment_value < ZERO {
+        return ZERO
+    }
+    return (fragment_value >> FRAGMENT_SHIFT) & FRAGMENT_MASK
+}
+
+fn fragment_finish(fragment_value: i64) -> i64 {
+    const FRAGMENT_MASK: i64 = 1023
+    const ZERO: i64 = 0
+    if fragment_value < ZERO {
+        return ZERO
+    }
+    return fragment_value & FRAGMENT_MASK
+}
+
+fn allocate_plain(storage_base: i64) -> i64 {
+    const STATE_COUNT_INDEX: i64 = 0
+    const STATE_LIMIT: i64 = 500
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const NONE: i64 = -1
+    let state_id: i64 = meta_get(storage_base: storage_base, meta_index: STATE_COUNT_INDEX)
+    if state_id < ZERO || state_id >= STATE_LIMIT {
+        return NONE
+    }
+    let next_id: i64 = state_id + ONE
+    meta_set(storage_base: storage_base, meta_index: STATE_COUNT_INDEX, stored_value: next_id)
+    let set_first: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST, stored_value: NONE)
+    let set_second: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_SECOND, stored_value: NONE)
+    let set_code: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE, stored_value: NONE)
+    let set_wild: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD, stored_value: ZERO)
+    if set_first < ZERO || set_second < ZERO || set_code < ZERO || set_wild < ZERO {
+        return NONE
+    }
+    return state_id
+}
+
+fn set_char_state(storage_base: i64, state_id: i64, char_code: i64, wild_flag: i64, target_id: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let set_target: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST, stored_value: target_id)
+    let set_code: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE, stored_value: char_code)
+    let set_wild: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD, stored_value: wild_flag)
+    if set_target < ZERO || set_code < ZERO || set_wild < ZERO {
+        return NONE
+    }
+    return ZERO
+}
+
+fn make_char_fragment(storage_base: i64, char_code: i64, wild_flag: i64) -> i64 {
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let source_id: i64 = allocate_plain(storage_base: storage_base)
+    let target_id: i64 = allocate_plain(storage_base: storage_base)
+    if source_id < ZERO || target_id < ZERO {
+        return NONE
+    }
+    let char_status: i64 = set_char_state(storage_base: storage_base, state_id: source_id, char_code: char_code, wild_flag: wild_flag, target_id: target_id)
+    if char_status < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: source_id, finish_id: target_id)
+}
+
+fn make_empty_fragment(storage_base: i64) -> i64 {
+    let state_id: i64 = allocate_plain(storage_base: storage_base)
+    return make_fragment(start_id: state_id, finish_id: state_id)
+}
+
+fn concat_fragments(storage_base: i64, left_fragment: i64, right_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if left_fragment < ZERO || right_fragment < ZERO {
+        return NONE
+    }
+    let left_finish: i64 = fragment_finish(fragment_value: left_fragment)
+    let right_start: i64 = fragment_start(fragment_value: right_fragment)
+    let write_status: i64 = state_field_set(storage_base: storage_base, state_id: left_finish, field_index: FIELD_FIRST, stored_value: right_start)
+    if write_status < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: fragment_start(fragment_value: left_fragment), finish_id: fragment_finish(fragment_value: right_fragment))
+}
+
+fn alternate_fragments(storage_base: i64, left_fragment: i64, right_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let start_id: i64 = allocate_plain(storage_base: storage_base)
+    let finish_id: i64 = allocate_plain(storage_base: storage_base)
+    if start_id < ZERO || finish_id < ZERO {
+        return NONE
+    }
+    let left_start: i64 = fragment_start(fragment_value: left_fragment)
+    let left_finish: i64 = fragment_finish(fragment_value: left_fragment)
+    let right_start: i64 = fragment_start(fragment_value: right_fragment)
+    let right_finish: i64 = fragment_finish(fragment_value: right_fragment)
+    let set_left: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_FIRST, stored_value: left_start)
+    let set_right: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_SECOND, stored_value: right_start)
+    let set_left_end: i64 = state_field_set(storage_base: storage_base, state_id: left_finish, field_index: FIELD_FIRST, stored_value: finish_id)
+    let set_right_end: i64 = state_field_set(storage_base: storage_base, state_id: right_finish, field_index: FIELD_FIRST, stored_value: finish_id)
+    if set_left < ZERO || set_right < ZERO || set_left_end < ZERO || set_right_end < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: start_id, finish_id: finish_id)
+}
+
+fn star_fragment(storage_base: i64, inner_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let start_id: i64 = allocate_plain(storage_base: storage_base)
+    let finish_id: i64 = allocate_plain(storage_base: storage_base)
+    if start_id < ZERO || finish_id < ZERO {
+        return NONE
+    }
+    let inner_start: i64 = fragment_start(fragment_value: inner_fragment)
+    let inner_finish: i64 = fragment_finish(fragment_value: inner_fragment)
+    let set_start_first: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_FIRST, stored_value: inner_start)
+    let set_start_second: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_SECOND, stored_value: finish_id)
+    let set_inner_first: i64 = state_field_set(storage_base: storage_base, state_id: inner_finish, field_index: FIELD_FIRST, stored_value: inner_start)
+    let set_inner_second: i64 = state_field_set(storage_base: storage_base, state_id: inner_finish, field_index: FIELD_SECOND, stored_value: finish_id)
+    if set_start_first < ZERO || set_start_second < ZERO || set_inner_first < ZERO || set_inner_second < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: start_id, finish_id: finish_id)
 }
 
 #[depth(32)]
-fn parse_atom(ctx: *i64) -> Frag {
-    let pattern: *u8 = ctx[2] as *u8
-    let pos: i64 = ctx[1]
-    let code: i64 = pattern[pos] as i64
-    if code == 40 {
-        ctx[1] = pos + 1
-        let inner: Frag = parse_alternation(ctx)
-        let close_pos: i64 = ctx[1]
-        if close_pos < ctx[3] && (pattern[close_pos] as i64) == 41 {
-            ctx[1] = close_pos + 1
+fn parse_atom(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_OPEN: i64 = 40
+    const CHAR_CLOSE: i64 = 41
+    const CHAR_DOT: i64 = 46
+    const CODE_MASK: i64 = 255
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+    let code: i64 = pattern_get(storage_base: storage_base, pattern_pos: parse_pos)
+    if code == CHAR_OPEN {
+        meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+        let inner: i64 = parse_alternation(storage_base: storage_base)
+        let close_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        if close_pos < PATTERN_LEN && pattern_get(storage_base: storage_base, pattern_pos: close_pos) == CHAR_CLOSE {
+            meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: close_pos + ONE)
         }
         return inner
     }
-    ctx[1] = pos + 1
-    if code == 46 {
-        return make_char_fragment(ctx, 0, 1)
+    meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+    if code == CHAR_DOT {
+        return make_char_fragment(storage_base: storage_base, char_code: ZERO, wild_flag: ONE)
     }
-    return make_char_fragment(ctx, code & 255, 0)
+    return make_char_fragment(storage_base: storage_base, char_code: code & CODE_MASK, wild_flag: ZERO)
 }
 
 #[depth(32)]
-fn parse_sequence(ctx: *i64) -> Frag {
-    var result: Frag = make_empty_fragment(ctx)
-    while ctx[1] < ctx[3] {
-        let pattern: *u8 = ctx[2] as *u8
-        let code: i64 = pattern[ctx[1]] as i64
-        if code == 41 || code == 124 {
+fn parse_sequence(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_CLOSE: i64 = 41
+    const CHAR_PIPE: i64 = 124
+    const CHAR_STAR: i64 = 42
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    var result: i64 = make_empty_fragment(storage_base: storage_base)
+    while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN {
+        let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        let code: i64 = pattern_get(storage_base: storage_base, pattern_pos: parse_pos)
+        if code == CHAR_CLOSE || code == CHAR_PIPE {
             break
         }
-        var atom: Frag = parse_atom(ctx)
-        while ctx[1] < ctx[3] && ((pattern[ctx[1]] as i64) == 42) {
-            ctx[1] = ctx[1] + 1
-            atom = star_fragment(ctx, atom)
+        var atom: i64 = parse_atom(storage_base: storage_base)
+        while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN && pattern_get(storage_base: storage_base, pattern_pos: meta_get(storage_base: storage_base, meta_index: POS_INDEX)) == CHAR_STAR {
+            let star_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+            meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: star_pos + ONE)
+            atom = star_fragment(storage_base: storage_base, inner_fragment: atom)
         }
-        result = concat_fragments(ctx, result, atom)
+        result = concat_fragments(storage_base: storage_base, left_fragment: result, right_fragment: atom)
     }
     return result
 }
 
 #[depth(32)]
-fn parse_alternation(ctx: *i64) -> Frag {
-    var result: Frag = parse_sequence(ctx)
-    while ctx[1] < ctx[3] {
-        let pattern: *u8 = ctx[2] as *u8
-        if (pattern[ctx[1]] as i64) != 124 {
+fn parse_alternation(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_PIPE: i64 = 124
+    const ONE: i64 = 1
+    var result: i64 = parse_sequence(storage_base: storage_base)
+    while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN {
+        let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        if pattern_get(storage_base: storage_base, pattern_pos: parse_pos) != CHAR_PIPE {
             break
         }
-        ctx[1] = ctx[1] + 1
-        let right: Frag = parse_sequence(ctx)
-        result = alternate_fragments(ctx, result, right)
+        meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+        let right: i64 = parse_sequence(storage_base: storage_base)
+        result = alternate_fragments(storage_base: storage_base, left_fragment: result, right_fragment: right)
     }
     return result
 }
 
-fn epsilon_closure(ctx: *i64, states: i64, mask: i64) -> i64 {
-    var current: i64 = mask
-    var changed: i64 = 1
-    while changed != 0 {
-        changed = 0
-        var sid: i64 = 0
-        while sid < states && sid < 500 {
-            if ((current >> sid) & 1) != 0 {
-                if field_get(ctx, sid, 2) < 0 {
-                    let first: i64 = field_get(ctx, sid, 0)
-                    let second: i64 = field_get(ctx, sid, 1)
-                    if first >= 0 && first < 63 && ((current >> first) & 1) == 0 {
-                        current = current | (1 << first)
-                        changed = 1
-                    }
-                    if second >= 0 && second < 63 && ((current >> second) & 1) == 0 {
-                        current = current | (1 << second)
-                        changed = 1
-                    }
-                }
-            }
-            sid += 1
-        }
+fn closure_expand_state(storage_base: i64, state_id: i64, current_mask: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const FIELD_CODE: i64 = 2
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if state_id < ZERO || state_id >= BIT_LIMIT {
+        return current_mask
+    }
+    if ((current_mask >> state_id) & ONE) == ZERO {
+        return current_mask
+    }
+    let code: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE)
+    if code >= ZERO {
+        return current_mask
+    }
+    var expanded: i64 = current_mask
+    let first_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST)
+    if first_id >= ZERO && first_id < BIT_LIMIT && ((expanded >> first_id) & ONE) == ZERO {
+        expanded = expanded | (1 << first_id)
+    }
+    let second_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_SECOND)
+    if second_id >= ZERO && second_id < BIT_LIMIT && ((expanded >> second_id) & ONE) == ZERO {
+        expanded = expanded | (1 << second_id)
+    }
+    return expanded
+}
+
+fn closure_pass(storage_base: i64, states_count: i64, start_mask: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || states_count < ZERO || start_mask < ZERO {
+        return start_mask
+    }
+    var current: i64 = start_mask
+    var state_id: i64 = ZERO
+    while state_id < states_count && state_id < STATE_LIMIT {
+        current = closure_expand_state(storage_base: storage_base, state_id: state_id, current_mask: current)
+        state_id += 1
     }
     return current
 }
 
-fn move_set(ctx: *i64, states: i64, mask: i64, byte: i64) -> i64 {
-    var moved: i64 = 0
-    var sid: i64 = 0
-    while sid < states && sid < 500 {
-        if ((mask >> sid) & 1) != 0 {
-            let code: i64 = field_get(ctx, sid, 2)
-            if code >= 0 && (code == byte || field_get(ctx, sid, 3) != 0) {
-                let target: i64 = field_get(ctx, sid, 0)
-                if target >= 0 && target < 63 {
-                    moved = moved | (1 << target)
-                }
-            }
-        }
-        sid += 1
+fn epsilon_closure(storage_base: i64, states_count: i64, start_mask: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if storage_base <= ZERO || states_count < ZERO || states_count > STATE_LIMIT {
+        return start_mask
+    }
+    var current: i64 = start_mask
+    var previous: i64 = NONE
+    while current != previous {
+        previous = current
+        current = closure_pass(storage_base: storage_base, states_count: states_count, start_mask: current)
+    }
+    return current
+}
+
+fn move_from_state(storage_base: i64, state_id: i64, mask: i64, byte_value: i64, moved_mask: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if state_id < ZERO || state_id >= BIT_LIMIT {
+        return moved_mask
+    }
+    if ((mask >> state_id) & ONE) == ZERO {
+        return moved_mask
+    }
+    let code: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE)
+    if code < ZERO {
+        return moved_mask
+    }
+    let wild: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD)
+    if code != byte_value && wild == ZERO {
+        return moved_mask
+    }
+    let target_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST)
+    if target_id < ZERO || target_id >= BIT_LIMIT {
+        return moved_mask
+    }
+    return moved_mask | (1 << target_id)
+}
+
+fn move_set(storage_base: i64, states_count: i64, mask: i64, byte_value: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const BYTE_LIMIT: i64 = 256
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || states_count < ZERO || states_count > STATE_LIMIT || mask < ZERO || byte_value < ZERO || byte_value >= BYTE_LIMIT {
+        return ZERO
+    }
+    var moved: i64 = ZERO
+    var state_id: i64 = ZERO
+    while state_id < states_count && state_id < STATE_LIMIT {
+        moved = move_from_state(storage_base: storage_base, state_id: state_id, mask: mask, byte_value: byte_value, moved_mask: moved)
+        state_id += 1
     }
     return moved
 }
 
-fn build_dfa(ctx: *i64, start: i64, accept: i64, subs: *i64, trans: *i64, flags: *i64) -> i64 {
-    let states: i64 = ctx[0]
-    let initial: i64 = epsilon_closure(ctx, states, 1 << start)
-    var count: i64 = 1
-    if initial != 0 {
-        subs[1] = initial
-        count = 2
+fn dfa_find_subset(storage_base: i64, subset_count: i64, closed_mask: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || subset_count <= ZERO || subset_count > SUBSET_CAPACITY {
+        return ZERO
     }
-    var queue: i64 = 1
-    while queue < count && queue < 1024 {
-        let subset: i64 = subs[queue]
-        var byte: i64 = 0
-        while byte < 256 {
-            let moved: i64 = move_set(ctx, states, subset, byte)
-            let closed: i64 = epsilon_closure(ctx, states, moved)
-            var target: i64 = 0
-            if closed != 0 {
-                var found: i64 = 1
-                while found < count && found < 1024 {
-                    if subs[found] == closed {
-                        target = found
-                        break
-                    }
-                    found += 1
-                }
-                if target == 0 && count < 1024 {
-                    target = count
-                    subs[count] = closed
-                    count += 1
-                }
-            }
-            trans[queue * 256 + byte] = target
-            byte += 1
+    var found: i64 = ONE
+    while found < subset_count && found < SUBSET_CAPACITY {
+        let stored: i64 = subset_get(storage_base: storage_base, subset_index: found)
+        if stored == closed_mask {
+            return found
         }
-        queue += 1
+        found += 1
     }
-    var index: i64 = 0
-    while index < count && index < 1024 {
-        flags[index] = 0
-        if index > 0 && ((subs[index] >> accept) & 1) != 0 {
-            flags[index] = 1
+    return ZERO
+}
+
+fn dfa_intern_subset(storage_base: i64, subset_count: i64, closed_mask: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || subset_count <= ZERO || subset_count > SUBSET_CAPACITY {
+        return ZERO
+    }
+    if closed_mask == ZERO {
+        return ZERO
+    }
+    let found: i64 = dfa_find_subset(storage_base: storage_base, subset_count: subset_count, closed_mask: closed_mask)
+    if found != ZERO {
+        return found
+    }
+    if subset_count >= SUBSET_CAPACITY {
+        return ZERO
+    }
+    subset_set(storage_base: storage_base, subset_index: subset_count, stored_value: closed_mask)
+    return subset_count
+}
+
+fn dfa_build_row(storage_base: i64, states_count: i64, queue_index: i64, subset_count: i64) -> i64 {
+    const BYTE_COUNT: i64 = 256
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || states_count < ZERO || queue_index < ZERO || subset_count < ONE || subset_count > SUBSET_CAPACITY {
+        return subset_count
+    }
+    let subset_mask: i64 = subset_get(storage_base: storage_base, subset_index: queue_index)
+    var count: i64 = subset_count
+    var byte_value: i64 = ZERO
+    while byte_value < BYTE_COUNT {
+        let moved: i64 = move_set(storage_base: storage_base, states_count: states_count, mask: subset_mask, byte_value: byte_value)
+        let closed: i64 = epsilon_closure(storage_base: storage_base, states_count: states_count, start_mask: moved)
+        let target: i64 = dfa_intern_subset(storage_base: storage_base, subset_count: count, closed_mask: closed)
+        if target == count {
+            count += 1
         }
-        index += 1
+        trans_set(storage_base: storage_base, dfa_state: queue_index, byte_value: byte_value, stored_value: target)
+        byte_value += 1
     }
     return count
 }
 
-fn fill_input(buffer: *u8, length: i64) {
-    var rng: i64 = 424242
-    var index: i64 = 0
-    while index < length {
-        rng = (rng * 1103515245 + 12345) & 2147483647
-        let pick: i64 = (rng >> 16) & 7
-        var code: i64 = 97
-        if pick >= 6 {
-            code = 99 + (pick & 1)
-        } else if pick >= 3 {
-            code = 98
+fn dfa_set_flags(storage_base: i64, subset_count: i64, accept_state: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || subset_count <= ZERO || accept_state < ZERO || accept_state >= BIT_LIMIT {
+        return ZERO
+    }
+    var index: i64 = ZERO
+    while index < subset_count && index < SUBSET_CAPACITY {
+        let subset_mask: i64 = subset_get(storage_base: storage_base, subset_index: index)
+        var flag_value: i64 = ZERO
+        if index > ZERO && ((subset_mask >> accept_state) & ONE) != ZERO {
+            flag_value = ONE
         }
-        buffer[index] = code as u8
+        flag_set(storage_base: storage_base, dfa_state: index, stored_value: flag_value)
         index += 1
     }
+    return subset_count
 }
 
-fn scan_input(buffer: *u8, length: i64, trans: *i64, flags: *i64, start_state: i64) -> i64 {
-    var sid: i64 = start_state
-    var matches: i64 = 0
-    var rolling: i64 = 0
-    var index: i64 = 0
-    while index < length {
-        if sid < 0 || sid >= 1024 {
-            return 0
-        }
-        let byte: i64 = buffer[index] as i64
-        let next: i64 = trans[sid * 256 + byte]
-        rolling = (rolling * 131 + next) & 4294967295
-        if flags[next] != 0 {
-            matches += 1
-            sid = start_state
-        } else {
-            sid = next
-        }
-        index += 1
+fn build_dfa(storage_base: i64, start_state: i64, accept_state: i64) -> i64 {
+    const STATE_COUNT_INDEX: i64 = 0
+    const SUBSET_CAPACITY: i64 = 1024
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if storage_base <= ZERO || start_state < ZERO || start_state >= BIT_LIMIT || accept_state < ZERO || accept_state >= BIT_LIMIT {
+        return ZERO
     }
-    return (matches * 7919 + rolling) & 4294967295
+    let nfa_states: i64 = meta_get(storage_base: storage_base, meta_index: STATE_COUNT_INDEX)
+    let start_mask: i64 = 1 << start_state
+    let initial: i64 = epsilon_closure(storage_base: storage_base, states_count: nfa_states, start_mask: start_mask)
+    var count: i64 = ONE
+    if initial != ZERO {
+        subset_set(storage_base: storage_base, subset_index: ONE, stored_value: initial)
+        count = TWO
+    }
+    var queue_index: i64 = ONE
+    while queue_index < count && queue_index < SUBSET_CAPACITY {
+        count = dfa_build_row(storage_base: storage_base, states_count: nfa_states, queue_index: queue_index, subset_count: count)
+        queue_index += 1
+    }
+    let flagged: i64 = dfa_set_flags(storage_base: storage_base, subset_count: count, accept_state: accept_state)
+    if flagged < ZERO {
+        print_i64(flagged)
+    }
+    return count
 }
 
-fn main() {
-    let pattern: string = "(a|b)*a(a|b)(a|b)b(a|b)*"
-    let workspace: i64 = mem_alloc_zeroed(10510336)
-    if workspace == 0 {
-        print_i64(0)
+fn fill_input(storage_base: i64, length: i64) {
+    const RNG_SEED: i64 = 424242
+    const RNG_MULTIPLIER: i64 = 1103515245
+    const RNG_ADDEND: i64 = 12345
+    const RNG_MASK: i64 = 2147483647
+    const PICK_SHIFT: i64 = 16
+    const PICK_MASK: i64 = 7
+    const CHAR_A: i64 = 97
+    const CHAR_B: i64 = 98
+    const CHAR_C: i64 = 99
+    const PICK_C_THRESHOLD: i64 = 6
+    const PICK_B_THRESHOLD: i64 = 3
+    const PICK_PARITY_MASK: i64 = 1
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || length < ZERO {
         return
     }
-    let ctx_addr: i64 = (workspace as *u8) as i64
-    let subs_addr: i64 = ctx_addr + 4096
-    let trans_addr: i64 = ctx_addr + 12288
-    let flags_addr: i64 = ctx_addr + 2113536
-    let buffer_addr: i64 = ctx_addr + 2121728
-    let ctx: *i64 = ctx_addr as *i64
-    let subs: *i64 = subs_addr as *i64
-    let trans: *i64 = trans_addr as *i64
-    let flags: *i64 = flags_addr as *i64
-    let buffer: *u8 = buffer_addr as *u8
-    ctx[0] = 0
-    ctx[1] = 0
-    ctx[2] = pattern as i64
-    ctx[3] = strlen(pattern)
-    let parsed: Frag = parse_alternation(ctx)
-    let wild: Frag = make_char_fragment(ctx, 0, 1)
-    let prefix: Frag = star_fragment(ctx, wild)
-    let full: Frag = concat_fragments(ctx, prefix, parsed)
-    let dfa_states: i64 = build_dfa(ctx, full.start, full.finish, subs, trans, flags)
-    let length: i64 = 8388608
-    fill_input(buffer, length)
-    let scan: i64 = scan_input(buffer, length, trans, flags, 1)
-    let checksum: i64 = (scan + ctx[0] * 131 + dfa_states * 17) & 4294967295
+    var rng: i64 = RNG_SEED
+    var index: i64 = ZERO
+    while index < length {
+        rng = (rng * RNG_MULTIPLIER + RNG_ADDEND) & RNG_MASK
+        let pick: i64 = (rng >> PICK_SHIFT) & PICK_MASK
+        var code: i64 = CHAR_A
+        if pick >= PICK_C_THRESHOLD {
+            code = CHAR_C + (pick & PICK_PARITY_MASK)
+        }
+        if pick < PICK_C_THRESHOLD && pick >= PICK_B_THRESHOLD {
+            code = CHAR_B
+        }
+        buffer_put(storage_base: storage_base, byte_index: index, stored_value: code)
+        index += 1
+    }
+}
+
+fn scan_input(storage_base: i64, length: i64, start_state: i64) -> i64 {
+    const DFA_CAPACITY: i64 = 1024
+    const ROLL_MULTIPLIER: i64 = 131
+    const WORD_MASK: i64 = 4294967295
+    const MATCH_MULTIPLIER: i64 = 7919
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || length < ZERO || start_state < ZERO || start_state >= DFA_CAPACITY {
+        return ZERO
+    }
+    var current_state: i64 = start_state
+    var matches: i64 = ZERO
+    var rolling: i64 = ZERO
+    var index: i64 = ZERO
+    while index < length {
+        if current_state < ZERO || current_state >= DFA_CAPACITY {
+            return ZERO
+        }
+        let byte_value: i64 = buffer_get(storage_base: storage_base, byte_index: index)
+        let next_state: i64 = trans_get(storage_base: storage_base, dfa_state: current_state, byte_value: byte_value)
+        rolling = (rolling * ROLL_MULTIPLIER + next_state) & WORD_MASK
+        let accepted: i64 = flag_get(storage_base: storage_base, dfa_state: next_state)
+        if accepted != ZERO {
+            matches += ONE
+            current_state = start_state
+        } else {
+            current_state = next_state
+        }
+        index += 1
+    }
+    return (matches * MATCH_MULTIPLIER + rolling) & WORD_MASK
+}
+
+#[init_alloc]
+fn main() {
+    const META_BYTES: i64 = 64
+    const STATE_LIMIT: i64 = 500
+    const STATE_FIELD_COUNT: i64 = 4
+    const SLOT_BYTES: i64 = 8
+    const STATE_TABLE_BYTES: i64 = STATE_LIMIT * STATE_FIELD_COUNT * SLOT_BYTES
+    const PATTERN_BYTES: i64 = 64
+    const SUBSET_CAPACITY: i64 = 1024
+    const SUBSET_BYTES: i64 = SUBSET_CAPACITY * SLOT_BYTES
+    const TRANS_SLOTS: i64 = 262144
+    const TRANS_BYTES: i64 = TRANS_SLOTS * SLOT_BYTES
+    const FLAGS_BYTES: i64 = SUBSET_CAPACITY * SLOT_BYTES
+    const INPUT_BYTES: i64 = 8388608
+    const TOTAL_BYTES: i64 = META_BYTES + STATE_TABLE_BYTES + PATTERN_BYTES + SUBSET_BYTES + TRANS_BYTES + FLAGS_BYTES + INPUT_BYTES
+    const COUNT_INDEX: i64 = 0
+    const POS_INDEX: i64 = 1
+    const NFA_WEIGHT: i64 = 131
+    const DFA_WEIGHT: i64 = 17
+    const WORD_MASK: i64 = 4294967295
+    const START_DFA_STATE: i64 = 1
+    const WILD_CODE: i64 = 0
+    const WILD_FLAG: i64 = 1
+    const ZERO: i64 = 0
+    let base: i64 = mem_alloc_zeroed(TOTAL_BYTES)
+    if base == ZERO {
+        print_i64(ZERO)
+        return
+    }
+    let arena: i64 = base + ZERO
+    write_pattern(storage_base: arena)
+    meta_set(storage_base: arena, meta_index: COUNT_INDEX, stored_value: ZERO)
+    meta_set(storage_base: arena, meta_index: POS_INDEX, stored_value: ZERO)
+    let parsed: i64 = parse_alternation(storage_base: arena)
+    let wild_fragment: i64 = make_char_fragment(storage_base: arena, char_code: WILD_CODE, wild_flag: WILD_FLAG)
+    let prefix_fragment: i64 = star_fragment(storage_base: arena, inner_fragment: wild_fragment)
+    let full_fragment: i64 = concat_fragments(storage_base: arena, left_fragment: prefix_fragment, right_fragment: parsed)
+    let start_nfa_state: i64 = fragment_start(fragment_value: full_fragment)
+    let accept_nfa_state: i64 = fragment_finish(fragment_value: full_fragment)
+    let dfa_states: i64 = build_dfa(storage_base: arena, start_state: start_nfa_state, accept_state: accept_nfa_state)
+    fill_input(storage_base: arena, length: INPUT_BYTES)
+    let scan: i64 = scan_input(storage_base: arena, length: INPUT_BYTES, start_state: START_DFA_STATE)
+    let nfa_states: i64 = meta_get(storage_base: arena, meta_index: COUNT_INDEX)
+    let checksum: i64 = (scan + nfa_states * NFA_WEIGHT + dfa_states * DFA_WEIGHT) & WORD_MASK
     print_i64(checksum)
-    mem_free(ctx_addr)
+    let freed: i64 = mem_free(base)
+    if freed < ZERO {
+        print_i64(freed)
+    }
 }

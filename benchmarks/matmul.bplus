@@ -1,84 +1,76 @@
-// 64x64 integer matrix multiplication on flat arrays
+fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const MAX_BYTE_OFFSET: i64 = 8388608
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= MAX_BYTE_OFFSET {
+        return
+    }
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < 0 {
+        print_i64(status)
+    }
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const N: i64 = 64
+    const MATRIX_BYTES: i64 = N * N * sizeof(i64)
+    let byte_count: i64 = MATRIX_BYTES * 3
+    let base: i64 = mem_alloc(byte_count)
+    return base
+}
+
 fn main() {
-    let n: i64 = 64;
-    let a_base: i64 = mem_alloc(32768);
-    if a_base == 0 {
-        return;
-    }
-    let b_base: i64 = mem_alloc(32768);
-    if b_base == 0 {
-        mem_free(a_base);
-        return;
-    }
-    let c_base: i64 = mem_alloc(32768);
-    if c_base == 0 {
-        mem_free(a_base);
-        mem_free(b_base);
-        return;
-    }
-
-    var i: i64 = 0;
-    while i < n * n {
-        let sa: i64 = mem_write_i64(a_base, i * 8, i % 7);
-        if sa < 0 {
-            print_i64(sa);
-            mem_free(a_base);
-            mem_free(b_base);
-            mem_free(c_base);
-            return;
+    const N: i64 = 64
+    const MATRIX_CELLS: i64 = N * N
+    const MATRIX_BYTES: i64 = N * N * 8
+    const A_START: i64 = 0
+    const B_START: i64 = MATRIX_BYTES
+    const C_START: i64 = MATRIX_BYTES * 2
+    const FILL_A_MOD: i64 = 7
+    const FILL_B_MOD: i64 = 5
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
         }
-        let sb: i64 = mem_write_i64(b_base, i * 8, i % 5);
-        if sb < 0 {
-            print_i64(sb);
-            mem_free(a_base);
-            mem_free(b_base);
-            mem_free(c_base);
-            return;
-        }
-        let sc: i64 = mem_write_i64(c_base, i * 8, 0);
-        if sc < 0 {
-            print_i64(sc);
-            mem_free(a_base);
-            mem_free(b_base);
-            mem_free(c_base);
-            return;
-        }
-        i += 1;
+        return
     }
-
-    i = 0;
-    while i < n {
-        var k: i64 = 0;
-        while k < n {
-            var j: i64 = 0;
-            while j < n {
-                let idx: i64 = i * n + j;
-                let left: i64 = mem_read_i64(a_base, (i * n + k) * 8);
-                let right: i64 = mem_read_i64(b_base, (k * n + j) * 8);
-                let sum: i64 = mem_read_i64(c_base, idx * 8) + left * right;
-                let store: i64 = mem_write_i64(c_base, idx * 8, sum);
-                if store < 0 {
-                    print_i64(store);
-                    mem_free(a_base);
-                    mem_free(b_base);
-                    mem_free(c_base);
-                    return;
-                }
-                j += 1;
+    let arena: i64 = base + 0
+    var index: i64 = 0
+    while index < MATRIX_CELLS {
+        let a_value: i64 = index % FILL_A_MOD
+        let b_value: i64 = index % FILL_B_MOD
+        write_slot(storage_base: arena, byte_offset: A_START + index * 8, stored_value: a_value)
+        write_slot(storage_base: arena, byte_offset: B_START + index * 8, stored_value: b_value)
+        write_slot(storage_base: arena, byte_offset: C_START + index * 8, stored_value: 0)
+        index += 1
+    }
+    var row: i64 = 0
+    while row < N {
+        var column: i64 = 0
+        while column < N {
+            var cell_sum: i64 = 0
+            var inner: i64 = 0
+            while inner < N {
+                let left_value: i64 = mem_read_i64(arena, A_START + (row * N + inner) * 8)
+                let right_value: i64 = mem_read_i64(arena, B_START + (inner * N + column) * 8)
+                cell_sum += left_value * right_value
+                inner += 1
             }
-            k += 1;
+            write_slot(storage_base: arena, byte_offset: C_START + (row * N + column) * 8, stored_value: cell_sum)
+            column += 1
         }
-        i += 1;
+        row += 1
     }
-
-    var checksum: i64 = 0;
-    i = 0;
-    while i < n * n {
-        checksum += mem_read_i64(c_base, i * 8);
-        i += 1;
+    var checksum: i64 = 0
+    index = 0
+    while index < MATRIX_CELLS {
+        checksum += mem_read_i64(arena, C_START + index * 8)
+        index += 1
     }
-    print_i64(checksum);
-    mem_free(a_base);
-    mem_free(b_base);
-    mem_free(c_base);
+    print_i64(checksum)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }

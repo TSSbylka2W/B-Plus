@@ -1,56 +1,76 @@
-fn rotl(x: i64, n: i64) -> i64 {
-    return ((x << n) | (x >> (32 - n))) & 4294967295
+fn rotl(value: i64, shift: i64) -> i64 {
+    return ((value << shift) | (value >> (32 - shift))) & 4294967295
 }
 
-fn qr(s: &mut [16]i64, a: i64, b: i64, c: i64, d: i64) {
-    let ai: i64 = a & 15
-    let bi: i64 = b & 15
-    let ci: i64 = c & 15
-    let di: i64 = d & 15
-    s[ai] = (s[ai] + s[bi]) & 4294967295
-    s[di] = rotl(s[di] ^ s[ai], 16)
-    s[ci] = (s[ci] + s[di]) & 4294967295
-    s[bi] = rotl(s[bi] ^ s[ci], 12)
-    s[ai] = (s[ai] + s[bi]) & 4294967295
-    s[di] = rotl(s[di] ^ s[ai], 8)
-    s[ci] = (s[ci] + s[di]) & 4294967295
-    s[bi] = rotl(s[bi] ^ s[ci], 7)
+fn qr(words: &mut [16]i64, index_a: i64, index_b: i64, index_c: i64, index_d: i64) {
+    const SLOT_MASK: i64 = 15
+    const WORD_MASK: i64 = 4294967295
+    const ROT_SIXTEEN: i64 = 16
+    const ROT_TWELVE: i64 = 12
+    const ROT_EIGHT: i64 = 8
+    const ROT_SEVEN: i64 = 7
+    let ai: i64 = index_a & SLOT_MASK
+    let bi: i64 = index_b & SLOT_MASK
+    let ci: i64 = index_c & SLOT_MASK
+    let di: i64 = index_d & SLOT_MASK
+    words[ai] = (words[ai] + words[bi]) & WORD_MASK
+    words[di] = rotl(value: words[di] ^ words[ai], shift: ROT_SIXTEEN)
+    words[ci] = (words[ci] + words[di]) & WORD_MASK
+    words[bi] = rotl(value: words[bi] ^ words[ci], shift: ROT_TWELVE)
+    words[ai] = (words[ai] + words[bi]) & WORD_MASK
+    words[di] = rotl(value: words[di] ^ words[ai], shift: ROT_EIGHT)
+    words[ci] = (words[ci] + words[di]) & WORD_MASK
+    words[bi] = rotl(value: words[bi] ^ words[ci], shift: ROT_SEVEN)
 }
 
 fn main() {
-    var s: [16]i64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    const BLOCK_COUNT: i64 = 400000
+    const ROUND_COUNT: i64 = 10
+    const SLOT_3: i64 = 3
+    const SLOT_5: i64 = 5
+    const SLOT_6: i64 = 6
+    const SLOT_7: i64 = 7
+    const SLOT_9: i64 = 9
+    const SLOT_10: i64 = 10
+    const SLOT_11: i64 = 11
+    const SLOT_12: i64 = 12
+    const SLOT_13: i64 = 13
+    const SLOT_14: i64 = 14
+    const SLOT_15: i64 = 15
+    const WORD_MASK: i64 = 4294967295
+    var s: [16]i64 = [0; 16]
     var acc: i64 = 0
     var block: i64 = 0
-    while block < 400000 {
+    while block < BLOCK_COUNT {
         s[0] = 1634760805
         s[1] = 857760878
         s[2] = 2036477234
-        s[3] = 1797285236
+        s[SLOT_3] = 1797285236
         s[4] = 1634760805
-        s[5] = 857760878
-        s[6] = 2036477234
-        s[7] = 1797285236
+        s[SLOT_5] = 857760878
+        s[SLOT_6] = 2036477234
+        s[SLOT_7] = 1797285236
         s[8] = 1634760805
-        s[9] = 857760878
-        s[10] = 2036477234
-        s[11] = 1797285236
-        s[12] = block & 4294967295
-        s[13] = 0
-        s[14] = 7
-        s[15] = 12345
+        s[SLOT_9] = 857760878
+        s[SLOT_10] = 2036477234
+        s[SLOT_11] = 1797285236
+        s[SLOT_12] = block & WORD_MASK
+        s[SLOT_13] = 0
+        s[SLOT_14] = 7
+        s[SLOT_15] = 12345
         var round: i64 = 0
-        while round < 10 {
-            qr(&mut s, 0, 4, 8, 12)
-            qr(&mut s, 1, 5, 9, 13)
-            qr(&mut s, 2, 6, 10, 14)
-            qr(&mut s, 3, 7, 11, 15)
-            qr(&mut s, 0, 5, 10, 15)
-            qr(&mut s, 1, 6, 11, 12)
-            qr(&mut s, 2, 7, 8, 13)
-            qr(&mut s, 3, 4, 9, 14)
+        while round < ROUND_COUNT {
+            qr(words: &mut s, index_a: 0, index_b: 4, index_c: 8, index_d: SLOT_12)
+            qr(words: &mut s, index_a: 1, index_b: SLOT_5, index_c: SLOT_9, index_d: SLOT_13)
+            qr(words: &mut s, index_a: 2, index_b: SLOT_6, index_c: SLOT_10, index_d: SLOT_14)
+            qr(words: &mut s, index_a: SLOT_3, index_b: SLOT_7, index_c: SLOT_11, index_d: SLOT_15)
+            qr(words: &mut s, index_a: 0, index_b: SLOT_5, index_c: SLOT_10, index_d: SLOT_15)
+            qr(words: &mut s, index_a: 1, index_b: SLOT_6, index_c: SLOT_11, index_d: SLOT_12)
+            qr(words: &mut s, index_a: 2, index_b: SLOT_7, index_c: 8, index_d: SLOT_13)
+            qr(words: &mut s, index_a: SLOT_3, index_b: 4, index_c: SLOT_9, index_d: SLOT_14)
             round += 1
         }
-        acc = (acc + s[0] + s[5] + s[10] + s[15]) & 4294967295
+        acc = (acc + s[0] + s[SLOT_5] + s[SLOT_10] + s[SLOT_15]) & WORD_MASK
         block += 1
     }
     print_i64(acc)

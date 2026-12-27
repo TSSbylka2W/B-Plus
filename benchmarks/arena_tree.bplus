@@ -1,106 +1,365 @@
-import "../std/arena.bplus"
+fn read_slot(storage_base: i64, byte_offset: i64) -> i64 {
+    const TOTAL_BYTES: i64 = 16000576
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= TOTAL_BYTES {
+        return 0
+    }
+    let stored_slot: i64 = mem_read_i64(storage_base, byte_offset)
+    return stored_slot
+}
 
-struct Node {
-    left: i64,
-    right: i64,
-    value: i64,
+fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const TOTAL_BYTES: i64 = 16000576
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= TOTAL_BYTES {
+        return
+    }
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < 0 {
+        print_i64(status)
+    }
 }
 
 fn token_for(index: i64) -> i64 {
+    const GENERATION: i64 = 1
+    const SHIFT: i64 = 32
     if index < 0 {
         return 0
     }
-    return (1 << 32) | index
+    return (GENERATION << SHIFT) | index
 }
 
-fn node_for(index: i64, count: i64, seed: i64) -> Node {
-    let left_index: i64 = index * 2 + 1
-    let right_index: i64 = index * 2 + 2
-    let left: i64 = if left_index < count { token_for(left_index) } else { 0 }
-    let right: i64 = if right_index < count { token_for(right_index) } else { 0 }
-    let value: i64 = (index * 1103515245 + 12345 + seed * 97) & 65535
-    return Node { left: left, right: right, value: value }
+fn child_token(index: i64, child_offset: i64, count: i64) -> i64 {
+    if index < 0 || child_offset < 0 || count < 0 {
+        return 0
+    }
+    let child_index: i64 = index * 2 + child_offset
+    if child_index < count {
+        return token_for(child_index)
+    }
+    return 0
 }
 
-fn traverse(arena: &Arena<Node>, root: i64, stack: *i64) -> i64 {
+fn node_value(index: i64, seed: i64) -> i64 {
+    const VALUE_MULTIPLIER: i64 = 1103515245
+    const VALUE_ADDEND: i64 = 12345
+    const SEED_MULTIPLIER: i64 = 97
+    const VALUE_MASK: i64 = 65535
+    if index < 0 || seed < 0 {
+        return 0
+    }
+    let mixed: i64 = index * VALUE_MULTIPLIER + VALUE_ADDEND + seed * SEED_MULTIPLIER
+    return mixed & VALUE_MASK
+}
+
+fn store_node(storage_base: i64, slot_index: i64, template_index: i64, count: i64, seed: i64) {
+    const VALUES_OFFSET: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    if storage_base < 0 || slot_index < 0 || template_index < 0 || count < 0 || seed < 0 {
+        return
+    }
+    let left_token: i64 = child_token(index: template_index, child_offset: 1, count: count)
+    let right_token: i64 = child_token(index: template_index, child_offset: 2, count: count)
+    let node_data: i64 = node_value(index: template_index, seed: seed)
+    let node_offset: i64 = VALUES_OFFSET + slot_index * NODE_STRIDE
+    write_slot(storage_base: storage_base, byte_offset: node_offset, stored_value: left_token)
+    let right_offset: i64 = node_offset + 8
+    write_slot(storage_base: storage_base, byte_offset: right_offset, stored_value: right_token)
+    let value_offset: i64 = node_offset + 16
+    write_slot(storage_base: storage_base, byte_offset: value_offset, stored_value: node_data)
+}
+
+fn arena_alloc(storage_base: i64, node_index: i64, count: i64, seed: i64) -> i64 {
+    const NEXT_GENERATION_OFFSET: i64 = 0
+    const NEXT_INDEX_OFFSET: i64 = 8
+    const FREE_HEAD_OFFSET: i64 = 16
+    const LIVE_OFFSET: i64 = 24
+    const META_ARRAY_OFFSET: i64 = 12000064
+    const SHIFT: i64 = 32
+    if storage_base < 0 || node_index < 0 || count < 0 || seed < 0 {
+        return 0
+    }
+    let free_head: i64 = read_slot(storage_base, FREE_HEAD_OFFSET)
+    var slot_index: i64 = 0
+    if free_head >= 0 {
+        slot_index = free_head
+        let link_offset: i64 = META_ARRAY_OFFSET + slot_index * 8
+        let encoded_link: i64 = read_slot(storage_base, link_offset)
+        let next_free: i64 = 0 - encoded_link - 1
+        write_slot(storage_base: storage_base, byte_offset: FREE_HEAD_OFFSET, stored_value: next_free)
+    } else {
+        slot_index = read_slot(storage_base, NEXT_INDEX_OFFSET)
+        if slot_index >= count {
+            return 0
+        }
+        let future_index: i64 = slot_index + 1
+        write_slot(storage_base: storage_base, byte_offset: NEXT_INDEX_OFFSET, stored_value: future_index)
+    }
+    let old_generation: i64 = read_slot(storage_base, NEXT_GENERATION_OFFSET)
+    let generation: i64 = old_generation + 1
+    write_slot(storage_base: storage_base, byte_offset: NEXT_GENERATION_OFFSET, stored_value: generation)
+    store_node(
+        storage_base: storage_base,
+        slot_index: slot_index,
+        template_index: node_index,
+        count: count,
+        seed: seed
+    )
+    let stamp_offset: i64 = META_ARRAY_OFFSET + slot_index * 8
+    write_slot(storage_base: storage_base, byte_offset: stamp_offset, stored_value: generation)
+    let old_live: i64 = read_slot(storage_base, LIVE_OFFSET)
+    let next_live: i64 = old_live + 1
+    write_slot(storage_base: storage_base, byte_offset: LIVE_OFFSET, stored_value: next_live)
+    return (generation << SHIFT) | slot_index
+}
+
+fn slot_for_token(storage_base: i64, token: i64) -> i64 {
+    const INDEX_MASK: i64 = 4294967295
+    const SHIFT: i64 = 32
+    const NODE_COUNT: i64 = 500000
+    const META_ARRAY_OFFSET: i64 = 12000064
+    if storage_base < 0 || token <= 0 {
+        return -1
+    }
+    let index: i64 = token & INDEX_MASK
+    let generation: i64 = token >> SHIFT
+    if generation <= 0 || index < 0 || index >= NODE_COUNT {
+        return -1
+    }
+    let stamp_offset: i64 = META_ARRAY_OFFSET + index * 8
+    let stamp: i64 = read_slot(storage_base, stamp_offset)
+    if stamp != generation {
+        return -1
+    }
+    return index
+}
+
+fn token_value(storage_base: i64, token: i64) -> i64 {
+    const VALUES_OFFSET: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    if storage_base < 0 || token < 0 {
+        return 0
+    }
+    let index: i64 = slot_for_token(storage_base, token)
+    if index < 0 {
+        return 0
+    }
+    let node_offset: i64 = VALUES_OFFSET + index * NODE_STRIDE
+    let value_offset: i64 = node_offset + 16
+    return read_slot(storage_base, value_offset)
+}
+
+fn token_left(storage_base: i64, token: i64) -> i64 {
+    const VALUES_OFFSET: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    if storage_base < 0 || token < 0 {
+        return 0
+    }
+    let index: i64 = slot_for_token(storage_base, token)
+    if index < 0 {
+        return 0
+    }
+    let node_offset: i64 = VALUES_OFFSET + index * NODE_STRIDE
+    return read_slot(storage_base, node_offset)
+}
+
+fn token_right(storage_base: i64, token: i64) -> i64 {
+    const VALUES_OFFSET: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    if storage_base < 0 || token < 0 {
+        return 0
+    }
+    let index: i64 = slot_for_token(storage_base, token)
+    if index < 0 {
+        return 0
+    }
+    let node_offset: i64 = VALUES_OFFSET + index * NODE_STRIDE
+    let right_offset: i64 = node_offset + 8
+    return read_slot(storage_base, right_offset)
+}
+
+fn arena_remove(storage_base: i64, handle_token: i64) -> i64 {
+    const INDEX_MASK: i64 = 4294967295
+    const SHIFT: i64 = 32
+    const NODE_COUNT: i64 = 500000
+    const META_ARRAY_OFFSET: i64 = 12000064
+    const FREE_HEAD_OFFSET: i64 = 16
+    const LIVE_OFFSET: i64 = 24
+    if storage_base < 0 || handle_token <= 0 {
+        return 0
+    }
+    let index: i64 = handle_token & INDEX_MASK
+    let generation: i64 = handle_token >> SHIFT
+    if generation <= 0 || index < 0 || index >= NODE_COUNT {
+        return 0
+    }
+    let stamp_offset: i64 = META_ARRAY_OFFSET + index * 8
+    let stamp: i64 = read_slot(storage_base, stamp_offset)
+    if stamp != generation {
+        return 0
+    }
+    let old_free: i64 = read_slot(storage_base, FREE_HEAD_OFFSET)
+    let encoded_link: i64 = 0 - old_free - 1
+    write_slot(storage_base: storage_base, byte_offset: stamp_offset, stored_value: encoded_link)
+    write_slot(storage_base: storage_base, byte_offset: FREE_HEAD_OFFSET, stored_value: index)
+    let old_live: i64 = read_slot(storage_base, LIVE_OFFSET)
+    let next_live: i64 = old_live - 1
+    write_slot(storage_base: storage_base, byte_offset: LIVE_OFFSET, stored_value: next_live)
+    return 1
+}
+
+fn live_count(storage_base: i64) -> i64 {
+    const LIVE_OFFSET: i64 = 24
+    if storage_base < 0 {
+        return 0
+    }
+    return read_slot(storage_base, LIVE_OFFSET)
+}
+
+fn reset_arena(storage_base: i64) {
+    const NEXT_GENERATION_OFFSET: i64 = 0
+    const NEXT_INDEX_OFFSET: i64 = 8
+    const FREE_HEAD_OFFSET: i64 = 16
+    const LIVE_OFFSET: i64 = 24
+    if storage_base < 0 {
+        return
+    }
+    write_slot(storage_base: storage_base, byte_offset: NEXT_GENERATION_OFFSET, stored_value: 0)
+    write_slot(storage_base: storage_base, byte_offset: NEXT_INDEX_OFFSET, stored_value: 0)
+    write_slot(storage_base: storage_base, byte_offset: FREE_HEAD_OFFSET, stored_value: -1)
+    write_slot(storage_base: storage_base, byte_offset: LIVE_OFFSET, stored_value: 0)
+}
+
+fn traverse(storage_base: i64, root: i64) -> i64 {
+    const STACK_OFFSET: i64 = 16000064
+    const ACC_MULTIPLIER: i64 = 1103515245
+    const ACC_ADDEND: i64 = 12345
+    const ACC_MASK: i64 = 4294967295
+    if storage_base < 0 || root < 0 {
+        return 0
+    }
     var sp: i64 = 0
-    stack[sp] = root
+    let root_offset: i64 = STACK_OFFSET + sp * 8
+    write_slot(storage_base: storage_base, byte_offset: root_offset, stored_value: root)
     sp += 1
     var acc: i64 = 0
     var visited: i64 = 0
     while sp > 0 {
         sp -= 1
-        let token: i64 = stack[sp]
+        let stack_offset: i64 = STACK_OFFSET + sp * 8
+        let token: i64 = read_slot(storage_base, stack_offset)
         if token != 0 {
-            let handle: Handle<Node> = handle_new::<Node>(token)
-            let empty = Node { left: 0, right: 0, value: 0 }
-            let node: Node = arena_get_or::<Node>(arena, handle, empty)
-            acc = (acc * 1103515245 + node.value + 12345) & 4294967295
+            let current_value: i64 = token_value(storage_base, token)
+            let left_token: i64 = token_left(storage_base, token)
+            let right_token: i64 = token_right(storage_base, token)
+            acc = (acc * ACC_MULTIPLIER + current_value + ACC_ADDEND) & ACC_MASK
             visited += 1
-            if node.left != 0 {
-                stack[sp] = node.left
+            if left_token != 0 {
+                let left_offset: i64 = STACK_OFFSET + sp * 8
+                write_slot(storage_base: storage_base, byte_offset: left_offset, stored_value: left_token)
                 sp += 1
             }
-            if node.right != 0 {
-                stack[sp] = node.right
+            if right_token != 0 {
+                let right_offset: i64 = STACK_OFFSET + sp * 8
+                write_slot(storage_base: storage_base, byte_offset: right_offset, stored_value: right_token)
                 sp += 1
             }
         }
     }
-    return (acc + visited) & 4294967295
+    return (acc + visited) & ACC_MASK
+}
+
+fn remove_periodic(storage_base: i64) -> i64 {
+    const NODE_COUNT: i64 = 500000
+    const REMOVE_PERIOD: i64 = 7
+    if storage_base < 0 {
+        return 0
+    }
+    var removed: i64 = 0
+    var index: i64 = 0
+    while index < NODE_COUNT {
+        if index - (index / REMOVE_PERIOD) * REMOVE_PERIOD == 0 {
+            let handle_token: i64 = token_for(index)
+            let remove_status: i64 = arena_remove(storage_base: storage_base, handle_token: handle_token)
+            if remove_status != 0 {
+                removed += 1
+            }
+        }
+        index += 1
+    }
+    return removed
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const NODE_COUNT: i64 = 500000
+    const META_BYTES: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    const SLOT_BYTES: i64 = 8
+    const STACK_SLOTS: i64 = 64
+    let values_bytes: i64 = NODE_COUNT * NODE_STRIDE
+    let meta_bytes: i64 = NODE_COUNT * SLOT_BYTES
+    let stack_bytes: i64 = STACK_SLOTS * SLOT_BYTES
+    let byte_count: i64 = META_BYTES + values_bytes + meta_bytes + stack_bytes
+    let base: i64 = mem_alloc(byte_count)
+    return base
 }
 
 fn main() {
-    let count: i64 = 500000
-    let rounds: i64 = 4
-    let stack_raw: i64 = mem_alloc(4000000)
-    if stack_raw == 0 {
+    const NODE_COUNT: i64 = 500000
+    const ROUND_COUNT: i64 = 4
+    const EXTRA_COUNT: i64 = 10000
+    const EXTRA_SEED_OFFSET: i64 = 7
+    const EXTRA_MASK: i64 = 1048575
+    const CHECKSUM_MULTIPLIER: i64 = 31
+    const REMOVED_WEIGHT: i64 = 3
+    const CHECKSUM_MASK: i64 = 4294967295
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
         return
     }
-    let stack_addr: i64 = (stack_raw as *i64) as i64
-    let stack: *i64 = stack_addr as *i64
+    let arena: i64 = base + 0
     var checksum: i64 = 0
     var round: i64 = 0
-    while round < rounds {
-        var arena: Arena<Node> = arena_new::<Node>(count)
-        if arena.capacity == 0 {
-            mem_free(stack_addr)
-            return
-        }
+    while round < ROUND_COUNT {
+        reset_arena(storage_base: arena)
         var index: i64 = 0
         var root: i64 = 0
-        while index < count {
-            let token: i64 = arena_alloc::<Node>(&mut arena, node_for(index, count, round))
+        while index < NODE_COUNT {
+            let token: i64 = arena_alloc(storage_base: arena, node_index: index, count: NODE_COUNT, seed: round)
             if index == 0 {
                 root = token
             }
             index += 1
         }
-        let sum: i64 = traverse(&arena, root, stack)
-        var removed: i64 = 0
-        var k: i64 = 0
-        while k < count {
-            if k - (k / 7) * 7 == 0 {
-                let handle: Handle<Node> = handle_new::<Node>(token_for(k))
-                if arena_remove::<Node>(&mut arena, handle) {
-                    removed += 1
-                }
-            }
-            k += 1
-        }
-        let live_after_remove: i64 = arena_len::<Node>(&arena)
+        let sum: i64 = traverse(storage_base: arena, root: root)
+        let removed: i64 = remove_periodic(storage_base: arena)
+        let live_after_remove: i64 = live_count(storage_base: arena)
         var extra: i64 = 0
         var added: i64 = 0
-        while added < 10000 {
-            let token: i64 = arena_alloc::<Node>(&mut arena, node_for(added + 1, count, round + 7))
-            extra = (extra + (token & 1048575)) & 4294967295
+        while added < EXTRA_COUNT {
+            let template_index: i64 = added + 1
+            let extra_seed: i64 = round + EXTRA_SEED_OFFSET
+            let token: i64 = arena_alloc(
+                storage_base: arena,
+                node_index: template_index,
+                count: NODE_COUNT,
+                seed: extra_seed
+            )
+            let token_low: i64 = token & EXTRA_MASK
+            extra = (extra + token_low) & CHECKSUM_MASK
             added += 1
         }
-        let live_after_add: i64 = arena_len::<Node>(&arena)
-        checksum = (checksum * 31 + sum + removed * 3 + live_after_remove + extra + live_after_add) & 4294967295
-        arena_free::<Node>(&mut arena)
+        let live_after_add: i64 = live_count(storage_base: arena)
+        let removed_total: i64 = removed * REMOVED_WEIGHT
+        checksum = (checksum * CHECKSUM_MULTIPLIER + sum + removed_total + live_after_remove + extra + live_after_add) & CHECKSUM_MASK
         round += 1
     }
-    mem_free(stack_addr)
     print_i64(checksum)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }

@@ -1,147 +1,302 @@
-fn iabs(v: i64) -> i64 {
-    if v < 0 { return -v }
-    return v
+fn read_value(storage_base: i64, array_offset: i64, element_index: i64, element_limit: i64) -> i64 {
+    const MAX_ARRAY_OFFSET: i64 = 2097152
+    if storage_base < 0 || array_offset < 0 || array_offset >= MAX_ARRAY_OFFSET || element_index < 0 || element_index >= element_limit {
+        return 0
+    }
+    let byte_offset: i64 = array_offset + element_index * 8
+    return mem_read_i64(storage_base, byte_offset)
+}
+
+fn write_value(storage_base: i64, array_offset: i64, element_index: i64, element_limit: i64, stored_value: i64) {
+    const MAX_ARRAY_OFFSET: i64 = 2097152
+    if storage_base < 0 || array_offset < 0 || array_offset >= MAX_ARRAY_OFFSET || element_index < 0 || element_index >= element_limit {
+        return
+    }
+    let byte_offset: i64 = array_offset + element_index * 8
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < 0 {
+        print_i64(status)
+    }
+}
+
+fn absolute_value(value: i64) -> i64 {
+    if value < 0 {
+        return -value
+    }
+    return value
 }
 
 fn heuristic(cell: i64, goal: i64) -> i64 {
-    let dx: i64 = iabs(cell % 128 - goal % 128)
-    let dy: i64 = iabs(cell / 128 - goal / 128)
-    return dx + dy
+    const WIDTH: i64 = 128
+    let delta_x: i64 = absolute_value(value: cell % WIDTH - goal % WIDTH)
+    let delta_y: i64 = absolute_value(value: cell / WIDTH - goal / WIDTH)
+    return delta_x + delta_y
 }
 
-fn build_grid(weights: *i64) {
-    var rng: i64 = 1234567
-    var i: i64 = 0
-    while i < 16384 {
-        rng = (rng * 1103515245 + 12345) & 2147483647
-        let pick: i64 = (rng >> 8) % 11
-        if pick == 0 {
-            weights[i] = 0
+fn sift_down(storage_base: i64, heap_size: i64) {
+    const NODE_COUNT: i64 = 16384
+    const HEAP_LIMIT: i64 = 66000
+    const HEAP_F_OFFSET: i64 = 393216
+    const HEAP_CELL_OFFSET: i64 = 921216
+    if storage_base < 0 || heap_size <= 0 {
+        return
+    }
+    let last_priority: i64 = read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: heap_size, element_limit: HEAP_LIMIT)
+    let last_cell: i64 = read_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: heap_size, element_limit: HEAP_LIMIT)
+    var position: i64 = 0
+    var finished: i64 = 0
+    while finished == 0 {
+        let child: i64 = position * 2 + 1
+        if child >= heap_size {
+            finished = 1
         } else {
-            weights[i] = ((rng >> 16) & 7) + 1
+            var best: i64 = child
+            let right_child: i64 = child + 1
+            if right_child < heap_size && read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: right_child, element_limit: HEAP_LIMIT) < read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: child, element_limit: HEAP_LIMIT) {
+                best = right_child
+            }
+            if read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: best, element_limit: HEAP_LIMIT) < last_priority {
+                let best_priority: i64 = read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: best, element_limit: HEAP_LIMIT)
+                let best_cell: i64 = read_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: best, element_limit: HEAP_LIMIT)
+                write_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: best_priority)
+                write_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: best_cell)
+                position = best
+            } else {
+                finished = 1
+            }
         }
-        i += 1
     }
+    write_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: last_priority)
+    write_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: last_cell)
 }
 
-fn astar(weights: *i64, g: *i64, closed: *i64, heap_f: *i64, heap_cell: *i64, stats: *i64, start: i64, goal: i64) -> i64 {
-    var i: i64 = 0
-    while i < 16384 {
-        g[i] = 1125899906842624
-        closed[i] = 0
-        i += 1
+fn sift_up_insert(storage_base: i64, insert_position: i64, cell_index: i64, priority: i64) {
+    const HEAP_LIMIT: i64 = 66000
+    const HEAP_F_OFFSET: i64 = 393216
+    const HEAP_CELL_OFFSET: i64 = 921216
+    if storage_base < 0 || insert_position < 0 || cell_index < 0 || priority < 0 {
+        return
     }
-    g[start] = 0
-    heap_f[0] = heuristic(start, goal)
-    heap_cell[0] = start
-    var size: i64 = 1
-    var visited: i64 = 0
-    var result: i64 = -1
-    while size > 0 {
-        let top_f: i64 = heap_f[0]
-        let cell: i64 = heap_cell[0]
-        size -= 1
-        if size > 0 {
-            let lf: i64 = heap_f[size]
-            let lc: i64 = heap_cell[size]
-            var pos: i64 = 0
-            var done: i64 = 0
-            while done == 0 {
-                let child: i64 = pos * 2 + 1
-                if child >= size {
-                    done = 1
-                } else {
-                    var best: i64 = child
-                    let right: i64 = child + 1
-                    if right < size && heap_f[right] < heap_f[child] { best = right }
-                    if heap_f[best] < lf {
-                        heap_f[pos] = heap_f[best]
-                        heap_cell[pos] = heap_cell[best]
-                        pos = best
-                    } else {
-                        done = 1
-                    }
-                }
-            }
-            heap_f[pos] = lf
-            heap_cell[pos] = lc
-        }
-        if closed[cell] != 0 { continue }
-        if top_f != g[cell] + heuristic(cell, goal) { continue }
-        closed[cell] = 1
-        visited += 1
-        if cell == goal {
-            result = g[cell]
+    var position: i64 = insert_position
+    while position > 0 {
+        let parent: i64 = (position - 1) / 2
+        let parent_priority: i64 = read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: parent, element_limit: HEAP_LIMIT)
+        if parent_priority <= priority {
             break
         }
-        let cx: i64 = cell % 128
-        let cy: i64 = cell / 128
-        var d: i64 = 0
-        while d < 4 {
-            var nx: i64 = cx
-            var ny: i64 = cy
-            if d == 0 { nx -= 1 }
-            if d == 1 { nx += 1 }
-            if d == 2 { ny -= 1 }
-            if d == 3 { ny += 1 }
-            if nx >= 0 && nx < 128 && ny >= 0 && ny < 128 {
-                let nb: i64 = ny * 128 + nx
-                let w: i64 = weights[nb]
-                if w > 0 && closed[nb] == 0 {
-                    let cand: i64 = g[cell] + w
-                    if cand < g[nb] {
-                        g[nb] = cand
-                        if size < 66000 {
-                            let h: i64 = cand + heuristic(nb, goal)
-                            var pos: i64 = size
-                            while pos > 0 {
-                                let parent: i64 = (pos - 1) / 2
-                                if heap_f[parent] <= h { break }
-                                heap_f[pos] = heap_f[parent]
-                                heap_cell[pos] = heap_cell[parent]
-                                pos = parent
-                            }
-                            heap_f[pos] = h
-                            heap_cell[pos] = nb
-                            size += 1
-                        }
-                    }
-                }
-            }
-            d += 1
-        }
+        let parent_cell: i64 = read_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: parent, element_limit: HEAP_LIMIT)
+        write_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: parent_priority)
+        write_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: parent_cell)
+        position = parent
     }
-    stats[0] = visited
+    write_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: priority)
+    write_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: position, element_limit: HEAP_LIMIT, stored_value: cell_index)
+}
+
+fn relax_neighbor(storage_base: i64, neighbor: i64, current_cell: i64, goal: i64, current_size: i64) -> i64 {
+    const NODE_COUNT: i64 = 16384
+    const HEAP_LIMIT: i64 = 66000
+    const WEIGHTS_OFFSET: i64 = 0
+    const G_OFFSET: i64 = 131072
+    const CLOSED_OFFSET: i64 = 262144
+    if storage_base < 0 || neighbor < 0 || current_cell < 0 || goal < 0 || current_size < 0 {
+        return current_size
+    }
+    let weight: i64 = read_value(storage_base: storage_base, array_offset: WEIGHTS_OFFSET, element_index: neighbor, element_limit: NODE_COUNT)
+    if weight <= 0 {
+        return current_size
+    }
+    let closed_flag: i64 = read_value(storage_base: storage_base, array_offset: CLOSED_OFFSET, element_index: neighbor, element_limit: NODE_COUNT)
+    if closed_flag != 0 {
+        return current_size
+    }
+    let candidate_cost: i64 = read_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: current_cell, element_limit: NODE_COUNT) + weight
+    let known_cost: i64 = read_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: neighbor, element_limit: NODE_COUNT)
+    if candidate_cost >= known_cost {
+        return current_size
+    }
+    write_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: neighbor, element_limit: NODE_COUNT, stored_value: candidate_cost)
+    var next_size: i64 = current_size
+    if current_size < HEAP_LIMIT {
+        let priority: i64 = candidate_cost + heuristic(cell: neighbor, goal: goal)
+        sift_up_insert(storage_base: storage_base, insert_position: current_size, cell_index: neighbor, priority: priority)
+        next_size = current_size + 1
+    }
+    return next_size
+}
+
+fn expand_neighbors(storage_base: i64, cell: i64, goal: i64, current_size: i64) -> i64 {
+    const WIDTH: i64 = 128
+    const DIRECTION_COUNT: i64 = 4
+    const DIRECTION_RIGHT: i64 = 3
+    if storage_base < 0 {
+        return current_size
+    }
+    if cell < 0 {
+        return current_size
+    }
+    if goal < 0 {
+        return current_size
+    }
+    let cell_x: i64 = cell % WIDTH
+    let cell_y: i64 = cell / WIDTH
+    var size: i64 = current_size
+    var direction: i64 = 0
+    while direction < DIRECTION_COUNT {
+        var next_x: i64 = cell_x
+        var next_y: i64 = cell_y
+        if direction == 0 {
+            next_x -= 1
+        }
+        if direction == 1 {
+            next_x += 1
+        }
+        if direction == 2 {
+            next_y -= 1
+        }
+        if direction == DIRECTION_RIGHT {
+            next_y += 1
+        }
+        if next_x >= 0 && next_x < WIDTH && next_y >= 0 && next_y < WIDTH {
+            let neighbor: i64 = next_y * WIDTH + next_x
+            size = relax_neighbor(storage_base: storage_base, neighbor: neighbor, current_cell: cell, goal: goal, current_size: size)
+        }
+        direction += 1
+    }
+    return size
+}
+
+fn astar(storage_base: i64, start_cell: i64, goal_cell: i64) -> i64 {
+    const NODE_COUNT: i64 = 16384
+    const HEAP_LIMIT: i64 = 66000
+    const STATS_COUNT: i64 = 2
+    const G_OFFSET: i64 = 131072
+    const CLOSED_OFFSET: i64 = 262144
+    const HEAP_F_OFFSET: i64 = 393216
+    const HEAP_CELL_OFFSET: i64 = 921216
+    const STATS_OFFSET: i64 = 1449216
+    const INFINITY_COST: i64 = 1125899906842624
+    if storage_base < 0 || start_cell < 0 || goal_cell < 0 {
+        return 0
+    }
+    var index: i64 = 0
+    while index < NODE_COUNT {
+        write_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: INFINITY_COST)
+        write_value(storage_base: storage_base, array_offset: CLOSED_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: 0)
+        index += 1
+    }
+    write_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: start_cell, element_limit: NODE_COUNT, stored_value: 0)
+    let start_priority: i64 = heuristic(cell: start_cell, goal: goal_cell)
+    write_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: 0, element_limit: HEAP_LIMIT, stored_value: start_priority)
+    write_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: 0, element_limit: HEAP_LIMIT, stored_value: start_cell)
+    var heap_size: i64 = 1
+    var visited: i64 = 0
+    var result: i64 = -1
+    while heap_size > 0 {
+        let top_priority: i64 = read_value(storage_base: storage_base, array_offset: HEAP_F_OFFSET, element_index: 0, element_limit: HEAP_LIMIT)
+        let cell: i64 = read_value(storage_base: storage_base, array_offset: HEAP_CELL_OFFSET, element_index: 0, element_limit: HEAP_LIMIT)
+        heap_size -= 1
+        if heap_size > 0 {
+            sift_down(storage_base: storage_base, heap_size: heap_size)
+        }
+        let closed_flag: i64 = read_value(storage_base: storage_base, array_offset: CLOSED_OFFSET, element_index: cell, element_limit: NODE_COUNT)
+        if closed_flag != 0 {
+            continue
+        }
+        let cell_cost: i64 = read_value(storage_base: storage_base, array_offset: G_OFFSET, element_index: cell, element_limit: NODE_COUNT)
+        let expected_priority: i64 = cell_cost + heuristic(cell: cell, goal: goal_cell)
+        if top_priority != expected_priority {
+            continue
+        }
+        write_value(storage_base: storage_base, array_offset: CLOSED_OFFSET, element_index: cell, element_limit: NODE_COUNT, stored_value: 1)
+        visited += 1
+        if cell == goal_cell {
+            result = cell_cost
+            break
+        }
+        heap_size = expand_neighbors(storage_base: storage_base, cell: cell, goal: goal_cell, current_size: heap_size)
+    }
+    write_value(storage_base: storage_base, array_offset: STATS_OFFSET, element_index: 0, element_limit: STATS_COUNT, stored_value: visited)
     return result
 }
 
-fn run_queries(weights: *i64, g: *i64, closed: *i64, heap_f: *i64, heap_cell: *i64, stats: *i64, count: i64) -> i64 {
-    var checksum: i64 = 0
-    var q: i64 = 0
-    while q < count {
-        let start: i64 = (q * 337 + 17) & 16383
-        let goal: i64 = (q * 911 + 8000) & 16383
-        if weights[start] == 0 { weights[start] = 1 }
-        if weights[goal] == 0 { weights[goal] = 2 }
-        let cost: i64 = astar(weights, g, closed, heap_f, heap_cell, stats, start, goal)
-        checksum = (checksum * 131 + (cost + 1) * 17 + stats[0] + q) & 4294967295
-        q += 1
-    }
-    return checksum
+#[init_alloc]
+fn start_arena() -> i64 {
+    const NODE_COUNT: i64 = 16384
+    const HEAP_LIMIT: i64 = 66000
+    const STATS_COUNT: i64 = 2
+    let slot_count: i64 = NODE_COUNT * 4 + HEAP_LIMIT * 2 + STATS_COUNT
+    let byte_count: i64 = slot_count * sizeof(i64)
+    let base: i64 = mem_alloc(byte_count)
+    return base
 }
 
 fn main() {
-    let raw: i64 = mem_alloc_zeroed(1450000)
-    if raw == 0 { print_i64(0); return }
-    let base: i64 = (raw as *u8) as i64
-    let weights: *i64 = base as *i64
-    let g: *i64 = (base + 131072) as *i64
-    let closed: *i64 = (base + 262144) as *i64
-    let heap_f: *i64 = (base + 393216) as *i64
-    let heap_cell: *i64 = (base + 921216) as *i64
-    let stats: *i64 = (base + 1449216) as *i64
-    build_grid(weights)
-    let checksum: i64 = run_queries(weights, g, closed, heap_f, heap_cell, stats, 200)
+    const NODE_COUNT: i64 = 16384
+    const NODE_MASK: i64 = 16383
+    const HEAP_LIMIT: i64 = 66000
+    const STATS_COUNT: i64 = 2
+    const WEIGHTS_OFFSET: i64 = 0
+    const STATS_OFFSET: i64 = 1449216
+    const QUERY_COUNT: i64 = 200
+    const RANDOM_SEED: i64 = 1234567
+    const RANDOM_MULTIPLIER: i64 = 1103515245
+    const RANDOM_INCREMENT: i64 = 12345
+    const RANDOM_MASK: i64 = 2147483647
+    const PICK_SHIFT: i64 = 8
+    const PICK_MODULUS: i64 = 11
+    const WEIGHT_SHIFT: i64 = 16
+    const WEIGHT_MASK: i64 = 7
+    const START_MULTIPLIER: i64 = 337
+    const START_INCREMENT: i64 = 17
+    const GOAL_MULTIPLIER: i64 = 911
+    const GOAL_OFFSET: i64 = 8000
+    const CHECKSUM_MULTIPLIER: i64 = 131
+    const COST_MULTIPLIER: i64 = 17
+    const CHECKSUM_MASK: i64 = 4294967295
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
+        return
+    }
+    let arena: i64 = base + 0
+    var rng: i64 = RANDOM_SEED
+    var index: i64 = 0
+    while index < NODE_COUNT {
+        rng = (rng * RANDOM_MULTIPLIER + RANDOM_INCREMENT) & RANDOM_MASK
+        let pick: i64 = (rng >> PICK_SHIFT) % PICK_MODULUS
+        if pick == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: 0)
+        } else {
+            let weight: i64 = ((rng >> WEIGHT_SHIFT) & WEIGHT_MASK) + 1
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: weight)
+        }
+        index += 1
+    }
+    var checksum: i64 = 0
+    var query: i64 = 0
+    while query < QUERY_COUNT {
+        let start_cell: i64 = (query * START_MULTIPLIER + START_INCREMENT) & NODE_MASK
+        let goal_cell: i64 = (query * GOAL_MULTIPLIER + GOAL_OFFSET) & NODE_MASK
+        let start_weight: i64 = read_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: start_cell, element_limit: NODE_COUNT)
+        if start_weight == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: start_cell, element_limit: NODE_COUNT, stored_value: 1)
+        }
+        let goal_weight: i64 = read_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: goal_cell, element_limit: NODE_COUNT)
+        if goal_weight == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: goal_cell, element_limit: NODE_COUNT, stored_value: 2)
+        }
+        let cost: i64 = astar(storage_base: arena, start_cell: start_cell, goal_cell: goal_cell)
+        let visited_count: i64 = read_value(storage_base: arena, array_offset: STATS_OFFSET, element_index: 0, element_limit: STATS_COUNT)
+        checksum = (checksum * CHECKSUM_MULTIPLIER + (cost + 1) * COST_MULTIPLIER + visited_count + query) & CHECKSUM_MASK
+        query += 1
+    }
     print_i64(checksum)
-    mem_free(base)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }

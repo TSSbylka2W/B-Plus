@@ -1,52 +1,137 @@
-fn isqrt(x: f64) -> f64 {
-    var g: f64 = 0.5 * (x + 1.0)
-    var i: i64 = 0
-    while i < 8 {
-        g = 0.5 * (g + x / g)
-        i += 1
+fn isqrt(radicand: f64) -> f64 {
+    const HALF: f64 = 0.5
+    const ONE: f64 = 1.0
+    const NEWTON_STEPS: i64 = 8
+    var guess: f64 = HALF * (radicand + ONE)
+    var iteration: i64 = 0
+    while iteration < NEWTON_STEPS {
+        guess = HALF * (guess + radicand / guess)
+        iteration += 1
     }
-    return g
+    return guess
+}
+
+fn interaction(delta_x: f64, delta_y: f64, other_mass: f64) -> f64 {
+    const SOFTENING: f64 = 0.05
+    const EPSILON: f64 = 0.01
+    const ONE: f64 = 1.0
+    let distance_sq: f64 = delta_x * delta_x + delta_y * delta_y + SOFTENING
+    let inverse: f64 = ONE / (isqrt(distance_sq) * distance_sq + EPSILON)
+    return other_mass * inverse
+}
+
+fn body_forces(
+    pos_x: &mut [4]f64,
+    pos_y: &mut [4]f64,
+    mass_values: &mut [4]f64,
+    vel_x: &mut [4]f64,
+    vel_y: &mut [4]f64,
+    body_index: i64[0..4],
+) {
+    const STEP_SCALE: f64 = 0.015625
+    const SAFE_LIMIT: f64 = 1000000.0
+    if pos_x[0] > SAFE_LIMIT || pos_x[0] < -SAFE_LIMIT {
+        return
+    }
+    if pos_y[0] > SAFE_LIMIT || pos_y[0] < -SAFE_LIMIT {
+        return
+    }
+    if mass_values[0] < 0.0 || mass_values[0] > SAFE_LIMIT {
+        return
+    }
+    const BODY_COUNT: i64 = 4
+    var force_x: f64 = 0.0
+    var force_y: f64 = 0.0
+    var other: i64 = 0
+    while other < BODY_COUNT {
+        if other != body_index {
+            let delta_x: f64 = pos_x[other] - pos_x[body_index]
+            let delta_y: f64 = pos_y[other] - pos_y[body_index]
+            let factor: f64 = interaction(
+                delta_x: delta_x,
+                delta_y: delta_y,
+                other_mass: mass_values[other],
+            )
+            force_x = force_x + delta_x * factor
+            force_y = force_y + delta_y * factor
+        }
+        other += 1
+    }
+    vel_x[body_index] = vel_x[body_index] + force_x * STEP_SCALE
+    vel_y[body_index] = vel_y[body_index] + force_y * STEP_SCALE
+}
+
+fn advance_positions(
+    pos_x: &mut [4]f64,
+    pos_y: &mut [4]f64,
+    vel_x: &mut [4]f64,
+    vel_y: &mut [4]f64,
+) {
+    const STEP_SCALE: f64 = 0.015625
+    const BODY_COUNT: i64 = 4
+    var index: i64 = 0
+    while index < BODY_COUNT {
+        pos_x[index] = pos_x[index] + vel_x[index] * STEP_SCALE
+        pos_y[index] = pos_y[index] + vel_y[index] * STEP_SCALE
+        index += 1
+    }
+}
+
+fn truncate_float(value: f64) -> i64 {
+    const HALF: f64 = 0.5
+    const ONE: f64 = 1.0
+    if value >= HALF {
+        var positive: i64 = 0
+        while (positive + 1) as f64 <= value {
+            positive += 1
+        }
+        return positive
+    }
+    var negative: i64 = 0
+    while (negative - 1) as f64 >= value {
+        negative -= 1
+    }
+    return negative
 }
 
 fn main() {
-    var px: [4]f64 = [1.0, -2.0, 3.5, 0.5]
-    var py: [4]f64 = [0.5, 2.0, -1.5, -3.0]
-    var vx: [4]f64 = [0.1, -0.2, 0.05, 0.0]
-    var vy: [4]f64 = [0.0, 0.1, 0.2, -0.15]
+    const STEP_COUNT: i64 = 4000
+    const SAMPLE_INTERVAL: i64 = 50
+    const BODY_COUNT: i64 = 4
+    const SCALE: f64 = 256.0
+    let last_index: i64[0..4] = 3
+    var pos_x: [4]f64 = [1.0, -2.0, 3.5, 0.5]
+    var pos_y: [4]f64 = [0.5, 2.0, -1.5, -3.0]
+    var vel_x: [4]f64 = [0.1, -0.2, 0.05, 0.0]
+    var vel_y: [4]f64 = [0.0, 0.1, 0.2, -0.15]
     var mass: [4]f64 = [1.0, 0.8, 1.2, 0.6]
     var steps: i64 = 0
     var checksum: i64 = 0
-    while steps < 4000 {
-        var i: i64 = 0
-        while i < 4 {
-            var fx: f64 = 0.0
-            var fy: f64 = 0.0
-            var j: i64 = 0
-            while j < 4 {
-                if i != j {
-                    let dx: f64 = px[j] - px[i]
-                    let dy: f64 = py[j] - py[i]
-                    let r2: f64 = dx * dx + dy * dy + 0.05
-                    let inv: f64 = 1.0 / (isqrt(r2) * r2 + 0.01)
-                    let f: f64 = mass[j] * inv
-                    fx = fx + dx * f
-                    fy = fy + dy * f
-                }
-                j += 1
-            }
-            vx[i] = vx[i] + fx * 0.015625
-            vy[i] = vy[i] + fy * 0.015625
-            i += 1
+    while steps < STEP_COUNT {
+        var body_number: i64 = 0
+        while body_number < BODY_COUNT {
+            body_forces(
+                pos_x: &mut pos_x,
+                pos_y: &mut pos_y,
+                mass_values: &mut mass,
+                vel_x: &mut vel_x,
+                vel_y: &mut vel_y,
+                body_index: body_number,
+            )
+            body_number += 1
         }
-        i = 0
-        while i < 4 {
-            px[i] = px[i] + vx[i] * 0.015625
-            py[i] = py[i] + vy[i] * 0.015625
-            i += 1
-        }
+        advance_positions(
+            pos_x: &mut pos_x,
+            pos_y: &mut pos_y,
+            vel_x: &mut vel_x,
+            vel_y: &mut vel_y,
+        )
         steps += 1
-        if steps % 50 == 0 {
-            checksum += (px[0] * 256.0) as i64 + (py[1] * 256.0) as i64 + (px[2] * 256.0) as i64 + (py[3] * 256.0) as i64
+        if steps % SAMPLE_INTERVAL == 0 {
+            checksum += truncate_float(value: pos_x[0] * SCALE)
+                + truncate_float(value: pos_y[1] * SCALE)
+                + truncate_float(value: pos_x[2] * SCALE)
+                + truncate_float(value: pos_y[last_index] * SCALE)
         }
     }
     print_i64(checksum)

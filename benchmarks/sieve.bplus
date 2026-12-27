@@ -1,42 +1,76 @@
 // Sieve of Eratosthenes, n = 50000
-fn main() {
-    let n: i64 = 50000;
-    let base: i64 = mem_alloc(400008);
-    if base == 0 {
-        return;
+fn clear_flags(base_pointer: i64, count_value: i64) -> i64 {
+    const SLOT_BYTES: i64 = 8
+    const OFFSET_MASK: i64 = 65535
+    if base_pointer <= 0 {
+        return base_pointer
     }
-    var z: i64 = 0;
-    while z < 50001 {
-        let status: i64 = mem_write_i64(base, z * 8, 0);
+    var z: i64 = 0
+    while z < count_value {
+        let offset: i64 = (z & OFFSET_MASK) * SLOT_BYTES
+        let status: i64 = mem_write_i64(base_pointer, offset, 0)
         if status < 0 {
-            print_i64(status);
-            mem_free(base);
-            return;
+            return base_pointer
         }
-        z += 1;
+        z += 1
     }
-    var i: i64 = 2;
-    while i * i <= n {
-        if mem_read_i64(base, i * 8) == 0 {
-            var j: i64 = i * i;
-            while j <= n {
-                let mark: i64 = mem_write_i64(base, j * 8, 1);
-                if mark < 0 {
-                    print_i64(mark);
-                    mem_free(base);
-                    return;
-                }
-                j += i;
-            }
+    return base_pointer
+}
+
+fn mark_multiples(base_pointer: i64, prime: i64, limit: i64) -> i64 {
+    const SLOT_BYTES: i64 = 8
+    const OFFSET_MASK: i64 = 65535
+    if base_pointer <= 0 {
+        return base_pointer
+    }
+    var j: i64 = prime * prime
+    while j <= limit {
+        let offset: i64 = (j & OFFSET_MASK) * SLOT_BYTES
+        let mark: i64 = mem_write_i64(base_pointer, offset, 1)
+        if mark < 0 {
+            return base_pointer
         }
-        i += 1;
+        j += prime
     }
-    var count: i64 = 0;
-    var k: i64 = 2;
-    while k <= n {
-        if mem_read_i64(base, k * 8) == 0 { count += 1; }
-        k += 1;
+    return base_pointer
+}
+
+#[init_alloc]
+fn main() {
+    const LIMIT: i64 = 50000
+    const COUNT: i64 = 50001
+    const SLOT_BYTES: i64 = 8
+    const OFFSET_MASK: i64 = 65535
+    let allocated: i64 = mem_alloc(COUNT * sizeof(i64))
+    if allocated == 0 {
+        return
     }
-    print_i64(count);
-    mem_free(base);
+    let cleared: i64 = clear_flags(base_pointer: allocated, count_value: COUNT)
+    var base: i64 = cleared
+    var candidate: i64 = 2
+    while candidate * candidate <= LIMIT {
+        if mem_read_i64(base, candidate * SLOT_BYTES) == 0 {
+            let returned: i64 = mark_multiples(
+                base_pointer: base,
+                prime: candidate,
+                limit: LIMIT,
+            )
+            base = returned
+        }
+        candidate += 1
+    }
+    var count: i64 = 0
+    var k: i64 = 2
+    while k <= LIMIT {
+        let offset: i64 = (k & OFFSET_MASK) * SLOT_BYTES
+        if mem_read_i64(base, offset) == 0 {
+            count += 1
+        }
+        k += 1
+    }
+    print_i64(count)
+    let free_status: i64 = mem_free(base)
+    if free_status < 0 {
+        print_i64(free_status)
+    }
 }

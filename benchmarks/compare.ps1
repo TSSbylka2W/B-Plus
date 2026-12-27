@@ -157,12 +157,23 @@ function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup, $pinMask) {
     }
 }
 
-$names = Get-ChildItem $bench -Filter *.bplus | ForEach-Object { $_.BaseName } | Sort-Object
+$names = Get-ChildItem $bench -Filter *.bplus | Where-Object { $_.BaseName -notlike '*_cuda*' } | ForEach-Object { $_.BaseName } | Sort-Object
 if ($Filter) { $names = $names | Where-Object { $_ -like "*$Filter*" } }
 if (-not $names) { throw "no benchmarks matched '$Filter'" }
 
 $results = [ordered]@{}
 $mismatches = @()
+$gpuInfo = [ordered]@{
+    Available = $false
+    Device = "-"
+    MinMs = $null
+    AvgMs = $null
+    TokPerSec = $null
+    Checksum = "-"
+    Expected = "4097375674"
+    Verified = $false
+    Reason = "GPU benchmark helper not found"
+}
 
 foreach ($name in $names) {
     Write-Host "[build] $name (B-Plus)"
@@ -176,6 +187,42 @@ foreach ($name in $names) {
     $entry = [ordered]@{}
     $entry["bplus"] = Invoke-Sample $bpcExe $Runs $Warmup $pinMask
     if ($entry["bplus"].Code -ne 0) { throw "B-Plus binary failed for $name" }
+
+    if ($name -eq "neuro_tokens") {
+        $helper = Join-Path $bench "neuro_tokens_cuda.bplus"
+        if (Test-Path $helper) {
+            Write-Host "[gpu] neuro_tokens (nvcuda)"
+            $gpuRuns = [Math]::Max($Runs, 1)
+            $gpuText = (& $Bpc gpu-bench $helper --runs $gpuRuns 2>&1 | Out-String)
+            $gpuExit = $LASTEXITCODE
+            if ($gpuText -match "gpu-bench: device NVIDIA (.+)") {
+                $gpuInfo.Device = $Matches[1].Trim()
+            }
+            if ($gpuText -match "gpu-bench: unavailable \((.+)\)") {
+                $gpuInfo.Reason = $Matches[1].Trim()
+            } elseif ($gpuText -match "gpu-bench: checksum (\d+) expected (\d+) (\w+)") {
+                $gpuInfo.Checksum = $Matches[1]
+                $gpuInfo.Expected = $Matches[2]
+                $gpuInfo.Verified = ($Matches[3] -eq "verified")
+                if ($gpuText -match "gpu-bench: min_ms ([0-9.]+) avg_ms ([0-9.]+) tokens (\d+) tok/s ([0-9.]+)") {
+                    $gpuInfo.MinMs = [double]::Parse($Matches[1], [cultureinfo]::InvariantCulture)
+                    $gpuInfo.AvgMs = [double]::Parse($Matches[2], [cultureinfo]::InvariantCulture)
+                    $gpuInfo.TokPerSec = [double]::Parse($Matches[4], [cultureinfo]::InvariantCulture)
+                    $gpuInfo.Available = ($gpuExit -eq 0) -and $gpuInfo.Verified
+                } else {
+                    $gpuInfo.Reason = "GPU kernel produced no timing line"
+                }
+            } else {
+                $gpuInfo.Reason = ($gpuText.Trim() -replace "`r?`n", " | ")
+            }
+            if (-not $gpuInfo.Available -and $gpuInfo.Verified) {
+                $gpuInfo.Reason = "bpc gpu-bench exited with code $gpuExit"
+            }
+            if ($gpuInfo.Available -and $gpuInfo.Checksum -ne $gpuInfo.Expected) {
+                $mismatches += "neuro_tokens/gpu"
+            }
+        }
+    }
 
     if ($rustc) {
         $rs = Join-Path $bench "rust/$name.rs"
@@ -261,10 +308,10 @@ W "Memory ratio = B-Plus peak RSS / Rust peak RSS (below 1.00 means B-Plus uses 
 W ""
 W "## Token throughput"
 W ""
-W "``tok/s = 100 * 1000 / min_ms`` using the whole-process minimum wall time for the 100-token workload."
+W "``tok/s = 100 * 1000 / min_ms`` using the whole-process minimum wall time for the CPU columns and the CUDA-event minimum kernel time for the GPU columns."
 W ""
-W "| Benchmark | B-Plus min (ms) | B-Plus tok/s | Rust min (ms) | Rust tok/s |"
-W "|-----------|----------------:|-------------:|--------------:|-----------:|"
+W "| Benchmark | B-Plus min (ms) | B-Plus tok/s | Rust min (ms) | Rust tok/s | GPU min (ms) | GPU tok/s | GPU checksum |"
+W "|-----------|----------------:|-------------:|--------------:|-----------:|-------------:|----------:|--------------|"
 foreach ($name in $names) {
     $meta = $metadata[$name]
     if ($meta -and $meta.Unit -eq "tokens") {
@@ -278,8 +325,24 @@ foreach ($name in $names) {
         } else {
             $row += " - | - |"
         }
+        if ($gpuInfo.Available -and $null -ne $gpuInfo.MinMs -and $null -ne $gpuInfo.TokPerSec) {
+            $gpuCheck = if ($gpuInfo.Verified) { "$($gpuInfo.Checksum) (verified)" } else { "$($gpuInfo.Checksum) (unverified)" }
+            $row += " $(Fmt $gpuInfo.MinMs 'N3') | $(Fmt $gpuInfo.TokPerSec 'N2') | ``$gpuCheck`` |"
+        } else {
+            $row += " unavailable | unavailable | ``$($gpuInfo.Checksum)`` ($($gpuInfo.Reason)) |"
+        }
         W $row
     }
+}
+W ""
+W "## GPU execution"
+W ""
+if ($gpuInfo.Available) {
+    W "GPU kernel: NVIDIA $($gpuInfo.Device), CUDA-event min $((Fmt $gpuInfo.MinMs 'N3')) ms, average $((Fmt $gpuInfo.AvgMs 'N3')) ms over the measured launches."
+    W "GPU checksum: ``$($gpuInfo.Checksum)`` (expected ``$($gpuInfo.Expected)``, verified)."
+} else {
+    W "GPU execution: **unavailable** ($($gpuInfo.Reason))."
+    W "The NVIDIA PTX kernel was not run; no GPU tok/s value is reported."
 }
 W ""
 W "## Latency and throughput"

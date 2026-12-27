@@ -11,6 +11,7 @@ mod error;
 mod event;
 mod ffi;
 mod jit;
+pub mod nvcuda;
 mod platform;
 mod random;
 mod raw;

@@ -1,36 +1,82 @@
-fn main() {
-    let n: i64 = 1048576
-    let base: i64 = mem_alloc(n * 8)
-    if base == 0 { return }
-    var i: i64 = 0
-    while i < n {
-        let v: i64 = i * 3 + (i & 7)
-        let w: i64 = mem_write_i64(base, i * 8, v)
-        if w < 0 { mem_free(base); return }
-        i += 1
+fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const MAX_BYTE_OFFSET: i64 = 8388608
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= MAX_BYTE_OFFSET {
+        return
     }
-    var acc: i64 = 0
-    var q: i64 = 0
-    while q < 250000 {
-        let target: i64 = (q * 7919) % (n * 3)
-        var lo: i64 = 0
-        var hi: i64 = n - 1
-        var found: i64 = -1
-        while lo <= hi {
-            let mid: i64 = (lo + ((hi - lo) >> 1)) & 1048575
-            let value: i64 = mem_read_i64(base, mid * 8)
-            if value == target {
-                found = mid
-                lo = n
-            } else if value < target {
-                lo = mid + 1
-            } else {
-                hi = mid - 1
-            }
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < 0 {
+        print_i64(status)
+    }
+}
+
+fn probe_target(storage_base: i64, target_value: i64, item_count: i64) -> i64 {
+    const INDEX_MASK: i64 = 1048575
+    if storage_base < 0 || target_value < 0 {
+        return 0
+    }
+    var low: i64 = 0
+    var high: i64 = item_count - 1
+    var found: i64 = -1
+    while low <= high {
+        let middle: i64 = (low + ((high - low) >> 1)) & INDEX_MASK
+        let current: i64 = mem_read_i64(storage_base, middle * 8)
+        if current == target_value {
+            found = middle
+            low = item_count
+        } else if current < target_value {
+            low = middle + 1
+        } else {
+            high = middle - 1
         }
-        acc += found
-        q += 1
     }
-    print_i64(acc)
-    mem_free(base)
+    return found
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const ITEM_COUNT: i64 = 1048576
+    let byte_count: i64 = ITEM_COUNT * sizeof(i64)
+    let base: i64 = mem_alloc(byte_count)
+    return base
+}
+
+fn main() {
+    const ITEM_COUNT: i64 = 1048576
+    const QUERY_COUNT: i64 = 250000
+    const TARGET_MULTIPLIER: i64 = 7919
+    const TARGET_MODULUS: i64 = ITEM_COUNT * 3
+    const FILL_SCALE: i64 = 3
+    const FILL_MASK: i64 = 7
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
+        return
+    }
+    let arena: i64 = base + 0
+    var index: i64 = 0
+    while index < ITEM_COUNT {
+        let stored: i64 = index * FILL_SCALE + (index & FILL_MASK)
+        write_slot(storage_base: arena, byte_offset: index * 8, stored_value: stored)
+        index += 1
+    }
+    var accumulator: i64 = 0
+    var query: i64 = 0
+    while query < QUERY_COUNT {
+        let target: i64 = (query * TARGET_MULTIPLIER) % TARGET_MODULUS
+        let found: i64 = probe_target(
+            storage_base: arena,
+            target_value: target,
+            item_count: ITEM_COUNT
+        )
+        accumulator += found
+        query += 1
+    }
+    print_i64(accumulator)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }

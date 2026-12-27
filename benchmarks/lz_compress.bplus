@@ -1,158 +1,269 @@
-fn get_byte(base: i64, off: i64) -> i64 {
-    if off < 0 || off > 1048575 {
+fn get_byte(storage_base: i64, byte_offset: i64) -> i64 {
+    const INPUT_BYTES: i64 = 262144
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= INPUT_BYTES {
         return 0
     }
-    return mem_read_u8(base, off)
+    let stored_byte: i64 = mem_read_u8(storage_base, byte_offset)
+    return stored_byte
 }
 
-fn put_byte(base: i64, off: i64, value: i64) {
-    if off < 0 || off > 1048575 {
+fn put_byte(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const INPUT_BYTES: i64 = 262144
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= INPUT_BYTES {
         return
     }
-    let status: i64 = mem_write_u8(base, off, value)
+    let status: i64 = mem_write_u8(storage_base, byte_offset, stored_value)
     if status < 0 {
-        return
+        print_i64(status)
     }
 }
 
-fn get_i64(base: i64, index: i64) -> i64 {
-    if index < 0 || index > 1048575 {
+fn read_slot(storage_base: i64, byte_offset: i64) -> i64 {
+    const STORAGE_BYTES: i64 = 4718592
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= STORAGE_BYTES {
         return 0
     }
-    return mem_read_i64(base, index * 8)
+    let stored_slot: i64 = mem_read_i64(storage_base, byte_offset)
+    return stored_slot
 }
 
-fn put_i64(base: i64, index: i64, value: i64) {
-    if index < 0 || index > 1048575 {
+fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const STORAGE_BYTES: i64 = 4718592
+    if storage_base < 0 || byte_offset < 0 || byte_offset >= STORAGE_BYTES {
         return
     }
-    let status: i64 = mem_write_i64(base, index * 8, value)
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
     if status < 0 {
+        print_i64(status)
+    }
+}
+
+fn bucket_at(storage_base: i64, position: i64) -> i64 {
+    const BUCKET_MULTIPLIER: i64 = 251
+    const BUCKET_MASK: i64 = 32767
+    if storage_base < 0 || position < 0 {
+        return 0
+    }
+    let first_byte: i64 = get_byte(storage_base, position)
+    let second_byte: i64 = get_byte(storage_base, position + 1)
+    let third_byte: i64 = get_byte(storage_base, position + 2)
+    let bucket_hash: i64 = (first_byte * BUCKET_MULTIPLIER + second_byte) * BUCKET_MULTIPLIER + third_byte
+    return bucket_hash & BUCKET_MASK
+}
+
+fn common_len(storage_base: i64, first_position: i64, second_position: i64, input_length: i64, cap: i64) -> i64 {
+    if storage_base < 0 || first_position < 0 || second_position < 0 || input_length < 0 || cap < 0 {
+        return 0
+    }
+    var length: i64 = 0
+    while length < cap && second_position + length < input_length && get_byte(storage_base, first_position + length) == get_byte(storage_base, second_position + length) {
+        length += 1
+    }
+    return length
+}
+
+fn candidate_length(storage_base: i64, candidate: i64, position: i64, input_length: i64) -> i64 {
+    const MAX_LENGTH: i64 = 32
+    if storage_base < 0 || candidate < 0 || position < 0 || input_length < 0 {
+        return 0
+    }
+    let current_first: i64 = get_byte(storage_base, position)
+    let candidate_first: i64 = get_byte(storage_base, candidate)
+    let current_second: i64 = get_byte(storage_base, position + 1)
+    let candidate_second: i64 = get_byte(storage_base, candidate + 1)
+    if current_first != candidate_first || current_second != candidate_second {
+        return 0
+    }
+    let match_length: i64 = common_len(
+        storage_base: storage_base,
+        first_position: candidate,
+        second_position: position,
+        input_length: input_length,
+        cap: MAX_LENGTH
+    )
+    return match_length
+}
+
+fn find_best_match(storage_base: i64, position: i64, input_length: i64) -> i64 {
+    const HEADS_OFFSET: i64 = 262144
+    const PREV_OFFSET: i64 = 524288
+    const MAX_STEPS: i64 = 12
+    const MAX_DISTANCE: i64 = 65535
+    const PACKED_SCALE: i64 = 64
+    if storage_base < 0 || position < 0 || input_length < 0 {
+        return 0
+    }
+    if position + 2 >= input_length {
+        return 0
+    }
+    var best_length: i64 = 0
+    var best_offset: i64 = 0
+    let bucket: i64 = bucket_at(storage_base, position)
+    let head_offset: i64 = HEADS_OFFSET + bucket * 8
+    var candidate: i64 = read_slot(storage_base, head_offset)
+    var steps: i64 = 0
+    while candidate >= 0 && steps < MAX_STEPS {
+        let distance: i64 = position - candidate
+        if distance > MAX_DISTANCE {
+            candidate = -1
+        } else {
+            let match_length: i64 = candidate_length(
+                storage_base: storage_base,
+                candidate: candidate,
+                position: position,
+                input_length: input_length
+            )
+            if match_length > best_length {
+                best_length = match_length
+                best_offset = distance
+            }
+            let previous_offset: i64 = PREV_OFFSET + candidate * 8
+            candidate = read_slot(storage_base, previous_offset)
+            steps += 1
+        }
+    }
+    return best_offset * PACKED_SCALE + best_length
+}
+
+fn insert_position(storage_base: i64, position: i64, input_length: i64) {
+    const HEADS_OFFSET: i64 = 262144
+    const PREV_OFFSET: i64 = 524288
+    if storage_base < 0 || position < 0 || input_length < 0 {
         return
     }
-}
-
-fn bucket_at(inp: i64, pos: i64) -> i64 {
-    let b0: i64 = get_byte(inp, pos)
-    let b1: i64 = get_byte(inp, pos + 1)
-    let b2: i64 = get_byte(inp, pos + 2)
-    return ((b0 * 251 + b1) * 251 + b2) & 32767
-}
-
-fn common_len(inp: i64, a: i64, b: i64, n: i64, cap: i64) -> i64 {
-    var len: i64 = 0
-    while len < cap && b + len < n && get_byte(inp, a + len) == get_byte(inp, b + len) {
-        len += 1
+    if position + 2 < input_length {
+        let bucket: i64 = bucket_at(storage_base, position)
+        let head_offset: i64 = HEADS_OFFSET + bucket * 8
+        let previous: i64 = read_slot(storage_base, head_offset)
+        let previous_offset: i64 = PREV_OFFSET + position * 8
+        write_slot(storage_base: storage_base, byte_offset: previous_offset, stored_value: previous)
+        write_slot(storage_base: storage_base, byte_offset: head_offset, stored_value: position)
     }
-    return len
+}
+
+fn insert_span(storage_base: i64, start_position: i64, span_length: i64, input_length: i64) {
+    if storage_base < 0 || start_position < 0 || span_length < 0 || input_length < 0 {
+        return
+    }
+    var offset_step: i64 = 1
+    while offset_step < span_length {
+        let position: i64 = start_position + offset_step
+        insert_position(storage_base: storage_base, position: position, input_length: input_length)
+        offset_step += 1
+    }
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const INPUT_BYTES: i64 = 262144
+    const HEADS_BYTES: i64 = 262144
+    const PREV_BYTES: i64 = 2097152
+    const OUT_BYTES: i64 = 2097152
+    let byte_count: i64 = INPUT_BYTES + HEADS_BYTES + PREV_BYTES + OUT_BYTES
+    let base: i64 = mem_alloc(byte_count)
+    return base
 }
 
 fn main() {
-    let n: i64 = 262144
-    let inp_raw: i64 = mem_alloc(262144)
-    if inp_raw == 0 {
+    const INPUT_BYTES: i64 = 262144
+    const OUT_SLOTS: i64 = 262144
+    const BUCKET_COUNT: i64 = 32768
+    const ROUND_COUNT: i64 = 4
+    const INPUT_OFFSET: i64 = 0
+    const HEADS_OFFSET: i64 = 262144
+    const OUT_OFFSET: i64 = 2621440
+    const HEAD_SENTINEL: i64 = -1
+    const RNG_SEED: i64 = 12345
+    const ROUND_MULTIPLIER: i64 = 7919
+    const RNG_MULTIPLIER: i64 = 1103515245
+    const RNG_ADDEND: i64 = 12345
+    const RNG_MASK: i64 = 2147483647
+    const BYTE_SHIFT: i64 = 16
+    const BYTE_MASK: i64 = 255
+    const MATCH_MIN: i64 = 4
+    const TOKEN_SCALE: i64 = 64
+    const PACKED_SCALE: i64 = 64
+    const PACKED_MASK: i64 = 63
+    const CHECKSUM_MULTIPLIER: i64 = 1103515245
+    const CHECKSUM_ADDEND: i64 = 12345
+    const CHECKSUM_MASK: i64 = 4294967295
+    const TOKEN_WEIGHT: i64 = 17
+    const LITERAL_WEIGHT: i64 = 3
+    const MATCH_WEIGHT: i64 = 29
+    const FIRST_TOKEN_MASK: i64 = 255
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
         return
     }
-    let heads_raw: i64 = mem_alloc(262144)
-    if heads_raw == 0 {
-        mem_free(inp_raw)
-        return
-    }
-    let prev_raw: i64 = mem_alloc(2097152)
-    if prev_raw == 0 {
-        mem_free(inp_raw)
-        mem_free(heads_raw)
-        return
-    }
-    let out_raw: i64 = mem_alloc(2097152)
-    if out_raw == 0 {
-        mem_free(inp_raw)
-        mem_free(heads_raw)
-        mem_free(prev_raw)
-        return
-    }
-    let inp: i64 = (inp_raw as *u8) as i64
-    let heads: i64 = (heads_raw as *i64) as i64
-    let prev: i64 = (prev_raw as *i64) as i64
-    let out: i64 = (out_raw as *i64) as i64
-    let rounds: i64 = 4
+    let arena: i64 = base + 0
     var checksum: i64 = 0
     var round: i64 = 0
-    while round < rounds {
-        var rng: i64 = 12345 + round * 7919
-        var k: i64 = 0
-        while k < n {
-            rng = (rng * 1103515245 + 12345) & 2147483647
-            put_byte(inp, k, (rng >> 16) & 255)
-            k += 1
+    while round < ROUND_COUNT {
+        var rng: i64 = RNG_SEED + round * ROUND_MULTIPLIER
+        var index: i64 = 0
+        while index < INPUT_BYTES {
+            rng = (rng * RNG_MULTIPLIER + RNG_ADDEND) & RNG_MASK
+            let byte_value: i64 = (rng >> BYTE_SHIFT) & BYTE_MASK
+            let byte_offset: i64 = INPUT_OFFSET + index
+            put_byte(storage_base: arena, byte_offset: byte_offset, stored_value: byte_value)
+            index += 1
         }
-        var h: i64 = 0
-        while h < 32768 {
-            put_i64(heads, h, -1)
-            h += 1
+        var head_index: i64 = 0
+        while head_index < BUCKET_COUNT {
+            let head_offset: i64 = HEADS_OFFSET + head_index * 8
+            write_slot(storage_base: arena, byte_offset: head_offset, stored_value: HEAD_SENTINEL)
+            head_index += 1
         }
-        var i: i64 = 0
+        var position: i64 = 0
         var tokens: i64 = 0
         var literals: i64 = 0
         var matches: i64 = 0
-        while i < n {
-            var best_len: i64 = 0
-            var best_off: i64 = 0
-            if i + 2 < n {
-                let bucket: i64 = bucket_at(inp, i)
-                var cand: i64 = get_i64(heads, bucket)
-                put_i64(prev, i, cand)
-                put_i64(heads, bucket, i)
-                var steps: i64 = 0
-                while cand >= 0 && steps < 12 {
-                    let distance: i64 = i - cand
-                    if distance > 65535 {
-                        cand = -1
-                    } else if get_byte(inp, cand) == get_byte(inp, i) && get_byte(inp, cand + 1) == get_byte(inp, i + 1) {
-                        let length: i64 = common_len(inp, cand, i, n, 32)
-                        if length > best_len {
-                            best_len = length
-                            best_off = distance
-                        }
-                        cand = get_i64(prev, cand)
-                        steps += 1
-                    } else {
-                        cand = get_i64(prev, cand)
-                        steps += 1
-                    }
-                }
-            }
-            if best_len >= 4 {
-                let token: i64 = -(best_off * 64 + best_len)
-                put_i64(out, tokens, token)
+        while position < INPUT_BYTES {
+            let packed: i64 = find_best_match(
+                storage_base: arena,
+                position: position,
+                input_length: INPUT_BYTES
+            )
+            let best_offset: i64 = packed / PACKED_SCALE
+            let best_length: i64 = packed & PACKED_MASK
+            insert_position(storage_base: arena, position: position, input_length: INPUT_BYTES)
+            if best_length >= MATCH_MIN {
+                let token: i64 = 0 - (best_offset * TOKEN_SCALE + best_length)
+                let token_offset: i64 = OUT_OFFSET + tokens * 8
+                write_slot(storage_base: arena, byte_offset: token_offset, stored_value: token)
                 tokens += 1
                 matches += 1
-                var j: i64 = 1
-                while j < best_len {
-                    if i + j + 2 < n {
-                        let bucket2: i64 = bucket_at(inp, i + j)
-                        put_i64(prev, i + j, get_i64(heads, bucket2))
-                        put_i64(heads, bucket2, i + j)
-                    }
-                    j += 1
-                }
-                checksum = (checksum * 1103515245 + (token & 4294967295) + 12345) & 4294967295
-                i += best_len
+                insert_span(
+                    storage_base: arena,
+                    start_position: position,
+                    span_length: best_length,
+                    input_length: INPUT_BYTES
+                )
+                checksum = (checksum * CHECKSUM_MULTIPLIER + (token & CHECKSUM_MASK) + CHECKSUM_ADDEND) & CHECKSUM_MASK
+                position += best_length
             } else {
-                let token: i64 = get_byte(inp, i) + 1
-                put_i64(out, tokens, token)
+                let input_offset: i64 = INPUT_OFFSET + position
+                let literal_token: i64 = get_byte(arena, input_offset) + 1
+                let token_offset: i64 = OUT_OFFSET + tokens * 8
+                write_slot(storage_base: arena, byte_offset: token_offset, stored_value: literal_token)
                 tokens += 1
                 literals += 1
-                checksum = (checksum * 1103515245 + token + 12345) & 4294967295
-                i += 1
+                checksum = (checksum * CHECKSUM_MULTIPLIER + literal_token + CHECKSUM_ADDEND) & CHECKSUM_MASK
+                position += 1
             }
         }
-        checksum = (checksum + tokens * 17 + literals * 3 + matches * 29 + (get_i64(out, 0) & 255)) & 4294967295
+        let first_token: i64 = read_slot(arena, OUT_OFFSET)
+        let encoded_size: i64 = tokens * TOKEN_WEIGHT + literals * LITERAL_WEIGHT + matches * MATCH_WEIGHT
+        checksum = (checksum + encoded_size + (first_token & FIRST_TOKEN_MASK)) & CHECKSUM_MASK
         round += 1
     }
     print_i64(checksum)
-    mem_free(inp)
-    mem_free(heads)
-    mem_free(prev)
-    mem_free(out)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }

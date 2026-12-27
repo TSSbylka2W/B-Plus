@@ -75,6 +75,58 @@ pub fn run_function_with_services(
     Ok(VmOutput { stdout: vm.output })
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum KernelArgument {
+    Scalar(u64),
+    Buffer(usize),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KernelOutcome {
+    pub return_value: Option<u64>,
+    pub buffers: Vec<Vec<u8>>,
+}
+
+pub fn run_kernel_reference(
+    program: &MirProgram,
+    name: &str,
+    arguments: &[KernelArgument],
+    buffers: &[Vec<u8>],
+) -> Result<KernelOutcome, VmError> {
+    let mut vm = Vm::new(program, &[], crate::services::VmServices::plain());
+    vm.setup_globals();
+    let entry_id = program
+        .functions
+        .iter()
+        .find(|function| function.name == name)
+        .ok_or_else(|| VmError::new(format!("program has no function `{name}`")))?
+        .id;
+    let mut addresses = Vec::with_capacity(buffers.len());
+    for bytes in buffers {
+        let address = vm.memory.alloc_bytes_aligned(bytes.len().max(1), 64);
+        vm.memory.write_bytes(address, bytes)?;
+        addresses.push(address);
+    }
+    let mut resolved = Vec::with_capacity(arguments.len());
+    for argument in arguments {
+        resolved.push(match *argument {
+            KernelArgument::Scalar(value) => value,
+            KernelArgument::Buffer(index) => *addresses
+                .get(index)
+                .ok_or_else(|| VmError::new("kernel buffer index out of range"))?,
+        });
+    }
+    let return_value = vm.call(entry_id, &resolved, None)?;
+    let mut outputs = Vec::with_capacity(addresses.len());
+    for (address, bytes) in addresses.iter().zip(buffers.iter()) {
+        outputs.push(vm.memory.read_bytes(*address, bytes.len())?);
+    }
+    Ok(KernelOutcome {
+        return_value,
+        buffers: outputs,
+    })
+}
+
 fn eval_binary(
     function: &MirFunction,
     op: BinaryOp,

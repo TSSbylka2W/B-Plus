@@ -1,61 +1,112 @@
+fn read_cell(storage_base: i64, array_offset: i64, cell_index: i64) -> i64 {
+    const CELL_COUNT: i64 = 25600
+    const MAX_ARRAY_OFFSET: i64 = 2097152
+    if storage_base < 0 || array_offset < 0 || array_offset >= MAX_ARRAY_OFFSET || cell_index < 0 || cell_index >= CELL_COUNT {
+        return 0
+    }
+    let byte_offset: i64 = array_offset + cell_index * 8
+    return mem_read_i64(storage_base, byte_offset)
+}
+
+fn write_cell(storage_base: i64, array_offset: i64, cell_index: i64, stored_value: i64) {
+    const CELL_COUNT: i64 = 25600
+    const MAX_ARRAY_OFFSET: i64 = 2097152
+    if storage_base < 0 || array_offset < 0 || array_offset >= MAX_ARRAY_OFFSET || cell_index < 0 || cell_index >= CELL_COUNT {
+        return
+    }
+    let byte_offset: i64 = array_offset + cell_index * 8
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < 0 {
+        print_i64(status)
+    }
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const CELL_COUNT: i64 = 25600
+    const ARRAY_BYTES: i64 = CELL_COUNT * sizeof(i64)
+    let byte_count: i64 = ARRAY_BYTES * 2
+    let base: i64 = mem_alloc(byte_count)
+    return base
+}
+
 fn main() {
-    let width: i64 = 160
-    let height: i64 = 160
-    let cells: i64 = 25600
-    let in_raw: i64 = mem_alloc(204800)
-    if in_raw == 0 {
+    const WIDTH: i64 = 160
+    const HEIGHT: i64 = 160
+    const CELL_COUNT: i64 = 25600
+    const ARRAY_BYTES: i64 = CELL_COUNT * 8
+    const ITERATIONS: i64 = 1024
+    const FIRST_OFFSET: i64 = 0
+    const SECOND_OFFSET: i64 = ARRAY_BYTES
+    const RANDOM_MULTIPLIER: i64 = 1103515245
+    const RANDOM_INCREMENT: i64 = 12345
+    const RANDOM_SHIFT: i64 = 8
+    const VALUE_MASK: i64 = 255
+    const BLUR_SHIFT: i64 = 4
+    const BLUR_MASK: i64 = 65535
+    const CHECKSUM_MULTIPLIER: i64 = 131
+    const CHECKSUM_MASK: i64 = 4294967295
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
         return
     }
-    let out_raw: i64 = mem_alloc(204800)
-    if out_raw == 0 {
-        mem_free(in_raw)
-        return
+    let arena: i64 = base + 0
+    var src_offset: i64 = FIRST_OFFSET
+    var dst_offset: i64 = SECOND_OFFSET
+    var index: i64 = 0
+    while index < CELL_COUNT {
+        let initial_value: i64 = (index * RANDOM_MULTIPLIER + RANDOM_INCREMENT) >> RANDOM_SHIFT & VALUE_MASK
+        write_cell(storage_base: arena, array_offset: FIRST_OFFSET, cell_index: index, stored_value: initial_value)
+        write_cell(storage_base: arena, array_offset: SECOND_OFFSET, cell_index: index, stored_value: initial_value)
+        index += 1
     }
-    let in_addr: i64 = (in_raw as *i64) as i64
-    let out_addr: i64 = (out_raw as *i64) as i64
-    var src: *i64 = in_addr as *i64
-    var dst: *i64 = out_addr as *i64
-    var i: i64 = 0
-    while i < cells {
-        let value: i64 = (i * 1103515245 + 12345) >> 8 & 255
-        src[i] = value
-        dst[i] = value
-        i += 1
-    }
-    var iter: i64 = 0
-    while iter < 1024 {
+    var iteration: i64 = 0
+    while iteration < ITERATIONS {
         var y: i64 = 1
-        while y < height - 1 {
-            let row: i64 = y * width
+        while y < HEIGHT - 1 {
+            let row: i64 = y * WIDTH
             var x: i64 = 1
-            while x < width - 1 {
-                let p: i64 = row + x
-                let sum: i64 = src[p - width - 1] + 2 * src[p - width] + src[p - width + 1]
-                    + 2 * src[p - 1] + 4 * src[p] + 2 * src[p + 1]
-                    + src[p + width - 1] + 2 * src[p + width] + src[p + width + 1]
-                dst[p] = (sum >> 4) & 65535
+            while x < WIDTH - 1 {
+                let cell: i64 = row + x
+                let sum: i64 = read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell - WIDTH - 1)
+                    + 2 * read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell - WIDTH)
+                    + read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell - WIDTH + 1)
+                    + 2 * read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell - 1)
+                    + 4 * read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell)
+                    + 2 * read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell + 1)
+                    + read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell + WIDTH - 1)
+                    + 2 * read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell + WIDTH)
+                    + read_cell(storage_base: arena, array_offset: src_offset, cell_index: cell + WIDTH + 1)
+                let blurred: i64 = (sum >> BLUR_SHIFT) & BLUR_MASK
+                write_cell(storage_base: arena, array_offset: dst_offset, cell_index: cell, stored_value: blurred)
                 x += 1
             }
             y += 1
         }
-        let tmp: *i64 = src
-        src = dst
-        dst = tmp
-        iter += 1
+        let previous_offset: i64 = src_offset
+        src_offset = dst_offset
+        dst_offset = previous_offset
+        iteration += 1
     }
     var checksum: i64 = 0
-    var y: i64 = 1
-    while y < height - 1 {
-        let row: i64 = y * width
-        var x: i64 = 1
-        while x < width - 1 {
-            checksum = (checksum * 131 + src[row + x]) & 4294967295
-            x += 1
+    var check_y: i64 = 1
+    while check_y < HEIGHT - 1 {
+        let check_row: i64 = check_y * WIDTH
+        var check_x: i64 = 1
+        while check_x < WIDTH - 1 {
+            let cell_value: i64 = read_cell(storage_base: arena, array_offset: src_offset, cell_index: check_row + check_x)
+            checksum = (checksum * CHECKSUM_MULTIPLIER + cell_value) & CHECKSUM_MASK
+            check_x += 1
         }
-        y += 1
+        check_y += 1
     }
     print_i64(checksum)
-    mem_free(in_addr)
-    mem_free(out_addr)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
 }
-

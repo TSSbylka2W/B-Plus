@@ -1,284 +1,852 @@
-struct BvhNode {
-    min_x: i64, min_y: i64, min_z: i64, max_x: i64, max_y: i64, max_z: i64,
-    left: i64, right: i64, start: i64, count: i64,
+fn read_slot(storage_base: i64, byte_offset: i64) -> i64 {
+    const TOTAL_BYTES: i64 = 2164488
+    const ZERO: i64 = 0
+    if storage_base < ZERO || byte_offset < ZERO || byte_offset >= TOTAL_BYTES {
+        return ZERO
+    }
+    return mem_read_i64(storage_base, byte_offset)
 }
+
+fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
+    const TOTAL_BYTES: i64 = 2164488
+    const ZERO: i64 = 0
+    if storage_base < ZERO || byte_offset < ZERO || byte_offset >= TOTAL_BYTES {
+        return
+    }
+    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    if status < ZERO {
+        return
+    }
+}
+
 fn height_at(ix: i64, iz: i64) -> i64 {
-    let h: i64 = (ix * 7 + iz * 13 + ((ix * iz) & 31)) & 63
-    return h * 128 + ((ix + iz) & 1) * 64
-}
-fn centroid_value(cent: *i64, tri: i64, axis: i64) -> i64 {
-    if tri < 0 || tri >= 8192 || axis < 0 || axis >= 3 { return 0 }
-    return cent[axis * 8192 + tri]
-}
-fn order_value(order: *i64, index: i64) -> i64 {
-    if index < 0 || index >= 8192 { return -1 }
-    return order[index]
-}
-fn order_set(order: *i64, index: i64, value: i64) {
-    if index < 0 || index >= 8192 { return }
-    order[index] = value
-}
-fn next_rand(rng: &mut i64) -> i64 {
-    *rng = (*rng * 1103515245 + 12345) & 2147483647
-    return *rng
+    const X_MULT: i64 = 7
+    const Z_MULT: i64 = 13
+    const MIX_MASK: i64 = 31
+    const HEIGHT_MASK: i64 = 63
+    const HEIGHT_SCALE: i64 = 128
+    const PARITY_MASK: i64 = 1
+    const PARITY_SCALE: i64 = 64
+    let h: i64 = (ix * X_MULT + iz * Z_MULT + ((ix * iz) & MIX_MASK)) & HEIGHT_MASK
+    return h * HEIGHT_SCALE + ((ix + iz) & PARITY_MASK) * PARITY_SCALE
 }
 
-fn fill_mesh(verts: *i64, cent: *i64, order: *i64) {
-    var tri: i64 = 0
-    var iz: i64 = 0
-    while iz < 64 {
-        var ix: i64 = 0
-        while ix < 64 {
-            var px: [4]i64; var py: [4]i64; var pz: [4]i64
-            px[0] = (ix - 32) * 1024; px[1] = px[0]; px[2] = (ix - 31) * 1024; px[3] = px[2]
-            pz[0] = (iz - 32) * 1024; pz[1] = (iz - 31) * 1024; pz[2] = pz[1]; pz[3] = pz[0]
-            py[0] = height_at(ix, iz); py[1] = height_at(ix, iz + 1)
-            py[2] = height_at(ix + 1, iz + 1); py[3] = height_at(ix + 1, iz)
-            var corners: [6]i64 = [0, 1, 2, 0, 2, 3]
-            var part: i64 = 0
-            while part < 2 {
-                if tri < 0 || tri >= 8192 { break }
-                let base: i64 = tri * 9
-                var cx: i64 = 0
-                var cy: i64 = 0
-                var cz: i64 = 0
-                var corner: i64 = 0
-                while corner < 3 {
-                    let cid: i64 = corners[part * 3 + corner]
-                    if cid >= 0 && cid < 4 {
-                        let vx: i64 = px[cid]
-                        let vy: i64 = py[cid]
-                        let vz: i64 = pz[cid]
-                        verts[base + corner * 3] = vx
-                        verts[base + corner * 3 + 1] = vy
-                        verts[base + corner * 3 + 2] = vz
-                        cx += vx
-                        cy += vy
-                        cz += vz
-                    }
-                    corner += 1
-                }
-                cent[tri] = cx
-                cent[8192 + tri] = cy
-                cent[16384 + tri] = cz
-                tri += 1
-                part += 1
-            }
-            ix += 1
-        }
-        iz += 1
+fn centroid_value(storage_base: i64, tri: i64, axis: i64) -> i64 {
+    const TRIANGLE_COUNT: i64 = 8192
+    const AXIS_COUNT: i64 = 3
+    const CENT_BASE: i64 = 589824
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if tri < ZERO || tri >= TRIANGLE_COUNT || axis < ZERO || axis >= AXIS_COUNT {
+        return ZERO
     }
-    var index: i64 = 0
-    while index < 8192 {
-        order[index] = index
-        index += 1
+    let slot_index: i64 = axis * TRIANGLE_COUNT + tri
+    let byte_offset: i64 = CENT_BASE + slot_index * SLOT_BYTES
+    return read_slot(storage_base: storage_base, byte_offset: byte_offset)
+}
+
+fn order_value(storage_base: i64, index: i64) -> i64 {
+    const TRIANGLE_COUNT: i64 = 8192
+    const ORDER_BASE: i64 = 786432
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const MISSING: i64 = -1
+    if index < ZERO || index >= TRIANGLE_COUNT {
+        return MISSING
+    }
+    let byte_offset: i64 = ORDER_BASE + index * SLOT_BYTES
+    return read_slot(storage_base: storage_base, byte_offset: byte_offset)
+}
+
+fn order_set(storage_base: i64, index: i64, value: i64) {
+    const TRIANGLE_COUNT: i64 = 8192
+    const ORDER_BASE: i64 = 786432
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    if index < ZERO || index >= TRIANGLE_COUNT {
+        return
+    }
+    let byte_offset: i64 = ORDER_BASE + index * SLOT_BYTES
+    write_slot(storage_base: storage_base, byte_offset: byte_offset, stored_value: value)
+}
+
+fn next_rand(current_value: i64) -> i64 {
+    const RANDOM_MULTIPLIER: i64 = 1103515245
+    const RANDOM_INCREMENT: i64 = 12345
+    const RANDOM_MASK: i64 = 2147483647
+    return (current_value * RANDOM_MULTIPLIER + RANDOM_INCREMENT) & RANDOM_MASK
+}
+
+fn mesh_corner_id(part_index: i64, corner_index: i64) -> i64 {
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if corner_index == ZERO {
+        return ZERO
+    }
+    if part_index == ZERO {
+        return corner_index
+    }
+    return corner_index + ONE
+}
+
+fn mesh_corner_x(cell_x: i64, corner_id: i64) -> i64 {
+    const COL_MARGIN: i64 = 32
+    const COL_MARGIN_NEXT: i64 = 31
+    const CELL_SIZE: i64 = 1024
+    const ONE: i64 = 1
+    if corner_id <= ONE {
+        return (cell_x - COL_MARGIN) * CELL_SIZE
+    }
+    return (cell_x - COL_MARGIN_NEXT) * CELL_SIZE
+}
+
+fn mesh_corner_z(cell_z: i64, corner_id: i64) -> i64 {
+    const ZERO: i64 = 0
+    const THREE: i64 = 3
+    const ROW_MARGIN: i64 = 32
+    const ROW_MARGIN_NEXT: i64 = 31
+    const CELL_SIZE: i64 = 1024
+    if corner_id == ZERO || corner_id == THREE {
+        return (cell_z - ROW_MARGIN) * CELL_SIZE
+    }
+    return (cell_z - ROW_MARGIN_NEXT) * CELL_SIZE
+}
+
+fn mesh_corner_y(cell_x: i64, cell_z: i64, corner_id: i64) -> i64 {
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if corner_id == ZERO {
+        return height_at(ix: cell_x, iz: cell_z)
+    }
+    if corner_id == ONE {
+        return height_at(ix: cell_x, iz: cell_z + ONE)
+    }
+    if corner_id == TWO {
+        return height_at(ix: cell_x + ONE, iz: cell_z + ONE)
+    }
+    return height_at(ix: cell_x + ONE, iz: cell_z)
+}
+
+fn fill_triangle(storage_base: i64, triangle_index: i64, cell_x: i64, cell_z: i64, part_index: i64) {
+    const TRIANGLE_COUNT: i64 = 8192
+    const VERT_BASE: i64 = 0
+    const CENT_BASE: i64 = 589824
+    const VERTEX_STRIDE_SLOTS: i64 = 9
+    const COORDS_PER_VERTEX: i64 = 3
+    const CORNER_COUNT: i64 = 3
+    const CORNER_LIMIT: i64 = 4
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if cell_x < ZERO || cell_z < ZERO {
+        return
+    }
+    let triangle_slot_base: i64 = triangle_index * VERTEX_STRIDE_SLOTS
+    var sum_x: i64 = ZERO
+    var sum_y: i64 = ZERO
+    var sum_z: i64 = ZERO
+    var corner: i64 = ZERO
+    while corner < CORNER_COUNT {
+        let corner_id: i64 = mesh_corner_id(part_index: part_index, corner_index: corner)
+        if corner_id >= ZERO && corner_id < CORNER_LIMIT {
+            let vx: i64 = mesh_corner_x(cell_x: cell_x, corner_id: corner_id)
+            let vy: i64 = mesh_corner_y(cell_x: cell_x, cell_z: cell_z, corner_id: corner_id)
+            let vz: i64 = mesh_corner_z(cell_z: cell_z, corner_id: corner_id)
+            let vertex_slot: i64 = triangle_slot_base + corner * COORDS_PER_VERTEX
+            let vertex_offset: i64 = VERT_BASE + vertex_slot * SLOT_BYTES
+            write_slot(storage_base: storage_base, byte_offset: vertex_offset, stored_value: vx)
+            write_slot(storage_base: storage_base, byte_offset: vertex_offset + SLOT_BYTES, stored_value: vy)
+            write_slot(storage_base: storage_base, byte_offset: vertex_offset + TWO * SLOT_BYTES, stored_value: vz)
+            sum_x += vx
+            sum_y += vy
+            sum_z += vz
+        }
+        corner += ONE
+    }
+    let center_x_offset: i64 = CENT_BASE + triangle_index * SLOT_BYTES
+    let center_y_offset: i64 = CENT_BASE + (TRIANGLE_COUNT + triangle_index) * SLOT_BYTES
+    let center_z_offset: i64 = CENT_BASE + (TWO * TRIANGLE_COUNT + triangle_index) * SLOT_BYTES
+    write_slot(storage_base: storage_base, byte_offset: center_x_offset, stored_value: sum_x)
+    write_slot(storage_base: storage_base, byte_offset: center_y_offset, stored_value: sum_y)
+    write_slot(storage_base: storage_base, byte_offset: center_z_offset, stored_value: sum_z)
+}
+
+fn fill_mesh(storage_base: i64) {
+    const TRIANGLE_COUNT: i64 = 8192
+    const PART_COUNT: i64 = 2
+    const DIMENSION: i64 = 64
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base < ZERO {
+        return
+    }
+    var tri: i64 = ZERO
+    while tri < TRIANGLE_COUNT {
+        let cell_index: i64 = tri / PART_COUNT
+        let part_index: i64 = tri % PART_COUNT
+        let cell_z: i64 = cell_index / DIMENSION
+        let cell_x: i64 = cell_index % DIMENSION
+        fill_triangle(
+            storage_base: storage_base,
+            triangle_index: tri,
+            cell_x: cell_x,
+            cell_z: cell_z,
+            part_index: part_index
+        )
+        tri += ONE
+    }
+    var index: i64 = ZERO
+    while index < TRIANGLE_COUNT {
+        order_set(storage_base: storage_base, index: index, value: index)
+        index += ONE
     }
 }
 
-fn sort_indices(cent: *i64, order: *i64, lo: i64, hi: i64, axis: i64) {
-    let span: i64 = hi - lo
-    var gap: i64 = span / 2
-    while gap > 0 {
-        var i: i64 = lo + gap
-        while i < hi {
-            let current: i64 = order_value(order, i)
-            let key: i64 = centroid_value(cent, current, axis)
-            var j: i64 = i
-            while j >= lo + gap {
-                let prev: i64 = order_value(order, j - gap)
-                if centroid_value(cent, prev, axis) <= key { break }
-                order_set(order, j, prev)
-                j = j - gap
-            }
-            order_set(order, j, current)
-            i += 1
+fn shift_shell(
+    storage_base: i64, range_start: i64, gap: i64, start_index: i64, axis_index: i64, key: i64
+) -> i64 {
+    const ZERO: i64 = 0
+    var j: i64 = start_index
+    while j >= range_start + gap {
+        let prev: i64 = order_value(storage_base: storage_base, index: j - gap)
+        let prev_key: i64 = centroid_value(storage_base: storage_base, tri: prev, axis: axis_index)
+        if prev_key <= key {
+            break
         }
-        gap = gap / 2
+        order_set(storage_base: storage_base, index: j, value: prev)
+        j = j - gap
     }
+    return j
+}
+
+fn sort_indices(storage_base: i64, range_start: i64, range_end: i64, axis_index: i64) {
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if storage_base < ZERO || axis_index < ZERO {
+        return
+    }
+    let span: i64 = range_end - range_start
+    var gap: i64 = span / TWO
+    while gap > ZERO {
+        var i: i64 = range_start + gap
+        while i < range_end {
+            let current: i64 = order_value(storage_base: storage_base, index: i)
+            let key: i64 = centroid_value(storage_base: storage_base, tri: current, axis: axis_index)
+            let j: i64 = shift_shell(
+                storage_base: storage_base,
+                range_start: range_start,
+                gap: gap,
+                start_index: i,
+                axis_index: axis_index,
+                key: key
+            )
+            order_set(storage_base: storage_base, index: j, value: current)
+            i += ONE
+        }
+        gap = gap / TWO
+    }
+}
+
+fn init_node_bounds(storage_base: i64, node_id: i64) {
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    const BOUND_HIGH: i64 = 1000000000
+    const BOUND_LOW: i64 = -1000000000
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MIN_X_OFFSET, stored_value: BOUND_HIGH)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Y_OFFSET, stored_value: BOUND_HIGH)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Z_OFFSET, stored_value: BOUND_HIGH)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MAX_X_OFFSET, stored_value: BOUND_LOW)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Y_OFFSET, stored_value: BOUND_LOW)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Z_OFFSET, stored_value: BOUND_LOW)
+}
+
+fn update_node_bounds(storage_base: i64, node_id: i64, point_x: i64, point_y: i64, point_z: i64) {
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    let min_x_offset: i64 = node_offset + MIN_X_OFFSET
+    let min_y_offset: i64 = node_offset + MIN_Y_OFFSET
+    let min_z_offset: i64 = node_offset + MIN_Z_OFFSET
+    let max_x_offset: i64 = node_offset + MAX_X_OFFSET
+    let max_y_offset: i64 = node_offset + MAX_Y_OFFSET
+    let max_z_offset: i64 = node_offset + MAX_Z_OFFSET
+    let current_min_x: i64 = read_slot(storage_base: storage_base, byte_offset: min_x_offset)
+    if point_x < current_min_x {
+        write_slot(storage_base: storage_base, byte_offset: min_x_offset, stored_value: point_x)
+    }
+    let current_min_y: i64 = read_slot(storage_base: storage_base, byte_offset: min_y_offset)
+    if point_y < current_min_y {
+        write_slot(storage_base: storage_base, byte_offset: min_y_offset, stored_value: point_y)
+    }
+    let current_min_z: i64 = read_slot(storage_base: storage_base, byte_offset: min_z_offset)
+    if point_z < current_min_z {
+        write_slot(storage_base: storage_base, byte_offset: min_z_offset, stored_value: point_z)
+    }
+    let current_max_x: i64 = read_slot(storage_base: storage_base, byte_offset: max_x_offset)
+    if point_x > current_max_x {
+        write_slot(storage_base: storage_base, byte_offset: max_x_offset, stored_value: point_x)
+    }
+    let current_max_y: i64 = read_slot(storage_base: storage_base, byte_offset: max_y_offset)
+    if point_y > current_max_y {
+        write_slot(storage_base: storage_base, byte_offset: max_y_offset, stored_value: point_y)
+    }
+    let current_max_z: i64 = read_slot(storage_base: storage_base, byte_offset: max_z_offset)
+    if point_z > current_max_z {
+        write_slot(storage_base: storage_base, byte_offset: max_z_offset, stored_value: point_z)
+    }
+}
+
+fn expand_node_bounds(storage_base: i64, node_id: i64, triangle_index: i64) {
+    const VERT_BASE: i64 = 0
+    const VERTEX_STRIDE_SLOTS: i64 = 9
+    const COORDS_PER_VERTEX: i64 = 3
+    const CORNER_COUNT: i64 = 3
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if storage_base < ZERO || node_id < ZERO || triangle_index < ZERO {
+        return
+    }
+    let triangle_slot_base: i64 = triangle_index * VERTEX_STRIDE_SLOTS
+    var corner: i64 = ZERO
+    while corner < CORNER_COUNT {
+        let point_slot: i64 = triangle_slot_base + corner * COORDS_PER_VERTEX
+        let point_offset: i64 = VERT_BASE + point_slot * SLOT_BYTES
+        let point_x: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset)
+        let point_y: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset + SLOT_BYTES)
+        let point_z: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset + TWO * SLOT_BYTES)
+        update_node_bounds(
+            storage_base: storage_base,
+            node_id: node_id,
+            point_x: point_x,
+            point_y: point_y,
+            point_z: point_z
+        )
+        corner += ONE
+    }
+}
+
+fn choose_axis(extent_x: i64, extent_y: i64, extent_z: i64) -> i64 {
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    var axis: i64 = ZERO
+    if extent_y > extent_x && extent_y >= extent_z {
+        axis = ONE
+    }
+    if extent_z > extent_x && extent_z > extent_y {
+        axis = TWO
+    }
+    return axis
 }
 
 #[depth(32)]
-fn build_node(nodes: *BvhNode, verts: *i64, cent: *i64, order: *i64, lo: i64, hi: i64, counter: *i64) -> i64 {
-    if lo < 0 || hi > 8192 || lo >= hi { return -1 }
-    let node_id: i64 = counter[0]
-    if node_id < 0 || node_id >= 16400 { return -1 }
-    counter[0] = node_id + 1
-    var bounds: [6]i64 = [1000000000, 1000000000, 1000000000, -1000000000, -1000000000, -1000000000]
-    var k: i64 = lo
-    while k < hi {
-        let tri: i64 = order_value(order, k)
-        if tri >= 0 && tri < 8192 {
-            let base: i64 = tri * 9
-            var corner: i64 = 0
-            while corner < 3 {
-                let p: i64 = base + corner * 3
-                let px: i64 = verts[p]
-                let py: i64 = verts[p + 1]
-                let pz: i64 = verts[p + 2]
-                if px < bounds[0] { bounds[0] = px }; if py < bounds[1] { bounds[1] = py }; if pz < bounds[2] { bounds[2] = pz }
-                if px > bounds[3] { bounds[3] = px }; if py > bounds[4] { bounds[4] = py }; if pz > bounds[5] { bounds[5] = pz }
-                corner += 1
-            }
-        }
-        k += 1
+fn build_node(storage_base: i64, range_start: i64, range_end: i64) -> i64 {
+    const TRIANGLE_COUNT: i64 = 8192
+    const NODE_LIMIT: i64 = 16400
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    const LEFT_OFFSET: i64 = 48
+    const RIGHT_OFFSET: i64 = 56
+    const START_OFFSET: i64 = 64
+    const COUNT_OFFSET: i64 = 72
+    const COUNTER_OFFSET: i64 = 2163968
+    const LEAF_MAX: i64 = 4
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    const MISSING: i64 = -1
+    if range_start < ZERO || range_end > TRIANGLE_COUNT || range_start >= range_end {
+        return MISSING
     }
-    nodes[node_id].min_x = bounds[0]
-    nodes[node_id].min_y = bounds[1]
-    nodes[node_id].min_z = bounds[2]
-    nodes[node_id].max_x = bounds[3]
-    nodes[node_id].max_y = bounds[4]
-    nodes[node_id].max_z = bounds[5]
-    if hi - lo <= 4 {
-        nodes[node_id].left = -1
-        nodes[node_id].right = -1
-        nodes[node_id].start = lo
-        nodes[node_id].count = hi - lo
+    let node_id: i64 = read_slot(storage_base: storage_base, byte_offset: COUNTER_OFFSET)
+    if node_id < ZERO || node_id >= NODE_LIMIT {
+        return MISSING
+    }
+    write_slot(storage_base: storage_base, byte_offset: COUNTER_OFFSET, stored_value: node_id + ONE)
+    init_node_bounds(storage_base: storage_base, node_id: node_id)
+    var k: i64 = range_start
+    while k < range_end {
+        let tri: i64 = order_value(storage_base: storage_base, index: k)
+        if tri >= ZERO && tri < TRIANGLE_COUNT {
+            expand_node_bounds(storage_base: storage_base, node_id: node_id, triangle_index: tri)
+        }
+        k += ONE
+    }
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    let span: i64 = range_end - range_start
+    if span <= LEAF_MAX {
+        write_slot(storage_base: storage_base, byte_offset: node_offset + LEFT_OFFSET, stored_value: MISSING)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + RIGHT_OFFSET, stored_value: MISSING)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + START_OFFSET, stored_value: range_start)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + COUNT_OFFSET, stored_value: span)
         return node_id
     }
-    let ex: i64 = bounds[3] - bounds[0]
-    let ey: i64 = bounds[4] - bounds[1]
-    let ez: i64 = bounds[5] - bounds[2]
-    var axis: i64 = 0
-    if ey > ex && ey >= ez { axis = 1 }
-    if ez > ex && ez > ey { axis = 2 }
-    sort_indices(cent, order, lo, hi, axis)
-    let span: i64 = hi - lo
-    let mid: i64 = lo + span / 2
-    let left: i64 = build_node(nodes, verts, cent, order, lo, mid, counter)
-    let right: i64 = build_node(nodes, verts, cent, order, mid, hi, counter)
-    nodes[node_id].left = left
-    nodes[node_id].right = right
-    nodes[node_id].start = 0
-    nodes[node_id].count = 0
+    let min_x: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_X_OFFSET)
+    let min_y: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Y_OFFSET)
+    let min_z: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Z_OFFSET)
+    let max_x: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_X_OFFSET)
+    let max_y: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Y_OFFSET)
+    let max_z: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Z_OFFSET)
+    let extent_x: i64 = max_x - min_x
+    let extent_y: i64 = max_y - min_y
+    let extent_z: i64 = max_z - min_z
+    let axis_index: i64 = choose_axis(extent_x: extent_x, extent_y: extent_y, extent_z: extent_z)
+    sort_indices(
+        storage_base: storage_base,
+        range_start: range_start,
+        range_end: range_end,
+        axis_index: axis_index
+    )
+    let mid: i64 = range_start + span / TWO
+    let left: i64 = build_node(storage_base: storage_base, range_start: range_start, range_end: mid)
+    let right: i64 = build_node(storage_base: storage_base, range_start: mid, range_end: range_end)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + LEFT_OFFSET, stored_value: left)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + RIGHT_OFFSET, stored_value: right)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + START_OFFSET, stored_value: ZERO)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + COUNT_OFFSET, stored_value: ZERO)
     return node_id
 }
 
-fn aabb_hit(nodes: *BvhNode, node_id: i64, ox: i64, oy: i64, oz: i64, dx: i64, dy: i64, dz: i64, limit_q: i64) -> bool {
-    if node_id < 0 || node_id >= 16400 { return false }
-    var low: [3]i64 = [nodes[node_id].min_x, nodes[node_id].min_y, nodes[node_id].min_z]
-    var high: [3]i64 = [nodes[node_id].max_x, nodes[node_id].max_y, nodes[node_id].max_z]
-    var orig: [3]i64 = [ox, oy, oz]
-    var dir: [3]i64 = [dx, dy, dz]
-    var near_n: i64 = 0; var near_d: i64 = 1
-    var far_n: i64 = limit_q; var far_d: i64 = 4096
-    var axis: i64 = 0
-    while axis < 3 {
+fn aabb_hit(
+    storage_base: i64,
+    node_id: i64,
+    origin_x: i64,
+    origin_y: i64,
+    origin_z: i64,
+    direction_x: i64,
+    direction_y: i64,
+    direction_z: i64,
+    limit_q: i64
+) -> bool {
+    const NODE_LIMIT: i64 = 16400
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    const AXIS_COUNT: i64 = 3
+    const AXIS_X: i64 = 0
+    const AXIS_Y: i64 = 1
+    const AXIS_Z: i64 = 2
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const FAR_DEN: i64 = 4096
+    if node_id < ZERO || node_id >= NODE_LIMIT {
+        return false
+    }
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    var low: [3]i64 = [0; 3]
+    var high: [3]i64 = [0; 3]
+    var orig: [3]i64 = [0; 3]
+    var dir: [3]i64 = [0; 3]
+    low[AXIS_X] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_X_OFFSET)
+    low[AXIS_Y] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Y_OFFSET)
+    low[AXIS_Z] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Z_OFFSET)
+    high[AXIS_X] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_X_OFFSET)
+    high[AXIS_Y] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Y_OFFSET)
+    high[AXIS_Z] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Z_OFFSET)
+    orig[AXIS_X] = origin_x
+    orig[AXIS_Y] = origin_y
+    orig[AXIS_Z] = origin_z
+    dir[AXIS_X] = direction_x
+    dir[AXIS_Y] = direction_y
+    dir[AXIS_Z] = direction_z
+    var near_n: i64 = ZERO
+    var near_d: i64 = ONE
+    var far_n: i64 = limit_q
+    var far_d: i64 = FAR_DEN
+    var axis: i64 = ZERO
+    while axis < AXIS_COUNT {
         let d: i64 = dir[axis]
-        if d == 0 {
-            if orig[axis] < low[axis] || orig[axis] > high[axis] { return false }
+        if d == ZERO {
+            if orig[axis] < low[axis] || orig[axis] > high[axis] {
+                return false
+            }
         } else {
             var a: i64 = low[axis] - orig[axis]
             var b: i64 = high[axis] - orig[axis]
             var den: i64 = d
-            if den < 0 { let tmp: i64 = a; a = -b; b = -tmp; den = -den }
-            if a * near_d > near_n * den { near_n = a; near_d = den }
-            if b * far_d < far_n * den { far_n = b; far_d = den }
-            if near_n * far_d > far_n * near_d { return false }
+            if den < ZERO {
+                let tmp: i64 = a
+                a = -b
+                b = -tmp
+                den = -den
+            }
+            if a * near_d > near_n * den {
+                near_n = a
+                near_d = den
+            }
+            if b * far_d < far_n * den {
+                far_n = b
+                far_d = den
+            }
+            if near_n * far_d > far_n * near_d {
+                return false
+            }
         }
-        axis += 1
+        axis += ONE
     }
     return near_n * far_d <= far_n * near_d
 }
 
-fn triangle_hit(verts: *i64, tri: i64, ox: i64, oy: i64, oz: i64, dx: i64, dy: i64, dz: i64, limit_q: i64) -> i64 {
-    if tri < 0 || tri >= 8192 { return 0 }
-    let base: i64 = tri * 9
-    let ax: i64 = verts[base]; let ay: i64 = verts[base + 1]; let az: i64 = verts[base + 2]
-    let e1x: i64 = verts[base + 3] - ax; let e1y: i64 = verts[base + 4] - ay; let e1z: i64 = verts[base + 5] - az
-    let e2x: i64 = verts[base + 6] - ax; let e2y: i64 = verts[base + 7] - ay; let e2z: i64 = verts[base + 8] - az
-    let px: i64 = dy * e2z - dz * e2y; let py: i64 = dz * e2x - dx * e2z; let pz: i64 = dx * e2y - dy * e2x
+fn triangle_hit(
+    storage_base: i64,
+    triangle_index: i64,
+    origin_x: i64,
+    origin_y: i64,
+    origin_z: i64,
+    direction_x: i64,
+    direction_y: i64,
+    direction_z: i64,
+    limit_q: i64
+) -> i64 {
+    const TRIANGLE_COUNT: i64 = 8192
+    const VERT_BASE: i64 = 0
+    const VERTEX_STRIDE: i64 = 9
+    const SLOT_BYTES: i64 = 8
+    const AX_OFFSET: i64 = 0
+    const AY_OFFSET: i64 = 8
+    const AZ_OFFSET: i64 = 16
+    const BX_OFFSET: i64 = 24
+    const BY_OFFSET: i64 = 32
+    const BZ_OFFSET: i64 = 40
+    const CX_OFFSET: i64 = 48
+    const CY_OFFSET: i64 = 56
+    const CZ_OFFSET: i64 = 64
+    const TIME_SCALE: i64 = 4096
+    const ZERO: i64 = 0
+    if triangle_index < ZERO || triangle_index >= TRIANGLE_COUNT {
+        return ZERO
+    }
+    let base_byte: i64 = VERT_BASE + triangle_index * VERTEX_STRIDE * SLOT_BYTES
+    let ax: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + AX_OFFSET)
+    let ay: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + AY_OFFSET)
+    let az: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + AZ_OFFSET)
+    let bx: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + BX_OFFSET)
+    let by: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + BY_OFFSET)
+    let bz: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + BZ_OFFSET)
+    let cx: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + CX_OFFSET)
+    let cy: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + CY_OFFSET)
+    let cz: i64 = read_slot(storage_base: storage_base, byte_offset: base_byte + CZ_OFFSET)
+    let e1x: i64 = bx - ax
+    let e1y: i64 = by - ay
+    let e1z: i64 = bz - az
+    let e2x: i64 = cx - ax
+    let e2y: i64 = cy - ay
+    let e2z: i64 = cz - az
+    let px: i64 = direction_y * e2z - direction_z * e2y
+    let py: i64 = direction_z * e2x - direction_x * e2z
+    let pz: i64 = direction_x * e2y - direction_y * e2x
     var det: i64 = e1x * px + e1y * py + e1z * pz
-    if det == 0 { return 0 }
-    let tx: i64 = ox - ax; let ty: i64 = oy - ay; let tz: i64 = oz - az
+    if det == ZERO {
+        return ZERO
+    }
+    let tx: i64 = origin_x - ax
+    let ty: i64 = origin_y - ay
+    let tz: i64 = origin_z - az
     var un: i64 = tx * px + ty * py + tz * pz
-    let qx: i64 = ty * e1z - tz * e1y; let qy: i64 = tz * e1x - tx * e1z; let qz: i64 = tx * e1y - ty * e1x
-    var vn: i64 = dx * qx + dy * qy + dz * qz
+    let qx: i64 = ty * e1z - tz * e1y
+    let qy: i64 = tz * e1x - tx * e1z
+    let qz: i64 = tx * e1y - ty * e1x
+    var vn: i64 = direction_x * qx + direction_y * qy + direction_z * qz
     var tn: i64 = e2x * qx + e2y * qy + e2z * qz
-    if det < 0 { det = -det; un = -un; vn = -vn; tn = -tn }
-    if un < 0 || vn < 0 || un + vn > det { return 0 }
-    if tn <= 0 { return 0 }
-    let tq: i64 = (tn * 4096) / det
-    if tq > 0 && tq < limit_q { return tq }
-    return 0
+    if det < ZERO {
+        det = -det
+        un = -un
+        vn = -vn
+        tn = -tn
+    }
+    if un < ZERO || vn < ZERO || un + vn > det {
+        return ZERO
+    }
+    if tn <= ZERO {
+        return ZERO
+    }
+    let tq: i64 = (tn * TIME_SCALE) / det
+    if tq > ZERO && tq < limit_q {
+        return tq
+    }
+    return ZERO
 }
 
-fn trace_one(nodes: *BvhNode, verts: *i64, order: *i64, ox: i64, oy: i64, oz: i64, dx: i64, dy: i64, dz: i64) -> i64 {
-    var stack: [64]i64
-    stack[0] = 0
-    var stack_size: i64 = 1
-    var best: i64 = 1099511627776
-    while stack_size > 0 {
-        if stack_size > 64 { break }
-        stack_size -= 1
-        if stack_size < 0 || stack_size >= 64 { break }
-        let node_id: i64 = stack[stack_size]
-        if node_id < 0 || node_id >= 16400 { continue }
-        if aabb_hit(nodes, node_id, ox, oy, oz, dx, dy, dz, best) == false { continue }
-        let left: i64 = nodes[node_id].left
-        if left < 0 {
-            let start: i64 = nodes[node_id].start
-            let count: i64 = nodes[node_id].count
-            var offset: i64 = 0
-            while offset < count {
-                let tri: i64 = order_value(order, start + offset)
-                let t: i64 = triangle_hit(verts, tri, ox, oy, oz, dx, dy, dz, best)
-                if t > 0 { best = t }
-                offset += 1
-            }
+fn trace_leaf(
+    storage_base: i64,
+    node_id: i64,
+    origin_x: i64,
+    origin_y: i64,
+    origin_z: i64,
+    direction_x: i64,
+    direction_y: i64,
+    direction_z: i64,
+    best: i64
+) -> i64 {
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const START_OFFSET: i64 = 64
+    const COUNT_OFFSET: i64 = 72
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    let start: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + START_OFFSET)
+    let count: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + COUNT_OFFSET)
+    var offset: i64 = ZERO
+    var current_best: i64 = best
+    while offset < count {
+        let tri: i64 = order_value(storage_base: storage_base, index: start + offset)
+        let hit: i64 = triangle_hit(
+            storage_base: storage_base,
+            triangle_index: tri,
+            origin_x: origin_x,
+            origin_y: origin_y,
+            origin_z: origin_z,
+            direction_x: direction_x,
+            direction_y: direction_y,
+            direction_z: direction_z,
+            limit_q: current_best
+        )
+        if hit > ZERO {
+            current_best = hit
+        }
+        offset += ONE
+    }
+    return current_best
+}
+
+fn push_child(storage_base: i64, current_size: i64, child_id: i64) -> i64 {
+    const STACK_OFFSET: i64 = 2163976
+    const STACK_PUSH_LIMIT: i64 = 62
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base < ZERO || current_size < ZERO || current_size >= STACK_PUSH_LIMIT || child_id < ZERO {
+        return current_size
+    }
+    let stack_offset: i64 = STACK_OFFSET + current_size * SLOT_BYTES
+    write_slot(storage_base: storage_base, byte_offset: stack_offset, stored_value: child_id)
+    return current_size + ONE
+}
+
+fn trace_one(
+    storage_base: i64,
+    origin_x: i64,
+    origin_y: i64,
+    origin_z: i64,
+    direction_x: i64,
+    direction_y: i64,
+    direction_z: i64
+) -> i64 {
+    const NODE_LIMIT: i64 = 16400
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const LEFT_OFFSET: i64 = 48
+    const RIGHT_OFFSET: i64 = 56
+    const STACK_OFFSET: i64 = 2163976
+    const STACK_CAPACITY: i64 = 64
+    const SLOT_BYTES: i64 = 8
+    const BIG_BEST: i64 = 1099511627776
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const MISSING: i64 = -1
+    write_slot(storage_base: storage_base, byte_offset: STACK_OFFSET, stored_value: ZERO)
+    var stack_size: i64 = ONE
+    var best: i64 = BIG_BEST
+    while stack_size > ZERO {
+        if stack_size > STACK_CAPACITY {
+            break
+        }
+        stack_size -= ONE
+        if stack_size < ZERO || stack_size >= STACK_CAPACITY {
+            break
+        }
+        let stack_offset: i64 = STACK_OFFSET + stack_size * SLOT_BYTES
+        let node_id: i64 = read_slot(storage_base: storage_base, byte_offset: stack_offset)
+        if node_id < ZERO || node_id >= NODE_LIMIT {
+            continue
+        }
+        let hit_box: bool = aabb_hit(
+            storage_base: storage_base,
+            node_id: node_id,
+            origin_x: origin_x,
+            origin_y: origin_y,
+            origin_z: origin_z,
+            direction_x: direction_x,
+            direction_y: direction_y,
+            direction_z: direction_z,
+            limit_q: best
+        )
+        if hit_box == false {
+            continue
+        }
+        let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+        let left: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + LEFT_OFFSET)
+        if left < ZERO {
+            best = trace_leaf(
+                storage_base: storage_base,
+                node_id: node_id,
+                origin_x: origin_x,
+                origin_y: origin_y,
+                origin_z: origin_z,
+                direction_x: direction_x,
+                direction_y: direction_y,
+                direction_z: direction_z,
+                best: best
+            )
         } else {
-            let right: i64 = nodes[node_id].right
-            if stack_size >= 0 && stack_size < 62 && right >= 0 {
-                stack[stack_size] = right
-                stack_size += 1
-            }
-            if stack_size >= 0 && stack_size < 62 {
-                stack[stack_size] = left
-                stack_size += 1
-            }
+            let right: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + RIGHT_OFFSET)
+            let after_right: i64 = push_child(
+                storage_base: storage_base,
+                current_size: stack_size,
+                child_id: right
+            )
+            stack_size = push_child(
+                storage_base: storage_base,
+                current_size: after_right,
+                child_id: left
+            )
         }
     }
-    if best < 1099511627776 { return best }
-    return -1
-}
-
-fn trace_rays(nodes: *BvhNode, verts: *i64, order: *i64, rays: i64) -> i64 {
-    var rng: i64 = 777777; var hits: i64 = 0; var sum_t: i64 = 0
-    var rolling: i64 = 0; var index: i64 = 0
-    while index < rays {
-        let ox: i64 = ((next_rand(&mut rng) >> 8) & 65535) - 32768
-        let oz: i64 = ((next_rand(&mut rng) >> 8) & 65535) - 32768
-        let oy: i64 = 16384 + ((next_rand(&mut rng) >> 16) & 255) * 16
-        var dx: i64 = ((next_rand(&mut rng) >> 4) & 1023) - 512
-        var dz: i64 = ((next_rand(&mut rng) >> 4) & 1023) - 512
-        let dy: i64 = -768 - ((next_rand(&mut rng) >> 12) & 255)
-        if dx > -20 && dx < 20 { dx = 32 }
-        if dz > -20 && dz < 20 { dz = 48 }
-        let t: i64 = trace_one(nodes, verts, order, ox, oy, oz, dx, dy, dz)
-        if t > 0 {
-            hits += 1; sum_t += t
-            rolling = (rolling * 131 + t + 17) & 4294967295
-        } else {
-            rolling = (rolling * 131 + 3) & 4294967295
-        }
-        index += 1
+    if best < BIG_BEST {
+        return best
     }
-    return (rolling + hits * 7919 + (sum_t & 4294967295)) & 4294967295
+    return MISSING
 }
 
+fn trace_rays(storage_base: i64, ray_count: i64) -> i64 {
+    const RANDOM_SEED: i64 = 777777
+    const X_SHIFT: i64 = 8
+    const Z_SHIFT: i64 = 8
+    const Y_SHIFT: i64 = 16
+    const DIR_SHIFT: i64 = 4
+    const DY_SHIFT: i64 = 12
+    const X_MASK: i64 = 65535
+    const Y_MASK: i64 = 255
+    const DIR_MASK: i64 = 1023
+    const DY_MASK: i64 = 255
+    const X_OFFSET: i64 = 32768
+    const Z_OFFSET: i64 = 32768
+    const Y_BASE: i64 = 16384
+    const Y_STEP: i64 = 16
+    const DIR_BIAS: i64 = 512
+    const DY_BASE: i64 = 768
+    const DIR_LOW: i64 = -20
+    const DIR_HIGH: i64 = 20
+    const FIX_DX: i64 = 32
+    const FIX_DZ: i64 = 48
+    const HASH_MULTIPLIER: i64 = 131
+    const HIT_BIAS: i64 = 17
+    const MISS_BIAS: i64 = 3
+    const HIT_WEIGHT: i64 = 7919
+    const WORD_MASK: i64 = 4294967295
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    var rng: i64 = RANDOM_SEED
+    var hits: i64 = ZERO
+    var sum_t: i64 = ZERO
+    var rolling: i64 = ZERO
+    var index: i64 = ZERO
+    while index < ray_count {
+        rng = next_rand(current_value: rng)
+        let ox: i64 = ((rng >> X_SHIFT) & X_MASK) - X_OFFSET
+        rng = next_rand(current_value: rng)
+        let oz: i64 = ((rng >> Z_SHIFT) & X_MASK) - Z_OFFSET
+        rng = next_rand(current_value: rng)
+        let oy: i64 = Y_BASE + ((rng >> Y_SHIFT) & Y_MASK) * Y_STEP
+        rng = next_rand(current_value: rng)
+        var dx: i64 = ((rng >> DIR_SHIFT) & DIR_MASK) - DIR_BIAS
+        rng = next_rand(current_value: rng)
+        var dz: i64 = ((rng >> DIR_SHIFT) & DIR_MASK) - DIR_BIAS
+        rng = next_rand(current_value: rng)
+        let dy: i64 = -DY_BASE - ((rng >> DY_SHIFT) & DY_MASK)
+        if dx > DIR_LOW && dx < DIR_HIGH {
+            dx = FIX_DX
+        }
+        if dz > DIR_LOW && dz < DIR_HIGH {
+            dz = FIX_DZ
+        }
+        let t: i64 = trace_one(
+            storage_base: storage_base,
+            origin_x: ox,
+            origin_y: oy,
+            origin_z: oz,
+            direction_x: dx,
+            direction_y: dy,
+            direction_z: dz
+        )
+        if t > ZERO {
+            hits += ONE
+            sum_t += t
+            rolling = (rolling * HASH_MULTIPLIER + t + HIT_BIAS) & WORD_MASK
+        } else {
+            rolling = (rolling * HASH_MULTIPLIER + MISS_BIAS) & WORD_MASK
+        }
+        index += ONE
+    }
+    let sum_low: i64 = sum_t & WORD_MASK
+    return (rolling + hits * HIT_WEIGHT + sum_low) & WORD_MASK
+}
+
+#[init_alloc]
 fn main() {
-    let workspace: i64 = mem_alloc_zeroed(2200000)
-    if workspace == 0 { print_i64(0); return }
-    let base: i64 = (workspace as *u8) as i64
-    let verts: *i64 = base as *i64
-    let cent: *i64 = (base + 589824) as *i64
-    let order: *i64 = (base + 786432) as *i64
-    let nodes: *BvhNode = (base + 851968) as *BvhNode
-    let counter: *i64 = (base + 2163968) as *i64
-    fill_mesh(verts, cent, order)
-    counter[0] = 0
-    let root: i64 = build_node(nodes, verts, cent, order, 0, 8192, counter)
-    if root < 0 { print_i64(0); mem_free(base); return }
-    let checksum: i64 = trace_rays(nodes, verts, order, 60000)
+    const TRIANGLE_COUNT: i64 = 8192
+    const RAY_COUNT: i64 = 60000
+    const VERTEX_SLOTS: i64 = 73728
+    const CENTROID_SLOTS: i64 = 24576
+    const ORDER_SLOTS: i64 = 8192
+    const NODE_SLOTS: i64 = 164000
+    const META_SLOTS: i64 = 65
+    const SLOT_BYTES: i64 = 8
+    const COUNTER_OFFSET: i64 = 2163968
+    const ZERO: i64 = 0
+    let total_slots: i64 = VERTEX_SLOTS + CENTROID_SLOTS + ORDER_SLOTS + NODE_SLOTS + META_SLOTS
+    let allocation_bytes: i64 = total_slots * SLOT_BYTES
+    let arena_base: i64 = mem_alloc_zeroed(allocation_bytes)
+    if arena_base == ZERO {
+        print_i64(ZERO)
+        return
+    }
+    let arena: i64 = arena_base + ZERO
+    fill_mesh(storage_base: arena)
+    write_slot(storage_base: arena, byte_offset: COUNTER_OFFSET, stored_value: ZERO)
+    let root: i64 = build_node(storage_base: arena, range_start: ZERO, range_end: TRIANGLE_COUNT)
+    if root < ZERO {
+        print_i64(ZERO)
+        let early_free: i64 = mem_free(arena_base)
+        if early_free < ZERO {
+            print_i64(early_free)
+        }
+        return
+    }
+    let checksum: i64 = trace_rays(storage_base: arena, ray_count: RAY_COUNT)
     print_i64(checksum)
-    mem_free(base)
+    let freed: i64 = mem_free(arena_base)
+    if freed < ZERO {
+        print_i64(freed)
+    }
 }

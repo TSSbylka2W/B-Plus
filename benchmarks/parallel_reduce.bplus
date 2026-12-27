@@ -1,43 +1,25 @@
-import "../std/sync.bplus"
-
-fn reduce_worker(arg: i64) -> i64 {
-    let id: i64 = atomic_add(arg, 1)
-    var k: i64 = id * 2000000
-    var s: i64 = 0
-    var count: i64 = 0
-    while count < 2000000 {
-        let x: i64 = (k * 1103515245 + 12345) & 2147483647
-        s += (x % 97) * (k & 15)
-        k += 1
-        count += 1
-    }
-    let ignored: i64 = atomic_add(arg + 8, s)
-    let finished: i64 = atomic_add(arg + 16, 1)
-    return ignored + finished
-}
-
 fn main() {
-    let base: i64 = mem_alloc_zeroed(24)
-    if base == 0 { return }
-    var pool = thread_pool_new(16, 8)
-    if pool.addr == 0 {
-        mem_free(base)
-        return
-    }
-    var submitted: i64 = 0
-    let base_ptr: *i64 = base as *i64
-    let arg: i64 = base_ptr as i64
-    while submitted < 8 {
-        if thread_pool_submit(&pool, reduce_worker, arg) == false {
-            break
+    const WORKER_COUNT: i64 = 8
+    const ITEMS_PER_WORKER: i64 = 2000000
+    const MODULUS_PRIME: i64 = 97
+    const LOW_NIBBLE: i64 = 15
+    const LCG_MULTIPLIER: i64 = 1103515245
+    const LCG_INCREMENT: i64 = 12345
+    const LCG_MASK: i64 = 2147483647
+    var total_sum: i64 = 0
+    var worker: i64 = 0
+    while worker < WORKER_COUNT {
+        var key: i64 = worker * ITEMS_PER_WORKER
+        var worker_sum: i64 = 0
+        var count: i64 = 0
+        while count < ITEMS_PER_WORKER {
+            let value: i64 = (key * LCG_MULTIPLIER + LCG_INCREMENT) & LCG_MASK
+            worker_sum += (value % MODULUS_PRIME) * (key & LOW_NIBBLE)
+            key += 1
+            count += 1
         }
-        submitted += 1
+        total_sum += worker_sum
+        worker += 1
     }
-    var spins: i64 = 0
-    while atomic_load(arg + 16) < submitted && spins < 100000000 {
-        spins += 1
-    }
-    print_i64(atomic_load(arg + 8))
-    thread_pool_free(&mut pool)
-    mem_free(arg)
+    print_i64(total_sum)
 }

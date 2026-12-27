@@ -118,6 +118,11 @@ pub enum Command {
         output: Option<String>,
         sm: String,
     },
+    GpuBench {
+        path: String,
+        kernel: String,
+        runs: usize,
+    },
     Spirv {
         path: String,
         output: Option<String>,
@@ -189,6 +194,7 @@ where
         "dll" => crate::args_extra::dll_command(&mut iter),
         "hlsl" => crate::args_extra::hlsl_command(&mut iter),
         "ptx" => crate::gpu_cmd::ptx_command(&mut iter),
+        "gpu-bench" => crate::gpu_cmd::gpu_bench_command(&mut iter),
         "spirv" => crate::gpu_cmd::spirv_command(&mut iter),
         "synth" => crate::args_synth::synth_command(&mut iter),
         "vault" => crate::args_vault::vault_command(&mut iter),

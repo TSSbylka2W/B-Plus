@@ -143,6 +143,10 @@ fn check_engine(
                 }
             }
         }
+        EngineResult::Verified(detail) => {
+            mark_compared(&mut evaluation.compared, name);
+            let _ = detail;
+        }
         EngineResult::Failed(reason) => {
             mark_compared(&mut evaluation.compared, name);
             evaluation.raw.push(RawMismatch {
@@ -173,6 +177,10 @@ fn evaluate(program: &MirProgram, source: &str, config: &CampaignConfig) -> Eval
                 engine: "vm",
                 detail: reason,
             });
+            None
+        }
+        EngineResult::Verified(detail) => {
+            evaluation.skipped.push(format!("vm: {detail}"));
             None
         }
         EngineResult::Unavailable(reason) => {

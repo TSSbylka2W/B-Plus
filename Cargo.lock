@@ -42,6 +42,7 @@ dependencies = [
  "bpc-services",
  "bpc-strict",
  "bpc-synth",
+ "bpc-sys",
  "bpc-typecheck",
  "bpc-vault",
  "bpc-verify",
@@ -182,6 +183,7 @@ dependencies = [
  "bpc-parser",
  "bpc-resolver",
  "bpc-strict",
+ "bpc-sys",
  "bpc-typecheck",
  "bpc-vm",
 ]

@@ -38,6 +38,8 @@ Usage:
                       generate HLSL from a B-Plus pipeline
   bpc ptx <file> [-o <output.ptx>] [--sm sm_120]
                       generate PTX for #[gpu] kernels
+  bpc gpu-bench <file> [--kernel <name>] [--runs <count>]
+                      launch the #[gpu] kernel through nvcuda, time it and check its checksum
   bpc spirv <file> [-o <output.spv>] [--local-size X,Y,Z]
                       generate SPIR-V for #[gpu] kernels
   bpc synth axioms <file> [-o <output.bpc-axioms>]
@@ -171,6 +173,9 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         } => build_dll(&path, output.as_deref(), exports).map(|()| 0),
         Command::Hlsl { path, output } => build_hlsl(&path, output.as_deref()).map(|()| 0),
         Command::Ptx { path, output, sm } => crate::gpu_cmd::run_ptx(&path, output.as_deref(), &sm),
+        Command::GpuBench { path, kernel, runs } => {
+            crate::gpu_cmd::run_gpu_bench(&path, &kernel, runs)
+        }
         Command::Spirv {
             path,
             output,
