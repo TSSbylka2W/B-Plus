@@ -13,8 +13,8 @@ pub struct CallContext<'a> {
 
 pub const MIN_VALUE: i64 = i64::MIN;
 pub const MAX_VALUE: i64 = i64::MAX;
-const MAX_DENSE_CELLS: usize = 100_000;
-const MAX_POSITION_CELLS: usize = 250_000;
+const MAX_DENSE_CELLS: usize = 2_000_000;
+const MAX_POSITION_CELLS: usize = 4_000_000;
 
 pub fn dense_states_allowed(function: &MirFunction) -> bool {
     let count = function.vregs.len();

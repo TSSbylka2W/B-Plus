@@ -20,7 +20,7 @@ pub fn run() -> Result<String, CliError> {
         ));
     }
     let mut out = String::new();
-    let _ = writeln!(out, "bpc {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(out, "bpc {}", env!("CARGO_PKG_VERSION").replace('-', "."));
     let _ = writeln!(out, "host: {host}");
     let _ = writeln!(out, "targets: windows (pe-x64), linux (elf64-x64)");
     let _ = writeln!(

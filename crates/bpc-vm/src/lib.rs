@@ -17,6 +17,8 @@ mod memory;
 mod memory_ops;
 mod net;
 mod proc_io;
+mod services;
+mod services_fs;
 mod stdlib;
 mod stdlib_perf;
 mod system;
@@ -29,7 +31,11 @@ pub use error::VmError;
 pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     system::is_system_builtin(kind)
 }
-pub use exec::{VmOutput, run_program, run_program_with_input, uses_stdin};
+pub use exec::{
+    VmOutput, run_function_with_services, run_program, run_program_with_input,
+    run_program_with_services, uses_stdin,
+};
+pub use services::VmServices;
 
 #[cfg(test)]
 mod std_parser_fuzz_tests;

@@ -36,6 +36,8 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::FileSize => file_size(vm, args)?.cast_unsigned(),
         BuiltinFunction::FileExists => file_exists(vm, args)?.cast_unsigned(),
         BuiltinFunction::FileRemove => file_remove(vm, args)?.cast_unsigned(),
+        BuiltinFunction::FileList => file_list(vm, args)?,
+        BuiltinFunction::FileMakeDir => file_make_dir(vm, args)?.cast_unsigned(),
         BuiltinFunction::ReadFile => read_file(vm, args)?,
         BuiltinFunction::WriteFile => write_text(vm, args, false)?.cast_unsigned(),
         BuiltinFunction::AppendFile => write_text(vm, args, true)?.cast_unsigned(),
@@ -138,9 +140,71 @@ fn file_remove(vm: &Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     })
 }
 
+fn file_list(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let path = path(vm, args, 0)?;
+    let Ok(entries) = std::fs::read_dir(&path) else {
+        return empty_string(vm);
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_file() {
+            names.push(
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+                    .into_bytes(),
+            );
+        }
+    }
+    names.sort_unstable();
+    let separators = names.len().saturating_sub(1);
+    let total = names
+        .iter()
+        .map(Vec::len)
+        .sum::<usize>()
+        .saturating_add(separators);
+    let mut joined = Vec::with_capacity(total);
+    for (index, name) in names.iter().enumerate() {
+        if index > 0 {
+            joined.push(b'\n');
+        }
+        joined.extend_from_slice(name);
+    }
+    alloc_string(vm, &joined)
+}
+
+fn file_make_dir(vm: &Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
+    let path = path(vm, args, 0)?;
+    if path.as_os_str().is_empty() {
+        return Ok(-1);
+    }
+    Ok(match std::fs::create_dir_all(&path) {
+        Ok(()) => 0,
+        Err(_) => -1,
+    })
+}
+
 fn empty_string(vm: &mut Vm<'_>) -> Result<u64, VmError> {
-    let address = vm.memory.alloc_bytes(1);
-    vm.memory.write_bytes(address, &[0])?;
+    alloc_string(vm, &[])
+}
+
+pub(crate) fn alloc_string(vm: &mut Vm<'_>, bytes: &[u8]) -> Result<u64, VmError> {
+    let Some(capacity) = bytes.len().checked_add(1) else {
+        return Err(VmError::new("string too large"));
+    };
+    let address = vm.memory.alloc_bytes(capacity);
+    vm.memory.write_bytes(address, bytes)?;
+    let Ok(end) = u64::try_from(bytes.len()) else {
+        return Err(VmError::new("string too large"));
+    };
+    vm.memory.write_bytes(address.saturating_add(end), &[0])?;
     Ok(address)
 }
 
@@ -149,11 +213,7 @@ fn read_file(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     let Ok(bytes) = std::fs::read(&path) else {
         return empty_string(vm);
     };
-    let address = vm.memory.alloc_bytes(bytes.len().saturating_add(1));
-    vm.memory.write_bytes(address, &bytes)?;
-    let end = u64::try_from(bytes.len()).unwrap_or(0);
-    vm.memory.write_bytes(address.saturating_add(end), &[0])?;
-    Ok(address)
+    alloc_string(vm, &bytes)
 }
 
 fn write_text(vm: &Vm<'_>, args: &[u64], append: bool) -> Result<i64, VmError> {

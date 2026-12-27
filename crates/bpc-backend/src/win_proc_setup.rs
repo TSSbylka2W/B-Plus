@@ -41,22 +41,8 @@ fn emit_copy_loop(asm: &mut Assembler, source: Reg, count: Reg) {
     asm.bind(done);
 }
 
-pub(crate) fn create_process(
-    asm: &mut Assembler,
-    imports: &Imports,
-    layout: &mut Layout,
-    fail: usize,
-) {
+fn build_command(asm: &mut Assembler, imports: &Imports, layout: &Layout, fail: usize) {
     let args_empty = asm.label();
-    let spawned = asm.label();
-    let skip_fail_r = asm.label();
-    let skip_fail_w = asm.label();
-    let skip_fail_job = asm.label();
-    let skip_ok_thread = asm.label();
-    let skip_ok_w = asm.label();
-    let no_job = asm.label();
-    let job_ok = asm.label();
-    let job_set = asm.label();
 
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_PROGRAM));
     emit_len(asm);
@@ -115,6 +101,11 @@ pub(crate) fn create_process(
     asm.call_import(imports.multi_byte_to_wide_char);
     asm.test(Reg::Rax, Reg::Rax);
     asm.jump_if(Cond::LessEqual, fail);
+}
+
+fn create_handles(asm: &mut Assembler, imports: &Imports, fail: usize) {
+    let no_job = asm.label();
+    let job_ok = asm.label();
 
     for slot in 0..6 {
         asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_SA + slot * 4), 0);
@@ -171,6 +162,18 @@ pub(crate) fn create_process(
     asm.jump(no_job);
     asm.bind(job_ok);
     asm.bind(no_job);
+}
+
+pub fn create_process(asm: &mut Assembler, imports: &Imports, layout: &Layout, fail: usize) {
+    let spawned = asm.label();
+    let skip_fail_r = asm.label();
+    let skip_fail_w = asm.label();
+    let skip_fail_job = asm.label();
+    let skip_ok_thread = asm.label();
+    let skip_ok_w = asm.label();
+    let job_set = asm.label();
+    build_command(asm, imports, layout, fail);
+    create_handles(asm, imports, fail);
 
     asm.mov_imm64(Reg::Rcx, 0);
     asm.mov_reg_mem(Reg::Rdx, Mem::new(Reg::Rbp, F_CMDWIDE));

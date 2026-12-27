@@ -69,6 +69,22 @@ pub extern "C" fn bpc_c_read_file(path: *const u8) -> *mut u8 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn bpc_c_file_list(path: *const u8) -> *mut u8 {
+    let Some(name) = bytes(path, c_strlen(path)) else {
+        return platform::alloc(1, true);
+    };
+    platform::file_list(name)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bpc_c_file_make_dir(path: *const u8) -> i64 {
+    let Some(name) = bytes(path, c_strlen(path)) else {
+        return -1;
+    };
+    platform::file_make_dir(name)
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn bpc_c_write_file(path: *const u8, data: *const u8) -> i64 {
     let Some(name) = bytes(path, c_strlen(path)) else {
         return -1;

@@ -76,6 +76,13 @@ impl Checker<'_> {
             if bounds.iter().any(Option::is_some) {
                 self.bounded_functions.insert(function.name.clone(), bounds);
             }
+            let parameter_names = function
+                .params
+                .iter()
+                .map(|param| param.name.clone())
+                .collect();
+            self.function_params
+                .insert(function.name.clone(), parameter_names);
             let params: Vec<Ty> = function
                 .params
                 .iter()

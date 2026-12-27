@@ -32,8 +32,8 @@ impl Ctx<'_> {
     }
 }
 
-const MAX_FREE_INSTRS: usize = 300;
-const MAX_FREE_VREGS: usize = 2_048;
+const MAX_FREE_INSTRS: usize = 4_096;
+const MAX_FREE_VREGS: usize = 8_192;
 
 pub fn free_strings(program: &mut MirProgram) {
     let mem_free_id = mem_free_id(program);

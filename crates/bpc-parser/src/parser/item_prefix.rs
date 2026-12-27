@@ -4,6 +4,7 @@ use bpc_lexer::{Token, TokenKind};
 pub(super) struct ItemPrefix {
     pub(super) attributes: Vec<crate::ast::Attribute>,
     pub(super) exported: bool,
+    pub(super) public: bool,
     pub(super) async_token: Option<Token>,
     pub(super) comptime_token: Option<Token>,
     pub(super) final_state: bool,
@@ -13,7 +14,7 @@ pub(super) struct ItemPrefix {
 impl Parser {
     pub(super) fn parse_item_prefix(&mut self) -> ParseResult<ItemPrefix> {
         let mut attributes = self.parse_attributes()?;
-        let _ = self.eat(TokenKind::KwPub);
+        let public = self.eat(TokenKind::KwPub).is_some();
         let exported = self.eat(TokenKind::KwExport).is_some();
         let async_token = if self.at(TokenKind::KwAsync) && self.kind_at(1) == TokenKind::KwFn {
             Some(self.advance())
@@ -75,6 +76,7 @@ impl Parser {
         Ok(ItemPrefix {
             attributes,
             exported,
+            public,
             async_token,
             comptime_token,
             final_state,

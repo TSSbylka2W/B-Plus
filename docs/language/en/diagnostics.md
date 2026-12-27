@@ -1,6 +1,6 @@
 # Errors and diagnostics
 
-The B-Plus compiler (`bpc 1.0.0-dev`) checks `.bplus` sources in order: parser
+The B-Plus compiler (`bpc 0.0.0.10`) checks `.bplus` sources in order: parser
 and import loader → resolver → typecheck → strict → HIR → BIR → MIR
 (optimization and verification). Executable `fn` and `state` declarations
 then lower to native x64 PE/ELF or LLVM IR; `pipeline` declarations lower to

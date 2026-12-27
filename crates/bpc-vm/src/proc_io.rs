@@ -88,7 +88,7 @@ fn run_process(
         readers.push(spawn_reader(stdout, buffer.clone(), total.clone()));
     }
     if let Some(stderr) = child.stderr.take() {
-        readers.push(spawn_reader(stderr, buffer.clone(), total.clone()));
+        readers.push(spawn_reader(stderr, buffer.clone(), total));
     }
     let started = Instant::now();
     let limit = Duration::from_millis(u64::try_from(timeout_ms).unwrap_or(30_000));
@@ -101,22 +101,23 @@ fn run_process(
                 break;
             }
             Ok(None) => {}
-            Err(error) => {
-                let _ = terminate(&mut child);
-                let _ = error;
+            Err(_) => {
+                terminate(&mut child);
                 break;
             }
         }
         if started.elapsed() >= limit {
             timed_out = true;
             status_code = -1;
-            let _ = terminate(&mut child);
+            terminate(&mut child);
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
     }
     join_readers(readers, Duration::from_millis(READER_GRACE_MS));
-    let bytes = buffer.lock().map(|data| data.clone()).unwrap_or_default();
+    let bytes = buffer
+        .lock()
+        .map_or_else(|_| Vec::new(), |data| data.clone());
     Ok((status_code, timed_out, bytes))
 }
 
@@ -150,7 +151,7 @@ fn spawn_reader<R: Read + Send + 'static>(
 }
 
 #[cfg(windows)]
-fn terminate(child: &mut Child) -> std::io::Result<()> {
+fn terminate(child: &mut Child) {
     use std::os::windows::process::CommandExt;
     let _ = Command::new("taskkill")
         .args(["/F", "/T", "/PID", &child.id().to_string()])
@@ -161,11 +162,10 @@ fn terminate(child: &mut Child) -> std::io::Result<()> {
         .status();
     let _ = child.kill();
     let _ = child.wait();
-    Ok(())
 }
 
 #[cfg(not(windows))]
-fn terminate(child: &mut Child) -> std::io::Result<()> {
+fn terminate(child: &mut Child) {
     let _ = Command::new("kill")
         .args(["-KILL", &child.id().to_string()])
         .stdin(Stdio::null())
@@ -174,7 +174,6 @@ fn terminate(child: &mut Child) -> std::io::Result<()> {
         .status();
     let _ = child.kill();
     let _ = child.wait();
-    Ok(())
 }
 
 fn join_readers(mut readers: Vec<JoinHandle<()>>, grace: Duration) {

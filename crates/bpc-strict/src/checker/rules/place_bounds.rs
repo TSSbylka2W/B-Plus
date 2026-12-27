@@ -33,6 +33,15 @@ impl Rules<'_> {
     }
 
     fn report_bounds(&mut self, span: bpc_diagnostics::ByteSpan, message: String, help: &str) {
+        if !self.loops.is_empty() && !self.program.allow_legacy_style() {
+            self.report(
+                "E0521",
+                format!("{message} inside a loop; runtime BoundsCheck is forbidden"),
+                span,
+                "iterate with a static range `i64[0..N]` or guard the index so 0 <= index < length is provable without runtime BoundsCheck",
+            );
+            return;
+        }
         if self.total {
             self.report(
                 "E0448",
@@ -89,7 +98,7 @@ impl Rules<'_> {
             );
             return false;
         }
-        self.proven_indices.insert(span);
+        self.record_proven(span);
         true
     }
 

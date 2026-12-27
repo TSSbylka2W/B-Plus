@@ -67,6 +67,27 @@ fn proc_capture_reports_spawn_failure() {
 }
 
 #[test]
+fn evaluates_file_directory_builtins() {
+    let base = format!("bpc_vm_dirs_{}", std::process::id());
+    let files = format!("{base}/files");
+    let empty = format!("{base}/empty");
+    let nested = format!("{base}/nested/deep");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&files).expect("create files dir");
+    std::fs::create_dir_all(&empty).expect("create empty dir");
+    std::fs::create_dir_all(format!("{files}/sub")).expect("create subdir");
+    std::fs::write(format!("{files}/b.txt"), "b").expect("write b");
+    std::fs::write(format!("{files}/a.txt"), "a").expect("write a");
+    std::fs::write(format!("{files}/.hidden"), "h").expect("write hidden");
+    let source = format!(
+        "fn main() {{\n print(file_list(\"{files}\"))\n print_i64(strlen(file_list(\"{empty}\")))\n print_i64(strlen(file_list(\"{base}/missing\")))\n print_i64(strlen(file_list(\"{files}/a.txt\")))\n print_i64(file_make_dir(\"{nested}\"))\n print_i64(file_make_dir(\"{nested}\"))\n print_i64(file_make_dir(\"\"))\n}}\n"
+    );
+    let output = run(&source);
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(output, ".hidden\na.txt\nb.txt\n0\n0\n0\n0\n0\n-1\n");
+}
+
+#[test]
 fn evaluates_threads_and_collects_results() {
     let source = "fn square(x: i64) -> i64 {\n return x * x\n}\nfn main() {\n let first: i64 = thread_spawn(square, 3)\n let second: i64 = thread_spawn(square, 4)\n print_i64(thread_join(first) + thread_join(second))\n print_i64(thread_join(first))\n print_i64(thread_spawn(9999, 1))\n print_i64(thread_join(0))\n}\n";
     assert_eq!(run(source), "25\n0\n0\n0\n");

@@ -49,6 +49,28 @@ fn slot_loads_keep_masked_range() {
 }
 
 #[test]
+fn escaped_sret_slot_widens_copied_slots() {
+    let program = crate::opt_stage5_tests::lower_raw(
+        "struct ProbePair { value: i64 }\nfn build_probe(seed: i64) -> ProbePair {\n return ProbePair { value: seed + 1 }\n}\nfn main() {\n var payload: ProbePair = build_probe(41)\n print_i64(payload.value)\n}",
+    );
+    let main = function(&program, "main");
+    let slots = crate::opt_slot_range::SlotRanges::build(main);
+    let mut checked = false;
+    for block in &main.blocks {
+        for instr in &block.instrs {
+            if let MirInstr::Load { address, ty, .. } = instr
+                && !matches!(ty, bpc_typecheck::Ty::Bool)
+                && let Some(range) = slots.load_range(*address)
+            {
+                assert_eq!(range, crate::Range::top());
+                checked = true;
+            }
+        }
+    }
+    assert!(checked);
+}
+
+#[test]
 fn bitwise_ranges_bound_nonnegative_operands() {
     use bpc_parser::ast::BinaryOp;
     let left = crate::Range { lo: 0, hi: 1000 };

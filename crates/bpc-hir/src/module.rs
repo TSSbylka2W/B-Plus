@@ -16,6 +16,7 @@ pub struct HirProgram {
     pub fires: Vec<HirFire>,
     pub pipelines: Vec<HirPipeline>,
     pub layouts: LayoutEngine,
+    pub providers: bpc_services::ProviderPlan,
 }
 
 impl HirProgram {

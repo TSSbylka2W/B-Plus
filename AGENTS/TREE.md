@@ -1,6 +1,6 @@
 # Дерево репозитория
 
-Срез на 2026-12-26. Корень — `C:\B-Plus` (в Git путь может отличаться).
+срез на 2026-12-26. Корень — `C:\B-Plus` (в Git путь может отличаться).
 Единственный компилятор — Rust-workspace в `crates/`. Артефакты `target/`,
 `benchmarks/build/`, `*.exe`, `*.dll`, `*.log` перечислены в `.gitignore` и
 в дерево не входят.
@@ -33,7 +33,7 @@ C:\B-Plus\
 
 ## 2. `crates/`
 
-Все крейты: `1.0.0-dev`, edition 2024, без внешних зависимостей.
+Все крейты: `0.0.0.10`, edition 2024, без внешних зависимостей.
 `#![forbid(unsafe_code)]` везде, кроме `bpc-sys` (там только SIMD в
 `simd.rs` и Linux syscall/`io_uring` в `ffi/unix_uring.rs`, локально, с
 `// SAFETY:`).
@@ -47,16 +47,19 @@ crates/
 ├── bpc-parser/        AST, парсер, module_loader, closures/, derive/, mono/,
 │                      traits/, comptime, defer, RAII, try-десугаринг,
 │                      qualifiers, qualifiers_types, neuro_bits/neuro_soa,
-│                      parser/{expr_asm,expr_when,item_field,pipe}.rs (91)
+│                      parser/{expr_asm,expr_when,item_field,pipe,item_clauses,test_item}.rs,
+│                      effects_tests.rs (93)
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
 │                      vectors, vector_element, layout/, const_eval, qualifiers,
-│                      checker/scan_methods.rs (`scan_eq`/`shuffle_lut`),
-│                      CheckedProgram (44)
-├── bpc-strict/        checker/rules/*, bit_interval, plan_graph, lifecycle,
-│                      secret, effects, heap_budget, taint, hot_path (115)
-├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, lower/pin.rs,
-│                      lower/scan_calls.rs (десугаринг scanner builtin'ов) (22)
+│                      checker/{scan_methods,builtins_io}.rs (`scan_eq`/`shuffle_lut`,
+│                      объявления file_*), CheckedProgram (44)
+├── bpc-strict/        checker/rules/* (включая capabilities_needs.rs), bit_interval,
+│                      plan_graph, lifecycle,
+│                      secret, effects, heap_budget, taint, hot_path (116)
+├── bpc-hir/           HIR, lower/, типы и PLAN, builtins, builtins_names,
+│                      builtins_lookup, lower/pin.rs, lower/scan_calls.rs
+│                      (десугаринг scanner builtin'ов) (24)
 ├── bpc-bir/           BIR, lower/, verify (16)
 ├── bpc-mir/           MIR, lower/, lower/scan.rs, opt* (inline, LICM, BCE,
 │                      strength, algebra, assign, slot_* (analysis/copy/range), range_ops, select*,
@@ -91,17 +94,20 @@ crates/
 │                      sync_tests, optimization_tests (46)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
-│                      layout, pe, elf, imports, exports, runtime* (asm, mmio,
+│                      layout, pe, elf, imports, imports_table, exports,
+│                      file_dir/{sort,unix_list,unix_make,win_list,win_make}
+│                      (`file_list`/`file_make_dir`), runtime* (asm, mmio,
 │                      uring, linux_thread, perf, raw_net, csprng, futex),
-│                      bsp_runtime, win_* (101)
+│                      bsp_runtime, win_*, assembler_tests (120)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
-│                      exec_* (включая exec_scan) (27)
+│                      exec_* (включая exec_scan) (30)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
 │                      fixer, formatter, doctor, tester, dump, graph*, hlsl*,
-│                      explain*, render, diag_log, llms, init, mcp*;
+│                      explain*, render, diag_log, llms, init, mcp*, check_cache*;
 │                      tests/{build_command,lessons,tooling,differential,
 │                      differential_float_vectors,support,vector_copy,
-│                      field_diff,stream_fusion,select_inline,neuro_algebra} (61)
+│                      field_diff,stream_fusion,select_inline,neuro_algebra,
+│                      file_dirs} (72)
 ├── bpc-proto/         checksum, http/, packet/, websocket, tests/, benches/ (16)
 ├── bpc-synth/         e-graph/алгебраический синтез выражений (14)
 └── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random,
@@ -116,7 +122,8 @@ release), `lessons` (коды ошибок), `tooling` (`llms`/`init`/`mcp`/`gra
 `support`), `vector_copy`
 (32-байтовые копии в широких векторных блоках), `field_diff`
 (zero-copy `field`/`view`), `stream_fusion` (Stream Fusion и `~>`),
-`select_inline` (ремап операндов `Select` при инлайне).
+`select_inline` (ремап операндов `Select` при инлайне), `file_dirs`
+(`file_list`/`file_make_dir` в VM, native и LLVM).
 
 В `bpc-mir` проверка корректности MIR (`verify_one`) включена в debug-сборках
 после ключевых проходов; `opt_ctfe_tests`, `opt_inline_tests`,

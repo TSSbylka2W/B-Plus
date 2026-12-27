@@ -23,8 +23,8 @@ impl SlotRanges {
         let defs = single_defs(function);
         let addr_slot = address_slots(&defs);
         let mut values = stored_values(function, &defs, &addr_slot);
-        propagate_copies(function, &addr_slot, &mut values);
         mark_escapes(function, &addr_slot, &mut values);
+        propagate_copies(function, &addr_slot, &mut values);
         Self { addr_slot, values }
     }
 

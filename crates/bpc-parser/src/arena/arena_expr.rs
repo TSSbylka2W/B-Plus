@@ -190,6 +190,7 @@ impl Rewriter {
             },
             expr.span,
         )
+        .with_named_arguments(expr.named_arguments.clone())
     }
 }
 

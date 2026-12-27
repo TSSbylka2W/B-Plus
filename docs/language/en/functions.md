@@ -67,6 +67,8 @@ without a reachable `break` is also rejected with `E0425`.
 | `file_size(path)` | size in bytes or `-1` |
 | `file_exists(path)` | `bool` |
 | `file_remove(path)` | delete a file (`0` or `-1`) |
+| `file_list(path)` | names of regular files in a directory (including hidden), sorted by bytes and joined by `\n`; empty string on error or empty directory |
+| `file_make_dir(path)` | create a directory and all missing parents (`0` or `-1`) |
 | `read_file(path)` | whole file as a string (empty string on error) |
 | `write_file(path, text)` | overwrite a file; byte count or `-1` |
 | `append_file(path, text)` | append a string; byte count or `-1` |
@@ -87,6 +89,13 @@ File I/O uses NUL-terminated paths and buffers (e.g. `&mut buf[0]`). The
 low-level `file_open`/`file_read`/`file_write`/`file_close` suit binary data;
 `read_file`/`write_file`/`append_file` handle text. `read_file` allocates the
 result in the internal heap. See `examples/file_io.bplus`.
+
+`file_list` returns only regular file names, excluding subdirectories and
+including hidden files, sorted by bytes and joined by `"\n"` with no trailing
+newline; missing, unreadable, non-directory or empty paths return `""`.
+`file_make_dir` creates a directory and all missing parents and returns `0`,
+including for an already existing directory; an empty path or error returns
+`-1`.
 
 `mem_*` operate on raw heap addresses (bump allocator): `mem_alloc` returns a
 block, `mem_free` is kept for compatibility and does not release memory;

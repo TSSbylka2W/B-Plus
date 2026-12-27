@@ -12,6 +12,9 @@ impl Vm<'_> {
         else {
             return Ok(None);
         };
+        if kind.is_test_control() {
+            return crate::services::test_builtin(self, *kind, args).map(Some);
+        }
         if crate::system::is_system_builtin(*kind) {
             return crate::system::builtin(self, *kind, args).map(Some);
         }
@@ -19,9 +22,15 @@ impl Vm<'_> {
             return crate::stdlib::builtin(self, *kind, args).map(Some);
         }
         if is_net_builtin(*kind) {
+            if self.services.net_mock {
+                return Ok(Some(crate::services::mock_net(*kind)));
+            }
             return crate::net::builtin(self, *kind, args).map(Some);
         }
         if is_file_builtin(*kind) {
+            if self.services.fs_mem {
+                return crate::services_fs::builtin(self, *kind, args).map(Some);
+            }
             return crate::file_io::builtin(self, *kind, args).map(Some);
         }
         if matches!(kind, BuiltinFunction::ProcExecCapture) {
@@ -177,6 +186,8 @@ fn is_file_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::FileSize
             | BuiltinFunction::FileExists
             | BuiltinFunction::FileRemove
+            | BuiltinFunction::FileList
+            | BuiltinFunction::FileMakeDir
             | BuiltinFunction::ReadFile
             | BuiltinFunction::WriteFile
             | BuiltinFunction::AppendFile

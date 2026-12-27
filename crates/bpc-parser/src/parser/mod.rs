@@ -1,4 +1,4 @@
-mod attr;
+﻿mod attr;
 mod closure;
 mod expr;
 mod expr_asm;
@@ -9,6 +9,7 @@ mod expr_when;
 mod fixes;
 mod import_item;
 mod item;
+mod item_clauses;
 mod item_field;
 mod item_prefix;
 mod item_trait;
@@ -108,7 +109,7 @@ impl Parser {
     }
 
     pub fn parse(mut self) -> Result<Program, Vec<Diagnostic>> {
-        let forbid_unsafe = self.parse_inner_attributes().unwrap_or_default();
+        let (forbid_unsafe, allow_legacy_style) = self.parse_inner_attributes().unwrap_or_default();
         let mut items = Vec::new();
         while !self.at(TokenKind::Eof) {
             if self.at(TokenKind::Identifier)
@@ -130,7 +131,8 @@ impl Parser {
             items.extend(self.pending_functions);
             Ok(Program::new(items)
                 .with_tests(self.tests)
-                .with_forbid_unsafe(forbid_unsafe))
+                .with_forbid_unsafe(forbid_unsafe)
+                .with_allow_legacy_style(allow_legacy_style))
         } else {
             Err(self.errors)
         }

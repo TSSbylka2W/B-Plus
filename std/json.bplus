@@ -324,19 +324,21 @@ fn json_get_string(text: string, key: string) -> string {
     let out_addr: i64 = (raw as *u8) as i64
     let out: *u8 = out_addr as *u8
     var i: i64 = 0
+    var o: i64 = 0
     while i < out_len {
         let c: i64 = json_read(src, begin + i)
         if c == 92 && i + 1 < out_len {
             let next: i64 = json_read(src, begin + i + 1)
             let decoded: i64 = if next == 110 { 10 } else if next == 114 { 13 } else if next == 116 { 9 } else { next }
-            json_write(out, i, decoded)
-            i = i + 1
+            json_write(out, o, decoded)
+            i = i + 2
         } else {
-            json_write(out, i, c)
+            json_write(out, o, c)
+            i = i + 1
         }
-        i = i + 1
+        o = o + 1
     }
-    json_write(out, out_len, 0)
+    json_write(out, o, 0)
     return out_addr as string
 }
 

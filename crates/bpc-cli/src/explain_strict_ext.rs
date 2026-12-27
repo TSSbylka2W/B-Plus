@@ -218,6 +218,14 @@ pub const STRICT_EXT: &[Entry] = &[
         example: "#[total] fn half(x: f64) -> f64 { return x / 2.0 } fn main() { }",
     },
     Entry {
+        id: "E0470",
+        title: "missing or invalid test provider",
+        stage: "strict",
+        message: "test requires a capability or test control that its `provide` block does not cover",
+        help: "add a matching provider such as `Fs.Mem`, `Net.Mock`, `Clock.Manual`, or `Random.Fixed(seed)` to `provide`",
+        example: "test \"reads\" provide { Fs.Mem } { let x: i64 = read_file(\"note.txt\") } fn main() { }",
+    },
+    Entry {
         id: "E0510",
         title: "non-exhaustive match",
         stage: "strict",

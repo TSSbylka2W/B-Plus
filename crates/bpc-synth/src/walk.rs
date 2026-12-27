@@ -197,6 +197,7 @@ impl Walker<'_> {
         Expr {
             kind: rebuilt,
             span: expr.span,
+            named_arguments: expr.named_arguments.clone(),
         }
     }
 

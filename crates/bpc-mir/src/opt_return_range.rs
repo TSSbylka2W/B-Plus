@@ -1,5 +1,5 @@
 use crate::ids::MirVReg;
-use crate::ir::{MirInstr, MirProgram, MirTerminator};
+use crate::ir::{MirBlock, MirInstr, MirProgram, MirTerminator};
 use crate::opt_range::{CallContext, MAX_VALUE, MIN_VALUE, Range, get, transfer_instr_with};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -174,7 +174,7 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             }
         }
         for target in touched {
-            if apply_incoming(program, target, &contributions) {
+            if apply_incoming(program, target, &contributions, &setup.original_params) {
                 param_changes += 1;
                 enqueue(&mut queue, &mut queued, target);
             }
@@ -187,10 +187,32 @@ pub fn infer_return_ranges(program: &mut MirProgram) {
             program.functions[index].return_range = merged;
             if let Some(range) = merged {
                 setup.returns.insert(id, range);
+            } else {
+                setup.returns.remove(&id);
             }
             for &caller in &setup.callers_of[index] {
                 enqueue(&mut queue, &mut queued, caller);
             }
+        }
+    }
+    let mut tainted: HashSet<usize> = HashSet::new();
+    for (index, function) in program.functions.iter().enumerate() {
+        if !function.secret {
+            continue;
+        }
+        for id in setup.callees_all[index].values() {
+            if let Some(&target) = setup.index_of.get(id)
+                && setup.eligible.get(target).copied() == Some(true)
+            {
+                tainted.insert(target);
+            }
+        }
+    }
+    for target in tainted {
+        if let Some(function) = program.functions.get_mut(target)
+            && let Some(original) = setup.original_params.get(target)
+        {
+            function.param_ranges = original.clone();
         }
     }
     if !converged {
@@ -224,15 +246,15 @@ fn merge_return_range(
 ) -> Option<(i64, i64)> {
     match (current, value) {
         (Some(current), Some(next)) => {
-            let lo = current.0.max(next.0);
-            let hi = current.1.min(next.1);
-            if lo <= hi {
-                Some((lo, hi))
+            let lo = current.0.min(next.0);
+            let hi = current.1.max(next.1);
+            if lo == MIN_VALUE && hi == MAX_VALUE {
+                None
             } else {
-                Some(current)
+                Some((lo, hi))
             }
         }
-        (Some(current), None) => Some(current),
+        (Some(_), None) => None,
         (None, Some(next)) => Some(next),
         (None, None) => None,
     }
@@ -321,36 +343,23 @@ fn analyze_function(
         returns,
         builtins,
     };
+    let flow = FlowContext {
+        callees,
+        returns,
+        builtins,
+        index_of,
+        eligible,
+    };
     let states = crate::opt_bce::range_states_with(function, Some(&context));
     let mut contributions: HashMap<usize, Vec<Option<Range>>> = HashMap::new();
     for (block_index, block) in function.blocks.iter().enumerate() {
         let Some(mut state) = states.get(block_index).cloned().flatten() else {
+            record_unknown_calls(program, block, &flow, &mut contributions);
             continue;
         };
         for instr in &block.instrs {
-            if let MirInstr::Call { callee, args, .. } = instr
-                && let Some(id) = callees.get(callee).copied()
-                && let Some(&target) = index_of.get(&id)
-                && eligible.get(target).copied() == Some(true)
-            {
-                let arity = program
-                    .functions
-                    .get(target)
-                    .map_or(0, |item| item.params.len());
-                if args.len() == arity {
-                    for (position, arg) in args.iter().enumerate() {
-                        let range = get(&state, *arg);
-                        if range == Range::top() {
-                            continue;
-                        }
-                        let entry = contributions
-                            .entry(target)
-                            .or_insert_with(|| vec![None; arity]);
-                        let existing = entry[position];
-                        entry[position] =
-                            Some(existing.map_or(range, |current| current.union(range)));
-                    }
-                }
+            if let MirInstr::Call { callee, args, .. } = instr {
+                record_call_args(program, callee, args, &state, &flow, &mut contributions);
             }
             transfer_instr_with(instr, &mut state, Some(&context));
         }
@@ -379,10 +388,80 @@ fn analyze_function(
     }
 }
 
+fn record_call_args(
+    program: &MirProgram,
+    callee: &MirVReg,
+    args: &[MirVReg],
+    state: &[Range],
+    flow: &FlowContext<'_>,
+    contributions: &mut HashMap<usize, Vec<Option<Range>>>,
+) {
+    let Some(id) = flow.callees.get(callee).copied() else {
+        return;
+    };
+    let Some(&target) = flow.index_of.get(&id) else {
+        return;
+    };
+    if flow.eligible.get(target).copied() != Some(true) {
+        return;
+    }
+    let arity = program
+        .functions
+        .get(target)
+        .map_or(0, |item| item.params.len());
+    if args.len() != arity {
+        return;
+    }
+    let entry = contributions
+        .entry(target)
+        .or_insert_with(|| vec![None; arity]);
+    for (position, arg) in args.iter().enumerate() {
+        let range = get(state, *arg);
+        let existing = entry[position];
+        entry[position] = Some(existing.map_or(range, |current| current.union(range)));
+    }
+}
+
+fn record_unknown_calls(
+    program: &MirProgram,
+    block: &MirBlock,
+    flow: &FlowContext<'_>,
+    contributions: &mut HashMap<usize, Vec<Option<Range>>>,
+) {
+    for instr in &block.instrs {
+        let MirInstr::Call { callee, args, .. } = instr else {
+            continue;
+        };
+        let Some(id) = flow.callees.get(callee).copied() else {
+            continue;
+        };
+        let Some(&target) = flow.index_of.get(&id) else {
+            continue;
+        };
+        if flow.eligible.get(target).copied() != Some(true) {
+            continue;
+        }
+        let arity = program
+            .functions
+            .get(target)
+            .map_or(0, |item| item.params.len());
+        if args.len() != arity {
+            continue;
+        }
+        let entry = contributions
+            .entry(target)
+            .or_insert_with(|| vec![None; arity]);
+        for slot in entry.iter_mut() {
+            *slot = Some(Range::top());
+        }
+    }
+}
+
 fn apply_incoming(
     program: &mut MirProgram,
     target: usize,
     contributions: &[HashMap<usize, Vec<Option<Range>>>],
+    original_params: &[Vec<Option<(i64, i64)>>],
 ) -> bool {
     let Some(function) = program.functions.get_mut(target) else {
         return false;
@@ -399,13 +478,21 @@ fn apply_incoming(
             }
         }
     }
+    let original = original_params.get(target);
     let mut changed = false;
-    for (slot, value) in function.param_ranges.iter_mut().zip(aggregate.iter()) {
-        let merged = match (*slot, *value) {
-            (Some((lo, hi)), Some(range)) => Some((lo.min(range.lo), hi.max(range.hi))),
-            (Some(current), None) => Some(current),
-            (None, Some(range)) => Some((range.lo, range.hi)),
-            (None, None) => None,
+    for (index, slot) in function.param_ranges.iter_mut().enumerate() {
+        let hint = original
+            .and_then(|values| values.get(index))
+            .copied()
+            .flatten();
+        let candidate = aggregate.get(index).copied().flatten();
+        let merged = match candidate {
+            Some(range) if range.lo == MIN_VALUE && range.hi == MAX_VALUE => hint,
+            Some(range) => match *slot {
+                Some((lo, hi)) => Some((lo.min(range.lo), hi.max(range.hi))),
+                None => Some((range.lo, range.hi)),
+            },
+            None => hint,
         };
         if *slot != merged {
             *slot = merged;

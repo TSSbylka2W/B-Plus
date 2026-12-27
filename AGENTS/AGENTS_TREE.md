@@ -4,7 +4,13 @@
 и ИИ-агентов; источник истины по поведению — Rust-код в `crates/` и тесты.
 Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`,
 `opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread`,
-`opt_granlund*`, `opt_roofline*`, `opt_licm*` и `bpc-sys/src/topology.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
+`opt_granlund*`, `opt_roofline*`, `opt_licm*`,
+`bpc-sys/src/topology.rs`, `bpc-hir/src/builtins_lookup.rs`,
+`bpc-backend/src/{imports_table,assembler_tests,file_dir}.rs`,
+`bpc-backend/src/file_dir/*`, `bpc-typecheck/src/checker/builtins_io.rs`,
+`bpc-cli/tests/file_dirs.rs`, `bpc-cli/src/check_cache*.rs`,
+`bpc-parser/src/effects_tests.rs`, `bpc-parser/src/parser/item_clauses.rs`,
+`bpc-strict/src/checker/rules/capabilities_needs.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
 
 ## 1. Состав
 

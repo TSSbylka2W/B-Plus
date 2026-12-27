@@ -85,6 +85,8 @@ impl<'a> Mono<'a> {
             rewritten_tests.push(TestItem {
                 name: test.name,
                 body: self.rewrite_block(&test.body, &empty).ok()?,
+                provided: test.provided,
+                properties: test.properties,
             });
         }
         while let Some(job) = self.pending.pop_front() {

@@ -40,9 +40,13 @@ mod emit_vector_simd;
 mod error;
 mod event;
 mod exports;
+mod file_dir;
 mod file_runtime;
 mod futex_runtime;
+mod gpu_inline;
+mod gpu_inline_remap;
 mod imports;
+mod imports_table;
 mod input_runtime;
 mod layout;
 mod linux_thread;
@@ -50,6 +54,8 @@ mod magic;
 mod memory_runtime;
 pub mod metal_transport;
 pub mod micro_jit;
+pub mod ptx;
+pub mod spirv;
 mod mmio_runtime;
 mod net_runtime;
 mod net_timeout;
@@ -113,6 +119,8 @@ pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     )
 }
 
+#[cfg(test)]
+mod assembler_tests;
 #[cfg(test)]
 mod backend_tests;
 #[cfg(test)]

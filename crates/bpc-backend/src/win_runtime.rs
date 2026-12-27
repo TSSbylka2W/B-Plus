@@ -70,10 +70,7 @@ pub fn emit(
         | BuiltinFunction::RioRecv
         | BuiltinFunction::RioSend
         | BuiltinFunction::RioWait
-        | BuiltinFunction::RioClose => {
-            asm.mov_imm64(Reg::Rax, u64::MAX);
-            asm.ret();
-        }
+        | BuiltinFunction::RioClose => ret(asm, u64::MAX),
         BuiltinFunction::ThreadSpawn => crate::win_thread::spawn(asm, imports),
         BuiltinFunction::ThreadJoin => crate::win_thread::join(asm, imports),
         BuiltinFunction::NetIocpCreate => crate::win_iocp::create(asm, imports),
@@ -112,10 +109,7 @@ pub fn emit(
         | BuiltinFunction::CapFs
         | BuiltinFunction::CapGlobal
         | BuiltinFunction::CapFfi
-        | BuiltinFunction::CapProc => {
-            asm.mov_imm64(Reg::Rax, 0);
-            asm.ret();
-        }
+        | BuiltinFunction::CapProc => ret(asm, 0),
         _ => crate::win_net::emit(asm, imports, kind),
     }
 }
@@ -137,12 +131,19 @@ fn emit_file(
         BuiltinFunction::ReadFile => crate::win_file::read_file(asm, imports, layout),
         BuiltinFunction::WriteFile => crate::win_file::write_file(asm, imports, false),
         BuiltinFunction::AppendFile => crate::win_file::write_file(asm, imports, true),
+        BuiltinFunction::FileList => crate::file_dir::win_file_list(asm, layout, imports),
+        BuiltinFunction::FileMakeDir => crate::file_dir::win_file_make_dir(asm, layout, imports),
         BuiltinFunction::MmapOpen => crate::win_system::mmap_open(asm, imports),
         BuiltinFunction::MmapClose => crate::win_system::mmap_close(asm, imports),
         BuiltinFunction::BspRun => crate::win_system::bsp_run(asm),
         _ => return false,
     }
     true
+}
+
+fn ret(asm: &mut Assembler, value: u64) {
+    asm.mov_imm64(Reg::Rax, value);
+    asm.ret();
 }
 
 fn sanitize(asm: &mut Assembler) {

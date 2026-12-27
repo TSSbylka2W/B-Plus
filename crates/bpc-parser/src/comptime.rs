@@ -1,4 +1,4 @@
-use super::ast::{
+﻿use super::ast::{
     Block, EntryItem, Expr, ExprKind, FieldInit, ForCStmt, ForRangeStmt, FunctionItem, Item,
     ItemKind, Literal, MatchArm, Program, SizeofOperand, Stmt, StmtKind, TestItem,
 };
@@ -20,11 +20,14 @@ pub fn fold_program(program: &Program) -> Program {
         .map(|test| TestItem {
             name: test.name.clone(),
             body: fold_block(test.body.clone(), &fns),
+            provided: test.provided.clone(),
+            properties: test.properties.clone(),
         })
         .collect();
     Program::new(items)
         .with_tests(tests)
         .with_forbid_unsafe(program.forbid_unsafe())
+        .with_allow_legacy_style(program.allow_legacy_style())
 }
 
 pub fn fold_items(items: Vec<Item>) -> Vec<Item> {
@@ -137,6 +140,7 @@ fn fold_stmt(statement: Stmt, fns: &Fns) -> Stmt {
 
 fn fold_expr(expr: Expr, fns: &Fns) -> Expr {
     let span = expr.span;
+    let named_arguments = expr.named_arguments;
     let kind = match expr.kind {
         ExprKind::Binary { op, left, right } => ExprKind::Binary {
             op,
@@ -147,7 +151,9 @@ fn fold_expr(expr: Expr, fns: &Fns) -> Expr {
             op,
             operand: Box::new(fold_expr(*operand, fns)),
         },
-        ExprKind::Call { callee, args } => return fold_call(*callee, args, span, fns),
+        ExprKind::Call { callee, args } => {
+            return fold_call(*callee, args, span, fns, named_arguments);
+        }
         ExprKind::Member { object, name } => ExprKind::Member {
             object: Box::new(fold_expr(*object, fns)),
             name,
@@ -222,7 +228,7 @@ fn fold_expr(expr: Expr, fns: &Fns) -> Expr {
         ExprKind::Paren(inner) => ExprKind::Paren(Box::new(fold_expr(*inner, fns))),
         other => other,
     };
-    Expr::new(kind, span)
+    Expr::new(kind, span).with_named_arguments(named_arguments)
 }
 
 fn fold_sizeof(operand: SizeofOperand, fns: &Fns) -> SizeofOperand {
@@ -232,7 +238,13 @@ fn fold_sizeof(operand: SizeofOperand, fns: &Fns) -> SizeofOperand {
     }
 }
 
-fn fold_call(callee: Expr, args: Vec<Expr>, span: bpc_diagnostics::ByteSpan, fns: &Fns) -> Expr {
+fn fold_call(
+    callee: Expr,
+    args: Vec<Expr>,
+    span: bpc_diagnostics::ByteSpan,
+    fns: &Fns,
+    named_arguments: Option<crate::ast::NamedArguments>,
+) -> Expr {
     let callee = fold_expr(callee, fns);
     let args: Vec<Expr> = args.into_iter().map(|arg| fold_expr(arg, fns)).collect();
     let fallback = || {
@@ -243,7 +255,11 @@ fn fold_call(callee: Expr, args: Vec<Expr>, span: bpc_diagnostics::ByteSpan, fns
             },
             span,
         )
+        .with_named_arguments(named_arguments.clone())
     };
+    if named_arguments.is_some() {
+        return fallback();
+    }
     let ExprKind::Identifier(name) = &callee.kind else {
         return fallback();
     };

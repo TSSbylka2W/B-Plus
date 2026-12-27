@@ -6,7 +6,7 @@
 ## 1. Стек и репозиторий
 
 - Компилятор — Rust-workspace из 16 крейтов в `crates/`, edition 2024,
-  версия `1.0.0-dev`. Исходники языка — `.bplus`.
+  версия `0.0.0.10`. Исходники языка — `.bplus`.
 - Сборка и тесты — Cargo (`cargo build -p bpc-cli`, `cargo test --workspace`).
   На Windows в этой среде используется `+stable-x86_64-pc-windows-gnu`, на
   Linux — обычный `stable`.
@@ -185,11 +185,25 @@ CI удалены из рабочего дерева; исторические �
 
 ## 13. Git Identity & Push Law
 
-- Коммиты и push в GitLab: только `bylka2W <shvedovdim@gmail.com>`
-  (remote `origin` = `gitlab.com/bylka2W/B-Plus.git`).
-- Коммиты и push в GitHub: только `TSSbylka2W
-  <362586362+TSSbylka2W@users.noreply.github.com>` (remote `github` =
-  `github.com/TSSbylka2W/B-Plus.git`).
-- Другая identity запрещена. Если истории `main` на remote разошлись, для
-  каждого remote создаётся отдельный коммит поверх его `main` с корректным
-  автором/comitter той платформы; нельзя переписывать чужую историю.
+- Все коммиты в обоих репозиториях (`C:\B-Plus` и `C:\VexCode`) всегда
+  создаются строго с `user.name = "bylka2W"` и email, привязанным к
+  аккаунту GitLab `bylka2W` (значение берётся из глобального
+  `git config user.email` и в документации не публикуется; для аккаунтов
+  GitLab `bylka2W` и GitHub `TSSbylka2W` используется один email).
+- Единый профиль задан глобально. Категорически запрещено менять
+  `user.name` или `user.email` в локальном `.git/config` и подставлять
+  `noreply`-адреса.
+- Push в GitLab: `origin` = `gitlab.com/bylka2W/B-Plus.git`; push в GitHub:
+  `github` = `github.com/TSSbylka2W/B-Plus.git` — от того же имени и email.
+- Если истории `main` на remote разошлись, чужая история не переписывается:
+  создаётся отдельный коммит поверх `main` соответствующего remote.
+
+## 14. Version Freeze Law
+
+- Версия `0.0.0.10` для B-Plus и VexCode заморожена навсегда.
+- Запрещено изменять номер версии в `Cargo.toml`, выводе CLI
+  (`bpc --version`), документации и релизных файлах без прямого приказа
+  пользователя.
+- `bpc --version` печатает строго `bpc 0.0.0.10`; semver пакета в
+  `Cargo.toml` — `0.0.0-10` (валидный Cargo semver), а отображение версии
+  в CLI нормализует `-` в `.`.

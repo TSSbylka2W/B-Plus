@@ -1,5 +1,6 @@
 use super::Rules;
 use super::capabilities_effects::{Effects, function_effects};
+use super::capabilities_needs::declared_capabilities;
 use super::capabilities_walk::CapabilityScanner;
 use super::index::Index;
 use bpc_diagnostics::ByteSpan;
@@ -158,7 +159,8 @@ pub fn analyze_capabilities(program: &Program, index: &Index) -> CapabilityInfo 
             .iter()
             .map(|param| capability_from_type(&param.ty))
             .collect();
-        let effects = function_effects(function, index);
+        let mut effects = function_effects(function, index);
+        effects.caps.extend(declared_capabilities(function));
         functions.push(FunctionCaps {
             id,
             params,
@@ -209,6 +211,7 @@ impl Rules<'_> {
             match &item.kind {
                 ItemKind::Function(function) => {
                     let trusted = function.name == "main"
+                        || function.name.starts_with("__bplus_test_")
                         || function.attributes.iter().any(|attribute| {
                             attribute.name == "neuro" || attribute.name.starts_with("neuro_")
                         });

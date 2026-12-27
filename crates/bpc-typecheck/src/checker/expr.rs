@@ -110,7 +110,12 @@ impl Checker<'_> {
                 self.infer_unary_expr(*op, operand, expected, expr.span)
             }
             ExprKind::Call { callee, args } => {
-                let ty = self.infer_call(callee, args);
+                let ty = self.infer_call(
+                    callee,
+                    args,
+                    expr.span,
+                    expr.named_arguments.as_ref(),
+                );
                 let arena = matches!(
                     &callee.kind,
                     ExprKind::Identifier(name) if name == "__bpc_arena_alloc"

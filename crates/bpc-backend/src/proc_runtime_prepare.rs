@@ -53,7 +53,7 @@ fn emit_close(asm: &mut Assembler, fd_offset: i32) {
     asm.mov_mem_imm32(Mem::new(Reg::Rbp, fd_offset), -1);
 }
 
-pub(crate) fn prepare(asm: &mut Assembler, layout: &mut Layout, fail: usize) {
+pub fn prepare(asm: &mut Assembler, layout: &mut Layout, fail: usize) {
     let fork_fail = asm.label();
     let child = asm.label();
     let parent_done = asm.label();

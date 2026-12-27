@@ -1,4 +1,4 @@
-mod item_state;
+﻿mod item_state;
 
 use super::item_prefix::ItemPrefix;
 use super::{ParseResult, Parser};
@@ -13,6 +13,7 @@ impl Parser {
         let ItemPrefix {
             attributes,
             exported,
+            public,
             async_token,
             comptime_token,
             final_state,
@@ -32,7 +33,9 @@ impl Parser {
                     self.parse_function()
                 };
                 let mut item = parsed?;
-                item.attributes = attributes;
+                let mut merged = attributes;
+                merged.append(&mut item.attributes);
+                item.attributes = merged;
                 if let Some(token) = async_token {
                     item.attributes.push(crate::ast::Attribute {
                         name: "async".to_owned(),
@@ -101,6 +104,7 @@ impl Parser {
         };
         if let ItemKind::Function(function) = &mut kind {
             function.exported = exported;
+            function.public = public;
         }
         Ok(Item {
             kind,
@@ -156,26 +160,7 @@ impl Parser {
         } else {
             crate::ast::TypeExpr::Named("void".to_owned())
         };
-        let mut clauses = Vec::new();
-        loop {
-            if !self.at(TokenKind::Identifier) {
-                break;
-            }
-            let kind = match self.text(self.peek()) {
-                "requires" => crate::ast::ContractKind::Requires,
-                "ensures" => crate::ast::ContractKind::Ensures,
-                "decreases" => crate::ast::ContractKind::Decreases,
-                _ => break,
-            };
-            let start = self.advance().start();
-            let expr = self.with_struct_literal(false, Self::parse_expr)?;
-            clauses.push(crate::ast::ContractClause {
-                kind,
-                expr,
-                span: self.span(start),
-            });
-            let _ = self.eat(TokenKind::Comma);
-        }
+        let (clauses, needs_attributes) = self.parse_function_clauses()?;
         let previous_plastic = self.collect_plastic_params(&params);
         let body = self.parse_block()?;
         self.plastic_params = previous_plastic;
@@ -185,7 +170,8 @@ impl Parser {
             const_params,
             bounds,
             exported: false,
-            attributes: Vec::new(),
+            public: false,
+            attributes: needs_attributes,
             params,
             return_type,
             clauses,
@@ -284,9 +270,18 @@ impl Parser {
         self.expect(TokenKind::KwFire, "expected fire")?;
         let (event, _) = self.expect_name("fire needs an event name")?;
         let args = if self.eat(TokenKind::LParen).is_some() {
+            let start = self.peek().start();
             let parsed = self.parse_arguments()?;
+            if parsed.names.is_some() {
+                self.error(
+                    self.span(start),
+                    "named arguments are not allowed in fire".to_owned(),
+                    "pass positional event arguments",
+                );
+                return Err(());
+            }
             self.expect(TokenKind::RParen, "expected ) after event arguments")?;
-            parsed
+            parsed.expressions
         } else {
             Vec::new()
         };

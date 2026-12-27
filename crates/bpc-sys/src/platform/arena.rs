@@ -221,10 +221,21 @@ fn release_large(pointer: *mut u8) {
 
 pub fn alloc(bytes: usize, zeroed: bool) -> *mut u8 {
     let request = bytes.max(1);
-    slot_for(request).map_or_else(
-        || large_alloc(request),
-        |slot| slab_alloc(slot, request, zeroed),
-    )
+    let Some(slot) = slot_for(request) else {
+        return large_alloc(request);
+    };
+    let pointer = slab_alloc(slot, request, zeroed);
+    if !pointer.is_null() {
+        return pointer;
+    }
+    let pointer = large_alloc(request);
+    if zeroed && !pointer.is_null() {
+        // SAFETY: `large_alloc` returned a non-null allocation of at least `request` writable bytes.
+        unsafe {
+            ptr::write_bytes(pointer, 0, request);
+        }
+    }
+    pointer
 }
 
 pub fn free(pointer: *mut u8) {

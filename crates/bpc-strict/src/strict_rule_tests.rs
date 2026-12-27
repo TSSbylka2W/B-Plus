@@ -162,9 +162,15 @@ fn must_check_rejects_ignored_statuses_and_scopes_resources() {
         "E0416",
     );
     rejects("fn main() { let r: i64 = file_remove(\"x\") }", "E0416");
+    rejects("fn main() { let r: i64 = file_make_dir(\"x\") }", "E0416");
+    rejects("fn main() { print_i64(file_make_dir(\"x\")) }", "E0416");
     accepts(
         "fn main() { let r: i64 = file_remove(\"x\"); if r < 0 { print_i64(r) } else { print_i64(r) } }",
     );
+    accepts(
+        "fn main() { let r: i64 = file_make_dir(\"x\"); if r < 0 { print_i64(r) } else { print_i64(r) } }",
+    );
+    accepts("fn main() { let entries: string = file_list(\"x\"); print(entries) }");
     accepts("fn main() { let p: i64 = mem_alloc(8); if p == 0 { return } mem_free(p) }");
 }
 

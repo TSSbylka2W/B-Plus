@@ -30,6 +30,8 @@ pub fn desugar_tests(tests: Vec<TestItem>) -> Vec<TestItem> {
         .map(|test| TestItem {
             name: test.name,
             body: desugar_body(test.body),
+            provided: test.provided,
+            properties: test.properties,
         })
         .collect()
 }
@@ -148,8 +150,12 @@ impl Defer {
     }
 
     fn rewrite_expr(&mut self, expr: Expr) -> Expr {
-        let span = expr.span;
-        let kind = match expr.kind {
+        let Expr {
+            kind,
+            span,
+            named_arguments,
+        } = expr;
+        let kind = match kind {
             ExprKind::Return(value) => return self.rewrite_return(value, span),
             ExprKind::Literal(literal) => ExprKind::Literal(literal),
             ExprKind::Identifier(name) => ExprKind::Identifier(name),
@@ -241,7 +247,7 @@ impl Defer {
             },
             ExprKind::Paren(inner) => ExprKind::Paren(Box::new(self.rewrite_expr(*inner))),
         };
-        Expr::new(kind, span)
+        Expr::new(kind, span).with_named_arguments(named_arguments)
     }
 
     fn rewrite_return(&mut self, value: Option<Box<Expr>>, span: ByteSpan) -> Expr {

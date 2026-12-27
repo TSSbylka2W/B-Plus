@@ -6,6 +6,15 @@ mod args_extra;
 mod args_free;
 mod args_synth;
 mod bake;
+mod check_cache;
+mod check_cache_canonical;
+mod check_cache_canonical_expr;
+mod check_cache_canonical_item;
+mod check_cache_canonical_refs;
+mod check_cache_canonical_stmt;
+mod check_cache_canonical_type;
+mod check_cache_sha256;
+mod check_cache_store;
 mod commands;
 mod compile;
 mod diag_log;
@@ -45,6 +54,8 @@ mod tester;
 mod args_tests;
 #[cfg(test)]
 mod bce_tests;
+#[cfg(test)]
+mod check_cache_tests;
 #[cfg(test)]
 mod diag_log_tests;
 #[cfg(test)]

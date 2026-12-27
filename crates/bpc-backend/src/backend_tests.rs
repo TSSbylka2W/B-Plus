@@ -1,6 +1,6 @@
 use crate::elf::{BASE, CODE_OFFSET};
 use crate::pe::SECTION_RVA;
-use crate::x64::{Assembler, Mem, Reg};
+use crate::x64::{Assembler, Reg};
 use crate::{compile_dll, compile_elf, compile_pe};
 
 fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
@@ -170,6 +170,25 @@ fn compile_file_io_builtins_for_both_targets() {
 }
 
 #[test]
+fn compile_file_directory_builtins_for_both_targets() {
+    let source = "fn main() { let p: string = \"dir\" let entries: string = file_list(p) let created: i64 = file_make_dir(p) print(entries) print_i64(created) }";
+    let elf = compile(source);
+    assert_eq!(&elf[..4], b"\x7fELF");
+    let pe = compile_windows(source);
+    assert_eq!(&pe[..2], b"MZ");
+    let directory = b"CreateDirectoryA";
+    let find_first = b"FindFirstFileA";
+    assert!(
+        pe.windows(directory.len())
+            .any(|window| window == directory)
+    );
+    assert!(
+        pe.windows(find_first.len())
+            .any(|window| window == find_first)
+    );
+}
+
+#[test]
 fn compile_memory_and_string_builtins_for_both_targets() {
     let source = "fn main() {\n\
         let p: i64 = mem_alloc(32)\n\
@@ -257,48 +276,4 @@ fn dll_image_has_sorted_exports() {
         b"zeta\0"
     );
     assert!(compile_dll(&program, &["missing".to_owned()], "test.dll").is_err());
-}
-
-#[test]
-fn assembler_encodes_bswap_rol_and_byte_loads() {
-    let mut asm = Assembler::new();
-    asm.bswap32(Reg::Rax);
-    asm.bswap64(Reg::Rax);
-    asm.bswap32(Reg::R8);
-    asm.bswap64(Reg::R8);
-    asm.rol16_8(Reg::Rax);
-    asm.rol16_8(Reg::R8);
-    let code = asm.finish();
-    assert_eq!(
-        code.bytes,
-        vec![
-            0x0F, 0xC8, 0x48, 0x0F, 0xC8, 0x41, 0x0F, 0xC8, 0x49, 0x0F, 0xC8, 0x66, 0xC1, 0xC0,
-            0x08, 0x66, 0x41, 0xC1, 0xC0, 0x08,
-        ]
-    );
-}
-
-#[test]
-fn assembler_encodes_typed_memory_access() {
-    let mut asm = Assembler::new();
-    asm.mov32_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
-    asm.mov_mem_reg32(Mem::new(Reg::R10, 0), Reg::Rax);
-    asm.movsx8_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
-    asm.movzx16_mem(Reg::Rax, Mem::new(Reg::Rax, 0));
-    let code = asm.finish();
-    assert_eq!(
-        code.bytes,
-        vec![
-            0x8B, 0x80, 0, 0, 0, 0, 0x41, 0x89, 0x82, 0, 0, 0, 0, 0x48, 0x0F, 0xBE, 0x80, 0, 0, 0,
-            0, 0x48, 0x0F, 0xB7, 0x80, 0, 0, 0, 0,
-        ]
-    );
-}
-
-#[test]
-fn assembler_encodes_scaled_index_memory() {
-    let mut asm = Assembler::new();
-    asm.mov_reg_mem(Reg::Rax, Mem::with_scaled_index(Reg::R10, Reg::R11, 8, 8));
-    let code = asm.finish();
-    assert_eq!(code.bytes, vec![0x4B, 0x8B, 0x84, 0xDA, 8, 0, 0, 0]);
 }

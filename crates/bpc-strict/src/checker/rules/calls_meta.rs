@@ -25,6 +25,7 @@ pub(super) fn is_status_builtin(name: &str) -> bool {
             | "file_close"
             | "file_size"
             | "file_remove"
+            | "file_make_dir"
             | "write_file"
             | "append_file"
             | "mmap_open"

@@ -46,6 +46,20 @@ pub fn lower_program_with_proven_indices<S: std::hash::BuildHasher>(
     lowerer.finish()
 }
 
+pub fn lower_program_with_providers<S: std::hash::BuildHasher>(
+    program: &Program,
+    resolution: &Resolution,
+    checked: &CheckedProgram,
+    file: &str,
+    proven_indices: &HashSet<ByteSpan, S>,
+    providers: &bpc_services::ProviderPlan,
+) -> Result<HirProgram, HirError> {
+    let mut hir =
+        lower_program_with_proven_indices(program, resolution, checked, file, proven_indices)?;
+    hir.providers = providers.clone();
+    Ok(hir)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Binding {
     Local(LocalId),
@@ -128,6 +142,7 @@ impl<'a> Lowerer<'a> {
                 fires: self.fires,
                 pipelines: self.pipelines,
                 layouts: self.checked.layouts().clone(),
+                providers: bpc_services::ProviderPlan::default(),
             })
         } else {
             Err(HirError::new(self.errors))

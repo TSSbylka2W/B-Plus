@@ -40,6 +40,8 @@ mod closures_tests;
 #[cfg(test)]
 mod derive_tests;
 #[cfg(test)]
+mod effects_tests;
+#[cfg(test)]
 mod ergonomics_tests;
 #[cfg(test)]
 mod module_loader_tests;

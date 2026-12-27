@@ -55,6 +55,7 @@ fn rewrite_stmt(
 
 pub fn rewrite_expr(expr: Expr, target: TryTarget, enum_name: &str, pass: &mut TryDesugar) -> Expr {
     let span = expr.span;
+    let named_arguments = expr.named_arguments;
     match expr.kind {
         ExprKind::Try(inner) => {
             let inner = rewrite_expr(*inner, target, enum_name, pass);
@@ -62,7 +63,7 @@ pub fn rewrite_expr(expr: Expr, target: TryTarget, enum_name: &str, pass: &mut T
         }
         kind => {
             let kind = rewrite_kind(kind, target, enum_name, pass);
-            Expr::new(kind, span)
+            Expr::new(kind, span).with_named_arguments(named_arguments)
         }
     }
 }

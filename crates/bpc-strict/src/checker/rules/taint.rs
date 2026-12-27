@@ -10,6 +10,8 @@ pub const SINK_BUILTINS: &[&str] = &[
     "file_size",
     "file_exists",
     "file_remove",
+    "file_list",
+    "file_make_dir",
     "read_file",
     "write_file",
     "append_file",

@@ -144,6 +144,33 @@ impl TypeText<'_> {
 
     fn named_or_range(&mut self) -> Option<TypeExpr> {
         let base = self.named()?;
+        let treats_from = self.starts_with(b"from")
+            && !self
+                .bytes
+                .get(self.pos.saturating_add(4))
+                .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
+        if treats_from {
+            self.pos += 4;
+            self.ws();
+            let TypeExpr::Named(base) = base else {
+                return None;
+            };
+            let lo = self.const_expr()?;
+            self.ws();
+            let treats_to = self.starts_with(b"to")
+                && !self
+                    .bytes
+                    .get(self.pos.saturating_add(2))
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_');
+            if !treats_to {
+                return None;
+            }
+            self.pos += 2;
+            self.ws();
+            let hi = self.const_expr()?;
+            self.ws();
+            return valid_range_bounds(&base, &lo, &hi).then_some(TypeExpr::Range { base, lo, hi });
+        }
         if self.bytes.get(self.pos) != Some(&b'[') {
             return Some(base);
         }

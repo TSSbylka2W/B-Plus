@@ -24,7 +24,7 @@ Windows-суффикса, бинарник — `./target/debug/bpc`.
 
 ## 2. Сборка компилятора
 
-Workspace: `Cargo.toml`, 16 крейтов, edition 2024, `1.0.0-dev`. Отдельный
+Workspace: `Cargo.toml`, 16 крейтов, edition 2024, `0.0.0.10`. Отдельный
 `rust-toolchain.toml` не требуется; используется установленный stable (на
 Windows в этой среде — `stable-x86_64-pc-windows-gnu`).
 
@@ -300,3 +300,41 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 | 0 | успех |
 | 1 | ошибка использования/компиляции/проверки; провал `bpc test`; не-host или freestanding `run` |
 | другое | код завершения скомпилированной программы (`bpc run` на host) |
+
+## 7. Git-процесс: GitLab (главный) и GitHub (зеркало)
+
+Главный репозиторий (source of truth) — **GitLab**, вторичное зеркало —
+**GitHub**.
+
+| Роль | Remote | URL |
+|------|--------|-----|
+| Главный | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` |
+| Зеркало | `github` | `https://github.com/TSSbylka2W/B-Plus.git` |
+
+- Основная ветка — `main` (либо `feat/<название>` с последующим слиянием в
+  `main`). Все изменения сначала пушатся в GitLab, затем синхронизируются в
+  GitHub: `git push origin main && git push github main`.
+- Проверка remotes: `git remote -v`. При расхождении историй `main` чужая
+  история не переписывается: создаётся отдельный коммит поверх `main`
+  соответствующего remote.
+- Автор коммитов (глобальный профиль, без локальных переопределений):
+  основной профиль GitLab — `user.name = "bylka2W"` и email, привязанный к
+  аккаунту GitLab `bylka2W`; профиль GitHub при необходимости синхронизации
+  — `user.name = "TSSbylka2W"` и тот же email. Адрес почты берётся из
+  глобального `git config user.email` и в документации не публикуется.
+  Проверка: `git config --get user.name`, `git config --get user.email`.
+  Токены, пароли, приватные ключи и `noreply`-адреса не используются и в
+  файлы не записываются.
+- Чеклист перед `git push` (все пункты обязательны, все должны быть
+  зелёными):
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
+```
+
+- Версия `0.0.0.10` заморожена; коммиты и push выполняются только по явной
+  просьбе пользователя.

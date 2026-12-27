@@ -7,10 +7,12 @@ mod borrow_path;
 mod borrow_scan;
 mod builtins;
 mod builtins_extra;
+mod builtins_io;
 mod expr;
 mod expr_control;
 mod flow;
 mod gpu;
+mod gpu_builtins;
 mod items;
 mod ops;
 mod scan_methods;
@@ -68,6 +70,8 @@ pub struct Checker<'a> {
     pub(crate) skip_place_checks: usize,
     pub(crate) bounded_functions: BoundedFunctions,
     pub(crate) bounded_callee_direct: bool,
+    pub(crate) function_params: HashMap<String, Vec<String>>,
+    pub(crate) named_call_order: HashMap<ByteSpan, Vec<usize>>,
 }
 
 impl<'a> Checker<'a> {
@@ -92,6 +96,8 @@ impl<'a> Checker<'a> {
             skip_place_checks: 0,
             bounded_functions: HashMap::new(),
             bounded_callee_direct: false,
+            function_params: HashMap::new(),
+            named_call_order: HashMap::new(),
         }
     }
 
@@ -115,7 +121,12 @@ impl<'a> Checker<'a> {
 
     fn finish(self) -> Result<CheckedProgram, TypeCheckError> {
         if self.errors.is_empty() {
-            Ok(CheckedProgram::new(self.types, self.coerced, self.layouts))
+            Ok(CheckedProgram::new(
+                self.types,
+                self.coerced,
+                self.layouts,
+                self.named_call_order,
+            ))
         } else {
             Err(TypeCheckError::new(self.errors))
         }

@@ -7,6 +7,7 @@ members = [
     "crates/bpc-proto",
     "crates/bpc-source",
     "crates/bpc-lexer",
+    "crates/bpc-services",
     "crates/bpc-parser",
     "crates/bpc-resolver",
     "crates/bpc-typecheck",
@@ -23,7 +24,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 license = "MIT"
 publish = false
 

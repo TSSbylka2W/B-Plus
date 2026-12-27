@@ -96,7 +96,8 @@ where
         ),
         Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
-            write_stdout(concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()).map(|()| 0)
+            let version = concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").replace('-', ".");
+            write_stdout(version.as_bytes()).map(|()| 0)
         }
         Command::Llms | Command::Init { .. } | Command::Mcp => Ok(0),
         other => dispatch_inspect(other),
@@ -106,7 +107,7 @@ where
 fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
     match command {
         Command::Check(path) => {
-            let _program = pipeline::lower_file(&path)?;
+            pipeline::with_source(&path, crate::check_cache::check_source)?;
             write_stdout(b"ok\n").map(|()| 0)
         }
         Command::DryRun(path) => pipeline::dry_run(&path),

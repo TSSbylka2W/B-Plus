@@ -7,7 +7,7 @@ pub mod ty;
 mod type_text;
 mod type_text_const;
 
-pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm, SizeofOperand};
+pub use expr::{Expr, ExprKind, FieldInit, Literal, MatchArm, NamedArguments, SizeofOperand};
 pub use item::{
     AssocTypeBinding, AssocTypeDecl, Attribute, ContractClause, ContractKind, EntryItem, EnumItem,
     EnumVariantDef, FieldDef, FireItem, FunctionItem, ImplItem, ImportItem, Item, ItemKind, Param,
@@ -24,6 +24,8 @@ pub use type_text::parse_const_expr;
 pub struct TestItem {
     pub name: String,
     pub body: Block,
+    pub provided: Vec<String>,
+    pub properties: Vec<Param>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -31,6 +33,7 @@ pub struct Program {
     items: Vec<Item>,
     tests: Vec<TestItem>,
     forbid_unsafe: bool,
+    allow_legacy_style: bool,
 }
 
 impl Program {
@@ -40,6 +43,7 @@ impl Program {
             items,
             tests: Vec::new(),
             forbid_unsafe: false,
+            allow_legacy_style: false,
         }
     }
 
@@ -56,8 +60,19 @@ impl Program {
     }
 
     #[must_use]
+    pub const fn with_allow_legacy_style(mut self, allow_legacy_style: bool) -> Self {
+        self.allow_legacy_style = allow_legacy_style;
+        self
+    }
+
+    #[must_use]
     pub const fn forbid_unsafe(&self) -> bool {
         self.forbid_unsafe
+    }
+
+    #[must_use]
+    pub const fn allow_legacy_style(&self) -> bool {
+        self.allow_legacy_style
     }
 
     #[must_use]

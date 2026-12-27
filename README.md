@@ -8,7 +8,7 @@
 view-структуры `field Name : Bytes<N>`, векторы `u8x16`/`BitPlane<N>`,
 автоматы `state` с `timeout` и `final state`. Название языка пишется
 **B-Plus** (не `B+`); исходники — `.bplus`. Компилятор
-`bpc` (`1.0.0-dev`) написан на Rust (workspace из 16 крейтов, edition 2024)
+`bpc` (`0.0.0.10`) написан на Rust (workspace из 16 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
 внешнего линкера, libc и CRT.
 
@@ -356,6 +356,53 @@ cargo build -p bpc-cli --release
 ./target/release/bpc run examples/hello.bplus
 ```
 
+### 5.1. Разработка и публикация: Git-процесс
+
+Главный репозиторий (source of truth) — **GitLab**, вторичное зеркало —
+**GitHub**.
+
+| Роль | Remote | URL | Назначение |
+|------|--------|-----|------------|
+| Главный | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` | основная ветка `main` или `feat/<название>` с последующим слиянием в `main` |
+| Зеркало | `github` | `https://github.com/TSSbylka2W/B-Plus.git` | синхронизируется после пуша в GitLab |
+
+Публикация изменений:
+
+```powershell
+git push origin main
+git push github main
+```
+
+или одной командой `git push origin main && git push github main`. Все
+изменения сначала попадают в GitLab, затем в GitHub. Если истории `main` на
+удалённых репозиториях разошлись, чужая история не переписывается: создаётся
+новый коммит поверх соответствующей ветки.
+
+Профиль автора коммитов (глобальный, без локальных переопределений и без
+`noreply`-адресов):
+
+- основной профиль (GitLab): `user.name = "bylka2W"` и email, привязанный к
+  аккаунту GitLab `bylka2W` (значение берётся из глобального
+  `git config user.email` и в документации не публикуется);
+- при необходимости синхронизации под профилем GitHub:
+  `user.name = "TSSbylka2W"` и тот же email аккаунта.
+
+Токены, пароли и приватные ключи не хранятся в репозитории, конфигах и
+документации. Проверить текущий профиль: `git config --get user.name` и
+`git config --get user.email`; проверить remotes: `git remote -v`.
+
+Обязательный чеклист перед `git push`:
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
+powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
+```
+
+Все проверки должны быть зелёными; версия `0.0.0.10` заморожена.
+
 ## 6. Команды
 
 ```text
@@ -677,7 +724,7 @@ expressions, the `~>` pipeline, `guard ... else`, static ranges `i64[0..N]`,
 contracts `requires`/`ensures`/`decreases`, `#[total]`, view structs
 `field Name : Bytes<N>`, vectors `u8x16`/`BitPlane<N>`, and `state` automata
 with `timeout` and `final state`. The language name is written **B-Plus**
-(not `B+`); sources are `.bplus`. `bpc` (`1.0.0-dev`)
+(not `B+`); sources are `.bplus`. `bpc` (`0.0.0.10`)
 is written in Rust (16-crate workspace, edition 2024) and builds one source
 into Windows PE32+ (`x64`) and Linux ELF64 (`x86-64`) without an external
 linker, libc or CRT.
@@ -1002,6 +1049,20 @@ cargo +stable-x86_64-pc-windows-gnu build -p bpc-cli --release
 On Linux use plain `cargo`. Test commands and docs links are the same as in
 the Russian section above; the E2E runner keeps scratch files in
 `target/e2e-tmp`.
+
+## Git workflow (development and publishing)
+
+GitLab is the primary repository (source of truth); GitHub is a secondary
+mirror. Remotes: `origin` = `https://gitlab.com/bylka2W/B-Plus.git` (main
+branch `main` or `feat/<name>` merged into `main`), `github` =
+`https://github.com/TSSbylka2W/B-Plus.git`. Push to GitLab first, then mirror:
+`git push origin main && git push github main`. Commit identity: always
+`user.name = "bylka2W"` with the email bound to that GitLab account (read it
+with `git config --get user.email`; it is not published in the docs); the
+GitHub profile name `TSSbylka2W` uses the same email; never store tokens or
+keys in the repository. Before every push run `cargo fmt --all -- --check`,
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
+and the E2E suites for Windows and `-Target linux`.
 
 ## License
 

@@ -1,4 +1,4 @@
-use crate::ast::{
+﻿use crate::ast::{
     Attribute, Block, EntryItem, Expr, ExprKind, FieldDef, ForCStmt, Item, ItemKind, LetStmt,
     MatchArm, PipelineItem, Program, SizeofOperand, StateItem, StateMember, Stmt, StmtKind,
     StructItem, TypeExpr,
@@ -13,6 +13,7 @@ pub fn rewrite(program: &Program) -> Program {
     Program::new(items)
         .with_tests(program.tests().to_vec())
         .with_forbid_unsafe(program.forbid_unsafe())
+        .with_allow_legacy_style(program.allow_legacy_style())
 }
 
 fn rewrite_item(item: &mut Item) {

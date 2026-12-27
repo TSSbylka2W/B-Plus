@@ -47,6 +47,8 @@ pub enum BuiltinFunction {
     FileSize,
     FileExists,
     FileRemove,
+    FileList,
+    FileMakeDir,
     ReadFile,
     WriteFile,
     AppendFile,
@@ -137,6 +139,69 @@ pub enum BuiltinFunction {
     MmioWriteU64,
     ScanEq,
     ShuffleLut,
+    TestClockSet,
+    TestClockAdvance,
+    TestClockNow,
+    TestRngSeed,
+    TestFsReset,
+    GpuGlobalId,
+    GpuThreadX,
+    GpuThreadY,
+    GpuThreadZ,
+    GpuBlockX,
+    GpuBlockY,
+    GpuBlockZ,
+    GpuBlockDimX,
+    GpuBlockDimY,
+    GpuBlockDimZ,
+    GpuGridDimX,
+    GpuGridDimY,
+    GpuGridDimZ,
+    GpuBarrier,
+    GpuSharedBase,
+    GpuClock,
+    GpuSqrt,
+    GpuRsqrt,
+    GpuExp2,
+    GpuLog2,
+    GpuSin,
+    GpuCos,
+    GpuTanh,
+    GpuRcp,
+    GpuFloor,
+    GpuAbs,
+    GpuMin,
+    GpuMax,
+    GpuFma,
+    GpuPopc,
+    GpuDp4a,
+    GpuAtomicAddI64,
+    GpuAtomicAddF32,
+    GpuAtomicCasI64,
+}
+
+impl BuiltinFunction {
+    pub fn is_test_control(self) -> bool {
+        matches!(
+            self,
+            Self::TestClockSet
+                | Self::TestClockAdvance
+                | Self::TestClockNow
+                | Self::TestRngSeed
+                | Self::TestFsReset
+        )
+    }
+
+    pub fn is_test_control_name(name: &str) -> bool {
+        matches!(
+            name,
+            "test_clock_set"
+                | "test_clock_advance"
+                | "test_clock_now"
+                | "test_rng_seed"
+                | "test_fs_reset"
+        )
+    }
 }
 
 pub const SYSTEM_BUILTINS: &[BuiltinFunction] = &[
@@ -145,167 +210,3 @@ pub const SYSTEM_BUILTINS: &[BuiltinFunction] = &[
     BuiltinFunction::MmapClose,
     BuiltinFunction::BspRun,
 ];
-
-impl BuiltinFunction {
-    pub const fn is_system(self) -> bool {
-        matches!(
-            self,
-            Self::AppendFile | Self::MmapOpen | Self::MmapClose | Self::BspRun
-        )
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "print" => Some(Self::Print),
-            "print_i64" => Some(Self::PrintI64),
-            "print_bool" => Some(Self::PrintBool),
-            "len" => Some(Self::Len),
-            "strlen" => Some(Self::Strlen),
-            "strcmp" => Some(Self::Strcmp),
-            "abs_i64" => Some(Self::AbsI64),
-            "ctz_i64" => Some(Self::CtzI64),
-            "min_i64" => Some(Self::MinI64),
-            "max_i64" => Some(Self::MaxI64),
-            "read_i64" => Some(Self::ReadI64),
-            "read_line" => Some(Self::ReadLine),
-            "net_tcp_listen" => Some(Self::NetTcpListen),
-            "net_tcp_accept" => Some(Self::NetTcpAccept),
-            "net_tcp_connect" => Some(Self::NetTcpConnect),
-            "net_send" => Some(Self::NetSend),
-            "net_recv" => Some(Self::NetRecv),
-            "net_close" => Some(Self::NetClose),
-            "net_udp_bind" => Some(Self::NetUdpBind),
-            "net_local_port" => Some(Self::NetLocalPort),
-            "net_udp_send_to" => Some(Self::NetUdpSendTo),
-            "net_udp_recv_from" => Some(Self::NetUdpRecvFrom),
-            "net_set_nonblocking" => Some(Self::NetSetNonblocking),
-            "net_set_timeout" => Some(Self::NetSetTimeout),
-            "net_tcp_connect_timeout" => Some(Self::NetTcpConnectTimeout),
-            "raw_net_open" => Some(Self::RawNetOpen),
-            "raw_net_recv" => Some(Self::RawNetRecv),
-            "raw_net_send" => Some(Self::RawNetSend),
-            "raw_net_close" => Some(Self::RawNetClose),
-            "csprng_fill" => Some(Self::CsprngFill),
-            "net_iocp_create" => Some(Self::NetIocpCreate),
-            "net_iocp_associate" => Some(Self::NetIocpAssociate),
-            "net_iocp_recv" => Some(Self::NetIocpRecv),
-            "net_iocp_send" => Some(Self::NetIocpSend),
-            "net_iocp_wait" => Some(Self::NetIocpWait),
-            "io_uring_create" => Some(Self::IoUringCreate),
-            "io_uring_recv" => Some(Self::IoUringRecv),
-            "io_uring_send" => Some(Self::IoUringSend),
-            "io_uring_wait" => Some(Self::IoUringWait),
-            "io_uring_close" => Some(Self::IoUringClose),
-            _ => Self::from_name_io(name),
-        }
-    }
-
-    fn from_name_io(name: &str) -> Option<Self> {
-        match name {
-            "file_open" => Some(Self::FileOpen),
-            "file_read" => Some(Self::FileRead),
-            "file_write" => Some(Self::FileWrite),
-            "file_close" => Some(Self::FileClose),
-            "file_size" => Some(Self::FileSize),
-            "file_exists" => Some(Self::FileExists),
-            "file_remove" => Some(Self::FileRemove),
-            "read_file" => Some(Self::ReadFile),
-            "write_file" => Some(Self::WriteFile),
-            "append_file" => Some(Self::AppendFile),
-            "mmap_open" => Some(Self::MmapOpen),
-            "mmap_close" => Some(Self::MmapClose),
-            "bsp_run" => Some(Self::BspRun),
-            "mem_alloc" => Some(Self::MemAlloc),
-            "__bpc_arena_alloc" => Some(Self::ArenaAlloc),
-            "mem_alloc_zeroed" => Some(Self::MemAllocZeroed),
-            "mem_free" => Some(Self::MemFree),
-            "mem_free_secret" => Some(Self::MemFreeSecret),
-            "mem_mark_secret" => Some(Self::MemMarkSecret),
-            "mem_const_eq" => Some(Self::MemConstEq),
-            "secret_eq_ct" | "mem_eq_secret" => Some(Self::SecretEqCt),
-            "mem_copy" => Some(Self::MemCopy),
-            "mem_set" => Some(Self::MemSet),
-            "mem_read_u8" => Some(Self::MemReadU8),
-            "mem_write_u8" => Some(Self::MemWriteU8),
-            "mem_read_i64" => Some(Self::MemReadI64),
-            "mem_write_i64" => Some(Self::MemWriteI64),
-            "mem_find_header_end" => Some(Self::MemFindHeaderEnd),
-            "taint_slice_checked" => Some(Self::TaintSliceChecked),
-            "nonce_consume" => Some(Self::NonceConsume),
-            "mem_find_pattern" => Some(Self::MemFindPattern),
-            "mem_checksum32" => Some(Self::MemChecksum32),
-            "af_xdp_open" => Some(Self::AfXdpOpen),
-            "af_xdp_recv" => Some(Self::AfXdpRecv),
-            "af_xdp_send" => Some(Self::AfXdpSend),
-            "af_xdp_close" => Some(Self::AfXdpClose),
-            "rio_open" => Some(Self::RioOpen),
-            "rio_recv" => Some(Self::RioRecv),
-            "rio_send" => Some(Self::RioSend),
-            "rio_wait" => Some(Self::RioWait),
-            "rio_close" => Some(Self::RioClose),
-            "pin_current_thread" => Some(Self::PinCurrentThread),
-            "monotonic_ms" => Some(Self::MonotonicMs),
-            "sanitize_string" => Some(Self::SanitizeString),
-            "sanitize_i64" => Some(Self::SanitizeI64),
-            "str_concat" => Some(Self::StrConcat),
-            "i64_to_string" => Some(Self::I64ToString),
-            "dll_open" => Some(Self::DllOpen),
-            "dll_sym" => Some(Self::DllSym),
-            "c_call" => Some(Self::CCall),
-            "thread_spawn" => Some(Self::ThreadSpawn),
-            "thread_join" => Some(Self::ThreadJoin),
-            "func_addr" => Some(Self::FuncAddr),
-            "atomic_load" => Some(Self::AtomicLoad),
-            "atomic_store" => Some(Self::AtomicStore),
-            "atomic_add" => Some(Self::AtomicAdd),
-            "atomic_cas" => Some(Self::AtomicCas),
-            "atomic_fence" => Some(Self::AtomicFence),
-            "cpu_pause" => Some(Self::CpuPause),
-            "mutex_lock" => Some(Self::MutexLock),
-            "mutex_unlock" => Some(Self::MutexUnlock),
-            "mutex_rank" => Some(Self::MutexRank),
-            "futex_wait" => Some(Self::FutexWait),
-            "futex_wake" => Some(Self::FutexWake),
-            "assert" => Some(Self::Assert),
-            "cap_net" => Some(Self::CapNet),
-            "cap_fs" => Some(Self::CapFs),
-            "cap_global" => Some(Self::CapGlobal),
-            "cap_ffi" => Some(Self::CapFfi),
-            "cap_net_raw" => Some(Self::CapNetRaw),
-            "cap_net_local" => Some(Self::CapNetLocal),
-            "cap_proc" => Some(Self::CapProc),
-            "proc_exec_capture" => Some(Self::ProcExecCapture),
-            _ => Self::hardware_from_name(name),
-        }
-    }
-
-    fn hardware_from_name(name: &str) -> Option<Self> {
-        match name {
-            "cli" => Some(Self::Cli),
-            "sti" => Some(Self::Sti),
-            "hlt" => Some(Self::Hlt),
-            "iretq" => Some(Self::Iretq),
-            "inb" => Some(Self::Inb),
-            "outb" => Some(Self::Outb),
-            "lgdt" => Some(Self::Lgdt),
-            "lidt" => Some(Self::Lidt),
-            "read_cr0" => Some(Self::ReadCr0),
-            "read_cr3" => Some(Self::ReadCr3),
-            "read_cr4" => Some(Self::ReadCr4),
-            "write_cr0" => Some(Self::WriteCr0),
-            "write_cr3" => Some(Self::WriteCr3),
-            "write_cr4" => Some(Self::WriteCr4),
-            "mmio_read_u8" => Some(Self::MmioReadU8),
-            "mmio_read_u16" => Some(Self::MmioReadU16),
-            "mmio_read_u32" => Some(Self::MmioReadU32),
-            "mmio_read_u64" => Some(Self::MmioReadU64),
-            "mmio_write_u8" => Some(Self::MmioWriteU8),
-            "mmio_write_u16" => Some(Self::MmioWriteU16),
-            "mmio_write_u32" => Some(Self::MmioWriteU32),
-            "mmio_write_u64" => Some(Self::MmioWriteU64),
-            "scan_eq" => Some(Self::ScanEq),
-            "shuffle_lut" => Some(Self::ShuffleLut),
-            _ => None,
-        }
-    }
-}

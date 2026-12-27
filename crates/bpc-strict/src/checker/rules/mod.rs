@@ -6,6 +6,7 @@ mod calls_values;
 mod capabilities;
 mod capabilities_calls;
 mod capabilities_effects;
+mod capabilities_needs;
 mod capabilities_walk;
 mod cond;
 mod cond_refine;
@@ -29,8 +30,10 @@ mod flow_loop;
 mod flow_top;
 mod function;
 mod heap_budget;
+mod hard_style;
 mod helpers;
 mod hot_path;
+pub use hard_style::check_hard_style;
 mod index;
 mod lifecycle;
 mod linearity;
@@ -47,6 +50,8 @@ mod place_compound;
 mod place_return;
 mod place_store;
 mod plan;
+mod providers;
+mod providers_names;
 mod ranges;
 mod relations;
 mod secret;
@@ -77,20 +82,26 @@ pub struct LoopFrame {
     pub scope_base: usize,
 }
 
-pub fn rule_diagnostics(
+pub fn rule_diagnostics_cached(
     program: &Program,
     resolution: &Resolution,
     checked: &CheckedProgram,
     file: &str,
-) -> (Vec<Diagnostic>, HashSet<ByteSpan>) {
+    skipped: &BTreeSet<usize>,
+) -> (
+    Vec<Diagnostic>,
+    HashSet<ByteSpan>,
+    BTreeMap<usize, Vec<ByteSpan>>,
+) {
     let mut rules = Rules::new(program, resolution, checked, file);
-    rules.run();
+    rules.run(skipped);
     let proven = std::mem::take(&mut rules.proven_indices);
+    let per_item = std::mem::take(&mut rules.item_proven);
     let mut errors = std::mem::take(&mut rules.errors);
     errors.extend(extended::extended_diagnostics(
         program, resolution, checked, file,
     ));
-    (errors, proven)
+    (errors, proven, per_item)
 }
 
 pub struct Rules<'a> {
@@ -114,6 +125,8 @@ pub struct Rules<'a> {
     pub total: bool,
     pub unchecked_seen: BTreeSet<DefId>,
     pub proven_indices: HashSet<ByteSpan>,
+    pub item_proven: BTreeMap<usize, Vec<ByteSpan>>,
+    pub current_item: Option<usize>,
     pub current_clauses: Vec<bpc_parser::ast::ContractClause>,
     pub current_params: Vec<(String, DefId)>,
 }
@@ -149,8 +162,17 @@ impl<'a> Rules<'a> {
             total: false,
             unchecked_seen: BTreeSet::new(),
             proven_indices: HashSet::new(),
+            item_proven: BTreeMap::new(),
+            current_item: None,
             current_clauses: Vec::new(),
             current_params: Vec::new(),
+        }
+    }
+
+    pub(super) fn record_proven(&mut self, span: ByteSpan) {
+        self.proven_indices.insert(span);
+        if let Some(index) = self.current_item {
+            self.item_proven.entry(index).or_default().push(span);
         }
     }
 
@@ -160,14 +182,16 @@ impl<'a> Rules<'a> {
             .any(|clause| clause.kind == bpc_parser::ast::ContractKind::Decreases)
     }
 
-    fn run(&mut self) {
+    fn run(&mut self, skipped: &BTreeSet<usize>) {
         self.register_global_ranges();
         self.check_totality();
         self.check_arenas();
         self.check_capabilities();
+        self.check_test_providers();
         self.check_traits();
         let program = self.program;
-        for item in program.items() {
+        for (index, item) in program.items().iter().enumerate() {
+            self.current_item = None;
             match &item.kind {
                 ItemKind::Struct(item_struct) => {
                     for field in &item_struct.fields {
@@ -181,7 +205,14 @@ impl<'a> Rules<'a> {
                         }
                     }
                 }
-                ItemKind::Function(function) => self.check_function(function, item.span),
+                ItemKind::Function(function) => {
+                    if skipped.contains(&index) {
+                        continue;
+                    }
+                    self.current_item = Some(index);
+                    self.check_function(function, item.span);
+                    self.current_item = None;
+                }
                 ItemKind::Entry(entry) => self.check_entry(entry),
                 ItemKind::Global(statement) => self.analyze_global(statement),
                 ItemKind::Fire(fire) => self.check_fire(fire),

@@ -52,6 +52,20 @@ fn direct_effects_require_capability_parameters() {
         "E0430",
     );
     rejects(
+        "fn list() { let entries: string = file_list(\"x\"); print(entries) } fn main() { }",
+        "E0430",
+    );
+    rejects(
+        "fn make() { let r: i64 = file_make_dir(\"x\"); if r < 0 { print_i64(r) } else { print_i64(r) } } fn main() { }",
+        "E0430",
+    );
+    accepts(
+        "fn list(cap: Fs) { let entries: string = file_list(\"x\"); print(entries) } fn main() { list(cap_fs()) }",
+    );
+    accepts(
+        "fn make(cap: Fs) { let r: i64 = file_make_dir(\"x\"); if r < 0 { print_i64(r) } else { print_i64(r) } } fn main() { make(cap_fs()) }",
+    );
+    rejects(
         "var G: i64 = 0 fn read() -> i64 { return G } fn main() { }",
         "E0430",
     );

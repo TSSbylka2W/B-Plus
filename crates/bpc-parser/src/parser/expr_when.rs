@@ -45,7 +45,8 @@ impl Parser {
         matches!(
             self.kind(),
             TokenKind::Underscore | TokenKind::UnderscoreTok
-        ) || (self.at(TokenKind::Identifier) && self.text(self.peek()) == "_")
+        ) || (self.at(TokenKind::Identifier)
+            && matches!(self.text(self.peek()), "_" | "otherwise"))
     }
 
     fn build_when(&mut self, mut arms: Vec<WhenArm>, span: ByteSpan) -> ParseResult<Expr> {
@@ -89,8 +90,9 @@ impl Parser {
         self.error_code(
             "E0335",
             span,
-            "when expression must end with a `_ => value` fallback arm".to_owned(),
-            "add a final `_ => value` arm",
+            "when expression must end with a `_ => value` or `otherwise => value` fallback arm"
+                .to_owned(),
+            "add a final `_ => value` or `otherwise => value` arm",
         );
     }
 }

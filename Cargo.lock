@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "bpc-backend"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-bir",
  "bpc-hir",
@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "bpc-bir"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-hir",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "bpc-cli"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-backend",
  "bpc-bir",
@@ -39,6 +39,7 @@ dependencies = [
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-services",
  "bpc-strict",
  "bpc-synth",
  "bpc-typecheck",
@@ -47,28 +48,29 @@ dependencies = [
 
 [[package]]
 name = "bpc-diagnostics"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 
 [[package]]
 name = "bpc-hir"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-services",
  "bpc-typecheck",
 ]
 
 [[package]]
 name = "bpc-lexer"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
 ]
 
 [[package]]
 name = "bpc-llvm"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-bir",
  "bpc-hir",
@@ -81,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "bpc-mir"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-bir",
  "bpc-diagnostics",
@@ -96,44 +98,50 @@ dependencies = [
 
 [[package]]
 name = "bpc-parser"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-lexer",
+ "bpc-services",
 ]
 
 [[package]]
 name = "bpc-proto"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-sys",
 ]
 
 [[package]]
 name = "bpc-resolver"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
 ]
 
 [[package]]
+name = "bpc-services"
+version = "0.0.0-10"
+
+[[package]]
 name = "bpc-source"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 
 [[package]]
 name = "bpc-strict"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-services",
  "bpc-typecheck",
 ]
 
 [[package]]
 name = "bpc-synth"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
@@ -144,11 +152,11 @@ dependencies = [
 
 [[package]]
 name = "bpc-sys"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 
 [[package]]
 name = "bpc-typecheck"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-diagnostics",
  "bpc-parser",
@@ -157,13 +165,14 @@ dependencies = [
 
 [[package]]
 name = "bpc-vm"
-version = "1.0.0-dev"
+version = "0.0.0-10"
 dependencies = [
  "bpc-bir",
  "bpc-hir",
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-services",
  "bpc-sys",
  "bpc-typecheck",
 ]

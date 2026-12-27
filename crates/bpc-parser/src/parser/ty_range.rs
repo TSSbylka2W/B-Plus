@@ -25,6 +25,37 @@ impl Parser {
         Ok(TypeExpr::Range { base, lo, hi })
     }
 
+    pub(super) fn parse_range_from_to(&mut self, base: String) -> ParseResult<TypeExpr> {
+        let start = self.peek().start();
+        self.expect_ident_word("from")?;
+        let lo = self.parse_const_expr()?;
+        if !self.at_ident_word("to") {
+            let span = self.peek().span();
+            self.error(
+                span,
+                "expected `to` between static range bounds".to_owned(),
+                "write `i64[0..N]` or `i64 from 0 to N`",
+            );
+            return Err(());
+        }
+        self.advance();
+        let hi = self.parse_const_expr()?;
+        if !valid_range_bounds(&base, &lo, &hi) {
+            self.error_code(
+                "E0444",
+                self.span(start),
+                format!(
+                    "invalid static range `{base}[{}..{}]`",
+                    lo.render(),
+                    hi.render()
+                ),
+                "use an integer base type and bounds within that type with lo < hi",
+            );
+            return Err(());
+        }
+        Ok(TypeExpr::Range { base, lo, hi })
+    }
+
     pub(super) fn parse_bounded_bytes_type(&mut self) -> ParseResult<TypeExpr> {
         let start = self.peek().start();
         self.expect(TokenKind::Less, "expected < after Bytes")?;

@@ -1,31 +1,31 @@
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg, Shift};
 
-pub(crate) const FRAME: i32 = 384;
-pub(crate) const F_PROGRAM: i32 = -8;
-pub(crate) const F_ARGS: i32 = -16;
-pub(crate) const F_TIMEOUT: i32 = -24;
-pub(crate) const F_PIPE_R: i32 = -32;
-pub(crate) const F_PIPE_W: i32 = -40;
-pub(crate) const F_PID: i32 = -48;
-pub(crate) const F_OUTBUF: i32 = -56;
-pub(crate) const F_OUTLEN: i32 = -64;
-pub(crate) const F_EXIT: i32 = -72;
-pub(crate) const F_TIMEDOUT: i32 = -80;
-pub(crate) const F_DEADLINE: i32 = -88;
-pub(crate) const F_STATUS: i32 = -96;
-pub(crate) const F_TMP1: i32 = -104;
-pub(crate) const F_TMP2: i32 = -112;
-pub(crate) const F_CMD: i32 = -120;
-pub(crate) const F_SH: i32 = -128;
-pub(crate) const F_DASHC: i32 = -136;
-pub(crate) const F_ENVPATH: i32 = -144;
-pub(crate) const F_ARGV: i32 = -176;
-pub(crate) const F_ENVP: i32 = -192;
-pub(crate) const F_PIPEFDS: i32 = -200;
-pub(crate) const F_POLLFDS: i32 = -208;
-pub(crate) const F_TIMESPEC: i32 = -224;
-pub(crate) const F_DIGIT_END: i32 = -240;
+pub const FRAME: i32 = 384;
+pub const F_PROGRAM: i32 = -8;
+pub const F_ARGS: i32 = -16;
+pub const F_TIMEOUT: i32 = -24;
+pub const F_PIPE_R: i32 = -32;
+pub const F_PIPE_W: i32 = -40;
+pub const F_PID: i32 = -48;
+pub const F_OUTBUF: i32 = -56;
+pub const F_OUTLEN: i32 = -64;
+pub const F_EXIT: i32 = -72;
+pub const F_TIMEDOUT: i32 = -80;
+pub const F_DEADLINE: i32 = -88;
+pub const F_STATUS: i32 = -96;
+pub const F_TMP1: i32 = -104;
+pub const F_TMP2: i32 = -112;
+pub const F_CMD: i32 = -120;
+pub const F_SH: i32 = -128;
+pub const F_DASHC: i32 = -136;
+pub const F_ENVPATH: i32 = -144;
+pub const F_ARGV: i32 = -176;
+pub const F_ENVP: i32 = -192;
+pub const F_PIPEFDS: i32 = -200;
+pub const F_POLLFDS: i32 = -208;
+pub const F_TIMESPEC: i32 = -224;
+pub const F_DIGIT_END: i32 = -240;
 
 const SYS_READ: u64 = 0;
 const SYS_CLOSE: u64 = 3;
@@ -36,6 +36,7 @@ const SYS_WAIT4: u64 = 61;
 const CAP: u64 = 1024 * 1024;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MAX_TIMEOUT_MS: u64 = 600_000;
+const MAX_TIMEOUT_MS_I32: i32 = 600_000;
 const MONOTONIC: u64 = 1;
 const POLLIN: u64 = 1;
 const SIGKILL: u64 = 9;
@@ -122,22 +123,10 @@ fn emit_deadline_check(asm: &mut Assembler, timeout_path: usize) {
     asm.jump_if(Cond::LessEqual, timeout_path);
 }
 
-pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
-    let fail_message = layout.string_label(asm, b"-1\n0\nfailed to start process");
-    let fail = asm.label();
+fn emit_setup(asm: &mut Assembler, layout: &mut Layout, fail: usize) {
     let default_timeout = asm.label();
     let clamp_timeout = asm.label();
     let timeout_ok = asm.label();
-    let poll_loop = asm.label();
-    let poll_ready = asm.label();
-    let poll_retry = asm.label();
-    let timeout_path = asm.label();
-    let cap_path = asm.label();
-    let wait_loop = asm.label();
-    let wait_retry = asm.label();
-    let wait_done = asm.label();
-    let finish = asm.label();
-    let read_eof = asm.label();
 
     asm.push(Reg::Rbp);
     asm.mov_reg(Reg::Rbp, Reg::Rsp);
@@ -154,7 +143,7 @@ pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_TIMEOUT));
     asm.test(Reg::Rax, Reg::Rax);
     asm.jump_if(Cond::LessEqual, default_timeout);
-    asm.alu_imm32(AluOp::Compare, Reg::Rax, MAX_TIMEOUT_MS as i32);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, MAX_TIMEOUT_MS_I32);
     asm.jump_if(Cond::Greater, clamp_timeout);
     asm.jump(timeout_ok);
     asm.bind(default_timeout);
@@ -177,6 +166,19 @@ pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
     asm.mov_reg_mem(Reg::R10, Mem::new(Reg::Rbp, F_TIMEOUT));
     asm.alu_reg(AluOp::Add, Reg::Rax, Reg::R10);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, F_DEADLINE), Reg::Rax);
+}
+
+pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
+    let fail_message = layout.string_label(asm, b"-1\n0\nfailed to start process");
+    let fail = asm.label();
+    let poll_loop = asm.label();
+    let poll_ready = asm.label();
+    let poll_retry = asm.label();
+    let timeout_path = asm.label();
+    let cap_path = asm.label();
+    let wait_loop = asm.label();
+    let read_eof = asm.label();
+    emit_setup(asm, layout, fail);
 
     asm.bind(poll_loop);
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_PIPE_R));
@@ -229,6 +231,21 @@ pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
     asm.jump(wait_loop);
     asm.bind(poll_retry);
     asm.jump(poll_loop);
+    emit_wait(asm, timeout_path, cap_path, wait_loop);
+
+    crate::proc_runtime_result::build(asm, layout, fail);
+    asm.leave();
+    asm.ret();
+    asm.bind(fail);
+    asm.lea_rip(Reg::Rax, fail_message);
+    asm.leave();
+    asm.ret();
+}
+
+fn emit_wait(asm: &mut Assembler, timeout_path: usize, cap_path: usize, wait_loop: usize) {
+    let wait_retry = asm.label();
+    let wait_done = asm.label();
+    let finish = asm.label();
 
     asm.bind(wait_loop);
     emit_deadline_check(asm, timeout_path);
@@ -275,11 +292,4 @@ pub fn emit(asm: &mut Assembler, layout: &mut Layout) {
 
     asm.bind(wait_done);
     asm.bind(finish);
-    crate::proc_runtime_result::build(asm, layout, fail);
-    asm.leave();
-    asm.ret();
-    asm.bind(fail);
-    asm.lea_rip(Reg::Rax, fail_message);
-    asm.leave();
-    asm.ret();
 }

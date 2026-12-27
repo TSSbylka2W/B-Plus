@@ -55,19 +55,35 @@ pub(super) fn binary_op(kind: TokenKind) -> Option<(BinaryOp, u8)> {
     Some(result)
 }
 
+pub(crate) struct ParsedArguments {
+    pub(crate) expressions: Vec<Expr>,
+    pub(crate) names: Option<crate::ast::NamedArguments>,
+}
+
 impl Parser {
     pub(crate) fn parse_range_bound(&mut self) -> ParseResult<Expr> {
         self.parse_binary(0)
     }
 
-    pub(crate) fn parse_arguments(&mut self) -> ParseResult<Vec<Expr>> {
-        let mut args = Vec::new();
+    pub(crate) fn parse_arguments(&mut self) -> ParseResult<ParsedArguments> {
+        let mut expressions = Vec::new();
+        let mut names = Vec::new();
+        let mut any_named = false;
         while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
-            args.push(self.parse_expr()?);
+            let mut name = None;
+            if self.at(TokenKind::Identifier) && self.kind_at(1) == TokenKind::Colon {
+                let token = self.advance();
+                name = Some(self.text(token).to_owned());
+                self.advance();
+                any_named = true;
+            }
+            expressions.push(self.parse_expr()?);
+            names.push(name);
             if self.eat(TokenKind::Comma).is_none() {
                 break;
             }
         }
-        Ok(args)
+        let names = any_named.then_some(names);
+        Ok(ParsedArguments { expressions, names })
     }
 }

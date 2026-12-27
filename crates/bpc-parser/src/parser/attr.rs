@@ -1,10 +1,11 @@
-use super::{ParseResult, Parser};
+﻿use super::{ParseResult, Parser};
 use crate::ast::Attribute;
 use bpc_lexer::TokenKind;
 
 impl Parser {
-    pub(crate) fn parse_inner_attributes(&mut self) -> ParseResult<bool> {
+    pub(crate) fn parse_inner_attributes(&mut self) -> ParseResult<(bool, bool)> {
         let mut forbid_unsafe = false;
+        let mut allow_legacy_style = false;
         while self.at(TokenKind::Hash)
             && matches!(self.kind_at(1), TokenKind::Bang | TokenKind::ExclMark)
         {
@@ -26,6 +27,8 @@ impl Parser {
                     return Err(());
                 }
                 self.expect(TokenKind::RParen, "expected ) after forbid lint")?;
+            } else if name == "allow_legacy_style" {
+                allow_legacy_style = true;
             } else if self.eat(TokenKind::LParen).is_some() {
                 while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
                     self.advance();
@@ -34,7 +37,7 @@ impl Parser {
             }
             self.expect(TokenKind::RBracket, "expected ] after inner attribute")?;
         }
-        Ok(forbid_unsafe)
+        Ok((forbid_unsafe, allow_legacy_style))
     }
 
     pub(crate) fn parse_attributes(&mut self) -> ParseResult<Vec<Attribute>> {
@@ -46,21 +49,7 @@ impl Parser {
             let arg = if self.eat(TokenKind::LParen).is_some() {
                 let mut values = Vec::new();
                 loop {
-                    let token = self.peek();
-                    match token.kind() {
-                        TokenKind::Identifier | TokenKind::IntLiteral => {
-                            self.advance();
-                            values.push(self.text(token).to_owned());
-                        }
-                        other => {
-                            self.error_at(
-                                token,
-                                format!("expected attribute argument, found {}", other.name()),
-                                "use an identifier or integer such as C or 16",
-                            );
-                            return Err(());
-                        }
-                    }
+                    values.push(self.parse_attribute_value()?);
                     if self.eat(TokenKind::Comma).is_none() {
                         break;
                     }
@@ -78,5 +67,37 @@ impl Parser {
             });
         }
         Ok(attributes)
+    }
+
+    fn parse_attribute_value(&mut self) -> ParseResult<String> {
+        let token = self.peek();
+        let text = match token.kind() {
+            TokenKind::Identifier | TokenKind::IntLiteral => {
+                self.advance();
+                self.text(token).to_owned()
+            }
+            other => {
+                self.error_at(
+                    token,
+                    format!("expected attribute argument, found {}", other.name()),
+                    "use an identifier or integer such as C or 16",
+                );
+                return Err(());
+            }
+        };
+        if token.kind() == TokenKind::Identifier && self.eat(TokenKind::LParen).is_some() {
+            let mut inner = Vec::new();
+            if !self.at(TokenKind::RParen) {
+                loop {
+                    inner.push(self.parse_attribute_value()?);
+                    if self.eat(TokenKind::Comma).is_none() {
+                        break;
+                    }
+                }
+            }
+            self.expect(TokenKind::RParen, "expected ) after attribute argument")?;
+            return Ok(format!("{text}({})", inner.join(",")));
+        }
+        Ok(text)
     }
 }

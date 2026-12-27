@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-parser = { path = "../bpc-parser" }
+bpc-services = { path = "../bpc-services" }
 bpc-resolver = { path = "../bpc-resolver" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 

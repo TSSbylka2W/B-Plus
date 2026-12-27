@@ -36,10 +36,13 @@ pub enum SizeofOperand {
     Expr(Box<Expr>),
 }
 
+pub type NamedArguments = Vec<Option<String>>;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Expr {
     pub kind: ExprKind,
     pub span: ByteSpan,
+    pub named_arguments: Option<NamedArguments>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -112,6 +115,16 @@ pub enum ExprKind {
 impl Expr {
     #[must_use]
     pub const fn new(kind: ExprKind, span: ByteSpan) -> Self {
-        Self { kind, span }
+        Self {
+            kind,
+            span,
+            named_arguments: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_named_arguments(mut self, named_arguments: Option<NamedArguments>) -> Self {
+        self.named_arguments = named_arguments;
+        self
     }
 }

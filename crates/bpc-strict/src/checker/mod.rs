@@ -1,6 +1,9 @@
+mod cache;
 mod expr;
 mod rules;
 
+pub use cache::{StrictCache, StrictCacheEntry, StrictCacheOutcome, check_strict_with_cache};
+pub use rules::check_hard_style;
 use crate::error::StrictError;
 use crate::literal::{int_kind, integer_limit, parse_integer};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Edit, Fix, FixSafety, Severity, Stage};
@@ -10,7 +13,7 @@ use bpc_parser::ast::{
 };
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, Default)]
 pub struct StrictAnalysis {
@@ -44,17 +47,9 @@ pub fn check_strict_with_analysis(
     checked: &CheckedProgram,
     file: &str,
 ) -> Result<StrictAnalysis, StrictError> {
-    let mut analyzer = Checker::new(program, resolution, checked, file);
-    analyzer.run();
-    let mut diagnostics = analyzer.errors;
-    let (rule_diagnostics, proven_indices) =
-        rules::rule_diagnostics(program, resolution, checked, file);
-    diagnostics.extend(rule_diagnostics);
-    if diagnostics.is_empty() {
-        Ok(StrictAnalysis { proven_indices })
-    } else {
-        Err(StrictError::new(diagnostics))
-    }
+    let manifests = BTreeMap::new();
+    check_strict_with_cache(program, resolution, checked, file, None, &manifests)
+        .map(|outcome| outcome.analysis)
 }
 
 pub struct Checker<'a> {
@@ -66,7 +61,7 @@ pub struct Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
-    fn new(
+    pub(super) fn new(
         program: &'a Program,
         resolution: &'a Resolution,
         checked: &'a CheckedProgram,
@@ -81,11 +76,15 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn run(&mut self) {
+    pub(super) fn run(&mut self, skipped: &std::collections::BTreeSet<usize>) {
         let program = self.program;
-        for item in program.items() {
+        for (index, item) in program.items().iter().enumerate() {
             match &item.kind {
-                ItemKind::Function(function) => self.check_function(function),
+                ItemKind::Function(function) => {
+                    if !skipped.contains(&index) {
+                        self.check_function(function);
+                    }
+                }
                 ItemKind::Entry(entry) => self.check_entry(entry),
                 ItemKind::Fire(fire) => self.check_fire(fire),
                 ItemKind::State(state) => self.check_state(state),

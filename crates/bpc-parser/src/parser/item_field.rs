@@ -32,8 +32,30 @@ impl Parser {
             let (field_name, _) = self.expect_name("field needs a name")?;
             self.expect(TokenKind::Colon, "expected : after field name")?;
             let ty = self.parse_type()?;
-            self.expect(TokenKind::At, "expected @ offset after field type")?;
-            let offset = self.parse_byte_count("expected byte offset after @")?;
+            let offset = if self.eat(TokenKind::At).is_some() {
+                self.parse_byte_count("expected byte offset after @")?
+            } else if self.at_ident_word("at") {
+                self.advance();
+                if !self.at_ident_word("byte") {
+                    let span = self.peek().span();
+                    self.error(
+                        span,
+                        "expected `byte` after `at` in field offset".to_owned(),
+                        "write `value: u32 at byte 0`",
+                    );
+                    return Err(());
+                }
+                self.advance();
+                self.parse_byte_count("expected byte offset after `at byte`")?
+            } else {
+                let span = self.peek().span();
+                self.error(
+                    span,
+                    "expected @ offset or `at byte` offset after field type".to_owned(),
+                    "write `value: u32 @ 0` or `value: u32 at byte 0`",
+                );
+                return Err(());
+            };
             fields.push(FieldDef {
                 name: field_name,
                 ty,

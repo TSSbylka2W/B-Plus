@@ -5,7 +5,7 @@
 
 ## 1. Текущее состояние
 
-`bpc 1.0.0-dev` — Rust-workspace из 16 крейтов, edition 2024, исходники
+`bpc 0.0.0.10` — Rust-workspace из 16 крейтов, edition 2024, исходники
 `.bplus`. Конвейер:
 
 ```text
@@ -35,7 +35,7 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 - [x] Rust-компилятор собирается одной командой Cargo на Windows и Linux;
 - [x] unit-тесты, clippy и E2E зелёные;
 - [x] нет жёстко прописанных путей (линкер, SDK, тулчейн);
-- [x] версия `1.0.0-dev`, есть `CHANGELOG.md` и `bpc --version`;
+- [x] версия `0.0.0.10`, есть `CHANGELOG.md` и `bpc --version`;
 - [x] каждая описанная конструкция работает или помечена WIP;
 - [x] спека языка, примеры, уроки диагностик, формальная модель и бенчмарки;
 - [x] `bpc doctor` проходит;

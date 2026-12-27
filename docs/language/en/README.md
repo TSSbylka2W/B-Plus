@@ -46,7 +46,7 @@ contain both domains.
 
 ## 3. Verification baseline
 
-The implementation is the Rust compiler `bpc 1.0.0-dev`, 16 crates under
+The implementation is the Rust compiler `bpc 0.0.0.10`, 16 crates under
 `crates/`. Feature checks:
 
 ```powershell

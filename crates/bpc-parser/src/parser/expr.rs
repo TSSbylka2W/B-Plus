@@ -134,7 +134,7 @@ impl Parser {
                 left = self.pipe_expr(residual, right, start)?;
                 continue;
             }
-            if self.at(TokenKind::TildeArrow) {
+            if self.at(TokenKind::TildeArrow) || self.at_ident_word("then") {
                 if min_precedence > 0 {
                     break;
                 }
@@ -229,10 +229,12 @@ impl Parser {
             match self.kind() {
                 TokenKind::LParen => {
                     self.advance();
-                    let args = self.parse_arguments()?;
+                    let parsed = self.parse_arguments()?;
                     self.expect(TokenKind::RParen, "expected ) after arguments")?;
                     let span = self.span(start);
-                    expression = self.finish_call(expression, args, span)?;
+                    expression = self
+                        .finish_call(expression, parsed.expressions, span)?
+                        .with_named_arguments(parsed.names);
                 }
                 TokenKind::Dot => {
                     self.advance();

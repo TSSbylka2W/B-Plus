@@ -70,7 +70,7 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::MemWriteI64 => mem_write_i64(vm, args)?,
         BuiltinFunction::MemFindHeaderEnd => super::stdlib_perf::find_header_end(vm, args)?,
         BuiltinFunction::TaintSliceChecked => super::stdlib_perf::taint_slice_checked(args),
-        BuiltinFunction::MonotonicMs => super::stdlib_perf::monotonic_ms(),
+        BuiltinFunction::MonotonicMs => super::services::clock_now(vm),
         BuiltinFunction::MemFindPattern => super::stdlib_perf::find_pattern(vm, args)?,
         BuiltinFunction::MemChecksum32 => checksum32(vm, args)?,
         BuiltinFunction::StrConcat => str_concat(vm, args)?,

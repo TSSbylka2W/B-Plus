@@ -32,7 +32,15 @@ pub fn run_program(program: &MirProgram) -> Result<VmOutput, VmError> {
 }
 
 pub fn run_program_with_input(program: &MirProgram, input: &[u8]) -> Result<VmOutput, VmError> {
-    let mut vm = Vm::new(program, input);
+    run_program_with_services(program, input, crate::services::VmServices::plain())
+}
+
+pub fn run_program_with_services(
+    program: &MirProgram,
+    input: &[u8],
+    services: crate::services::VmServices,
+) -> Result<VmOutput, VmError> {
+    let mut vm = Vm::new(program, input, services);
     vm.setup_globals();
     let entry = program
         .functions
@@ -46,6 +54,24 @@ pub fn run_program_with_input(program: &MirProgram, input: &[u8]) -> Result<VmOu
         })
         .ok_or_else(|| VmError::new("program has no entry function"))?;
     vm.call(entry.id, &[], None)?;
+    Ok(VmOutput { stdout: vm.output })
+}
+
+pub fn run_function_with_services(
+    program: &MirProgram,
+    name: &str,
+    args: &[u64],
+    input: &[u8],
+    services: crate::services::VmServices,
+) -> Result<VmOutput, VmError> {
+    let mut vm = Vm::new(program, input, services);
+    vm.setup_globals();
+    let entry = program
+        .functions
+        .iter()
+        .find(|function| function.name == name)
+        .ok_or_else(|| VmError::new(format!("program has no function `{name}`")))?;
+    vm.call(entry.id, args, None)?;
     Ok(VmOutput { stdout: vm.output })
 }
 
@@ -78,12 +104,17 @@ pub struct Vm<'a> {
     pub(crate) files: crate::file_io::FileState,
     pub(crate) threads: crate::threads::ThreadState,
     pub(crate) mmaps: crate::system::MmapTable,
+    pub(crate) services: crate::services::VmServices,
     steps: u64,
     depth: usize,
 }
 
 impl<'a> Vm<'a> {
-    fn new(program: &'a MirProgram, input: &'a [u8]) -> Self {
+    fn new(
+        program: &'a MirProgram,
+        input: &'a [u8],
+        services: crate::services::VmServices,
+    ) -> Self {
         Self {
             program,
             memory: Memory::new(),
@@ -96,6 +127,7 @@ impl<'a> Vm<'a> {
             files: crate::file_io::FileState::new(),
             threads: crate::threads::ThreadState::new(),
             mmaps: crate::system::MmapTable::new(),
+            services,
             steps: 0,
             depth: 0,
         }

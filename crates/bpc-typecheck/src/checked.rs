@@ -9,6 +9,7 @@ pub struct CheckedProgram {
     types: HashMap<ByteSpan, Ty>,
     coerced: HashMap<ByteSpan, Ty>,
     layouts: LayoutEngine,
+    named_call_order: HashMap<ByteSpan, Vec<usize>>,
 }
 
 impl CheckedProgram {
@@ -16,16 +17,22 @@ impl CheckedProgram {
         types: HashMap<ByteSpan, Ty>,
         coerced: HashMap<ByteSpan, Ty>,
         layouts: LayoutEngine,
+        named_call_order: HashMap<ByteSpan, Vec<usize>>,
     ) -> Self {
         Self {
             types,
             coerced,
             layouts,
+            named_call_order,
         }
     }
 
     pub fn layouts(&self) -> &LayoutEngine {
         &self.layouts
+    }
+
+    pub fn named_call_order(&self, span: ByteSpan) -> Option<&[usize]> {
+        self.named_call_order.get(&span).map(Vec::as_slice)
     }
 
     pub fn ty_of(&self, span: ByteSpan) -> Option<&Ty> {

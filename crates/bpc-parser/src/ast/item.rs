@@ -1,4 +1,4 @@
-use super::expr::Expr;
+﻿use super::expr::Expr;
 use super::stmt::{Block, Stmt};
 use super::ty::TypeExpr;
 use bpc_diagnostics::ByteSpan;
@@ -63,6 +63,7 @@ pub struct FunctionItem {
     pub const_params: Vec<String>,
     pub bounds: Vec<TraitBound>,
     pub exported: bool,
+    pub public: bool,
     pub attributes: Vec<Attribute>,
     pub params: Vec<Param>,
     pub return_type: TypeExpr,

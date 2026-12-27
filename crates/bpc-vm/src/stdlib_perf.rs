@@ -19,12 +19,7 @@ pub fn csprng_fill(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     if count > 1024 * 1024 {
         return Ok((-1_i64).cast_unsigned());
     }
-    let mut bytes = vec![0_u8; count];
-    if bpc_rt::fill_random(&mut bytes).is_err() {
-        return Ok((-1_i64).cast_unsigned());
-    }
-    vm.memory.write_bytes(address, &bytes)?;
-    Ok(0)
+    super::services::fill_random(vm, address, count)
 }
 
 pub fn find_header_end(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {

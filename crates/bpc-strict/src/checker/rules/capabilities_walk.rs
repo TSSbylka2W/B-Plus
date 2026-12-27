@@ -1,4 +1,5 @@
 use super::capabilities::{Capability, CapabilityInfo, CapabilityIssue, capability_from_type};
+use super::capabilities_needs::declared_capabilities;
 use super::index::Index;
 use bpc_diagnostics::ByteSpan;
 use bpc_parser::ast::{Block, Expr, ExprKind, FunctionItem, LetStmt, Stmt, StmtKind};
@@ -34,7 +35,8 @@ impl<'a> CapabilityScanner<'a> {
                 }
             }
         }
-        let available = caps.values().copied().collect();
+        let mut available: BTreeSet<Capability> = caps.values().copied().collect();
+        available.extend(declared_capabilities(function));
         Self {
             index,
             info,
@@ -267,7 +269,7 @@ impl<'a> CapabilityScanner<'a> {
             "E0430",
             "global state access requires `Global` capability".to_owned(),
             expr.span,
-            "add a `Global` capability parameter and pass a capability value from the entry root",
+            "add a `Global` capability parameter or declare `needs Global` on the function",
         );
     }
 }

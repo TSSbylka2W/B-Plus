@@ -4,6 +4,7 @@ use crate::ast::{Block, Expr, ExprKind, FieldInit, MatchArm, Pattern, SizeofOper
 impl Mono<'_> {
     pub(super) fn rewrite_expr(&mut self, expr: &Expr, subst: &Subst) -> MResult<Expr> {
         let span = expr.span;
+        let named_arguments = expr.named_arguments.clone();
         let kind = match &expr.kind {
             ExprKind::Literal(literal) => ExprKind::Literal(literal.clone()),
             ExprKind::Identifier(name) => {
@@ -97,7 +98,7 @@ impl Mono<'_> {
             },
             ExprKind::Paren(inner) => ExprKind::Paren(Box::new(self.rewrite_expr(inner, subst)?)),
         };
-        Ok(Expr::new(kind, span))
+        Ok(Expr::new(kind, span).with_named_arguments(named_arguments))
     }
 
     fn rewrite_struct_literal(

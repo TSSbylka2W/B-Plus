@@ -64,7 +64,10 @@ fn initialize(request: &Json) -> Json {
             "serverInfo",
             Json::object(vec![
                 ("name", Json::Str("bpc".to_owned())),
-                ("version", Json::Str(env!("CARGO_PKG_VERSION").to_owned())),
+                (
+                    "version",
+                    Json::Str(env!("CARGO_PKG_VERSION").replace('-', ".")),
+                ),
             ]),
         ),
     ])

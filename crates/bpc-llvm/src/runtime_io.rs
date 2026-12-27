@@ -12,6 +12,8 @@ pub fn handles(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::FileSize
             | BuiltinFunction::FileExists
             | BuiltinFunction::FileRemove
+            | BuiltinFunction::FileList
+            | BuiltinFunction::FileMakeDir
             | BuiltinFunction::ReadFile
             | BuiltinFunction::WriteFile
             | BuiltinFunction::NetTcpListen
@@ -44,6 +46,8 @@ pub fn arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::FileSize
         | BuiltinFunction::FileExists
         | BuiltinFunction::FileRemove
+        | BuiltinFunction::FileList
+        | BuiltinFunction::FileMakeDir
         | BuiltinFunction::ReadFile
         | BuiltinFunction::CsprngFill => index == 0,
         BuiltinFunction::FileRead
@@ -58,7 +62,7 @@ pub fn arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
 }
 
 pub fn returns_ptr(kind: BuiltinFunction) -> bool {
-    matches!(kind, BuiltinFunction::ReadFile)
+    matches!(kind, BuiltinFunction::ReadFile | BuiltinFunction::FileList)
 }
 
 pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
@@ -72,6 +76,8 @@ pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         BuiltinFunction::FileSize
         | BuiltinFunction::FileExists
         | BuiltinFunction::FileRemove
+        | BuiltinFunction::FileList
+        | BuiltinFunction::FileMakeDir
         | BuiltinFunction::ReadFile => vec![PTR],
         BuiltinFunction::WriteFile => vec![PTR, PTR],
         BuiltinFunction::NetTcpListen

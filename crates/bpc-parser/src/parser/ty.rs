@@ -108,6 +108,9 @@ impl Parser {
         if self.at(TokenKind::LBracket) {
             return self.parse_range_suffix(name);
         }
+        if self.at_ident_word("from") {
+            return self.parse_range_from_to(name);
+        }
         Ok(TypeExpr::Named(name))
     }
 

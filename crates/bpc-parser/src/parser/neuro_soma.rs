@@ -1,4 +1,4 @@
-use super::{ParseResult, Parser};
+﻿use super::{ParseResult, Parser};
 use crate::ast::{
     Attribute, BinaryOp, Block, Expr, ExprKind, FunctionItem, Item, ItemKind, LetKeyword, LetStmt,
     Literal, Param, Stmt, StmtKind, TypeExpr,
@@ -42,6 +42,7 @@ impl Parser {
             const_params: Vec::new(),
             bounds: Vec::new(),
             exported: false,
+            public: false,
             attributes: vec![
                 Attribute {
                     name: "neuro".to_owned(),

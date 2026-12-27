@@ -27,6 +27,7 @@ impl Checker<'_> {
         self.declare_io_builtins();
         self.declare_memory_builtins();
         self.declare_ffi_builtins();
+        self.declare_gpu_builtins();
     }
 
     fn declare_core_builtins(&mut self) {
@@ -128,39 +129,6 @@ impl Checker<'_> {
         self.bind_fn("csprng_fill", vec![any, i64_ty.clone()], i64_ty.clone());
         self.bind_fn("sanitize_string", vec![Ty::String], Ty::String);
         self.bind_fn("sanitize_i64", vec![i64_ty.clone()], i64_ty);
-    }
-
-    fn declare_io_builtins(&mut self) {
-        let i64_ty = Ty::Int(IntKind::I64);
-        let string_i64 = vec![Ty::String, i64_ty.clone()];
-        self.bind_same(&["file_open"], string_i64, i64_ty.clone());
-        let fd_buf_len = vec![i64_ty.clone(), Ty::Any, i64_ty.clone()];
-        self.bind_same(&["file_read", "file_write"], fd_buf_len, i64_ty.clone());
-        let str_i64 = vec![Ty::String];
-        self.bind_same(&["file_close"], vec![i64_ty.clone()], i64_ty.clone());
-        self.bind_same(&["file_size"], str_i64.clone(), i64_ty.clone());
-        self.bind_fn("file_exists", str_i64.clone(), Ty::Bool);
-        self.bind_same(&["file_remove"], str_i64, i64_ty.clone());
-        self.bind_fn("read_file", vec![Ty::String], Ty::String);
-        let two_strings = vec![Ty::String, Ty::String];
-        self.bind_fn("write_file", two_strings.clone(), i64_ty.clone());
-        self.bind_fn(
-            "mmap_open",
-            vec![Ty::String, i64_ty.clone()],
-            i64_ty.clone(),
-        );
-        self.bind_fn("mmap_close", vec![i64_ty.clone(), i64_ty.clone()], Ty::Void);
-        self.bind_fn(
-            "bsp_run",
-            vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone(), Ty::Any],
-            Ty::Void,
-        );
-        self.bind_fn("append_file", two_strings, i64_ty.clone());
-        self.bind_fn(
-            "proc_exec_capture",
-            vec![Ty::String, Ty::String, Ty::String, i64_ty],
-            Ty::String,
-        );
     }
 
     fn declare_memory_builtins(&mut self) {
@@ -288,8 +256,19 @@ impl Checker<'_> {
             vec![i64_ty.clone(), i64_ty.clone(), i64_ty.clone()],
             i64_ty.clone(),
         );
-        self.bind_fn("futex_wake", vec![i64_ty.clone(), i64_ty.clone()], i64_ty);
+        self.bind_fn(
+            "futex_wake",
+            vec![i64_ty.clone(), i64_ty.clone()],
+            i64_ty.clone(),
+        );
         self.bind_fn("assert", vec![Ty::Bool], Ty::Void);
+        self.bind_same(
+            &["test_clock_set", "test_clock_advance", "test_rng_seed"],
+            vec![i64_ty.clone()],
+            Ty::Void,
+        );
+        self.bind_fn("test_clock_now", Vec::new(), i64_ty.clone());
+        self.bind_fn("test_fs_reset", Vec::new(), Ty::Void);
         for name in [
             "cap_net",
             "cap_fs",

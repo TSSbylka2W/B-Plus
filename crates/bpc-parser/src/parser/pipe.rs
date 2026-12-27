@@ -32,21 +32,31 @@ impl Parser {
             let block_expr = Expr::new(ExprKind::Block(block), self.neuro_next_span());
             return Ok(block_expr);
         }
-        match right.kind {
+        let Expr {
+            kind: right_kind,
+            span: right_span,
+            named_arguments,
+        } = right;
+        match right_kind {
             ExprKind::Call { callee, mut args } => {
                 let mut piped = Vec::with_capacity(args.len() + 1);
                 piped.push(left);
                 piped.append(&mut args);
+                let names = named_arguments.map(|mut names| {
+                    names.insert(0, None);
+                    names
+                });
                 Ok(Expr::new(
                     ExprKind::Call {
                         callee,
                         args: piped,
                     },
                     self.span(start),
-                ))
+                )
+                .with_named_arguments(names))
             }
             kind if is_callee_expr(&kind) => {
-                let callee = Expr::new(kind, right.span);
+                let callee = Expr::new(kind, right_span);
                 Ok(Expr::new(
                     ExprKind::Call {
                         callee: Box::new(callee),
@@ -57,9 +67,9 @@ impl Parser {
             }
             _ => {
                 self.error(
-                    right.span,
-                    "right-hand side of `~>` must be a function or call".to_owned(),
-                    "write `value ~> f` or `value ~> f(args)`",
+                    right_span,
+                    "right-hand side of `~>` or `then` must be a function or call".to_owned(),
+                    "write `value ~> f(args)` or `value then f(args)`",
                 );
                 Err(())
             }

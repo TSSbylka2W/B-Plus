@@ -29,6 +29,11 @@ impl CapabilityScanner<'_> {
             && !self.trusted
             && !self.available.contains(&cap)
         {
+            let help = format!(
+                "add a `{}` capability parameter or declare `needs {}` on the function",
+                cap.label(),
+                cap.label()
+            );
             self.issue(
                 "E0430",
                 format!(
@@ -37,7 +42,7 @@ impl CapabilityScanner<'_> {
                     cap.label()
                 ),
                 expr.span,
-                "add a capability parameter of this type and pass a capability value from the entry root",
+                &help,
             );
             return;
         }
@@ -52,7 +57,7 @@ impl CapabilityScanner<'_> {
                 "outbound connection to a local or private endpoint requires `NetLocal` capability"
                     .to_owned(),
                 expr.span,
-                "add a `NetLocal` capability parameter; public-only clients must not pass local ranges",
+                "add a `NetLocal` capability parameter or declare `needs NetLocal`; public-only clients must not pass local ranges",
             );
         }
     }
@@ -61,11 +66,16 @@ impl CapabilityScanner<'_> {
         if !self.trusted {
             for cap in self.info.required_caps(function_id) {
                 if !self.available.contains(&cap) {
+                    let help = format!(
+                        "declare `needs {}` on this function or add a `{}` capability parameter",
+                        cap.label(),
+                        cap.label()
+                    );
                     self.issue(
                         "E0430",
                         format!("call requires `{}` capability", cap.label()),
                         expr.span,
-                        "add a capability parameter of this type and pass a capability value from the entry root",
+                        &help,
                     );
                 }
             }

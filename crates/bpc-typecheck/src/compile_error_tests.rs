@@ -138,6 +138,17 @@ fn rejects_wrong_builtin_argument_types() {
         check_error_codes("fn main() { let x = file_exists(1); }"),
         vec!["E0306".to_owned()]
     );
+    assert_eq!(
+        check_error_codes("fn main() { let x = file_list(1); }"),
+        vec!["E0306".to_owned()]
+    );
+    assert_eq!(
+        check_error_codes("fn main() { let x = file_make_dir(1); }"),
+        vec!["E0306".to_owned()]
+    );
+    check(
+        "fn main() { let entries: string = file_list(\"a\"); let made: i64 = file_make_dir(\"a\"); print(entries); print_i64(made); }",
+    );
     check(
         "fn main() { let ok: bool = file_exists(\"a\"); let n: i64 = file_size(\"a\"); let t: string = read_file(\"a\"); let fd: i64 = file_open(\"a\", 0); let w: i64 = write_file(\"a\", t); let a: i64 = append_file(\"a\", t); let r: i64 = file_close(fd); let d: i64 = file_remove(\"a\"); print_bool(ok); print_i64(n + w + a + r + d); }",
     );

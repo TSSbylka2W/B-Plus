@@ -1,7 +1,7 @@
 # B-Plus benchmark results
 
 Generated: 2026-12-22 23:21
-Compiler: `bpc 1.0.0-dev`
+Compiler: `bpc 0.0.0.10`
 2 warm-up run(s) discarded, 15 measured run(s) per cell.
 Time is wall-clock of the whole process in milliseconds (startup and output included).
 Peak RSS is the maximum peak working set of the process in MiB observed over the measured runs.
@@ -14,7 +14,7 @@ Peak RSS is the maximum peak working set of the process in MiB observed over the
 | Cores / threads | 22 / 44 |
 | RAM | 31.9 GB |
 | OS | Майкрософт Windows 10 Домашняя 10.0.19045 |
-| B-Plus compiler | `bpc 1.0.0-dev`, `bpc run --release` |
+| B-Plus compiler | `bpc 0.0.0.10`, `bpc run --release` |
 | B-Plus backend | LLVM `bpc-llvm` (`clang -O3 -march=native`), auto-selected by `--release` |
 | Affinity | single-threaded benchmarks pinned to logical CPU 43 (44 available); multi-threaded benchmarks run unpinned |
 | LLVM probe | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)` |

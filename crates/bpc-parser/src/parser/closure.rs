@@ -1,4 +1,4 @@
-use super::{ParseResult, Parser};
+﻿use super::{ParseResult, Parser};
 use crate::ast::{
     BinaryOp, Block, Expr, ExprKind, FunctionItem, Item, ItemKind, Literal, Param, Stmt, StmtKind,
     TypeExpr, UnaryOp,
@@ -72,6 +72,7 @@ impl Parser {
             const_params: Vec::new(),
             bounds: Vec::new(),
             exported: false,
+            public: false,
             attributes: Vec::new(),
             params,
             return_type,

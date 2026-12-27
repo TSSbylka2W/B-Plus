@@ -1,4 +1,4 @@
-mod arena_expr;
+﻿mod arena_expr;
 
 use crate::ast::{
     Block, EntryItem, Expr, ExprKind, FireItem, FunctionItem, ImplItem, Item, ItemKind, LetKeyword,
@@ -34,11 +34,14 @@ pub fn desugar(program: &crate::ast::Program, base: u32) -> crate::ast::Program 
         .map(|test| TestItem {
             name: test.name.clone(),
             body: rewriter.block(&test.body, &BTreeMap::new()),
+            provided: test.provided.clone(),
+            properties: test.properties.clone(),
         })
         .collect();
     crate::ast::Program::new(items)
         .with_tests(tests)
         .with_forbid_unsafe(program.forbid_unsafe())
+        .with_allow_legacy_style(program.allow_legacy_style())
 }
 
 impl Rewriter {

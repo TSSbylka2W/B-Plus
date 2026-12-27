@@ -168,12 +168,24 @@ fn pure_and_effect_attributes_report_e0513() {
 }
 
 #[test]
+fn tainted_network_paths_cannot_reach_directory_builtins() {
+    let source = "fn main() { let fd: i64 = net_tcp_listen(0); if fd < 0 { return } let buf: i64 = mem_alloc(16); if buf == 0 { return } let n: i64 = net_recv(fd, buf, 8); if n <= 0 { mem_free(buf); return } let entries: string = file_list(buf as string); print(entries); let made: i64 = file_make_dir(buf as string); if made < 0 { print_i64(made) } mem_free(buf); let c: i64 = net_close(fd); if c < 0 { print_i64(c) } }";
+    rejects(source, "E0460");
+}
+
+#[test]
 fn must_use_ignored_values_report_e0514() {
     rejects(
         "#[must_use] fn f() -> i64 { return 1 } fn main() { f() }",
         "E0514",
     );
+    rejects("fn main() { file_list(\"x\") }", "E0514");
+    rejects("fn main() { file_make_dir(\"x\") }", "E0514");
     accepts("#[must_use] fn f() -> i64 { return 1 } fn main() { let x: i64 = f(); print_i64(x) }");
+    accepts("fn main() { let entries: string = file_list(\"x\"); print(entries) }");
+    accepts(
+        "fn main() { let r: i64 = file_make_dir(\"x\"); if r < 0 { print_i64(r) } else { print_i64(r) } }",
+    );
     rejects(
         "fn g() -> Option<i64> { return Option::<i64>.Some(1) } fn main() { g() }",
         "E0514",

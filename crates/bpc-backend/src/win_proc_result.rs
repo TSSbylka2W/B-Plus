@@ -21,7 +21,7 @@ fn emit_copy(asm: &mut Assembler, source_frame: i32, count_frame: i32) {
     asm.bind(done);
 }
 
-pub(crate) fn build(asm: &mut Assembler, layout: &mut Layout, fail: usize) {
+pub fn build(asm: &mut Assembler, layout: &Layout, fail: usize) {
     let positive = asm.label();
     let digits = asm.label();
     let digits_done = asm.label();

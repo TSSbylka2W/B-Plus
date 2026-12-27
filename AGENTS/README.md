@@ -7,7 +7,7 @@
 ## 1. Три базовых факта
 
 1. **Компилятор — Rust-workspace.** `crates/`, 16 крейтов, edition 2024,
-   версия `1.0.0-dev`; исходники языка — `.bplus`. Единственная реализация
+   версия `0.0.0.10`; исходники языка — `.bplus`. Единственная реализация
    компилятора. Детали: [ARCHITECTURE.md](ARCHITECTURE.md),
    [DEPENDENCIES.md](DEPENDENCIES.md).
 2. **Один исходник — Windows и Linux.** В `.bplus` нет `#ifdef`. Нативный
@@ -46,7 +46,7 @@
 - **Язык:** B-Plus — собственный синтаксис (`{}`-блоки, `fn`, `let`/`let mut`/
   `var`, явные типы, `state`/`on`/`entry`/`pipeline`), два домена: METAL
   (`fn`, типы, `pipeline`) и PLAN (`state`, события, `fire`).
-- **Компилятор:** `bpc 1.0.0-dev`, Rust, edition 2024, 16 крейтов.
+- **Компилятор:** `bpc 0.0.0.10`, Rust, edition 2024, 16 крейтов.
 - **Конвейер:** `load → resolve → typecheck → strict → HIR → BIR → MIR →
   optimize → verify → native x64 PE/ELF | LLVM IR`.
 - **Автономность:** нативный путь не требует LLVM, линкеров, libc, CRT;

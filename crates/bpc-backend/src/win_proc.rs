@@ -2,37 +2,38 @@ use crate::imports::Imports;
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 
-pub(crate) const FRAME: i32 = 672;
-pub(crate) const F_PROGRAM: i32 = -8;
-pub(crate) const F_ARGS: i32 = -16;
-pub(crate) const F_TIMEOUT: i32 = -24;
-pub(crate) const F_HREAD: i32 = -32;
-pub(crate) const F_HWRITE: i32 = -40;
-pub(crate) const F_HPROCESS: i32 = -48;
-pub(crate) const F_HTHREAD: i32 = -56;
-pub(crate) const F_OUTBUF: i32 = -64;
-pub(crate) const F_OUTLEN: i32 = -72;
-pub(crate) const F_EXIT: i32 = -80;
-pub(crate) const F_TIMEDOUT: i32 = -88;
-pub(crate) const F_DEADLINE: i32 = -96;
-pub(crate) const F_AVAIL: i32 = -104;
-pub(crate) const F_READ: i32 = -112;
-pub(crate) const F_CMDUTF8: i32 = -120;
-pub(crate) const F_CMDWIDE: i32 = -128;
-pub(crate) const F_TMP1: i32 = -136;
-pub(crate) const F_TMP2: i32 = -144;
-pub(crate) const F_TMP3: i32 = -152;
-pub(crate) const F_TMP4: i32 = -160;
-pub(crate) const F_HJOB: i32 = -168;
-pub(crate) const F_SA: i32 = -224;
-pub(crate) const F_DIGIT_END: i32 = -240;
-pub(crate) const F_PINFO: i32 = -288;
-pub(crate) const F_STARTUP: i32 = -400;
-pub(crate) const F_JOBINFO: i32 = -544;
-pub(crate) const F_SAVED_RDI: i32 = -560;
+pub const FRAME: i32 = 672;
+pub const F_PROGRAM: i32 = -8;
+pub const F_ARGS: i32 = -16;
+pub const F_TIMEOUT: i32 = -24;
+pub const F_HREAD: i32 = -32;
+pub const F_HWRITE: i32 = -40;
+pub const F_HPROCESS: i32 = -48;
+pub const F_HTHREAD: i32 = -56;
+pub const F_OUTBUF: i32 = -64;
+pub const F_OUTLEN: i32 = -72;
+pub const F_EXIT: i32 = -80;
+pub const F_TIMEDOUT: i32 = -88;
+pub const F_DEADLINE: i32 = -96;
+pub const F_AVAIL: i32 = -104;
+pub const F_READ: i32 = -112;
+pub const F_CMDUTF8: i32 = -120;
+pub const F_CMDWIDE: i32 = -128;
+pub const F_TMP1: i32 = -136;
+pub const F_TMP2: i32 = -144;
+pub const F_TMP3: i32 = -152;
+pub const F_TMP4: i32 = -160;
+pub const F_HJOB: i32 = -168;
+pub const F_SA: i32 = -224;
+pub const F_DIGIT_END: i32 = -240;
+pub const F_PINFO: i32 = -288;
+pub const F_STARTUP: i32 = -400;
+pub const F_JOBINFO: i32 = -544;
+pub const F_SAVED_RDI: i32 = -560;
 const CAP: u64 = 1024 * 1024;
 const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 const MAX_TIMEOUT_MS: u64 = 600_000;
+const MAX_TIMEOUT_MS_I32: i32 = 600_000;
 
 fn close_if_open(asm: &mut Assembler, imports: &Imports, offset: i32) {
     let skip = asm.label();
@@ -93,24 +94,10 @@ fn take_available(asm: &mut Assembler, close: usize, ready: usize) {
     asm.mov_mem_reg(Mem::new(Reg::Rbp, F_TMP1), Reg::R8);
 }
 
-pub fn proc_exec_capture(asm: &mut Assembler, imports: &Imports, layout: &mut Layout) {
-    let fail_message = layout.string_label(asm, b"-1\n0\nfailed to start process");
-    let fail = asm.label();
+fn start_process(asm: &mut Assembler, imports: &Imports, layout: &Layout, fail: usize) {
     let default_timeout = asm.label();
     let clamp_timeout = asm.label();
     let timeout_ok = asm.label();
-    let poll = asm.label();
-    let no_peek = asm.label();
-    let peek_ok = asm.label();
-    let read_failed = asm.label();
-    let drain = asm.label();
-    let drain_loop = asm.label();
-    let drain_close = asm.label();
-    let drain_done = asm.label();
-    let exit_fail = asm.label();
-    let exit_done = asm.label();
-    let timeout_path = asm.label();
-    let finish = asm.label();
 
     asm.push(Reg::Rbp);
     asm.mov_reg(Reg::Rbp, Reg::Rsp);
@@ -129,7 +116,7 @@ pub fn proc_exec_capture(asm: &mut Assembler, imports: &Imports, layout: &mut La
     asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_TIMEOUT));
     asm.test(Reg::Rax, Reg::Rax);
     asm.jump_if(Cond::LessEqual, default_timeout);
-    asm.alu_imm32(AluOp::Compare, Reg::Rax, MAX_TIMEOUT_MS as i32);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, MAX_TIMEOUT_MS_I32);
     asm.jump_if(Cond::Greater, clamp_timeout);
     asm.jump(timeout_ok);
     asm.bind(default_timeout);
@@ -152,6 +139,58 @@ pub fn proc_exec_capture(asm: &mut Assembler, imports: &Imports, layout: &mut La
     asm.mov_reg_mem(Reg::R10, Mem::new(Reg::Rbp, F_TIMEOUT));
     asm.alu_reg(AluOp::Add, Reg::Rax, Reg::R10);
     asm.mov_mem_reg(Mem::new(Reg::Rbp, F_DEADLINE), Reg::Rax);
+}
+
+fn read_exit_code(asm: &mut Assembler, imports: &Imports, finish: usize) {
+    let exit_fail = asm.label();
+    let exit_done = asm.label();
+
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_AVAIL), 0);
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
+    asm.lea(Reg::Rdx, Mem::new(Reg::Rbp, F_AVAIL));
+    asm.call_import(imports.get_exit_code_process);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::Equal, exit_fail);
+    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_AVAIL));
+    asm.mov_mem_reg(Mem::new(Reg::Rbp, F_EXIT), Reg::Rax);
+    asm.jump(exit_done);
+    asm.bind(exit_fail);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_EXIT), -1);
+    asm.bind(exit_done);
+    close_if_open(asm, imports, F_HPROCESS);
+    asm.jump(finish);
+}
+
+fn timeout_process(asm: &mut Assembler, imports: &Imports, timeout_path: usize, finish: usize) {
+    asm.bind(timeout_path);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_TIMEDOUT), 1);
+    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_EXIT), -1);
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
+    asm.mov_imm64(Reg::Rdx, 1);
+    asm.call_import(imports.terminate_process);
+    close_if_open(asm, imports, F_HJOB);
+    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
+    asm.mov_imm64(Reg::Rdx, 5000);
+    asm.call_import(imports.wait_for_single_object);
+    close_if_open(asm, imports, F_HREAD);
+    close_if_open(asm, imports, F_HPROCESS);
+    asm.jump(finish);
+}
+
+pub fn proc_exec_capture(asm: &mut Assembler, imports: &Imports, layout: &mut Layout) {
+    let fail_message = layout.string_label(asm, b"-1\n0\nfailed to start process");
+    let fail = asm.label();
+    let poll = asm.label();
+    let no_peek = asm.label();
+    let peek_ok = asm.label();
+    let read_failed = asm.label();
+    let drain = asm.label();
+    let drain_loop = asm.label();
+    let drain_close = asm.label();
+    let drain_done = asm.label();
+    let timeout_path = asm.label();
+    let finish = asm.label();
+    start_process(asm, imports, layout, fail);
 
     asm.bind(poll);
     asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HREAD));
@@ -209,35 +248,8 @@ pub fn proc_exec_capture(asm: &mut Assembler, imports: &Imports, layout: &mut La
     close_if_open(asm, imports, F_HREAD);
     asm.bind(drain_done);
 
-    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_AVAIL), 0);
-    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
-    asm.lea(Reg::Rdx, Mem::new(Reg::Rbp, F_AVAIL));
-    asm.call_import(imports.get_exit_code_process);
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::Equal, exit_fail);
-    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::Rbp, F_AVAIL));
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, F_EXIT), Reg::Rax);
-    asm.jump(exit_done);
-    asm.bind(exit_fail);
-    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_EXIT), -1);
-    asm.bind(exit_done);
-    close_if_open(asm, imports, F_HPROCESS);
-    asm.jump(finish);
-
-    asm.bind(timeout_path);
-    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_TIMEDOUT), 1);
-    asm.mov_mem_imm32(Mem::new(Reg::Rbp, F_EXIT), -1);
-    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
-    asm.mov_imm64(Reg::Rdx, 1);
-    asm.call_import(imports.terminate_process);
-    close_if_open(asm, imports, F_HJOB);
-    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, F_HPROCESS));
-    asm.mov_imm64(Reg::Rdx, 5000);
-    asm.call_import(imports.wait_for_single_object);
-    close_if_open(asm, imports, F_HREAD);
-    close_if_open(asm, imports, F_HPROCESS);
-    asm.jump(finish);
-
+    read_exit_code(asm, imports, finish);
+    timeout_process(asm, imports, timeout_path, finish);
     asm.bind(finish);
     close_if_open(asm, imports, F_HJOB);
     crate::win_proc_result::build(asm, layout, fail);

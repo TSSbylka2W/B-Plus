@@ -134,6 +134,8 @@ fn emit_net_or_file(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Lay
         BuiltinFunction::ReadFile => crate::file_runtime::read_file(asm, layout),
         BuiltinFunction::WriteFile => crate::file_runtime::write_file(asm, false),
         BuiltinFunction::AppendFile => crate::file_runtime::write_file(asm, true),
+        BuiltinFunction::FileList => crate::file_dir::unix_file_list(asm, layout),
+        BuiltinFunction::FileMakeDir => crate::file_dir::unix_file_make_dir(asm, layout),
         _ => return false,
     }
     true

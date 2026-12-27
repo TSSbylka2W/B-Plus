@@ -1,0 +1,31 @@
+pure fn assert_eq(actual: i64, expected: i64) {
+    assert(actual == expected)
+}
+
+pure fn assert_ne(actual: i64, expected: i64) {
+    assert(actual != expected)
+}
+
+pure fn check_range(value: i64, lower: i64, upper: i64) {
+    assert(value >= lower && value <= upper)
+}
+
+fn clock_set(milliseconds: i64) {
+    test_clock_set(milliseconds)
+}
+
+fn clock_advance(milliseconds: i64) {
+    test_clock_advance(milliseconds)
+}
+
+fn clock_now() -> i64 {
+    return test_clock_now()
+}
+
+fn rng_seed(seed: i64) {
+    test_rng_seed(seed)
+}
+
+fn fs_reset() {
+    test_fs_reset()
+}

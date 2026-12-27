@@ -1,4 +1,4 @@
-use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
+﻿use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
 use crate::parse_program;
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use std::collections::BTreeSet;
@@ -21,6 +21,7 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
         errors: Vec::new(),
         next_base: 0,
         forbid_unsafe: false,
+        allow_legacy_style: false,
     };
     let root = PathBuf::from(file);
     let root_key = fs::canonicalize(&root).unwrap_or(root);
@@ -41,7 +42,9 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
     let items = crate::try_desugar::desugar(items);
     let items = crate::traits::desugar(items, file)?;
     let items = crate::raii::insert(crate::defer::desugar(items));
-    let program = Program::new(items).with_forbid_unsafe(loader.forbid_unsafe);
+    let program = Program::new(items)
+        .with_forbid_unsafe(loader.forbid_unsafe)
+        .with_allow_legacy_style(loader.allow_legacy_style);
     Ok(if with_tests {
         let tests = crate::raii::insert_tests(crate::defer::desugar_tests(tests));
         program.with_tests(tests)
@@ -57,6 +60,7 @@ struct Loader {
     errors: Vec<Diagnostic>,
     next_base: u32,
     forbid_unsafe: bool,
+    allow_legacy_style: bool,
 }
 
 impl Loader {
@@ -70,6 +74,9 @@ impl Loader {
         };
         if program.forbid_unsafe() {
             self.forbid_unsafe = true;
+        }
+        if program.allow_legacy_style() {
+            self.allow_legacy_style = true;
         }
         for test in program.tests() {
             let mut test = test.clone();

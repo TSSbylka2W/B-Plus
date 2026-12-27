@@ -11,6 +11,43 @@ pub struct StructAttrs {
     pub field_size: Option<u64>,
 }
 
+fn apply_repr(
+    attrs: &mut StructAttrs,
+    attribute: &Attribute,
+    file: &str,
+    errors: &mut Vec<Diagnostic>,
+) {
+    let Some(raw) = attribute.arg.as_deref() else {
+        bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+        return;
+    };
+    let mut saw_any = false;
+    for part in raw.split(',') {
+        let part = part.trim();
+        if part == "C" {
+            attrs.repr_c = true;
+            saw_any = true;
+        } else if let Some(inner) = part.strip_prefix("align(").and_then(|rest| rest.strip_suffix(')')) {
+            match inner.parse::<u64>() {
+                Ok(value) if value.is_power_of_two() && value >= 1 && value <= 4096 => {
+                    attrs.align = Some(attrs.align.unwrap_or(1).max(value));
+                    saw_any = true;
+                }
+                _ => {
+                    bad_argument(errors, file, attribute.span, "repr align must be a power of two up to 4096");
+                    return;
+                }
+            }
+        } else {
+            bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+            return;
+        }
+    }
+    if !saw_any {
+        bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C` or align(N)");
+    }
+}
+
 pub fn parse_struct_attrs(
     attribs: &[Attribute],
     span: ByteSpan,
@@ -29,10 +66,7 @@ pub fn parse_struct_attrs(
             continue;
         }
         match name {
-            "repr" => match attribute.arg.as_deref() {
-                Some("C") => attrs.repr_c = true,
-                _ => bad_argument(errors, file, attribute.span, "#[repr(C)] expects `C`"),
-            },
+            "repr" => apply_repr(&mut attrs, attribute, file, errors),
             "packed" => {
                 if attribute.arg.is_some() {
                     bad_argument(errors, file, attribute.span, "#[packed] takes no argument");

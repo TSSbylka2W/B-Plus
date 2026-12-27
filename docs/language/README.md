@@ -46,7 +46,7 @@ PLAN  : state, on, always, timeout, entry, exit, fire, final state
 
 ## 3. Базис проверки
 
-Текущая реализация — Rust-компилятор `bpc 1.0.0-dev`, 16 крейтов в
+Текущая реализация — Rust-компилятор `bpc 0.0.0.10`, 16 крейтов в
 `crates/`. Проверка возможностей:
 
 ```powershell
