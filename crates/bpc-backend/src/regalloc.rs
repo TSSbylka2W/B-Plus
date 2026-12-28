@@ -109,6 +109,7 @@ pub fn allocate(function: &MirFunction, allow_scratch: bool) -> Allocation {
             }
         }
     }
+    let _ = crate::regalloc_guard::sanitize(function, &scan, &mut regs);
     let saved: Vec<Reg> = CALLEE
         .iter()
         .chain(SCRATCH.iter())

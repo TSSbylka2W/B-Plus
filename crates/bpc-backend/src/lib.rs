@@ -72,6 +72,7 @@ mod proc_runtime_result;
 pub mod ptx;
 mod raw_net_runtime;
 mod regalloc;
+mod regalloc_guard;
 mod regalloc_loops;
 mod regalloc_scan;
 mod runtime;
@@ -132,6 +133,8 @@ mod assembler_tests;
 mod backend_tests;
 #[cfg(test)]
 mod backend_unit_tests;
+#[cfg(test)]
+mod regalloc_guard_tests;
 #[cfg(test)]
 mod div_tests;
 #[cfg(test)]
