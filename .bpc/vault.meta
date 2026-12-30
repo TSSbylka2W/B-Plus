@@ -1,4 +1,4 @@
-BPVM3 1228
+BPVM3 1226
 1798625357557557500	6548	AGENTS.md
 1798359037896063000	6622	AGENTS/AGENTS_TREE.md
 1797856976156039400	9048	AGENTS/AI_ERRORS.md
@@ -2476,9 +2476,6 @@ BPVM3 1228
 1798555197680733000	655	examples/types_lite.bplus
 1798556105749132900	5177	examples/vectors.bplus
 1797766054844978300	469	examples/view_structs.bplus
-1798639276504516300	211	src/clamp_test.bplus
-1798575544012185900	282	src/fee_guard.bplus
-1798628910997890400	93	src/score_clamp.bplus
 1797962170794278000	4449	std/arena.bplus
 1797770867801220100	6751	std/auth.bplus
 1798625930873976400	8060	std/crypto.bplus
@@ -2533,6 +2530,3 @@ BPVM3 1228
 1797694987207443800	59	tests/lessons/pure_effect.bplus
 1797694987208496900	40	tests/lessons/unknown_name.bplus
 1797694987208496900	84	tests/lessons/write_through_shared_ref.bplus
-1798639418313128700	75	tests/neuro/agent_smoke.bplus
-1798640991800190800	91	tests/neuro/smoke_add.bplus
-1798640989725489200	206	tests/neuro/smoke_sum_to.bplus
