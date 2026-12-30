@@ -29,6 +29,7 @@ mod emit_mem;
 mod emit_mulhigh;
 mod emit_offset;
 mod emit_opt;
+pub(crate) mod emit_proof;
 mod emit_regs;
 mod emit_scan;
 mod emit_terminator;

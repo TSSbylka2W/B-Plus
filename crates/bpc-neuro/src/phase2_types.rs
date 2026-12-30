@@ -2,7 +2,7 @@ use crate::verify_pool::CodeLanguage;
 
 pub const DEFAULT_PHASE2_BATCH: usize = 256;
 pub const DEFAULT_FORMULA_BATCH: usize = 256;
-pub const DEFAULT_FORMULA_SEEDS: usize = 6;
+pub const DEFAULT_FORMULA_SEEDS: usize = 24;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Phase2Config {

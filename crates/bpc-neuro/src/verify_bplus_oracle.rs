@@ -1,6 +1,8 @@
 use crate::neuro_agent::AgentTask;
 use crate::oracle_bplus_tests::bplus_test_block;
-use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_item};
+use crate::verify_pool_types::{
+    VerifyDiagnostic, diagnostic_item, diagnostic_progress, partial_progress_milli,
+};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
 use bpc_parser::ast::{Block, FunctionItem, Item, ItemKind, Param, Program, TestItem, TypeExpr};
 use bpc_services::{ProviderPlan, ProviderSpec};
@@ -162,6 +164,9 @@ pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnost
             false,
         )];
     }
+    let total = list.len();
+    let mut passed = 0_usize;
+    let mut failures: Vec<(String, String)> = Vec::new();
     let mut out = Vec::new();
     for (index, test) in list.iter().enumerate() {
         let plan = match ProviderPlan::from_names(&test.provided) {
@@ -177,15 +182,25 @@ pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnost
                 break;
             }
         };
-        if let Err(message) = run_test(&program, path, index, test, &plan) {
-            out.push(diagnostic_item(
+        match run_test(&program, path, index, test, &plan) {
+            Ok(()) => passed = passed.saturating_add(1),
+            Err(message) => failures.push((test.name.clone(), message)),
+        }
+    }
+    if !failures.is_empty() {
+        let passed_u32 = u32::try_from(passed).unwrap_or(u32::MAX);
+        let total_u32 = u32::try_from(total).unwrap_or(u32::MAX);
+        let progress = partial_progress_milli(true, passed_u32, total_u32, false);
+        for (name, message) in failures.iter().take(4) {
+            let detail: String = message.chars().take(180).collect();
+            out.push(diagnostic_progress(
                 "E-ORACLE-TEST",
-                &format!("bplus test `{}` failed: {}", test.name, message.chars().take(240).collect::<String>()),
+                &format!("bplus test `{name}` failed: {detail} ({passed}/{total} passed)"),
                 0,
                 1,
                 false,
+                progress,
             ));
-            break;
         }
     }
     out

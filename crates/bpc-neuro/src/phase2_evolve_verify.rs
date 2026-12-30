@@ -9,6 +9,7 @@ pub struct FormulaCandidateScore {
     pub passed: bool,
     pub improved: bool,
     pub reward_milli: i32,
+    pub progress_milli: i32,
     pub instructions: usize,
 }
 
@@ -49,7 +50,7 @@ pub fn verify_seed_candidates(
         return Vec::new();
     }
     let task = formula_task(seed);
-    let rewards = verify_task_batch(&task, candidates, workers.clamp(1, 4));
+    let rewards = verify_task_batch(&task, candidates, workers.clamp(1, 8));
     let base = baseline_asm(seed);
     candidates
         .iter()
@@ -68,6 +69,7 @@ pub fn verify_seed_candidates(
                 passed,
                 improved: metrics.is_some(),
                 reward_milli: reward.value_milli,
+                progress_milli: reward.progress_milli,
                 instructions: metrics.map_or(0, |value| value.instructions),
             }
         })

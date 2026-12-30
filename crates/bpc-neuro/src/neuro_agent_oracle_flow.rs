@@ -30,8 +30,16 @@ fn apply_iron_oracle(task: &AgentTask, sources: &[String], mut rewards: Vec<Rewa
 pub fn repair_and_verify(
     task: &AgentTask,
     plan: &TaskPlan,
-    sources: &mut [String],
+    sources: &mut Vec<String>,
 ) -> (Vec<Reward>, bool) {
+    let selected = crate::neuro_agent_filter::select_top(
+        task,
+        plan,
+        sources.clone(),
+        crate::neuro_agent_filter::TOP_VERIFY,
+    );
+    sources.clear();
+    sources.extend(selected);
     let requests: Vec<VerifyRequest> = sources
         .iter()
         .map(|source| VerifyRequest::new(task.language, &task.target_file, source))
@@ -47,6 +55,12 @@ pub fn repair_and_verify(
         let Some(source_slot) = sources.get_mut(index) else {
             continue;
         };
+        if !reward.passed && reward.progress_milli > 0 {
+            let unit_items = crate::bottom_up::verify_units(task, source_slot);
+            if !unit_items.is_empty() {
+                reward.diagnostics.extend(unit_items);
+            }
+        }
         if !reward.passed {
             let repaired = repair_source(source_slot, &reward.diagnostics, &task.signature);
             if repaired != *source_slot {

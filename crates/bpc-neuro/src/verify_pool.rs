@@ -9,7 +9,7 @@ use crate::verify_rust_cargo::{cargo_check, cargo_clippy};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub const DEFAULT_WORKERS: usize = 22;
+pub const DEFAULT_WORKERS: usize = 44;
 
 pub fn default_workers() -> usize {
     std::thread::available_parallelism()

@@ -160,6 +160,12 @@ impl Emitter<'_> {
                 .and_then(|row| row.get(position))
                 .cloned()
                 .unwrap_or_default();
+            self.ranges = self
+                .range_rows
+                .get(index)
+                .and_then(|row| row.get(position))
+                .cloned()
+                .unwrap_or_default();
             if plan.is_some_and(|value| value.instr == position) {
                 continue;
             }

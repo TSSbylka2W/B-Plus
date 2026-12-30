@@ -50,6 +50,7 @@ struct Beam {
     phase: Phase,
     axes: CompilerAxes,
     last_kind: u8,
+    kv: AttentionState,
 }
 
 struct DecodeContext<'a> {
@@ -59,7 +60,7 @@ struct DecodeContext<'a> {
     contract: &'a Contract,
     language: CodeLanguage,
     prompt_text: &'a str,
-    prompt_tokens: &'a [u32],
+    prefix_tokens: &'a [u32],
     task_text: &'a str,
     batch_index: usize,
     seed: u32,
@@ -67,7 +68,7 @@ struct DecodeContext<'a> {
 }
 
 impl Beam {
-    fn new(tokens: Vec<u32>, text: String, contract: &Contract) -> Self {
+    fn new(tokens: Vec<u32>, text: String, contract: &Contract, kv: AttentionState) -> Self {
         Self {
             tokens,
             text,
@@ -75,6 +76,7 @@ impl Beam {
             phase: Phase::Header,
             axes: CompilerAxes::new(&contract.return_type),
             last_kind: 0,
+            kv,
         }
     }
 }
@@ -183,12 +185,17 @@ fn gpu_token_logits_for(brain: &BrainModel, tokenizer: &CodeTokenizer) -> Option
     if neurons == 0 || neurons != vocab || brain.shape.layers == 0 {
         return None;
     }
-    let last = brain.shape.layers.saturating_sub(1);
-    let weights = brain.layer(last);
-    if weights.len() != neurons.saturating_mul(vocab) {
+    let expected = neurons.saturating_mul(vocab);
+    let layers: Vec<&[i8]> = brain
+        .response_layers()
+        .into_iter()
+        .map(|layer| brain.layer(layer))
+        .filter(|weights| weights.len() == expected)
+        .collect();
+    if layers.is_empty() || layers.len() != brain.response_layers().len() {
         return None;
     }
-    GpuTokenLogits::new(neurons, vocab, weights).ok()
+    GpuTokenLogits::new_layered(neurons, vocab, &layers).ok()
 }
 
 pub fn decode_batch(
@@ -202,7 +209,15 @@ pub fn decode_batch(
     let batch = batch.clamp(1, crate::spiking_attention::MAX_ATTN_BATCH);
     let header = header_of(request.signature, request.language);
     let prompt_text = format!("{header} ");
-    let prompt_tokens = tokenizer.encode(&prompt_text);
+    let prefix_text = format!(
+        "{prompt_text}{} {} {}",
+        request.task, request.feedback, request.vault_context
+    );
+    let prefix_tokens: Vec<u32> = tokenizer
+        .encode(&prefix_text)
+        .into_iter()
+        .take(MAX_ATTENTION_STEPS)
+        .collect();
     let contract = merge_language(parse_contract(request.signature), request.language);
     let events = prompt_events(tokenizer, request, &prompt_text);
     let (backend, state) = attention_seed(attention, &events, batch);
@@ -226,7 +241,7 @@ pub fn decode_batch(
             contract: &contract,
             language: request.language,
             prompt_text: &prompt_text,
-            prompt_tokens: &prompt_tokens,
+            prefix_tokens: &prefix_tokens,
             task_text: request.task,
             batch_index: index,
             seed,

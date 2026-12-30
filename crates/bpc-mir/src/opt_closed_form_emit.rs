@@ -206,6 +206,34 @@ fn build_guard(
     block
 }
 
+fn end_available(function: &MirFunction, shape: &Shape) -> bool {
+    if function.params.contains(&shape.end) {
+        return true;
+    }
+    function.blocks.get(shape.preheader).is_some_and(|block| {
+        block
+            .instrs
+            .iter()
+            .any(|instr| crate::opt::defined_vreg(instr) == Some(shape.end))
+    })
+}
+
+fn header_const(
+    function: &MirFunction,
+    header: MirBlockId,
+    reg: MirVReg,
+) -> Option<MirConst> {
+    function
+        .blocks
+        .get(header.index())?
+        .instrs
+        .iter()
+        .find_map(|instr| match instr {
+            MirInstr::Const { dest, value } if *dest == reg => Some(value.clone()),
+            _ => None,
+        })
+}
+
 pub fn apply(function: &mut MirFunction, shape: &Shape) -> bool {
     if shape.preheader >= function.blocks.len() || shape.exit >= function.blocks.len() {
         return false;
@@ -222,12 +250,22 @@ pub fn apply(function: &mut MirFunction, shape: &Shape) -> bool {
         return false;
     };
     let mut out = Vec::new();
+    let end = if end_available(function, shape) {
+        shape.end
+    } else {
+        let Some(value) = header_const(function, fallback, shape.end) else {
+            return false;
+        };
+        let dest = fresh_i64(function);
+        out.push(MirInstr::Const { dest, value });
+        dest
+    };
     let one = constant(function, &mut out, 1);
     let diff = binary(
         function,
         &mut out,
         BinaryOp::Subtract,
-        shape.end,
+        end,
         shape.index,
     );
     let count = if shape.inclusive {
@@ -246,7 +284,7 @@ pub fn apply(function: &mut MirFunction, shape: &Shape) -> bool {
     } else {
         BinaryOp::Less
     };
-    let entry_condition = binary(function, &mut out, compare, shape.index, shape.end);
+    let entry_condition = binary(function, &mut out, compare, shape.index, end);
     let Some(preheader) = function.blocks.get_mut(shape.preheader) else {
         return false;
     };

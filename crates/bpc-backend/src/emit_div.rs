@@ -4,6 +4,14 @@ use crate::x64::{AluOp, Cond, Reg, Shift};
 use bpc_parser::ast::BinaryOp;
 
 impl Emitter<'_> {
+    pub(super) fn emit_bare_division(&mut self, remainder: bool) {
+        self.asm.cqo();
+        self.asm.idiv(Reg::Rcx);
+        if remainder {
+            self.asm.mov_reg(Reg::Rax, Reg::Rdx);
+        }
+    }
+
     pub(super) fn emit_runtime_division(&mut self, remainder: bool) {
         let nonzero = self.asm.label();
         let regular = self.asm.label();
@@ -46,6 +54,11 @@ impl Emitter<'_> {
             return Ok(());
         }
         let known = self.known_const(right);
+        let bare_division = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
+            && !crate::emit_proof::division_checks_required(
+                self.range_of(left),
+                self.range_of(right),
+            );
         self.load(left)?;
         let mut handled = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
             && self.emit_const_division(op, known, left);
@@ -57,7 +70,7 @@ impl Emitter<'_> {
         }
         if !handled {
             self.load_into(right, Reg::Rcx)?;
-            self.emit_binary(op, &ty)?;
+            self.emit_binary(op, &ty, bare_division)?;
         }
         self.set_const(dest, None);
         self.store(dest)

@@ -1,0 +1,45 @@
+const CACHE_LINE_BYTES: i64 = 64
+const SHARD_MIN_ITEMS: i64 = 1
+
+fn shard_of(neuron_index: i64, neurons_per_line: i64) -> i64 {
+    if neurons_per_line <= 0 {
+        return neuron_index
+    }
+    return neuron_index / neurons_per_line
+}
+
+fn line_owner(shard: i64, shard_count: i64) -> i64 {
+    if shard_count <= 0 {
+        return shard
+    }
+    return shard % shard_count
+}
+
+fn padded_stride(elements: i64, element_bytes: i64) -> i64 {
+    let raw: i64 = elements * element_bytes
+    let rounded: i64 = ((raw + CACHE_LINE_BYTES - 1) / CACHE_LINE_BYTES) * CACHE_LINE_BYTES
+    return rounded
+}
+
+fn cache_line_offset(elements: i64, element_bytes: i64, line: i64) -> i64 {
+    let stride: i64 = padded_stride(elements: elements, element_bytes: element_bytes)
+    if line < SHARD_MIN_ITEMS {
+        return stride
+    }
+    return (line * CACHE_LINE_BYTES) & (stride & 4095)
+}
+
+fn phase_barrier(phase: i64, shard_count: i64) -> i64 {
+    if shard_count <= 0 {
+        return phase
+    }
+    return (phase / shard_count) * shard_count
+}
+
+fn shard_slice_begin(shard: i64, total_neurons: i64, shard_count: i64) -> i64 {
+    if shard_count <= 0 {
+        return total_neurons
+    }
+    let width: i64 = (total_neurons + shard_count - 1) / shard_count
+    return (shard % shard_count) * width
+}

@@ -57,6 +57,96 @@ pub fn formula_seeds() -> Vec<FormulaSeed> {
             signature: "pub fn negative_flag(value: i64) -> bool",
             source: "pub fn negative_flag(value: i64) -> bool {\n    if value < 0 {\n        return true\n    }\n    return false\n}\n",
         },
+        FormulaSeed {
+            name: "xor_one",
+            signature: "pub fn xor_one(value: i64) -> i64",
+            source: "pub fn xor_one(value: i64) -> i64 {\n    return value ^ 1\n}\n",
+        },
+        FormulaSeed {
+            name: "parity_mix",
+            signature: "pub fn parity_mix(value: i64) -> i64",
+            source: "pub fn parity_mix(value: i64) -> i64 {\n    return (value ^ (value >> 1)) & 1\n}\n",
+        },
+        FormulaSeed {
+            name: "popcount_byte",
+            signature: "pub fn popcount_byte(value: i64) -> i64",
+            source: "pub fn popcount_byte(value: i64) -> i64 {\n    let mut x: i64 = value & 255\n    let mut count: i64 = 0\n    while x != 0 {\n        count += x & 1\n        x >>= 1\n    }\n    return count\n}\n",
+        },
+        FormulaSeed {
+            name: "sat_add_one",
+            signature: "pub fn sat_add_one(value: i64) -> i64",
+            source: "pub fn sat_add_one(value: i64) -> i64 {\n    if value > i64::MAX - 1 {\n        return i64::MAX\n    }\n    return value + 1\n}\n",
+        },
+        FormulaSeed {
+            name: "sat_sub_one",
+            signature: "pub fn sat_sub_one(value: i64) -> i64",
+            source: "pub fn sat_sub_one(value: i64) -> i64 {\n    if value < i64::MIN + 1 {\n        return i64::MIN\n    }\n    return value - 1\n}\n",
+        },
+        FormulaSeed {
+            name: "clamp_byte",
+            signature: "pub fn clamp_byte(value: i64) -> i64",
+            source: "pub fn clamp_byte(value: i64) -> i64 {\n    if value < -128 {\n        return -128\n    }\n    if value > 127 {\n        return 127\n    }\n    return value\n}\n",
+        },
+        FormulaSeed {
+            name: "abs_safe",
+            signature: "pub fn abs_safe(value: i64) -> i64",
+            source: "pub fn abs_safe(value: i64) -> i64 {\n    if value == i64::MIN {\n        return i64::MAX\n    }\n    if value < 0 {\n        return -value\n    }\n    return value\n}\n",
+        },
+        FormulaSeed {
+            name: "sign_expr",
+            signature: "pub fn sign_expr(value: i64) -> i64",
+            source: "pub fn sign_expr(value: i64) -> i64 {\n    if value > 0 {\n        return 1\n    }\n    if value < 0 {\n        return -1\n    }\n    return 0\n}\n",
+        },
+        FormulaSeed {
+            name: "pack_nibbles",
+            signature: "pub fn pack_nibbles(value: i64) -> i64",
+            source: "pub fn pack_nibbles(value: i64) -> i64 {\n    return ((value & 15) << 8) | ((value >> 4) & 15)\n}\n",
+        },
+        FormulaSeed {
+            name: "low_byte",
+            signature: "pub fn low_byte(value: i64) -> i64",
+            source: "pub fn low_byte(value: i64) -> i64 {\n    return value & 255\n}\n",
+        },
+        FormulaSeed {
+            name: "clear_high",
+            signature: "pub fn clear_high(value: i64) -> i64",
+            source: "pub fn clear_high(value: i64) -> i64 {\n    return value & 65535\n}\n",
+        },
+        FormulaSeed {
+            name: "shift_hash",
+            signature: "pub fn shift_hash(value: i64) -> i64",
+            source: "pub fn shift_hash(value: i64) -> i64 {\n    return value ^ (value >> 32)\n}\n",
+        },
+        FormulaSeed {
+            name: "rotate_low_byte",
+            signature: "pub fn rotate_low_byte(value: i64) -> i64",
+            source: "pub fn rotate_low_byte(value: i64) -> i64 {\n    return ((value & 127) << 1) | ((value >> 7) & 1)\n}\n",
+        },
+        FormulaSeed {
+            name: "linear_mix",
+            signature: "pub fn linear_mix(value: i64) -> i64",
+            source: "pub fn linear_mix(value: i64) -> i64 {\n    return (value & 1023) * 3 + 1\n}\n",
+        },
+        FormulaSeed {
+            name: "min_zero",
+            signature: "pub fn min_zero(value: i64) -> i64",
+            source: "pub fn min_zero(value: i64) -> i64 {\n    if value < 0 {\n        return value\n    }\n    return 0\n}\n",
+        },
+        FormulaSeed {
+            name: "max_zero",
+            signature: "pub fn max_zero(value: i64) -> i64",
+            source: "pub fn max_zero(value: i64) -> i64 {\n    if value > 0 {\n        return value\n    }\n    return 0\n}\n",
+        },
+        FormulaSeed {
+            name: "half_floor",
+            signature: "pub fn half_floor(value: i64) -> i64",
+            source: "pub fn half_floor(value: i64) -> i64 {\n    return value / 2\n}\n",
+        },
+        FormulaSeed {
+            name: "is_power_two",
+            signature: "pub fn is_power_two(value: i64) -> bool",
+            source: "pub fn is_power_two(value: i64) -> bool {\n    if value <= 0 {\n        return false\n    }\n    return (value & (value - 1)) == 0\n}\n",
+        },
     ]
 }
 

@@ -2,6 +2,9 @@ pub const REWARD_SUCCESS_MILLI: i32 = 1000;
 pub const REWARD_SYNTAX_MILLI: i32 = -500;
 pub const REWARD_STYLE_MILLI: i32 = -200;
 pub const REWARD_FLOOR_MILLI: i32 = -4000;
+pub use crate::verify_progress::{
+    diagnostic_item, diagnostic_progress, partial_progress_milli,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CodeLanguage {
@@ -53,6 +56,7 @@ pub struct VerifyDiagnostic {
     pub end: u32,
     pub penalty_milli: i32,
     pub syntax: bool,
+    pub progress_milli: i32,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -60,6 +64,7 @@ pub struct Reward {
     pub value_milli: i32,
     pub prefix_milli: i32,
     pub structure_milli: i32,
+    pub progress_milli: i32,
     pub passed: bool,
     pub syntax_errors: usize,
     pub style_errors: usize,
@@ -139,6 +144,7 @@ impl Reward {
         let mut syntax_errors = 0_usize;
         let mut style_errors = 0_usize;
         let mut total = 0_i32;
+        let mut progress = 0_i32;
         for item in &diagnostics {
             if item.syntax {
                 syntax_errors = syntax_errors.saturating_add(1);
@@ -146,9 +152,15 @@ impl Reward {
                 style_errors = style_errors.saturating_add(1);
             }
             total = total.saturating_add(item.penalty_milli);
+            progress = progress.max(item.progress_milli);
         }
+        let value = total.saturating_add(progress).clamp(
+            REWARD_FLOOR_MILLI,
+            REWARD_SUCCESS_MILLI.saturating_sub(1),
+        );
         Self {
-            value_milli: total.clamp(REWARD_FLOOR_MILLI, REWARD_SUCCESS_MILLI),
+            value_milli: value,
+            progress_milli: progress,
             passed: false,
             syntax_errors,
             style_errors,
@@ -211,7 +223,11 @@ impl Reward {
         };
         let error_start = first.start;
         let error_end = first.end.max(first.start.saturating_add(1));
-        let positive = 80_i32.saturating_add(self.prefix_milli / 20).min(200);
+        let progress_bonus = self.progress_milli / 10;
+        let positive = 80_i32
+            .saturating_add(self.prefix_milli / 20)
+            .saturating_add(progress_bonus)
+            .min(400);
         let negative = 300_i32
             .saturating_add(first.penalty_milli.abs() / 2)
             .min(900)
@@ -263,23 +279,4 @@ impl Reward {
     }
 }
 
-pub fn diagnostic_item(
-    code: &str,
-    message: &str,
-    start: u32,
-    end: u32,
-    syntax: bool,
-) -> VerifyDiagnostic {
-    VerifyDiagnostic {
-        code: code.to_owned(),
-        message: message.to_owned(),
-        start,
-        end: if end < start { start } else { end },
-        penalty_milli: if syntax {
-            REWARD_SYNTAX_MILLI
-        } else {
-            REWARD_STYLE_MILLI
-        },
-        syntax,
-    }
-}
+

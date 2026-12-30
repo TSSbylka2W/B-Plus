@@ -40,7 +40,12 @@ impl Emitter<'_> {
         self.store_from(dest, target)
     }
 
-    pub(super) fn emit_binary(&mut self, op: BinaryOp, ty: &Ty) -> Result<(), BackendError> {
+    pub(super) fn emit_binary(
+        &mut self,
+        op: BinaryOp,
+        ty: &Ty,
+        bare_division: bool,
+    ) -> Result<(), BackendError> {
         if is_float(ty) {
             return self.emit_float_binary(op);
         }
@@ -48,6 +53,8 @@ impl Emitter<'_> {
             BinaryOp::Add => self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx),
             BinaryOp::Subtract => self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rcx),
             BinaryOp::Multiply => self.asm.imul(Reg::Rax, Reg::Rcx),
+            BinaryOp::Divide if bare_division => self.emit_bare_division(false),
+            BinaryOp::Remainder if bare_division => self.emit_bare_division(true),
             BinaryOp::Divide => self.emit_runtime_division(false),
             BinaryOp::Remainder => self.emit_runtime_division(true),
             BinaryOp::BitAnd => self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx),

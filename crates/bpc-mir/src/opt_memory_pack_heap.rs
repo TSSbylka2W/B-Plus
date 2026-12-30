@@ -46,7 +46,7 @@ fn apply_candidate(
     let slot = MirSlotId::new(function.slots.len());
     function.slots.push(MirSlot {
         bytes,
-        align: 8,
+        align: if bytes >= 32 { 64 } else { 8 },
         unique: false,
         disjoint: false,
     });

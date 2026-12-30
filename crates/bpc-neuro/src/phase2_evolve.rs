@@ -1,14 +1,12 @@
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
-use crate::compiler_axes::{AXIS_CONTRACT, hash_text};
-use crate::phase2_evolve_seeds::{FormulaSeed, formula_seeds};
-use crate::phase2_evolve_verify::verify_seed_candidates;
+use crate::compiler_axes::AXIS_CONTRACT;
+use crate::phase2_evolve_seeds::FormulaSeed;
 use crate::phase2_types::Phase2Config;
 use crate::spiking_attention::{
     AttentionConfig, AttentionState, KV_DIM, SpikingAttention, pack_event,
 };
 use crate::spiking_attention_cpu::run_cpu_reference;
-use crate::verify_pool_types::Reward;
 use crate::Result;
 use std::path::Path;
 
@@ -24,13 +22,6 @@ pub struct FormulaSearchOutcome {
     pub best_reward_milli: i32,
     pub stdp_updates: usize,
     pub backend: String,
-}
-
-struct SeedOutcome {
-    variants: usize,
-    verified: usize,
-    backend: String,
-    improved: Option<(String, i32, usize)>,
 }
 
 fn deduplicate(sources: Vec<String>, baseline: &str) -> Vec<String> {
@@ -98,21 +89,22 @@ fn attention_rows(
     ("cpu-reference".to_owned(), AttentionState::zero(rows.len(), KV_DIM))
 }
 
-fn rank_variants(
-    seed: &FormulaSeed,
+pub(crate) fn rank_variants(
+    _seed: &FormulaSeed,
     raw: Vec<String>,
     brain: &BrainModel,
     tokenizer: &CodeTokenizer,
     attention: Option<&SpikingAttention>,
+    baseline: &str,
 ) -> (String, Vec<String>) {
-    let variants = deduplicate(raw, seed.source);
+    let variants = deduplicate(raw, baseline);
     let rows: Vec<Vec<u32>> = variants
         .iter()
         .map(|source| tokenizer.encode(source).into_iter().take(96).collect())
         .collect();
     let (backend, state) = attention_rows(attention, &rows);
-    let base_cost = crate::neuro_agent_opt::estimate_cost(seed.source);
-    let base_len = i64::try_from(seed.source.len()).unwrap_or(i64::MAX);
+    let base_cost = crate::neuro_agent_opt::estimate_cost(baseline);
+    let base_len = i64::try_from(baseline.len()).unwrap_or(i64::MAX);
     let mut scored: Vec<(i64, usize, String)> = variants
         .into_iter()
         .enumerate()
@@ -154,105 +146,12 @@ fn rank_variants(
     (backend, scored.into_iter().map(|(_, _, source)| source).collect())
 }
 
-fn strengthen(
-    root: &Path,
-    brain: &mut BrainModel,
-    tokenizer: &CodeTokenizer,
-    seed: &FormulaSeed,
-    source: &str,
-    reward_milli: i32,
-) -> Result<(i32, usize)> {
-    let boosted = reward_milli.saturating_mul(2).saturating_add(1).max(2001);
-    let mut reward = Reward::default();
-    reward.passed = true;
-    reward.value_milli = boosted;
-    let (tokens, rewards) =
-        crate::verify_pool::dense_reward_vectors(tokenizer, source, &reward);
-    let updates = crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &rewards);
-    let _ = crate::vault_bridge_opt::record_formula(
-        root,
-        seed.name,
-        seed.source,
-        source,
-        boosted,
-    )?;
-    Ok((boosted, updates))
-}
-
-fn search_seed(
-    root: &Path,
-    brain: &mut BrainModel,
-    tokenizer: &CodeTokenizer,
-    attention: Option<&SpikingAttention>,
-    seed: &FormulaSeed,
-    config: &Phase2Config,
-) -> Result<SeedOutcome> {
-    let raw = crate::formula_mutate::generate_variants(
-        seed.source,
-        config.formula_batch.max(1),
-        hash_text(seed.signature),
-    );
-    let variants = raw.len();
-    let (backend, ranked) = rank_variants(seed, raw, brain, tokenizer, attention);
-    let candidates: Vec<String> = ranked.into_iter().take(MAX_VERIFY_PER_SEED).collect();
-    let scores = verify_seed_candidates(seed, &candidates, crate::verify_pool::default_workers());
-    let mut improved = None;
-    for (index, score) in scores.iter().enumerate() {
-        if !score.passed || !score.improved {
-            continue;
-        }
-        let Some(source) = candidates.get(index) else {
-            continue;
-        };
-        let (boosted, updates) =
-            strengthen(root, brain, tokenizer, seed, source, score.reward_milli)?;
-        improved = Some((source.clone(), boosted, updates));
-        break;
-    }
-    Ok(SeedOutcome {
-        variants,
-        verified: candidates.len(),
-        backend,
-        improved,
-    })
-}
-
 pub fn run_formula_search(
     root: &Path,
     config: &Phase2Config,
     brain: &mut BrainModel,
 ) -> Result<FormulaSearchOutcome> {
-    let seeds = formula_seeds();
-    let count = config.formula_seeds.min(seeds.len());
-    let mut outcome = FormulaSearchOutcome::default();
-    if count == 0 {
-        return Ok(outcome);
-    }
-    let tokenizer = CodeTokenizer::seeded();
-    let attention = SpikingAttention::new().ok();
-    for seed in seeds.iter().take(count) {
-        let current = search_seed(
-            root,
-            brain,
-            &tokenizer,
-            attention.as_ref(),
-            seed,
-            config,
-        )?;
-        outcome.seeds = outcome.seeds.saturating_add(1);
-        outcome.variants = outcome.variants.saturating_add(current.variants);
-        outcome.verified = outcome.verified.saturating_add(current.verified);
-        if outcome.backend.is_empty() || current.backend == "gpu-wgpu" {
-            outcome.backend = current.backend;
-        }
-        if let Some((_, reward, updates)) = current.improved {
-            outcome.improved = outcome.improved.saturating_add(1);
-            outcome.saved = outcome.saved.saturating_add(1);
-            outcome.stdp_updates = outcome.stdp_updates.saturating_add(updates);
-            outcome.best_reward_milli = outcome.best_reward_milli.max(reward);
-        }
-    }
-    Ok(outcome)
+    crate::phase2_evolve_cycle::run_formula_evolution(root, config, brain)
 }
 
 #[cfg(test)]

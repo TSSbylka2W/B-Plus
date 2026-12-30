@@ -21,6 +21,8 @@ pub struct Emitter<'a> {
     pub(super) addr_desc: Vec<Option<crate::emit_addr::AddrDesc>>,
     pub(super) addr_deps: Vec<Vec<usize>>,
     pub(super) nonneg: Vec<bool>,
+    pub(super) range_rows: Vec<Vec<Vec<bpc_mir::Range>>>,
+    pub(super) ranges: Vec<bpc_mir::Range>,
     pub(super) vec_avx: bool,
     pub(super) vec_cache: Vec<(i32, crate::x64::Xmm)>,
     saved_regs: Vec<Reg>,

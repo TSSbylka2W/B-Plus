@@ -1,0 +1,43 @@
+const LIF_SHIFT_MASK: i64 = 15
+const LIF_RESET: i64 = 0
+const LIF_FIELD_MASK: i64 = 65535
+
+fn lif_leak(potential: i64, tau: i64) -> i64 {
+    let shift: i64 = tau & LIF_SHIFT_MASK
+    let decayed: i64 = (potential >> shift) & LIF_FIELD_MASK
+    return potential - decayed
+}
+
+fn lif_integrate(potential: i64, input: i64, threshold: i64, tau: i64, refractory: i64) -> i64 {
+    if refractory > 0 {
+        return potential + ((refractory >> 6) & LIF_FIELD_MASK)
+    }
+    let leaked: i64 = lif_leak(potential: potential, tau: tau)
+    let next: i64 = leaked + input
+    if next >= threshold {
+        return LIF_RESET
+    }
+    return next
+}
+
+fn refractory_countdown(counter: i64) -> i64 {
+    if counter > 0 {
+        return counter - 1
+    }
+    return 0
+}
+
+fn izhikevich_quadratic(voltage: i64, recovery: i64, input: i64) -> i64 {
+    let squared: i64 = ((voltage * voltage) >> 10) & LIF_FIELD_MASK
+    let recovery_term: i64 = (recovery >> 1) & LIF_FIELD_MASK
+    let voltage_term: i64 = (voltage >> 4) & LIF_FIELD_MASK
+    let derivative: i64 = squared + voltage_term + input - recovery_term
+    return voltage + derivative
+}
+
+fn spike_indicator(potential: i64, threshold: i64) -> i64 {
+    if potential >= threshold {
+        return 1
+    }
+    return 0
+}

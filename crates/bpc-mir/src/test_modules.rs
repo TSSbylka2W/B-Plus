@@ -112,3 +112,5 @@ pub mod opt_tropical_select_tests;
 pub mod opt_vectorize_tests;
 #[path = "opt_whole_program_tests.rs"]
 pub mod opt_whole_program_tests;
+#[path = "verify_tv_tests.rs"]
+pub mod verify_tv_tests;

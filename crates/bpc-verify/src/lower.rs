@@ -22,6 +22,7 @@ pub fn lower_source(source: &str, file: &str) -> Result<MirProgram, Vec<Diagnost
         bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
     bpc_mir::optimize_program(&mut mir);
     bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
+    bpc_mir::verify_linear(&mir, file).map_err(|error| error.into_diagnostics())?;
     Ok(mir)
 }
 

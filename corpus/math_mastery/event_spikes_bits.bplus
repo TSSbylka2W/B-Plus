@@ -1,0 +1,55 @@
+const SPIKE_WORD_BITS: i64 = 63
+const SPIKE_CLEAR_LOWEST: i64 = 1
+const SPIKE_FIELD_MASK: i64 = 4611686018427387903
+
+fn spike_pop_lowest(mask: i64) -> i64 {
+    return mask & (mask - SPIKE_CLEAR_LOWEST)
+}
+
+fn spike_empty(mask: i64) -> bool {
+    return mask == 0
+}
+
+fn spike_has_any(mask: i64) -> bool {
+    return mask != 0
+}
+
+fn spike_pack(mask: i64, bit: i64) -> i64 {
+    let position: i64 = bit & SPIKE_WORD_BITS
+    return mask | (1 << position)
+}
+
+fn spike_lowest_index(mask: i64) -> i64 {
+    var rest: i64 = mask
+    var index: i64 = 0
+    while rest > 0 && index < 64 {
+        if (rest & 1) != 0 {
+            return index
+        }
+        rest = (rest >> 1) & SPIKE_FIELD_MASK
+        index += 1
+    }
+    return -1
+}
+
+fn spike_count(mask: i64) -> i64 {
+    var rest: i64 = mask
+    var total: i64 = 0
+    while rest != 0 {
+        rest = spike_pop_lowest(mask: rest)
+        total += 1
+    }
+    return total
+}
+
+fn trace_decay(mask: i64) -> i64 {
+    return ((mask >> 1) & SPIKE_FIELD_MASK) | (mask & 1)
+}
+
+fn trace_union(first: i64, second: i64) -> i64 {
+    return first | second
+}
+
+fn bitplane_word(bit_index: i64) -> i64 {
+    return 1 << (bit_index & SPIKE_WORD_BITS)
+}

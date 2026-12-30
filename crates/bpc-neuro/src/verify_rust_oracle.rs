@@ -1,7 +1,8 @@
 use crate::neuro_agent::AgentTask;
+use crate::oracle_test_output::{parse_rust_test_output, rust_failure_message, rust_progress};
 use crate::oracle_tests::rust_test_module;
 use crate::rust_oracle_json::parse_rustc_json;
-use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_item};
+use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_item, diagnostic_progress};
 use std::collections::HashMap;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -165,20 +166,19 @@ fn execute_rust(exe_path: &Path, dir: &Path, stem: &str, source_len: usize) -> O
     match run_capture(&mut run, TEST_TIMEOUT, dir, &format!("{stem}.run")) {
         Ok(captured) if captured.success => None,
         Ok(captured) => {
+            let summary = parse_rust_test_output(&captured.stdout, &captured.stderr);
             let combined = format!("{}\n{}", captured.stdout, captured.stderr);
             let code = if combined.contains("zero-alloc violated") {
                 "E-QUALITY-ALLOC"
             } else {
                 "E-ORACLE-TEST"
             };
-            Some(error_diagnostic(
-                code,
-                &format!(
-                    "rust tests failed: {}",
-                    failure_snippet(&captured.stdout, &captured.stderr)
-                ),
-                source_len,
-            ))
+            let message = if code == "E-QUALITY-ALLOC" {
+                format!("zero-alloc violated: {}", rust_failure_message(&summary))
+            } else {
+                rust_failure_message(&summary)
+            };
+            Some(progress_diagnostic(code, &message, source_len, rust_progress(&summary)))
         }
         Err(error) => Some(error_diagnostic(
             "E-ORACLE-TIMEOUT",
@@ -186,6 +186,23 @@ fn execute_rust(exe_path: &Path, dir: &Path, stem: &str, source_len: usize) -> O
             source_len,
         )),
     }
+}
+
+fn progress_diagnostic(
+    code: &str,
+    message: &str,
+    len: usize,
+    progress_milli: i32,
+) -> VerifyDiagnostic {
+    let end = u32::try_from(len.min(1)).unwrap_or(1);
+    diagnostic_progress(
+        code,
+        &message.chars().take(300).collect::<String>(),
+        0,
+        end,
+        false,
+        progress_milli,
+    )
 }
 
 fn cleanup_rust_oracle(rs_path: &Path, exe_path: &Path, dir: &Path, stem: &str) {

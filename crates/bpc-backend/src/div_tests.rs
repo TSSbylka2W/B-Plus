@@ -53,6 +53,39 @@ fn pe_image_includes_checked_division_abort_message() {
 
 #[cfg(windows)]
 #[test]
+fn runtime_division_with_proven_nonzero_divisor_matches() {
+    let source = "fn main() {\n let x: i64 = read_i64()\n let d: i64 = (x & 7) + 1\n print_i64(x / d)\n print_i64(x % d)\n}\n";
+    let image = compile_windows(source);
+    let path = std::env::temp_dir().join(format!("bpc-div-proof-{}.exe", std::process::id()));
+    if let Err(error) = std::fs::write(&path, &image) {
+        panic!("write exe failed: {error}");
+    }
+    let child = Command::new(&path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match child {
+        Ok(child) => child,
+        Err(error) => panic!("spawn failed: {error}"),
+    };
+    if let Some(mut stdin) = child.stdin.take()
+        && let Err(error) = stdin.write_all(b"100\n")
+    {
+        panic!("write stdin failed: {error}");
+    }
+    let output = match child.wait_with_output() {
+        Ok(output) => output,
+        Err(error) => panic!("wait failed: {error}"),
+    };
+    let _ = std::fs::remove_file(&path);
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout.trim(), "20\n0");
+}
+
+#[cfg(windows)]
+#[test]
 fn runtime_division_by_zero_aborts_with_exit_134() {
     let source =
         "fn main() {\n let a: i64 = read_i64()\n let b: i64 = read_i64()\n print_i64(a / b)\n}\n";

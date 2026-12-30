@@ -149,6 +149,7 @@ pub fn lower_resolved(
         bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
     bpc_mir::optimize_program_with_granlund(&mut mir);
     bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
+    bpc_mir::verify_linear(&mir, file).map_err(|error| error.into_diagnostics())?;
     let hard = hard_vector_check::check(parsed, &mir, file);
     if !hard.is_empty() {
         return Err(hard);
@@ -177,6 +178,7 @@ pub fn lower_parsed_with_providers(
         bpc_mir::lower_program(&hir, &bir, file).map_err(|error| error.into_diagnostics())?;
     bpc_mir::optimize_program_with_granlund(&mut mir);
     bpc_mir::verify_program(&mir, file).map_err(|error| error.into_diagnostics())?;
+    bpc_mir::verify_linear(&mir, file).map_err(|error| error.into_diagnostics())?;
     let hard = hard_vector_check::check(program, &mir, file);
     if !hard.is_empty() {
         return Err(hard);

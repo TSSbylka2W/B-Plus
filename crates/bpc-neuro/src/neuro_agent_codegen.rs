@@ -134,7 +134,7 @@ fn push_candidate(out: &mut Vec<String>, source: &str, optimize: bool) {
     }
 }
 
-fn collect_candidates(request: &CodeGenRequest<'_>) -> Vec<String> {
+fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<String> {
     let task = request.task;
     let plan = request.plan;
     let mut out = Vec::new();
@@ -169,7 +169,7 @@ fn collect_candidates(request: &CodeGenRequest<'_>) -> Vec<String> {
         request.brain,
         request.tokenizer,
         &decode,
-        2,
+        width,
         request.salt,
     );
     for source in decoded {
@@ -248,8 +248,15 @@ fn rank_candidates(
 }
 
 pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
+    let gpu = crate::batch_width::gpu_ready(
+        request.attention.is_some(),
+        request.brain.shape.layers,
+        request.brain.shape.neurons,
+        request.tokenizer.len(),
+    );
+    let width = crate::batch_width::width(request.batch, gpu);
     let typed = crate::typed_synth::candidates(request.task, request.vault);
-    let candidates = collect_candidates(request);
+    let candidates = collect_candidates(request, width);
     let candidate_count = candidates.len().max(1);
     let (backend, state) = attention_seed(request, candidate_count);
     let axes = CompilerAxes::from_signature(
@@ -269,7 +276,7 @@ pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
         }
     }
     let ranked = ordered;
-    let count = request.batch.clamp(1, 16);
+    let count = width;
     let mut sources = Vec::with_capacity(count);
     if ranked.is_empty() {
         sources.push(format!("{}\n", header_line(request.task)));

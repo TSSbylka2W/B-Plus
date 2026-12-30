@@ -56,6 +56,8 @@ impl<'a> Emitter<'a> {
             addr_desc,
             addr_deps,
             nonneg: Vec::new(),
+            range_rows: Vec::new(),
+            ranges: Vec::new(),
             vec_avx: false,
             vec_cache: Vec::new(),
             saved_regs: allocation.saved,
@@ -70,7 +72,17 @@ impl<'a> Emitter<'a> {
         let epilogue = self.asm.label();
         let plans = crate::emit_opt::plan(self.function);
         let func_skips = crate::emit_opt::dead_func_addrs(self.function);
-        let nonneg_positions = bpc_mir::nonnegative_positions(self.function);
+        let range_rows = bpc_mir::position_ranges(self.function);
+        let nonneg_positions: Vec<Vec<Vec<bool>>> = range_rows
+            .iter()
+            .map(|block| {
+                block
+                    .iter()
+                    .map(|row| row.iter().map(|range| range.lo >= 0).collect())
+                    .collect()
+            })
+            .collect();
+        self.range_rows = range_rows;
         self.prologue()?;
         let entry = crate::emit_util::block_label(&labels, self.function.entry)
             .map_err(|_| BackendError::new("missing entry block"))?;

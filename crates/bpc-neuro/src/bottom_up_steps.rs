@@ -1,0 +1,206 @@
+use crate::batch_width;
+use crate::bottom_up_micro::{MicroCycle, run_micro_cycle};
+pub use crate::bottom_up_micro::MicroResult;
+use crate::bottom_up_plan::plan_micro_steps;
+use crate::brain_model::BrainModel;
+use crate::code_tokenizer::CodeTokenizer;
+use crate::neuro_agent::{AgentMeta, AgentTask};
+use crate::spiking_attention::SpikingAttention;
+use std::path::Path;
+
+const MICRO_WORKERS: usize = 4;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct BottomUpContext {
+    pub results: Vec<MicroResult>,
+    pub signatures: Vec<String>,
+    pub context: String,
+    pub helper_source: String,
+    pub pipeline: String,
+}
+
+fn store_and_context(
+    root: &Path,
+    task: &AgentTask,
+    outcome: &mut BottomUpContext,
+    result: &MicroResult,
+    index: usize,
+) {
+    if !result.verified {
+        return;
+    }
+    if crate::vault_bridge_opt::store_function_signature(
+        root,
+        &task.target_file,
+        task.language,
+        index.saturating_add(1000),
+        &result.signature,
+    )
+    .is_ok()
+    {
+        outcome.signatures.push(result.signature.clone());
+        outcome.context.push_str(&format!(
+            "\nverified_helper_signature: {}\n",
+            result.signature
+        ));
+    }
+    if !outcome.helper_source.is_empty() {
+        outcome.helper_source.push('\n');
+    }
+    outcome.helper_source.push_str(&result.source);
+    if !outcome.helper_source.ends_with('\n') {
+        outcome.helper_source.push('\n');
+    }
+}
+
+fn run_steps(
+    cycle: &MicroCycle<'_>,
+    task: &AgentTask,
+    steps: &[crate::bottom_up_plan::MicroStep],
+) -> Vec<Option<MicroResult>> {
+    let mut results: Vec<Option<MicroResult>> = vec![None; steps.len()];
+    std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(steps.len());
+        for (index, step) in steps.iter().enumerate() {
+            handles.push(scope.spawn(move || {
+                (index, run_micro_cycle(cycle, task, step, index))
+            }));
+        }
+        for handle in handles {
+            if let Ok((index, result)) = handle.join()
+                && let Some(slot) = results.get_mut(index)
+            {
+                *slot = Some(result);
+            }
+        }
+    });
+    results
+}
+
+pub fn synthesize_bottom_up(
+    root: &Path,
+    task: &AgentTask,
+    brain: &BrainModel,
+    tokenizer: &CodeTokenizer,
+    attention: Option<&SpikingAttention>,
+    vault: &str,
+    meta: &mut AgentMeta,
+) -> BottomUpContext {
+    let steps = plan_micro_steps(task);
+    let mut outcome = BottomUpContext::default();
+    if steps.is_empty() {
+        return outcome;
+    }
+    let gpu = batch_width::gpu_ready(
+        attention.is_some(),
+        brain.shape.layers,
+        brain.shape.neurons,
+        tokenizer.len(),
+    );
+    let workers = steps.len().min(MICRO_WORKERS).max(1);
+    let verify_workers = (crate::verify_pool::DEFAULT_WORKERS / workers).max(1);
+    let cycle = MicroCycle {
+        brain,
+        tokenizer,
+        attention,
+        vault,
+        gpu,
+        verify_workers,
+    };
+    let results = run_steps(&cycle, task, &steps);
+    meta.trace.push(format!(
+        "BottomUp workers={} steps={} gpu={} verify_workers={}",
+        workers,
+        steps.len(),
+        gpu,
+        verify_workers
+    ));
+    for (index, slot) in results.into_iter().enumerate() {
+        let Some(result) = slot else {
+            continue;
+        };
+        store_and_context(root, task, &mut outcome, &result, index);
+        meta.trace.push(format!(
+            "BottomUp step={} name={} verified={} band={} lines={} progress={}",
+            index.saturating_add(1),
+            steps[index].name,
+            result.verified,
+            result.in_band,
+            result.lines,
+            result.progress_milli
+        ));
+        outcome.results.push(result);
+    }
+    if let Some(pipeline) = crate::bottom_up_pipeline::compose_pipeline(task, &outcome.results) {
+        meta.trace.push(format!(
+            "BottomUp pipeline=composed bytes={}",
+            pipeline.len()
+        ));
+        outcome.pipeline = pipeline;
+    }
+    outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::synthesize_bottom_up;
+    use crate::brain_model::{BrainModel, BrainShape};
+    use crate::code_tokenizer::CodeTokenizer;
+    use crate::neuro_agent::{AgentMeta, AgentTask};
+    use crate::verify_pool_types::CodeLanguage;
+
+    #[test]
+    fn micro_cycle_traces_steps_and_verifies_candidates() {
+        let root = std::env::temp_dir().join(format!("bpc-bottom-steps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let Some(shape) = BrainShape::new(16, 1).ok() else {
+            return;
+        };
+        let Ok(brain) = BrainModel::new(shape) else {
+            return;
+        };
+        let tokenizer = CodeTokenizer::seeded();
+        let task = AgentTask::new(
+            CodeLanguage::Rust,
+            "src/frame.rs",
+            "pub fn frame_calc(header: i64, payload: i64) -> i64",
+        )
+        .with_spec(
+            "Magic nibble is header & 15 and must equal 8. Version is header >> 4 and must equal 2. Length is header >> 8 and must be at most 256. Result combines length, flags and checksum.",
+        );
+        let mut meta = AgentMeta::default();
+        let outcome = synthesize_bottom_up(
+            &root,
+            &task,
+            &brain,
+            &tokenizer,
+            None,
+            "",
+            &mut meta,
+        );
+        assert!(outcome.results.len() >= 2, "{:?}", meta.trace);
+        assert_eq!(
+            meta.trace
+                .iter()
+                .filter(|line| line.starts_with("BottomUp step="))
+                .count(),
+            outcome.results.len()
+        );
+        assert!(
+            meta.trace
+                .iter()
+                .any(|line| line.starts_with("BottomUp workers=")),
+            "{:?}",
+            meta.trace
+        );
+        assert!(
+            outcome
+                .results
+                .iter()
+                .all(|item| !item.verified || item.lines >= 1),
+            "{:?}",
+            meta.trace
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

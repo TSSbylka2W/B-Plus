@@ -24,25 +24,34 @@ pub fn fold_binary(op: BinaryOp, left: u64, right: u64, ty: &Ty) -> Option<u64> 
     }
     let a = left.cast_signed();
     let b = right.cast_signed();
+    let unsigned = matches!(ty, Ty::Int(kind) if !kind.is_signed());
+    let shift = shift_amount(right);
     let value = match op {
         BinaryOp::Add => left.wrapping_add(right),
         BinaryOp::Subtract => left.wrapping_sub(right),
         BinaryOp::Multiply => left.wrapping_mul(right),
+        BinaryOp::Divide if unsigned => left.checked_div(right)?,
         BinaryOp::Divide => a.checked_div(b)?.cast_unsigned(),
+        BinaryOp::Remainder if unsigned => left.checked_rem(right)?,
         BinaryOp::Remainder => a.checked_rem(b)?.cast_unsigned(),
         BinaryOp::BitAnd => left & right,
         BinaryOp::BitOr => left | right,
         BinaryOp::BitXor => left ^ right,
-        BinaryOp::ShiftLeft => left.wrapping_shl(shift_amount(right)),
-        BinaryOp::ShiftRight => a.wrapping_shr(shift_amount(right)).cast_unsigned(),
+        BinaryOp::ShiftLeft => left.wrapping_shl(shift),
+        BinaryOp::ShiftRight if unsigned => left.wrapping_shr(shift),
+        BinaryOp::ShiftRight => a.wrapping_shr(shift).cast_unsigned(),
         BinaryOp::Equal => u64::from(left == right),
         BinaryOp::NotEqual => u64::from(left != right),
+        BinaryOp::Less if unsigned => u64::from(left < right),
         BinaryOp::Less => u64::from(a < b),
+        BinaryOp::LessEqual if unsigned => u64::from(left <= right),
         BinaryOp::LessEqual => u64::from(a <= b),
+        BinaryOp::Greater if unsigned => u64::from(left > right),
         BinaryOp::Greater => u64::from(a > b),
+        BinaryOp::GreaterEqual if unsigned => u64::from(left >= right),
         BinaryOp::GreaterEqual => u64::from(a >= b),
-        BinaryOp::LogicalAnd => u64::from(a != 0 && b != 0),
-        BinaryOp::LogicalOr => u64::from(a != 0 || b != 0),
+        BinaryOp::LogicalAnd => u64::from(left != 0 && right != 0),
+        BinaryOp::LogicalOr => u64::from(left != 0 || right != 0),
     };
     Some(value)
 }

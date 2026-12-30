@@ -1,6 +1,7 @@
 use crate::bottom_up_parse::{FunctionUnit, extract_functions};
 use crate::iron_oracle::verify_task_diagnostics;
 use crate::neuro_agent::AgentTask;
+use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_progress};
 use crate::Result;
 use std::path::Path;
 
@@ -15,6 +16,36 @@ pub struct BottomUpReport {
 
 fn needs_decomposition(source: &str, units: &[FunctionUnit]) -> bool {
     units.len() > 1 || source.lines().count() > 100
+}
+
+pub fn verify_units(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
+    let units = extract_functions(source);
+    if units.len() <= 1 {
+        return Vec::new();
+    }
+    let target = crate::decoder_guard::parse_contract(&task.signature).name;
+    let mut out = Vec::new();
+    for unit in &units {
+        if unit.name == target {
+            continue;
+        }
+        let verify_task = AgentTask::new(task.language, &task.target_file, &unit.signature)
+            .with_quality(task.quality);
+        for item in verify_task_diagnostics(&verify_task, source).into_iter().take(2) {
+            out.push(diagnostic_progress(
+                &item.code,
+                &format!("unit `{}`: {}", unit.name, item.message),
+                item.start,
+                item.end,
+                item.syntax,
+                item.progress_milli,
+            ));
+        }
+        if out.len() >= 4 {
+            break;
+        }
+    }
+    out
 }
 
 pub fn process_success(
@@ -34,9 +65,10 @@ pub fn process_success(
     for (index, unit) in units.iter().enumerate() {
         let verify_task = AgentTask::new(task.language, &task.target_file, &unit.signature);
         let diagnostics = verify_task_diagnostics(&verify_task, source);
-        if diagnostics.is_empty() {
-            report.verified = report.verified.saturating_add(1);
+        if !diagnostics.is_empty() {
+            continue;
         }
+        report.verified = report.verified.saturating_add(1);
         if crate::vault_bridge_opt::store_function_signature(
             root,
             &task.target_file,

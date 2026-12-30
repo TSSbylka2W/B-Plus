@@ -28,11 +28,8 @@ fn score_token(
         .unwrap_or(0)
         .saturating_mul(4);
     let axis = axis_of(piece);
-    let attention = i64::from(
-        context
-            .state
-            .readout(context.batch_index, axis, candidate.id),
-    ) / i64::from(KV_QUANTUM.saturating_mul(2));
+    let attention = i64::from(beam.kv.readout(0, axis, candidate.id))
+        / i64::from(KV_QUANTUM.saturating_mul(2));
     let axes = i64::from(beam.axes.axis_readout(axis, candidate.id) & 63) / 4;
     let noise_seed = context.seed
         ^ hash_word(candidate.id ^ usize_to_u32(step).wrapping_mul(2_654_435_761));
@@ -87,6 +84,9 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
     beam.tokens.push(candidate.id);
     beam.text.push_str(&piece);
     beam.axes.observe_text(&piece, candidate.id);
+    let token_axis = axis_of(&piece);
+    beam.kv
+        .absorb(0, token_axis, candidate.id, usize_to_u32(step));
     if let Some(index) = candidate.param
         && let Some(flag) = beam.used.get_mut(index)
     {
@@ -118,10 +118,12 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
 }
 
 pub(super) fn decode_one(context: &DecodeContext<'_>) -> String {
+    let kv = context.state.row(context.batch_index);
     let mut beam = Beam::new(
-        context.prompt_tokens.to_vec(),
+        context.prefix_tokens.to_vec(),
         context.prompt_text.to_owned(),
         context.contract,
+        kv,
     );
     beam.axes = CompilerAxes::from_signature(context.prompt_text, context.task_text);
     for step in 0..DECODE_MAX_TOKENS {

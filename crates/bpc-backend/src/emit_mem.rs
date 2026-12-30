@@ -152,6 +152,12 @@ impl Emitter<'_> {
         index: MirVReg,
         length: MirVReg,
     ) -> Result<(), BackendError> {
+        if !crate::emit_proof::bounds_check_required(
+            self.range_of(index),
+            self.range_of(length),
+        ) {
+            return Ok(());
+        }
         self.load(index)?;
         self.load_into(length, Reg::R10)?;
         self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);

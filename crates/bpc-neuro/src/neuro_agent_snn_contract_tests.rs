@@ -17,7 +17,7 @@ fn penalty(signature: &str, text: &str, piece: &str) -> i64 {
     let contract = parse_contract(signature);
     let state = AttentionState::zero(1, KV_DIM);
     let prompt: Vec<u32> = tokenizer.encode("");
-    let beam = Beam::new(prompt.clone(), text.to_owned(), &contract);
+    let beam = Beam::new(prompt.clone(), text.to_owned(), &contract, state.row(0));
     let context = DecodeContext {
         brain: &brain,
         tokenizer: &tokenizer,
@@ -25,7 +25,7 @@ fn penalty(signature: &str, text: &str, piece: &str) -> i64 {
         contract: &contract,
         language: CodeLanguage::Rust,
         prompt_text: text,
-        prompt_tokens: &prompt,
+        prefix_tokens: &prompt,
         task_text: "",
         batch_index: 0,
         seed: 0,

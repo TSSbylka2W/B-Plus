@@ -13,6 +13,48 @@ pub fn vectorize_and_split(
     changed
 }
 
+#[cfg(debug_assertions)]
+fn tv_snapshot(function: &MirFunction) -> Option<MirFunction> {
+    let instrs: usize = function.blocks.iter().map(|block| block.instrs.len()).sum();
+    let small = function.sret.is_none()
+        && function.params.len() <= 2
+        && function.blocks.len() <= 64
+        && instrs <= 512;
+    small.then(|| function.clone())
+}
+
+#[cfg(debug_assertions)]
+fn tv_check(before: Option<MirFunction>, after: &MirFunction) {
+    let Some(before) = before else {
+        return;
+    };
+    let old = crate::ir::MirProgram {
+        globals: Vec::new(),
+        functions: vec![before],
+        builtins: Vec::new(),
+    };
+    let new = crate::ir::MirProgram {
+        globals: Vec::new(),
+        functions: vec![after.clone()],
+        builtins: Vec::new(),
+    };
+    let report = crate::validate_translation(&old, &new);
+    debug_assert!(
+        report.passed(),
+        "translation validation rejected `{}`: {:?}",
+        after.name,
+        report
+    );
+}
+
+#[cfg(not(debug_assertions))]
+fn tv_snapshot(_: &MirFunction) -> Option<MirFunction> {
+    None
+}
+
+#[cfg(not(debug_assertions))]
+fn tv_check(_: Option<MirFunction>, _: &MirFunction) {}
+
 pub fn optimize_function(
     function: &mut MirFunction,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
@@ -20,6 +62,7 @@ pub fn optimize_function(
     full_granlund: bool,
 ) {
     let fn_start = std::time::Instant::now();
+    let snapshot = tv_snapshot(function);
     let heavy = instr_count(function) > MAX_HEAVY_INSTRS;
     if full_granlund {
         optimize_function_core(function, true, true);
@@ -27,6 +70,7 @@ pub fn optimize_function(
         optimize_function_before_polyhedral(function);
     }
     if heavy {
+        tv_check(snapshot, function);
         return;
     }
     crate::opt_tropical::reduce_tropical(function, builtins);
@@ -48,6 +92,7 @@ pub fn optimize_function(
     optimize_function_tail(function, builtins);
     profile_pass("tail_total", start);
     profile_pass("fn_total", fn_start);
+    tv_check(snapshot, function);
 }
 
 pub fn optimize_function_tail(

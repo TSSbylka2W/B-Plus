@@ -1,15 +1,14 @@
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
-use crate::neuro_agent_codegen::{CodeGenRequest, generate_sources};
 use crate::neuro_agent_finish::{
     FailureDraft, SuccessInput, complete_success, failure_outcome,
 };
-use crate::neuro_agent_gen::repair_source;
 use crate::neuro_agent_oracle_flow::repair_and_verify;
 use crate::neuro_agent_plan::{TaskPlan, plan_task, vault_query_for};
+use crate::neuro_agent_prepare::{GenerationRequest, prepare_sources};
 use crate::neuro_agent_react_util::{
-    cargo_failure, dedup_sources, next_feedback, one_line, trace_repairs,
+    cargo_failure, next_feedback, one_line, trace_repairs,
 };
 use crate::neuro_agent_semantic::semantic_summary;
 use crate::spiking_attention::SpikingAttention;
@@ -22,16 +21,6 @@ use std::time::Instant;
 
 fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-struct GenerationRequest<'a> {
-    task: &'a AgentTask,
-    plan: &'a TaskPlan,
-    brain: &'a BrainModel,
-    tokenizer: &'a CodeTokenizer,
-    attention: Option<&'a SpikingAttention>,
-    vault: &'a str,
-    edit_base: Option<&'a str>,
 }
 
 fn query_and_plan(
@@ -57,56 +46,6 @@ fn query_and_plan(
     meta.plan = plan.summary();
     meta.trace.push(format!("Plan {}", one_line(&meta.plan.join(" | "), 420)));
     (slice, plan)
-}
-
-fn prepare_sources(
-    generation: &GenerationRequest<'_>,
-    feedback_text: &str,
-    feedback: &[VerifyDiagnostic],
-    iteration: usize,
-    meta: &mut AgentMeta,
-) -> (String, Vec<String>, usize) {
-    let request = CodeGenRequest {
-        task: generation.task,
-        plan: generation.plan,
-        vault: generation.vault,
-        feedback: feedback_text,
-        brain: generation.brain,
-        tokenizer: generation.tokenizer,
-        attention: generation.attention,
-        batch: generation.task.batch,
-        salt: iteration.saturating_mul(31),
-    };
-    let (backend, generated) = generate_sources(&request);
-    let mut sources = dedup_sources(generated);
-    let mut repaired_before = 0_usize;
-    for source in &mut sources {
-        let repaired = repair_source(source, feedback, &generation.task.signature);
-        if repaired != *source {
-            *source = repaired;
-            repaired_before = repaired_before.saturating_add(1);
-        }
-    }
-    if let Some(base) = generation.edit_base {
-        for source in &mut sources {
-            *source = crate::neuro_agent_edit::apply_edit(base, generation.task, source);
-        }
-        meta.trace.push(format!(
-            "Edit mode={} base_bytes={} candidates={}",
-            generation.task.edit_mode.label(),
-            base.len(),
-            sources.len()
-        ));
-    }
-    meta.trace.push(format!(
-        "CodeGen iteration={} backend={} candidates={} repaired_prev={} query_chars={}",
-        iteration.saturating_add(1),
-        backend,
-        sources.len(),
-        repaired_before,
-        generation.vault.len()
-    ));
-    (backend, sources, repaired_before)
 }
 
 fn apply_optimization_meta(
@@ -142,10 +81,7 @@ fn record_failure(
 ) -> bool {
     let repeated = *last_code == best_source && *last_diag == text;
     *feedback = diagnostics;
-    feedback_text.push_str(text);
-    if feedback_text.len() > 2048 {
-        *feedback_text = feedback_text.chars().take(2048).collect();
-    }
+    *feedback_text = crate::neuro_agent_refine::feedback_context(text, best_source);
     best_source.clone_into(last_code);
     text.clone_into(last_diag);
     repeated
@@ -161,6 +97,24 @@ pub fn run_react(
     let mut meta = AgentMeta::default();
     let started = Instant::now();
     let (slice, plan) = query_and_plan(root, task, &mut meta);
+    let base_context =
+        crate::vault_l6::merged_context(root, task, &slice.context, &mut meta.trace);
+    let bottom_up = crate::bottom_up_steps::synthesize_bottom_up(
+        root,
+        task,
+        &*brain,
+        &tokenizer,
+        attention.as_ref(),
+        &base_context,
+        &mut meta,
+    );
+    let vault_text = if bottom_up.context.trim().is_empty() {
+        base_context
+    } else {
+        format!("{base_context}\n{}", bottom_up.context)
+    };
+    let helper_source = bottom_up.helper_source;
+    let pipeline = bottom_up.pipeline;
     let edit_base = crate::neuro_agent_edit::read_edit_base(root, task);
     let mut feedback_text = String::new();
     let mut feedback: Vec<VerifyDiagnostic> = Vec::new();
@@ -179,17 +133,31 @@ pub fn run_react(
             brain,
             tokenizer: &tokenizer,
             attention: attention.as_ref(),
-            vault: &slice.context,
+            vault: &vault_text,
+            helpers: &helper_source,
+            pipeline: &pipeline,
             edit_base: edit_base.as_deref(),
         };
         let gpu_start = Instant::now();
-        let (backend, mut sources, repaired_before) =
-            prepare_sources(&generation, &feedback_text, &feedback, iteration, &mut meta);
+        let previous = if last_code.is_empty() {
+            None
+        } else {
+            Some(last_code.as_str())
+        };
+        let (backend, mut sources, repaired_before) = prepare_sources(
+            &generation,
+            &feedback_text,
+            &feedback,
+            previous,
+            iteration,
+            &mut meta,
+        );
         meta.gpu_ms = meta.gpu_ms.saturating_add(elapsed_ms(gpu_start));
         last_backend = backend;
         let verify_start = Instant::now();
         let (checked, repaired_inline) = repair_and_verify(task, &plan, &mut sources);
         meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
+        meta.trace.push(format!("VerifyPool candidates={}", sources.len()));
         let Some(best) = best_index(&checked) else {
             break;
         };

@@ -209,27 +209,6 @@ impl BrainModel {
         updates
     }
 
-    pub fn transition_score(&self, context_tokens: &[u32], token: u32) -> i32 {
-        let n = self.shape.neurons;
-        if n == 0 {
-            return 0;
-        }
-        let last = self.shape.layers.saturating_sub(1);
-        let base = last.saturating_mul(n).saturating_mul(n);
-        let post = u32_to_usize(token) % n;
-        let start = context_tokens.len().saturating_sub(8);
-        let mut score = 0_i32;
-        for (offset, &context) in context_tokens.iter().enumerate().skip(start) {
-            let pre = (u32_to_usize(context).wrapping_add(offset)) % n;
-            let index = base
-                .saturating_add(pre.saturating_mul(n))
-                .saturating_add(post);
-            let weight = self.weights.get(index).copied().unwrap_or(0);
-            score = score.saturating_add(i32::from(weight));
-        }
-        score
-    }
-
     pub fn forward(
         &self,
         gpu: Option<&GpuSnn>,

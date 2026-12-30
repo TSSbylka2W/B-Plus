@@ -92,6 +92,45 @@ fn bplus_oracle_runs_inline_tests() {
 }
 
 #[test]
+fn partial_rust_oracle_reward_grades_passed_tests_and_names_failure() {
+    let test = "#[test]\nfn check_ok_one() { assert_eq!(crate::add(1, 2), 3); }\n#[test]\nfn check_ok_two() { assert_eq!(crate::add(0, 0), 0); }\n#[test]\nfn check_fail_logic() { assert_eq!(crate::add(2, 3), 4); }\n";
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/add.rs",
+        "pub fn add(left: i64, right: i64) -> i64",
+    )
+    .with_test(test);
+    let source = "pub fn add(left: i64, right: i64) -> i64 {\n    left + right\n}\n";
+    let reward = verify_task_reward(&task, source);
+    assert!(!reward.passed);
+    assert!(reward.progress_milli > 0, "{reward:?}");
+    assert!(reward.value_milli > -500, "{reward:?}");
+    assert!(reward.value_milli < 1000, "{reward:?}");
+    let summary = reward.diagnostic_summary();
+    assert!(summary.contains("check_fail_logic"), "{summary}");
+    assert!(summary.contains("2/3 passed"), "{summary}");
+}
+
+#[test]
+fn partial_bplus_oracle_reward_grades_passed_tests() {
+    let source = "fn add(left: i64, right: i64) -> i64 {\n    return left + right\n}\n";
+    let test = "test \"ok_case\" {\n    assert(add(1, 1) == 2)\n}\ntest \"bad_case\" {\n    assert(add(1, 1) == 3)\n}\n";
+    let task = AgentTask::new(
+        CodeLanguage::BPlus,
+        "src/add.bplus",
+        "fn add(left: i64, right: i64) -> i64",
+    )
+    .with_test(test);
+    let reward = verify_task_reward(&task, source);
+    assert!(!reward.passed);
+    assert!(reward.progress_milli > 0, "{reward:?}");
+    assert!(reward.value_milli > -500, "{reward:?}");
+    let summary = reward.diagnostic_summary();
+    assert!(summary.contains("bad_case"), "{summary}");
+    assert!(summary.contains("1/2 passed"), "{summary}");
+}
+
+#[test]
 fn asm_lint_flags_panic_alloc_simd_and_instructions() {
     let asm = ".text\nfoo:\n\tmov rax, %xmm0\n\tcall __rust_alloc\n\tcall core::panicking::panic_bounds_check\n\tret\n";
     let metrics = crate::verify_rust_quality::analyze_asm(asm);

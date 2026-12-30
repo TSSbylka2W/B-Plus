@@ -217,11 +217,13 @@ mod verify_cfg;
 mod verify_checks;
 mod verify_dual;
 mod verify_dual_rules;
+mod verify_linear;
 mod verify_memory;
 mod verify_memory_geom;
 mod verify_resources;
 mod verify_system;
 mod verify_taint;
+mod verify_tv;
 mod verify_xray;
 
 pub use clobber::{ClobberMask, caller_saved_mask, division_mask};
@@ -249,12 +251,14 @@ pub use opt_telemetry::{
 pub use verify::verify_program;
 pub use verify_cfg::{cfg_isomorphic, verify_cfg_transition};
 pub use verify_dual::{BOUNDARY_CORPUS, Dual, DualExpr, DualRule, verify_rules};
+pub use verify_linear::verify_linear;
 pub use verify_resources::{
     FunctionResources, LoopResources, ProgramResources, arithmetic_intensity,
     collect_program_resources, compute_operation_count, verify_resource_transition,
 };
 pub use verify_system::{Axis, AxisFinding, AxisReport, SystemReport, verify_program_axes};
 pub use verify_taint::Mask256;
+pub use verify_tv::{TranslationReport, TvMismatch, validate_translation};
 
 #[cfg(test)]
 mod test_modules;
