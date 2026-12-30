@@ -3,46 +3,47 @@ struct Pair {
     right: i64,
 }
 
-fn store(p: *i64, value: i64) {
-    *p = value
+fn store(address: *i64, value: i64) {
+    *address = value
 }
 
-fn load(p: *i64) -> i64 {
-    return *p
+fn load(source: *i64) -> i64 {
+    return *source
 }
 
-fn bump_pair(p: *Pair) {
-    p.left += 1
-    p.right += 10
+fn bump_pair(pair_ptr: *Pair) {
+    if pair_ptr == null {
+        return
+    }
+    pair_ptr.left += 1
+    pair_ptr.right += 10
 }
 
 fn main() {
     var value: i64 = 5
-    let p: *i64 = (&mut value) as *i64
-    store(p, 12)
-    print_i64(load(p))
+    let address: *i64 = (&mut value) as *i64
+    store(address, 12)
+    print_i64(load(address))
     print_i64(value)
-    print_bool(p != null)
+    print_bool(address != null)
     let empty: *i64 = null
     print_bool(empty == null)
-    let raw: i64 = p as i64
-    print_bool(raw != 0)
-    let back: *i64 = raw as *i64
-    print_i64(load(back))
-    print_i64(sizeof(p))
+    print_bool(address != null)
+    print_i64(load(address))
+    print_i64(sizeof(address))
     var pair = Pair { left: 1, right: 2 }
-    let pp: *Pair = (&mut pair) as *Pair
-    bump_pair(pp)
+    let pair_address: *Pair = (&mut pair) as *Pair
+    bump_pair(pair_address)
     print_i64(pair.left)
     print_i64(pair.right)
-    print_i64(load_i64_pair(pp))
+    print_i64(load_i64_pair(pair_address))
     var values: [3]i64 = [4, 5, 6]
-    let vp: *i64 = (&mut values) as *i64
-    print_i64(vp[0] + vp[2])
-    vp[1] = 50
+    let values_ptr: *i64 = (&mut values) as *i64
+    print_i64(values_ptr[0] + values_ptr[2])
+    values_ptr[1] = 50
     print_i64(values[1])
 }
 
-fn load_i64_pair(p: *Pair) -> i64 {
-    return (*p).left + (*p).right
+fn load_i64_pair(pair_ptr: *Pair) -> i64 {
+    return (*pair_ptr).left + (*pair_ptr).right
 }

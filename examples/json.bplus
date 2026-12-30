@@ -1,7 +1,9 @@
 import "../std/json.bplus"
 
+const JSON_SAMPLE: string = "{\"ok\":true,\"n\":41,\"s\":\"hello\",\"list\":[1,2,3]}"
+
 fn main() {
-    let text: string = "{\"ok\":true,\"n\":41,\"s\":\"hello\",\"list\":[1,2,3]}"
+    let text: string = JSON_SAMPLE
     print_bool(json_valid(text))
     print_bool(json_valid("{broken}"))
     print_i64(json_get_i64(text, "n"))

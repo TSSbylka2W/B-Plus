@@ -1,6 +1,40 @@
+const MAX_SLOT: i64 = 164000
+const SLOT_BYTES: i64 = 8
+const MAX_SIGNED_VALUE: i64 = 2147483647
+const FULL_RANGE: i64 = 4294967296
+const BYTE_COUNT: i64 = 32
+const BYTE_LANE_MASK: i64 = 3
+const BYTE_BITS: i64 = 8
+const DROP_WORD: i64 = 8
+const SECOND_SHIFT: i64 = 5
+const REGION_BLOCKS: i64 = 10240
+const LOW_MASK: i64 = 4294967295
+const BLOCK_HASH: i64 = 2654435761
+const WORD_HASH: i64 = 2246822519
+const TICK_COUNT: i64 = 3
+const BLOCKS_PER_REGION: i64 = 10240
+const WORDS_PER_BLOCK: i64 = 16
+const REGION_WORDS: i64 = 163840
+const CONDITION_MOD: i64 = 100
+const CONDITION_LIMIT_ITEMS: i64 = 2
+const MIX_K_MULT: i64 = 2654435761
+const MIX_TOKEN_MULT: i64 = 40503
+const MIX_TICK_MULT: i64 = 977
+const MIX_BIAS: i64 = 17
+const LANE_BIAS: i64 = 11
+const LANE_BYTES: i64 = 4
+const MASK_WORD_SHIFT: i64 = 2
+const BLOCKS_PER_BUFFER_ITEMS: i64 = 256000
+const SCRATCH_SLOTS: i64 = 32
+const TOKEN_COUNT: i64 = 100
+const RING_SLOT_MASK: i64 = 3
+const SLOT_SHIFT: i64 = 2
+const ACC_WEIGHT: i64 = 131
+const TOKEN_WEIGHT: i64 = 17
+const TOKEN_BIAS: i64 = 5
+const LANE_COUNT_ITEMS: i64 = 8
+const BYTE_LIMIT_ITEMS: i64 = 255
 fn load_slot(memory_base: i64, slot_index: i64) -> i64 {
-    const MAX_SLOT: i64 = 164000
-    const SLOT_BYTES: i64 = 8
     if memory_base <= 0 {
         return 0
     }
@@ -11,24 +45,20 @@ fn load_slot(memory_base: i64, slot_index: i64) -> i64 {
 }
 
 fn store_slot(memory_base: i64, slot_index: i64, slot_value: i64) {
-    const MAX_SLOT: i64 = 164000
-    const SLOT_BYTES: i64 = 8
     if memory_base <= 0 {
         return
     }
     if slot_index < 0 || slot_index > MAX_SLOT {
         return
     }
-    let write_status: i64 = mem_write_i64(memory_base, slot_index * SLOT_BYTES, slot_value)
+    let write_status: i64 = mem_write_i64(addr: memory_base, offset: slot_index * SLOT_BYTES, value: slot_value)
     if write_status < 0 {
         return
     }
 }
 
 fn signed_i32(raw_value: i64) -> i64 {
-    const SIGNED_LIMIT: i64 = 2147483647
-    const FULL_RANGE: i64 = 4294967296
-    if raw_value > SIGNED_LIMIT {
+    if raw_value > MAX_SIGNED_VALUE {
         return raw_value - FULL_RANGE
     }
     return raw_value
@@ -43,32 +73,25 @@ fn max_scalar(first_value: i64, second_value: i64) -> i64 {
 
 fn galois_add(left_value: i64, right_value: i64) -> i64 {
     let raw_sum: i64 = (left_value + right_value) & 4294967295
-    return ((raw_sum & 2147483647) + (raw_sum >> 31)) & 4294967295
+    return ((raw_sum & 2147483647) + ((raw_sum >> 31) & LOW_MASK)) & 4294967295
 }
 
 fn update_mask(arena_base: i64, block_word: i64, scratch_offset: i64, mix_value: i64) -> i64 {
-    const BYTE_COUNT: i64 = 32
-    const BYTE_MAX: i64 = 255
-    const BYTE_LANE_MASK: i64 = 3
-    const BYTE_BITS: i64 = 8
-    const SLOT_BYTES: i64 = 8
-    const DROP_WORD: i64 = 8
     const FIRST_MASK: i64 = 31
-    const SECOND_SHIFT: i64 = 5
     var byte_index: i64 = 0
     while byte_index < BYTE_COUNT {
         let lane_in_word: i64 = byte_index & BYTE_LANE_MASK
         let shift_bits: i64 = lane_in_word * BYTE_BITS
-        let word_offset: i64 = byte_index >> 2
+        let word_offset: i64 = (byte_index >> 2) & LOW_MASK
         let mask_word: i64 = load_slot(arena_base, block_word + word_offset)
         let drop_word: i64 = load_slot(arena_base, block_word + DROP_WORD + word_offset)
-        let mask_byte: i64 = (mask_word >> shift_bits) & BYTE_MAX
-        let drop_byte: i64 = (drop_word >> shift_bits) & BYTE_MAX
+        let mask_byte: i64 = (mask_word >> shift_bits) & BYTE_LIMIT_ITEMS
+        let drop_byte: i64 = (drop_word >> shift_bits) & BYTE_LIMIT_ITEMS
         let old_byte: i64 = load_slot(arena_base, scratch_offset + byte_index)
         let added_byte: i64 = old_byte + mask_byte
         var reduced_byte: i64 = 0
-        if added_byte > BYTE_MAX {
-            reduced_byte = BYTE_MAX
+        if added_byte > BYTE_LIMIT_ITEMS {
+            reduced_byte = BYTE_LIMIT_ITEMS
         } else {
             reduced_byte = added_byte
         }
@@ -87,12 +110,8 @@ fn update_mask(arena_base: i64, block_word: i64, scratch_offset: i64, mix_value:
     return first_byte + second_byte
 }
 
+#[matrix_kernel]
 fn init_region(memory_base: i64, block_base: i64) {
-    const REGION_BLOCKS: i64 = 10240
-    const WORDS_PER_BLOCK: i64 = 16
-    const LOW_MASK: i64 = 4294967295
-    const BLOCK_HASH: i64 = 2654435761
-    const WORD_HASH: i64 = 2246822519
     if memory_base <= 0 || block_base < 0 {
         return
     }
@@ -110,44 +129,45 @@ fn init_region(memory_base: i64, block_base: i64) {
     }
 }
 
+#[matrix_kernel]
+fn pack_region_words(arena_base: i64, scratch_offset: i64, region_word: i64) {
+    if arena_base <= 0 || scratch_offset < 0 || region_word < 0 {
+        return
+    }
+    var word_index: i64 = 0
+    while word_index < LANE_COUNT_ITEMS {
+        var packed_word: i64 = 0
+        var lane_byte: i64 = 0
+        while lane_byte < LANE_BYTES {
+            let scratch_slot: i64 = word_index * 4 + lane_byte
+            let byte_value: i64 = load_slot(arena_base, scratch_offset + scratch_slot)
+            packed_word = packed_word | ((byte_value & BYTE_LIMIT_ITEMS) << (lane_byte * BYTE_BITS))
+            lane_byte += 1
+        }
+        store_slot(memory_base: arena_base, slot_index: region_word + word_index, slot_value: packed_word)
+        word_index += 1
+    }
+}
+
+#[matrix_kernel]
 fn run_token(arena_base: i64, token_value: i64) -> i64 {
-    const TICK_COUNT: i64 = 3
-    const BLOCKS_PER_REGION: i64 = 10240
-    const WORDS_PER_BLOCK: i64 = 16
-    const LANE_COUNT: i64 = 8
-    const BYTE_COUNT: i64 = 32
-    const REGION_WORDS: i64 = 163840
-    const LOW_MASK: i64 = 4294967295
-    const BYTE_MAX: i64 = 255
-    const CONDITION_MOD: i64 = 100
-    const CONDITION_LIMIT: i64 = 2
-    const MIX_K_MULT: i64 = 2654435761
-    const MIX_TOKEN_MULT: i64 = 40503
-    const MIX_TICK_MULT: i64 = 977
-    const MIX_BIAS: i64 = 17
-    const ACC_WEIGHT: i64 = 131
-    const LANE_BIAS: i64 = 11
-    const BYTE_LANE_MASK: i64 = 3
-    const BYTE_BITS: i64 = 8
-    const LANE_BYTES: i64 = 4
-    const MASK_WORD_SHIFT: i64 = 2
     let scratch_offset: i64 = REGION_WORDS
     let region_word: i64 = 0
-    var tv: [8]i64 = [0; 8]
-    var gv: [8]i64 = [0; 8]
+    var tv: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]
+    var gv: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]
     var acc: i64 = 0
     var byte_index: i64 = 0
     while byte_index < BYTE_COUNT {
-        let byte_word: i64 = region_word + (byte_index >> MASK_WORD_SHIFT)
+        let byte_word: i64 = region_word + ((byte_index >> MASK_WORD_SHIFT) & LOW_MASK)
         let byte_shift: i64 = (byte_index & BYTE_LANE_MASK) * BYTE_BITS
         let source_word: i64 = load_slot(arena_base, byte_word)
-        let source_byte: i64 = (source_word >> byte_shift) & BYTE_MAX
+        let source_byte: i64 = (source_word >> byte_shift) & BYTE_LIMIT_ITEMS
         store_slot(memory_base: arena_base, slot_index: scratch_offset + byte_index, slot_value: source_byte)
         byte_index += 1
     }
     var lane: i64 = 0
-    while lane < LANE_COUNT {
-        let raw_lane: i64 = load_slot(arena_base, region_word + LANE_COUNT + lane)
+    while lane < LANE_COUNT_ITEMS {
+        let raw_lane: i64 = load_slot(arena_base, region_word + LANE_COUNT_ITEMS + lane)
         tv[lane] = signed_i32(raw_lane)
         gv[lane] = raw_lane
         lane += 1
@@ -160,38 +180,26 @@ fn run_token(arena_base: i64, token_value: i64) -> i64 {
             let first_word: i64 = load_slot(arena_base, block_word)
             let mix_value: i64 = (first_word ^ (block_index * MIX_K_MULT + token_value * MIX_TOKEN_MULT + tick * MIX_TICK_MULT + MIX_BIAS)) & LOW_MASK
             var lane_index: i64 = 0
-            while lane_index < LANE_COUNT {
-                let raw_in: i64 = load_slot(arena_base, block_word + LANE_COUNT + lane_index)
+            while lane_index < LANE_COUNT_ITEMS {
+                let raw_in: i64 = load_slot(arena_base, block_word + LANE_COUNT_ITEMS + lane_index)
                 tv[lane_index] = max_scalar(tv[lane_index], signed_i32(raw_in))
                 gv[lane_index] = galois_add(gv[lane_index], raw_in)
                 lane_index += 1
             }
-            if mix_value % CONDITION_MOD < CONDITION_LIMIT {
+            if mix_value % CONDITION_MOD < CONDITION_LIMIT_ITEMS {
                 let mask_sum: i64 = update_mask(arena_base: arena_base, block_word: block_word, scratch_offset: scratch_offset, mix_value: mix_value)
                 acc = (acc * ACC_WEIGHT + mask_sum) & LOW_MASK
             } else {
-                acc = (acc * ACC_WEIGHT + first_word + (mix_value & BYTE_MAX)) & LOW_MASK
+                acc = (acc * ACC_WEIGHT + first_word + (mix_value & BYTE_LIMIT_ITEMS)) & LOW_MASK
             }
             block_index += 1
         }
         var acc_lane: i64 = 0
-        while acc_lane < LANE_COUNT {
+        while acc_lane < LANE_COUNT_ITEMS {
             acc = (acc * ACC_WEIGHT + tv[acc_lane] + gv[acc_lane] + LANE_BIAS) & LOW_MASK
             acc_lane += 1
         }
-        var word_index: i64 = 0
-        while word_index < LANE_COUNT {
-            var packed_word: i64 = 0
-            var lane_byte: i64 = 0
-            while lane_byte < LANE_BYTES {
-                let scratch_slot: i64 = word_index * 4 + lane_byte
-                let byte_value: i64 = load_slot(arena_base, scratch_offset + scratch_slot)
-                packed_word = packed_word | (byte_value << (lane_byte * BYTE_BITS))
-                lane_byte += 1
-            }
-            store_slot(memory_base: arena_base, slot_index: region_word + word_index, slot_value: packed_word)
-            word_index += 1
-        }
+        pack_region_words(arena_base: arena_base, scratch_offset: scratch_offset, region_word: region_word)
         tick += 1
     }
     return acc
@@ -199,19 +207,6 @@ fn run_token(arena_base: i64, token_value: i64) -> i64 {
 
 #[init_alloc]
 fn main() {
-    const BLOCKS_PER_BUFFER: i64 = 256000
-    const REGION_BLOCKS: i64 = 10240
-    const WORDS_PER_BLOCK: i64 = 16
-    const REGION_WORDS: i64 = 163840
-    const SCRATCH_SLOTS: i64 = 32
-    const SLOT_BYTES: i64 = 8
-    const TOKEN_COUNT: i64 = 100
-    const BUFFER_MASK: i64 = 3
-    const SLOT_SHIFT: i64 = 2
-    const LOW_MASK: i64 = 4294967295
-    const ACC_WEIGHT: i64 = 131
-    const TOKEN_WEIGHT: i64 = 17
-    const TOKEN_BIAS: i64 = 5
     let allocation_bytes: i64 = (REGION_WORDS + SCRATCH_SLOTS) * SLOT_BYTES
     let arena_base: i64 = mem_alloc_zeroed(allocation_bytes)
     if arena_base == 0 {
@@ -222,9 +217,9 @@ fn main() {
     var checksum: i64 = 0
     var token: i64 = 0
     while token < TOKEN_COUNT {
-        let region_buffer: i64 = token & BUFFER_MASK
-        let slot_index: i64 = token >> SLOT_SHIFT
-        let global_block_base: i64 = region_buffer * BLOCKS_PER_BUFFER + slot_index * REGION_BLOCKS
+        let region_buffer: i64 = token & RING_SLOT_MASK
+        let slot_index: i64 = (token >> SLOT_SHIFT) & LOW_MASK
+        let global_block_base: i64 = region_buffer * BLOCKS_PER_BUFFER_ITEMS + slot_index * REGION_BLOCKS
         init_region(memory_base, global_block_base)
         let contribution: i64 = run_token(memory_base, token)
         checksum = (checksum * ACC_WEIGHT + contribution + token * TOKEN_WEIGHT + TOKEN_BIAS) & LOW_MASK

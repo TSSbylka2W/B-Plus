@@ -100,14 +100,24 @@ fn parses_fmt_and_explain() {
         parse(args(&["explain", "E0301"])),
         Ok(Command::Explain {
             code: "E0301".to_owned(),
-            json: false
+            json: false,
+            agent: false
         })
     );
     assert_eq!(
         parse(args(&["explain", "301", "--format=json"])),
         Ok(Command::Explain {
             code: "301".to_owned(),
-            json: true
+            json: true,
+            agent: false
+        })
+    );
+    assert_eq!(
+        parse(args(&["explain", "E0559", "--format=agent"])),
+        Ok(Command::Explain {
+            code: "E0559".to_owned(),
+            json: true,
+            agent: true
         })
     );
     assert!(parse(args(&["explain"])).is_err());
@@ -260,58 +270,4 @@ fn parses_backend_and_release_flags() {
     assert!(parse(args(&["emit-llvm"])).is_err());
     assert!(parse(args(&["emit-llvm", "a.bplus", "--bogus"])).is_err());
 }
-
-#[test]
-fn parses_freestanding_flags() {
-    assert_eq!(
-        parse(args(&["run", "a.bplus", "--target", "x86_64-none"])),
-        Ok(Command::Run {
-            path: "a.bplus".to_owned(),
-            target: Some(crate::args::Target::X86_64None),
-            output: None,
-            backend: None,
-            release: false,
-            freestanding: Some(crate::args_free::FreeOptions::default()),
-            opt_report: false
-        })
-    );
-    assert_eq!(
-        parse(args(&[
-            "run",
-            "a.bplus",
-            "--freestanding",
-            "--flat",
-            "--base",
-            "0x10000",
-            "--entry=kernel_main",
-            "-o",
-            "kernel.bin"
-        ])),
-        Ok(Command::Run {
-            path: "a.bplus".to_owned(),
-            target: Some(crate::args::Target::X86_64None),
-            output: Some("kernel.bin".to_owned()),
-            backend: None,
-            release: false,
-            freestanding: Some(crate::args_free::FreeOptions {
-                flat: true,
-                base: Some(0x1_0000),
-                entry: Some("kernel_main".to_owned())
-            }),
-            opt_report: false
-        })
-    );
-    assert!(parse(args(&["run", "a.bplus", "--flat"])).is_err());
-    assert!(parse(args(&["run", "a.bplus", "--base=12x"])).is_err());
-    assert!(
-        parse(args(&[
-            "run",
-            "a.bplus",
-            "--freestanding",
-            "--target",
-            "linux"
-        ]))
-        .is_err()
-    );
-    assert!(parse(args(&["run", "a.bplus", "--entry", "bad name"])).is_err());
-}
+mod args_tests_part1;

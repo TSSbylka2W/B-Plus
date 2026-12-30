@@ -103,6 +103,7 @@ pub enum Command {
     Explain {
         code: String,
         json: bool,
+        agent: bool,
     },
     Dll {
         path: String,
@@ -155,9 +156,84 @@ pub enum Command {
     VaultIndex {
         root: Option<String>,
     },
+    VaultSync {
+        root: Option<String>,
+    },
     Modernize {
         path: String,
         write: bool,
+    },
+    NeuroTrain {
+        steps: usize,
+    },
+    NeuroAgent {
+        std_only: bool,
+        limit: usize,
+        apply: bool,
+    },
+    NeuroPhase1 {
+        docs: usize,
+        samples: usize,
+        neurons: usize,
+        batch: usize,
+    },
+    NeuroCorpus {
+        count: usize,
+    },
+    NeuroPhase2 {
+        tasks: usize,
+        batch: usize,
+        iterations: usize,
+        clippy: bool,
+    },
+    NeuroCodeAgent {
+        language: String,
+        target: String,
+        signature: String,
+        test: Option<String>,
+        batch: usize,
+        iterations: usize,
+        cargo_check: bool,
+    },
+    NeuroTaskAgent {
+        task: String,
+        batch: Option<usize>,
+        iterations: Option<usize>,
+        cargo_check: bool,
+    },
+    NeuroFix {
+        path: String,
+        write: bool,
+    },
+    NeuroCalibrate {
+        root: Option<String>,
+    },
+    NeuroMigrate {
+        root: String,
+        iterations: usize,
+    },
+    NeuroAsk {
+        query: String,
+        brain: Option<String>,
+        root: Option<String>,
+        max_new: usize,
+    },
+    NeuroServe {
+        host: String,
+        port: u16,
+        brain: Option<String>,
+        root: Option<String>,
+        max_new: usize,
+        idle_timeout: u64,
+    },
+    NeuroProxy {
+        listen_host: String,
+        listen_port: u16,
+        host: String,
+        port: u16,
+        brain: Option<String>,
+        root: Option<String>,
+        idle_timeout: u64,
     },
     Llms,
     Mcp,
@@ -199,6 +275,7 @@ where
         "synth" => crate::args_synth::synth_command(&mut iter),
         "vault" => crate::args_vault::vault_command(&mut iter),
         "modernize" => write_command(&mut iter, |path, write| Command::Modernize { path, write }),
+        "neuro" => crate::args_neuro::neuro_command(&mut iter),
         "bake" => bake_command(&mut iter),
         "emit-llvm" => crate::args_extra::emit_llvm_command(&mut iter),
         "llms" => reject_extra(&mut iter, Command::Llms),
@@ -214,89 +291,5 @@ where
         ),
     }
 }
-
-fn bake_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut input: Option<String> = None;
-    let mut output: Option<String> = None;
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "-o" | "--output" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| "missing value for `-o`".to_owned())?;
-                output = Some(value);
-            }
-            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
-            other => {
-                if input.is_some() {
-                    return Err(format!("unexpected argument `{other}`"));
-                }
-                input = Some(other.to_owned());
-            }
-        }
-    }
-    let input = input.ok_or_else(|| "missing weights file path".to_owned())?;
-    let output = output.unwrap_or_else(|| "layer_metal.bplus".to_owned());
-    Ok(Command::Bake { input, output })
-}
-
-fn write_command<I>(iter: &mut I, build: fn(String, bool) -> Command) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let mut path: Option<String> = None;
-    let mut write = false;
-    for arg in iter {
-        match arg.as_str() {
-            "-w" | "--write" => write = true,
-            other if other.starts_with('-') => return Err(format!("unknown option `{other}`")),
-            other => {
-                if path.is_some() {
-                    return Err(format!("unexpected argument `{other}`"));
-                }
-                path = Some(other.to_owned());
-            }
-        }
-    }
-    let path = path.ok_or_else(|| "missing source file path".to_owned())?;
-    Ok(build(path, write))
-}
-
-fn path_command<I>(iter: &mut I, build: fn(String) -> Command) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let Some(path) = iter.next() else {
-        return Err("missing source file path".to_owned());
-    };
-    reject_extra(iter, build(path))
-}
-
-fn init_command<I>(iter: &mut I) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    let path = iter.next();
-    if let Some(extra) = iter.next() {
-        return Err(format!("unexpected argument `{extra}`"));
-    }
-    if let Some(path) = &path
-        && path.starts_with('-')
-    {
-        return Err(format!("unknown option `{path}`"));
-    }
-    Ok(Command::Init { path })
-}
-
-fn reject_extra<I>(iter: &mut I, command: Command) -> Result<Command, String>
-where
-    I: Iterator<Item = String>,
-{
-    if let Some(extra) = iter.next() {
-        return Err(format!("unexpected argument `{extra}`"));
-    }
-    Ok(command)
-}
+mod args_part1;
+pub use self::args_part1::*;

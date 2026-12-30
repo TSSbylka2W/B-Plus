@@ -1,9 +1,12 @@
 use crate::layout::Layout;
-use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
+use crate::x64::{Assembler, Cond, Mem, Reg};
 use bpc_hir::BuiltinFunction;
 
 pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     if crate::asm_runtime::emit_io(asm, kind, Reg::Rdi, Reg::Rsi) {
+        return;
+    }
+    if crate::parallel_runtime::emit_posix(asm, kind) {
         return;
     }
     if emit_net_or_file(asm, kind, layout) {
@@ -13,6 +16,11 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         unsupported(asm);
         return;
     }
+    emit_core(asm, kind, layout);
+    emit_system(asm, kind, layout);
+}
+
+fn emit_core(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
     match kind {
         BuiltinFunction::Print => crate::print_runtime::print(asm, layout),
         BuiltinFunction::PrintI64 => crate::print_runtime::print_i64(asm, layout),
@@ -24,6 +32,24 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::CtzI64 => crate::stdlib_runtime::ctz_i64(asm),
         BuiltinFunction::MinI64 => crate::stdlib_runtime::min_i64(asm),
         BuiltinFunction::MaxI64 => crate::stdlib_runtime::max_i64(asm),
+        BuiltinFunction::CheckedAddI64 => {
+            crate::intrinsic_runtime::checked_add_value(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::CheckedAddI64Ok => {
+            crate::intrinsic_runtime::checked_add_ok(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::CheckedMulI64 => {
+            crate::intrinsic_runtime::checked_mul_value(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::CheckedMulI64Ok => {
+            crate::intrinsic_runtime::checked_mul_ok(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::SaturatingAddI64 => {
+            crate::intrinsic_runtime::saturating_add(asm, Reg::Rdi, Reg::Rsi);
+        }
+        BuiltinFunction::SaturatingMulI64 => {
+            crate::intrinsic_runtime::saturating_mul(asm, Reg::Rdi, Reg::Rsi);
+        }
         BuiltinFunction::ReadI64 => crate::input_runtime::read_i64(asm, layout),
         BuiltinFunction::ReadLine => crate::input_runtime::read_line(asm, layout),
         BuiltinFunction::MemAlloc | BuiltinFunction::MemAllocZeroed => {
@@ -58,6 +84,9 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
                 layout.cpu_features(),
             );
         }
+        BuiltinFunction::StrFindByte => {
+            crate::perf_find_byte::find_byte(asm, Reg::Rdi, Reg::Rsi, Reg::Rdx);
+        }
         BuiltinFunction::MemChecksum32 => {
             crate::perf_checksum::checksum32(asm, Reg::Rdi, Reg::Rsi, layout.cpu_features());
         }
@@ -67,6 +96,12 @@ pub fn emit(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
         BuiltinFunction::MonotonicMs => crate::perf_runtime::monotonic_ms(asm),
         BuiltinFunction::StrConcat => crate::string_runtime::str_concat(asm, layout),
         BuiltinFunction::I64ToString => crate::string_runtime::i64_to_string(asm, layout),
+        _ => {}
+    }
+}
+
+fn emit_system(asm: &mut Assembler, kind: BuiltinFunction, layout: &mut Layout) {
+    match kind {
         BuiltinFunction::ThreadSpawn => crate::linux_thread::spawn(asm),
         BuiltinFunction::ThreadJoin => crate::linux_thread::join(asm),
         BuiltinFunction::MmapOpen => crate::posix_system::mmap_open(asm),
@@ -187,70 +222,7 @@ fn len(asm: &mut Assembler) {
 pub const BOUNDS_MESSAGE: &[u8] = b"panic: index out of bounds\n";
 pub const ARITH_MESSAGE: &[u8] = b"panic: division by zero\n";
 
-pub fn emit_abort(asm: &mut Assembler, label: usize, message: usize, len: u64) {
-    asm.bind(label);
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.mov_imm64(Reg::Rdi, 2);
-    asm.mov_imm_label(Reg::Rsi, message);
-    asm.mov_imm64(Reg::Rdx, len);
-    asm.syscall();
-    asm.mov_imm64(Reg::Rdi, 134);
-    asm.mov_imm64(Reg::Rax, 60);
-    asm.syscall();
-}
-
-pub fn emit_alloc(asm: &mut Assembler, label: usize, state: usize) {
-    let have = asm.label();
-    let mapped = asm.label();
-    let fail = asm.label();
-    asm.bind(label);
-    asm.push(Reg::Rbp);
-    asm.mov_reg(Reg::Rbp, Reg::Rsp);
-    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 32);
-    asm.mov_reg(Reg::Rax, Reg::Rdi);
-    asm.alu_imm32(AluOp::Add, Reg::Rax, 63);
-    asm.alu_imm32(AluOp::And, Reg::Rax, -64);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -8), Reg::Rax);
-    asm.mov_imm_label(Reg::R11, state);
-    asm.mov_mem_reg(Mem::new(Reg::Rbp, -16), Reg::R11);
-    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::R11, 0));
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotEqual, have);
-    asm.mov_imm64(Reg::Rdi, 0);
-    asm.mov_imm64(Reg::Rsi, 0x0400_0000);
-    asm.mov_imm64(Reg::Rdx, 3);
-    asm.mov_imm64(Reg::R10, 0x22);
-    asm.mov_imm64(Reg::R8, u64::MAX);
-    asm.mov_imm64(Reg::R9, 0);
-    asm.mov_imm64(Reg::Rax, 9);
-    asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::NotSign, mapped);
-    asm.jump(fail);
-    asm.bind(mapped);
-    asm.mov_reg(Reg::Rcx, Reg::Rax);
-    asm.mov_imm64(Reg::Rdx, 0x0400_0000);
-    asm.alu_reg(AluOp::Add, Reg::Rcx, Reg::Rdx);
-    asm.mov_reg_mem(Reg::R11, Mem::new(Reg::Rbp, -16));
-    asm.mov_mem_reg(Mem::new(Reg::R11, 0), Reg::Rax);
-    asm.mov_mem_reg(Mem::new(Reg::R11, 8), Reg::Rcx);
-    asm.bind(have);
-    asm.mov_reg_mem(Reg::R11, Mem::new(Reg::Rbp, -16));
-    asm.mov_reg_mem(Reg::Rax, Mem::new(Reg::R11, 0));
-    asm.mov_reg_mem(Reg::Rcx, Mem::new(Reg::Rbp, -8));
-    asm.mov_reg(Reg::Rdx, Reg::Rax);
-    asm.alu_reg(AluOp::Add, Reg::Rdx, Reg::Rcx);
-    asm.mov_reg_mem(Reg::R8, Mem::new(Reg::R11, 8));
-    asm.alu_reg(AluOp::Compare, Reg::Rdx, Reg::R8);
-    asm.jump_if(Cond::Above, fail);
-    asm.mov_mem_reg(Mem::new(Reg::R11, 0), Reg::Rdx);
-    asm.leave();
-    asm.ret();
-    asm.bind(fail);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.leave();
-    asm.ret();
-}
+pub use crate::runtime_alloc::{emit_abort, emit_alloc, emit_read_byte};
 
 fn assert(asm: &mut Assembler) {
     let ok = asm.label();
@@ -260,27 +232,6 @@ fn assert(asm: &mut Assembler) {
     asm.mov_imm64(Reg::Rdi, 1);
     asm.syscall();
     asm.bind(ok);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.ret();
-}
-
-pub fn emit_read_byte(asm: &mut Assembler, label: usize) {
-    let zero = asm.label();
-    let ok = asm.label();
-    asm.bind(label);
-    asm.mov_reg(Reg::Rsi, Reg::Rdi);
-    asm.mov_imm64(Reg::Rdi, 0);
-    asm.mov_imm64(Reg::Rdx, 1);
-    asm.mov_imm64(Reg::Rax, 0);
-    asm.syscall();
-    asm.test(Reg::Rax, Reg::Rax);
-    asm.jump_if(Cond::Equal, zero);
-    asm.jump_if(Cond::NotSign, ok);
-    asm.jump(zero);
-    asm.bind(ok);
-    asm.mov_imm64(Reg::Rax, 1);
-    asm.ret();
-    asm.bind(zero);
     asm.mov_imm64(Reg::Rax, 0);
     asm.ret();
 }

@@ -55,6 +55,9 @@ pub fn emit(
                 layout.cpu_features(),
             );
         }
+        BuiltinFunction::StrFindByte => {
+            crate::perf_find_byte::find_byte(asm, Reg::Rcx, Reg::Rdx, Reg::R8);
+        }
         BuiltinFunction::MemChecksum32 => {
             crate::perf_checksum::checksum32(asm, Reg::Rcx, Reg::Rdx, layout.cpu_features());
         }

@@ -36,11 +36,15 @@ fn matching_function<'a>(mir: &'a MirProgram, name: &str) -> Option<&'a MirFunct
 }
 
 pub fn check(parsed: &Program, mir: &MirProgram, file: &str) -> Vec<Diagnostic> {
-    if parsed.allow_legacy_style() {
-        return Vec::new();
-    }
+    let root_end = parsed
+        .source_files()
+        .first()
+        .map_or(u32::MAX, |root| root.end);
     let mut out = Vec::new();
     for item in parsed.items() {
+        if item.span.end() > root_end {
+            continue;
+        }
         let ItemKind::Function(function) = &item.kind else {
             continue;
         };

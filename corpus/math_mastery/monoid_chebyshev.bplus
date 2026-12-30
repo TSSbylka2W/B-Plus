@@ -1,0 +1,15 @@
+const TILE_ITEMS: i64 = 8
+
+fn chebyshev_step(previous: i64, current: i64) -> i64 {
+    return 2 * current - previous
+}
+
+fn monoid_sum_four(first: i64, second: i64, third: i64, fourth: i64) -> i64 {
+    let lane_a: i64 = first + second
+    let lane_b: i64 = third + fourth
+    return lane_a + lane_b
+}
+
+fn cache_line_lanes(offset: i64, stride: i64) -> i64 {
+    return (offset + stride * TILE_ITEMS) & 63
+}

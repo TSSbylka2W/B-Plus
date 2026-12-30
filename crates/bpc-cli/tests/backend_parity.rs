@@ -1,11 +1,13 @@
 use bpc_hir::{BuiltinFunction, SYSTEM_BUILTINS};
 
-fn expected_system_builtins() -> [BuiltinFunction; 4] {
+fn expected_system_builtins() -> [BuiltinFunction; 6] {
     [
         BuiltinFunction::AppendFile,
         BuiltinFunction::MmapOpen,
         BuiltinFunction::MmapClose,
         BuiltinFunction::BspRun,
+        BuiltinFunction::AvailableParallelism,
+        BuiltinFunction::ParallelBatch,
     ]
 }
 

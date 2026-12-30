@@ -1,14 +1,14 @@
-// Sieve of Eratosthenes, n = 50000
+const SLOT_BYTES: i64 = 8
+const OFFSET_MASK: i64 = 65535
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
 fn clear_flags(base_pointer: i64, count_value: i64) -> i64 {
-    const SLOT_BYTES: i64 = 8
-    const OFFSET_MASK: i64 = 65535
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     var z: i64 = 0
-    while z < count_value {
+    while (z < count_value) && z < LOOP_ITERATION_CAP_ITEMS {
         let offset: i64 = (z & OFFSET_MASK) * SLOT_BYTES
-        let status: i64 = mem_write_i64(base_pointer, offset, 0)
+        let status: i64 = mem_write_i64(addr: base_pointer, offset: offset, value: 0)
         if status < 0 {
             return base_pointer
         }
@@ -18,15 +18,13 @@ fn clear_flags(base_pointer: i64, count_value: i64) -> i64 {
 }
 
 fn mark_multiples(base_pointer: i64, prime: i64, limit: i64) -> i64 {
-    const SLOT_BYTES: i64 = 8
-    const OFFSET_MASK: i64 = 65535
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     var j: i64 = prime * prime
-    while j <= limit {
+    while (j <= limit) && j < LOOP_ITERATION_CAP_ITEMS {
         let offset: i64 = (j & OFFSET_MASK) * SLOT_BYTES
-        let mark: i64 = mem_write_i64(base_pointer, offset, 1)
+        let mark: i64 = mem_write_i64(addr: base_pointer, offset: offset, value: 1)
         if mark < 0 {
             return base_pointer
         }
@@ -37,10 +35,8 @@ fn mark_multiples(base_pointer: i64, prime: i64, limit: i64) -> i64 {
 
 #[init_alloc]
 fn main() {
-    const LIMIT: i64 = 50000
+    const LIMIT_ITEMS: i64 = 50000
     const COUNT: i64 = 50001
-    const SLOT_BYTES: i64 = 8
-    const OFFSET_MASK: i64 = 65535
     let allocated: i64 = mem_alloc(COUNT * sizeof(i64))
     if allocated == 0 {
         return
@@ -48,12 +44,12 @@ fn main() {
     let cleared: i64 = clear_flags(base_pointer: allocated, count_value: COUNT)
     var base: i64 = cleared
     var candidate: i64 = 2
-    while candidate * candidate <= LIMIT {
+    while (candidate * candidate <= LIMIT_ITEMS) && candidate < LOOP_ITERATION_CAP_ITEMS {
         if mem_read_i64(base, candidate * SLOT_BYTES) == 0 {
             let returned: i64 = mark_multiples(
                 base_pointer: base,
                 prime: candidate,
-                limit: LIMIT,
+                limit: LIMIT_ITEMS,
             )
             base = returned
         }
@@ -61,7 +57,7 @@ fn main() {
     }
     var count: i64 = 0
     var k: i64 = 2
-    while k <= LIMIT {
+    while k <= LIMIT_ITEMS {
         let offset: i64 = (k & OFFSET_MASK) * SLOT_BYTES
         if mem_read_i64(base, offset) == 0 {
             count += 1

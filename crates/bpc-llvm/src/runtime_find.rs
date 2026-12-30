@@ -123,3 +123,19 @@ fn scalar_lines() -> Vec<String> {
         "  br label %scalar".to_owned(),
     ]
 }
+
+pub fn str_find_byte(module: &mut Module) -> String {
+    module.require_extern(
+        "bpc_c_str_find_byte",
+        "declare i64 @bpc_c_str_find_byte(ptr, i64, i64)",
+    );
+    let body = [
+        "entry:",
+        "  %result = call i64 @bpc_c_str_find_byte(ptr %a0, i64 %a1, i64 %a2)",
+        "  ret i64 %result",
+    ];
+    finish(
+        BuiltinFunction::StrFindByte,
+        body.into_iter().map(str::to_owned).collect(),
+    )
+}

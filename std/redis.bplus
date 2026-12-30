@@ -1,66 +1,95 @@
+const REDIS_EMPTY_TEXT: string = ""
+const REDIS_CRLF: string = "\r\n"
+const REDIS_DOLLAR_SIGN: string = "$"
+const REDIS_BULK_TWO_HEADER: string = "*2\r\n"
+const REDIS_BULK_THREE_HEADER: string = "*3\r\n"
+const REDIS_COMMAND_GET: string = "GET"
+const REDIS_COMMAND_SET: string = "SET"
+const REDIS_COMMAND_DEL: string = "DEL"
+const REDIS_COMMAND_INCR: string = "INCR"
+const REDIS_MAX_BULK_BYTES: i64 = 1000000
+const REDIS_MAX_INTEGER_REPLY_BYTES: i64 = 1024
+const REDIS_MAX_REPLY_BYTES: i64 = 1000000
+const REDIS_INTEGER_PREFIX: i64 = 58
+const REDIS_MINUS_SIGN: i64 = 45
+const REDIS_ZERO_DIGIT: i64 = 48
+const REDIS_NINE_DIGIT: i64 = 57
+const REDIS_DIGIT_BASE: i64 = 10
+const REDIS_DOLLAR_BYTE: i64 = 36
+const REDIS_NIL_ONE: i64 = 49
+const REDIS_MIN_NIL_LENGTH: i64 = 3
+const REDIS_NEWLINE_BYTE: u8 = 10
+const REDIS_CARRIAGE_RETURN_BYTE: i64 = 13
+const REDIS_CARRIAGE_RETURN_BYTE_U8: u8 = 13
+const REDIS_ARRAY_PREFIX: i64 = 42
+
 fn redis_bulk(text: string) -> string {
     let len: i64 = strlen(text)
-    if len > 1000000 {
-        return ""
+    if len > REDIS_MAX_BULK_BYTES {
+        return REDIS_EMPTY_TEXT
     }
-    let header: string = str_concat("$", i64_to_string(len))
-    let head_end: string = str_concat(header, "\r\n")
+    let header: string = str_concat(REDIS_DOLLAR_SIGN, i64_to_string(len))
+    let head_end: string = str_concat(header, REDIS_CRLF)
     let with_text: string = str_concat(head_end, text)
-    return str_concat(with_text, "\r\n")
+    return str_concat(with_text, REDIS_CRLF)
 }
 
 fn redis_command1(command: string, first: string) -> string {
-    let count: string = str_concat("*2\r\n", redis_bulk(command))
+    let count: string = str_concat(REDIS_BULK_TWO_HEADER, redis_bulk(command))
     return str_concat(count, redis_bulk(first))
 }
 
 fn redis_command2(command: string, first: string, second: string) -> string {
-    let head: string = str_concat("*3\r\n", redis_bulk(command))
+    let head: string = str_concat(REDIS_BULK_THREE_HEADER, redis_bulk(command))
     let tail: string = str_concat(redis_bulk(first), redis_bulk(second))
     return str_concat(head, tail)
 }
 
 fn redis_get(key: string) -> string {
-    return redis_command1("GET", key)
+    return redis_command1(REDIS_COMMAND_GET, key)
 }
 
 fn redis_set(key: string, value: string) -> string {
-    return redis_command2("SET", key, value)
+    return redis_command2(command: REDIS_COMMAND_SET, first: key, second: value)
 }
 
 fn redis_del(key: string) -> string {
-    return redis_command1("DEL", key)
+    return redis_command1(REDIS_COMMAND_DEL, key)
 }
 
 fn redis_incr(key: string) -> string {
-    return redis_command1("INCR", key)
+    return redis_command1(REDIS_COMMAND_INCR, key)
 }
 
 fn redis_parse_int(reply: string) -> i64 {
     let len: i64 = strlen(reply)
-    if len < 2 || len > 1024 {
+    if len < 2 || len > REDIS_MAX_INTEGER_REPLY_BYTES {
         return 0
     }
-    let src: *u8 = reply as *u8
-    if (src[0] as i64) != 58 {
+    if mem_read_u8(reply as i64, 0) != REDIS_INTEGER_PREFIX {
         return 0
     }
     var at: i64 = 1
     var sign: i64 = 1
-    if at < len && (src[at] as i64) == 45 {
+    if at < len && mem_read_u8(reply as i64, at) == REDIS_MINUS_SIGN {
         sign = -1
         at = at + 1
     }
     var value: i64 = 0
     var digits: i64 = 0
-    while at < len {
-        let c: i64 = src[at] as i64
-        if c < 48 || c > 57 {
+    var steps: i64 = 0
+    while at < len && steps < REDIS_MAX_INTEGER_REPLY_BYTES {
+        let byte: i64 = mem_read_u8(reply as i64, at)
+        if byte < REDIS_ZERO_DIGIT || byte > REDIS_NINE_DIGIT {
             return value * sign
         }
-        value = value * 10 + (c - 48)
+        value = value * REDIS_DIGIT_BASE + (byte - REDIS_ZERO_DIGIT)
         digits = digits + 1
         at = at + 1
+        steps += 1
+    }
+    if at < len {
+        return value * sign
     }
     if digits == 0 {
         return 0
@@ -69,80 +98,118 @@ fn redis_parse_int(reply: string) -> i64 {
 }
 
 fn redis_is_error(reply: string) -> bool {
-    return strlen(reply) > 0 && (reply as *u8)[0] as i64 == 45
+    return strlen(reply) > 0 && mem_read_u8(reply as i64, 0) == REDIS_MINUS_SIGN
 }
 
 fn redis_is_nil(reply: string) -> bool {
     let len: i64 = strlen(reply)
-    if len < 3 || (reply as *u8)[0] as i64 != 36 {
+    if len < REDIS_MIN_NIL_LENGTH || mem_read_u8(reply as i64, 0) != REDIS_DOLLAR_BYTE {
         return false
     }
-    return (reply as *u8)[1] as i64 == 45 && (reply as *u8)[2] as i64 == 49
+    return mem_read_u8(reply as i64, 1) == REDIS_MINUS_SIGN && mem_read_u8(reply as i64, 2) == REDIS_NIL_ONE
 }
 
+fn redis_bulk_body_start(reply: string, length: i64) -> i64 {
+    let newline_byte: i64 = str_find_byte(text: reply, byte_val: REDIS_NEWLINE_BYTE, start: 0)
+    if newline_byte < 0 || newline_byte >= length {
+        return -1
+    }
+    if newline_byte <= 0 || mem_read_u8(reply as i64, newline_byte - 1) != REDIS_CARRIAGE_RETURN_BYTE {
+        return -1
+    }
+    return newline_byte + 1
+}
+
+fn redis_bulk_body_end(reply: string, start: i64, length: i64) -> i64 {
+    if start >= length {
+        return start
+    }
+    let carriage_byte: i64 = str_find_byte(text: reply, byte_val: REDIS_CARRIAGE_RETURN_BYTE_U8, start: start)
+    if carriage_byte < 0 || carriage_byte >= length {
+        return length
+    }
+    return carriage_byte
+}
+
+fn redis_bulk_payload_start(reply: string, length: i64) -> i64 {
+    if length <= 0 || length > REDIS_MAX_REPLY_BYTES {
+        return -1
+    }
+    if mem_read_u8(reply as i64, 0) != REDIS_DOLLAR_BYTE {
+        return -1
+    }
+    return redis_bulk_body_start(reply, length)
+}
+
+fn redis_bulk_fill(raw: i64, reply: string, start: i64, value_len: i64, length: i64) -> i64 {
+    var source_offset: i64 = start
+    for index in 0..value_len {
+        if source_offset < 0 || source_offset >= length {
+            let freed: i64 = mem_free(raw)
+            return 0
+        }
+        let byte: i64 = mem_read_u8(reply as i64, source_offset)
+        let written: i64 = mem_write_u8(addr: raw, offset: index, value: byte)
+        if written < 0 {
+            let freed: i64 = mem_free(raw)
+            return 0
+        }
+        source_offset = source_offset + 1
+    }
+    let terminated: i64 = mem_write_u8(addr: raw, offset: value_len, value: 0)
+    if terminated < 0 {
+        let freed: i64 = mem_free(raw)
+        return 0
+    }
+    return raw
+}
+
+#[init_alloc]
 fn redis_bulk_value(reply: string) -> string {
     let len: i64 = strlen(reply)
-    if len <= 0 || len > 1000000 || (reply as *u8)[0] as i64 != 36 {
-        return ""
+    let at: i64 = redis_bulk_payload_start(reply, len)
+    if at < 0 || at > len {
+        return REDIS_EMPTY_TEXT
     }
-    let src: *u8 = reply as *u8
-    var at: i64 = 0
-    while at < len && (src[at] as i64) != 10 {
-        at = at + 1
-    }
-    if at >= len || (src[at - 1] as i64) != 13 {
-        return ""
-    }
-    at = at + 1
-    var end: i64 = at
-    while end < len && (src[end] as i64) != 13 {
-        end = end + 1
+    let end: i64 = redis_bulk_body_end(reply: reply, start: at, length: len)
+    if end < at || end > len {
+        return REDIS_EMPTY_TEXT
     }
     let value_len: i64 = end - at
-    if value_len < 0 || value_len > 1000000 {
-        return ""
+    if value_len < 0 || value_len >= REDIS_MAX_BULK_BYTES {
+        return REDIS_EMPTY_TEXT
     }
-    let raw = mem_alloc(value_len + 1)
+    let raw: i64 = mem_alloc(value_len + 1)
     if raw == 0 {
-        return ""
+        return REDIS_EMPTY_TEXT
     }
-    let out_addr: i64 = (raw as *u8) as i64
-    let out: *u8 = out_addr as *u8
-    for i in 0..value_len {
-        let written: i64 = mem_write_u8(out_addr, i, mem_read_u8(src as i64, at + i))
-        if written < 0 {
-            mem_free(out_addr)
-            return ""
-        }
-    }
-    let terminated: i64 = mem_write_u8(out_addr, value_len, 0)
-    if terminated < 0 {
-        mem_free(out_addr)
-        return ""
-    }
-    return out_addr as string
+    return redis_bulk_fill(raw: raw, reply: reply, start: at, value_len: value_len, length: len) as string
 }
 
 fn redis_array_count(reply: string) -> i64 {
-    if strlen(reply) < 2 || (reply as *u8)[0] as i64 != 42 {
+    let len: i64 = strlen(reply)
+    if len < 2 || mem_read_u8(reply as i64, 0) != REDIS_ARRAY_PREFIX {
         return -1
     }
-    let src: *u8 = reply as *u8
-    let len: i64 = strlen(reply)
     var at: i64 = 1
     var value: i64 = 0
     var digits: i64 = 0
-    while at < len {
-        let c: i64 = src[at] as i64
-        if c < 48 || c > 57 {
+    var steps: i64 = 0
+    while at < len && steps < REDIS_MAX_REPLY_BYTES {
+        let byte: i64 = mem_read_u8(reply as i64, at)
+        if byte < REDIS_ZERO_DIGIT || byte > REDIS_NINE_DIGIT {
             if digits == 0 {
                 return -1
             }
             return value
         }
-        value = value * 10 + (c - 48)
+        value = value * REDIS_DIGIT_BASE + (byte - REDIS_ZERO_DIGIT)
         digits = digits + 1
         at = at + 1
+        steps += 1
+    }
+    if at < len {
+        return value
     }
     if digits == 0 {
         return -1

@@ -1,2 +1,2 @@
 [target.x86_64-pc-windows-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "dlltool=C:/tools/mingw64/bin/dlltool.exe"]

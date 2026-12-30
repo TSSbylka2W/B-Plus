@@ -44,6 +44,9 @@ pub fn shift_item(item: &mut Item, base: u32) {
             }
         }
         ItemKind::Impl(item_impl) => {
+            for bound in &mut item_impl.bounds {
+                shift_span(&mut bound.span, base);
+            }
             for method in &mut item_impl.methods {
                 for bound in &mut method.bounds {
                     shift_span(&mut bound.span, base);

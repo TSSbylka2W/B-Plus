@@ -60,6 +60,7 @@ pub struct SendObligation {
     pub socket: Option<DefId>,
     pub buffer: Option<DefId>,
     pub expected_len: Option<i128>,
+    pub expected_var: Option<DefId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

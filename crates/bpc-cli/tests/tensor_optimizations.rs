@@ -4,7 +4,21 @@ use std::process::Command;
 use support::{bpc, check_case, normalize, temp_dir};
 
 const BILINEAR_SOURCE: &str = r"
-fn mul2(a00: i64, a01: i64, a10: i64, a11: i64, b00: i64, b01: i64, b10: i64, b11: i64) -> i64 {
+struct Matrix2 {
+    r0c0: i64,
+    r0c1: i64,
+    r1c0: i64,
+    r1c1: i64,
+}
+fn mul2(left: Matrix2, right: Matrix2) -> i64 {
+    let a00: i64 = left.r0c0
+    let a01: i64 = left.r0c1
+    let a10: i64 = left.r1c0
+    let a11: i64 = left.r1c1
+    let b00: i64 = right.r0c0
+    let b01: i64 = right.r0c1
+    let b10: i64 = right.r1c0
+    let b11: i64 = right.r1c1
     let c00: i64 = a00 * b00 + a01 * b10
     let c01: i64 = a00 * b01 + a01 * b11
     let c10: i64 = a10 * b00 + a11 * b10
@@ -12,42 +26,45 @@ fn mul2(a00: i64, a01: i64, a10: i64, a11: i64, b00: i64, b01: i64, b10: i64, b1
     return c00 + c01 + c10 + c11
 }
 fn main() {
-    print_i64(mul2(1, 2, 3, 4, 5, 6, 7, 8))
-    print_i64(mul2(-3, 7, 11, -13, 17, 19, -23, 29))
+    print_i64(mul2(Matrix2 { r0c0: 1, r0c1: 2, r1c0: 3, r1c1: 4 }, Matrix2 { r0c0: 5, r0c1: 6, r1c0: 7, r1c1: 8 }))
+    print_i64(mul2(Matrix2 { r0c0: -3, r0c1: 7, r1c0: 11, r1c1: -13 }, Matrix2 { r0c0: 17, r0c1: 19, r1c0: -23, r1c1: 29 }))
 }
 ";
 
 const SPARSE_DOT_SOURCE: &str = r"
-fn dot_sparse(a: [8]i64, x: [8]i64) -> i64 {
+fn dot_sparse(values: &[8]i64, weights: &[8]i64) -> i64 {
     var acc: i64 = 0
     var i: i64 = 0
     while i < 8 {
-        if a[i] != 0 {
-            acc += a[i] * x[i]
+        let current_value: i64 = values[i]
+        if current_value != 0 {
+            acc += current_value * weights[i]
         }
         i += 1
     }
     return acc
 }
 fn main() {
-    var a: [8]i64 = [1, 0, 2, 0, 0, 3, 0, 4]
-    var x: [8]i64 = [10, 20, 30, 40, 50, 60, 70, 80]
-    print_i64(dot_sparse(a, x))
+    let values: [8]i64 = [1, 0, 2, 0, 0, 3, 0, 4]
+    let weights: [8]i64 = [10, 20, 30, 40, 50, 60, 70, 80]
+    print_i64(dot_sparse(values: &values, weights: &weights))
 }
 ";
 
 const MERGE_JOIN_SOURCE: &str = r"
-fn merge_join(a: [8]i64, b: [8]i64, av: [8]i64, bv: [8]i64) -> i64 {
+fn merge_join(left_keys: &[8]i64, right_keys: &[8]i64, left_weights: &[8]i64, right_weights: &[8]i64) -> i64 {
     var i: i64 = 0
     var j: i64 = 0
     var acc: i64 = 0
     while i < 8 && j < 8 {
-        if a[i] < b[j] {
+        let left_value: i64 = left_keys[i]
+        let right_value: i64 = right_keys[j]
+        if left_value < right_value {
             i += 1
-        } else if a[i] > b[j] {
+        } else if left_value > right_value {
             j += 1
         } else {
-            acc += av[i] * bv[j]
+            acc += left_weights[i] * right_weights[j]
             i += 1
             j += 1
         }
@@ -55,35 +72,36 @@ fn merge_join(a: [8]i64, b: [8]i64, av: [8]i64, bv: [8]i64) -> i64 {
     return acc
 }
 fn main() {
-    var a: [8]i64 = [1, 3, 5, 7, 9, 11, 13, 15]
-    var b: [8]i64 = [2, 3, 6, 7, 10, 11, 14, 15]
-    var av: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]
-    var bv: [8]i64 = [8, 7, 6, 5, 4, 3, 2, 1]
-    print_i64(merge_join(a, b, av, bv))
+    let left_keys: [8]i64 = [1, 3, 5, 7, 9, 11, 13, 15]
+    let right_keys: [8]i64 = [2, 3, 6, 7, 10, 11, 14, 15]
+    let left_weights: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]
+    let right_weights: [8]i64 = [8, 7, 6, 5, 4, 3, 2, 1]
+    print_i64(merge_join(left_keys: &left_keys, right_keys: &right_keys, left_weights: &left_weights, right_weights: &right_weights))
 }
 ";
 
 const FIELD_POINTER_SOURCE: &str = r"
+const POINTER_LAST_INDEX: i64 = 3
 struct View {
-    p: *i64,
+    pointer: *i64,
     tag: i64,
 }
 fn main() {
-    var arr: [4]i64 = [11, 22, 33, 44]
-    var v: View = View { p: (&mut arr[0]) as *i64, tag: 9 }
-    print_i64(v.p[0])
-    print_i64(v.p[1])
-    v.p[2] = 77
-    print_i64(arr[2])
-    let q: *i64 = v.p
-    print_i64(q[3])
+    var values: [4]i64 = [11, 22, 33, 44]
+    var view: View = View { pointer: (&mut values[0]) as *i64, tag: 9 }
+    print_i64(view.pointer[0])
+    print_i64(view.pointer[1])
+    view.pointer[2] = 77
+    print_i64(values[2])
+    let pointer_copy: *i64 = view.pointer
+    print_i64(pointer_copy[POINTER_LAST_INDEX])
 }
 ";
 
 fn ir_text(name: &str, source: &str) -> String {
     let dir = temp_dir(&format!("{name}-ir"));
     let path = dir.join("case.bplus");
-    std::fs::write(&path, support::legacy_source(source)).expect("write source");
+    std::fs::write(&path, source).expect("write source");
     let output = bpc().arg("ir").arg(&path).output().expect("run bpc ir");
     assert!(
         output.status.success(),

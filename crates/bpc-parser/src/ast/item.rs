@@ -202,6 +202,8 @@ pub struct TraitMethod {
 pub struct ImplItem {
     pub trait_name: String,
     pub type_name: String,
+    pub type_params: Vec<String>,
+    pub bounds: Vec<TraitBound>,
     pub types: Vec<AssocTypeBinding>,
     pub methods: Vec<FunctionItem>,
 }

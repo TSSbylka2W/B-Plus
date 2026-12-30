@@ -56,6 +56,7 @@ impl FuncCtx<'_> {
             }
             BuiltinFunction::GpuSharedBase => self.emit_shared_base(dest),
             BuiltinFunction::GpuClock => self.emit_clock(dest),
+            BuiltinFunction::ParallelBatch => self.emit_parallel_batch(dest, args),
             other => self.emit_math_builtin(other, dest, args),
         }
     }

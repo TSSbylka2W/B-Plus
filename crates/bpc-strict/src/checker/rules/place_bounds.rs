@@ -33,7 +33,7 @@ impl Rules<'_> {
     }
 
     fn report_bounds(&mut self, span: bpc_diagnostics::ByteSpan, message: String, help: &str) {
-        if !self.loops.is_empty() && !self.program.allow_legacy_style() {
+        if !self.loops.is_empty() {
             self.report(
                 "E0521",
                 format!("{message} inside a loop; runtime BoundsCheck is forbidden"),

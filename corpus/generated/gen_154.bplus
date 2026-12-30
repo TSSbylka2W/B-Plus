@@ -1,0 +1,17 @@
+var TOTAL_154: i64 = 5
+
+fn add_pair_154(first_value: i64, second_value: i64) -> i64 {
+    return first_value + second_value
+}
+
+fn mix_global_154(cap: Global, delta_value: i64) -> i64 {
+    if cap == cap {
+        TOTAL_154 += delta_value
+        return TOTAL_154
+    }
+    return 0
+}
+
+fn entry_154(left_value: i64, right_value: i64) -> i64 {
+    return add_pair_154(first_value: left_value, second_value: right_value)
+}

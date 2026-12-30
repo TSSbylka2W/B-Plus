@@ -1,17 +1,36 @@
+const IMAGE_HEIGHT: i64 = 1024
+const IMAGE_WIDTH: i64 = 2048
+const STRIDE: i64 = 2080
+const ROW_MARGIN: i64 = 2
+const COL_MARGIN: i64 = 16
+const MUL_X: i64 = 5
+const MUL_Y: i64 = 11
+const SHIFT_MIX: i64 = 3
+const LANE_MASK: i64 = 15
+const INDEX_MASK: i64 = 4194303
+const BYTE_SHIFT: i64 = 8
+const ROW_COUNT: i64 = 1028
+const TEMP_OFFSET: i64 = 4276480
+const SEED: i64 = 2166136261
+const HASH_MUL: i64 = 131
+const HASH_ADD: i64 = 17
+const WORD_MASK: i64 = 4294967295
+const ROWS: i64 = 1028
+const BYTES_PER_PIXEL: i64 = 2
+const BUFFER_COUNT_ITEMS: i64 = 3
+const BLUR_OFFSET: i64 = 8552960
+const BLUR_COL_START_ITEMS: i64 = 15
+const BLUR_COL_END_ITEMS: i64 = 2079
+const BLUR_ROW_START_ITEMS: i64 = 1
+const BLUR_VERTICAL_ROW_END_ITEMS: i64 = 1027
+const SOBEL_ROW_START_ITEMS: i64 = 2
+const SOBEL_ROW_END_ITEMS: i64 = 1026
+const SOBEL_COL_START_ITEMS: i64 = 16
+const SOBEL_COL_END_ITEMS: i64 = 2064
+#[matrix_kernel]
 fn fill_image(base_pointer: i64) -> i64 {
-    const IMAGE_HEIGHT: i64 = 1024
-    const IMAGE_WIDTH: i64 = 2048
-    const STRIDE: i64 = 2080
-    const ROW_MARGIN: i64 = 2
-    const COL_MARGIN: i64 = 16
     const VALUE_MASK: i64 = 255
-    const MUL_X: i64 = 5
-    const MUL_Y: i64 = 11
-    const SHIFT_MIX: i64 = 3
-    const LANE_MASK: i64 = 15
-    const INDEX_MASK: i64 = 4194303
-    const BYTE_SHIFT: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     var y: i64 = 0
@@ -19,15 +38,16 @@ fn fill_image(base_pointer: i64) -> i64 {
         let row_base: i64 = (y + ROW_MARGIN) * STRIDE + COL_MARGIN
         var x: i64 = 0
         while x < IMAGE_WIDTH {
-            let value: i64 = (x * MUL_X + y * MUL_Y + ((x * y) >> SHIFT_MIX) + ((x ^ y) & LANE_MASK)) & VALUE_MASK
+            let value: i64 = (x * MUL_X + y * MUL_Y + (((x * y) & 4294967295) >> SHIFT_MIX) + ((x ^ y) & LANE_MASK)) & VALUE_MASK
             let pixel_index: i64 = (row_base + x) & INDEX_MASK
             let byte_offset: i64 = pixel_index * 2
-            let status_low: i64 = mem_write_u8(base_pointer, byte_offset, value & VALUE_MASK)
+            let status_low: i64 = mem_write_u8(addr: base_pointer, offset: byte_offset, value: value & VALUE_MASK)
             if status_low < 0 {
                 return base_pointer
             }
             let high_value: i64 = (value >> BYTE_SHIFT) & VALUE_MASK
-            let status_high: i64 = mem_write_u8(base_pointer, byte_offset + 1, high_value)
+            let high_byte_offset: i64 = byte_offset + 1
+            let status_high: i64 = mem_write_u8(addr: base_pointer, offset: high_byte_offset, value: high_value)
             if status_high < 0 {
                 return base_pointer
             }
@@ -38,23 +58,17 @@ fn fill_image(base_pointer: i64) -> i64 {
     return base_pointer
 }
 
+#[matrix_kernel]
 fn blur_horizontal(base_pointer: i64) -> i64 {
-    const STRIDE: i64 = 2080
-    const ROW_COUNT: i64 = 1028
-    const COL_START: i64 = 15
-    const COL_END: i64 = 2079
-    const TEMP_OFFSET: i64 = 4276480
-    const INDEX_MASK: i64 = 4194303
     const BYTE_MASK: i64 = 255
-    const BYTE_SHIFT: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     var row: i64 = 0
     while row < ROW_COUNT {
         let row_offset: i64 = row * STRIDE
-        var col: i64 = COL_START
-        while col < COL_END {
+        var col: i64 = BLUR_COL_START_ITEMS
+        while col < BLUR_COL_END_ITEMS {
             let index: i64 = row_offset + col
             let left_byte: i64 = ((index - 1) & INDEX_MASK) * 2
             let left_value: i64 = mem_read_u8(base_pointer, left_byte)
@@ -67,12 +81,12 @@ fn blur_horizontal(base_pointer: i64) -> i64 {
                 | (mem_read_u8(base_pointer, right_byte + 1) << BYTE_SHIFT)
             let sum_value: i64 = left_value + mid_value + right_value
             let out_byte: i64 = TEMP_OFFSET + (index & INDEX_MASK) * 2
-            let status_low: i64 = mem_write_u8(base_pointer, out_byte, sum_value & BYTE_MASK)
+            let status_low: i64 = mem_write_u8(addr: base_pointer, offset: out_byte, value: sum_value & BYTE_MASK)
             if status_low < 0 {
                 return base_pointer
             }
             let high_value: i64 = (sum_value >> BYTE_SHIFT) & BYTE_MASK
-            let status_high: i64 = mem_write_u8(base_pointer, out_byte + 1, high_value)
+            let status_high: i64 = mem_write_u8(addr: base_pointer, offset: out_byte + 1, value: high_value)
             if status_high < 0 {
                 return base_pointer
             }
@@ -83,27 +97,19 @@ fn blur_horizontal(base_pointer: i64) -> i64 {
     return base_pointer
 }
 
+#[matrix_kernel]
 fn blur_vertical(base_pointer: i64) -> i64 {
-    const STRIDE: i64 = 2080
-    const ROW_START: i64 = 1
-    const ROW_END: i64 = 1027
-    const COL_START: i64 = 15
-    const COL_END: i64 = 2079
-    const TEMP_OFFSET: i64 = 4276480
-    const BLUR_OFFSET: i64 = 8552960
-    const INDEX_MASK: i64 = 4194303
     const BYTE_MASK: i64 = 255
-    const BYTE_SHIFT: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
-    var row: i64 = ROW_START
-    while row < ROW_END {
+    var row: i64 = BLUR_ROW_START_ITEMS
+    while row < BLUR_VERTICAL_ROW_END_ITEMS {
         let top_offset: i64 = (row - 1) * STRIDE
         let mid_offset: i64 = row * STRIDE
         let bot_offset: i64 = (row + 1) * STRIDE
-        var col: i64 = COL_START
-        while col < COL_END {
+        var col: i64 = BLUR_COL_START_ITEMS
+        while col < BLUR_COL_END_ITEMS {
             let top_byte: i64 = TEMP_OFFSET + ((top_offset + col) & INDEX_MASK) * 2
             let top_value: i64 = mem_read_u8(base_pointer, top_byte)
                 | (mem_read_u8(base_pointer, top_byte + 1) << BYTE_SHIFT)
@@ -115,12 +121,12 @@ fn blur_vertical(base_pointer: i64) -> i64 {
                 | (mem_read_u8(base_pointer, bot_byte + 1) << BYTE_SHIFT)
             let sum_value: i64 = top_value + mid_value + bot_value
             let out_byte: i64 = BLUR_OFFSET + ((mid_offset + col) & INDEX_MASK) * 2
-            let status_low: i64 = mem_write_u8(base_pointer, out_byte, sum_value & BYTE_MASK)
+            let status_low: i64 = mem_write_u8(addr: base_pointer, offset: out_byte, value: sum_value & BYTE_MASK)
             if status_low < 0 {
                 return base_pointer
             }
             let high_value: i64 = (sum_value >> BYTE_SHIFT) & BYTE_MASK
-            let status_high: i64 = mem_write_u8(base_pointer, out_byte + 1, high_value)
+            let status_high: i64 = mem_write_u8(addr: base_pointer, offset: out_byte + 1, value: high_value)
             if status_high < 0 {
                 return base_pointer
             }
@@ -138,28 +144,17 @@ fn abs_value(value: i64) -> i64 {
     return value
 }
 
+#[matrix_kernel]
 fn sobel_edges(base_pointer: i64) -> i64 {
-    const STRIDE: i64 = 2080
-    const ROW_START: i64 = 2
-    const ROW_END: i64 = 1026
-    const COL_START: i64 = 16
-    const COL_END: i64 = 2064
-    const BLUR_OFFSET: i64 = 8552960
-    const INDEX_MASK: i64 = 4194303
-    const BYTE_SHIFT: i64 = 8
-    const SEED: i64 = 2166136261
-    const HASH_MUL: i64 = 131
-    const HASH_ADD: i64 = 17
-    const WORD_MASK: i64 = 4294967295
-    const MAG_LIMIT: i64 = 255
+    const MAG_LIMIT_ITEMS: i64 = 255
     var checksum: i64 = SEED
-    var row: i64 = ROW_START
-    while row < ROW_END {
+    var row: i64 = SOBEL_ROW_START_ITEMS
+    while row < SOBEL_ROW_END_ITEMS {
         let top_row: i64 = (row - 1) * STRIDE
         let mid_row: i64 = row * STRIDE
         let bot_row: i64 = (row + 1) * STRIDE
-        var col: i64 = COL_START
-        while col < COL_END {
+        var col: i64 = SOBEL_COL_START_ITEMS
+        while col < SOBEL_COL_END_ITEMS {
             let top_left_byte: i64 = BLUR_OFFSET + ((top_row + col - 1) & INDEX_MASK) * 2
             let tl: i64 = mem_read_u8(base_pointer, top_left_byte)
                 | (mem_read_u8(base_pointer, top_left_byte + 1) << BYTE_SHIFT)
@@ -187,8 +182,8 @@ fn sobel_edges(base_pointer: i64) -> i64 {
             let gx: i64 = (tr + mr + mr + br) - (tl + ml + ml + bl)
             let gy: i64 = (bl + bm + bm + br) - (tl + tm + tm + tr)
             var mag: i64 = abs_value(gx) + abs_value(gy)
-            if mag > MAG_LIMIT {
-                mag = MAG_LIMIT
+            if mag > MAG_LIMIT_ITEMS {
+                mag = MAG_LIMIT_ITEMS
             }
             checksum = (checksum * HASH_MUL + mag + HASH_ADD) & WORD_MASK
             col += 1
@@ -197,20 +192,14 @@ fn sobel_edges(base_pointer: i64) -> i64 {
     }
     let free_status: i64 = mem_free(base_pointer)
     if free_status < 0 {
-        return 0
+        return free_status
     }
     return checksum
 }
 
 #[init_alloc]
 fn main() {
-    const ROWS: i64 = 1028
-    const STRIDE: i64 = 2080
-    const PIXELS: i64 = ROWS * STRIDE
-    const BYTES_PER_PIXEL: i64 = 2
-    const BUFFER_COUNT: i64 = 3
-    const BUFFER_BYTES: i64 = PIXELS * BYTES_PER_PIXEL
-    let allocated: i64 = mem_alloc_zeroed(BUFFER_BYTES * BUFFER_COUNT)
+    let allocated: i64 = mem_alloc_zeroed(((ROWS * STRIDE) * BYTES_PER_PIXEL) * BUFFER_COUNT_ITEMS)
     if allocated == 0 {
         return
     }

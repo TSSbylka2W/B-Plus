@@ -8,6 +8,8 @@ mod borrow_scan;
 mod builtins;
 mod builtins_extra;
 mod builtins_io;
+mod builtins_parallel;
+mod builtins_simd;
 mod expr;
 mod expr_control;
 mod flow;

@@ -26,7 +26,7 @@ impl Rules<'_> {
     fn base_ref_kind(&self, id: DefId) -> RootRef {
         match self.def_kind(id) {
             Some(DefKind::Parameter) => RootRef::Param,
-            Some(DefKind::Global | DefKind::StateVariable) => RootRef::Global,
+            Some(DefKind::Global | DefKind::Const | DefKind::StateVariable) => RootRef::Global,
             _ => RootRef::Local,
         }
     }

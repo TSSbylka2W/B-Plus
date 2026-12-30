@@ -17,6 +17,7 @@ bpc-hir = { path = "../bpc-hir" }
 bpc-lexer = { path = "../bpc-lexer" }
 bpc-llvm = { path = "../bpc-llvm" }
 bpc-mir = { path = "../bpc-mir" }
+bpc-neuro = { path = "../bpc-neuro" }
 bpc-parser = { path = "../bpc-parser" }
 bpc-resolver = { path = "../bpc-resolver" }
 bpc-services = { path = "../bpc-services" }
@@ -26,6 +27,9 @@ bpc-synth = { path = "../bpc-synth" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 bpc-verify = { path = "../bpc-verify" }
 bpc-vm = { path = "../bpc-vm" }
+bpc-vault = { path = "../bpc-vault" }
+
+[build-dependencies]
 bpc-vault = { path = "../bpc-vault" }
 
 [lints]

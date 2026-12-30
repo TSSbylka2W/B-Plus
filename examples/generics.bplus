@@ -1,6 +1,10 @@
 import "../std/vec.bplus"
 import "../std/string.bplus"
 
+const VECTOR_LENGTH: i64 = 6
+const WORD_FIRST: string = "ab"
+const WORD_SECOND: string = "cd"
+
 struct Box<T> {
     value: T,
 }
@@ -14,7 +18,7 @@ fn main() {
     let boxed: Box<i64> = Box::<i64> { value: 7 }
     print_i64(boxed.value)
     var numbers: Vec<i64> = vec_new::<i64>()
-    for i in 0..6 {
+    for i in 0..VECTOR_LENGTH {
         vec_push::<i64>(&mut numbers, i * i)
     }
     print_i64(vec_len::<i64>(&numbers))
@@ -24,8 +28,8 @@ fn main() {
     print_i64(vec_get::<i64>(&numbers, 0))
     vec_free::<i64>(&mut numbers)
     var words: Vec<string> = vec_new::<string>()
-    vec_push::<string>(&mut words, "ab")
-    vec_push::<string>(&mut words, "cd")
+    vec_push::<string>(&mut words, WORD_FIRST)
+    vec_push::<string>(&mut words, WORD_SECOND)
     let joined: string = str_append(vec_get::<string>(&words, 0), vec_get::<string>(&words, 1))
     print(joined)
     print_bool(str_equals(joined, "abcd"))

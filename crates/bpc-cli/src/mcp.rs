@@ -9,10 +9,11 @@ pub fn serve() -> Result<(), String> {
     let mut output = stdout.lock();
     for line in stdin.lock().lines() {
         let line = line.map_err(|error| format!("cannot read MCP input: {error}"))?;
+        let line = line.strip_prefix('\u{feff}').unwrap_or(&line);
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(response) = handle_line(&line) {
+        if let Some(response) = handle_line(line) {
             writeln!(output, "{response}")
                 .map_err(|error| format!("cannot write MCP output: {error}"))?;
             output
@@ -49,6 +50,7 @@ fn handle_line(line: &str) -> Option<String> {
 }
 
 fn initialize(request: &Json) -> Json {
+    let _ = crate::neuro_wake::wake_for_mcp();
     let version = request
         .get("params")
         .and_then(|params| params.get("protocolVersion"))
@@ -121,6 +123,7 @@ fn tools_list() -> Json {
                 "topic",
                 false,
             ),
+            crate::mcp_neuro::tool_definition(),
         ]),
     )])
 }
@@ -136,6 +139,7 @@ fn call_tool(id: Json, request: &Json) -> String {
         "bpc_check" => check_tool(arguments),
         "bpc_explain" => explain_tool(arguments),
         "bpc_guide" => Ok(guide_tool(arguments)),
+        "neuro_agent" => crate::mcp_neuro::invoke(arguments),
         other => Err(format!("unknown tool `{other}`")),
     };
     let (text, is_error) = match outcome {

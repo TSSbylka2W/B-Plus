@@ -5,29 +5,32 @@ struct Pair {
 
 var total: i64 = 0
 
-fn add(cap: Global, p: &mut i64, n: i64) {
-    *p += n
-    total += n
+fn add(cap: Global, target: &mut i64, delta: i64) {
+    let valid: bool = cap == cap
+    if valid {
+        *target += delta
+        total += delta
+    }
 }
 
-fn value(p: &i64) -> i64 {
-    return *p
+fn value(source: &i64) -> i64 {
+    return *source
 }
 
 fn main() {
-    var a: i64 = 4
-    add(cap_global(), &mut a, 6)
-    print_i64(a)
-    add(cap_global(), &mut a, 1)
-    print_i64(value(&a))
+    var counter: i64 = 4
+    add(cap: cap_global(), target: &mut counter, delta: 6)
+    print_i64(counter)
+    add(cap: cap_global(), target: &mut counter, delta: 1)
+    print_i64(value(&counter))
     print_i64(total)
 
     var pair = Pair { left: 1, right: 2 }
-    add(cap_global(), &mut pair.left, 10)
-    add(cap_global(), &mut pair.right, 20)
+    add(cap: cap_global(), target: &mut pair.left, delta: 10)
+    add(cap: cap_global(), target: &mut pair.right, delta: 20)
     print_i64(pair.left + pair.right)
 
-    var ok: bool = a > 10 && pair.left < 20
+    let ok: bool = counter > 10 && pair.left < 20
     if ok {
         print("ok\n")
     } else {

@@ -1,17 +1,19 @@
 use crate::args::Command;
+use bpc_vault::{CORE_LAYERS, DEFAULT_BUDGET};
 
 pub fn vault_command<I>(iter: &mut I) -> Result<Command, String>
 where
     I: Iterator<Item = String>,
 {
     let Some(sub) = iter.next() else {
-        return Err("missing vault subcommand (expected `query` or `index`)".to_owned());
+        return Err("missing vault subcommand (expected `query`, `index`, or `sync`)".to_owned());
     };
     match sub.as_str() {
         "query" => vault_query(iter),
         "index" => vault_index(iter),
+        "sync" | "sync-tree" => vault_sync(iter),
         other => Err(format!(
-            "unknown vault subcommand `{other}` (expected `query` or `index`)"
+            "unknown vault subcommand `{other}` (expected `query`, `index`, or `sync`)"
         )),
     }
 }
@@ -33,8 +35,8 @@ where
     I: Iterator<Item = String>,
 {
     let mut query: Option<String> = None;
-    let mut layers = 127_u8;
-    let mut budget = 4000_usize;
+    let mut layers = CORE_LAYERS;
+    let mut budget = DEFAULT_BUDGET;
     while let Some(arg) = iter.next() {
         if let Some(value) = arg.strip_prefix("--layers=") {
             layers = parse_layers(value, "--layers")?;
@@ -69,7 +71,7 @@ where
     })
 }
 
-fn vault_index<I>(iter: &mut I) -> Result<Command, String>
+fn vault_root<I>(iter: &mut I) -> Result<Option<String>, String>
 where
     I: Iterator<Item = String>,
 {
@@ -90,5 +92,23 @@ where
             return Err(format!("unexpected argument `{arg}`"));
         }
     }
-    Ok(Command::VaultIndex { root })
+    Ok(root)
+}
+
+fn vault_index<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    Ok(Command::VaultIndex {
+        root: vault_root(iter)?,
+    })
+}
+
+fn vault_sync<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    Ok(Command::VaultSync {
+        root: vault_root(iter)?,
+    })
 }

@@ -10,7 +10,6 @@ $e2eDir = $PSScriptRoot
 $root = Split-Path -Parent (Split-Path -Parent $e2eDir)
 $e2eTemp = Join-Path $root "target/e2e-tmp"
 New-Item -ItemType Directory -Path $e2eTemp -Force | Out-Null
-# Keep generated executables and captured output under an excluded directory.
 $env:TMP = $e2eTemp
 $env:TEMP = $e2eTemp
 if (-not $Bpc) {

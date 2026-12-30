@@ -60,18 +60,10 @@ pub fn normalize(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
 
-pub fn legacy_source(source: &str) -> String {
-    if source.contains("allow_legacy_style") {
-        source.to_owned()
-    } else {
-        format!("#![allow_legacy_style]\n{source}")
-    }
-}
-
 pub fn check_case(name: &str, source: &str) -> String {
     let dir = temp_dir(name);
     let path = dir.join("case.bplus");
-    std::fs::write(&path, legacy_source(source)).expect("write source");
+    std::fs::write(&path, source).expect("write source");
     let path_text = path.to_string_lossy().into_owned();
     let mir = lower_to_mir(source, &path_text);
     let vm = match bpc_vm::run_program(&mir) {

@@ -1,0 +1,3 @@
+const SIMD_WARP_LANES: i64 = 32
+const SIMD_MAX_LANES: i64 = 64
+const SIMD_MAX_BYTES: i64 = 256

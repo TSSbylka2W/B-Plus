@@ -52,6 +52,26 @@ impl Assembler {
         self.modrm(3, dest.code(), source.code());
     }
 
+    pub fn alu_xmm32(&mut self, op: FloatOp, dest: Xmm, source: Xmm) {
+        let opcode = match op {
+            FloatOp::Add => 0x58,
+            FloatOp::Subtract => 0x5C,
+            FloatOp::Multiply => 0x59,
+            FloatOp::Divide => 0x5E,
+            FloatOp::Compare => 0x2E,
+        };
+        self.sse_prefix(0xF3, false, dest.code(), source.code());
+        self.byte(0x0F);
+        self.byte(opcode);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn ucomiss_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.byte(0x0F);
+        self.byte(0x2E);
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn cvtsi2sd(&mut self, dest: Xmm, source: Reg) {
         self.sse_prefix(0xF2, true, dest.code(), source.code());
         self.byte(0x0F);

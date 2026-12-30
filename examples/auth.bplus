@@ -1,16 +1,22 @@
 import "../std/auth.bplus"
 
+const AUTH_SECRET_TEXT: string = "secret"
+const AUTH_USER_TEXT: string = "alice"
+const AUTH_PEPPER_TEXT: string = "pepper"
+const AUTH_PASSWORD_TEXT: string = "hunter2"
+const AUTH_SALT_TEXT: string = "salt"
+
 fn main() {
-    let token: string = auth_token_issue("secret", "alice", 100)
-    print(auth_token_verify("secret", token, 50))
-    print_bool(strlen(auth_token_verify("secret", token, 50)) == 5)
+    let token: string = auth_token_issue(AUTH_SECRET_TEXT, AUTH_USER_TEXT, 100)
+    print(auth_token_verify(AUTH_SECRET_TEXT, token, 50))
+    print_bool(strlen(auth_token_verify(AUTH_SECRET_TEXT, token, 50)) == 5)
     print(auth_token_verify("wrong", token, 50))
-    print(auth_token_verify("secret", token, 100))
+    print(auth_token_verify(AUTH_SECRET_TEXT, token, 100))
     print(auth_bearer("abc"))
     print(auth_bearer_value("Bearer abc"))
-    let hash: string = auth_password_hash("pepper", "hunter2", "salt")
-    print_bool(auth_password_verify("pepper", "hunter2", "salt", hash))
-    print_bool(auth_password_verify("pepper", "wrong", "salt", hash))
+    let hash: string = auth_password_hash(AUTH_PEPPER_TEXT, AUTH_PASSWORD_TEXT, AUTH_SALT_TEXT)
+    print_bool(auth_password_verify(AUTH_PEPPER_TEXT, AUTH_PASSWORD_TEXT, AUTH_SALT_TEXT, hash))
+    print_bool(auth_password_verify(AUTH_PEPPER_TEXT, "wrong", AUTH_SALT_TEXT, hash))
     print(auth_b64url_encode("hello"))
     print(auth_b64url_decode("aGVsbG8"))
 }

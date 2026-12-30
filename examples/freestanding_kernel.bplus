@@ -1,8 +1,14 @@
 import "../std/mmio.bplus"
 
+const MMIO_PORT_MAX: i64 = 65535
+const KERNEL_SCRATCH_LEN: i64 = 512
+
 #[stack_limit(4096)]
 fn trap_gate(port: i64, value: i64) -> i64 {
-    if port < 0 || port > 65535 {
+    if port < 0 || port > MMIO_PORT_MAX {
+        return -1
+    }
+    if value < 0 {
         return -1
     }
     outb(port, value & 255)
@@ -27,7 +33,7 @@ fn kernel_main() -> i64 {
     let cr0: i64 = read_cr0()
     asm!("cli")
     let status: i64 = serial_putc(65)
-    if status < 0 || cr0 < 0 || len(scratch) != 512 {
+    if status < 0 || cr0 < 0 || len(scratch) != KERNEL_SCRATCH_LEN {
         asm!("hlt")
         return 1
     }

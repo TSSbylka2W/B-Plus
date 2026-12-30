@@ -11,6 +11,9 @@ pub enum Cond {
     Above,
     AboveEqual,
     NotSign,
+    Sign,
+    Overflow,
+    NoOverflow,
     Parity,
     NotParity,
 }
@@ -30,7 +33,10 @@ impl Cond {
             Self::AboveEqual => Some(Self::Below),
             Self::Parity => Some(Self::NotParity),
             Self::NotParity => Some(Self::Parity),
-            Self::NotSign => None,
+            Self::NotSign => Some(Self::Sign),
+            Self::Sign => Some(Self::NotSign),
+            Self::Overflow => Some(Self::NoOverflow),
+            Self::NoOverflow => Some(Self::Overflow),
         }
     }
 
@@ -47,6 +53,9 @@ impl Cond {
             Self::Above => 7,
             Self::AboveEqual => 3,
             Self::NotSign => 9,
+            Self::Sign => 8,
+            Self::Overflow => 0,
+            Self::NoOverflow => 1,
             Self::Parity => 10,
             Self::NotParity => 11,
         }

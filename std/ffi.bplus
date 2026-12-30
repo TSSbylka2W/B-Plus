@@ -1,0 +1,11 @@
+fn ffi_pointer_u8(address: i64) -> *u8 {
+    return address as *u8
+}
+
+fn ffi_pointer_i64(address: i64) -> *i64 {
+    return address as *i64
+}
+
+fn ffi_address_u8(pointer: *u8) -> i64 {
+    return pointer as i64
+}

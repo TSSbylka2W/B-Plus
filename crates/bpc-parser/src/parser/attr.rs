@@ -3,9 +3,8 @@ use crate::ast::Attribute;
 use bpc_lexer::TokenKind;
 
 impl Parser {
-    pub(crate) fn parse_inner_attributes(&mut self) -> ParseResult<(bool, bool)> {
+    pub(crate) fn parse_inner_attributes(&mut self) -> ParseResult<bool> {
         let mut forbid_unsafe = false;
-        let mut allow_legacy_style = false;
         while self.at(TokenKind::Hash)
             && matches!(self.kind_at(1), TokenKind::Bang | TokenKind::ExclMark)
         {
@@ -27,8 +26,6 @@ impl Parser {
                     return Err(());
                 }
                 self.expect(TokenKind::RParen, "expected ) after forbid lint")?;
-            } else if name == "allow_legacy_style" {
-                allow_legacy_style = true;
             } else if self.eat(TokenKind::LParen).is_some() {
                 while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
                     self.advance();
@@ -37,7 +34,7 @@ impl Parser {
             }
             self.expect(TokenKind::RBracket, "expected ] after inner attribute")?;
         }
-        Ok((forbid_unsafe, allow_legacy_style))
+        Ok(forbid_unsafe)
     }
 
     pub(crate) fn parse_attributes(&mut self) -> ParseResult<Vec<Attribute>> {

@@ -1,3 +1,10 @@
+const MMIO_U16_ALIGN_MASK: i64 = 1
+const MMIO_U32_ALIGN_MASK: i64 = 3
+const MMIO_U64_ALIGN_MASK: i64 = 7
+const MMIO_MAX_U8_VALUE: i64 = 255
+const MMIO_MAX_U16_VALUE: i64 = 65535
+const MMIO_MAX_U32_VALUE: i64 = 4294967295
+
 struct MmioU8 {
     addr: i64,
 }
@@ -15,79 +22,79 @@ struct MmioU64 {
 }
 
 fn mmio_u8_new(addr: i64) -> MmioU8 {
-    if addr <= 0 {
+    if addr == 0 {
         return MmioU8 { addr: 0 }
     }
     return MmioU8 { addr: addr }
 }
 
 fn mmio_u16_new(addr: i64) -> MmioU16 {
-    if addr <= 0 || (addr & 1) != 0 {
+    if addr == 0 || (addr & MMIO_U16_ALIGN_MASK) != 0 {
         return MmioU16 { addr: 0 }
     }
     return MmioU16 { addr: addr }
 }
 
 fn mmio_u32_new(addr: i64) -> MmioU32 {
-    if addr <= 0 || (addr & 3) != 0 {
+    if addr == 0 || (addr & MMIO_U32_ALIGN_MASK) != 0 {
         return MmioU32 { addr: 0 }
     }
     return MmioU32 { addr: addr }
 }
 
 fn mmio_u64_new(addr: i64) -> MmioU64 {
-    if addr <= 0 || (addr & 7) != 0 {
+    if addr == 0 || (addr & MMIO_U64_ALIGN_MASK) != 0 {
         return MmioU64 { addr: 0 }
     }
     return MmioU64 { addr: addr }
 }
 
 fn mmio_u8_valid(reg: &MmioU8) -> bool {
-    return reg.addr > 0
+    return reg.addr != 0
 }
 
 fn mmio_u16_valid(reg: &MmioU16) -> bool {
-    return reg.addr > 0
+    return reg.addr != 0 && (reg.addr & MMIO_U16_ALIGN_MASK) == 0
 }
 
 fn mmio_u32_valid(reg: &MmioU32) -> bool {
-    return reg.addr > 0
+    return reg.addr != 0 && (reg.addr & MMIO_U32_ALIGN_MASK) == 0
 }
 
 fn mmio_u64_valid(reg: &MmioU64) -> bool {
-    return reg.addr > 0
+    return reg.addr != 0 && (reg.addr & MMIO_U64_ALIGN_MASK) == 0
 }
 
-fn mmio_u8_read(reg: &MmioU8) -> i64 {
-    if reg.addr <= 0 {
-        return 0
+fn mmio_u8_read(reg: &MmioU8) -> Option<i64> {
+    if !mmio_u8_valid(reg: reg) {
+        return Option::<i64>.None
     }
-    return mmio_read_u8(reg.addr)
+    return Option::<i64>.Some(mmio_read_u8(reg.addr))
 }
 
-fn mmio_u16_read(reg: &MmioU16) -> i64 {
-    if reg.addr <= 0 {
-        return 0
+fn mmio_u16_read(reg: &MmioU16) -> Option<i64> {
+    if !mmio_u16_valid(reg: reg) {
+        return Option::<i64>.None
     }
-    return mmio_read_u16(reg.addr)
+    return Option::<i64>.Some(mmio_read_u16(reg.addr))
 }
 
-fn mmio_u32_read(reg: &MmioU32) -> i64 {
-    if reg.addr <= 0 {
-        return 0
+fn mmio_u32_read(reg: &MmioU32) -> Option<i64> {
+    if !mmio_u32_valid(reg: reg) {
+        return Option::<i64>.None
     }
-    return mmio_read_u32(reg.addr)
+    return Option::<i64>.Some(mmio_read_u32(reg.addr))
 }
 
-fn mmio_u64_read(reg: &MmioU64) -> i64 {
-    if reg.addr <= 0 {
-        return 0
+fn mmio_u64_read(reg: &MmioU64) -> Option<i64> {
+    if !mmio_u64_valid(reg: reg) {
+        return Option::<i64>.None
     }
-    return mmio_read_u64(reg.addr)
+    return Option::<i64>.Some(mmio_read_u64(reg.addr))
 }
 
 fn mmio_u8_write(reg: &MmioU8, value: i64) -> bool {
-    if reg.addr <= 0 || value < 0 || value > 255 {
+    if !mmio_u8_valid(reg: reg) || value < 0 || value > MMIO_MAX_U8_VALUE {
         return false
     }
     mmio_write_u8(reg.addr, value)
@@ -95,7 +102,7 @@ fn mmio_u8_write(reg: &MmioU8, value: i64) -> bool {
 }
 
 fn mmio_u16_write(reg: &MmioU16, value: i64) -> bool {
-    if reg.addr <= 0 || value < 0 || value > 65535 {
+    if !mmio_u16_valid(reg: reg) || value < 0 || value > MMIO_MAX_U16_VALUE {
         return false
     }
     mmio_write_u16(reg.addr, value)
@@ -103,7 +110,7 @@ fn mmio_u16_write(reg: &MmioU16, value: i64) -> bool {
 }
 
 fn mmio_u32_write(reg: &MmioU32, value: i64) -> bool {
-    if reg.addr <= 0 || value < 0 || value > 4294967295 {
+    if !mmio_u32_valid(reg: reg) || value < 0 || value > MMIO_MAX_U32_VALUE {
         return false
     }
     mmio_write_u32(reg.addr, value)
@@ -111,7 +118,7 @@ fn mmio_u32_write(reg: &MmioU32, value: i64) -> bool {
 }
 
 fn mmio_u64_write(reg: &MmioU64, value: i64) -> bool {
-    if reg.addr <= 0 {
+    if !mmio_u64_valid(reg: reg) {
         return false
     }
     mmio_write_u64(reg.addr, value)

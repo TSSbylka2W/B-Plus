@@ -196,9 +196,11 @@ impl Parser {
 
     pub(super) fn parse_impl(&mut self) -> ParseResult<ImplItem> {
         self.expect(TokenKind::KwImpl, "expected impl")?;
-        if self.at(TokenKind::Less) {
-            let _ = self.parse_type_params()?;
-        }
+        let (type_params, _const_params, bounds) = if self.at(TokenKind::Less) {
+            self.parse_bounded_type_params()?
+        } else {
+            (Vec::new(), Vec::new(), Vec::new())
+        };
         let (first, _) = self.expect_name("impl needs a trait or type name")?;
         let (trait_name, type_name) = if self.eat(TokenKind::KwFor).is_some() {
             let ty = self.parse_type()?;
@@ -234,6 +236,8 @@ impl Parser {
         Ok(ImplItem {
             trait_name,
             type_name,
+            type_params,
+            bounds,
             types,
             methods,
         })

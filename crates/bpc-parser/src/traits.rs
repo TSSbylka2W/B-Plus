@@ -183,6 +183,7 @@ fn register_impl(
         );
         let mut function = method.clone();
         function.name = actual;
+        function.bounds.extend(item_impl.bounds.clone());
         function.attributes.extend(constraints.clone());
         function.attributes.push(Attribute {
             name: "trait".to_owned(),

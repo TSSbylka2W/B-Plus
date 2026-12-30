@@ -1,65 +1,105 @@
+const HEAP_BLOCK: i64 = 64
+const HEAP_SMALL: i64 = 8
+const EMPTY_BLOCK: i64 = 0
+const SET_VALUE: i64 = 65
+const SET_LEN: i64 = 4
+const READ_THIRD_OFFSET: i64 = 3
+const BYTE_OFFSET: i64 = 10
+const BYTE_VALUE: i64 = 66
+const WORD_OFFSET: i64 = 16
+const WORD_VALUE: i64 = 123456789
+const COPY_LEN: i64 = 24
+const NEGATIVE_OFFSET: i64 = -1
+const NEGATIVE_LEN: i64 = -1
+const ANSWER_VALUE: i64 = 42
+const ZERO_VALUE: i64 = 0
+const NEGATIVE_NUMBER: i64 = -12345
+const SMALL_NEGATIVE: i64 = -7
+const UNCLEAR_MARK: i64 = -1
+const GREETING_FIRST: string = "hello"
+const GREETING_SECOND: string = " world"
+const GREETING_FULL: string = "hello world"
+const PREFIX_TEXT: string = "B"
+const SUFFIX_TEXT: string = "-Plus"
+const BANG_TEXT: string = "!"
+const NEGATIVE_TEXT: string = "-7!"
+
+#[init_alloc]
+fn alloc_base_block() -> i64 {
+    return mem_alloc(HEAP_BLOCK)
+}
+
+#[init_alloc]
+fn alloc_small_block() -> i64 {
+    return mem_alloc(HEAP_SMALL)
+}
+
+#[init_alloc]
+fn alloc_empty_block() -> i64 {
+    return mem_alloc(EMPTY_BLOCK)
+}
+
+fn string_probe() {
+    let joined: string = str_concat(GREETING_FIRST, GREETING_SECOND)
+    print(joined)
+    print_i64(strlen(joined))
+    print_i64(strcmp(joined, GREETING_FULL))
+    print(str_concat(PREFIX_TEXT, SUFFIX_TEXT))
+    print(i64_to_string(ANSWER_VALUE))
+    print_i64(strlen(i64_to_string(ZERO_VALUE)))
+    print(i64_to_string(NEGATIVE_NUMBER))
+    print_i64(strcmp(str_concat(i64_to_string(SMALL_NEGATIVE), BANG_TEXT), NEGATIVE_TEXT))
+}
+
 fn main() {
-    let base: i64 = mem_alloc(64)
+    let base: i64 = alloc_base_block()
     print_bool(base != 0)
-    let set_status: i64 = mem_set(base, 65, 4)
-    if set_status < 0 {
+    let set_status: i64 = mem_set(dst: base, value: SET_VALUE, len: SET_LEN)
+    let set_ok: bool = set_status >= 0
+    if !set_ok {
         print_i64(set_status)
     }
     print_i64(mem_read_u8(base, 0))
-    print_i64(mem_read_u8(base, 3))
-    let byte_status: i64 = mem_write_u8(base, 10, 66)
-    if byte_status < 0 {
+    print_i64(mem_read_u8(base, READ_THIRD_OFFSET))
+    let byte_status: i64 = mem_write_u8(addr: base, offset: BYTE_OFFSET, value: BYTE_VALUE)
+    let byte_ok: bool = byte_status >= 0
+    if !byte_ok {
         print_i64(byte_status)
     }
-    let word_status: i64 = mem_write_i64(base, 16, 123456789)
-    if word_status < 0 {
+    let word_status: i64 = mem_write_i64(addr: base, offset: WORD_OFFSET, value: WORD_VALUE)
+    let word_ok: bool = word_status >= 0
+    if !word_ok {
         print_i64(word_status)
     }
-    print_i64(mem_read_u8(base, 10))
-    print_i64(mem_read_i64(base, 16))
-    let other: i64 = mem_alloc(8)
+    print_i64(mem_read_u8(base, BYTE_OFFSET))
+    print_i64(mem_read_i64(base, WORD_OFFSET))
+    let other: i64 = alloc_small_block()
     if other == 0 {
         print_i64(other)
     }
-    let copy_status: i64 = mem_copy(other, base, 24)
-    if copy_status < 0 {
+    let copy_status: i64 = mem_copy(dst: other, src: base, len: COPY_LEN)
+    let copy_ok: bool = copy_status >= 0
+    if !copy_ok {
         print_i64(copy_status)
     }
-    print_i64(mem_read_u8(other, 10))
-    print_i64(mem_read_i64(other, 16))
+    print_i64(mem_read_u8(other, BYTE_OFFSET))
+    print_i64(mem_read_i64(other, WORD_OFFSET))
     let freed_other: i64 = mem_free(other)
-    if freed_other < 0 {
-        print_i64(freed_other)
-    } else {
-        print_i64(freed_other)
-    }
-    let joined: string = str_concat("hello", " world")
-    print(joined)
-    print_i64(strlen(joined))
-    print_i64(strcmp(joined, "hello world"))
-    print(str_concat("B", "-Plus"))
-    print(i64_to_string(42))
-    print_i64(strlen(i64_to_string(0)))
-    print(i64_to_string(-12345))
-    print_i64(strcmp(str_concat(i64_to_string(-7), "!"), "-7!"))
-    print_i64(mem_read_u8(base, -1))
-    let bad_copy: i64 = mem_copy(base, base, -1)
-    if bad_copy < 0 {
-        print_i64(bad_copy)
-    } else {
-        print_i64(bad_copy)
-    }
-    let empty: i64 = mem_alloc(0)
+    let freed_other_ok: bool = freed_other >= 0
+    print_i64(freed_other)
+    string_probe()
+    print_i64(mem_read_u8(base, NEGATIVE_OFFSET))
+    let bad_copy: i64 = mem_copy(dst: base, src: base, len: NEGATIVE_LEN)
+    let bad_copy_ok: bool = bad_copy >= 0
+    print_i64(bad_copy)
+    let empty: i64 = alloc_empty_block()
     if empty == 0 {
         print_i64(empty)
     } else {
-        let freed_empty: i64 = mem_free(empty)
-        if freed_empty < 0 {
-            print_i64(freed_empty)
-        } else {
-            print_i64(0)
-        }
+        print_i64(0)
     }
+    let freed_empty: i64 = mem_free(empty)
+    let freed_empty_ok: bool = freed_empty >= 0
     let freed_base: i64 = mem_free(base)
     if freed_base < 0 {
         print_i64(freed_base)

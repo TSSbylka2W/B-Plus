@@ -1,0 +1,245 @@
+fn update_node_bounds(storage_base: i64, node_id: i64, point_x: i64, point_y: i64, point_z: i64) {
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    let min_x_offset: i64 = node_offset + MIN_X_OFFSET
+    let min_y_offset: i64 = node_offset + MIN_Y_OFFSET
+    let min_z_offset: i64 = node_offset + MIN_Z_OFFSET
+    let max_x_offset: i64 = node_offset + MAX_X_OFFSET
+    let max_y_offset: i64 = node_offset + MAX_Y_OFFSET
+    let max_z_offset: i64 = node_offset + MAX_Z_OFFSET
+    let current_min_x: i64 = read_slot(storage_base: storage_base, byte_offset: min_x_offset)
+    if point_x < current_min_x {
+        write_slot(storage_base: storage_base, byte_offset: min_x_offset, stored_value: point_x)
+    }
+    let current_min_y: i64 = read_slot(storage_base: storage_base, byte_offset: min_y_offset)
+    if point_y < current_min_y {
+        write_slot(storage_base: storage_base, byte_offset: min_y_offset, stored_value: point_y)
+    }
+    let current_min_z: i64 = read_slot(storage_base: storage_base, byte_offset: min_z_offset)
+    if point_z < current_min_z {
+        write_slot(storage_base: storage_base, byte_offset: min_z_offset, stored_value: point_z)
+    }
+    let current_max_x: i64 = read_slot(storage_base: storage_base, byte_offset: max_x_offset)
+    if point_x > current_max_x {
+        write_slot(storage_base: storage_base, byte_offset: max_x_offset, stored_value: point_x)
+    }
+    let current_max_y: i64 = read_slot(storage_base: storage_base, byte_offset: max_y_offset)
+    if point_y > current_max_y {
+        write_slot(storage_base: storage_base, byte_offset: max_y_offset, stored_value: point_y)
+    }
+    let current_max_z: i64 = read_slot(storage_base: storage_base, byte_offset: max_z_offset)
+    if point_z > current_max_z {
+        write_slot(storage_base: storage_base, byte_offset: max_z_offset, stored_value: point_z)
+    }
+}
+
+fn expand_node_bounds(storage_base: i64, node_id: i64, triangle_index: i64) {
+    const VERT_BASE: i64 = 0
+    const VERTEX_STRIDE_SLOTS: i64 = 9
+    const COORDS_PER_VERTEX: i64 = 3
+    const CORNER_COUNT: i64 = 3
+    const SLOT_BYTES: i64 = 8
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if storage_base < ZERO || node_id < ZERO || triangle_index < ZERO {
+        return
+    }
+    let triangle_slot_base: i64 = triangle_index * VERTEX_STRIDE_SLOTS
+    var corner: i64 = ZERO
+    while corner < CORNER_COUNT {
+        let point_slot: i64 = triangle_slot_base + corner * COORDS_PER_VERTEX
+        let point_offset: i64 = VERT_BASE + point_slot * SLOT_BYTES
+        let point_x: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset)
+        let point_y: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset + SLOT_BYTES)
+        let point_z: i64 = read_slot(storage_base: storage_base, byte_offset: point_offset + TWO * SLOT_BYTES)
+        update_node_bounds(
+            storage_base: storage_base,
+            node_id: node_id,
+            point_x: point_x,
+            point_y: point_y,
+            point_z: point_z
+        )
+        corner += ONE
+    }
+}
+
+fn choose_axis(extent_x: i64, extent_y: i64, extent_z: i64) -> i64 {
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    var axis: i64 = ZERO
+    if extent_y > extent_x && extent_y >= extent_z {
+        axis = ONE
+    }
+    if extent_z > extent_x && extent_z > extent_y {
+        axis = TWO
+    }
+    return axis
+}
+
+#[depth(32)]
+fn build_node(storage_base: i64, range_start: i64, range_end: i64) -> i64 {
+    const TRIANGLE_COUNT: i64 = 8192
+    const NODE_LIMIT: i64 = 16400
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    const LEFT_OFFSET: i64 = 48
+    const RIGHT_OFFSET: i64 = 56
+    const START_OFFSET: i64 = 64
+    const COUNT_OFFSET: i64 = 72
+    const COUNTER_OFFSET: i64 = 2163968
+    const LEAF_MAX: i64 = 4
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    const MISSING: i64 = -1
+    if range_start < ZERO || range_end > TRIANGLE_COUNT || range_start >= range_end {
+        return MISSING
+    }
+    let node_id: i64 = read_slot(storage_base: storage_base, byte_offset: COUNTER_OFFSET)
+    if node_id < ZERO || node_id >= NODE_LIMIT {
+        return MISSING
+    }
+    write_slot(storage_base: storage_base, byte_offset: COUNTER_OFFSET, stored_value: node_id + ONE)
+    init_node_bounds(storage_base: storage_base, node_id: node_id)
+    var k: i64 = range_start
+    while k < range_end {
+        let tri: i64 = order_value(storage_base: storage_base, index: k)
+        if tri >= ZERO && tri < TRIANGLE_COUNT {
+            expand_node_bounds(storage_base: storage_base, node_id: node_id, triangle_index: tri)
+        }
+        k += ONE
+    }
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    let span: i64 = range_end - range_start
+    if span <= LEAF_MAX {
+        write_slot(storage_base: storage_base, byte_offset: node_offset + LEFT_OFFSET, stored_value: MISSING)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + RIGHT_OFFSET, stored_value: MISSING)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + START_OFFSET, stored_value: range_start)
+        write_slot(storage_base: storage_base, byte_offset: node_offset + COUNT_OFFSET, stored_value: span)
+        return node_id
+    }
+    let min_x: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_X_OFFSET)
+    let min_y: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Y_OFFSET)
+    let min_z: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Z_OFFSET)
+    let max_x: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_X_OFFSET)
+    let max_y: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Y_OFFSET)
+    let max_z: i64 = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Z_OFFSET)
+    let extent_x: i64 = max_x - min_x
+    let extent_y: i64 = max_y - min_y
+    let extent_z: i64 = max_z - min_z
+    let axis_index: i64 = choose_axis(extent_x: extent_x, extent_y: extent_y, extent_z: extent_z)
+    sort_indices(
+        storage_base: storage_base,
+        range_start: range_start,
+        range_end: range_end,
+        axis_index: axis_index
+    )
+    let mid: i64 = range_start + span / TWO
+    let left: i64 = build_node(storage_base: storage_base, range_start: range_start, range_end: mid)
+    let right: i64 = build_node(storage_base: storage_base, range_start: mid, range_end: range_end)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + LEFT_OFFSET, stored_value: left)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + RIGHT_OFFSET, stored_value: right)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + START_OFFSET, stored_value: ZERO)
+    write_slot(storage_base: storage_base, byte_offset: node_offset + COUNT_OFFSET, stored_value: ZERO)
+    return node_id
+}
+
+fn aabb_hit(
+    storage_base: i64,
+    node_id: i64,
+    origin_x: i64,
+    origin_y: i64,
+    origin_z: i64,
+    direction_x: i64,
+    direction_y: i64,
+    direction_z: i64,
+    limit_q: i64
+) -> bool {
+    const NODE_LIMIT: i64 = 16400
+    const NODE_BASE: i64 = 851968
+    const NODE_STRIDE: i64 = 80
+    const MIN_X_OFFSET: i64 = 0
+    const MIN_Y_OFFSET: i64 = 8
+    const MIN_Z_OFFSET: i64 = 16
+    const MAX_X_OFFSET: i64 = 24
+    const MAX_Y_OFFSET: i64 = 32
+    const MAX_Z_OFFSET: i64 = 40
+    const AXIS_COUNT: i64 = 3
+    const AXIS_X: i64 = 0
+    const AXIS_Y: i64 = 1
+    const AXIS_Z: i64 = 2
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const FAR_DEN: i64 = 4096
+    if node_id < ZERO || node_id >= NODE_LIMIT {
+        return false
+    }
+    let node_offset: i64 = NODE_BASE + node_id * NODE_STRIDE
+    var low: [3]i64 = [0; 3]
+    var high: [3]i64 = [0; 3]
+    var orig: [3]i64 = [0; 3]
+    var dir: [3]i64 = [0; 3]
+    low[AXIS_X] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_X_OFFSET)
+    low[AXIS_Y] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Y_OFFSET)
+    low[AXIS_Z] = read_slot(storage_base: storage_base, byte_offset: node_offset + MIN_Z_OFFSET)
+    high[AXIS_X] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_X_OFFSET)
+    high[AXIS_Y] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Y_OFFSET)
+    high[AXIS_Z] = read_slot(storage_base: storage_base, byte_offset: node_offset + MAX_Z_OFFSET)
+    orig[AXIS_X] = origin_x
+    orig[AXIS_Y] = origin_y
+    orig[AXIS_Z] = origin_z
+    dir[AXIS_X] = direction_x
+    dir[AXIS_Y] = direction_y
+    dir[AXIS_Z] = direction_z
+    var near_n: i64 = ZERO
+    var near_d: i64 = ONE
+    var far_n: i64 = limit_q
+    var far_d: i64 = FAR_DEN
+    var axis: i64 = ZERO
+    while axis < AXIS_COUNT {
+        let d: i64 = dir[axis]
+        if d == ZERO {
+            if orig[axis] < low[axis] || orig[axis] > high[axis] {
+                return false
+            }
+        } else {
+            var a: i64 = low[axis] - orig[axis]
+            var b: i64 = high[axis] - orig[axis]
+            var den: i64 = d
+            if den < ZERO {
+                let tmp: i64 = a
+                a = -b
+                b = -tmp
+                den = -den
+            }
+            if a * near_d > near_n * den {
+                near_n = a
+                near_d = den
+            }
+            if b * far_d < far_n * den {
+                far_n = b
+                far_d = den
+            }
+            if near_n * far_d > far_n * near_d {
+                return false
+            }
+        }
+        axis += ONE
+    }
+    return near_n * far_d <= far_n * near_d
+}

@@ -3,8 +3,8 @@
 enum Color { Red, Green }
 
 struct Pair {
-    a: i64,
-    b: i64
+    left: i64,
+    right: i64
 }
 
 #[must_use]
@@ -15,8 +15,8 @@ fn make(x: i64) -> i64 requires(x >= 0) ensures(result >= 0) {
     return 0
 }
 
-pure fn add(a: i64[0..100], b: i64[0..100]) -> i64[0..200] {
-    return a + b
+pure fn add(left: i64[0..100], right: i64[0..100]) -> i64[0..200] {
+    return left + right
 }
 
 #[total]
@@ -27,16 +27,16 @@ fn countdown(n: i64[0..100]) -> i64[0..100] decreases(n) {
     return 0
 }
 
-fn color_code(c: Color) -> i64 {
-    match c {
+fn color_code(color: Color) -> i64 {
+    match color {
         Color.Red => { return 1 }
         Color.Green => { return 2 }
     }
 }
 
 fn main() {
-    let v: i64 = make(3)
-    let p: Pair = Pair { a: add(3, 4), b: countdown(5) }
-    print_i64(v + p.a + p.b)
+    let value: i64 = make(3)
+    let pair: Pair = Pair { left: add(3, 4), right: countdown(5) }
+    print_i64(value + pair.left + pair.right)
     print_i64(color_code(Color.Green))
 }

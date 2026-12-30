@@ -17,6 +17,12 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CtzI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
+            | BuiltinFunction::CheckedAddI64
+            | BuiltinFunction::CheckedAddI64Ok
+            | BuiltinFunction::CheckedMulI64
+            | BuiltinFunction::CheckedMulI64Ok
+            | BuiltinFunction::SaturatingAddI64
+            | BuiltinFunction::SaturatingMulI64
             | BuiltinFunction::ReadI64
             | BuiltinFunction::ReadLine
             | BuiltinFunction::MemAlloc
@@ -35,6 +41,7 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::TaintSliceChecked
             | BuiltinFunction::NonceConsume
             | BuiltinFunction::MemFindPattern
+            | BuiltinFunction::StrFindByte
             | BuiltinFunction::MemChecksum32
             | BuiltinFunction::PinCurrentThread
             | BuiltinFunction::MonotonicMs
@@ -65,6 +72,8 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::MmapOpen
             | BuiltinFunction::MmapClose
             | BuiltinFunction::BspRun
+            | BuiltinFunction::AvailableParallelism
+            | BuiltinFunction::ParallelBatch
     ) || crate::runtime_io::handles(kind)
 }
 
@@ -83,13 +92,15 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::MemReadU8
         | BuiltinFunction::MemReadI64
         | BuiltinFunction::MemWriteU8
-        | BuiltinFunction::MemWriteI64 => index == 0,
+        | BuiltinFunction::MemWriteI64
+        | BuiltinFunction::StrFindByte => index == 0,
         BuiltinFunction::Strcmp
         | BuiltinFunction::StrConcat
         | BuiltinFunction::MemConstEq
         | BuiltinFunction::SecretEqCt
         | BuiltinFunction::MemCopy => index == 0 || index == 1,
         BuiltinFunction::MemFindPattern => index == 0 || index == 2,
+        BuiltinFunction::ParallelBatch => index == 2 || index == 4,
         _ => crate::runtime_io::arg_is_ptr(kind, index),
     }
 }
@@ -192,6 +203,7 @@ fn is_memory(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::TaintSliceChecked
             | BuiltinFunction::NonceConsume
             | BuiltinFunction::MemFindPattern
+            | BuiltinFunction::StrFindByte
             | BuiltinFunction::MemChecksum32
             | BuiltinFunction::PinCurrentThread
             | BuiltinFunction::MonotonicMs

@@ -1,0 +1,13 @@
+const QUERY_3: string = "Clamp a number to a range"
+const PLAN_3: string = "intent=t3 branch=true loop=false"
+const CAP_3: i64 = 10
+
+fn pair_3(value: i64) -> i64 {
+    if value < 0 {
+        return 0
+    }
+    if value > CAP_3 {
+        return CAP_3
+    }
+    return value
+}

@@ -4,88 +4,12 @@ use crate::ptx::types::is_64;
 use crate::ptx::uni::Uni;
 use crate::ptx::uni_cast::{convert_value, mov_suffix};
 use crate::ptx::uni_prep::emit_narrow_normalize;
-use bpc_mir::{MirConst, MirVReg};
+use bpc_mir::MirVReg;
 use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
 use std::fmt::Write;
 
 impl Uni<'_> {
-    pub fn emit_const(&mut self, dest: MirVReg, value: &MirConst) -> Result<(), BackendError> {
-        let ty = self.vty(dest);
-        let target = self.reg_of(dest);
-        match value {
-            MirConst::Int(bits) => {
-                if matches!(ty, Ty::F32 | Ty::F64) {
-                    if matches!(ty, Ty::F32) {
-                        let _ = writeln!(
-                            self.out,
-                            "    mov.f32 {target}, 0f{:08X};",
-                            u32::try_from(*bits).unwrap_or(0)
-                        );
-                    } else {
-                        let _ = writeln!(self.out, "    mov.f64 {target}, 0d{bits:016X};");
-                    }
-                } else if matches!(ty, Ty::Bool) {
-                    let _ = writeln!(self.out, "    mov.b32 {target}, {};", u32::from(*bits != 0));
-                } else if is_64(&ty) {
-                    let _ = writeln!(self.out, "    mov.b64 {target}, 0x{bits:016X};");
-                } else {
-                    let _ = writeln!(
-                        self.out,
-                        "    mov.b32 {target}, 0x{:08X};",
-                        u32::try_from(*bits).unwrap_or(0)
-                    );
-                    emit_narrow_normalize(&mut self.out, &ty, &target);
-                }
-            }
-            MirConst::Float(text) => self.emit_float_const(&ty, &target, text)?,
-            MirConst::Null => {
-                let _ = writeln!(self.out, "    mov.b64 {target}, 0;");
-            }
-            other => {
-                return Err(BackendError::new(format!(
-                    "kernel `{}`: unsupported constant {other:?} in PTX",
-                    self.function.name
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    fn emit_float_const(&mut self, ty: &Ty, target: &str, text: &str) -> Result<(), BackendError> {
-        let clean = text.trim().replace('_', "");
-        match ty {
-            Ty::F64 => {
-                let value: f64 = clean
-                    .parse()
-                    .map_err(|_| BackendError::new(format!("invalid f64 constant `{text}`")))?;
-                let _ = writeln!(
-                    self.out,
-                    "    mov.f64 {target}, 0d{:016X};",
-                    value.to_bits()
-                );
-            }
-            Ty::F32 => {
-                let value: f32 = clean
-                    .parse()
-                    .map_err(|_| BackendError::new(format!("invalid f32 constant `{text}`")))?;
-                let _ = writeln!(self.out, "    mov.f32 {target}, 0f{:08X};", value.to_bits());
-            }
-            _ => {
-                let value: f32 = clean
-                    .parse()
-                    .map_err(|_| BackendError::new(format!("invalid float constant `{text}`")))?;
-                if is_64(ty) {
-                    let wide = u64::from(value.to_bits());
-                    let _ = writeln!(self.out, "    mov.b64 {target}, 0x{wide:016X};");
-                } else {
-                    let _ = writeln!(self.out, "    mov.b32 {target}, 0x{:08X};", value.to_bits());
-                }
-            }
-        }
-        Ok(())
-    }
-
     pub fn emit_copy(&mut self, dest: MirVReg, source: MirVReg) -> Result<(), BackendError> {
         let dst_ty = self.vty(dest);
         let src_ty = self.vty(source);
@@ -195,7 +119,7 @@ impl Uni<'_> {
 
     fn emit_compare(
         &mut self,
-        _dest_ty: &Ty,
+        dest_ty: &Ty,
         left_ty: &Ty,
         target: &str,
         lhs: &str,
@@ -224,7 +148,8 @@ impl Uni<'_> {
         };
         let pred = self.new_p();
         let _ = writeln!(self.out, "    setp.{cmp}.{suffix} {pred}, {lhs}, {rhs};");
-        let _ = writeln!(self.out, "    selp.b32 {target}, 1, 0, {pred};");
+        let mov = if is_64(dest_ty) { "b64" } else { "b32" };
+        let _ = writeln!(self.out, "    selp.{mov} {target}, 1, 0, {pred};");
         Ok(())
     }
 
@@ -254,7 +179,8 @@ impl Uni<'_> {
             UnaryOp::Not => {
                 let pred = self.new_p();
                 let _ = writeln!(self.out, "    setp.eq.u32 {pred}, {src}, 0;");
-                let _ = writeln!(self.out, "    selp.b32 {target}, 1, 0, {pred};");
+                let mov = if is_64(&ty) { "b64" } else { "b32" };
+                let _ = writeln!(self.out, "    selp.{mov} {target}, 1, 0, {pred};");
             }
             UnaryOp::BitNot => {
                 let op = if is_64(&ty) { "not.b64" } else { "not.b32" };

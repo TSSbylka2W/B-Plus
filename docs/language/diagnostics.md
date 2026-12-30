@@ -227,6 +227,30 @@ bpc fix broken.bplus -w       # перезаписать файл
 | [E0537](../../AGENTS/ERROR_CODES.md#E0537) | hidden copy of a large aggregate | `strict` | parameter copies a value larger than 32 bytes; pass a view, slice, or reference instead |
 | [E0538](../../AGENTS/ERROR_CODES.md#E0538) | hot struct cache-line layout is ragged | `strict` | hot struct `{name}` is {size} bytes: {reason} |
 | [E0539](../../AGENTS/ERROR_CODES.md#E0539) | var is mutable without a real mutation | `strict` | `var` binding is never mutated; declare it with immutable `let` instead |
+| [E0540](../../AGENTS/ERROR_CODES.md#E0540) | constant name repeats its numeric value | `strict` | constant `{name}` only repeats its numeric value `{value}` |
+| [E0541](../../AGENTS/ERROR_CODES.md#E0541) | garbage identifier name | `strict` | garbage {role} name `{name}` is forbidden |
+| [E0542](../../AGENTS/ERROR_CODES.md#E0542) | dead single-use local constant | `strict` | local constant `{name}` is used fewer than 2 times |
+| [E0543](../../AGENTS/ERROR_CODES.md#E0543) | fake parameter use | `strict` | neutral operation on a parameter is a fake use; remove the parameter or use it for real dataflow |
+| [E0544](../../AGENTS/ERROR_CODES.md#E0544) | function body exceeds length limit | `strict` | function `{name}` body has {lines} statement lines (limit 50) |
+| [E0545](../../AGENTS/ERROR_CODES.md#E0545) | unbounded while loop | `strict` | unbounded while loop has no explicit fuse counter against a named constant |
+| [E0546](../../AGENTS/ERROR_CODES.md#E0546) | magic string literal in logic | `strict` | magic string literal "{literal}" in logic must be a named constant |
+| [E0547](../../AGENTS/ERROR_CODES.md#E0547) | boolean trap parameter | `strict` | function `{name}` has boolean parameter `{parameter}` in a multi-argument signature |
+| [E0548](../../AGENTS/ERROR_CODES.md#E0548) | allocation inside loop | `strict` | allocation or string concat `{name}` inside a loop is forbidden |
+| [E0549](../../AGENTS/ERROR_CODES.md#E0549) | silent error fallback stub | `strict` | error branch returns a silent stub literal (0, "", or false) |
+| [E0550](../../AGENTS/ERROR_CODES.md#E0550) | parameter bloat | `strict` | function `{name}` has {count} parameters (limit 5) |
+| [E0551](../../AGENTS/ERROR_CODES.md#E0551) | accidental quadratic nested loop | `strict` | nested loop creates accidental quadratic work |
+| [E0552](../../AGENTS/ERROR_CODES.md#E0552) | ambiguous unit constant | `strict` | constant `{name}` carries `{word}` but has no measurement unit suffix |
+| [E0553](../../AGENTS/ERROR_CODES.md#E0553) | unproven division denominator | `strict` | division or remainder by a variable denominator is not proven nonzero |
+| [E0554](../../AGENTS/ERROR_CODES.md#E0554) | trivial test input | `strict` | test array input has {count} elements; use at least 4 varied values |
+| [E0555](../../AGENTS/ERROR_CODES.md#E0555) | manual buffer offset arithmetic | `strict` | manual buffer offset arithmetic is forbidden; use a cursor struct (PacketWriter/ByteReader) |
+| [E0556](../../AGENTS/ERROR_CODES.md#E0556) | overflow-prone bounds check | `strict` | overflow-prone bounds check adds offsets; use a subtraction guard (capacity - position >= length) |
+| [E0557](../../AGENTS/ERROR_CODES.md#E0557) | unchecked write without capacity guard | `strict` | call to `{name}` has no preceding `*_ensure` capacity guard in this function |
+| [E0558](../../AGENTS/ERROR_CODES.md#E0558) | identical if/else branches | `strict` | identical `if` and `else` branches are forbidden |
+| [E0559](../../AGENTS/ERROR_CODES.md#E0559) | non-intrinsic checked arithmetic | `strict` | `{name}` uses {kind} instead of a direct native checked or saturating intrinsic call |
+| [E0560](../../AGENTS/ERROR_CODES.md#E0560) | missing loop tail guard | `strict` | step-limited `while` loop on `{index}` and `{step}` has no residual tail guard after the loop |
+| [E0561](../../AGENTS/ERROR_CODES.md#E0561) | loop-invariant branch or mutation | `strict` | loop-invariant branch or mutation inside a loop must be hoisted before the loop |
+| [E0562](../../AGENTS/ERROR_CODES.md#E0562) | excessive blank lines | `strict` | consecutive blank lines or a blank line before closing `}` is forbidden |
+| [E0584](../../AGENTS/ERROR_CODES.md#E0584) | parallel_batch shared mutation or mutable shared data | `strict` | parallel_batch shared data must be immutable; pass read-only `&T` shared state and keep mutable buffers in isolated per-worker scratch |
 | [E0601](../../AGENTS/ERROR_CODES.md#E0601) | invalid BIR place or block | `bir` | assignment target is not a place |
 | [E0602](../../AGENTS/ERROR_CODES.md#E0602) | out-of-range BIR register or block | `bir` | uses out-of-range register {index} |
 | [E0603](../../AGENTS/ERROR_CODES.md#E0603) | unsupported construct in BIR | `bir` | `{construct}` is not supported by BIR lowering yet |

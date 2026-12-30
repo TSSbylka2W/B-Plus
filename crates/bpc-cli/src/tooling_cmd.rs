@@ -20,7 +20,123 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             budget,
         } => Some(vault_query(query, *layers, *budget)),
         Command::VaultIndex { root } => Some(vault_index(root.as_deref())),
+        Command::VaultSync { root } => Some(vault_sync(root.as_deref())),
         Command::Modernize { path, write } => Some(modernize_file(path, *write)),
+        Command::NeuroTrain { steps } => Some(crate::neuro_train::train(*steps)),
+        Command::NeuroAgent {
+            std_only,
+            limit,
+            apply,
+        } => Some(crate::neuro_agent::run(*std_only, *limit, *apply)),
+        Command::NeuroPhase1 {
+            docs,
+            samples,
+            neurons,
+            batch,
+        } => Some(crate::neuro_phase1::run(*docs, *samples, *neurons, *batch)),
+        Command::NeuroCorpus { count } => Some(crate::neuro_corpus::run(*count)),
+        Command::NeuroPhase2 {
+            tasks,
+            batch,
+            iterations,
+            clippy,
+        } => Some(crate::neuro_phase2::run(
+            *tasks,
+            *batch,
+            *iterations,
+            *clippy,
+        )),
+        Command::NeuroCodeAgent {
+            language,
+            target,
+            signature,
+            test,
+            batch,
+            iterations,
+            cargo_check,
+        } => Some(crate::neuro_code_agent::run(
+            language,
+            target,
+            signature,
+            test.as_deref(),
+            *batch,
+            *iterations,
+            *cargo_check,
+        )),
+        Command::NeuroTaskAgent {
+            task,
+            batch,
+            iterations,
+            cargo_check,
+        } => Some(crate::neuro_code_agent::run_task_file(
+            task,
+            *batch,
+            *iterations,
+            *cargo_check,
+        )),
+        Command::NeuroFix { path, write } => Some(crate::neuro_cmd::fix(path, *write)),
+        Command::NeuroMigrate { root, iterations } => {
+            Some(crate::neuro_migrate::run(root, *iterations))
+        }
+        Command::NeuroCalibrate { root } => {
+            Some(crate::neuro_surgery::calibrate(root.as_deref()).map(|()| 0))
+        }
+        Command::NeuroAsk {
+            query,
+            brain,
+            root,
+            max_new,
+        } => Some(
+            crate::neuro_surgery::ask(query, brain.as_deref(), root.as_deref(), *max_new)
+                .map(|()| 0),
+        ),
+        Command::NeuroServe { .. } | Command::NeuroProxy { .. } => {
+            dispatch_neuro_server(command)
+        }
+        _ => None,
+    }
+}
+
+fn dispatch_neuro_server(command: &Command) -> Option<Result<u8, CliError>> {
+    match command {
+        Command::NeuroServe {
+            host,
+            port,
+            brain,
+            root,
+            max_new,
+            idle_timeout,
+        } => Some(
+            crate::neuro_serve::serve(
+                host,
+                *port,
+                brain.as_deref(),
+                root.as_deref(),
+                *max_new,
+                *idle_timeout,
+            )
+            .map(|()| 0),
+        ),
+        Command::NeuroProxy {
+            listen_host,
+            listen_port,
+            host,
+            port,
+            brain,
+            root,
+            idle_timeout,
+        } => Some(
+            crate::neuro_proxy::run(
+                listen_host,
+                *listen_port,
+                host,
+                *port,
+                brain.as_deref(),
+                root.as_deref(),
+                *idle_timeout,
+            )
+            .map(|()| 0),
+        ),
         _ => None,
     }
 }
@@ -48,9 +164,11 @@ pub fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {
     Ok(())
 }
 
-pub fn explain_code(code: &str, json: bool) -> Result<(), CliError> {
+pub fn explain_code(code: &str, json: bool, agent: bool) -> Result<(), CliError> {
     let entry = crate::explain::lookup(code).map_err(CliError::usage)?;
-    let format = if json {
+    let format = if agent {
+        crate::explain::Format::Agent
+    } else if json {
         crate::explain::Format::Json
     } else {
         crate::explain::Format::Human
@@ -81,6 +199,23 @@ fn vault_index(root: Option<&str>) -> Result<u8, CliError> {
     let (path, count) = bpc_vault::index_workspace(&root).map_err(CliError::io)?;
     let message = format!("indexed {count} nodes\nwrote {}\n", path.display());
     write_stdout(message.as_bytes()).map(|()| 0)
+}
+
+fn vault_sync(root: Option<&str>) -> Result<u8, CliError> {
+    let root = current_root(root)?;
+    let (path, count) = bpc_vault::sync_tree(&root).map_err(CliError::io)?;
+    let message = format!("synced {count} nodes\nwrote {}\n", path.display());
+    write_stdout(message.as_bytes()).map(|()| 0)
+}
+
+pub fn auto_sync_workspace() {
+    let Ok(current) = std::env::current_dir() else {
+        return;
+    };
+    let Some(root) = bpc_vault::workspace_root(&current) else {
+        return;
+    };
+    let _ = bpc_vault::sync_if_stale(&root);
 }
 
 fn modernize_file(path: &str, write: bool) -> Result<u8, CliError> {

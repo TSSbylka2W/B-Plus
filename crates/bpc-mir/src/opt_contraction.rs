@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 const MAX_CONTRACTIONS: usize = 16;
 
-struct Plan {
+pub struct Plan {
     replacements: Vec<(MirVReg, MirVReg)>,
     removed_loads: HashSet<usize>,
 }

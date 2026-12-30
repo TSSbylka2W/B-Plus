@@ -1,7 +1,7 @@
 import "../std/iter.bplus"
 
-fn add(a: i64, b: i64) -> i64 {
-    return a + b
+fn add(left: i64, right: i64) -> i64 {
+    return left + right
 }
 
 fn triple(x: i64) -> i64 {
@@ -21,7 +21,7 @@ fn main() {
     print_i64(filtered)
     var xs: [4]i64 = [10, 20, 30, 40]
     let base: *i64 = (&mut xs[0]) as *i64
-    var data: FilterIter<SliceIter<i64>> = filter_iter::<SliceIter<i64>>(slice_iter::<i64>(base, 4), is_even)
-    let picked: i64 = fold::<FilterIter<SliceIter<i64>>>(&mut data, 0, add)
+    var even_filter: FilterIter<SliceIter<i64>> = filter_iter::<SliceIter<i64>>(slice_iter::<i64>(base, 4), is_even)
+    let picked: i64 = fold::<FilterIter<SliceIter<i64>>>(&mut even_filter, 0, add)
     print_i64(picked)
 }

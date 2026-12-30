@@ -1,28 +1,9 @@
 use crate::error::BackendError;
 use crate::ptx::types::is_64;
 use crate::ptx::uni::Uni;
-use crate::ptx::uni_mem::{scalar_load_op, scalar_store_op};
-use crate::ptx::uni_prep::emit_narrow_normalize;
-use bpc_mir::{MirVReg, VectorSimdKind};
-use bpc_typecheck::{IntKind, Ty, VectorElement};
+use bpc_mir::MirVReg;
+use bpc_typecheck::{IntKind, Ty};
 use std::fmt::Write;
-
-fn element_ty(element: VectorElement) -> Ty {
-    match element {
-        VectorElement::F32 => Ty::F32,
-        VectorElement::F64 => Ty::F64,
-        VectorElement::Int(kind) => Ty::Int(kind),
-    }
-}
-
-fn scratch(uni: &mut Uni<'_>, ty: &Ty) -> String {
-    match ty {
-        Ty::F32 => uni.new_f(),
-        Ty::F64 => uni.new_fd(),
-        _ if is_64(ty) => uni.new_rd(),
-        _ => uni.new_r(),
-    }
-}
 
 fn offset_at(reg: &str, offset: u64) -> String {
     if offset == 0 {
@@ -211,130 +192,6 @@ impl Uni<'_> {
         }
         Ok(())
     }
-
-    pub fn emit_vector_simd(
-        &mut self,
-        dest: MirVReg,
-        kind: VectorSimdKind,
-        left: MirVReg,
-        right: MirVReg,
-        ty: &Ty,
-    ) -> Result<(), BackendError> {
-        let Some((element, lanes)) = ty.vector_parts() else {
-            return Err(BackendError::new("VectorSimd on non-vector type"));
-        };
-        let elem_ty = element_ty(element);
-        let elem_bytes = element.size();
-        let dest_reg = self.reg_of(dest);
-        let left_reg = self.reg_of(left);
-        let right_reg = self.reg_of(right);
-        let dest_space = self.space_of(dest);
-        let left_space = self.space_of(left);
-        let right_space = self.space_of(right);
-        let load_op = scalar_load_op(&elem_ty)?;
-        let store_op = scalar_store_op(&elem_ty)?;
-        for lane in 0..u64::from(lanes) {
-            let offset = lane * elem_bytes;
-            let lhs = scratch(self, &elem_ty);
-            let rhs = scratch(self, &elem_ty);
-            let result = scratch(self, &elem_ty);
-            let _ = writeln!(
-                self.out,
-                "    ld.{}.{load_op} {lhs}, {};",
-                left_space.name(),
-                offset_at(&left_reg, offset)
-            );
-            let _ = writeln!(
-                self.out,
-                "    ld.{}.{load_op} {rhs}, {};",
-                right_space.name(),
-                offset_at(&right_reg, offset)
-            );
-            self.simd_lane(kind, element, &elem_ty, &lhs, &rhs, &result)?;
-            let _ = writeln!(
-                self.out,
-                "    st.{}.{store_op} {}, {result};",
-                dest_space.name(),
-                offset_at(&dest_reg, offset)
-            );
-        }
-        Ok(())
-    }
-
-    fn simd_lane(
-        &mut self,
-        kind: VectorSimdKind,
-        element: VectorElement,
-        elem_ty: &Ty,
-        lhs: &str,
-        rhs: &str,
-        result: &str,
-    ) -> Result<(), BackendError> {
-        match kind {
-            VectorSimdKind::Max => {
-                if matches!(elem_ty, Ty::F32) {
-                    let _ = writeln!(self.out, "    max.f32 {result}, {lhs}, {rhs};");
-                } else if matches!(elem_ty, Ty::F64) {
-                    let _ = writeln!(self.out, "    max.f64 {result}, {lhs}, {rhs};");
-                } else if is_64(elem_ty) {
-                    let op = if signed_element(element) {
-                        "max.s64"
-                    } else {
-                        "max.u64"
-                    };
-                    let _ = writeln!(self.out, "    {op} {result}, {lhs}, {rhs};");
-                } else {
-                    let op = if signed_element(element) {
-                        "max.s32"
-                    } else {
-                        "max.u32"
-                    };
-                    let _ = writeln!(self.out, "    {op} {result}, {lhs}, {rhs};");
-                    emit_narrow_normalize(&mut self.out, elem_ty, result);
-                }
-            }
-            VectorSimdKind::SaturatingAdd => {
-                let _ = writeln!(self.out, "    add.u32 {result}, {lhs}, {rhs};");
-                let _ = writeln!(self.out, "    min.u32 {result}, {result}, 255;");
-            }
-            VectorSimdKind::SaturatingSubtract => {
-                let pred = self.new_p();
-                let diff = self.new_r();
-                let zero = self.new_r();
-                let _ = writeln!(self.out, "    setp.lt.u32 {pred}, {lhs}, {rhs};");
-                let _ = writeln!(self.out, "    sub.u32 {diff}, {lhs}, {rhs};");
-                let _ = writeln!(self.out, "    mov.u32 {zero}, 0;");
-                let _ = writeln!(self.out, "    selp.u32 {result}, {zero}, {diff}, {pred};");
-            }
-            VectorSimdKind::GaloisAdd | VectorSimdKind::GaloisSubtract => {
-                if !matches!(elem_ty, Ty::Int(IntKind::U32 | IntKind::I32)) {
-                    return Err(BackendError::new(
-                        "PTX Galois vector add requires 32-bit lanes",
-                    ));
-                }
-                let op = if kind == VectorSimdKind::GaloisAdd {
-                    "add.u32"
-                } else {
-                    "sub.u32"
-                };
-                let raw = self.new_r();
-                let low = self.new_r();
-                let high = self.new_r();
-                let _ = writeln!(self.out, "    {op} {raw}, {lhs}, {rhs};");
-                let _ = writeln!(self.out, "    and.b32 {low}, {raw}, 0x7FFFFFFF;");
-                let _ = writeln!(self.out, "    shr.u32 {high}, {raw}, 31;");
-                let _ = writeln!(self.out, "    add.u32 {result}, {low}, {high};");
-            }
-        }
-        Ok(())
-    }
-}
-
-fn signed_element(element: VectorElement) -> bool {
-    matches!(
-        element,
-        VectorElement::Int(IntKind::I8 | IntKind::I16 | IntKind::I32 | IntKind::I64)
-    )
 }
 
 fn scan_width(ty: &Ty) -> Result<usize, BackendError> {

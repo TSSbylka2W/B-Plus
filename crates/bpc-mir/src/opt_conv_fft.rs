@@ -14,7 +14,7 @@ const MAX_REWRITES: usize = 2;
 const MAX_BLOCK_INSTRS: usize = 2_048;
 const VALUE_LIMIT: i64 = 1 << 22;
 
-struct Plan {
+pub struct Plan {
     block: usize,
     insert_at: usize,
     removed: Vec<usize>,
@@ -127,8 +127,9 @@ fn validate_ranges(
     let ranges = position_ranges(function);
     let row = ranges.get(block_index)?.get(insert_at)?;
     for leaf in matched.a.iter().chain(matched.b.iter()) {
-        let range = row.get(leaf.index())?;
-        if range.lo < -VALUE_LIMIT || range.hi > VALUE_LIMIT {
+        if let Some(range) = row.get(leaf.index())
+            && (range.lo < -VALUE_LIMIT || range.hi > VALUE_LIMIT)
+        {
             return None;
         }
     }
@@ -168,6 +169,7 @@ fn validate_plan(
             return None;
         }
     }
+    let removed_dests = dest_set.clone();
     for out in matched.outputs {
         if !dest_set.contains(&out) {
             return None;
@@ -178,14 +180,32 @@ fn validate_plan(
             return None;
         }
     }
-    let insert_at = *matched.removed.iter().min()?;
+    let min_removed = *matched.removed.iter().min()?;
     let local_defs = local_def_positions(block);
+    let mut insert_at = min_removed;
     for leaf in matched.a.iter().chain(matched.b.iter()) {
-        if let Some(&(count, position)) = local_defs.get(leaf)
-            && (count != 1 || position >= insert_at)
-        {
-            return None;
+        if let Some(&(count, position)) = local_defs.get(leaf) {
+            if count != 1 {
+                return None;
+            }
+            if position >= insert_at {
+                insert_at = position + 1;
+            }
         }
+    }
+    for index in min_removed..insert_at {
+        if unique.contains(&index) {
+            continue;
+        }
+        let instr = block.instrs.get(index)?;
+        for used in instr_uses(instr) {
+            if removed_dests.contains(&used) {
+                return None;
+            }
+        }
+    }
+    if insert_at > block.instrs.len() {
+        return None;
     }
     validate_ranges(function, block_index, insert_at, matched)?;
     Some(Plan {
@@ -218,7 +238,6 @@ fn rewrite_once(function: &mut MirFunction) -> bool {
     }
     false
 }
-
 fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
     let base = function.vregs.len();
     let mut emitter = ConvEmitter::new(base, plan.ty);
@@ -226,19 +245,24 @@ fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
     let Some(block) = function.blocks.get_mut(plan.block) else {
         return false;
     };
-    if plan.insert_at >= block.instrs.len() {
+    if plan.insert_at > block.instrs.len() {
         return false;
     }
     let removed: HashSet<usize> = plan.removed.into_iter().collect();
     let old = std::mem::take(&mut block.instrs);
     let mut kept = Vec::with_capacity(old.len());
+    let mut inserted = false;
     for (index, instr) in old.into_iter().enumerate() {
         if index == plan.insert_at {
             kept.append(&mut emitter.instrs);
+            inserted = true;
         }
         if !removed.contains(&index) {
             kept.push(instr);
         }
+    }
+    if !inserted {
+        kept.append(&mut emitter.instrs);
     }
     block.instrs = kept;
     function.vregs.extend(emitter.extra);

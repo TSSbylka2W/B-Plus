@@ -1,0 +1,11 @@
+const QUERY_1157: string = "Classify a number by threshold"
+const PLAN_1157: string = "intent=t5 branch=false loop=true"
+const ROUNDS_1157: i64 = 4
+
+fn pair_1157(value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_1157 {
+        total += value + index
+    }
+    return total
+}

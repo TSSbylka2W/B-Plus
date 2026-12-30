@@ -1,0 +1,112 @@
+fn trace_rays(storage_base: i64, ray_count: i64) -> i64 {
+    const RANDOM_SEED: i64 = 777777
+    const X_SHIFT: i64 = 8
+    const Z_SHIFT: i64 = 8
+    const Y_SHIFT: i64 = 16
+    const DIR_SHIFT: i64 = 4
+    const DY_SHIFT: i64 = 12
+    const X_MASK: i64 = 65535
+    const Y_MASK: i64 = 255
+    const DIR_MASK: i64 = 1023
+    const DY_MASK: i64 = 255
+    const X_OFFSET: i64 = 32768
+    const Z_OFFSET: i64 = 32768
+    const Y_BASE: i64 = 16384
+    const Y_STEP: i64 = 16
+    const DIR_BIAS: i64 = 512
+    const DY_BASE: i64 = 768
+    const DIR_LOW: i64 = -20
+    const DIR_HIGH: i64 = 20
+    const FIX_DX: i64 = 32
+    const FIX_DZ: i64 = 48
+    const HASH_MULTIPLIER: i64 = 131
+    const HIT_BIAS: i64 = 17
+    const MISS_BIAS: i64 = 3
+    const HIT_WEIGHT: i64 = 7919
+    const WORD_MASK: i64 = 4294967295
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    var rng: i64 = RANDOM_SEED
+    var hits: i64 = ZERO
+    var sum_t: i64 = ZERO
+    var rolling: i64 = ZERO
+    var index: i64 = ZERO
+    while index < ray_count {
+        rng = next_rand(current_value: rng)
+        let ox: i64 = ((rng >> X_SHIFT) & X_MASK) - X_OFFSET
+        rng = next_rand(current_value: rng)
+        let oz: i64 = ((rng >> Z_SHIFT) & X_MASK) - Z_OFFSET
+        rng = next_rand(current_value: rng)
+        let oy: i64 = Y_BASE + ((rng >> Y_SHIFT) & Y_MASK) * Y_STEP
+        rng = next_rand(current_value: rng)
+        var dx: i64 = ((rng >> DIR_SHIFT) & DIR_MASK) - DIR_BIAS
+        rng = next_rand(current_value: rng)
+        var dz: i64 = ((rng >> DIR_SHIFT) & DIR_MASK) - DIR_BIAS
+        rng = next_rand(current_value: rng)
+        let dy: i64 = -DY_BASE - ((rng >> DY_SHIFT) & DY_MASK)
+        if dx > DIR_LOW && dx < DIR_HIGH {
+            dx = FIX_DX
+        }
+        if dz > DIR_LOW && dz < DIR_HIGH {
+            dz = FIX_DZ
+        }
+        let t: i64 = trace_one(
+            storage_base: storage_base,
+            origin_x: ox,
+            origin_y: oy,
+            origin_z: oz,
+            direction_x: dx,
+            direction_y: dy,
+            direction_z: dz
+        )
+        if t > ZERO {
+            hits += ONE
+            sum_t += t
+            rolling = (rolling * HASH_MULTIPLIER + t + HIT_BIAS) & WORD_MASK
+        } else {
+            rolling = (rolling * HASH_MULTIPLIER + MISS_BIAS) & WORD_MASK
+        }
+        index += ONE
+    }
+    let sum_low: i64 = sum_t & WORD_MASK
+    return (rolling + hits * HIT_WEIGHT + sum_low) & WORD_MASK
+}
+
+#[init_alloc]
+fn main() {
+    const TRIANGLE_COUNT: i64 = 8192
+    const RAY_COUNT: i64 = 60000
+    const VERTEX_SLOTS: i64 = 73728
+    const CENTROID_SLOTS: i64 = 24576
+    const ORDER_SLOTS: i64 = 8192
+    const NODE_SLOTS: i64 = 164000
+    const META_SLOTS: i64 = 65
+    const SLOT_BYTES: i64 = 8
+    const COUNTER_OFFSET: i64 = 2163968
+    const ZERO: i64 = 0
+    let total_slots: i64 = VERTEX_SLOTS + CENTROID_SLOTS + ORDER_SLOTS + NODE_SLOTS + META_SLOTS
+    let allocation_bytes: i64 = total_slots * SLOT_BYTES
+    let arena_base: i64 = mem_alloc_zeroed(allocation_bytes)
+    if arena_base == ZERO {
+        print_i64(ZERO)
+        return
+    }
+    let arena: i64 = arena_base + ZERO
+    fill_mesh(storage_base: arena)
+    write_slot(storage_base: arena, byte_offset: COUNTER_OFFSET, stored_value: ZERO)
+    let root: i64 = build_node(storage_base: arena, range_start: ZERO, range_end: TRIANGLE_COUNT)
+    if root < ZERO {
+        print_i64(ZERO)
+        let early_free: i64 = mem_free(arena_base)
+        if early_free < ZERO {
+            print_i64(early_free)
+        }
+        return
+    }
+    let checksum: i64 = trace_rays(storage_base: arena, ray_count: RAY_COUNT)
+    print_i64(checksum)
+    let freed: i64 = mem_free(arena_base)
+    if freed < ZERO {
+        print_i64(freed)
+    }
+}

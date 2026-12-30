@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 const MAX_BYTES: u64 = 1 << 20;
 const MAX_ROUNDS: usize = 16;
 
-struct CopyLoop {
+pub struct CopyLoop {
     header: usize,
     exit: usize,
     source: MirVReg,
@@ -19,7 +19,7 @@ struct CopyLoop {
     hoist: Vec<MirInstr>,
 }
 
-struct BodyScan {
+pub struct BodyScan {
     load_dest: MirVReg,
     load_addr: MirVReg,
     store_addr: MirVReg,
@@ -235,66 +235,5 @@ fn body_plan(
         hoist,
     })
 }
-fn scan_body(instrs: &[MirInstr], index: MirVReg) -> Option<BodyScan> {
-    let mut load: Option<(MirVReg, MirVReg)> = None;
-    let mut store: Option<(MirVReg, MirVReg)> = None;
-    let mut bases: HashMap<MirVReg, MirVReg> = HashMap::new();
-    for instr in instrs {
-        match instr {
-            MirInstr::SlotAddr { .. } | MirInstr::Copy { .. } | MirInstr::Cast { .. } => {}
-            MirInstr::Index {
-                dest,
-                base,
-                index: idx,
-                scale,
-            } => {
-                if *idx != index || *scale != 1 {
-                    return None;
-                }
-                bases.insert(*dest, *base);
-            }
-            MirInstr::Load { dest, address, ty } => {
-                if load.is_some() || *ty != Ty::Int(IntKind::U8) {
-                    return None;
-                }
-                load = Some((*dest, *address));
-            }
-            MirInstr::Store { address, value, ty } => {
-                if store.is_some() || *ty != Ty::Int(IntKind::U8) {
-                    return None;
-                }
-                store = Some((*address, *value));
-            }
-            _ => return None,
-        }
-    }
-    let (load_dest, load_addr) = load?;
-    let (store_addr, store_value) = store?;
-    for instr in instrs {
-        if matches!(instr, MirInstr::Store { value, .. } if *value == load_dest) {
-            continue;
-        }
-        if instr_uses(instr).contains(&load_dest) {
-            return None;
-        }
-    }
-    Some(BodyScan {
-        load_dest,
-        load_addr,
-        store_addr,
-        store_value,
-        bases,
-    })
-}
-fn apply(function: &mut MirFunction, plan: &CopyLoop) {
-    let header = &mut function.blocks[plan.header];
-    let keep = header.instrs.len().saturating_sub(2);
-    header.instrs.truncate(keep);
-    header.instrs.extend(plan.hoist.iter().cloned());
-    header.instrs.push(MirInstr::MemCopy {
-        dest: plan.dest,
-        source: plan.source,
-        bytes: plan.bytes,
-    });
-    header.terminator = Some(MirTerminator::Goto(MirBlockId::new(plan.exit)));
-}
+mod opt_copy_loop_ext1;
+pub use self::opt_copy_loop_ext1::*;

@@ -80,9 +80,8 @@ fn rejects_unsupported_float_vector_operators() {
         "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let x = ~va print_i64(sizeof(x)) }",
         "E0303",
     );
-    rejects(
+    accepts(
         "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let va: f32x8 = a as f32x8 let x = va < va print_bool(x) }",
-        "E0302",
     );
     rejects(
         "fn main() { let a: [8]f32 = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0] let b: [4]f64 = [1.0, 2.0, 3.0, 4.0] let c = (a as f32x8) + (b as f64x4) print_i64(sizeof(c)) }",
@@ -100,9 +99,8 @@ fn rejects_unsupported_vector_operators() {
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va / va print_i64(sizeof(x)) }",
         "E0302",
     );
-    rejects(
+    accepts(
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va < va print_bool(x) }",
-        "E0302",
     );
     rejects(
         "fn main() { let a: [16]u8 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] let va: u8x16 = a as u8x16 let x = va << 1 print_i64(sizeof(x)) }",

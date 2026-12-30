@@ -1,15 +1,15 @@
 fn main() {
-    let a: i64 = read_i64()
-    let b: i64 = read_i64()
-    print_i64(a)
-    print(i64_to_string(a))
-    if b != 0 {
-        let q: i64 = a / b
-        let r: i64 = a % b
-        print_i64(q)
-        print_i64(r)
-        print(i64_to_string(q))
-        print(i64_to_string(r))
+    let left_input: i64 = read_i64()
+    let right_input: i64 = read_i64()
+    print_i64(left_input)
+    print(i64_to_string(left_input))
+    if right_input != 0 {
+        let quotient: i64 = left_input / right_input
+        let remainder: i64 = left_input % right_input
+        print_i64(quotient)
+        print_i64(remainder)
+        print(i64_to_string(quotient))
+        print(i64_to_string(remainder))
     } else {
         print_i64(0)
     }

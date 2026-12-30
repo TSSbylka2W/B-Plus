@@ -1,0 +1,255 @@
+fn base64_value(ch: u8) -> i64 {
+    let c = ch as i64
+    if c >= 65 && c <= 90 {
+        return c - 65
+    }
+    if c >= 97 && c <= 122 {
+        return c - 97 + 26
+    }
+    if c >= 48 && c <= 57 {
+        return c - 48 + 52
+    }
+    if c == 43 {
+        return 62
+    }
+    if c == 47 {
+        return 63
+    }
+    return -1
+}
+
+fn base64_encode(text: string) -> string {
+    let len = strlen(text)
+    if len > 1000000 {
+        return ""
+    }
+    let full = len / 3
+    let out_len: i64 = ((len + 2) / 3) * 4
+    let raw = mem_alloc(out_len + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    let src: *u8 = text as *u8
+    for block in 0..full {
+        let i = block * 3
+        let o = block * 4
+        let b0 = src[i] as i64
+        let b1 = src[i + 1] as i64
+        let b2 = src[i + 2] as i64
+        out[o] = base64_char(b0 >> 2)
+        out[o + 1] = base64_char(((b0 & 3) << 4) | (b1 >> 4))
+        out[o + 2] = base64_char(((b1 & 15) << 2) | (b2 >> 6))
+        out[o + 3] = base64_char(b2 & 63)
+    }
+    let rem = len - full * 3
+    if rem > 0 {
+        let i = full * 3
+        let o = full * 4
+        let b0 = src[i] as i64
+        out[o] = base64_char(b0 >> 2)
+        if rem == 2 {
+            let b1 = src[i + 1] as i64
+            out[o + 1] = base64_char(((b0 & 3) << 4) | (b1 >> 4))
+            out[o + 2] = base64_char((b1 & 15) << 2)
+        } else {
+            out[o + 1] = base64_char((b0 & 3) << 4)
+            out[o + 2] = 61 as u8
+        }
+        out[o + 3] = 61 as u8
+    }
+    out[out_len] = 0
+    return out_addr as string
+}
+
+fn base64_decode(text: string) -> string {
+    let len = strlen(text)
+    if len % 4 != 0 || len > 1400000 {
+        return ""
+    }
+    let groups = len / 4
+    let out_len: i64 = groups * 3 + 1
+    let nul_pos: i64 = groups * 3
+    let raw = mem_alloc(out_len)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    let out: *u8 = out_addr as *u8
+    let src: *u8 = text as *u8
+    for g in 0..groups {
+        let i = g * 4
+        let o = g * 3
+        let c2 = src[i + 2]
+        let c3 = src[i + 3]
+        let v0 = base64_value(src[i])
+        let v1 = base64_value(src[i + 1])
+        if v0 < 0 || v1 < 0 {
+            return ""
+        }
+        if c2 == 61 && c3 == 61 {
+            if g + 1 != groups || (v1 & 15) != 0 {
+                return ""
+            }
+            out[o] = ((v0 << 2) | (v1 >> 4)) as u8
+        } else {
+            let v2 = base64_value(c2)
+            if v2 < 0 {
+                return ""
+            }
+            if c3 == 61 {
+                if g + 1 != groups || (v2 & 3) != 0 {
+                    return ""
+                }
+                out[o] = ((v0 << 2) | (v1 >> 4)) as u8
+                out[o + 1] = (((v1 & 15) << 4) | (v2 >> 2)) as u8
+            } else {
+                let v3 = base64_value(c3)
+                if v3 < 0 {
+                    return ""
+                }
+                out[o] = ((v0 << 2) | (v1 >> 4)) as u8
+                out[o + 1] = (((v1 & 15) << 4) | (v2 >> 2)) as u8
+                out[o + 2] = (((v2 & 3) << 6) | v3) as u8
+            }
+        }
+    }
+    out[nul_pos] = 0
+    return out_addr as string
+}
+
+fn crypto_write8(addr: i64, at: i64, value: i64) {
+    let wrote: i64 = mem_write_u8(addr, at, value)
+    if wrote < 0 {
+        return
+    }
+}
+
+fn crypto_hex_value(ch: i64) -> i64 {
+    if ch >= 48 && ch <= 57 {
+        return ch - 48
+    }
+    if ch >= 97 && ch <= 102 {
+        return ch - 87
+    }
+    if ch >= 65 && ch <= 70 {
+        return ch - 55
+    }
+    return -1
+}
+
+fn crypto_hex_decode(hex: string, out_addr: i64, limit: i64) -> i64 {
+    let len: i64 = strlen(hex)
+    if len % 2 != 0 || len > limit * 2 {
+        return -1
+    }
+    let count: i64 = len / 2
+    let src: *u8 = hex as *u8
+    for i in 0..count {
+        let high: i64 = crypto_hex_value(src[i * 2] as i64)
+        let low: i64 = crypto_hex_value(src[i * 2 + 1] as i64)
+        if high < 0 || low < 0 {
+            return -1
+        }
+        crypto_write8(out_addr, i, (high << 4) | low)
+    }
+    return count
+}
+
+fn crypto_hex_encode(addr: i64, len: i64) -> string {
+    if len < 0 || len > 1000000 {
+        return ""
+    }
+    let raw = mem_alloc(len * 2 + 1)
+    if raw == 0 {
+        return ""
+    }
+    let out_addr: i64 = (raw as *u8) as i64
+    for i in 0..len {
+        let byte: i64 = mem_read_u8(addr, i)
+        crypto_write8(out_addr, i * 2, sha256_hex_char((byte >> 4) & 15) as i64)
+        crypto_write8(out_addr, i * 2 + 1, sha256_hex_char(byte & 15) as i64)
+    }
+    crypto_write8(out_addr, len * 2, 0)
+    return out_addr as string
+}
+
+fn chacha_rotl(value: i64, bits: i64) -> i64 {
+    return ((value << bits) | (value >> (32 - bits))) & 4294967295
+}
+
+fn chacha_qr(st: *i64, a: i64, b: i64, packed: i64) {
+    let c: i64 = packed >> 4
+    let d: i64 = packed & 15
+    let m: i64 = 4294967295
+    st[a] = (st[a] + st[b]) & m
+    st[d] = chacha_rotl(st[d] ^ st[a], 16)
+    st[c] = (st[c] + st[d]) & m
+    st[b] = chacha_rotl(st[b] ^ st[c], 12)
+    st[a] = (st[a] + st[b]) & m
+    st[d] = chacha_rotl(st[d] ^ st[a], 8)
+    st[c] = (st[c] + st[d]) & m
+    st[b] = chacha_rotl(st[b] ^ st[c], 7)
+}
+
+fn crypto_load32(addr: i64) -> i64 {
+    let b0: i64 = mem_read_u8(addr, 0)
+    let b1: i64 = mem_read_u8(addr, 1)
+    let b2: i64 = mem_read_u8(addr, 2)
+    let b3: i64 = mem_read_u8(addr, 3)
+    return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+fn crypto_store32(addr: i64, value: i64) {
+    crypto_write8(addr, 0, value & 255)
+    crypto_write8(addr, 1, (value >> 8) & 255)
+    crypto_write8(addr, 2, (value >> 16) & 255)
+    crypto_write8(addr, 3, (value >> 24) & 255)
+}
+
+fn chacha_block(key_addr: i64, counter: i64, nonce_addr: i64, out_addr: i64) {
+    let st_raw = mem_alloc_zeroed(256)
+    if st_raw == 0 {
+        return
+    }
+    let st_addr: i64 = (st_raw as *i64) as i64
+    let orig_addr: i64 = st_addr + 128
+    let st: *i64 = st_addr as *i64
+    let orig: *i64 = orig_addr as *i64
+    st[0] = 1634760805
+    st[1] = 857760878
+    st[2] = 2036477234
+    st[3] = 1797285236
+    st[4] = crypto_load32(key_addr)
+    st[5] = crypto_load32(key_addr + 4)
+    st[6] = crypto_load32(key_addr + 8)
+    st[7] = crypto_load32(key_addr + 12)
+    st[8] = crypto_load32(key_addr + 16)
+    st[9] = crypto_load32(key_addr + 20)
+    st[10] = crypto_load32(key_addr + 24)
+    st[11] = crypto_load32(key_addr + 28)
+    st[12] = counter & 4294967295
+    st[13] = crypto_load32(nonce_addr)
+    st[14] = crypto_load32(nonce_addr + 4)
+    st[15] = crypto_load32(nonce_addr + 8)
+    for i in 0..16 {
+        orig[i] = st[i]
+    }
+    var round: i64 = 0
+    while round < 10 {
+        chacha_qr(st, 0, 4, 8 * 16 + 12)
+        chacha_qr(st, 1, 5, 9 * 16 + 13)
+        chacha_qr(st, 2, 6, 10 * 16 + 14)
+        chacha_qr(st, 3, 7, 11 * 16 + 15)
+        chacha_qr(st, 0, 5, 10 * 16 + 15)
+        chacha_qr(st, 1, 6, 11 * 16 + 12)
+        chacha_qr(st, 2, 7, 8 * 16 + 13)
+        chacha_qr(st, 3, 4, 9 * 16 + 14)
+        round = round + 1
+    }
+    for i in 0..16 {
+        crypto_store32(out_addr + i * 4, (st[i] + orig[i]) & 4294967295)
+    }
+    mem_free(st_addr)
+}

@@ -26,7 +26,7 @@ struct Site {
     position: usize,
 }
 
-struct Plan {
+pub struct Plan {
     sites: Vec<(Site, Signature)>,
     signatures: Vec<(Signature, MirFunction)>,
     existing: HashMap<Signature, FunctionId>,

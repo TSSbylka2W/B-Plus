@@ -1,15 +1,15 @@
+const PRODUCER_COUNT: i64 = 4
+const CONSUMED_WEIGHT: i64 = 131
+const NEXT_SEQ_WEIGHT: i64 = 17
 fn transform(input_value: i64) -> i64 {
     var hash: i64 = ((input_value + 1) * 2654435761) & 4294967295
-    hash = (hash ^ (hash >> 16)) & 65535
+    hash = (hash ^ ((hash & 4294967295) >> 16)) & 65535
     hash = (hash * 40503 + input_value * 97) & 1048575
     return hash + 1
 }
 
 fn main() {
     const TOTAL_ITEMS: i64 = 200000
-    const PRODUCER_COUNT: i64 = 4
-    const CONSUMED_WEIGHT: i64 = 131
-    const NEXT_SEQ_WEIGHT: i64 = 17
     const LOW_MASK: i64 = 4294967295
     var result_sum: i64 = 0
     var sequence: i64 = 0

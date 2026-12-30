@@ -25,6 +25,14 @@ fn raw_result(result: Result<usize, crate::error::SysError>) -> i64 {
     result.map_or(-1, |value| i64::try_from(value).unwrap_or(-1))
 }
 
+fn raw_recv_result(result: Result<usize, crate::error::SysError>) -> i64 {
+    match result {
+        Ok(value) => i64::try_from(value).unwrap_or(-1),
+        Err(error) if error.is_network_timeout() => -2,
+        Err(_) => -1,
+    }
+}
+
 fn raw_ok(result: Result<(), crate::error::SysError>) -> i64 {
     if result.is_ok() { 0 } else { -1 }
 }
@@ -119,7 +127,7 @@ pub extern "C" fn bpc_c_net_recv(fd: i64, buffer: *mut u8, len: i64) -> i64 {
     let Some(out) = bytes_mut(buffer, len) else {
         return -1;
     };
-    raw_result(ffi::recv_fd(fd, out))
+    raw_recv_result(ffi::recv_fd(fd, out))
 }
 
 #[unsafe(no_mangle)]

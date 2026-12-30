@@ -1,15 +1,30 @@
+const MIX_STEPS: i64 = 5
+const NESTED_ROWS: i64 = 3
+const NEVER_STEPS: i64 = 5
+
 var calls: i64 = 0
 
-fn bump(cap: Global, v: i64) -> i64 {
+fn bump(cap: Global, value: i64) -> i64 {
+    let valid: bool = cap == cap
+    if !valid {
+        return 0
+    }
     calls += 1
-    return v * 2
+    return value * 2
 }
 
 fn mix(cap: Global, k: i64) -> i64 {
+    let valid: bool = cap == cap
+    if !valid {
+        return 0
+    }
+    if k < 0 {
+        return 0
+    }
     var i: i64 = 0
     var total: i64 = 0
     let base: i64 = k * 3 + 7
-    while i < 5 {
+    while i < MIX_STEPS {
         let part: i64 = base + i * k
         total += bump(cap, part)
         i += 1
@@ -17,33 +32,48 @@ fn mix(cap: Global, k: i64) -> i64 {
     return total
 }
 
+fn row_sum(row: i64, inv: i64, divisor: i64) -> i64 {
+    if row < 0 || inv < 0 {
+        return 0
+    }
+    if divisor == 0 {
+        return 0
+    }
+    var total: i64 = 0
+    for j in 0..4 {
+        total += inv + j * row + 100 / divisor
+    }
+    return total
+}
+
 fn nested(k: i64) -> i64 {
+    if k < 0 {
+        return 0
+    }
     var i: i64 = 0
-    var s: i64 = 0
-    while i < 3 {
+    var total: i64 = 0
+    while i < NESTED_ROWS {
         let inv: i64 = k * 5 + 2
-        var j: i64 = 0
         let divisor: i64 = k + 2
-        while j < 4 {
-            if divisor != 0 {
-                s += inv + j * i + 100 / divisor
-            }
-            j += 1
-        }
+        let row_total: i64 = row_sum(row: i, inv: inv, divisor: divisor)
+        total += row_total
         i += 1
     }
-    return s
+    return total
 }
 
 fn never(k: i64) -> i64 {
+    if k < 0 {
+        return 0
+    }
     var i: i64 = 5
     let inv: i64 = k * 9
-    var s: i64 = 123
-    while i < 5 {
-        s = inv + i
+    var total: i64 = 123
+    while i < NEVER_STEPS {
+        total = inv + i
         i += 1
     }
-    return s + i
+    return total + i
 }
 
 fn main() {

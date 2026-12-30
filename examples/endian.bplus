@@ -17,7 +17,7 @@ fn main() {
     print_i64(h.tag as i64)
     print_i64(h.len as i64)
 
-    let p = Packed { flag: 7, value: 0x11223344 }
-    print_i64(p.flag as i64)
-    print_i64(p.value as i64)
+    let packed = Packed { flag: 7, value: 0x11223344 }
+    print_i64(packed.flag as i64)
+    print_i64(packed.value as i64)
 }

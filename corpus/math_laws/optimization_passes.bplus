@@ -1,0 +1,54 @@
+const CACHE_LINE_BYTES: i64 = 64
+
+fn opt_bit_packing(first: i64, second: i64, third: i64, fourth: i64) -> i64 {
+    return (first & 255) | ((second & 255) << 8) | ((third & 255) << 16) | ((fourth & 255) << 24)
+}
+
+fn opt_bit_unpack(word: i64, shift: i64) -> i64 {
+    if word < 0 {
+        return word
+    }
+    return (word >> shift) & 255
+}
+
+fn opt_lut_synth(index: i64, low_value: i64, high_value: i64) -> i64 {
+    return when {
+        index > 0 => high_value,
+        _ => low_value
+    }
+}
+
+fn opt_branchless_select(flag: i64, first: i64, second: i64) -> i64 {
+    let mask: i64 = -flag
+    return (first & mask) | (second & (mask ^ -1))
+}
+
+fn opt_swar_zero_byte(word: i64) -> i64 {
+    return (word - 16843009) & (word ^ 1) & 2155905152
+}
+
+fn opt_polyhedral_tile_start(index: i64) -> i64 {
+    return (index / CACHE_LINE_BYTES) * CACHE_LINE_BYTES
+}
+
+fn opt_memory_pack_lane(index: i64) -> i64 {
+    return index & 7
+}
+
+fn opt_interval_div_pow2(value: i64, shift: i64) -> i64 {
+    if value < 0 {
+        return value
+    }
+    return (value >> shift) & 65535
+}
+
+fn opt_knownbits_mask(value: i64, bits: i64) -> i64 {
+    return value & ((1 << bits) - 1)
+}
+
+fn opt_cache_line_index(byte_offset: i64) -> i64 {
+    if byte_offset < 0 {
+        return byte_offset
+    }
+    return (byte_offset >> 6) & 65535
+}

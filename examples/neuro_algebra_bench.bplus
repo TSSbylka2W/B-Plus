@@ -1,65 +1,63 @@
 #[plastic]
-fn plastic_add(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
-    return p + q
+fn plastic_add(left: Aligned<64, BitPlane<256>>, right: Aligned<64, BitPlane<256>>) -> Aligned<64, BitPlane<256>> {
+    return left + right
 }
 
 #[plastic]
-fn plastic_decay(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {
-    return p - q
+fn plastic_decay(left: Aligned<64, BitPlane<256>>, right: Aligned<64, BitPlane<256>>) -> Aligned<64, BitPlane<256>> {
+    return left - right
 }
 
 #[algebra(tropical)]
-fn tropical_max(a: i32x8, b: i32x8) -> i32x8 {
-    return a + b
+fn tropical_max(left: Aligned<64, i32x8>, right: Aligned<64, i32x8>) -> Aligned<64, i32x8> {
+    return left + right
 }
 
 #[algebra(galois)]
-fn galois_add(a: u32x8, b: u32x8) -> u32x8 {
-    return a + b
+fn galois_add(left: Aligned<64, u32x8>, right: Aligned<64, u32x8>) -> Aligned<64, u32x8> {
+    return left + right
 }
 
+const SOMA_THRESHOLD: i32 = 7
+
 soma integrate(weight: i32, drive: i32) -> bool {
-    let active: bool = weight + drive > 7
+    let total_input: i32 = weight + drive
+    let active: bool = total_input > SOMA_THRESHOLD
     if active {
         return true
     }
     return false
 }
 
-fn hybrid_step(a: i32x8, b: i32x8, spike: bool) -> i32 {
-    let merged: i32x8 = tropical_max(a, b)
-    let lane: [8]i32 = merged as [8]i32
-    var acc: i32 = 0
-    for i in 0..8 {
-        acc += lane[i]
+fn hybrid_step(left: Aligned<64, i32x8>, right: Aligned<64, i32x8>, spike_flag: i64) -> i64 {
+    let merged: Aligned<64, i32x8> = tropical_max(left, right)
+    let lane: Aligned<64, [8]i32> = merged as Aligned<64, [8]i32>
+    var accumulator: i32 = lane[0]
+    for i in 1..8 {
+        accumulator += lane[i]
     }
-    if spike {
-        acc += 1
+    if spike_flag != 0 {
+        accumulator += 1
     }
-    return acc
+    return accumulator as i64
 }
 
 fn main() {
-    let raw: [32]u8 = [250; 32]
-    let raw2: [32]u8 = [9; 32]
-    let p: BitPlane<256> = raw as BitPlane<256>
-    let q: BitPlane<256> = raw2 as BitPlane<256>
-    let added: [32]u8 = plastic_add(p, q) as [32]u8
-    let decayed: [32]u8 = plastic_decay(q, p) as [32]u8
+    let raw: Aligned<64, [32]u8> = [250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250]
+    let raw_second: Aligned<64, [32]u8> = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]
+    let first_bitplane: Aligned<64, BitPlane<256>> = raw as Aligned<64, BitPlane<256>>
+    let second_bitplane: Aligned<64, BitPlane<256>> = raw_second as Aligned<64, BitPlane<256>>
+    let added: Aligned<64, [32]u8> = plastic_add(first_bitplane, second_bitplane) as Aligned<64, [32]u8>
+    let decayed: Aligned<64, [32]u8> = plastic_decay(second_bitplane, first_bitplane) as Aligned<64, [32]u8>
     print_i64(added[0] as i64)
     print_i64(decayed[0] as i64)
-    let a: [8]i32 = [-5, 2, 3, 4, 5, 6, 7, 8]
-    let b: [8]i32 = [-8, 0, 5, 3, 4, 7, 6, 9]
+    let first_samples: Aligned<64, [8]i32> = [-5, 2, 3, 4, 5, 6, 7, 8]
+    let second_samples: Aligned<64, [8]i32> = [-8, 0, 5, 3, 4, 7, 6, 9]
     let spike: bool = integrate(4, 5)
     print_bool(spike)
-    let flags: [2]bool = [spike, false]
-    var pick: i64 = 0
-    for i in 0..1 {
-        pick += i
-    }
-    print_i64(hybrid_step(a as i32x8, b as i32x8, flags[pick]) as i64)
-    let g: [8]u32 = [2147483647, 1, 2, 3, 4, 5, 6, 7]
-    let h: [8]u32 = [1, 2, 3, 4, 5, 6, 7, 8]
-    let sums: [8]u32 = galois_add(g as u32x8, h as u32x8) as [8]u32
+    print_i64(hybrid_step(left: first_samples as Aligned<64, i32x8>, right: second_samples as Aligned<64, i32x8>, spike_flag: 1))
+    let first_galois: Aligned<64, [8]u32> = [2147483647, 1, 2, 3, 4, 5, 6, 7]
+    let second_galois: Aligned<64, [8]u32> = [1, 2, 3, 4, 5, 6, 7, 8]
+    let sums: Aligned<64, [8]u32> = galois_add(first_galois as Aligned<64, u32x8>, second_galois as Aligned<64, u32x8>) as Aligned<64, [8]u32>
     print_i64(sums[0] as i64)
 }

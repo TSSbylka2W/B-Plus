@@ -1,9 +1,9 @@
-fn apply(f: fn(i64) -> i64, x: i64) -> i64 {
-    return f(x)
+fn apply(callee: fn(i64) -> i64, value: i64) -> i64 {
+    return callee(value)
 }
 
-fn compose(f: fn(i64) -> i64, g: fn(i64) -> i64, x: i64) -> i64 {
-    return f(g(x))
+fn compose(first: fn(i64) -> i64, second: fn(i64) -> i64, value: i64) -> i64 {
+    return first(second(value))
 }
 
 fn main() {
@@ -11,6 +11,6 @@ fn main() {
     let dbl: fn(i64) -> i64 = |x: i64| x * 2
     let zero: fn() -> i64 = || 7
     print_i64(apply(inc, 41))
-    print_i64(compose(dbl, inc, 20))
+    print_i64(compose(first: dbl, second: inc, value: 20))
     print_i64(zero())
 }

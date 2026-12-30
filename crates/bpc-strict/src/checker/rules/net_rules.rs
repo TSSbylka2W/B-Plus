@@ -189,6 +189,7 @@ impl Rules<'_> {
     pub fn resolve_send_comparison(
         &self,
         expr: &Expr,
+        other_expr: &Expr,
         other: Option<&Interval>,
         op: bpc_parser::ast::BinaryOp,
         state: &mut State,
@@ -199,14 +200,15 @@ impl Rules<'_> {
         let Some(id) = self.var_def_peeled(expr) else {
             return;
         };
-        let Some(expected_len) = state
-            .pending_sends
-            .get(&id)
-            .and_then(|obligation| obligation.expected_len)
-        else {
+        let Some(obligation) = state.pending_sends.get(&id) else {
             return;
         };
-        if other.and_then(constant_of) == Some(expected_len) {
+        let expected_const = obligation
+            .expected_len
+            .is_some_and(|length| other.and_then(constant_of) == Some(length));
+        let expected_var = obligation.expected_var.is_some()
+            && self.var_def_peeled(other_expr) == obligation.expected_var;
+        if expected_const || expected_var {
             state.pending_sends.remove(&id);
         }
     }

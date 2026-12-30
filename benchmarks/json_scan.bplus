@@ -1,23 +1,24 @@
+const ITERATIONS: i64 = 2500000
+const TARGET_VALUE: i64 = 34
+const MOD_BIG: i64 = 251
+const MOD_SMALL: i64 = 239
+const HIGH_BIT: i64 = 128
+const SCAN_WIDTH: i64 = 32
+const LANE_COUNT: i64 = 16
+const ACC_WEIGHT: i64 = 7
+#[matrix_kernel]
 fn main() {
-    const ITERATIONS: i64 = 2500000
-    const TARGET_VALUE: i64 = 34
-    const MOD_BIG: i64 = 251
-    const MOD_SMALL: i64 = 239
-    const HIGH_BIT: i64 = 128
     const LANE_MASK: i64 = 15
-    const SCAN_WIDTH: i64 = 32
-    const LANE_COUNT: i64 = 16
-    const ACC_WEIGHT: i64 = 7
     var buf32: [32]i64 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
     var buf16: [16]i64 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     let rev: [16]i64 = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
     var acc: i64 = 0
     var i: i64 = 0
     while i < ITERATIONS {
-        let p: i64 = i & 31
-        let q: i64 = i & LANE_MASK
-        buf32[p] = i % MOD_BIG
-        buf16[q] = i % MOD_SMALL
+        let word_index32: i64 = i & 31
+        let lane_index16: i64 = i & LANE_MASK
+        buf32[word_index32] = i % MOD_BIG
+        buf16[lane_index16] = i % MOD_SMALL
         var mask: i64 = 0
         var scan_index: i64 = 0
         while scan_index < SCAN_WIDTH {
@@ -26,7 +27,7 @@ fn main() {
             }
             scan_index += 1
         }
-        var shuffled: [16]i64 = [0; 16]
+        var shuffled: [16]i64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         var lane_index: i64 = 0
         while lane_index < LANE_COUNT {
             let selector: i64 = buf16[lane_index]
@@ -35,7 +36,7 @@ fn main() {
             }
             lane_index += 1
         }
-        acc += mask * ACC_WEIGHT + shuffled[q] + buf32[p] + (mask & LANE_MASK)
+        acc += mask * ACC_WEIGHT + shuffled[lane_index16] + buf32[word_index32] + (mask & LANE_MASK)
         i += 1
     }
     print_i64(acc)

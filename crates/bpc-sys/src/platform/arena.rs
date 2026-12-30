@@ -230,7 +230,6 @@ pub fn alloc(bytes: usize, zeroed: bool) -> *mut u8 {
     }
     let pointer = large_alloc(request);
     if zeroed && !pointer.is_null() {
-        // SAFETY: `large_alloc` returned a non-null allocation of at least `request` writable bytes.
         unsafe {
             ptr::write_bytes(pointer, 0, request);
         }

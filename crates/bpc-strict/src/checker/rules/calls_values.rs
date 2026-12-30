@@ -12,10 +12,12 @@ impl Rules<'_> {
             .get(2)
             .and_then(|value| value.interval.as_ref())
             .and_then(|interval| interval.const_lo());
+        let expected_var = args.get(2).and_then(|arg| self.root_var_def(arg));
         SendObligation {
             socket,
             buffer,
             expected_len,
+            expected_var,
         }
     }
 

@@ -1,0 +1,9 @@
+const ROUNDS_8: i64 = 7
+
+fn accumulate_8(count_value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_8 {
+        total += index + count_value
+    }
+    return total
+}

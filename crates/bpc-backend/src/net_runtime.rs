@@ -132,13 +132,25 @@ pub fn tcp_send(asm: &mut Assembler) {
 }
 
 pub fn tcp_recv(asm: &mut Assembler) {
+    let timeout = asm.label();
+    let done = asm.label();
     prologue(asm);
     asm.mov_imm64(Reg::R10, 0);
     asm.mov_imm64(Reg::R8, 0);
     asm.mov_imm64(Reg::R9, 0);
     asm.mov_imm64(Reg::Rax, 45);
     asm.syscall();
-    normalize(asm);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::NotSign, done);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, -11);
+    asm.jump_if(Cond::Equal, timeout);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, -110);
+    asm.jump_if(Cond::Equal, timeout);
+    asm.mov_imm64(Reg::Rax, u64::MAX);
+    asm.jump(done);
+    asm.bind(timeout);
+    asm.mov_imm64(Reg::Rax, (-2_i64).cast_unsigned());
+    asm.bind(done);
     epilogue(asm);
 }
 

@@ -17,7 +17,7 @@ struct IndexKey {
     scale: u32,
 }
 
-struct Plan {
+pub struct Plan {
     body: usize,
     body_instr: usize,
     guard_dest: MirVReg,

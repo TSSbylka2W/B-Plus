@@ -13,6 +13,10 @@ pub fn declaration(kind: BuiltinFunction) -> &'static str {
         BuiltinFunction::MmapOpen => "declare ptr @bpc_rt_mmap_open(ptr, i64, ptr)",
         BuiltinFunction::MmapClose => "declare void @bpc_rt_mmap_close(ptr, i64)",
         BuiltinFunction::BspRun => "declare void @bpc_rt_bsp_run(i64, i64, ptr, ptr)",
+        BuiltinFunction::AvailableParallelism => "declare i64 @bpc_rt_available_parallelism()",
+        BuiltinFunction::ParallelBatch => {
+            "declare i64 @bpc_rt_parallel_batch(i64, i64, ptr, i64, ptr)"
+        }
         _ => "",
     }
 }
@@ -34,6 +38,11 @@ impl FnEmitter<'_> {
             BuiltinFunction::MmapOpen => self.emit_mmap_open(dest, args),
             BuiltinFunction::MmapClose => self.emit_mmap_close(dest, args),
             BuiltinFunction::BspRun => self.emit_bsp_run(dest, args),
+            BuiltinFunction::AvailableParallelism => {
+                self.emit_available_parallelism(dest);
+                Ok(())
+            }
+            BuiltinFunction::ParallelBatch => self.emit_parallel_batch(dest, args),
             _ => Err(LlvmError::new(format!(
                 "LLVM backend does not support system builtin `{}`",
                 kind.name()
@@ -120,6 +129,37 @@ impl FnEmitter<'_> {
         let name = runtime_name(BuiltinFunction::MmapClose);
         self.push(format!("  call void {name}(ptr {pointer}, i64 {length})"));
         self.store_void_result(dest);
+        Ok(())
+    }
+
+    fn emit_available_parallelism(&mut self, dest: Option<MirVReg>) {
+        let name = runtime_name(BuiltinFunction::AvailableParallelism);
+        let result = self.fresh();
+        self.push(format!("  {result} = call i64 {name}()"));
+        if let Some(dest) = dest {
+            self.store_reg_typed(dest, result, I64);
+        }
+    }
+
+    fn emit_parallel_batch(
+        &mut self,
+        dest: Option<MirVReg>,
+        args: &[MirVReg],
+    ) -> Result<(), LlvmError> {
+        Self::system_arity(BuiltinFunction::ParallelBatch, args, 5)?;
+        let count = self.load_i64(args[0]);
+        let workers = self.load_i64(args[1]);
+        let shared = self.load_ptr(args[2]);
+        let scratch_bytes = self.load_i64(args[3]);
+        let step = self.load_ptr(args[4]);
+        let name = runtime_name(BuiltinFunction::ParallelBatch);
+        let result = self.fresh();
+        self.push(format!(
+            "  {result} = call i64 {name}(i64 {count}, i64 {workers}, ptr {shared}, i64 {scratch_bytes}, ptr {step})"
+        ));
+        if let Some(dest) = dest {
+            self.store_reg_typed(dest, result, I64);
+        }
         Ok(())
     }
 

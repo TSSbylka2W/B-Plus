@@ -98,3 +98,117 @@ fn scoped_threads_reject_non_local_borrows() {
         "E0435",
     );
 }
+
+#[test]
+fn parallel_batch_accepts_immutable_shared_and_isolated_scratch() {
+    accepts(
+        r"
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: &Database, scratch: &mut Scratch) -> i64 {
+    scratch.acc = shared.base + index
+    return scratch.acc
+}
+fn main() {
+    let db: Database = Database { base: 10 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+    );
+}
+
+#[test]
+fn parallel_batch_rejects_mutable_shared_data() {
+    rejects(
+        r"
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: &Database, scratch: &mut Scratch) -> i64 {
+    scratch.acc = shared.base + index
+    return scratch.acc
+}
+fn main() {
+    var db: Database = Database { base: 10 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&mut db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+        "E0584",
+    );
+    rejects(
+        r"
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: &mut Database, scratch: &mut Scratch) -> i64 {
+    scratch.acc = shared.base + index
+    return scratch.acc
+}
+fn main() {
+    let db: Database = Database { base: 10 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+        "E0584",
+    );
+}
+
+#[test]
+fn parallel_batch_rejects_step_shared_mutations() {
+    rejects(
+        r"
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: i64, scratch: &mut Scratch) -> i64 {
+    let status: i64 = mem_write_i64(shared, 0, index)
+    if status < 0 { return status }
+    scratch.acc = shared
+    return scratch.acc
+}
+fn main() {
+    let db: Database = Database { base: 10 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+        "E0584",
+    );
+    rejects(
+        r"
+var GLOBAL: i64 = 0
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: &Database, scratch: &mut Scratch) -> i64 {
+    GLOBAL = shared.base
+    scratch.acc = GLOBAL + index
+    return scratch.acc
+}
+fn main() {
+    let db: Database = Database { base: 10 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+        "E0584",
+    );
+}
+
+#[test]
+fn parallel_batch_accepts_immutable_shared_data() {
+    accepts(
+        r"
+struct Database { base: i64 }
+struct Scratch { acc: i64 }
+fn work(index: i64, shared: &Database, scratch: &mut Scratch) -> i64 {
+    return shared.base + index + scratch.acc
+}
+fn main() {
+    let db: Database = Database { base: 10 }
+    var scratch: Scratch = Scratch { acc: 0 }
+    let result: i64 = parallel_batch(count: 4, workers: 2, shared: (&db) as i64, scratch_bytes: 64, step: work)
+    print_i64(result)
+}
+",
+    );
+}

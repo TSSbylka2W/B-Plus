@@ -35,7 +35,13 @@ impl Rules<'_> {
         let id = self.index.ref_at(expr.span)?;
         matches!(
             self.def_kind(id),
-            Some(DefKind::Local | DefKind::Parameter | DefKind::Global | DefKind::StateVariable)
+            Some(
+                DefKind::Local
+                    | DefKind::Parameter
+                    | DefKind::Global
+                    | DefKind::Const
+                    | DefKind::StateVariable,
+            )
         )
         .then_some(id)
     }

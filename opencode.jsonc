@@ -1,0 +1,61 @@
+﻿{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "bpc-neuro/neuro-7d",
+  "providers": {
+    "bpc-neuro": {
+      "name": "B-Plus Neuro 7D",
+      "env": ["BPC_NEURO_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8788/v1",
+        "timeout": 120000,
+        "headerTimeout": 120000
+      },
+      "models": {
+        "neuro-7d": {
+          "name": "Neuro 7D Brain",
+          "limit": { "context": 131072, "output": 4096 }
+        }
+      }
+    }
+  },
+  "agents": {
+    "build": {
+      "system": "{file:C:/B-Plus/AGENTS.md}\n{file:C:/B-Plus/BPlus_Spec.md}",
+      "permissions": [
+        { "action": "doom_loop", "effect": "deny" },
+        { "action": "grep", "resource": "*", "effect": "deny" },
+        { "action": "glob", "resource": "*", "effect": "deny" },
+        { "action": "list", "resource": "*", "effect": "deny" },
+        { "action": "webfetch", "resource": "*", "effect": "deny" },
+        { "action": "websearch", "resource": "*", "effect": "deny" },
+        { "action": "todowrite", "resource": "*", "effect": "deny" },
+        { "action": "todoread", "resource": "*", "effect": "deny" }
+      ]
+    }
+  },
+  "tool_output": {
+    "max_lines": 50,
+    "max_bytes": 4096
+  },
+  "lsp": {
+    "bplus": {
+      "command": ["C:\\B-Plus\\target\\release\\bpc-lsp.exe"],
+      "extensions": [".bplus"]
+    }
+  },
+  "mcp": {
+    "servers": {
+      "bpc-coder": {
+        "type": "local",
+        "command": ["C:\\B-Plus\\target\\release\\bpc-mcp-host.exe", "C:\\B-Plus\\target\\release\\bpc.exe", "mcp"],
+        "enabled": true
+      },
+      "bpc-memory-7d": {
+        "type": "local",
+        "command": ["C:\\B-Plus\\target\\release\\bpc-mcp-host.exe", "C:\\B-Plus\\target\\release\\bpc-mem-mcp.exe"],
+        "enabled": true
+      }
+    }
+  }
+}

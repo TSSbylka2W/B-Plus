@@ -1,0 +1,13 @@
+const QUERY_491: string = "Calculate the difference of two values"
+const PLAN_491: string = "intent=t3 branch=true loop=false"
+const CAP_491: i64 = 10
+
+fn pair_491(value: i64) -> i64 {
+    if value < 0 {
+        return 0
+    }
+    if value > CAP_491 {
+        return CAP_491
+    }
+    return value
+}

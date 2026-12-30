@@ -5,9 +5,13 @@ mod error;
 mod literal;
 mod plan_graph;
 
+#[cfg(test)]
+mod strict_security_helpers;
+
 pub use checker::{
     StrictAnalysis, StrictCache, StrictCacheEntry, StrictCacheOutcome, check_hard_style,
-    check_hard_style_syntax, check_strict, check_strict_with_analysis, check_strict_with_cache,
+    check_hard_style_syntax, check_hard_style_syntax_with_source, check_hard_style_with_source,
+    check_strict, check_strict_with_analysis, check_strict_with_cache,
 };
 pub use error::StrictError;
 pub use plan_graph::{PlanGraph, PlanState, PlanTransition, build_plan_graph};
@@ -33,6 +37,8 @@ mod strict_escape_tests;
 #[cfg(test)]
 mod strict_extended_tests;
 #[cfg(test)]
+mod strict_hard_style_tests;
+#[cfg(test)]
 mod strict_inflight_tests;
 #[cfg(test)]
 mod strict_lifecycle_tests;
@@ -42,6 +48,8 @@ mod strict_linearity_tests;
 mod strict_lock_rank_tests;
 #[cfg(test)]
 mod strict_net_tests;
+#[cfg(test)]
+mod strict_network_tests;
 #[cfg(test)]
 mod strict_plan_tests;
 #[cfg(test)]

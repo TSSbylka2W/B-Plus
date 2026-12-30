@@ -1,0 +1,11 @@
+const QUERY_909: string = "Check division by zero"
+const PLAN_909: string = "intent=t5 branch=false loop=true"
+const ROUNDS_909: i64 = 4
+
+fn pair_909(value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_909 {
+        total += value + index
+    }
+    return total
+}

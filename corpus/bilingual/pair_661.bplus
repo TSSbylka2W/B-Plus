@@ -1,0 +1,11 @@
+const QUERY_661: string = "Calculate the difference of two values"
+const PLAN_661: string = "intent=t5 branch=false loop=true"
+const ROUNDS_661: i64 = 4
+
+fn pair_661(value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_661 {
+        total += value + index
+    }
+    return total
+}

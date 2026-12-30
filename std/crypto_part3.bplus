@@ -1,0 +1,268 @@
+fn chacha20_poly1305_decrypt_hex(key_hex: string, nonce_hex: string, sealed: string) -> string {
+    let total_len: i64 = strlen(sealed)
+    if total_len < 33 || total_len > 2200000 || strlen(key_hex) != 64 || strlen(nonce_hex) != 24 {
+        return ""
+    }
+    let src: *u8 = sealed as *u8
+    var colon: i64 = -1
+    for i in 0..total_len {
+        if (src[i] as i64) == 58 {
+            if colon >= 0 {
+                return ""
+            }
+            colon = i
+        }
+    }
+    if colon <= 0 || (colon % 2) != 0 || colon > 2000000 || total_len - colon - 1 != 32 {
+        return ""
+    }
+    let len: i64 = colon / 2
+    let padded: i64 = ((len + 15) / 16) * 16
+    let data_len: i64 = padded + 16
+    let total: i64 = len + 1 + 16 + 32 + 12 + 16 + 64 + 32 + data_len + colon + 1
+    if total > 4200000 {
+        return ""
+    }
+    let scratch = mem_alloc_zeroed(total)
+    if scratch == 0 {
+        return ""
+    }
+    let base: i64 = (scratch as *u8) as i64
+    let ct_addr: i64 = base
+    let tag_addr: i64 = ct_addr + len + 1
+    let key_addr: i64 = tag_addr + 16
+    let nonce_addr: i64 = key_addr + 32
+    let expected_addr: i64 = nonce_addr + 12
+    let block_addr: i64 = expected_addr + 16
+    let poly_key_addr: i64 = block_addr + 64
+    let data_addr: i64 = poly_key_addr + 32
+    let hexbuf_addr: i64 = data_addr + data_len
+    for i in 0..colon {
+        crypto_write8(hexbuf_addr, i, mem_read_u8(sealed as i64, i))
+    }
+    crypto_write8(hexbuf_addr, colon, 0)
+    if crypto_hex_decode(hexbuf_addr as string, ct_addr, len) != len
+        || crypto_hex_decode((sealed as i64 + colon + 1) as string, tag_addr, 16) != 16
+        || crypto_hex_decode(key_hex, key_addr, 32) != 32
+        || crypto_hex_decode(nonce_hex, nonce_addr, 12) != 12 {
+        mem_free(base)
+        return ""
+    }
+    let plain_raw = mem_alloc_zeroed(len + 1)
+    if plain_raw == 0 {
+        mem_free(base)
+        return ""
+    }
+    let plain_addr: i64 = (plain_raw as *u8) as i64
+    let computed_len: i64 = aead_poly_data(ct_addr, len, data_addr)
+    chacha_block(key_addr, 0, nonce_addr, block_addr)
+    for i in 0..32 {
+        crypto_write8(poly_key_addr, i, mem_read_u8(block_addr, i))
+    }
+    poly1305_mac(data_addr, computed_len, poly_key_addr, expected_addr)
+    if !aead_tag_matches(tag_addr, expected_addr) {
+        mem_free(base)
+        mem_free(plain_addr)
+        return ""
+    }
+    chacha_stream_xor(key_addr, ct_addr, len, plain_addr)
+    crypto_write8(plain_addr, len, 0)
+    mem_free(base)
+    return plain_addr as string
+}
+
+fn xgf_zero(a: *i64) {
+    for i in 0..16 {
+        a[i] = 0
+    }
+}
+
+fn xgf_copy(o: *i64, a: *i64) {
+    for i in 0..16 {
+        o[i] = a[i]
+    }
+}
+
+fn xgf_add(o: *i64, a: *i64, b: *i64) {
+    for i in 0..16 {
+        o[i] = a[i] + b[i]
+    }
+}
+
+fn xgf_sub(o: *i64, a: *i64, b: *i64) {
+    for i in 0..16 {
+        o[i] = a[i] - b[i]
+    }
+}
+
+fn xgf_carry(o: *i64) {
+    for i in 0..16 {
+        o[i] = o[i] + 65536
+        let c: i64 = o[i] >> 16
+        o[i] = o[i] - (c << 16)
+        if i < 15 {
+            o[i + 1] = o[i + 1] + c - 1
+        } else {
+            o[0] = o[0] + 38 * (c - 1)
+        }
+    }
+}
+
+fn xgf_mul(o: *i64, a: *i64, b: *i64, t: *i64) {
+    for i in 0..32 {
+        t[i] = 0
+    }
+    for i in 0..16 {
+        let av: i64 = a[i]
+        for j in 0..16 {
+            t[i + j] = t[i + j] + av * b[j]
+        }
+    }
+    for i in 0..16 {
+        o[i] = t[i] + 38 * t[i + 16]
+    }
+    xgf_carry(o)
+    xgf_carry(o)
+}
+
+fn xgf_sel(p: *i64, q: *i64, bit: i64) {
+    let mask: i64 = -(bit & 1)
+    for i in 0..16 {
+        let swap: i64 = mask & (p[i] ^ q[i])
+        p[i] = p[i] ^ swap
+        q[i] = q[i] ^ swap
+    }
+}
+
+fn x25519_unpack(o: *i64, src_addr: i64) {
+    for i in 0..16 {
+        let lo: i64 = mem_read_u8(src_addr, i * 2)
+        let hi: i64 = mem_read_u8(src_addr, i * 2 + 1)
+        o[i] = lo + (hi << 8)
+    }
+    o[15] = o[15] & 32767
+}
+
+fn x25519_pack(out_addr: i64, n: *i64, work: *i64) {
+    let t: *i64 = work
+    let m: *i64 = (work as i64 + 128) as *i64
+    xgf_copy(t, n)
+    xgf_carry(t)
+    xgf_carry(t)
+    xgf_carry(t)
+    var round: i64 = 0
+    while round < 2 {
+        m[0] = t[0] - 65517
+        for i in 1..15 {
+            let borrow: i64 = (m[i - 1] >> 16) & 1
+            m[i] = t[i] - 65535 - borrow
+            m[i - 1] = m[i - 1] & 65535
+        }
+        let borrow14: i64 = (m[14] >> 16) & 1
+        m[15] = t[15] - 32767 - borrow14
+        let under: i64 = (m[15] >> 16) & 1
+        m[14] = m[14] & 65535
+        xgf_sel(t, m, 1 - under)
+        round = round + 1
+    }
+    for i in 0..16 {
+        let value: i64 = t[i]
+        crypto_write8(out_addr, i * 2, value & 255)
+        crypto_write8(out_addr, i * 2 + 1, (value >> 8) & 255)
+    }
+}
+
+fn x25519_inv(out: *i64, z: *i64, work: *i64) {
+    let c: *i64 = work
+    let t: *i64 = (work as i64 + 128) as *i64
+    xgf_copy(c, z)
+    var bit: i64 = 253
+    while bit >= 0 {
+        xgf_mul(c, c, c, t)
+        if bit != 2 && bit != 4 {
+            xgf_mul(c, c, z, t)
+        }
+        bit = bit - 1
+    }
+    xgf_copy(out, c)
+}
+
+fn x25519_scalar_bit(addr: i64, index: i64) -> i64 {
+    let byte_index: i64 = index >> 3
+    var value: i64 = mem_read_u8(addr, byte_index)
+    if byte_index == 0 {
+        value = value & 248
+    }
+    if byte_index == 31 {
+        value = (value & 127) | 64
+    }
+    return (value >> (index & 7)) & 1
+}
+
+fn x25519_ladder(out_addr: i64, scalar_addr: i64, point_addr: i64) {
+    let raw = mem_alloc_zeroed(1792)
+    if raw == 0 {
+        return
+    }
+    let base: i64 = (raw as *u8) as i64
+    let x: *i64 = base as *i64
+    let a: *i64 = (base + 128) as *i64
+    let b: *i64 = (base + 256) as *i64
+    let c: *i64 = (base + 384) as *i64
+    let d: *i64 = (base + 512) as *i64
+    let e: *i64 = (base + 640) as *i64
+    let f: *i64 = (base + 768) as *i64
+    let t: *i64 = (base + 896) as *i64
+    let k: *i64 = (base + 1664) as *i64
+    x25519_unpack(x, point_addr)
+    xgf_zero(a)
+    xgf_zero(b)
+    xgf_zero(c)
+    xgf_zero(d)
+    xgf_zero(e)
+    xgf_zero(f)
+    xgf_zero(k)
+    a[0] = 1
+    d[0] = 1
+    k[0] = 121665
+    xgf_copy(b, x)
+    var bit: i64 = 254
+    while bit >= 0 {
+        let r: i64 = x25519_scalar_bit(scalar_addr, bit)
+        xgf_sel(a, b, r)
+        xgf_sel(c, d, r)
+        xgf_add(e, a, c)
+        xgf_sub(a, a, c)
+        xgf_add(c, b, d)
+        xgf_sub(b, b, d)
+        xgf_mul(d, e, e, t)
+        xgf_mul(f, a, a, t)
+        xgf_mul(a, c, a, t)
+        xgf_mul(c, b, e, t)
+        xgf_add(e, a, c)
+        xgf_sub(a, a, c)
+        xgf_mul(b, a, a, t)
+        xgf_sub(c, d, f)
+        xgf_mul(a, c, k, t)
+        xgf_add(a, a, d)
+        xgf_mul(c, c, a, t)
+        xgf_mul(a, d, f, t)
+        xgf_mul(d, b, x, t)
+        xgf_mul(b, e, e, t)
+        xgf_sel(a, b, r)
+        xgf_sel(c, d, r)
+        bit = bit - 1
+    }
+    x25519_inv(f, c, t)
+    xgf_mul(a, a, f, t)
+    x25519_pack(out_addr, a, t)
+    mem_free(base)
+}
+
+fn x25519_all_zero(addr: i64) -> bool {
+    var acc: i64 = 0
+    for i in 0..32 {
+        acc = acc | mem_read_u8(addr, i)
+    }
+    return acc == 0
+}

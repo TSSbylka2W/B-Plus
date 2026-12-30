@@ -245,6 +245,9 @@ pub enum VectorSimdKind {
     SaturatingSubtract,
     GaloisAdd,
     GaloisSubtract,
+    Cmpeq,
+    Movemask,
+    ReduceMax,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

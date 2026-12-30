@@ -1,8 +1,12 @@
 use crate::bitplane::BitPlane;
 use crate::store::VaultRef;
+use crate::text::node_tokens;
 use std::collections::BTreeMap;
 
-pub const MAX_NODES: usize = 256;
+pub use crate::text::{extract_links, tokenize};
+
+pub const MAX_NODES: usize = 1_500_000;
+pub const FORMAT_VERSION: u32 = 5;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Node {
@@ -11,6 +15,8 @@ pub struct Node {
     pub title: String,
     pub tags: Vec<String>,
     pub body: String,
+    pub hits: u32,
+    pub stamp: u64,
 }
 
 impl Node {
@@ -21,6 +27,8 @@ impl Node {
             title: title.to_owned(),
             tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
             body: body.trim().to_owned(),
+            hits: 0,
+            stamp: 0,
         }
     }
 }
@@ -51,11 +59,143 @@ impl Vault {
         true
     }
 
+    pub fn rebuild_index(&mut self) {
+        self.token_index.clear();
+        self.layer_index = std::array::from_fn(|_| BitPlane::empty());
+        for (index, node) in self.nodes.iter().enumerate() {
+            let layer = usize::from(node.layer.clamp(1, 7) - 1);
+            self.layer_index[layer].insert(index);
+            for token in node_tokens(node) {
+                self.token_index.entry(token).or_default().insert(index);
+            }
+        }
+    }
+
+    pub fn update_node(&mut self, index: usize, node: Node) -> bool {
+        let Some(slot) = self.nodes.get_mut(index) else {
+            return false;
+        };
+        *slot = node;
+        self.rebuild_index();
+        true
+    }
+
+    pub fn remove_node(&mut self, index: usize) -> Option<Node> {
+        if index >= self.nodes.len() {
+            return None;
+        }
+        let removed = self.nodes.remove(index);
+        self.rebuild_index();
+        Some(removed)
+    }
+
+    pub fn replace_tail(&mut self, start: usize, nodes: Vec<Node>) -> bool {
+        if start > self.nodes.len() || start.saturating_add(nodes.len()) > MAX_NODES {
+            return false;
+        }
+        for (offset, node) in nodes.iter().enumerate() {
+            if self.nodes.iter().take(start).any(|old| old.id == node.id)
+                || nodes.iter().take(offset).any(|old| old.id == node.id)
+            {
+                return false;
+            }
+        }
+        self.nodes.truncate(start);
+        let mut keep = BitPlane::empty();
+        for index in 0..start {
+            keep.insert(index);
+        }
+        self.token_index.retain(|_, plane| {
+            *plane = plane.intersect(&keep);
+            plane.count() > 0
+        });
+        for plane in &mut self.layer_index {
+            *plane = plane.intersect(&keep);
+        }
+        for node in nodes {
+            let index = self.nodes.len();
+            let layer = usize::from(node.layer.clamp(1, 7) - 1);
+            self.layer_index[layer].insert(index);
+            for token in node_tokens(&node) {
+                self.token_index.entry(token).or_default().insert(index);
+            }
+            self.nodes.push(node);
+        }
+        true
+    }
+
+    pub fn replace_node(&mut self, index: usize, node: Node) -> bool {
+        if index >= self.nodes.len()
+            || self
+                .nodes
+                .iter()
+                .enumerate()
+                .any(|(other, existing)| other != index && existing.id == node.id)
+        {
+            return false;
+        }
+        let old_tokens = node_tokens(&self.nodes[index]);
+        let old_layer = usize::from(self.nodes[index].layer.clamp(1, 7) - 1);
+        for token in &old_tokens {
+            if let Some(plane) = self.token_index.get_mut(token) {
+                plane.remove(index);
+            }
+        }
+        self.layer_index[old_layer].remove(index);
+        let layer = usize::from(node.layer.clamp(1, 7) - 1);
+        self.layer_index[layer].insert(index);
+        for token in node_tokens(&node) {
+            self.token_index.entry(token).or_default().insert(index);
+        }
+        self.nodes[index] = node;
+        self.token_index.retain(|_, plane| plane.count() > 0);
+        true
+    }
+
+    pub fn move_tree_to_tail(&mut self) {
+        let Some(first_tree) = self
+            .nodes
+            .iter()
+            .position(|node| node.id.starts_with("tree-project-"))
+        else {
+            return;
+        };
+        let mixed = self
+            .nodes
+            .iter()
+            .skip(first_tree)
+            .any(|node| !node.id.starts_with("tree-project-"));
+        if !mixed {
+            return;
+        }
+        let (normal, tree): (Vec<Node>, Vec<Node>) = self
+            .nodes
+            .drain(..)
+            .partition(|node| !node.id.starts_with("tree-project-"));
+        self.nodes = normal;
+        self.nodes.extend(tree);
+        self.rebuild_index();
+    }
+
+    pub fn touch_nodes(&mut self, ids: &[String], stamp: u64) -> usize {
+        let mut touched = 0_usize;
+        for node in &mut self.nodes {
+            if ids.iter().any(|id| id == &node.id) {
+                node.hits = node.hits.saturating_add(1);
+                if stamp > node.stamp {
+                    node.stamp = stamp;
+                }
+                touched += 1;
+            }
+        }
+        touched
+    }
+
     pub fn layer_mask(&self, layers: u8) -> BitPlane {
         let mut mask = BitPlane::empty();
         for (index, plane) in self.layer_index.iter().enumerate() {
             if layers & (1_u8 << index) != 0 {
-                mask.union_assign(*plane);
+                mask.union_assign(plane);
             }
         }
         mask
@@ -63,8 +203,10 @@ impl Vault {
 
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
+        let plane_len = crate::bitplane::plane_bytes_for_nodes(self.nodes.len());
         out.extend_from_slice(b"BPV7");
-        out.extend_from_slice(&1_u32.to_le_bytes());
+        out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+        out.extend_from_slice(&u32::try_from(plane_len).unwrap_or(u32::MAX).to_le_bytes());
         out.extend_from_slice(
             &u32::try_from(self.nodes.len())
                 .unwrap_or(u32::MAX)
@@ -83,10 +225,28 @@ impl Vault {
             let len = u16::try_from(raw.len()).unwrap_or(u16::MAX);
             out.extend_from_slice(&len.to_le_bytes());
             out.extend_from_slice(&raw[..usize::from(len)]);
-            out.extend_from_slice(&plane.to_bytes());
+            out.extend_from_slice(&plane.to_padded_bytes(plane_len));
         }
-        for plane in self.layer_index {
-            out.extend_from_slice(&plane.to_bytes());
+        for plane in &self.layer_index {
+            out.extend_from_slice(&plane.to_padded_bytes(plane_len));
+        }
+        let symbols = crate::symindex::build(&self.nodes);
+        out.extend_from_slice(
+            &u32::try_from(symbols.len())
+                .unwrap_or(u32::MAX)
+                .to_le_bytes(),
+        );
+        for (symbol, refs) in &symbols {
+            let raw = symbol.as_bytes();
+            let len = u16::try_from(raw.len()).unwrap_or(u16::MAX);
+            out.extend_from_slice(&len.to_le_bytes());
+            out.extend_from_slice(&raw[..usize::from(len)]);
+            out.extend_from_slice(&u32::try_from(refs.len()).unwrap_or(u32::MAX).to_le_bytes());
+            for item in refs {
+                out.extend_from_slice(&item.node.to_le_bytes());
+                out.extend_from_slice(&item.start.to_le_bytes());
+                out.extend_from_slice(&item.end.to_le_bytes());
+            }
         }
         out
     }
@@ -111,63 +271,10 @@ fn write_node(out: &mut Vec<u8>, node: &Node) {
     out.extend_from_slice(&title_len.to_le_bytes());
     out.extend_from_slice(&tags_len.to_le_bytes());
     out.extend_from_slice(&body_len.to_le_bytes());
+    out.extend_from_slice(&node.hits.to_le_bytes());
+    out.extend_from_slice(&node.stamp.to_le_bytes());
     out.extend_from_slice(&id[..usize::from(id_len)]);
     out.extend_from_slice(&title[..usize::from(title_len)]);
     out.extend_from_slice(&tags[..usize::from(tags_len)]);
     out.extend_from_slice(&body[..usize::try_from(body_len).unwrap_or(0)]);
-}
-
-pub fn tokenize(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_ascii_alphanumeric() || ch == '_' {
-            current.push(ch.to_ascii_lowercase());
-        } else if !current.is_empty() {
-            if current.len() >= 2 {
-                out.push(std::mem::take(&mut current));
-            } else {
-                current.clear();
-            }
-        }
-    }
-    if current.len() >= 2 {
-        out.push(current);
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
-pub fn node_tokens(node: &Node) -> Vec<String> {
-    let mut text = String::new();
-    text.push_str(&node.id);
-    text.push(' ');
-    text.push_str(&node.title);
-    text.push(' ');
-    for tag in &node.tags {
-        text.push_str(tag);
-        text.push(' ');
-    }
-    text.push_str(&node.body);
-    tokenize(&text)
-}
-
-pub fn extract_links(body: &str) -> Vec<String> {
-    let mut links = Vec::new();
-    let mut rest = body;
-    while let Some(start) = rest.find("[[") {
-        let after = &rest[start + 2..];
-        let Some(end) = after.find("]]") else {
-            break;
-        };
-        let target = after[..end].trim();
-        if !target.is_empty() {
-            links.push(target.to_owned());
-        }
-        rest = &after[end + 2..];
-    }
-    links.sort();
-    links.dedup();
-    links
 }

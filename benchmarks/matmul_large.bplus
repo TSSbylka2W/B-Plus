@@ -1,9 +1,11 @@
+const MAX_BYTE_OFFSET: i64 = 8388608
+const FILL_A_MOD: i64 = 7
+const FILL_B_MOD: i64 = 5
 fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
-    const MAX_BYTE_OFFSET: i64 = 8388608
     if storage_base < 0 || byte_offset < 0 || byte_offset >= MAX_BYTE_OFFSET {
         return
     }
-    let status: i64 = mem_write_i64(storage_base, byte_offset, stored_value)
+    let status: i64 = mem_write_i64(addr: storage_base, offset: byte_offset, value: stored_value)
     if status < 0 {
         print_i64(status)
     }
@@ -12,21 +14,18 @@ fn write_slot(storage_base: i64, byte_offset: i64, stored_value: i64) {
 #[init_alloc]
 fn start_arena() -> i64 {
     const N: i64 = 512
-    const MATRIX_BYTES: i64 = N * N * sizeof(i64)
-    let byte_count: i64 = MATRIX_BYTES * 3
+    let byte_count: i64 = (N * N * sizeof(i64)) * 3
     let base: i64 = mem_alloc(byte_count)
     return base
 }
 
+#[matrix_kernel]
 fn main() {
     const N: i64 = 512
     const MATRIX_CELLS: i64 = N * N
-    const MATRIX_BYTES: i64 = N * N * 8
     const A_START: i64 = 0
-    const B_START: i64 = MATRIX_BYTES
-    const C_START: i64 = MATRIX_BYTES * 2
-    const FILL_A_MOD: i64 = 7
-    const FILL_B_MOD: i64 = 5
+    const B_START: i64 = (N * N * sizeof(i64))
+    const C_START: i64 = (N * N * sizeof(i64)) * 2
     let base: i64 = start_arena()
     if base == 0 {
         let early_free: i64 = mem_free(base)

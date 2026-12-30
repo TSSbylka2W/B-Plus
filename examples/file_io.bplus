@@ -1,102 +1,103 @@
-fn main() {
-    let path: string = "bpc_e2e_file_io.tmp"
-    let out_path: string = "bpc_e2e_file_io_out.tmp"
+const INPUT_PATH: string = "bpc_e2e_file_io.tmp"
+const OUTPUT_PATH: string = "bpc_e2e_file_io_out.tmp"
+const MISSING_PATH: string = "bpc_e2e_missing_file.tmp"
+const FIRST_TEXT: string = "hello"
+const SECOND_TEXT: string = " world"
+const COMBINED_TEXT: string = "hello world"
+const SAMPLE_LEN: i64 = 5
+const OPEN_READ: i64 = 0
+const OPEN_WRITE: i64 = 1
+
+fn exercise_metadata(path: string, cap: Fs) {
+    let cap_valid: bool = cap == cap
+    if !cap_valid {
+        return
+    }
     let removed: i64 = file_remove(path)
-    if removed < 0 {
-        print_i64(removed)
-    } else {
-        print_i64(removed)
-    }
-    print_bool(file_exists(path))
-    let wrote: i64 = write_file(path, "hello")
-    if wrote < 0 {
-        print_i64(wrote)
-    } else {
-        print_i64(wrote)
-    }
-    print_bool(file_exists(path))
+    let removed_ok: bool = removed >= 0
+    print_i64(removed)
+    let exists_before: bool = file_exists(path)
+    print_bool(exists_before)
+    let wrote: i64 = write_file(path, FIRST_TEXT)
+    let wrote_ok: bool = wrote >= 0
+    print_i64(wrote)
+    let exists_after: bool = file_exists(path)
+    print_bool(exists_after)
     let size_one: i64 = file_size(path)
-    if size_one < 0 {
-        print_i64(size_one)
-    } else {
-        print_i64(size_one)
-    }
-    let appended: i64 = append_file(path, " world")
-    if appended < 0 {
-        print_i64(appended)
-    } else {
-        print_i64(appended)
-    }
+    let size_one_ok: bool = size_one >= 0
+    print_i64(size_one)
+    let appended: i64 = append_file(path, SECOND_TEXT)
+    let appended_ok: bool = appended >= 0
+    print_i64(appended)
     let size_two: i64 = file_size(path)
-    if size_two < 0 {
-        print_i64(size_two)
-    } else {
-        print_i64(size_two)
-    }
+    let size_two_ok: bool = size_two >= 0
+    print_i64(size_two)
     let text: string = read_file(path)
     print_i64(strlen(text))
     print(text)
-    print_i64(strcmp(text, "hello world"))
-    let opened: i64 = file_open(path, 0)
-    if opened < 0 {
-        print_i64(opened)
+    print_i64(strcmp(text, COMBINED_TEXT))
+}
+
+fn exercise_files(path: string, out_path: string, cap: Fs) {
+    let cap_valid: bool = cap == cap
+    if !cap_valid {
         return
     }
-    let fd: i64 = opened
+    let opened: i64 = file_open(path, OPEN_READ)
+    let opened_ok: bool = opened >= 0
+    if !opened_ok {
+        print_i64(opened)
+        let close_failed: i64 = file_close(opened)
+        let close_failed_ok: bool = close_failed >= 0
+        if !close_failed_ok {
+            print_i64(close_failed)
+        }
+        return
+    }
     var buf: [5]u8
-    for i in 0..5 {
+    for i in 0..SAMPLE_LEN {
         buf[i] = 0
     }
-    let read_count: i64 = file_read(fd, &mut buf[0], 5)
-    if read_count < 0 {
-        print_i64(read_count)
-    } else {
-        print_i64(read_count)
-    }
+    let read_count: i64 = file_read(fd: opened, buf: &mut buf[0], len: SAMPLE_LEN)
+    let read_ok: bool = read_count >= 0
+    print_i64(read_count)
     print_i64(buf[0] as i64)
-    let closed: i64 = file_close(fd)
-    if closed < 0 {
-        print_i64(closed)
-    } else {
-        print_i64(closed)
-    }
-    let created: i64 = file_open(out_path, 1)
-    if created < 0 {
+    let closed: i64 = file_close(opened)
+    let closed_ok: bool = closed >= 0
+    print_i64(closed)
+    let created: i64 = file_open(out_path, OPEN_WRITE)
+    let created_ok: bool = created >= 0
+    if !created_ok {
         print_i64(created)
+        let close_created: i64 = file_close(created)
+        let close_created_ok: bool = close_created >= 0
+        if !close_created_ok {
+            print_i64(close_created)
+        }
         return
     }
-    let out: i64 = created
-    let write_count: i64 = file_write(out, &mut buf[0], 5)
-    if write_count < 0 {
-        print_i64(write_count)
-    } else {
-        print_i64(write_count)
-    }
-    let out_closed: i64 = file_close(out)
-    if out_closed < 0 {
-        print_i64(out_closed)
-    } else {
-        print_i64(out_closed)
-    }
+    let write_count: i64 = file_write(fd: created, buf: &mut buf[0], len: SAMPLE_LEN)
+    let write_ok: bool = write_count >= 0
+    print_i64(write_count)
+    let out_closed: i64 = file_close(created)
+    let out_closed_ok: bool = out_closed >= 0
+    print_i64(out_closed)
     let size_out: i64 = file_size(out_path)
-    if size_out < 0 {
-        print_i64(size_out)
-    } else {
-        print_i64(size_out)
-    }
+    let size_out_ok: bool = size_out >= 0
+    print_i64(size_out)
     let removed_one: i64 = file_remove(path)
-    if removed_one < 0 {
-        print_i64(removed_one)
-    } else {
-        print_i64(removed_one)
-    }
+    let removed_one_ok: bool = removed_one >= 0
+    print_i64(removed_one)
     let removed_two: i64 = file_remove(out_path)
-    if removed_two < 0 {
-        print_i64(removed_two)
-    } else {
-        print_i64(removed_two)
-    }
-    print_bool(file_exists(path))
-    let missing: string = read_file("bpc_e2e_missing_file.tmp")
+    let removed_two_ok: bool = removed_two >= 0
+    print_i64(removed_two)
+    let exists_final: bool = file_exists(path)
+    print_bool(exists_final)
+    let missing: string = read_file(MISSING_PATH)
     print_i64(strlen(missing))
+}
+
+fn main() {
+    exercise_metadata(INPUT_PATH, cap_fs())
+    exercise_files(path: INPUT_PATH, out_path: OUTPUT_PATH, cap: cap_fs())
 }

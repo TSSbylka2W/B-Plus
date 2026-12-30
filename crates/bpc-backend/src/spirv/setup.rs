@@ -1,11 +1,7 @@
 use crate::error::BackendError;
-use crate::spirv::ctx::{
-    Addr, BuiltinUsage, FuncCtx, SlotVar, ValueVar, byte_size, pointee, spv_ty, vreg_id,
-};
+use crate::spirv::ctx::{Addr, FuncCtx, SlotVar, ValueVar, byte_size, pointee, spv_ty, vreg_id};
 use crate::spirv::opcodes::{
-    BUILT_IN_LOCAL_INVOCATION_ID, BUILT_IN_NUM_WORKGROUPS, BUILT_IN_WORKGROUP_ID,
-    DECORATION_BUILT_IN, OP_VARIABLE, STORAGE_FUNCTION, STORAGE_INPUT, STORAGE_PUSH_CONSTANT,
-    STORAGE_STORAGE_BUFFER, STORAGE_WORKGROUP,
+    OP_VARIABLE, STORAGE_FUNCTION, STORAGE_PUSH_CONSTANT, STORAGE_STORAGE_BUFFER, STORAGE_WORKGROUP,
 };
 use bpc_hir::BuiltinFunction;
 use bpc_mir::{MirFunction, MirInstr};
@@ -112,40 +108,6 @@ fn storage_element(inner: &Ty) -> Result<(Ty, u32), BackendError> {
             "unsupported SPIR-V buffer element type `{inner:?}`"
         ))),
     }
-}
-
-fn input_vec3(ctx: &mut FuncCtx<'_>, builtin: u32) -> u32 {
-    let vec3 = ctx.tt.vector(ctx.em, ctx.u32_ty, 3);
-    let ptr_ty = ctx.tt.pointer(ctx.em, STORAGE_INPUT, vec3);
-    let var = ctx.em.id();
-    ctx.em
-        .global_inst(OP_VARIABLE, &[ptr_ty, var, STORAGE_INPUT]);
-    ctx.em.decorate(var, DECORATION_BUILT_IN, &[builtin]);
-    ctx.interface.push(var);
-    var
-}
-
-pub fn setup_builtin_vars(ctx: &mut FuncCtx<'_>, usage: &BuiltinUsage) -> Result<(), BackendError> {
-    if usage.has(BuiltinUsage::LOCAL_ID) {
-        ctx.local_id_var = Some(input_vec3(ctx, BUILT_IN_LOCAL_INVOCATION_ID));
-    }
-    if usage.has(BuiltinUsage::WORKGROUP_ID) {
-        ctx.workgroup_id_var = Some(input_vec3(ctx, BUILT_IN_WORKGROUP_ID));
-    }
-    if usage.has(BuiltinUsage::NUM_WORKGROUPS) {
-        ctx.num_workgroups_var = Some(input_vec3(ctx, BUILT_IN_NUM_WORKGROUPS));
-    }
-    if usage.has(BuiltinUsage::SHARED) {
-        let words = ctx.const_u32(16384 / 4);
-        let array_ty = ctx.tt.fixed_array(ctx.em, ctx.u32_ty, words);
-        let block_ptr = ctx.tt.pointer(ctx.em, STORAGE_WORKGROUP, array_ty);
-        let var = ctx.em.id();
-        ctx.em
-            .global_inst(OP_VARIABLE, &[block_ptr, var, STORAGE_WORKGROUP]);
-        ctx.interface.push(var);
-        ctx.shared_var = Some(var);
-    }
-    Ok(())
 }
 
 pub fn address_vregs<S: BuildHasher>(
@@ -320,14 +282,5 @@ fn natural_align(ty: &Ty) -> Result<u32, BackendError> {
         _ => size.max(1),
     })
 }
-
-fn align_up(offset: u32, align: u32) -> Result<u32, BackendError> {
-    if align == 0 {
-        return Ok(offset);
-    }
-    let mask = align - 1;
-    offset
-        .checked_add(mask)
-        .map(|value| value & !mask)
-        .ok_or_else(|| BackendError::new("push-constant offset overflow"))
-}
+mod setup_ext1;
+pub(crate) use self::setup_ext1::*;

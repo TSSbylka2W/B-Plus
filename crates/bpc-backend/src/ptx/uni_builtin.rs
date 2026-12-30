@@ -52,7 +52,17 @@ impl Uni<'_> {
             BuiltinFunction::GpuPopc => {
                 let target = self.dest_reg(dest)?;
                 let value = self.arg(args, 0)?;
-                let _ = writeln!(self.out, "    popc.b64 {target}, {value};");
+                let low = self.new_r();
+                let high = self.new_r();
+                let total = self.new_r();
+                let shifted = self.new_rd();
+                let _ = writeln!(self.out, "    cvt.u32.u64 {low}, {value};");
+                let _ = writeln!(self.out, "    popc.b32 {low}, {low};");
+                let _ = writeln!(self.out, "    shr.u64 {shifted}, {value}, 32;");
+                let _ = writeln!(self.out, "    cvt.u32.u64 {high}, {shifted};");
+                let _ = writeln!(self.out, "    popc.b32 {high}, {high};");
+                let _ = writeln!(self.out, "    add.u32 {total}, {low}, {high};");
+                let _ = writeln!(self.out, "    cvt.u64.u32 {target}, {total};");
                 Ok(())
             }
             BuiltinFunction::GpuDp4a => self.emit_dp4a(dest, args),
@@ -68,6 +78,7 @@ impl Uni<'_> {
                 self.out.push_str("    membar.gl;\n");
                 Ok(())
             }
+            BuiltinFunction::ParallelBatch => self.emit_parallel_batch(dest, args),
             other => Err(BackendError::new(format!(
                 "kernel `{}`: builtin {other:?} is not supported on GPU",
                 self.function.name

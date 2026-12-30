@@ -1,0 +1,28 @@
+fn mix(a: Aligned<64, f32x8>, b: Aligned<64, f32x8>) -> Aligned<64, f32x8> {
+    return (a + b) * b - a / b
+}
+
+fn scale(a: Aligned<64, f64x4>, b: Aligned<64, f64x4>) -> Aligned<64, f64x4> {
+    return a * b + a
+}
+
+fn main() {
+    let a: Aligned<64, [8]f32> = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    let b: Aligned<64, [8]f32> = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+    let last_f32: i64[0..8] = 7
+    let r: Aligned<64, [8]f32> = mix(a: a as Aligned<64, f32x8>, b: b as Aligned<64, f32x8>) as Aligned<64, [8]f32>
+    print_i64(r[0] as i64)
+    print_i64(r[last_f32] as i64)
+    let n: Aligned<64, [8]f32> = (-(a as Aligned<64, f32x8>)) as Aligned<64, [8]f32>
+    print_i64(n[0] as i64)
+    print_bool((a as Aligned<64, f32x8>) == (a as Aligned<64, f32x8>))
+    print_bool((a as Aligned<64, f32x8>) != (b as Aligned<64, f32x8>))
+    let c: Aligned<64, [4]f64> = [1.0, 2.0, 3.0, 4.0]
+    let d: Aligned<64, [4]f64> = [0.5, 0.5, 0.5, 0.5]
+    let last_f64: i64[0..4] = 3
+    let e: Aligned<64, [4]f64> = scale(a: c as Aligned<64, f64x4>, b: d as Aligned<64, f64x4>) as Aligned<64, [4]f64>
+    print_i64(e[0] as i64)
+    print_i64(e[last_f64] as i64)
+    print_bool((c as Aligned<64, f64x4>) == (c as Aligned<64, f64x4>))
+    print_bool((c as Aligned<64, f64x4>) != (d as Aligned<64, f64x4>))
+}

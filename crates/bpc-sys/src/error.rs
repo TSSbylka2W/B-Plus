@@ -18,6 +18,21 @@ impl SysError {
     pub const fn operation(self) -> &'static str {
         self.operation
     }
+
+    pub const fn is_network_timeout(self) -> bool {
+        #[cfg(windows)]
+        {
+            matches!(self.code, 10_035 | 10_060)
+        }
+        #[cfg(unix)]
+        {
+            matches!(self.code, 11 | 35 | 110)
+        }
+        #[cfg(not(any(windows, unix)))]
+        {
+            false
+        }
+    }
 }
 
 impl fmt::Display for SysError {

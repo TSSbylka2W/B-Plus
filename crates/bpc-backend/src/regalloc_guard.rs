@@ -49,9 +49,7 @@ fn clobber_table(function: &MirFunction, positions: usize) -> Vec<[u64; CHUNK_WO
                 let offset = position % CHUNK_BITS;
                 for code in 0..REG_COUNT {
                     let flag = u8::try_from(code).is_ok_and(|value| mask.contains(value));
-                    if flag
-                        && let Some(slot) = table.get_mut(code * chunks + chunk)
-                    {
+                    if flag && let Some(slot) = table.get_mut(code * chunks + chunk) {
                         set_bit(slot, offset);
                     }
                 }

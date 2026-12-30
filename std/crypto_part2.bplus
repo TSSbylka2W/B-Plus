@@ -1,0 +1,251 @@
+fn poly_mul(h: *i64, r: *i64) {
+    let h0: i64 = h[0]
+    let h1: i64 = h[1]
+    let h2: i64 = h[2]
+    let h3: i64 = h[3]
+    let h4: i64 = h[4]
+    let r0: i64 = r[0]
+    let r1: i64 = r[1]
+    let r2: i64 = r[2]
+    let r3: i64 = r[3]
+    let r4: i64 = r[4]
+    let s1: i64 = r1 * 5
+    let s2: i64 = r2 * 5
+    let s3: i64 = r3 * 5
+    let s4: i64 = r4 * 5
+    let d0: i64 = h0 * r0 + h1 * s4 + h2 * s3 + h3 * s2 + h4 * s1
+    let d1: i64 = h0 * r1 + h1 * r0 + h2 * s4 + h3 * s3 + h4 * s2
+    let d2: i64 = h0 * r2 + h1 * r1 + h2 * r0 + h3 * s4 + h4 * s3
+    let d3: i64 = h0 * r3 + h1 * r2 + h2 * r1 + h3 * r0 + h4 * s4
+    let d4: i64 = h0 * r4 + h1 * r3 + h2 * r2 + h3 * r1 + h4 * r0
+    let mask: i64 = 67108863
+    var c: i64 = d0 >> 26
+    var n0: i64 = d0 & mask
+    let e1: i64 = d1 + c
+    c = e1 >> 26
+    var n1: i64 = e1 & mask
+    let e2: i64 = d2 + c
+    c = e2 >> 26
+    var n2: i64 = e2 & mask
+    let e3: i64 = d3 + c
+    c = e3 >> 26
+    var n3: i64 = e3 & mask
+    let e4: i64 = d4 + c
+    c = e4 >> 26
+    var n4: i64 = e4 & mask
+    n0 = n0 + c * 5
+    c = n0 >> 26
+    n0 = n0 & mask
+    n1 = n1 + c
+    h[0] = n0
+    h[1] = n1
+    h[2] = n2
+    h[3] = n3
+    h[4] = n4
+}
+
+fn poly_add_block(h: *i64, blk_addr: i64, full: bool) {
+    let t0: i64 = crypto_load32(blk_addr)
+    let t1: i64 = crypto_load32(blk_addr + 4)
+    let t2: i64 = crypto_load32(blk_addr + 8)
+    let t3: i64 = crypto_load32(blk_addr + 12)
+    let mask: i64 = 67108863
+    h[0] = h[0] + (t0 & mask)
+    h[1] = h[1] + (((t0 >> 26) | (t1 << 6)) & mask)
+    h[2] = h[2] + (((t1 >> 20) | (t2 << 12)) & mask)
+    h[3] = h[3] + (((t2 >> 14) | (t3 << 18)) & mask)
+    let high: i64 = if full { 16777216 } else { 0 }
+    h[4] = h[4] + (t3 >> 8) + high
+}
+
+fn poly1305_mac(data_addr: i64, data_len: i64, key_addr: i64, tag_addr: i64) {
+    if data_len < 0 || data_len > 2000000 {
+        return
+    }
+    let raw = mem_alloc_zeroed(96)
+    if raw == 0 {
+        return
+    }
+    let base: i64 = (raw as *u8) as i64
+    let h_addr: i64 = base
+    let r_addr: i64 = base + 40
+    let blk_addr: i64 = base + 80
+    let h: *i64 = h_addr as *i64
+    let r: *i64 = r_addr as *i64
+    r[0] = crypto_load32(key_addr) & 67108863
+    r[1] = (crypto_load32(key_addr + 3) >> 2) & 67108611
+    r[2] = (crypto_load32(key_addr + 6) >> 4) & 67092735
+    r[3] = (crypto_load32(key_addr + 9) >> 6) & 66076671
+    r[4] = (crypto_load32(key_addr + 12) >> 8) & 1048575
+    h[0] = 0
+    h[1] = 0
+    h[2] = 0
+    h[3] = 0
+    h[4] = 0
+    var offset: i64 = 0
+    while offset < data_len {
+        let remaining: i64 = data_len - offset
+        let take: i64 = if remaining >= 16 { 16 } else { remaining }
+        for i in 0..4 {
+            crypto_store32(blk_addr + i * 4, 0)
+        }
+        for i in 0..take {
+            let byte: i64 = mem_read_u8(data_addr + offset, i)
+            crypto_write8(blk_addr, i, byte)
+        }
+        if take < 16 {
+            crypto_write8(blk_addr, take, 1)
+        }
+        poly_add_block(h, blk_addr, take == 16)
+        poly_mul(h, r)
+        offset = offset + take
+    }
+    let mask: i64 = 67108863
+    var h0: i64 = h[0]
+    var h1: i64 = h[1]
+    var h2: i64 = h[2]
+    var h3: i64 = h[3]
+    var h4: i64 = h[4]
+    var c: i64 = h1 >> 26
+    h1 = h1 & mask
+    h2 = h2 + c
+    c = h2 >> 26
+    h2 = h2 & mask
+    h3 = h3 + c
+    c = h3 >> 26
+    h3 = h3 & mask
+    h4 = h4 + c
+    c = h4 >> 26
+    h4 = h4 & mask
+    h0 = h0 + c * 5
+    c = h0 >> 26
+    h0 = h0 & mask
+    h1 = h1 + c
+    var g0: i64 = h0 + 5
+    c = g0 >> 26
+    g0 = g0 & mask
+    var g1: i64 = h1 + c
+    c = g1 >> 26
+    g1 = g1 & mask
+    var g2: i64 = h2 + c
+    c = g2 >> 26
+    g2 = g2 & mask
+    var g3: i64 = h3 + c
+    c = g3 >> 26
+    g3 = g3 & mask
+    let g4: i64 = h4 + c - 67108864
+    if g4 >= 0 {
+        h0 = g0
+        h1 = g1
+        h2 = g2
+        h3 = g3
+        h4 = g4
+    }
+    let f0: i64 = (h0 | (h1 << 26)) & 4294967295
+    let f1: i64 = ((h1 >> 6) | (h2 << 20)) & 4294967295
+    let f2: i64 = ((h2 >> 12) | (h3 << 14)) & 4294967295
+    let f3: i64 = ((h3 >> 18) | (h4 << 8)) & 4294967295
+    let p0: i64 = crypto_load32(key_addr + 16)
+    let p1: i64 = crypto_load32(key_addr + 20)
+    let p2: i64 = crypto_load32(key_addr + 24)
+    let p3: i64 = crypto_load32(key_addr + 28)
+    let sum0: i64 = f0 + p0
+    let sum1: i64 = f1 + p1 + (sum0 >> 32)
+    let sum2: i64 = f2 + p2 + (sum1 >> 32)
+    let sum3: i64 = f3 + p3 + (sum2 >> 32)
+    crypto_store32(tag_addr, sum0 & 4294967295)
+    crypto_store32(tag_addr + 4, sum1 & 4294967295)
+    crypto_store32(tag_addr + 8, sum2 & 4294967295)
+    crypto_store32(tag_addr + 12, sum3 & 4294967295)
+    mem_free(base)
+}
+
+fn chacha_stream_xor(key_addr: i64, input_addr: i64, length: i64, output_addr: i64) {
+    let nonce_addr: i64 = key_addr + 32
+    let block_raw = mem_alloc_zeroed(64)
+    if block_raw == 0 {
+        return
+    }
+    let block_addr: i64 = (block_raw as *u8) as i64
+    var counter: i64 = 1
+    var offset: i64 = 0
+    while offset < length {
+        chacha_block(key_addr, counter, nonce_addr, block_addr)
+        let remaining: i64 = length - offset
+        let take: i64 = if remaining >= 64 { 64 } else { remaining }
+        for i in 0..take {
+            let value: i64 = mem_read_u8(input_addr + offset, i)
+            let stream: i64 = mem_read_u8(block_addr, i)
+            crypto_write8(output_addr + offset, i, value ^ stream)
+        }
+        offset = offset + take
+        counter = counter + 1
+    }
+    mem_free(block_addr)
+}
+
+fn aead_poly_data(ct_addr: i64, ct_len: i64, data_addr: i64) -> i64 {
+    let padded: i64 = ((ct_len + 15) / 16) * 16
+    let total: i64 = padded + 16
+    for i in 0..ct_len {
+        let byte: i64 = mem_read_u8(ct_addr, i)
+        crypto_write8(data_addr, i, byte)
+    }
+    for i in 0..8 {
+        crypto_write8(data_addr, padded + 8 + i, (ct_len >> (i * 8)) & 255)
+    }
+    return total
+}
+
+fn chacha20_poly1305_encrypt_hex(key_hex: string, nonce_hex: string, plaintext: string) -> string {
+    let len: i64 = strlen(plaintext)
+    if len > 1000000 || strlen(key_hex) != 64 || strlen(nonce_hex) != 24 {
+        return ""
+    }
+    let padded: i64 = ((len + 15) / 16) * 16
+    let data_len: i64 = padded + 16
+    let total: i64 = 140 + len + 17 + data_len
+    if total > 3100000 {
+        return ""
+    }
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    let key_addr: i64 = base
+    let nonce_addr: i64 = base + 32
+    let block_addr: i64 = base + 44
+    let poly_addr: i64 = base + 108
+    let ct_addr: i64 = base + 140
+    let tag_addr: i64 = ct_addr + len
+    let data_addr: i64 = tag_addr + 16
+    if crypto_hex_decode(key_hex, key_addr, 32) != 32 || crypto_hex_decode(nonce_hex, nonce_addr, 12) != 12 {
+        mem_free(base)
+        return ""
+    }
+    chacha_block(key_addr, 0, nonce_addr, block_addr)
+    for i in 0..32 {
+        crypto_write8(poly_addr, i, mem_read_u8(block_addr, i))
+    }
+    chacha_stream_xor(key_addr, plaintext as i64, len, ct_addr)
+    let computed_len: i64 = aead_poly_data(ct_addr, len, data_addr)
+    poly1305_mac(data_addr, computed_len, poly_addr, tag_addr)
+    let ct_hex: string = crypto_hex_encode(ct_addr, len)
+    let tag_hex: string = crypto_hex_encode(tag_addr, 16)
+    mem_free(base)
+    if strlen(ct_hex) != len * 2 || strlen(tag_hex) != 32 {
+        return ""
+    }
+    return str_concat(str_concat(ct_hex, ":"), tag_hex)
+}
+
+fn aead_tag_matches(actual_addr: i64, expected_addr: i64) -> bool {
+    var diff: i64 = 0
+    for i in 0..16 {
+        let a: i64 = mem_read_u8(actual_addr, i)
+        let b: i64 = mem_read_u8(expected_addr, i)
+        diff = diff | (a ^ b)
+    }
+    return diff == 0
+}

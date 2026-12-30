@@ -1,0 +1,13 @@
+const QUERY_955: string = "Compute the sum in a loop"
+const PLAN_955: string = "intent=t3 branch=true loop=false"
+const CAP_955: i64 = 10
+
+fn pair_955(value: i64) -> i64 {
+    if value < 0 {
+        return 0
+    }
+    if value > CAP_955 {
+        return CAP_955
+    }
+    return value
+}

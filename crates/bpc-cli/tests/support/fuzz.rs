@@ -101,18 +101,15 @@ pub fn generate(seed: u64) -> String {
 }
 
 pub fn work_dir(worker: usize) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "bpc-court-{}-{worker}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("bpc-court-{}-{worker}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
 
 pub fn lower(source: &str, file: &str) -> Result<MirProgram, String> {
-    let parsed = bpc_parser::load_program(source, file)
-        .map_err(|error| format!("parse: {error:?}"))?;
+    let parsed =
+        bpc_parser::load_program(source, file).map_err(|error| format!("parse: {error:?}"))?;
     let resolution = bpc_resolver::resolve_program(&parsed, file)
         .map_err(|error| format!("resolve: {:?}", error.diagnostics()))?;
     let checked = bpc_typecheck::check_program(&parsed, &resolution, file)
@@ -184,11 +181,7 @@ pub fn native_output(program: &MirProgram, dir: &Path, tag: u64) -> Result<Strin
     run_image(&exe)
 }
 
-pub fn llvm_output(
-    program: &MirProgram,
-    dir: &Path,
-    tag: u64,
-) -> Result<Option<String>, String> {
+pub fn llvm_output(program: &MirProgram, dir: &Path, tag: u64) -> Result<Option<String>, String> {
     if !bpc_llvm::clang_available() {
         return Ok(None);
     }
@@ -203,8 +196,8 @@ pub fn llvm_output(
 
 pub fn gpu_check(program: &MirProgram) -> Result<(), String> {
     let options = bpc_backend::ptx::PtxOptions::default();
-    let text = bpc_backend::ptx::generate(program, &options)
-        .map_err(|error| format!("ptx: {error}"))?;
+    let text =
+        bpc_backend::ptx::generate(program, &options).map_err(|error| format!("ptx: {error}"))?;
     if !text.contains(".visible .entry gpu_probe(") {
         return Err("ptx missing gpu_probe entry".to_owned());
     }
@@ -224,10 +217,7 @@ fn mismatch(source: &str, dir: &Path, tag: u64) -> bool {
     let Ok(vm) = vm_output(&program) else {
         return false;
     };
-    match native_output(&program, dir, tag) {
-        Ok(native) => native != vm,
-        Err(_) => false,
-    }
+    native_output(&program, dir, tag).is_ok_and(|native| native != vm)
 }
 
 pub fn shrink_source(source: &str, predicate: &impl Fn(&str) -> bool) -> String {
@@ -265,8 +255,8 @@ pub fn run_case(seed: u64, dir: &Path) -> Result<(), String> {
     if vm.is_empty() {
         return Err(describe(seed, "empty vm output", &source));
     }
-    let native = native_output(&program, dir, seed)
-        .map_err(|error| describe(seed, &error, &source))?;
+    let native =
+        native_output(&program, dir, seed).map_err(|error| describe(seed, &error, &source))?;
     if native != vm {
         let shrunk = shrink_source(&source, &|candidate| mismatch(candidate, dir, seed));
         return Err(describe(
@@ -275,8 +265,8 @@ pub fn run_case(seed: u64, dir: &Path) -> Result<(), String> {
             &shrunk,
         ));
     }
-    if let Some(llvm) = llvm_output(&program, dir, seed)
-        .map_err(|error| describe(seed, &error, &source))?
+    if let Some(llvm) =
+        llvm_output(&program, dir, seed).map_err(|error| describe(seed, &error, &source))?
         && llvm != vm
     {
         let shrunk = shrink_source(&source, &|candidate| mismatch(candidate, dir, seed));

@@ -71,7 +71,9 @@ impl Parser {
         let mut any_named = false;
         while !self.at(TokenKind::RParen) && !self.at(TokenKind::Eof) {
             let mut name = None;
-            if self.at(TokenKind::Identifier) && self.kind_at(1) == TokenKind::Colon {
+            if (self.at(TokenKind::Identifier) || super::names::is_name_keyword(self.kind()))
+                && self.kind_at(1) == TokenKind::Colon
+            {
                 let token = self.advance();
                 name = Some(self.text(token).to_owned());
                 self.advance();

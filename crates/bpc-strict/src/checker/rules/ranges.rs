@@ -1,8 +1,50 @@
 use super::Rules;
 use super::domain::{Bound, Interval};
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{FunctionItem, ItemKind, StmtKind, TypeExpr};
+use bpc_parser::ast::{
+    BinaryOp, Expr, ExprKind, FunctionItem, ItemKind, LetKeyword, Literal, StmtKind, TypeExpr,
+    UnaryOp,
+};
 use bpc_resolver::{DefId, DefKind};
+
+fn const_integer(expr: &Expr) -> Option<i128> {
+    match &expr.kind {
+        ExprKind::Literal(Literal::Int(text)) => {
+            crate::literal::parse_integer(text).and_then(|value| i128::try_from(value).ok())
+        }
+        ExprKind::Paren(inner) => const_integer(inner),
+        ExprKind::Unary {
+            op: UnaryOp::Negate,
+            operand,
+        } => const_integer(operand).and_then(i128::checked_neg),
+        ExprKind::Unary {
+            op: UnaryOp::BitNot,
+            operand,
+        } => const_integer(operand).map(|value| !value),
+        ExprKind::Binary { op, left, right } => {
+            let left = const_integer(left)?;
+            let right = const_integer(right)?;
+            match op {
+                BinaryOp::Add => left.checked_add(right),
+                BinaryOp::Subtract => left.checked_sub(right),
+                BinaryOp::Multiply => left.checked_mul(right),
+                BinaryOp::Divide if right != 0 => left.checked_div(right),
+                BinaryOp::Remainder if right != 0 => left.checked_rem(right),
+                BinaryOp::ShiftLeft => u32::try_from(right)
+                    .ok()
+                    .and_then(|shift| left.checked_shl(shift)),
+                BinaryOp::ShiftRight => u32::try_from(right)
+                    .ok()
+                    .and_then(|shift| left.checked_shr(shift)),
+                BinaryOp::BitAnd => Some(left & right),
+                BinaryOp::BitOr => Some(left | right),
+                BinaryOp::BitXor => Some(left ^ right),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
 
 pub(super) fn type_range(ty: &TypeExpr) -> Option<Interval> {
     let TypeExpr::Range { lo, hi, .. } = ty else {
@@ -45,10 +87,17 @@ impl Rules<'_> {
             let StmtKind::Let(let_stmt) = &statement.kind else {
                 continue;
             };
-            let Some(ty) = &let_stmt.ty else {
-                continue;
+            let literal_range = if let_stmt.keyword == LetKeyword::Const {
+                let_stmt
+                    .init
+                    .as_ref()
+                    .and_then(const_integer)
+                    .map(Interval::constant)
+            } else {
+                None
             };
-            let Some(range) = type_range(ty) else {
+            let range = literal_range.or_else(|| let_stmt.ty.as_ref().and_then(type_range));
+            let Some(range) = range else {
                 continue;
             };
             let id = self
@@ -57,7 +106,8 @@ impl Rules<'_> {
                 .or_else(|| self.index.local_at(item.span, &let_stmt.name))
                 .or_else(|| {
                     self.resolution.defs().iter().find_map(|def| {
-                        (def.kind() == DefKind::Global && def.name() == let_stmt.name)
+                        (matches!(def.kind(), DefKind::Global | DefKind::Const)
+                            && def.name() == let_stmt.name)
                             .then_some(def.id())
                     })
                 });

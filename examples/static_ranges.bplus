@@ -4,7 +4,7 @@ total trait Bounded {
 
 impl Bounded for i64 {
     fn add(x: i64[0..100], y: i64[0..100]) -> i64[0..200] {
-        let sum: i64[0..200] = x + y;
+        let sum: i64[0..200] = x + y
         return sum
     }
 }
@@ -19,8 +19,8 @@ fn lookup(xs: [4]i64, index: i64[0..4]) -> i64 {
 }
 
 fn main() {
-    let xs: [4]i64 = [10, 20, 30, 40];
-    let index: i64[0..4] = 2;
+    let xs: [4]i64 = [10, 20, 30, 40]
+    let index: i64[0..4] = 2
     print_i64(Bounded.add(40, 2))
     print_i64(inc(41))
     print_i64(lookup(xs, index))

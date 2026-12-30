@@ -1,80 +1,64 @@
+const ECHO_PAYLOAD_LEN: i64 = 5
+const NET_TIMEOUT_MS: i64 = 5000
+
+fn dump_bytes(buffer: &[5]u8) {
+    for i in 0..ECHO_PAYLOAD_LEN {
+        print_i64(buffer[i] as i64)
+    }
+}
+
 fn main() {
     var payload: [5]u8 = [104, 101, 108, 108, 111]
-    var incoming: [5]u8
-    for i in 0..5 {
-        incoming[i] = 0
+    var incoming: [5]u8 = [0, 0, 0, 0, 0]
+    let payload_ptr: *u8 = (&mut payload[0]) as *u8
+    let incoming_ptr: *u8 = (&mut incoming[0]) as *u8
+    let listener: i64 = net_tcp_listen(0)
+    let listener_ok: bool = listener >= 0
+    let listener_timeout_ok: bool = net_set_timeout(listener, NET_TIMEOUT_MS) >= 0
+    let port: i64 = net_local_port(listener)
+    let client: i64 = net_tcp_connect_timeout(port, NET_TIMEOUT_MS)
+    let client_ok: bool = client >= 0
+    let client_timeout_ok: bool = net_set_timeout(client, NET_TIMEOUT_MS) >= 0
+    let server: i64 = net_tcp_accept(listener)
+    let server_ok: bool = server >= 0
+    let server_timeout_ok: bool = net_set_timeout(server, NET_TIMEOUT_MS) >= 0
+    let sent: i64 = net_send(socket: client, buffer: payload_ptr, length: ECHO_PAYLOAD_LEN)
+    let sent_ok: bool = sent >= 0 && sent == ECHO_PAYLOAD_LEN
+    print_i64(sent)
+    if !sent_ok {
+        let sent_client: i64 = net_close(client)
+        let sent_client_ok: bool = sent_client >= 0
+        let sent_server: i64 = net_close(server)
+        let sent_server_ok: bool = sent_server >= 0
+        let sent_listener: i64 = net_close(listener)
+        let sent_listener_ok: bool = sent_listener >= 0
+        return
     }
-    var listener: i64 = net_tcp_listen(0)
-    if listener < 0 {
-        print_i64(listener)
+    let received: i64 = net_recv(socket: server, buffer: incoming_ptr, length: ECHO_PAYLOAD_LEN)
+    print_i64(received)
+    dump_bytes(&incoming)
+    let echoed: i64 = net_send(socket: server, buffer: incoming_ptr, length: ECHO_PAYLOAD_LEN)
+    let echoed_ok: bool = echoed >= 0 && echoed == ECHO_PAYLOAD_LEN
+    print_i64(echoed)
+    if !echoed_ok {
+        let echo_client: i64 = net_close(client)
+        let echo_client_ok: bool = echo_client >= 0
+        let echo_server: i64 = net_close(server)
+        let echo_server_ok: bool = echo_server >= 0
+        let echo_listener: i64 = net_close(listener)
+        let echo_listener_ok: bool = echo_listener >= 0
+        return
     }
-    let listener_timeout: i64 = net_set_timeout(listener, 5000)
-    if listener_timeout < 0 {
-        print_i64(listener_timeout)
-    }
-    var port: i64 = net_local_port(listener)
-    var client: i64 = net_tcp_connect_timeout(port, 5000)
-    if client < 0 {
-        print_i64(client)
-    }
-    let client_timeout: i64 = net_set_timeout(client, 5000)
-    if client_timeout < 0 {
-        print_i64(client_timeout)
-    }
-    var server: i64 = net_tcp_accept(listener)
-    if server < 0 {
-        print_i64(server)
-    }
-    let server_timeout: i64 = net_set_timeout(server, 5000)
-    if server_timeout < 0 {
-        print_i64(server_timeout)
-    }
-    var sent: i64 = net_send(client, &mut payload[0], 5)
-    if sent == 5 {
-        print_i64(sent)
-    } else {
-        print_i64(sent)
-    }
-    var received: i64 = net_recv(server, &mut incoming[0], 5)
-    if received < 0 {
-        print_i64(received)
-    } else {
-        print_i64(received)
-    }
-    for i in 0..5 {
-        print_i64(incoming[i] as i64)
-    }
-    var echoed: i64 = net_send(server, &mut incoming[0], 5)
-    if echoed == 5 {
-        print_i64(echoed)
-    } else {
-        print_i64(echoed)
-    }
-    var back: i64 = net_recv(client, &mut payload[0], 5)
-    if back < 0 {
-        print_i64(back)
-    } else {
-        print_i64(back)
-    }
-    for i in 0..5 {
-        print_i64(payload[i] as i64)
-    }
+    let back: i64 = net_recv(socket: client, buffer: payload_ptr, length: ECHO_PAYLOAD_LEN)
+    print_i64(back)
+    dump_bytes(&payload)
     let closed_client: i64 = net_close(client)
-    if closed_client < 0 {
-        print_i64(closed_client)
-    } else {
-        print_i64(closed_client)
-    }
+    let closed_client_ok: bool = closed_client >= 0
+    print_i64(closed_client)
     let closed_server: i64 = net_close(server)
-    if closed_server < 0 {
-        print_i64(closed_server)
-    } else {
-        print_i64(closed_server)
-    }
+    let closed_server_ok: bool = closed_server >= 0
+    print_i64(closed_server)
     let closed_listener: i64 = net_close(listener)
-    if closed_listener < 0 {
-        print_i64(closed_listener)
-    } else {
-        print_i64(closed_listener)
-    }
+    let closed_listener_ok: bool = closed_listener >= 0
+    print_i64(closed_listener)
 }

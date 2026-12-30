@@ -1,0 +1,40 @@
+const GF_POLY: i64 = 27
+
+fn gf_multiply(left: i64, right: i64) -> i64 {
+    var field_left: i64 = left & 255
+    var field_right: i64 = right & 255
+    var product: i64 = 0
+    for index in 0..8 {
+        if (field_right & 1) != 0 {
+            product = product ^ field_left
+        }
+        let high: i64 = field_left & 128
+        field_left = (field_left * 2) & 255
+        if high != 0 {
+            field_left = field_left ^ GF_POLY
+        }
+        field_right = (field_right >> 1) & 127
+    }
+    return product
+}
+
+fn gf_inverse(value: i64) -> i64 {
+    if value == 0 {
+        return 0
+    }
+    return gf_pow(value, 254)
+}
+
+fn gf_pow(base: i64, exponent: i64) -> i64 {
+    var result: i64 = 1
+    var power: i64 = base
+    var exp: i64 = exponent
+    for index in 0..8 {
+        if (exp & 1) != 0 {
+            result = gf_multiply(result, power)
+        }
+        power = gf_multiply(power, power)
+        exp = (exp >> 1) & 127
+    }
+    return result
+}

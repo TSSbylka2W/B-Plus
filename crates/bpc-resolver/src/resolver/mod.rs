@@ -124,7 +124,12 @@ impl<'a> Resolver<'a> {
             }
             ItemKind::Global(statement) => {
                 if let StmtKind::Let(let_stmt) = &statement.kind {
-                    self.declare_global(DefKind::Global, &let_stmt.name, statement.span)
+                    let kind = if let_stmt.keyword == bpc_parser::ast::LetKeyword::Const {
+                        DefKind::Const
+                    } else {
+                        DefKind::Global
+                    };
+                    self.declare_global(kind, &let_stmt.name, statement.span)
                 } else {
                     None
                 }

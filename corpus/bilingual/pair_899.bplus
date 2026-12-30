@@ -1,0 +1,13 @@
+const QUERY_899: string = "Check division by zero"
+const PLAN_899: string = "intent=t3 branch=true loop=false"
+const CAP_899: i64 = 10
+
+fn pair_899(value: i64) -> i64 {
+    if value < 0 {
+        return 0
+    }
+    if value > CAP_899 {
+        return CAP_899
+    }
+    return value
+}

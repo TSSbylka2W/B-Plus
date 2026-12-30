@@ -1,0 +1,17 @@
+[package]
+name = "bpc-mem-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bpc-mem-mcp"
+path = "src/main.rs"
+
+[dependencies]
+bpc-neuro = { path = "../bpc-neuro" }
+bpc-vault = { path = "../bpc-vault" }
+
+[lints]
+workspace = true

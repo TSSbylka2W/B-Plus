@@ -1,0 +1,5 @@
+const QUERY_953: string = "Clamp a number to a range"
+const PLAN_953: string = "intent=t1 branch=false loop=false"
+fn pair_953(left: i64, right: i64) -> i64 {
+    return left - right
+}

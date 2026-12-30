@@ -1,0 +1,284 @@
+fn allocate_plain(storage_base: i64) -> i64 {
+    const STATE_COUNT_INDEX: i64 = 0
+    const STATE_LIMIT: i64 = 500
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const NONE: i64 = -1
+    let state_id: i64 = meta_get(storage_base: storage_base, meta_index: STATE_COUNT_INDEX)
+    if state_id < ZERO || state_id >= STATE_LIMIT {
+        return NONE
+    }
+    let next_id: i64 = state_id + ONE
+    meta_set(storage_base: storage_base, meta_index: STATE_COUNT_INDEX, stored_value: next_id)
+    let set_first: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST, stored_value: NONE)
+    let set_second: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_SECOND, stored_value: NONE)
+    let set_code: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE, stored_value: NONE)
+    let set_wild: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD, stored_value: ZERO)
+    if set_first < ZERO || set_second < ZERO || set_code < ZERO || set_wild < ZERO {
+        return NONE
+    }
+    return state_id
+}
+
+fn set_char_state(storage_base: i64, state_id: i64, char_code: i64, wild_flag: i64, target_id: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let set_target: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST, stored_value: target_id)
+    let set_code: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE, stored_value: char_code)
+    let set_wild: i64 = state_field_set(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD, stored_value: wild_flag)
+    if set_target < ZERO || set_code < ZERO || set_wild < ZERO {
+        return NONE
+    }
+    return ZERO
+}
+
+fn make_char_fragment(storage_base: i64, char_code: i64, wild_flag: i64) -> i64 {
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let source_id: i64 = allocate_plain(storage_base: storage_base)
+    let target_id: i64 = allocate_plain(storage_base: storage_base)
+    if source_id < ZERO || target_id < ZERO {
+        return NONE
+    }
+    let char_status: i64 = set_char_state(storage_base: storage_base, state_id: source_id, char_code: char_code, wild_flag: wild_flag, target_id: target_id)
+    if char_status < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: source_id, finish_id: target_id)
+}
+
+fn make_empty_fragment(storage_base: i64) -> i64 {
+    let state_id: i64 = allocate_plain(storage_base: storage_base)
+    return make_fragment(start_id: state_id, finish_id: state_id)
+}
+
+fn concat_fragments(storage_base: i64, left_fragment: i64, right_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if left_fragment < ZERO || right_fragment < ZERO {
+        return NONE
+    }
+    let left_finish: i64 = fragment_finish(fragment_value: left_fragment)
+    let right_start: i64 = fragment_start(fragment_value: right_fragment)
+    let write_status: i64 = state_field_set(storage_base: storage_base, state_id: left_finish, field_index: FIELD_FIRST, stored_value: right_start)
+    if write_status < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: fragment_start(fragment_value: left_fragment), finish_id: fragment_finish(fragment_value: right_fragment))
+}
+
+fn alternate_fragments(storage_base: i64, left_fragment: i64, right_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let start_id: i64 = allocate_plain(storage_base: storage_base)
+    let finish_id: i64 = allocate_plain(storage_base: storage_base)
+    if start_id < ZERO || finish_id < ZERO {
+        return NONE
+    }
+    let left_start: i64 = fragment_start(fragment_value: left_fragment)
+    let left_finish: i64 = fragment_finish(fragment_value: left_fragment)
+    let right_start: i64 = fragment_start(fragment_value: right_fragment)
+    let right_finish: i64 = fragment_finish(fragment_value: right_fragment)
+    let set_left: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_FIRST, stored_value: left_start)
+    let set_right: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_SECOND, stored_value: right_start)
+    let set_left_end: i64 = state_field_set(storage_base: storage_base, state_id: left_finish, field_index: FIELD_FIRST, stored_value: finish_id)
+    let set_right_end: i64 = state_field_set(storage_base: storage_base, state_id: right_finish, field_index: FIELD_FIRST, stored_value: finish_id)
+    if set_left < ZERO || set_right < ZERO || set_left_end < ZERO || set_right_end < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: start_id, finish_id: finish_id)
+}
+
+fn star_fragment(storage_base: i64, inner_fragment: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    let start_id: i64 = allocate_plain(storage_base: storage_base)
+    let finish_id: i64 = allocate_plain(storage_base: storage_base)
+    if start_id < ZERO || finish_id < ZERO {
+        return NONE
+    }
+    let inner_start: i64 = fragment_start(fragment_value: inner_fragment)
+    let inner_finish: i64 = fragment_finish(fragment_value: inner_fragment)
+    let set_start_first: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_FIRST, stored_value: inner_start)
+    let set_start_second: i64 = state_field_set(storage_base: storage_base, state_id: start_id, field_index: FIELD_SECOND, stored_value: finish_id)
+    let set_inner_first: i64 = state_field_set(storage_base: storage_base, state_id: inner_finish, field_index: FIELD_FIRST, stored_value: inner_start)
+    let set_inner_second: i64 = state_field_set(storage_base: storage_base, state_id: inner_finish, field_index: FIELD_SECOND, stored_value: finish_id)
+    if set_start_first < ZERO || set_start_second < ZERO || set_inner_first < ZERO || set_inner_second < ZERO {
+        return NONE
+    }
+    return make_fragment(start_id: start_id, finish_id: finish_id)
+}
+
+#[depth(32)]
+fn parse_atom(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_OPEN: i64 = 40
+    const CHAR_CLOSE: i64 = 41
+    const CHAR_DOT: i64 = 46
+    const CODE_MASK: i64 = 255
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+    let code: i64 = pattern_get(storage_base: storage_base, pattern_pos: parse_pos)
+    if code == CHAR_OPEN {
+        meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+        let inner: i64 = parse_alternation(storage_base: storage_base)
+        let close_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        if close_pos < PATTERN_LEN && pattern_get(storage_base: storage_base, pattern_pos: close_pos) == CHAR_CLOSE {
+            meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: close_pos + ONE)
+        }
+        return inner
+    }
+    meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+    if code == CHAR_DOT {
+        return make_char_fragment(storage_base: storage_base, char_code: ZERO, wild_flag: ONE)
+    }
+    return make_char_fragment(storage_base: storage_base, char_code: code & CODE_MASK, wild_flag: ZERO)
+}
+
+#[depth(32)]
+fn parse_sequence(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_CLOSE: i64 = 41
+    const CHAR_PIPE: i64 = 124
+    const CHAR_STAR: i64 = 42
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    var result: i64 = make_empty_fragment(storage_base: storage_base)
+    while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN {
+        let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        let code: i64 = pattern_get(storage_base: storage_base, pattern_pos: parse_pos)
+        if code == CHAR_CLOSE || code == CHAR_PIPE {
+            break
+        }
+        var atom: i64 = parse_atom(storage_base: storage_base)
+        while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN && pattern_get(storage_base: storage_base, pattern_pos: meta_get(storage_base: storage_base, meta_index: POS_INDEX)) == CHAR_STAR {
+            let star_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+            meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: star_pos + ONE)
+            atom = star_fragment(storage_base: storage_base, inner_fragment: atom)
+        }
+        result = concat_fragments(storage_base: storage_base, left_fragment: result, right_fragment: atom)
+    }
+    return result
+}
+
+#[depth(32)]
+fn parse_alternation(storage_base: i64) -> i64 {
+    const POS_INDEX: i64 = 1
+    const PATTERN_LEN: i64 = 24
+    const CHAR_PIPE: i64 = 124
+    const ONE: i64 = 1
+    var result: i64 = parse_sequence(storage_base: storage_base)
+    while meta_get(storage_base: storage_base, meta_index: POS_INDEX) < PATTERN_LEN {
+        let parse_pos: i64 = meta_get(storage_base: storage_base, meta_index: POS_INDEX)
+        if pattern_get(storage_base: storage_base, pattern_pos: parse_pos) != CHAR_PIPE {
+            break
+        }
+        meta_set(storage_base: storage_base, meta_index: POS_INDEX, stored_value: parse_pos + ONE)
+        let right: i64 = parse_sequence(storage_base: storage_base)
+        result = alternate_fragments(storage_base: storage_base, left_fragment: result, right_fragment: right)
+    }
+    return result
+}
+
+fn closure_expand_state(storage_base: i64, state_id: i64, current_mask: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_SECOND: i64 = 1
+    const FIELD_CODE: i64 = 2
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if state_id < ZERO || state_id >= BIT_LIMIT {
+        return current_mask
+    }
+    if ((current_mask >> state_id) & ONE) == ZERO {
+        return current_mask
+    }
+    let code: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE)
+    if code >= ZERO {
+        return current_mask
+    }
+    var expanded: i64 = current_mask
+    let first_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST)
+    if first_id >= ZERO && first_id < BIT_LIMIT && ((expanded >> first_id) & ONE) == ZERO {
+        expanded = expanded | (1 << first_id)
+    }
+    let second_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_SECOND)
+    if second_id >= ZERO && second_id < BIT_LIMIT && ((expanded >> second_id) & ONE) == ZERO {
+        expanded = expanded | (1 << second_id)
+    }
+    return expanded
+}
+
+fn closure_pass(storage_base: i64, states_count: i64, start_mask: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || states_count < ZERO || start_mask < ZERO {
+        return start_mask
+    }
+    var current: i64 = start_mask
+    var state_id: i64 = ZERO
+    while state_id < states_count && state_id < STATE_LIMIT {
+        current = closure_expand_state(storage_base: storage_base, state_id: state_id, current_mask: current)
+        state_id += 1
+    }
+    return current
+}
+
+fn epsilon_closure(storage_base: i64, states_count: i64, start_mask: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const ZERO: i64 = 0
+    const NONE: i64 = -1
+    if storage_base <= ZERO || states_count < ZERO || states_count > STATE_LIMIT {
+        return start_mask
+    }
+    var current: i64 = start_mask
+    var previous: i64 = NONE
+    while current != previous {
+        previous = current
+        current = closure_pass(storage_base: storage_base, states_count: states_count, start_mask: current)
+    }
+    return current
+}
+
+fn move_from_state(storage_base: i64, state_id: i64, mask: i64, byte_value: i64, moved_mask: i64) -> i64 {
+    const FIELD_FIRST: i64 = 0
+    const FIELD_CODE: i64 = 2
+    const FIELD_WILD: i64 = 3
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if state_id < ZERO || state_id >= BIT_LIMIT {
+        return moved_mask
+    }
+    if ((mask >> state_id) & ONE) == ZERO {
+        return moved_mask
+    }
+    let code: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_CODE)
+    if code < ZERO {
+        return moved_mask
+    }
+    let wild: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_WILD)
+    if code != byte_value && wild == ZERO {
+        return moved_mask
+    }
+    let target_id: i64 = state_field_get(storage_base: storage_base, state_id: state_id, field_index: FIELD_FIRST)
+    if target_id < ZERO || target_id >= BIT_LIMIT {
+        return moved_mask
+    }
+    return moved_mask | (1 << target_id)
+}

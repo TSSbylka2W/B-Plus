@@ -235,9 +235,11 @@ impl Rules<'_> {
         let ref_root = if matches!(ty, Ty::Ref(_) | Ty::MutRef(_) | Ty::Ptr(_)) {
             match kind {
                 Some(bpc_resolver::DefKind::Parameter) => Some(RootRef::Param),
-                Some(bpc_resolver::DefKind::Global | bpc_resolver::DefKind::StateVariable) => {
-                    Some(RootRef::Global)
-                }
+                Some(
+                    bpc_resolver::DefKind::Global
+                    | bpc_resolver::DefKind::Const
+                    | bpc_resolver::DefKind::StateVariable,
+                ) => Some(RootRef::Global),
                 _ if matches!(ty, Ty::Ptr(_)) => state.ref_roots.get(&id).copied(),
                 _ => Some(state.ref_roots.get(&id).copied().unwrap_or(RootRef::Local)),
             }
@@ -275,32 +277,4 @@ impl Rules<'_> {
         }
     }
 
-    fn check_identifier_resource(
-        &mut self,
-        id: DefId,
-        state: &State,
-        span: bpc_diagnostics::ByteSpan,
-    ) {
-        match state.resources.get(&id) {
-            Some(ResourceState::Released) => {
-                let name = self.def_name(id);
-                self.report(
-                    "E0413",
-                    format!("resource `{name}` is used after it was released"),
-                    span,
-                    "remove the use or keep the resource open until its last use",
-                );
-            }
-            Some(ResourceState::Moved) => {
-                let name = self.def_name(id);
-                self.report(
-                    "E0413",
-                    format!("resource `{name}` is used after ownership was transferred"),
-                    span,
-                    "use the new owner or acquire a fresh resource",
-                );
-            }
-            _ => {}
-        }
-    }
 }

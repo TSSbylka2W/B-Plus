@@ -56,7 +56,7 @@ pub fn frontend_with_analysis(
 > {
     let parsed = parse_source(source, file)?;
     let resolution = resolve_parsed(&parsed, file)?;
-    let (checked, analysis) = check_resolved(&parsed, &resolution, file)?;
+    let (checked, analysis) = check_resolved_with_source(&parsed, &resolution, file, source)?;
     Ok((parsed, resolution, checked, analysis))
 }
 
@@ -69,15 +69,35 @@ pub fn check_resolved(
     resolution: &Resolution,
     file: &str,
 ) -> Result<(CheckedProgram, bpc_strict::StrictAnalysis), Vec<Diagnostic>> {
-    let manifests = BTreeMap::new();
-    let outcome = check_resolved_with_cache(program, resolution, file, None, &manifests)?;
-    Ok((outcome.checked, outcome.analysis))
+    check_resolved_inner(program, resolution, file, None)
 }
 
-pub fn check_resolved_with_cache(
+pub fn check_resolved_with_source(
     program: &Program,
     resolution: &Resolution,
     file: &str,
+    source: &str,
+) -> Result<(CheckedProgram, bpc_strict::StrictAnalysis), Vec<Diagnostic>> {
+    check_resolved_inner(program, resolution, file, Some(source))
+}
+
+fn check_resolved_inner(
+    program: &Program,
+    resolution: &Resolution,
+    file: &str,
+    source: Option<&str>,
+) -> Result<(CheckedProgram, bpc_strict::StrictAnalysis), Vec<Diagnostic>> {
+    let manifests = BTreeMap::new();
+    let outcome =
+        check_resolved_with_cache_source(program, resolution, file, source, None, &manifests)?;
+    Ok((outcome.checked, outcome.analysis))
+}
+
+pub fn check_resolved_with_cache_source(
+    program: &Program,
+    resolution: &Resolution,
+    file: &str,
+    source: Option<&str>,
     cache: Option<&bpc_strict::StrictCache>,
     manifests: &BTreeMap<usize, String>,
 ) -> Result<StrictCheckOutcome, Vec<Diagnostic>> {
@@ -85,14 +105,20 @@ pub fn check_resolved_with_cache(
         Ok(checked) => checked,
         Err(error) => {
             let mut diagnostics = error.into_diagnostics();
-            diagnostics.extend(bpc_strict::check_hard_style_syntax(program, file));
+            diagnostics.extend(source.map_or_else(
+                || bpc_strict::check_hard_style_syntax(program, file),
+                |text| bpc_strict::check_hard_style_syntax_with_source(program, file, text),
+            ));
             return Err(diagnostics);
         }
     };
     let outcome =
         bpc_strict::check_strict_with_cache(program, resolution, &checked, file, cache, manifests)
             .map_err(|error| error.into_diagnostics())?;
-    let hard = bpc_strict::check_hard_style(program, resolution, &checked, file);
+    let hard = source.map_or_else(
+        || bpc_strict::check_hard_style(program, resolution, &checked, file),
+        |text| bpc_strict::check_hard_style_with_source(program, resolution, &checked, file, text),
+    );
     if !hard.is_empty() {
         return Err(hard);
     }

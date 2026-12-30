@@ -20,6 +20,7 @@ pub enum DefKind {
     Parameter,
     Local,
     Global,
+    Const,
 }
 
 impl DefKind {
@@ -46,6 +47,7 @@ impl DefKind {
             Self::PipelineSymbol => "pipeline symbol",
             Self::Event => "event",
             Self::Global => "global",
+            Self::Const => "constant",
         }
     }
 }

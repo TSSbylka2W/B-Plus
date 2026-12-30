@@ -1,13 +1,22 @@
+const FIZZBUZZ_COUNT: i64 = 15
+const FIZZ_DIVISOR: i64 = 3
+const BUZZ_DIVISOR: i64 = 5
+
 fn main() {
-    for i = 1; i <= 15; i = i + 1 {
-        if i % 15 == 0 {
-            print("FizzBuzz");
-        } else if i % 3 == 0 {
-            print("Fizz");
-        } else if i % 5 == 0 {
-            print("Buzz");
-        } else {
-            print_i64(i);
+    for i in 0..FIZZBUZZ_COUNT {
+        let number: i64 = i + 1
+        if number % FIZZBUZZ_COUNT == 0 {
+            print("FizzBuzz")
+            continue
         }
+        if number % FIZZ_DIVISOR == 0 {
+            print("Fizz")
+            continue
+        }
+        if number % BUZZ_DIVISOR == 0 {
+            print("Buzz")
+            continue
+        }
+        print_i64(number)
     }
 }

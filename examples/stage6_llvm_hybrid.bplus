@@ -1,38 +1,46 @@
+const HYBRID_ELEMENTS: i64 = 3
+
 #[total]
 fn blend(x: i64[0..32], y: i64[0..32]) -> i64[1..1025] {
     return (x * y) + 1
 }
 
-fn keep(p: &bool) -> i64 {
-    if *p {
+fn keep(flag: &bool) -> i64 {
+    if *flag {
         return 1
     }
     return 0
 }
 
+#[init_alloc]
+fn hybrid_storage() -> i64 {
+    return mem_alloc(24)
+}
+
 fn main() {
     print_i64(blend(7, 9))
-    let base: i64 = mem_alloc(24)
+    let base: i64 = hybrid_storage()
     if base == 0 {
+        let null_freed: i64 = mem_free(base)
         return
     }
     var i: i64 = 0
-    while i < 3 {
-        let status: i64 = mem_write_i64(base, i * 8, blend(3, 7) + i)
+    while i < HYBRID_ELEMENTS {
+        let status: i64 = mem_write_i64(addr: base, offset: i * 8, value: blend(3, 7) + i)
         if status < 0 {
-            mem_free(base)
+            let loop_freed: i64 = mem_free(base)
             return
         }
         i += 1
     }
     var sum: i64 = 0
     var j: i64 = 0
-    while j < 3 {
+    while j < HYBRID_ELEMENTS {
         sum += mem_read_i64(base, j * 8)
         j += 1
     }
     print_i64(sum)
-    mem_free(base)
+    let end_freed: i64 = mem_free(base)
     let values: [4]i64 = [3, 5, 7, 11]
     var k: i64 = 0
     var acc: i64 = 0
@@ -41,6 +49,6 @@ fn main() {
         k += 1
     }
     print_i64(acc)
-    var ready: bool = true
+    let ready: bool = true
     print_i64(keep(&ready))
 }

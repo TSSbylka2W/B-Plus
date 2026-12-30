@@ -180,8 +180,10 @@ pub fn recv(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
         Some(Handle::Stream(stream)) => Some(stream.recv(&mut buffer)),
         _ => None,
     };
-    let Some(Ok(count)) = result else {
-        return Ok(-1);
+    let count = match result {
+        Some(Ok(count)) => count,
+        Some(Err(error)) if error.is_network_timeout() => return Ok(-2),
+        _ => return Ok(-1),
     };
     vm.memory.write_bytes(address, &buffer[..count])?;
     Ok(i64::try_from(count).unwrap_or(-1))
@@ -280,20 +282,5 @@ fn set_timeout(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
         Ok(-1)
     }
 }
-
-fn tcp_connect_timeout(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
-    let Some(port) = port(args, 0)? else {
-        return Ok(-1);
-    };
-    let timeout = signed(args, 1)?;
-    if timeout <= 0 || timeout > 600_000 {
-        return Ok(-1);
-    }
-    let Ok(milliseconds) = u32::try_from(timeout) else {
-        return Ok(-1);
-    };
-    Ok(match TcpStream::connect_timeout(port, milliseconds) {
-        Ok(stream) => vm.net.insert(Handle::Stream(stream)),
-        Err(_) => -1,
-    })
-}
+mod net_part1;
+pub use self::net_part1::*;

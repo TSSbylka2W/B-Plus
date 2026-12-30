@@ -45,7 +45,7 @@ struct CopyDef {
 }
 
 #[derive(Default)]
-struct BlockDefs {
+pub struct BlockDefs {
     consts: HashMap<MirVReg, ConstDef>,
     binaries: HashMap<MirVReg, BinaryDef>,
     selects: HashMap<MirVReg, SelectDef>,
@@ -272,27 +272,5 @@ fn match_condition(
     }
     None
 }
-
-fn masked_source(
-    reg: MirVReg,
-    limit: usize,
-    defs: &BlockDefs,
-    counts: &HashMap<MirVReg, usize>,
-) -> Option<()> {
-    if counts.get(&reg).copied() != Some(1) {
-        return None;
-    }
-    let binary = *defs.binaries.get(&reg)?;
-    if binary.op != BinaryOp::BitAnd || binary.pos >= limit {
-        return None;
-    }
-    let mask = [
-        defs.consts.get(&binary.left),
-        defs.consts.get(&binary.right),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|entry| entry.pos < binary.pos)?
-    .value;
-    (0..=15).contains(&mask).then_some(())
-}
+mod opt_lut_synth_ext1;
+pub use self::opt_lut_synth_ext1::*;

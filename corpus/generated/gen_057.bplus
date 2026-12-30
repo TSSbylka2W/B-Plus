@@ -1,0 +1,9 @@
+const LENGTH_57: i64 = 4
+
+fn sum_array_57(values: [4]i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..4 {
+        total += values[index]
+    }
+    return total + LENGTH_57
+}

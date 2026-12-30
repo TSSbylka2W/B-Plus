@@ -5,8 +5,8 @@ struct Point {
     y: i64
 }
 
-fn score(c: Color) -> i64 {
-    match c {
+fn score(color: Color) -> i64 {
+    match color {
         Color.Red => { return 10 }
         Color.Green => { return 20 }
         Color.Blue => { return 30 }
@@ -21,13 +21,13 @@ fn main() {
     total += score(Color.Blue)
     print_i64(total)
 
-    var p: Point
-    p.x = 3
-    p.y = 4
-    print_i64(p.x + p.y)
+    var point: Point
+    point.x = 3
+    point.y = 4
+    print_i64(point.x + point.y)
 
-    var n: i64 = 7
-    match n {
+    let number: i64 = 7
+    match number {
         1 => { print_i64(1000) }
         7 => { print_i64(7000) }
         _ => { print_i64(0) }

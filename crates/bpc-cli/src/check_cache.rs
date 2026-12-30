@@ -133,10 +133,11 @@ pub fn check_source_with_root(
         .as_deref()
         .and_then(|path| reusable_strict_cache(&snapshot, path));
     let manifests = snapshot.manifests_by_item(&program);
-    let outcome = crate::pipeline::check_resolved_with_cache(
+    let outcome = crate::pipeline::check_resolved_with_cache_source(
         &program,
         &resolution,
         file,
+        Some(source),
         cached.as_ref(),
         &manifests,
     )?;

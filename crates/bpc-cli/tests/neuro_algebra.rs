@@ -10,16 +10,16 @@ const META_SOURCE: &str = "soma detect(x: i64) -> bool {\n\
     return false\n\
     }\n\
     #[plastic]\n\
-    fn sat(p: BitPlane<256>, q: BitPlane<256>) -> BitPlane<256> {\n\
-    return p + q\n\
+    fn sat(left: Aligned<64, BitPlane<256>>, right: Aligned<64, BitPlane<256>>) -> Aligned<64, BitPlane<256>> {\n\
+    return left + right\n\
     }\n\
     #[algebra(tropical)]\n\
-    fn tmax(a: i32x8, b: i32x8) -> i32x8 {\n\
-    return a + b\n\
+    fn tmax(left: Aligned<64, i32x8>, right: Aligned<64, i32x8>) -> Aligned<64, i32x8> {\n\
+    return left + right\n\
     }\n\
     #[algebra(galois)]\n\
-    fn gadd(a: u32x8, b: u32x8) -> u32x8 {\n\
-    return a + b\n\
+    fn gadd(left: Aligned<64, u32x8>, right: Aligned<64, u32x8>) -> Aligned<64, u32x8> {\n\
+    return left + right\n\
     }\n\
     fn main() {\n\
     let x: bool = detect(1)\n\
@@ -89,7 +89,7 @@ fn neuro_algebra_metadata_propagates_to_mir() {
 fn neuro_algebra_bench_codegen_is_bounds_free_and_vectorized() {
     let dir = temp_dir("neuro-algebra-codegen");
     let path = dir.join("bench.bplus");
-    std::fs::write(&path, support::legacy_source(BENCH)).expect("write bench source");
+    std::fs::write(&path, BENCH).expect("write bench source");
     let path_text = path.to_string_lossy().into_owned();
     let mir = bpc().args(["ir", &path_text]).output().expect("dump mir");
     assert!(

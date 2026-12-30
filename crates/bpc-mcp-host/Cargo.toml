@@ -1,0 +1,13 @@
+[package]
+name = "bpc-mcp-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bpc-mcp-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true

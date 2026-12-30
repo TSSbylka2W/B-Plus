@@ -1,0 +1,96 @@
+fn remove_periodic(storage_base: i64) -> i64 {
+    const NODE_COUNT: i64 = 500000
+    const REMOVE_PERIOD: i64 = 7
+    if storage_base < 0 {
+        return 0
+    }
+    var removed: i64 = 0
+    var index: i64 = 0
+    while index < NODE_COUNT {
+        if index - (index / REMOVE_PERIOD) * REMOVE_PERIOD == 0 {
+            let handle_token: i64 = token_for(index)
+            let remove_status: i64 = arena_remove(storage_base: storage_base, handle_token: handle_token)
+            if remove_status != 0 {
+                removed += 1
+            }
+        }
+        index += 1
+    }
+    return removed
+}
+
+#[init_alloc]
+fn start_arena() -> i64 {
+    const NODE_COUNT: i64 = 500000
+    const META_BYTES: i64 = 64
+    const NODE_STRIDE: i64 = 24
+    const SLOT_BYTES: i64 = 8
+    const STACK_SLOTS: i64 = 64
+    let values_bytes: i64 = NODE_COUNT * NODE_STRIDE
+    let meta_bytes: i64 = NODE_COUNT * SLOT_BYTES
+    let stack_bytes: i64 = STACK_SLOTS * SLOT_BYTES
+    let byte_count: i64 = META_BYTES + values_bytes + meta_bytes + stack_bytes
+    let base: i64 = mem_alloc(byte_count)
+    return base
+}
+
+fn main() {
+    const NODE_COUNT: i64 = 500000
+    const ROUND_COUNT: i64 = 4
+    const EXTRA_COUNT: i64 = 10000
+    const EXTRA_SEED_OFFSET: i64 = 7
+    const EXTRA_MASK: i64 = 1048575
+    const CHECKSUM_MULTIPLIER: i64 = 31
+    const REMOVED_WEIGHT: i64 = 3
+    const CHECKSUM_MASK: i64 = 4294967295
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
+        return
+    }
+    let arena: i64 = base + 0
+    var checksum: i64 = 0
+    var round: i64 = 0
+    while round < ROUND_COUNT {
+        reset_arena(storage_base: arena)
+        var index: i64 = 0
+        var root: i64 = 0
+        while index < NODE_COUNT {
+            let token: i64 = arena_alloc(storage_base: arena, node_index: index, count: NODE_COUNT, seed: round)
+            if index == 0 {
+                root = token
+            }
+            index += 1
+        }
+        let sum: i64 = traverse(storage_base: arena, root: root)
+        let removed: i64 = remove_periodic(storage_base: arena)
+        let live_after_remove: i64 = live_count(storage_base: arena)
+        var extra: i64 = 0
+        var added: i64 = 0
+        while added < EXTRA_COUNT {
+            let template_index: i64 = added + 1
+            let extra_seed: i64 = round + EXTRA_SEED_OFFSET
+            let token: i64 = arena_alloc(
+                storage_base: arena,
+                node_index: template_index,
+                count: NODE_COUNT,
+                seed: extra_seed
+            )
+            let token_low: i64 = token & EXTRA_MASK
+            extra = (extra + token_low) & CHECKSUM_MASK
+            added += 1
+        }
+        let live_after_add: i64 = live_count(storage_base: arena)
+        let removed_total: i64 = removed * REMOVED_WEIGHT
+        checksum = (checksum * CHECKSUM_MULTIPLIER + sum + removed_total + live_after_remove + extra + live_after_add) & CHECKSUM_MASK
+        round += 1
+    }
+    print_i64(checksum)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
+}

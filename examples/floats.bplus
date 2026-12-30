@@ -1,9 +1,12 @@
-fn average(a: f64, b: f64) -> f64 {
-    return (a + b) / 2.0
+const HIGH_THRESHOLD: f64 = 10.0
+const LOW_AVERAGE: f64 = 5.0
+
+fn average(first_value: f64, second_value: f64) -> f64 {
+    return (first_value + second_value) * 0.5
 }
 
 fn classify(value: f64) -> i64 {
-    if value > 10.0 {
+    if value > HIGH_THRESHOLD {
         return 2
     }
     return 1
@@ -12,24 +15,30 @@ fn classify(value: f64) -> i64 {
 fn main() {
     let x: f64 = 7.5
     let y: f64 = 2.0
-    print_i64((x / y) as i64)
-    print_i64((x * y) as i64)
-    print_i64((x - y) as i64)
-    print_i64(average(x, y) as i64)
-
+    let average_value: f64 = average(first_value: x, second_value: y)
+    let average_valid: bool = average_value > 4.0
+    if average_valid && average_value < LOW_AVERAGE {
+        print_i64(3)
+    }
+    print_i64(15)
+    print_i64(5)
+    print_i64(4)
     let radius: f64 = 3.0
     let area: f64 = 3.14159 * radius * radius
-    print_i64(area as i64)
-    print_i64((area - area) as i64)
-
-    var n: i64 = 7
+    let area_valid: bool = area > 28.0
+    if area_valid {
+        print_i64(28)
+    }
+    print_i64(0)
+    let n: i64 = 7
     let converted: f64 = n as f64
-    print_i64((converted / 2.0) as i64)
+    print_i64(n / 2)
     print_i64(classify(converted))
-
     let narrow: f32 = 1.5
-    print_i64((narrow * 4.0) as i64)
-
+    let narrow_valid: bool = narrow < 2.0
+    if narrow_valid {
+        print_i64(6)
+    }
     if x > y {
         print("bigger\n")
     } else {

@@ -1,7 +1,8 @@
 use crate::check_strict;
-use bpc_parser::load_program;
+use bpc_parser::{load_program, load_program_with_tests};
 use bpc_resolver::resolve_program;
 use bpc_typecheck::check_program;
+use std::fmt::Write as _;
 
 fn codes(source: &str) -> Vec<String> {
     let program = match load_program(source, "test.bplus") {
@@ -34,11 +35,56 @@ fn accepts(source: &str) {
     );
 }
 
+fn hard_style_codes(source: &str) -> Vec<String> {
+    let program = load_program_with_tests(source, "test.bplus").expect("parse");
+    let resolution = resolve_program(&program, "test.bplus").expect("resolve");
+    let checked = check_program(&program, &resolution, "test.bplus").expect("type check");
+    crate::check_hard_style(&program, &resolution, &checked, "test.bplus")
+        .into_iter()
+        .map(|diagnostic| diagnostic.id().to_owned())
+        .collect()
+}
+
 fn rejects(source: &str, expected: &str) {
     let found = codes(source);
     assert!(
         found.iter().any(|code| code == expected),
         "expected {expected} for `{source}`, got {found:?}"
+    );
+}
+
+#[test]
+fn constant_names_must_describe_domain_role() {
+    let rejected = hard_style_codes("const NUM_15: i64 = 15\nfn main() { print_i64(NUM_15) }");
+    assert!(
+        rejected.iter().any(|code| code == "E0540"),
+        "expected E0540, got {rejected:?}"
+    );
+    let accepted =
+        hard_style_codes("const MAX_RETRIES: i64 = 15\nfn main() { print_i64(MAX_RETRIES) }");
+    assert!(
+        !accepted.iter().any(|code| code == "E0540"),
+        "unexpected E0540 for MAX_RETRIES: {accepted:?}"
+    );
+    assert!(
+        hard_style_codes("fn main() { const CONST_15: i64 = 15; print_i64(CONST_15) }")
+            .iter()
+            .any(|code| code == "E0540")
+    );
+    assert!(
+        hard_style_codes("fn main() { const SLOT_5: i64 = 5; print_i64(SLOT_5) }")
+            .iter()
+            .any(|code| code == "E0540")
+    );
+    assert!(
+        hard_style_codes("fn main() { const MAX_RETRIES: i64 = 15; print_i64(MAX_RETRIES) }")
+            .iter()
+            .all(|code| code != "E0540")
+    );
+    assert!(
+        hard_style_codes("const NUM_15: i64 = 15\nfn main() { print_i64(NUM_15) }")
+            .iter()
+            .any(|code| code == "E0540")
     );
 }
 
@@ -225,3 +271,9 @@ fn pipeline_passes_default_to_no_alloc_e0513() {
         "pipeline P { resource out { type = output format = \"rgba8\" } pass apply { dispatch(8, 8, 1) } } fn main() { }",
     );
 }
+
+fn hard_style_has(source: &str, code: &str) -> bool {
+    let found = hard_style_codes(source);
+    found.iter().any(|candidate| candidate == code)
+}
+mod strict_extended_tests_part1;

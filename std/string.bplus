@@ -1,5 +1,10 @@
+const STRING_EMPTY_TEXT: string = ""
+const STRING_MAX_REVERSE_LENGTH: i64 = 1048576
+const STRING_MAX_REPEAT_BYTES: i64 = 1048576
+const STRING_NOT_FOUND: i64 = -1
+
 fn str_empty() -> string {
-    return str_concat("", "")
+    return str_concat(STRING_EMPTY_TEXT, STRING_EMPTY_TEXT)
 }
 
 fn str_append(left: string, right: string) -> string {
@@ -10,39 +15,72 @@ fn str_equals(left: string, right: string) -> bool {
     return strcmp(left, right) == 0
 }
 
-fn str_at(text: string, index: i64) -> u8 {
-    return mem_read_u8(text as i64, index) as u8
-}
-
-fn str_repeat(text: string, count: i64) -> string {
-    var result: string = str_empty()
-    for i in 0..count {
-        result = str_concat(result, text)
+fn str_at(text: string, index: i64) -> i64 {
+    let length: i64 = strlen(text)
+    if index < 0 || index >= length {
+        return STRING_NOT_FOUND
     }
-    return result
+    return mem_read_u8(text as i64, index)
 }
 
+#[init_alloc]
+fn str_repeat(text: string, count: i64) -> string {
+    if count <= 0 {
+        return str_empty()
+    }
+    let length: i64 = strlen(text)
+    if length <= 0 || count >= STRING_MAX_REPEAT_BYTES {
+        return STRING_EMPTY_TEXT
+    }
+    if count > STRING_MAX_REPEAT_BYTES / length {
+        return STRING_EMPTY_TEXT
+    }
+    let total: i64 = length * count
+    let result: i64 = mem_alloc(STRING_MAX_REPEAT_BYTES + 1)
+    if result == 0 {
+        return STRING_EMPTY_TEXT
+    }
+    var index: i64 = 0
+    while index < total && index < STRING_MAX_REPEAT_BYTES {
+        let source_offset: i64 = index % length
+        let source: i64 = mem_read_u8(text as i64, source_offset)
+        let written: i64 = mem_write_u8(addr: result, offset: index, value: source)
+        if written < 0 {
+            let freed: i64 = mem_free(result)
+            return STRING_EMPTY_TEXT
+        }
+        index += 1
+    }
+    let terminated: i64 = mem_write_u8(addr: result, offset: total, value: 0)
+    if terminated < 0 {
+        let freed: i64 = mem_free(result)
+        return STRING_EMPTY_TEXT
+    }
+    return result as string
+}
+
+#[init_alloc]
 fn str_reverse(text: string) -> string {
     let length: i64 = strlen(text)
-    if length >= 1048576 {
-        return ""
+    if length < 0 || length >= STRING_MAX_REVERSE_LENGTH {
+        return STRING_EMPTY_TEXT
     }
     let result: i64 = mem_alloc(length + 1)
     if result == 0 {
-        return ""
+        return STRING_EMPTY_TEXT
     }
-    for i in 0..length {
-        let source: i64 = mem_read_u8(text as i64, length - 1 - i)
-        let written: i64 = mem_write_u8(result, i, source)
+    for index in 0..length {
+        let source: i64 = mem_read_u8(text as i64, length - 1 - index)
+        let written: i64 = mem_write_u8(addr: result, offset: index, value: source)
         if written < 0 {
-            mem_free(result)
-            return ""
+            let freed: i64 = mem_free(result)
+            return STRING_EMPTY_TEXT
         }
     }
-    let terminated: i64 = mem_write_u8(result, length, 0)
+    let terminated: i64 = mem_write_u8(addr: result, offset: length, value: 0)
     if terminated < 0 {
-        mem_free(result)
-        return ""
+        let freed: i64 = mem_free(result)
+        return STRING_EMPTY_TEXT
     }
     return result as string
 }

@@ -1,0 +1,100 @@
+struct HttpRoundtrip {
+    fd: i64,
+    request: string,
+    response_addr: i64,
+    cap_len: i64,
+    timeout_ms: i64,
+}
+
+fn http_deadline_start(timeout_ms: i64) -> i64 {
+    if timeout_ms <= 0 || timeout_ms > 600000 {
+        return -1
+    }
+    return net_deadline_ms(timeout_ms)
+}
+
+fn http_send_deadline(cap: Net, fd: i64, request: string, timeout_ms: i64) -> i64 {
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 {
+        return -1
+    }
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: (request as *u8) as i64, len: len, deadline_ms: deadline }
+    return net_send_all(cap, io)
+}
+
+fn http_recv_deadline(cap: Net, cfg: HttpRecvIo) -> i64 {
+    let timeout_ms: i64 = cfg.timeout_ms
+    let fd: i64 = cfg.fd
+    let len: i64 = cfg.len
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 || len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: cfg.buf_addr, len: len, deadline_ms: deadline }
+    return net_recv_exact(cap, io)
+}
+
+fn response_read_chunk(cap: Net, cfg: HttpChunk) -> i64 {
+    let fd: i64 = cfg.fd
+    let response: *u8 = cfg.response_addr as *u8
+    let cap_len: i64 = cfg.cap_len
+    let at: i64 = cfg.at
+    let set: i64 = net_set_timeout(fd, 1)
+    if set < 0 {
+        return -1
+    }
+    let ptr: *u8 = ((response as i64) + at) as *u8
+    if cap_len - at >= 64 {
+        let got: i64 = net_recv(fd, ptr, 64)
+        if got < 0 {
+            return -1
+        }
+        return got
+    }
+    let got: i64 = net_recv(fd, ptr, 1)
+    if got < 0 {
+        return -1
+    }
+    return got
+}
+
+fn http_roundtrip_deadline(cap: Net, cfg: HttpRoundtrip) -> i64 {
+    let fd: i64 = cfg.fd
+    let request: string = cfg.request
+    let response: *u8 = cfg.response_addr as *u8
+    let cap_len: i64 = cfg.cap_len
+    let timeout_ms: i64 = cfg.timeout_ms
+    let deadline: i64 = http_deadline_start(timeout_ms)
+    if deadline < 0 || fd < 0 || cap_len <= 0 || cap_len > 1048576 {
+        return -1
+    }
+    let len: i64 = strlen(request)
+    if len <= 0 || len > 1048576 {
+        return -1
+    }
+    let io: NetIo = NetIo { fd: fd, buf_addr: (request as *u8) as i64, len: len, deadline_ms: deadline }
+    if net_send_all(cap, io) != len {
+        return -2
+    }
+    var at: i64 = 0
+    while at < cap_len {
+        let now: i64 = net_deadline_remaining(deadline)
+        if now <= 0 {
+            return at
+        }
+        let chunk_cfg: HttpChunk = HttpChunk { fd: fd, response_addr: response as i64, cap_len: cap_len, at: at }
+        let chunk: i64 = response_read_chunk(cap, chunk_cfg)
+        if chunk < 0 {
+            return -3
+        }
+        if chunk == 0 {
+            return at
+        }
+        at = at + chunk
+    }
+    return at
+}

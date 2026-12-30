@@ -1,0 +1,21 @@
+const NEWTON_STEPS: i64 = 6
+
+fn modular_inverse_z64(odd_value: i64) -> i64 {
+    let mut inverse: i64 = 1
+    for index in 0..NEWTON_STEPS {
+        inverse = inverse * (2 - odd_value * inverse)
+    }
+    return inverse
+}
+
+fn fast_div_pow2(value: i64, shift: i64) -> i64 {
+    if value < 0 {
+        return value
+    }
+    return (value >> shift) & 65535
+}
+
+fn fast_mod_pow2(value: i64, shift: i64) -> i64 {
+    let mask: i64 = 1 << shift
+    return value & (mask - 1)
+}

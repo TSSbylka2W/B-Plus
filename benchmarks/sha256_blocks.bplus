@@ -1,86 +1,101 @@
+const SLOT_INDEX_3: i64 = 3
+const SLOT_INDEX_5: i64 = 5
+const SLOT_INDEX_6: i64 = 6
+const SLOT_INDEX_7: i64 = 7
+const BYTE_SHIFT: i64 = 8
+const WORD_STRIDE: i64 = 4
+const THIRD_BYTE: i64 = 3
+const SCHEDULE_END: i64 = 64
+const ROUND_COUNT: i64 = 64
+const ROT_SHIFT_6: i64 = 6
+const ROT_SHIFT_11: i64 = 11
+const ROT_SHIFT_25: i64 = 25
+const ROT_SHIFT_2: i64 = 2
+const ROT_SHIFT_13: i64 = 13
+const ROT_SHIFT_22: i64 = 22
+const ROT_SHIFT_7: i64 = 7
+const ROT_SHIFT_18: i64 = 18
+const ROT_SHIFT_17: i64 = 17
+const ROT_SHIFT_19: i64 = 19
+const SHIFT_THREE: i64 = 3
+const SHIFT_TEN: i64 = 10
+const BACK_15: i64 = 15
+const BACK_2: i64 = 2
+const BACK_16: i64 = 16
+const BACK_7: i64 = 7
+const BLOCK_COUNT: i64 = 65536
+const BLOCK_BYTES: i64 = 64
+const SEED: i64 = 20240521
+const LCG_MUL: i64 = 1103515245
+const LCG_ADD: i64 = 12345
+const LCG_MASK: i64 = 2147483647
+const BYTE_MASK: i64 = 255
+const SHIFT_SIXTEEN: i64 = 16
+const STATE_COUNT: i64 = 8
+const FNV_INIT: i64 = 2166136261
+const FNV_MUL: i64 = 131
+const FNV_ADD: i64 = 17
+const WORD_MASK: i64 = 4294967295
+const SCHEDULE_START: i64 = 16
+const ST_A: i64 = 0
+const ST_B: i64 = 1
+const ST_C: i64 = 2
+const ST_D: i64 = 3
+const ST_E: i64 = 4
+const ST_F: i64 = 5
+const ST_G: i64 = 6
+const ST_H: i64 = 7
 fn rotr(value: i64, shift: i64) -> i64 {
-    const WORD_MASK: i64 = 4294967295
     let word: i64 = value & WORD_MASK
-    return ((word >> shift) | (word << (32 - shift))) & WORD_MASK
+    return (((word >> shift) & WORD_MASK) | ((word & WORD_MASK) << (32 - shift))) & WORD_MASK
 }
 
 fn init_state(state_values: &mut [8]i64) {
-    const SLOT_3: i64 = 3
-    const SLOT_5: i64 = 5
-    const SLOT_6: i64 = 6
-    const SLOT_7: i64 = 7
     if state_values[0] < 0 {
         return
     }
     state_values[0] = 1779033703
     state_values[1] = 3144134277
     state_values[2] = 1013904242
-    state_values[SLOT_3] = 2773480762
+    state_values[SLOT_INDEX_3] = 2773480762
     state_values[4] = 1359893119
-    state_values[SLOT_5] = 2600822924
-    state_values[SLOT_6] = 528734635
-    state_values[SLOT_7] = 1541459225
+    state_values[SLOT_INDEX_5] = 2600822924
+    state_values[SLOT_INDEX_6] = 528734635
+    state_values[SLOT_INDEX_7] = 1541459225
 }
 
+fn expand_schedule(blocks: &[64]i64, schedule: &mut [64]i64) {
+    var i: i64 = 0
+    while i < SCHEDULE_START {
+        let word_base: i64 = i * WORD_STRIDE
+        let b0: i64 = blocks[word_base]
+        let b1: i64 = blocks[word_base + 1]
+        let b2: i64 = blocks[word_base + 2]
+        let b3: i64 = blocks[word_base + THIRD_BYTE]
+        schedule[i] = (((b0 & WORD_MASK) << 24) | ((b1 & WORD_MASK) << 16) | ((b2 & WORD_MASK) << BYTE_SHIFT) | b3) & WORD_MASK
+        i += 1
+    }
+    var j: i64 = SCHEDULE_START
+    while j < SCHEDULE_END {
+        let x15: i64 = schedule[j - BACK_15]
+        let s0: i64 = rotr(value: x15, shift: ROT_SHIFT_7)
+            ^ rotr(value: x15, shift: ROT_SHIFT_18)
+            ^ ((x15 >> SHIFT_THREE) & WORD_MASK)
+        let x2: i64 = schedule[j - BACK_2]
+        let s1: i64 = rotr(value: x2, shift: ROT_SHIFT_17)
+            ^ rotr(value: x2, shift: ROT_SHIFT_19)
+            ^ ((x2 >> SHIFT_TEN) & WORD_MASK)
+        schedule[j] = (schedule[j - BACK_16] + s0 + schedule[j - BACK_7] + s1) & WORD_MASK
+        j += 1
+    }
+}
+
 fn compress(blocks: &[64]i64, state_values: &mut [8]i64) {
-    const WORD_MASK: i64 = 4294967295
-    const BYTE_SHIFT: i64 = 8
-    const WORD_STRIDE: i64 = 4
-    const THIRD_BYTE: i64 = 3
-    const SCHEDULE_START: i64 = 16
-    const SCHEDULE_END: i64 = 64
-    const ROUND_COUNT: i64 = 64
-    const ST_A: i64 = 0
-    const ST_B: i64 = 1
-    const ST_C: i64 = 2
-    const ST_D: i64 = 3
-    const ST_E: i64 = 4
-    const ST_F: i64 = 5
-    const ST_G: i64 = 6
-    const ST_H: i64 = 7
-    const ROT_SHIFT_6: i64 = 6
-    const ROT_SHIFT_11: i64 = 11
-    const ROT_SHIFT_25: i64 = 25
-    const ROT_SHIFT_2: i64 = 2
-    const ROT_SHIFT_13: i64 = 13
-    const ROT_SHIFT_22: i64 = 22
-    const ROT_SHIFT_7: i64 = 7
-    const ROT_SHIFT_18: i64 = 18
-    const ROT_SHIFT_17: i64 = 17
-    const ROT_SHIFT_19: i64 = 19
-    const SHIFT_THREE: i64 = 3
-    const SHIFT_TEN: i64 = 10
-    const BACK_15: i64 = 15
-    const BACK_2: i64 = 2
-    const BACK_16: i64 = 16
-    const BACK_7: i64 = 7
     if blocks[0] < 0 {
         return
     }
-    var w: [64]i64 = [0; 64]
-    var i: i64 = 0
-    while i < SCHEDULE_START {
-        let offset: i64 = i * WORD_STRIDE
-        let b0: i64 = blocks[offset]
-        let b1: i64 = blocks[offset + 1]
-        let b2: i64 = blocks[offset + 2]
-        let b3: i64 = blocks[offset + THIRD_BYTE]
-        w[i] = ((b0 << 24) | (b1 << 16) | (b2 << BYTE_SHIFT) | b3) & WORD_MASK
-        i += 1
-    }
-    var j: i64 = SCHEDULE_START
-    while j < SCHEDULE_END {
-        let x15: i64 = w[j - BACK_15]
-        let s0: i64 = rotr(value: x15, shift: ROT_SHIFT_7)
-            ^ rotr(value: x15, shift: ROT_SHIFT_18)
-            ^ (x15 >> SHIFT_THREE)
-        let x2: i64 = w[j - BACK_2]
-        let s1: i64 = rotr(value: x2, shift: ROT_SHIFT_17)
-            ^ rotr(value: x2, shift: ROT_SHIFT_19)
-            ^ (x2 >> SHIFT_TEN)
-        w[j] = (w[j - BACK_16] + s0 + w[j - BACK_7] + s1) & WORD_MASK
-        j += 1
-    }
+    var w: [64]i64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    expand_schedule(blocks: blocks, schedule: &mut w)
     let k: [64]i64 = [
         1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993,
         2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987,
@@ -102,64 +117,52 @@ fn compress(blocks: &[64]i64, state_values: &mut [8]i64) {
     let orig_f: i64 = state_values[ST_F]
     let orig_g: i64 = state_values[ST_G]
     let orig_h: i64 = state_values[ST_H]
-    var a: i64 = orig_a
-    var b: i64 = orig_b
-    var c: i64 = orig_c
-    var d: i64 = orig_d
-    var e: i64 = orig_e
-    var f: i64 = orig_f
-    var g: i64 = orig_g
+    var work_a: i64 = orig_a
+    var work_b: i64 = orig_b
+    var work_c: i64 = orig_c
+    var work_d: i64 = orig_d
+    var work_e: i64 = orig_e
+    var work_f: i64 = orig_f
+    var work_g: i64 = orig_g
     var h: i64 = orig_h
     var round: i64 = 0
     while round < ROUND_COUNT {
-        let s1: i64 = rotr(value: e, shift: ROT_SHIFT_6)
-            ^ rotr(value: e, shift: ROT_SHIFT_11)
-            ^ rotr(value: e, shift: ROT_SHIFT_25)
-        let ch: i64 = (e & f) ^ ((e ^ WORD_MASK) & g)
+        let s1: i64 = rotr(value: work_e, shift: ROT_SHIFT_6)
+            ^ rotr(value: work_e, shift: ROT_SHIFT_11)
+            ^ rotr(value: work_e, shift: ROT_SHIFT_25)
+        let ch: i64 = (work_e & work_f) ^ ((work_e ^ WORD_MASK) & work_g)
         let t1: i64 = (h + s1 + ch + k[round] + w[round]) & WORD_MASK
-        let s0: i64 = rotr(value: a, shift: ROT_SHIFT_2)
-            ^ rotr(value: a, shift: ROT_SHIFT_13)
-            ^ rotr(value: a, shift: ROT_SHIFT_22)
-        let maj: i64 = (a & b) ^ (a & c) ^ (b & c)
+        let s0: i64 = rotr(value: work_a, shift: ROT_SHIFT_2)
+            ^ rotr(value: work_a, shift: ROT_SHIFT_13)
+            ^ rotr(value: work_a, shift: ROT_SHIFT_22)
+        let maj: i64 = (work_a & work_b) ^ (work_a & work_c) ^ (work_b & work_c)
         let t2: i64 = (s0 + maj) & WORD_MASK
-        h = g
-        g = f
-        f = e
-        e = (d + t1) & WORD_MASK
-        d = c
-        c = b
-        b = a
-        a = (t1 + t2) & WORD_MASK
+        h = work_g
+        work_g = work_f
+        work_f = work_e
+        work_e = (work_d + t1) & WORD_MASK
+        work_d = work_c
+        work_c = work_b
+        work_b = work_a
+        work_a = (t1 + t2) & WORD_MASK
         round += 1
     }
-    state_values[ST_A] = (orig_a + a) & WORD_MASK
-    state_values[ST_B] = (orig_b + b) & WORD_MASK
-    state_values[ST_C] = (orig_c + c) & WORD_MASK
-    state_values[ST_D] = (orig_d + d) & WORD_MASK
-    state_values[ST_E] = (orig_e + e) & WORD_MASK
-    state_values[ST_F] = (orig_f + f) & WORD_MASK
-    state_values[ST_G] = (orig_g + g) & WORD_MASK
+    state_values[ST_A] = (orig_a + work_a) & WORD_MASK
+    state_values[ST_B] = (orig_b + work_b) & WORD_MASK
+    state_values[ST_C] = (orig_c + work_c) & WORD_MASK
+    state_values[ST_D] = (orig_d + work_d) & WORD_MASK
+    state_values[ST_E] = (orig_e + work_e) & WORD_MASK
+    state_values[ST_F] = (orig_f + work_f) & WORD_MASK
+    state_values[ST_G] = (orig_g + work_g) & WORD_MASK
     state_values[ST_H] = (orig_h + h) & WORD_MASK
 }
 
+#[matrix_kernel]
 fn main() {
-    const BLOCK_COUNT: i64 = 65536
-    const BLOCK_BYTES: i64 = 64
-    const SEED: i64 = 20240521
-    const LCG_MUL: i64 = 1103515245
-    const LCG_ADD: i64 = 12345
-    const LCG_MASK: i64 = 2147483647
-    const BYTE_MASK: i64 = 255
-    const SHIFT_SIXTEEN: i64 = 16
-    const STATE_COUNT: i64 = 8
-    const FNV_INIT: i64 = 2166136261
-    const FNV_MUL: i64 = 131
-    const FNV_ADD: i64 = 17
-    const WORD_MASK: i64 = 4294967295
-    var state_values: [8]i64 = [0; 8]
+    var state_values: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]
     init_state(state_values: &mut state_values)
     var rng: i64 = SEED
-    var blocks: [64]i64 = [0; 64]
+    var blocks: [64]i64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     var block_number: i64 = 0
     while block_number < BLOCK_COUNT {
         var j: i64 = 0

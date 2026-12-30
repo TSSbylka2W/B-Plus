@@ -78,6 +78,12 @@ fn is_stdlib_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::CtzI64
             | BuiltinFunction::MinI64
             | BuiltinFunction::MaxI64
+            | BuiltinFunction::CheckedAddI64
+            | BuiltinFunction::CheckedAddI64Ok
+            | BuiltinFunction::CheckedMulI64
+            | BuiltinFunction::CheckedMulI64Ok
+            | BuiltinFunction::SaturatingAddI64
+            | BuiltinFunction::SaturatingMulI64
             | BuiltinFunction::ReadI64
             | BuiltinFunction::ReadLine
             | BuiltinFunction::MemAlloc
@@ -108,6 +114,7 @@ fn is_stdlib_builtin(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::TaintSliceChecked
             | BuiltinFunction::NonceConsume
             | BuiltinFunction::MemFindPattern
+            | BuiltinFunction::StrFindByte
             | BuiltinFunction::MemChecksum32
             | BuiltinFunction::PinCurrentThread
             | BuiltinFunction::MonotonicMs

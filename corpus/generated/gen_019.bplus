@@ -1,0 +1,10 @@
+const THRESHOLD_19: i64 = 14
+
+fn classify_19(value_0: i64) -> i64 {
+    return when {
+        value_0 < 0 => -1,
+        value_0 == 0 => 0,
+        value_0 < THRESHOLD_19 => 1,
+        _ => 2
+    }
+}

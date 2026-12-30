@@ -1,0 +1,83 @@
+fn thread_pool_worker(arg: i64) -> i64 {
+    if arg == 0 {
+        return 0
+    }
+    let header: *ThreadPoolHeader = arg as *ThreadPoolHeader
+    let lock_addr: i64 = (&mut header.common.lock) as i64
+    let wake_addr: i64 = (&mut header.common.wake) as i64
+    loop {
+        var has_task = false
+        var stop = false
+        var work: fn(i64) -> i64 = sync_noop
+        var task_arg: i64 = 0
+        mutex_lock(lock_addr)
+        let capacity = header.common.capacity
+        let count = header.common.count
+        let closed = header.common.closed
+        let snapshot = atomic_load(wake_addr)
+        if capacity > 0 && count > 0 {
+            let head = header.common.head
+            let slot = head % capacity
+            let tasks = thread_pool_tasks(header)
+            let task = tasks[slot]
+            work = task.work
+            task_arg = task.arg
+            has_task = true
+            let next = (head + 1) % capacity
+            header.common.head = next
+            header.common.count = count - 1
+            atomic_add(wake_addr, 1)
+            let woken = futex_wake(wake_addr, 1)
+        } else if closed != 0 {
+            stop = true
+        }
+        mutex_unlock(lock_addr)
+        if has_task {
+            let executed = work(task_arg)
+        } else if stop {
+            break
+        } else {
+            var spins: i64 = 0
+            var changed = false
+            while spins < 64 {
+                if atomic_load(wake_addr) != snapshot {
+                    changed = true
+                    break
+                }
+                cpu_pause()
+                spins += 1
+            }
+            if changed == false {
+                let waited = futex_wait(wake_addr, snapshot, -1)
+                if waited == -2 {
+                    break
+                }
+            }
+        }
+    }
+    return 0
+}
+
+fn thread_pool_free(pool: &mut ThreadPool) {
+    if pool.addr == 0 {
+        return
+    }
+    let addr = pool.addr
+    let header: *ThreadPoolHeader = addr as *ThreadPoolHeader
+    let wake_addr: i64 = (&mut header.common.wake) as i64
+    header.common.closed = 1
+    atomic_add(wake_addr, 1)
+    futex_wake(wake_addr, 0)
+    let workers = header.workers
+    let handles: *i64 = pool.handles as *i64
+    for i in 0..64 {
+        if i < workers {
+            let handle = handles[i]
+            thread_join(handle)
+        }
+    }
+    mem_free(pool.handles)
+    mem_free(addr)
+    pool.addr = 0
+    pool.handles = 0
+}

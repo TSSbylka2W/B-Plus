@@ -2,27 +2,39 @@ import "../std/packet.bplus"
 import "../std/net.bplus"
 import "../std/raw_net.bplus"
 
+const PACKET_LEN: i64 = 20
+const PACKET_VERSION_OFFSET: i64 = 0
+const PACKET_IHL_OFFSET: i64 = 2
+const PACKET_TOTAL_LEN_OFFSET: i64 = 3
+const PACKET_PROTOCOL_OFFSET: i64 = 9
+const PACKET_NEEDLE_STORAGE: i64 = 4
+const PACKET_NEEDLE_FIRST: u8 = 98
+const PACKET_NEEDLE_SECOND: u8 = 99
+const PACKET_NEEDLE_LEN: i64 = 2
+
 fn main() {
-    var pkt: [20]u8
-    for i in 0..20 {
-        pkt[i] = 0
+    var packet: [20]u8
+    for i in 0..PACKET_LEN {
+        packet[i] = 0
     }
-    pkt[0] = 69
-    pkt[2] = 0
-    pkt[3] = 20
-    pkt[9] = 17
-    let ptr: *u8 = (&mut pkt[0]) as *u8
-    print_bool(packet_ipv4_valid(ptr, 20))
-    print_i64(packet_ipv4_protocol(ptr, 20))
-    print_i64(packet_ipv4_l4_offset(ptr, 20))
-    print_i64(packet_read_be16(ptr, 2, 20))
-    print_i64(packet_checksum16(ptr, 0, 20))
-    print_i64(packet_udp_dport(ptr, 20))
-    print_i64(packet_sum32(ptr, 20))
-    let needle: string = "bc"
-    let q: PacketNeedle = PacketNeedle { offset: 0, len: 20, pattern_addr: (needle as *u8) as i64, pattern_len: 2 }
-    print_i64(packet_find(ptr, q))
-    let public_addr: i64 = net_addr_dotted(93, 184, 216, 34)
+    packet[PACKET_VERSION_OFFSET] = 69
+    packet[PACKET_IHL_OFFSET] = 0
+    packet[PACKET_TOTAL_LEN_OFFSET] = 20
+    packet[PACKET_PROTOCOL_OFFSET] = 17
+    let packet_ptr: *u8 = (&mut packet[0]) as *u8
+    print_bool(packet_ipv4_valid(packet_ptr, PACKET_LEN))
+    print_i64(packet_ipv4_protocol(packet_ptr, PACKET_LEN))
+    print_i64(packet_ipv4_l4_offset(packet_ptr, PACKET_LEN))
+    print_i64(packet_read_be16(packet_ptr, 2, PACKET_LEN))
+    print_i64(packet_checksum16(packet_ptr, 0, PACKET_LEN))
+    print_i64(packet_udp_dport(packet_ptr, PACKET_LEN))
+    print_i64(packet_sum32(packet_ptr, PACKET_LEN))
+    var needle: [2]u8
+    needle[0] = PACKET_NEEDLE_FIRST
+    needle[1] = PACKET_NEEDLE_SECOND
+    let needle_addr: i64 = (&mut needle[0]) as i64
+    let query: PacketNeedle = PacketNeedle { offset: 0, len: PACKET_LEN, pattern_addr: needle_addr, pattern_len: PACKET_NEEDLE_LEN }
+    print_i64(packet_find(packet_ptr, query))    let public_addr: i64 = net_addr_dotted(93, 184, 216, 34)
     print_bool(net_addr_is_public(93, 184, 216, 34))
     print_bool(net_addr_is_private(192, 168, 1, 2))
     print_bool(net_addr_is_loopback(127, 0, 0, 1))

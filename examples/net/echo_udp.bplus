@@ -1,63 +1,66 @@
+const UDP_PAYLOAD_LEN: i64 = 4
+const UDP_TIMEOUT_MS: i64 = 5000
+const NONBLOCKING_FLAG: i64 = 1
+
+fn net_buffer_valid(pointer: *u8) -> bool {
+    if pointer == null {
+        return false
+    }
+    return true
+}
+
 fn main() {
     var payload: [4]u8 = [112, 105, 110, 103]
     var incoming: [4]u8
-    for i in 0..4 {
+    for i in 0..UDP_PAYLOAD_LEN {
         incoming[i] = 0
     }
-    var sender: i64 = net_udp_bind(0)
-    if sender < 0 {
-        print_i64(sender)
+    let payload_ptr: *u8 = (&mut payload[0]) as *u8
+    let incoming_ptr: *u8 = (&mut incoming[0]) as *u8
+    if !net_buffer_valid(payload_ptr) || !net_buffer_valid(incoming_ptr) {
+        return
     }
-    let sender_timeout: i64 = net_set_timeout(sender, 5000)
-    if sender_timeout < 0 {
-        print_i64(sender_timeout)
+    let sender: i64 = net_udp_bind(0)
+    let sender_ok: bool = sender >= 0
+    let sender_timeout: i64 = net_set_timeout(sender, UDP_TIMEOUT_MS)
+    let sender_timeout_ok: bool = sender_timeout >= 0
+    let receiver: i64 = net_udp_bind(0)
+    let receiver_ok: bool = receiver >= 0
+    let receiver_timeout: i64 = net_set_timeout(receiver, UDP_TIMEOUT_MS)
+    let receiver_timeout_ok: bool = receiver_timeout >= 0
+    let port: i64 = net_local_port(receiver)
+    let sent: i64 = net_udp_send_to(socket: sender, buffer: payload_ptr, length: UDP_PAYLOAD_LEN, port: port)
+    let sent_valid: bool = sent >= 0
+    print_i64(sent)
+    let sent_ok: bool = sent == UDP_PAYLOAD_LEN
+    if !sent_ok {
+        let cleanup_sender: i64 = net_close(sender)
+        let cleanup_sender_ok: bool = cleanup_sender >= 0
+        let cleanup_receiver: i64 = net_close(receiver)
+        let cleanup_receiver_ok: bool = cleanup_receiver >= 0
+        return
     }
-    var receiver: i64 = net_udp_bind(0)
-    if receiver < 0 {
-        print_i64(receiver)
-    }
-    let receiver_timeout: i64 = net_set_timeout(receiver, 5000)
-    if receiver_timeout < 0 {
-        print_i64(receiver_timeout)
-    }
-    var port: i64 = net_local_port(receiver)
-    var sent: i64 = net_udp_send_to(sender, &mut payload[0], 4, port)
-    if sent == 4 {
-        print_i64(sent)
-    } else {
-        print_i64(sent)
-    }
-    var received: i64 = net_udp_recv_from(receiver, &mut incoming[0], 4)
-    if received < 0 {
-        print_i64(received)
-    } else {
-        print_i64(received)
-    }
-    for i in 0..4 {
+    let received: i64 = net_udp_recv_from(socket: receiver, buffer: incoming_ptr, length: UDP_PAYLOAD_LEN)
+    print_i64(received)
+    for i in 0..UDP_PAYLOAD_LEN {
         print_i64(incoming[i] as i64)
     }
-    let nonblocking: i64 = net_set_nonblocking(receiver, 1)
-    if nonblocking < 0 {
-        print_i64(nonblocking)
-    } else {
-        print_i64(nonblocking)
+    let nonblocking: i64 = net_set_nonblocking(receiver, NONBLOCKING_FLAG)
+    let nonblocking_ok: bool = nonblocking >= 0
+    print_i64(nonblocking)
+    if !nonblocking_ok {
+        let stalled_sender: i64 = net_close(sender)
+        let stalled_sender_ok: bool = stalled_sender >= 0
+        let stalled_receiver: i64 = net_close(receiver)
+        let stalled_receiver_ok: bool = stalled_receiver >= 0
+        return
     }
-    let again: i64 = net_udp_recv_from(receiver, &mut incoming[0], 4)
-    if again < 0 {
-        print_i64(again)
-    } else {
-        print_i64(again)
-    }
+    let again: i64 = net_udp_recv_from(socket: receiver, buffer: incoming_ptr, length: UDP_PAYLOAD_LEN)
+    print_i64(again)
     let closed_sender: i64 = net_close(sender)
-    if closed_sender < 0 {
-        print_i64(closed_sender)
-    } else {
-        print_i64(closed_sender)
-    }
+    let closed_sender_ok: bool = closed_sender >= 0
+    print_i64(closed_sender)
     let closed_receiver: i64 = net_close(receiver)
-    if closed_receiver < 0 {
-        print_i64(closed_receiver)
-    } else {
-        print_i64(closed_receiver)
-    }
+    let closed_receiver_ok: bool = closed_receiver >= 0
+    print_i64(closed_receiver)
 }

@@ -2,22 +2,23 @@ use crate::emit::Emitter;
 use crate::error::BackendError;
 use crate::x64::{Mem, Reg, VectorOp, Xmm};
 use bpc_mir::{MirInstr, MirVReg, VectorSimdKind};
-use bpc_typecheck::VectorElement;
+use bpc_typecheck::{IntKind, VectorElement};
 
-fn simd_total(ty: &bpc_typecheck::Ty) -> Result<(VectorElement, u64), BackendError> {
-    let Some((element, lanes)) = ty.vector_parts() else {
-        return Err(BackendError::new("simd operation on non-vector type"));
-    };
-    let total = u64::from(lanes)
-        .checked_mul(element.size())
-        .ok_or_else(|| BackendError::new("vector size overflow"))?;
+fn simd_fast(kind: VectorSimdKind, element: VectorElement, total: u64) -> bool {
     if total != 16 && total != 32 {
-        return Err(BackendError::new("unsupported simd width"));
+        return false;
     }
-    if element.int_kind().is_none() {
-        return Err(BackendError::new("simd operation needs integer lanes"));
+    match kind {
+        VectorSimdKind::Cmpeq => true,
+        VectorSimdKind::Max => matches!(element, VectorElement::Int(IntKind::I32)),
+        VectorSimdKind::SaturatingAdd | VectorSimdKind::SaturatingSubtract => {
+            matches!(element, VectorElement::Int(IntKind::U8))
+        }
+        VectorSimdKind::GaloisAdd | VectorSimdKind::GaloisSubtract => {
+            matches!(element, VectorElement::Int(kind) if kind.bits() == 32)
+        }
+        VectorSimdKind::Movemask | VectorSimdKind::ReduceMax => false,
     }
-    Ok((element, total))
 }
 
 impl Emitter<'_> {
@@ -32,8 +33,31 @@ impl Emitter<'_> {
         else {
             return Err(BackendError::new("simd instruction expected"));
         };
-        let (element, total) = simd_total(ty)?;
+        let Some((element, lanes)) = ty.vector_parts() else {
+            return Err(BackendError::new("simd operation on non-vector type"));
+        };
+        if lanes == 0 {
+            return Err(BackendError::new("simd operation on empty vector"));
+        }
+        let total = u64::from(lanes)
+            .checked_mul(element.size())
+            .ok_or_else(|| BackendError::new("vector size overflow"))?;
         self.clear_vec_cache();
+        if *kind == VectorSimdKind::Movemask {
+            if total == 16 {
+                return self.emit_simd_movemask(*dest, *left, element, false);
+            }
+            return self.emit_simd_movemask_scalar(*dest, *left, element, lanes);
+        }
+        if *kind == VectorSimdKind::ReduceMax {
+            if total == 16 && element != VectorElement::F32 {
+                return self.emit_simd_reduce_max(*dest, *left, element, false);
+            }
+            return self.emit_simd_reduce_max_scalar(*dest, *left, element, lanes);
+        }
+        if !simd_fast(*kind, element, total) {
+            return self.emit_simd_scalar(*dest, *kind, *left, *right, element, lanes);
+        }
         if total == 32 && self.vec_avx {
             self.emit_simd_avx(*dest, *kind, *left, *right, element)
         } else {
@@ -74,6 +98,10 @@ impl Emitter<'_> {
             }
             VectorSimdKind::GaloisAdd | VectorSimdKind::GaloisSubtract => {
                 self.emit_avx_galois(kind);
+            }
+            VectorSimdKind::Cmpeq => self.emit_simd_cmpeq_avx(element),
+            VectorSimdKind::Movemask | VectorSimdKind::ReduceMax => {
+                return Err(BackendError::new("scalar simd result handled separately"));
             }
         }
         Ok(())
@@ -164,6 +192,10 @@ impl Emitter<'_> {
                 self.asm.psrld_xmm(Xmm::X3, 1);
                 self.asm.vector_sse_reg(VectorOp::And, 4, Xmm::X0, Xmm::X3);
                 self.asm.vector_sse_reg(VectorOp::Add, 4, Xmm::X0, Xmm::X2);
+            }
+            VectorSimdKind::Cmpeq => self.emit_simd_cmpeq_sse(element),
+            VectorSimdKind::Movemask | VectorSimdKind::ReduceMax => {
+                return Err(BackendError::new("scalar simd result handled separately"));
             }
         }
         Ok(())

@@ -100,6 +100,12 @@ fn encode_impl(encoder: &mut CanonicalEncoder, item_impl: &ImplItem) {
     encoder.tag(5);
     encoder.text(&item_impl.trait_name);
     encoder.text(&item_impl.type_name);
+    encode_type_list(encoder, &item_impl.type_params);
+    encoder.count(item_impl.bounds.len());
+    for bound in &item_impl.bounds {
+        encoder.text(&bound.ty);
+        encoder.text(&bound.trait_name);
+    }
     encoder.count(item_impl.types.len());
     for binding in &item_impl.types {
         encode_binding(encoder, binding);

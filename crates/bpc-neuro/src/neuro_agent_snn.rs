@@ -1,0 +1,239 @@
+use crate::brain_model::BrainModel;
+use crate::code_tokenizer::CodeTokenizer;
+use crate::compiler_axes::{
+    AXIS_CONTRACT, AXIS_EXPECTED_TYPE, AXIS_INTERVAL, AXIS_OWNERSHIP, AXIS_STRICT_RULES,
+    AXIS_SYNTAX_DEPTH, AXIS_VAULT, CompilerAxes, hash_text,
+};
+use crate::decoder_guard::{Contract, merge_language, parse_contract};
+use crate::spiking_attention::{
+    AttentionConfig, AttentionState, KV_DIM, SpikingAttention, hash_word, pack_event,
+};
+use crate::spiking_attention_cpu::run_cpu_reference;
+use crate::verify_pool_types::CodeLanguage;
+#[cfg(test)]
+use crate::u32_to_usize;
+use crate::usize_to_u32;
+use step::decode_one;
+
+#[path = "neuro_agent_snn_step.rs"]
+mod step;
+
+pub const DECODE_MAX_TOKENS: usize = 48;
+const MAX_ATTENTION_STEPS: usize = 512;
+
+pub struct DecodeRequest<'a> {
+    pub language: CodeLanguage,
+    pub signature: &'a str,
+    pub task: &'a str,
+    pub feedback: &'a str,
+    pub vault_context: &'a str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Phase {
+    Header,
+    Body,
+    Expr,
+    AfterOperand,
+    Done,
+}
+
+struct Beam {
+    tokens: Vec<u32>,
+    text: String,
+    used: Vec<bool>,
+    phase: Phase,
+    axes: CompilerAxes,
+}
+
+struct DecodeContext<'a> {
+    brain: &'a BrainModel,
+    tokenizer: &'a CodeTokenizer,
+    state: &'a AttentionState,
+    contract: &'a Contract,
+    language: CodeLanguage,
+    prompt_text: &'a str,
+    prompt_tokens: &'a [u32],
+    task_text: &'a str,
+    batch_index: usize,
+    seed: u32,
+}
+
+impl Beam {
+    fn new(tokens: Vec<u32>, text: String, contract: &Contract) -> Self {
+        Self {
+            tokens,
+            text,
+            used: vec![false; contract.params.len()],
+            phase: Phase::Header,
+            axes: CompilerAxes::new(&contract.return_type),
+        }
+    }
+}
+
+fn header_of(signature: &str, language: CodeLanguage) -> String {
+    let line = signature
+        .lines()
+        .map(str::trim)
+        .find(|line| line.contains("fn "))
+        .unwrap_or_else(|| signature.trim());
+    let clean = line
+        .split(['{', ';'])
+        .next()
+        .unwrap_or(line)
+        .trim()
+        .trim_end_matches("->")
+        .trim()
+        .to_owned();
+    if clean.contains("fn ") {
+        clean
+    } else {
+        match language {
+            CodeLanguage::Rust => "pub fn solution() -> i64".to_owned(),
+            CodeLanguage::BPlus => "fn solution() -> i64".to_owned(),
+        }
+    }
+}
+
+fn axis_of(piece: &str) -> usize {
+    let trimmed = piece.trim();
+    if matches!(
+        trimmed,
+        "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "bool"
+            | "string" | "Global"
+    ) {
+        return AXIS_EXPECTED_TYPE;
+    }
+    if trimmed.parse::<i64>().is_ok() || matches!(trimmed, "+" | "-" | "*" | "/" | "==") {
+        return AXIS_INTERVAL;
+    }
+    if trimmed.contains('*') || trimmed.contains('&') || trimmed.contains("Global") {
+        return AXIS_OWNERSHIP;
+    }
+    if trimmed.starts_with("E0") {
+        return AXIS_STRICT_RULES;
+    }
+    if trimmed == "{" || trimmed == "}" || trimmed == "(" || trimmed == ")" {
+        return AXIS_SYNTAX_DEPTH;
+    }
+    if trimmed.is_empty() {
+        return AXIS_CONTRACT;
+    }
+    AXIS_CONTRACT
+}
+
+fn prompt_events(
+    tokenizer: &CodeTokenizer,
+    request: &DecodeRequest<'_>,
+    prompt_text: &str,
+) -> Vec<u32> {
+    let mut events = Vec::new();
+    let mut push_tokens = |text: &str, vault_axis: bool| {
+        for token in tokenizer.encode(text) {
+            if events.len() >= MAX_ATTENTION_STEPS {
+                break;
+            }
+            let piece = tokenizer.token_str(token).unwrap_or("");
+            let axis = if vault_axis {
+                AXIS_VAULT
+            } else {
+                axis_of(piece)
+            };
+            events.push(pack_event(axis, token));
+        }
+    };
+    push_tokens(prompt_text, false);
+    push_tokens(request.task, false);
+    push_tokens(request.feedback, false);
+    push_tokens(request.vault_context, true);
+    events
+}
+
+fn attention_seed(
+    attention: Option<&SpikingAttention>,
+    events: &[u32],
+    batch: usize,
+) -> (String, AttentionState) {
+    if events.is_empty() {
+        return (
+            "cpu-reference".to_owned(),
+            AttentionState::zero(batch, KV_DIM),
+        );
+    }
+    let repeated: Vec<u32> = (0..batch).flat_map(|_| events.iter().copied()).collect();
+    let Ok(config) = AttentionConfig::new(batch, events.len(), KV_DIM) else {
+        return (
+            "cpu-reference".to_owned(),
+            AttentionState::zero(batch, KV_DIM),
+        );
+    };
+    if let Some(gpu) = attention
+        && let Ok(state) = gpu.run(&config, &repeated)
+    {
+        return ("gpu-wgpu".to_owned(), state);
+    }
+    run_cpu_reference(&config, &repeated).map_or_else(
+        |_| (
+            "cpu-reference".to_owned(),
+            AttentionState::zero(batch, KV_DIM),
+        ),
+        |state| ("cpu-reference".to_owned(), state),
+    )
+}
+
+pub fn decode_batch(
+    attention: Option<&SpikingAttention>,
+    brain: &BrainModel,
+    tokenizer: &CodeTokenizer,
+    request: &DecodeRequest<'_>,
+    batch: usize,
+    salt: usize,
+) -> (String, Vec<String>) {
+    let batch = batch.clamp(1, crate::spiking_attention::MAX_ATTN_BATCH);
+    let header = header_of(request.signature, request.language);
+    let prompt_text = format!("{header} ");
+    let prompt_tokens = tokenizer.encode(&prompt_text);
+    let contract = merge_language(parse_contract(request.signature), request.language);
+    let events = prompt_events(tokenizer, request, &prompt_text);
+    let (backend, state) = attention_seed(attention, &events, batch);
+    let mut sources = Vec::with_capacity(batch);
+    for index in 0..batch {
+        let seed = hash_word(
+            usize_to_u32(salt)
+                .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
+                .wrapping_add(hash_text(&header)),
+        );
+        let context = DecodeContext {
+            brain,
+            tokenizer,
+            state: &state,
+            contract: &contract,
+            language: request.language,
+            prompt_text: &prompt_text,
+            prompt_tokens: &prompt_tokens,
+            task_text: request.task,
+            batch_index: index,
+            seed,
+        };
+        sources.push(decode_one(&context));
+    }
+    (backend, sources)
+}
+
+#[cfg(test)]
+pub fn decode_single(
+    brain: &BrainModel,
+    tokenizer: &CodeTokenizer,
+    request: &DecodeRequest<'_>,
+    seed: u32,
+) -> String {
+    let (_, sources) = decode_batch(
+        None,
+        brain,
+        tokenizer,
+        request,
+        1,
+        u32_to_usize(seed) % 1_000_000,
+    );
+    sources.into_iter().next().unwrap_or_default()
+}

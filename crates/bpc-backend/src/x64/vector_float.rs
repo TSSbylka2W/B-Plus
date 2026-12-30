@@ -53,6 +53,20 @@ impl Assembler {
         self.byte(count);
     }
 
+    pub fn maxss_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.byte(0xF3);
+        self.byte(0x0F);
+        self.byte(0x5F);
+        self.modrm(3, dest.code(), source.code());
+    }
+
+    pub fn maxsd_xmm(&mut self, dest: Xmm, source: Xmm) {
+        self.byte(0xF2);
+        self.byte(0x0F);
+        self.byte(0x5F);
+        self.modrm(3, dest.code(), source.code());
+    }
+
     pub fn cmpps_xmm(&mut self, dest: Xmm, source: Xmm) {
         self.byte(0x0F);
         self.byte(0xC2);

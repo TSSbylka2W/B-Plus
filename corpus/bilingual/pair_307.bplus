@@ -1,0 +1,13 @@
+const QUERY_307: string = "Classify a number by threshold"
+const PLAN_307: string = "intent=t3 branch=true loop=false"
+const CAP_307: i64 = 10
+
+fn pair_307(value: i64) -> i64 {
+    if value < 0 {
+        return 0
+    }
+    if value > CAP_307 {
+        return CAP_307
+    }
+    return value
+}

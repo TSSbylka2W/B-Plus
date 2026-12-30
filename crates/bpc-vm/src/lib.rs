@@ -20,6 +20,7 @@ mod proc_io;
 mod services;
 mod services_fs;
 mod stdlib;
+mod stdlib_extra;
 mod stdlib_perf;
 mod system;
 mod text;

@@ -1,5 +1,6 @@
 use crate::bitplane::BitPlane;
 use crate::model::{Node, Vault, extract_links};
+use crate::symindex::SymbolRef;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug)]
@@ -9,12 +10,15 @@ pub struct NodeRef<'a> {
     pub title: &'a str,
     pub tags: &'a str,
     pub body: &'a str,
+    pub hits: u32,
+    pub stamp: u64,
 }
 
 pub struct VaultRef<'a> {
     pub nodes: Vec<NodeRef<'a>>,
     pub token_index: BTreeMap<&'a str, BitPlane>,
     pub layer_index: [BitPlane; 7],
+    pub symbol_index: BTreeMap<&'a str, Vec<SymbolRef>>,
 }
 
 struct Cursor<'a> {
@@ -44,9 +48,150 @@ impl<'a> Cursor<'a> {
         usize::try_from(u32::from_le_bytes(raw)).ok()
     }
 
+    fn u32_raw(&mut self) -> Option<u32> {
+        let raw: [u8; 4] = self.take(4)?.try_into().ok()?;
+        Some(u32::from_le_bytes(raw))
+    }
+
+    fn u64_raw(&mut self) -> Option<u64> {
+        let raw: [u8; 8] = self.take(8)?.try_into().ok()?;
+        Some(u64::from_le_bytes(raw))
+    }
+
     fn text(&mut self, count: usize) -> Option<&'a str> {
         std::str::from_utf8(self.take(count)?).ok()
     }
+}
+
+fn parse_node<'a>(cursor: &mut Cursor<'a>, version: usize) -> Result<NodeRef<'a>, String> {
+    let layer = cursor
+        .u8()
+        .ok_or_else(|| "truncated node layer".to_owned())?;
+    let id_len = cursor
+        .u16()
+        .ok_or_else(|| "truncated id length".to_owned())?;
+    let title_len = cursor
+        .u16()
+        .ok_or_else(|| "truncated title length".to_owned())?;
+    let tags_len = cursor
+        .u16()
+        .ok_or_else(|| "truncated tags length".to_owned())?;
+    let body_len = cursor
+        .u32()
+        .ok_or_else(|| "truncated body length".to_owned())?;
+    let (hits, stamp) = if version >= 2 {
+        let hits = cursor
+            .u32_raw()
+            .ok_or_else(|| "truncated node hits".to_owned())?;
+        let stamp = cursor
+            .u64_raw()
+            .ok_or_else(|| "truncated node stamp".to_owned())?;
+        (hits, stamp)
+    } else {
+        (0, 0)
+    };
+    let id = cursor
+        .text(id_len)
+        .ok_or_else(|| "invalid id text".to_owned())?;
+    let title = cursor
+        .text(title_len)
+        .ok_or_else(|| "invalid title text".to_owned())?;
+    let tags = cursor
+        .text(tags_len)
+        .ok_or_else(|| "invalid tags text".to_owned())?;
+    let body = cursor
+        .text(body_len)
+        .ok_or_else(|| "invalid body text".to_owned())?;
+    Ok(NodeRef {
+        id,
+        layer,
+        title,
+        tags,
+        body,
+        hits,
+        stamp,
+    })
+}
+
+fn parse_token_index<'a>(
+    cursor: &mut Cursor<'a>,
+    plane_len: usize,
+) -> Result<BTreeMap<&'a str, BitPlane>, String> {
+    let token_count = cursor
+        .u32()
+        .ok_or_else(|| "truncated token count".to_owned())?;
+    let mut token_index = BTreeMap::new();
+    for _ in 0..token_count {
+        let len = cursor
+            .u16()
+            .ok_or_else(|| "truncated token length".to_owned())?;
+        let token = cursor
+            .text(len)
+            .ok_or_else(|| "invalid token text".to_owned())?;
+        let raw = cursor
+            .take(plane_len)
+            .ok_or_else(|| "truncated bitplane".to_owned())?;
+        let plane = BitPlane::from_bytes(raw).ok_or_else(|| "invalid bitplane".to_owned())?;
+        token_index.insert(token, plane);
+    }
+    Ok(token_index)
+}
+
+fn parse_layer_index(cursor: &mut Cursor<'_>, plane_len: usize) -> Result<[BitPlane; 7], String> {
+    let mut layer_index = std::array::from_fn(|_| BitPlane::empty());
+    for plane in &mut layer_index {
+        let raw = cursor
+            .take(plane_len)
+            .ok_or_else(|| "truncated layer plane".to_owned())?;
+        *plane = BitPlane::from_bytes(raw).ok_or_else(|| "invalid layer plane".to_owned())?;
+    }
+    Ok(layer_index)
+}
+
+fn parse_symbol_index<'a>(
+    cursor: &mut Cursor<'a>,
+    version: usize,
+) -> Result<BTreeMap<&'a str, Vec<SymbolRef>>, String> {
+    let symbol_count = cursor
+        .u32()
+        .ok_or_else(|| "truncated symbol count".to_owned())?;
+    let mut symbol_index = BTreeMap::new();
+    for _ in 0..symbol_count {
+        let len = cursor
+            .u16()
+            .ok_or_else(|| "truncated symbol length".to_owned())?;
+        let symbol = cursor
+            .text(len)
+            .ok_or_else(|| "invalid symbol text".to_owned())?;
+        let ref_count = cursor
+            .u32()
+            .ok_or_else(|| "truncated symbol ref count".to_owned())?;
+        let mut refs = Vec::with_capacity(ref_count);
+        for _ in 0..ref_count {
+            let node = if version >= 5 {
+                cursor
+                    .u32()
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| "truncated symbol node".to_owned())?
+            } else {
+                u32::try_from(
+                    cursor
+                        .u16()
+                        .ok_or_else(|| "truncated symbol node".to_owned())?,
+                )
+                .unwrap_or(u32::MAX)
+            };
+            let start = cursor
+                .u32_raw()
+                .ok_or_else(|| "truncated symbol start".to_owned())?;
+            let end = cursor
+                .u32_raw()
+                .ok_or_else(|| "truncated symbol end".to_owned())?;
+            refs.push(SymbolRef { node, start, end });
+        }
+        symbol_index.insert(symbol, refs);
+    }
+    Ok(symbol_index)
 }
 
 impl<'a> VaultRef<'a> {
@@ -58,77 +203,37 @@ impl<'a> VaultRef<'a> {
         let version = cursor
             .u32()
             .ok_or_else(|| "truncated vault header".to_owned())?;
-        if version != 1 {
+        if !matches!(version, 1..=5) {
             return Err(format!("unsupported vault index version {version}"));
         }
+        let plane_len = if version >= 5 {
+            cursor
+                .u32()
+                .ok_or_else(|| "truncated bitplane length".to_owned())?
+        } else if version >= 4 {
+            64
+        } else {
+            32
+        };
         let node_count = cursor
             .u32()
             .ok_or_else(|| "truncated node count".to_owned())?;
         let mut nodes = Vec::with_capacity(node_count);
         for _ in 0..node_count {
-            let layer = cursor
-                .u8()
-                .ok_or_else(|| "truncated node layer".to_owned())?;
-            let id_len = cursor
-                .u16()
-                .ok_or_else(|| "truncated id length".to_owned())?;
-            let title_len = cursor
-                .u16()
-                .ok_or_else(|| "truncated title length".to_owned())?;
-            let tags_len = cursor
-                .u16()
-                .ok_or_else(|| "truncated tags length".to_owned())?;
-            let body_len = cursor
-                .u32()
-                .ok_or_else(|| "truncated body length".to_owned())?;
-            let id = cursor
-                .text(id_len)
-                .ok_or_else(|| "invalid id text".to_owned())?;
-            let title = cursor
-                .text(title_len)
-                .ok_or_else(|| "invalid title text".to_owned())?;
-            let tags = cursor
-                .text(tags_len)
-                .ok_or_else(|| "invalid tags text".to_owned())?;
-            let body = cursor
-                .text(body_len)
-                .ok_or_else(|| "invalid body text".to_owned())?;
-            nodes.push(NodeRef {
-                id,
-                layer,
-                title,
-                tags,
-                body,
-            });
+            nodes.push(parse_node(&mut cursor, version)?);
         }
-        let token_count = cursor
-            .u32()
-            .ok_or_else(|| "truncated token count".to_owned())?;
-        let mut token_index = BTreeMap::new();
-        for _ in 0..token_count {
-            let len = cursor
-                .u16()
-                .ok_or_else(|| "truncated token length".to_owned())?;
-            let token = cursor
-                .text(len)
-                .ok_or_else(|| "invalid token text".to_owned())?;
-            let raw = cursor
-                .take(32)
-                .ok_or_else(|| "truncated bitplane".to_owned())?;
-            let plane = BitPlane::from_bytes(raw).ok_or_else(|| "invalid bitplane".to_owned())?;
-            token_index.insert(token, plane);
-        }
-        let mut layer_index = [BitPlane::empty(); 7];
-        for plane in &mut layer_index {
-            let raw = cursor
-                .take(32)
-                .ok_or_else(|| "truncated layer plane".to_owned())?;
-            *plane = BitPlane::from_bytes(raw).ok_or_else(|| "invalid layer plane".to_owned())?;
-        }
+        let token_index = parse_token_index(&mut cursor, plane_len)?;
+        let layer_index = parse_layer_index(&mut cursor, plane_len)?;
+        let symbol_index = if version >= 3 {
+            parse_symbol_index(&mut cursor, version)?
+        } else {
+            BTreeMap::new()
+        };
         Ok(Self {
             nodes,
             token_index,
             layer_index,
+            symbol_index,
         })
     }
 
@@ -140,12 +245,18 @@ impl<'a> VaultRef<'a> {
             } else {
                 node.tags.split('\u{1f}').collect()
             };
-            let _ = vault.insert(Node::new(node.id, node.layer, node.title, &tags, node.body));
+            let mut restored = Node::new(node.id, node.layer, node.title, &tags, node.body);
+            restored.hits = node.hits;
+            restored.stamp = node.stamp;
+            let _ = vault.insert(restored);
         }
         vault
     }
 }
 
 pub fn node_ref_links(node: &NodeRef<'_>) -> Vec<String> {
+    if node.id.starts_with("tree-project-") {
+        return Vec::new();
+    }
     extract_links(node.body)
 }

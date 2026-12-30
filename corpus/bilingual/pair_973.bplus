@@ -1,0 +1,11 @@
+const QUERY_973: string = "Clamp a number to a range"
+const PLAN_973: string = "intent=t5 branch=false loop=true"
+const ROUNDS_973: i64 = 4
+
+fn pair_973(value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_973 {
+        total += value + index
+    }
+    return total
+}

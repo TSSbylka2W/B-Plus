@@ -1,0 +1,5 @@
+const QUERY_721: string = "Calculate the difference of two values"
+const PLAN_721: string = "intent=t1 branch=false loop=false"
+fn pair_721(left: i64, right: i64) -> i64 {
+    return left - right
+}

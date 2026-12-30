@@ -27,6 +27,8 @@ mod emit_targets;
 mod emit_term;
 mod emit_vector;
 mod emit_vector_simd;
+mod emit_vector_simd_lanes;
+mod emit_vector_simd_sat;
 mod error;
 mod fast_functions;
 mod release_runtime;

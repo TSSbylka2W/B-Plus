@@ -14,46 +14,9 @@ impl FuncCtx<'_> {
         element: VectorElement,
         lanes: u32,
     ) -> Result<u32, BackendError> {
-        let comp_ty = vector_component(self.tt, self.em, element);
-        let comp = element_tys(element).0;
-        let comp_size = element_tys(element).1;
-        let target = self.addr_of(address)?;
         let mut parts = Vec::with_capacity(lanes as usize);
         for lane in 0..lanes {
-            let delta = i64::from(lane) * i64::from(comp_size);
-            let id = match &target {
-                Addr::Global {
-                    var,
-                    elem_ty,
-                    elem_ptr_ty,
-                    stride,
-                    byte_offset,
-                    ..
-                } => {
-                    if *stride != comp_size {
-                        return Err(BackendError::new(
-                            "SPIR-V vector load stride does not match component width",
-                        ));
-                    }
-                    let offset = self.add_const_bytes(*byte_offset, delta);
-                    let index = self.vector_element_index(offset, *stride)?;
-                    let ptr = self.vector_ptr(*var, *elem_ptr_ty, index);
-                    let loaded = self.result_op(OP_LOAD, *elem_ty, &[ptr]);
-                    self.bitcast_same(loaded, *elem_ty, comp_ty)
-                }
-                Addr::Memory {
-                    var,
-                    storage,
-                    byte_offset,
-                    ..
-                } => {
-                    let offset = self.add_const_bytes(*byte_offset, delta);
-                    let loaded = self.load_memory_scalar(*var, *storage, offset, &comp)?;
-                    let loaded_ty = self.value_ty(&comp)?;
-                    self.bitcast_same(loaded, loaded_ty, comp_ty)
-                }
-            };
-            parts.push(id);
+            parts.push(self.load_lane_from_addr(address, element, lane)?);
         }
         Ok(self.result_op(OP_COMPOSITE_CONSTRUCT, vec_ty, &parts))
     }
@@ -66,45 +29,102 @@ impl FuncCtx<'_> {
         lanes: u32,
     ) -> Result<(), BackendError> {
         let comp_ty = vector_component(self.tt, self.em, element);
-        let comp = element_tys(element).0;
-        let comp_size = element_tys(element).1;
-        let target = self.addr_of(address)?;
         for lane in 0..lanes {
             let lane_id = self.const_u32(lane);
             let part = self.result_op(OP_COMPOSITE_EXTRACT, comp_ty, &[vec_id, lane_id]);
-            let delta = i64::from(lane) * i64::from(comp_size);
-            match &target {
-                Addr::Global {
-                    var,
-                    elem_ty,
-                    elem_ptr_ty,
-                    stride,
-                    byte_offset,
-                    ..
-                } => {
-                    if *stride != comp_size {
-                        return Err(BackendError::new(
-                            "SPIR-V vector store stride does not match component width",
-                        ));
-                    }
-                    let offset = self.add_const_bytes(*byte_offset, delta);
-                    let index = self.vector_element_index(offset, *stride)?;
-                    let stored = self.bitcast_same(part, comp_ty, *elem_ty);
-                    let ptr = self.vector_ptr(*var, *elem_ptr_ty, index);
-                    self.em.fn_inst(OP_STORE, &[ptr, stored]);
-                }
-                Addr::Memory {
-                    var,
-                    storage,
-                    byte_offset,
-                    ..
-                } => {
-                    let offset = self.add_const_bytes(*byte_offset, delta);
-                    self.store_memory_scalar(*var, *storage, offset, &comp, part)?;
-                }
-            }
+            self.store_lane_to_addr(address, element, lane, part)?;
         }
         Ok(())
+    }
+
+    pub fn load_lane_from_addr(
+        &mut self,
+        address: u32,
+        element: VectorElement,
+        lane: u32,
+    ) -> Result<u32, BackendError> {
+        let comp_ty = vector_component(self.tt, self.em, element);
+        let comp = element_tys(element).0;
+        let comp_size = element_tys(element).1;
+        let delta = i64::from(lane) * i64::from(comp_size);
+        let target = self.addr_of(address)?;
+        match &target {
+            Addr::Global {
+                var,
+                elem_ty,
+                elem_ptr_ty,
+                stride,
+                byte_offset,
+                ..
+            } => {
+                if *stride != comp_size {
+                    return Err(BackendError::new(
+                        "SPIR-V vector load stride does not match component width",
+                    ));
+                }
+                let offset = self.add_const_bytes(*byte_offset, delta);
+                let index = self.vector_element_index(offset, *stride)?;
+                let ptr = self.vector_ptr(*var, *elem_ptr_ty, index);
+                let loaded = self.result_op(OP_LOAD, *elem_ty, &[ptr]);
+                Ok(self.bitcast_same(loaded, *elem_ty, comp_ty))
+            }
+            Addr::Memory {
+                var,
+                storage,
+                byte_offset,
+                ..
+            } => {
+                let offset = self.add_const_bytes(*byte_offset, delta);
+                let loaded = self.load_memory_scalar(*var, *storage, offset, &comp)?;
+                let loaded_ty = self.value_ty(&comp)?;
+                Ok(self.bitcast_same(loaded, loaded_ty, comp_ty))
+            }
+        }
+    }
+
+    pub fn store_lane_to_addr(
+        &mut self,
+        address: u32,
+        element: VectorElement,
+        lane: u32,
+        value: u32,
+    ) -> Result<(), BackendError> {
+        let comp_ty = vector_component(self.tt, self.em, element);
+        let comp = element_tys(element).0;
+        let comp_size = element_tys(element).1;
+        let delta = i64::from(lane) * i64::from(comp_size);
+        let target = self.addr_of(address)?;
+        match &target {
+            Addr::Global {
+                var,
+                elem_ty,
+                elem_ptr_ty,
+                stride,
+                byte_offset,
+                ..
+            } => {
+                if *stride != comp_size {
+                    return Err(BackendError::new(
+                        "SPIR-V vector store stride does not match component width",
+                    ));
+                }
+                let offset = self.add_const_bytes(*byte_offset, delta);
+                let index = self.vector_element_index(offset, *stride)?;
+                let stored = self.bitcast_same(value, comp_ty, *elem_ty);
+                let ptr = self.vector_ptr(*var, *elem_ptr_ty, index);
+                self.em.fn_inst(OP_STORE, &[ptr, stored]);
+                Ok(())
+            }
+            Addr::Memory {
+                var,
+                storage,
+                byte_offset,
+                ..
+            } => {
+                let offset = self.add_const_bytes(*byte_offset, delta);
+                self.store_memory_scalar(*var, *storage, offset, &comp, value)
+            }
+        }
     }
 
     fn vector_element_index(

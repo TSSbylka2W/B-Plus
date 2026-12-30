@@ -34,6 +34,7 @@ pub fn define(kind: BuiltinFunction, module: &mut Module) -> Result<String, Llvm
             vec!["entry:".to_owned(), "  ret i64 0".to_owned()],
         )),
         BuiltinFunction::MemFindPattern => Ok(crate::runtime_find::mem_find_pattern(module)),
+        BuiltinFunction::StrFindByte => Ok(crate::runtime_find::str_find_byte(module)),
         BuiltinFunction::MemChecksum32 => Ok(crate::runtime_perf::mem_checksum32()),
         BuiltinFunction::PinCurrentThread => Ok(finish(
             BuiltinFunction::PinCurrentThread,

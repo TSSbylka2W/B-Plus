@@ -6,8 +6,6 @@ use super::cond_util::{
 use super::domain::State;
 use super::expr::Value;
 use bpc_parser::ast::{BinaryOp, Expr, ExprKind, UnaryOp};
-use bpc_resolver::DefId;
-use bpc_typecheck::Ty;
 
 impl Rules<'_> {
     pub fn eval_condition(&mut self, expr: &Expr, state: State) -> (State, State) {
@@ -69,8 +67,8 @@ impl Rules<'_> {
         }
         self.clear_expr_unchecked(left, state);
         self.clear_expr_unchecked(right, state);
-        self.resolve_send_comparison(left, right_value.interval.as_ref(), op, state);
-        self.resolve_send_comparison(right, left_value.interval.as_ref(), op, state);
+        self.resolve_send_comparison(left, right, right_value.interval.as_ref(), op, state);
+        self.resolve_send_comparison(right, left, left_value.interval.as_ref(), op, state);
         self.resolve_wait_comparison(left, right_value.interval.as_ref(), op, state);
         self.resolve_wait_comparison(right, left_value.interval.as_ref(), flip_op(op), state);
         let secret = left_value.secret || right_value.secret;
@@ -109,10 +107,34 @@ impl Rules<'_> {
         self.clear_expr_unchecked(right, &mut then_state);
         self.clear_expr_unchecked(left, &mut else_state);
         self.clear_expr_unchecked(right, &mut else_state);
-        self.resolve_send_comparison(left, right_value.interval.as_ref(), op, &mut then_state);
-        self.resolve_send_comparison(right, left_value.interval.as_ref(), op, &mut then_state);
-        self.resolve_send_comparison(left, right_value.interval.as_ref(), op, &mut else_state);
-        self.resolve_send_comparison(right, left_value.interval.as_ref(), op, &mut else_state);
+        self.resolve_send_comparison(
+            left,
+            right,
+            right_value.interval.as_ref(),
+            op,
+            &mut then_state,
+        );
+        self.resolve_send_comparison(
+            right,
+            left,
+            left_value.interval.as_ref(),
+            op,
+            &mut then_state,
+        );
+        self.resolve_send_comparison(
+            left,
+            right,
+            right_value.interval.as_ref(),
+            op,
+            &mut else_state,
+        );
+        self.resolve_send_comparison(
+            right,
+            left,
+            left_value.interval.as_ref(),
+            op,
+            &mut else_state,
+        );
         self.resolve_wait_comparison(left, right_value.interval.as_ref(), op, &mut then_state);
         self.resolve_wait_comparison(
             right,
@@ -127,33 +149,17 @@ impl Rules<'_> {
             flip_op(op),
             &mut else_state,
         );
-        if let Some((id, ty)) = self.guard_target(left, state) {
-            refine_var(&mut then_state, id, &ty, op, right_value.interval.as_ref());
-            refine_var(
-                &mut else_state,
-                id,
-                &ty,
-                negate_op(op),
-                right_value.interval.as_ref(),
-            );
-        }
-        if let Some((id, ty)) = self.guard_target(right, state) {
-            let flipped = flip_op(op);
-            refine_var(
-                &mut then_state,
-                id,
-                &ty,
-                flipped,
-                left_value.interval.as_ref(),
-            );
-            refine_var(
-                &mut else_state,
-                id,
-                &ty,
-                negate_op(flipped),
-                left_value.interval.as_ref(),
-            );
-        }
+        self.refine_guard_targets(
+            op,
+            (left, right),
+            state,
+            IntervalPair {
+                left: left_value.interval.as_ref(),
+                right: right_value.interval.as_ref(),
+            },
+            &mut then_state,
+            &mut else_state,
+        );
         self.refine_float_compare(
             op,
             left,
@@ -185,6 +191,27 @@ impl Rules<'_> {
         self.refine_relation(op, left, right, &mut then_state);
         self.refine_relation(negate_op(op), left, right, &mut else_state);
         (then_state, else_state)
+    }
+
+    fn refine_guard_targets(
+        &mut self,
+        op: BinaryOp,
+        sides: (&Expr, &Expr),
+        state: &State,
+        intervals: IntervalPair<'_>,
+        then_state: &mut State,
+        else_state: &mut State,
+    ) {
+        let (left, right) = sides;
+        if let Some((id, ty)) = self.guard_target(left, state) {
+            refine_var(then_state, id, &ty, op, intervals.right);
+            refine_var(else_state, id, &ty, negate_op(op), intervals.right);
+        }
+        if let Some((id, ty)) = self.guard_target(right, state) {
+            let flipped = flip_op(op);
+            refine_var(then_state, id, &ty, flipped, intervals.left);
+            refine_var(else_state, id, &ty, negate_op(flipped), intervals.left);
+        }
     }
 
     fn refine_float_compare(
@@ -238,51 +265,4 @@ impl Rules<'_> {
         }
     }
 
-    fn guard_target(&mut self, expr: &Expr, state: &State) -> Option<(DefId, Ty)> {
-        if let Some(id) = self.var_def_peeled(expr) {
-            return Some((id, self.expr_ty(expr)));
-        }
-        let peeled = peel(expr);
-        let ExprKind::Binary {
-            op: BinaryOp::BitAnd,
-            left,
-            right,
-        } = &peeled.kind
-        else {
-            return None;
-        };
-        let (var, mask) = if self.var_def_peeled(left).is_some() {
-            (left, right)
-        } else if self.var_def_peeled(right).is_some() {
-            (right, left)
-        } else {
-            return None;
-        };
-        let id = self.var_def_peeled(var)?;
-        let ty = self.expr_ty(var);
-        let mut mask_state = state.clone();
-        let mask_value = self
-            .eval_expr(mask, &mut mask_state, false)
-            .interval
-            .and_then(|interval| constant_of(&interval))?;
-        if mask_value < 0 {
-            return None;
-        }
-        let interval = state.interval_of(id, &ty);
-        if interval.const_lo()? < 0 {
-            return None;
-        }
-        let cover = super::bit_interval::cover_bits(interval.const_hi()?)?;
-        if cover & !mask_value != 0 {
-            return None;
-        }
-        Some((id, ty))
-    }
-}
-
-fn peel(expr: &Expr) -> &Expr {
-    match &expr.kind {
-        ExprKind::Paren(inner) => peel(inner),
-        _ => expr,
-    }
 }

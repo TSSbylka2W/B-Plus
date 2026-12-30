@@ -1,39 +1,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const WIDE_COPY_SOURCE: &str = "fn main() {\n\
-    var a: [8]u8x32\n\
-    let init: [32]u8 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]\n\
-    let seed: u8x32 = init as u8x32\n\
-    let mask: u8x32 = init as u8x32\n\
-    var i: i64 = 0\n\
-    while i < 8 {\n\
-        a[i] = seed\n\
-        i += 1\n\
-    }\n\
-    var r: i64 = 0\n\
-    while r < 3 {\n\
-        var j: i64 = 0\n\
-        while j < 8 {\n\
-            let v: u8x32 = a[j]\n\
-            a[j] = ((v + seed) ^ (v & mask)) | (v - seed)\n\
-            j += 1\n\
-        }\n\
-        r += 1\n\
-    }\n\
-    var sum: i64 = 0\n\
-    var k: i64 = 0\n\
-    while k < 8 {\n\
-        let out: [32]u8 = a[k] as [32]u8\n\
-        var m: i64 = 0\n\
-        while m < 32 {\n\
-            sum = sum * 31 + (out[m] as i64)\n\
-            m += 1\n\
-        }\n\
-        k += 1\n\
-    }\n\
-    print_i64(sum)\n\
-}\n";
+const WIDE_COPY_SOURCE: &str = include_str!("fixtures/wide_copy.bplus");
 
 fn temp_dir() -> PathBuf {
     let dir = std::env::temp_dir().join(format!("bpc-vector-copy-{}", std::process::id()));
@@ -89,8 +57,7 @@ fn lower(source: &str, file: &str) -> bpc_mir::MirProgram {
 fn wide_vector_slot_copies_match_vm_and_native() {
     let dir = temp_dir();
     let path = dir.join("wide_copy.bplus");
-    std::fs::write(&path, format!("#![allow_legacy_style]\n{WIDE_COPY_SOURCE}"))
-        .expect("write source");
+    std::fs::write(&path, WIDE_COPY_SOURCE).expect("write source");
     let path_text = path.to_string_lossy().into_owned();
     let mir = lower(WIDE_COPY_SOURCE, &path_text);
     let vm = match bpc_vm::run_program(&mir) {

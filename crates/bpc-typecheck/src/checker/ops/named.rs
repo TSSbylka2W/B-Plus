@@ -48,8 +48,13 @@ impl Checker<'_> {
         }
         let base = callee_name
             .find("::<")
-            .and_then(|index| callee_name.get(..index))?;
-        self.function_params.get(base).cloned()
+            .and_then(|index| callee_name.get(..index))
+            .unwrap_or(callee_name);
+        if let Some(parameters) = self.function_params.get(base) {
+            return Some(parameters.clone());
+        }
+        bpc_resolver::builtin_parameters(base)
+            .map(|parameters| parameters.iter().map(|name| (*name).to_owned()).collect())
     }
 
     fn reject_named_target(&mut self, call_span: ByteSpan) {

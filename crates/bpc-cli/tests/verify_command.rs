@@ -19,7 +19,7 @@ fn verify_clean_program_prints_all_axes_and_passes() {
     std::fs::write(
         &source,
         "fn work(n: i64[0..8]) -> i64 {\n\
-         var a: [8]i64 = [1; 8]\n\
+         var a: [8]i64 = [1, 1, 1, 1, 1, 1, 1, 1]\n\
          for i in 0..n { a[i] = a[i] + 1 }\n\
          return a[0]\n\
          }\n\

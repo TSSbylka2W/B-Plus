@@ -1,5 +1,8 @@
-use crate::knowledge::builtin_vault;
-use crate::model::{MAX_NODES, Node, Vault};
+use crate::graph::called_by_entries;
+use crate::model::{Node, Vault};
+use crate::text::clip_chars;
+use crate::tree::{TreeEntry, entry_from_source, format_tree_entry_compact};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -13,13 +16,13 @@ const SKIP_DIRS: [&str; 7] = [
     "dist",
 ];
 const MAX_FILE_BYTES: u64 = 65_536;
-const MAX_SCAN_DEPTH: usize = 4;
+const MAX_SCAN_DEPTH: usize = 8;
 
 pub fn default_index_path(root: &Path) -> PathBuf {
     root.join(".bpc").join("vault.idx")
 }
 
-fn node_id(path: &Path, root: &Path) -> String {
+pub fn node_id(path: &Path, root: &Path) -> String {
     let relative = path.strip_prefix(root).unwrap_or(path);
     let mut id = String::from("src-");
     for ch in relative.to_string_lossy().chars() {
@@ -32,50 +35,76 @@ fn node_id(path: &Path, root: &Path) -> String {
     id.trim_end_matches('-').to_owned()
 }
 
-fn summarize_functions(source: &str) -> String {
-    let mut names = Vec::new();
-    for line in source.lines() {
-        let trimmed = line.trim_start();
-        let rest = trimmed
-            .strip_prefix("pure fn ")
-            .or_else(|| trimmed.strip_prefix("pub fn "))
-            .or_else(|| trimmed.strip_prefix("fn "));
-        let Some(rest) = rest else {
-            continue;
-        };
-        let name: String = rest
-            .chars()
-            .take_while(|ch| ch.is_ascii_alphanumeric() || *ch == '_')
-            .collect();
-        if !name.is_empty() {
-            names.push(name);
-        }
+fn format_body(entry: &TreeEntry) -> String {
+    clip_chars(&format_tree_entry_compact(entry), 620)
+}
+
+pub fn source_body(relative: &Path, source: &str) -> String {
+    let rel = relative.to_string_lossy().replace('\\', "/");
+    let entry = entry_from_source(&rel, source);
+    format_body(&entry)
+}
+
+struct ScanItem {
+    id: String,
+    title: String,
+    layer: u8,
+    entry: TreeEntry,
+}
+
+pub fn workspace_layer(relative: &str) -> u8 {
+    if relative.starts_with("std/") {
+        return 1;
     }
-    names.sort();
-    names.dedup();
-    if names.is_empty() {
-        "none".to_owned()
-    } else {
-        names.join(", ")
+    if relative.starts_with("tests/") || relative.contains("/tests/") {
+        return 6;
+    }
+    if relative.starts_with("examples/")
+        || relative.starts_with("benchmarks/")
+        || relative.starts_with("demo/")
+    {
+        return 7;
+    }
+    1
+}
+
+fn priority(path: &Path, depth: usize) -> u8 {
+    if depth != 0 {
+        return 0;
+    }
+    match path.file_name().and_then(|name| name.to_str()) {
+        Some("std") => 0,
+        Some("examples") => 1,
+        Some("crates") => 2,
+        Some("demo") => 3,
+        Some("benchmarks") => 4,
+        Some("tests") => 5,
+        _ => 6,
     }
 }
 
-fn source_body(relative: &Path, source: &str) -> String {
-    let symbols = summarize_functions(source);
-    let preview: String = source
-        .chars()
-        .filter(|ch| *ch != '\r')
-        .take(700)
-        .collect::<String>()
-        .replace('\n', " ");
-    format!(
-        "path: {}\nfunctions: {symbols}\nsource preview:\n{preview}",
-        relative.display()
-    )
+pub fn excluded_dir(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("");
+    if name != "errors" {
+        return false;
+    }
+    path.parent()
+        .and_then(Path::file_name)
+        .and_then(|value| value.to_str())
+        .is_some_and(|parent| parent == "demo")
 }
 
-fn scan_dir(root: &Path, directory: &Path, depth: usize, vault: &mut Vault, visited: &mut usize) {
-    if depth > MAX_SCAN_DEPTH || *visited >= MAX_NODES {
+fn sandbox_path(path: &str) -> bool {
+    path.starts_with("examples/")
+        || path.starts_with("benchmarks/")
+        || path.starts_with("demo/")
+}
+
+fn scan_dir(root: &Path, directory: &Path, depth: usize, items: &mut Vec<ScanItem>, limit: usize) {
+    if depth > MAX_SCAN_DEPTH || items.len() >= limit {
         return;
     }
     let Ok(entries) = fs::read_dir(directory) else {
@@ -85,19 +114,23 @@ fn scan_dir(root: &Path, directory: &Path, depth: usize, vault: &mut Vault, visi
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .collect();
-    paths.sort();
+    paths.sort_by(|left, right| {
+        priority(left, depth)
+            .cmp(&priority(right, depth))
+            .then_with(|| left.cmp(right))
+    });
     for path in paths {
-        if *visited >= MAX_NODES {
+        if items.len() >= limit {
             return;
         }
         let name = path
             .file_name()
             .map_or_default(|value| value.to_string_lossy().into_owned());
         if path.is_dir() {
-            if SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.') {
+            if SKIP_DIRS.contains(&name.as_str()) || name.starts_with('.') || excluded_dir(&path) {
                 continue;
             }
-            scan_dir(root, &path, depth + 1, vault, visited);
+            scan_dir(root, &path, depth + 1, items, limit);
             continue;
         }
         if path.extension().and_then(|ext| ext.to_str()) != Some("bplus") {
@@ -113,41 +146,48 @@ fn scan_dir(root: &Path, directory: &Path, depth: usize, vault: &mut Vault, visi
             continue;
         };
         let relative = path.strip_prefix(root).unwrap_or(&path);
-        let id = node_id(&path, root);
-        let title = relative.to_string_lossy().into_owned();
-        let tags = ["source", "bplus", "project"];
-        let body = source_body(relative, &source);
-        if vault.insert(Node::new(&id, 7, &title, &tags, &body)) {
-            *visited += 1;
-        }
+        let rel_text = relative.to_string_lossy().replace('\\', "/");
+        let entry = entry_from_source(&rel_text, &source);
+        items.push(ScanItem {
+            id: node_id(&path, root),
+            title: relative.to_string_lossy().into_owned(),
+            layer: workspace_layer(&rel_text),
+            entry,
+        });
     }
 }
 
-pub fn scan_workspace(root: &Path, vault: &mut Vault) -> usize {
+pub fn scan_workspace_with_limit(root: &Path, vault: &mut Vault, limit: usize) -> usize {
     let before = vault.nodes.len();
-    let mut visited = 0_usize;
-    let remaining = MAX_NODES.saturating_sub(before);
-    let _ = &remaining;
-    scan_dir(root, root, 0, vault, &mut visited);
+    let remaining_slots = limit.saturating_sub(before);
+    let mut items = Vec::new();
+    scan_dir(root, root, 0, &mut items, remaining_slots);
+    let map: BTreeMap<String, TreeEntry> = items
+        .iter()
+        .filter(|item| !sandbox_path(&item.entry.path))
+        .map(|item| (item.entry.path.clone(), item.entry.clone()))
+        .collect();
+    let graph = called_by_entries(&map);
+    let tags = ["source", "bplus", "project"];
+    for mut item in items {
+        item.entry.called_by = graph.get(&item.entry.path).cloned().unwrap_or_default();
+        let body = format_body(&item.entry);
+        let _ = vault.insert(Node::new(&item.id, item.layer, &item.title, &tags, &body));
+    }
     vault.nodes.len().saturating_sub(before)
 }
 
+pub fn scan_workspace(root: &Path, vault: &mut Vault) -> usize {
+    let limit = crate::model::MAX_NODES.saturating_sub(crate::sync::MEMORY_RESERVE);
+    scan_workspace_with_limit(root, vault, limit)
+}
+
 pub fn build_vault(root: &Path) -> Vault {
-    let mut vault = builtin_vault();
-    let _ = scan_workspace(root, &mut vault);
-    vault
+    crate::sync::assemble_vault(root, &[])
 }
 
 pub fn index_workspace(root: &Path) -> Result<(PathBuf, usize), String> {
-    let vault = build_vault(root);
-    let path = default_index_path(root);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("cannot create `{}`: {error}", parent.display()))?;
-    }
-    fs::write(&path, vault.to_bytes())
-        .map_err(|error| format!("cannot write `{}`: {error}", path.display()))?;
-    Ok((path, vault.nodes.len()))
+    crate::sync::sync_workspace(root)
 }
 
 pub fn load_index(root: &Path) -> Result<Vault, String> {
@@ -183,7 +223,11 @@ mod tests {
             let slice = query(&vault, "widget_count", QueryOptions::default());
             assert!(
                 slice.text.contains("widget_count")
-                    || slice.selected.iter().any(|id| id.contains("sample"))
+                    || slice.selected.iter().any(|id| id.contains("sample")),
+                "selected={:?} nodes={} text={}",
+                slice.selected,
+                vault.nodes.len(),
+                slice.text
             );
         }
         let live = build_vault(&root);

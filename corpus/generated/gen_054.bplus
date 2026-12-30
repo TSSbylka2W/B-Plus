@@ -1,0 +1,6 @@
+const BASE_54: i64 = 11
+
+fn compute_54(first_value: i64, second_value: i64) -> i64 {
+    let partial: i64 = first_value * 4 + second_value
+    return partial + BASE_54
+}

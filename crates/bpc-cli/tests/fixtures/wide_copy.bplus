@@ -1,0 +1,28 @@
+const ROUNDS: i64 = 3
+const SLOTS: i64 = 8
+const LANES: i64 = 32
+const HASH_MULTIPLIER: i64 = 31
+
+#[matrix_kernel]
+fn main() {
+    let init: Aligned<64, [32]u8> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
+    let seed: Aligned<64, u8x32> = init as Aligned<64, u8x32>
+    let mask: Aligned<64, u8x32> = init as Aligned<64, u8x32>
+    var slots: Aligned<64, [8]u8x32> = [seed, seed, seed, seed, seed, seed, seed, seed]
+    for round in 0..4 {
+        if round < ROUNDS {
+            for slot in 0..8 {
+                let value: Aligned<64, u8x32> = slots[slot]
+                slots[slot] = ((value + seed) ^ (value & mask)) | (value - seed)
+            }
+        }
+    }
+    var checksum: i64 = 0
+    for slot in 0..8 {
+        let bytes_out: Aligned<64, [32]u8> = slots[slot] as Aligned<64, [32]u8>
+        for lane in 0..32 {
+            checksum = checksum * HASH_MULTIPLIER + (bytes_out[lane] as i64)
+        }
+    }
+    print_i64(checksum)
+}

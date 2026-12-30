@@ -13,7 +13,7 @@ const MAX_VREGS: usize = 8_000;
 const MAX_REWRITES: usize = 4;
 const MAX_BLOCK_INSTRS: usize = 2_048;
 
-struct Plan {
+pub struct Plan {
     insert_at: usize,
     removed: Vec<usize>,
     a: [[MirVReg; 2]; 2],

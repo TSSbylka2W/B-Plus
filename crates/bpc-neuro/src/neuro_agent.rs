@@ -1,0 +1,216 @@
+use crate::brain_model::{BrainModel, BrainShape};
+use crate::neuro_agent_react::run_react;
+use crate::verify_pool::verify_one;
+use crate::verify_pool_types::{CodeLanguage, Reward, VerifyRequest};
+use crate::vault_bridge::VaultUpdate;
+use crate::{NeuroError, Result};
+use std::path::Path;
+
+pub const DEFAULT_AGENT_BATCH: usize = 128;
+pub const DEFAULT_AGENT_ITERATIONS: usize = 8;
+pub const TOP_FEEDBACK: usize = 8;
+const AGENT_NEURONS: usize = 64;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum EditMode {
+    #[default]
+    Create,
+    InsertFn,
+    ReplaceFn,
+    PatchSpan,
+}
+
+impl EditMode {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "create" | "new" | "write" | "" => Some(Self::Create),
+            "insert_fn" | "insert-fn" | "insert" => Some(Self::InsertFn),
+            "replace_fn" | "replace-fn" | "replace" => Some(Self::ReplaceFn),
+            "patch_span" | "patch-span" | "patch" => Some(Self::PatchSpan),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::InsertFn => "insert_fn",
+            Self::ReplaceFn => "replace_fn",
+            Self::PatchSpan => "patch_span",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentTask {
+    pub language: CodeLanguage,
+    pub target_file: String,
+    pub signature: String,
+    pub task: Option<String>,
+    pub test: Option<String>,
+    pub batch: usize,
+    pub iterations: usize,
+    pub cargo_check: bool,
+    pub optimize: bool,
+    pub seed_source: Option<String>,
+    pub write_target: bool,
+    pub edit_mode: EditMode,
+    pub patch_start: Option<u32>,
+    pub patch_end: Option<u32>,
+}
+
+impl AgentTask {
+    pub fn new(language: CodeLanguage, target_file: &str, signature: &str) -> Self {
+        Self {
+            language,
+            target_file: target_file.to_owned(),
+            signature: signature.to_owned(),
+            task: None,
+            test: None,
+            batch: DEFAULT_AGENT_BATCH,
+            iterations: DEFAULT_AGENT_ITERATIONS,
+            cargo_check: false,
+            optimize: false,
+            seed_source: None,
+            write_target: true,
+            edit_mode: EditMode::Create,
+            patch_start: None,
+            patch_end: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_test(mut self, test: &str) -> Self {
+        self.test = Some(test.to_owned());
+        self
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if self.target_file.trim().is_empty() {
+            return Err(NeuroError::Model("agent target file is empty".to_owned()));
+        }
+        if self.signature.trim().is_empty() {
+            return Err(NeuroError::Model("agent signature is empty".to_owned()));
+        }
+        if self.batch == 0 || self.batch > 512 {
+            return Err(NeuroError::Model("agent batch out of range".to_owned()));
+        }
+        if self.iterations == 0 || self.iterations > 8 {
+            return Err(NeuroError::Model(
+                "agent iterations must be in 1..=8".to_owned(),
+            ));
+        }
+        if let (Some(start), Some(end)) = (self.patch_start, self.patch_end)
+            && end < start
+        {
+            return Err(NeuroError::Model(
+                "agent patch span end precedes start".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AgentOutcome {
+    pub success: bool,
+    pub iterations: usize,
+    pub batch: usize,
+    pub best_reward_milli: i32,
+    pub diagnostics: String,
+    pub code: String,
+    pub written_path: String,
+    pub backend: String,
+    pub stdp_updates: usize,
+    pub vault_update: VaultUpdate,
+    pub vault_query: String,
+    pub vault_nodes: usize,
+    pub vault_context: String,
+    pub plan: Vec<String>,
+    pub trace: Vec<String>,
+    pub semantic: String,
+    pub semantic_passed: bool,
+    pub optimization_formulas: Vec<String>,
+    pub optimizations_applied: Vec<String>,
+    pub baseline_cost: i64,
+    pub optimized_cost: i64,
+    pub elapsed_ms: u64,
+    pub vault_ms: u64,
+    pub gpu_ms: u64,
+    pub verify_ms: u64,
+    pub token_count: usize,
+    pub tok_s: u64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct AgentMeta {
+    pub vault_query: String,
+    pub vault_nodes: usize,
+    pub vault_context: String,
+    pub plan: Vec<String>,
+    pub trace: Vec<String>,
+    pub semantic: String,
+    pub semantic_passed: bool,
+    pub optimization_formulas: Vec<String>,
+    pub optimizations_applied: Vec<String>,
+    pub baseline_cost: i64,
+    pub optimized_cost: i64,
+    pub elapsed_ms: u64,
+    pub vault_ms: u64,
+    pub gpu_ms: u64,
+    pub verify_ms: u64,
+    pub token_count: usize,
+}
+
+pub(crate) fn verify_with_test(task: &AgentTask, request: &VerifyRequest, reward: &Reward) -> Reward {
+    if !reward.passed {
+        return reward.clone();
+    }
+    let Some(test) = task.test.as_deref() else {
+        return reward.clone();
+    };
+    if test.trim().is_empty() {
+        return reward.clone();
+    }
+    let combined = format!("{}\n{}", request.source, test);
+    let test_request = VerifyRequest {
+        language: task.language,
+        file: task.target_file.clone(),
+        source: combined,
+        cargo_check: task.cargo_check,
+    };
+    verify_one(&test_request)
+}
+
+fn load_or_init_brain(root: &Path) -> Result<BrainModel> {
+    if let Ok(model) = BrainModel::load_for_root(root) {
+        return Ok(model);
+    }
+    let shape = BrainShape::for_neurons(AGENT_NEURONS)?;
+    BrainModel::new(shape)
+}
+
+pub fn run_agent_task(root: &Path, task: &AgentTask) -> Result<AgentOutcome> {
+    task.validate()?;
+    let mut brain = load_or_init_brain(root)?;
+    let outcome = run_agent_task_on_brain(root, task, &mut brain)?;
+    let _ = brain.save_for_root(root);
+    Ok(outcome)
+}
+
+pub fn run_agent_task_on_brain(
+    root: &Path,
+    task: &AgentTask,
+    brain: &mut BrainModel,
+) -> Result<AgentOutcome> {
+    task.validate()?;
+    run_react(root, task, brain)
+}
+
+#[cfg(test)]
+#[path = "neuro_agent_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "neuro_agent_extra_tests.rs"]
+mod extra_tests;

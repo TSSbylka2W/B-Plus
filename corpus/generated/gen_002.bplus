@@ -1,0 +1,9 @@
+const ROUNDS_2: i64 = 6
+
+fn accumulate_2(count_value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_2 {
+        total += index + count_value
+    }
+    return total
+}

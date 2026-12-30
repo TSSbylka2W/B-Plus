@@ -4,12 +4,18 @@ pub mod uni;
 pub mod uni_builtin;
 pub mod uni_call;
 pub mod uni_cast;
+pub mod uni_const;
+pub mod uni_instr;
 pub mod uni_mem;
 pub mod uni_mem2;
 pub mod uni_ops;
 pub mod uni_prep;
 pub mod uni_simd;
+pub mod uni_simd_query;
+pub mod uni_simd_sat;
+pub mod uni_simd_vec;
 pub mod uni_vec;
+pub mod uni_warp;
 
 use crate::error::BackendError;
 use bpc_mir::MirProgram;

@@ -1,3 +1,4 @@
+mod contracts_walker;
 mod contracts;
 mod contracts_walk;
 mod decreases;
@@ -116,6 +117,7 @@ pub(super) fn extended_diagnostics(
     decreases::check_program(&context, &mut out);
     effects::check_program(&context, &mut out);
     must_use::check_program(&context, &mut out);
+    super::thread_data::check(&context, &mut out);
     if program.forbid_unsafe() {
         unsafe_check::check_program(&context, &mut out);
     }

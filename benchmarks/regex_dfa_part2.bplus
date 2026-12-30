@@ -1,0 +1,246 @@
+fn move_set(storage_base: i64, states_count: i64, mask: i64, byte_value: i64) -> i64 {
+    const STATE_LIMIT: i64 = 500
+    const BYTE_LIMIT: i64 = 256
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || states_count < ZERO || states_count > STATE_LIMIT || mask < ZERO || byte_value < ZERO || byte_value >= BYTE_LIMIT {
+        return ZERO
+    }
+    var moved: i64 = ZERO
+    var state_id: i64 = ZERO
+    while state_id < states_count && state_id < STATE_LIMIT {
+        moved = move_from_state(storage_base: storage_base, state_id: state_id, mask: mask, byte_value: byte_value, moved_mask: moved)
+        state_id += 1
+    }
+    return moved
+}
+
+fn dfa_find_subset(storage_base: i64, subset_count: i64, closed_mask: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || subset_count <= ZERO || subset_count > SUBSET_CAPACITY {
+        return ZERO
+    }
+    var found: i64 = ONE
+    while found < subset_count && found < SUBSET_CAPACITY {
+        let stored: i64 = subset_get(storage_base: storage_base, subset_index: found)
+        if stored == closed_mask {
+            return found
+        }
+        found += 1
+    }
+    return ZERO
+}
+
+fn dfa_intern_subset(storage_base: i64, subset_count: i64, closed_mask: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || subset_count <= ZERO || subset_count > SUBSET_CAPACITY {
+        return ZERO
+    }
+    if closed_mask == ZERO {
+        return ZERO
+    }
+    let found: i64 = dfa_find_subset(storage_base: storage_base, subset_count: subset_count, closed_mask: closed_mask)
+    if found != ZERO {
+        return found
+    }
+    if subset_count >= SUBSET_CAPACITY {
+        return ZERO
+    }
+    subset_set(storage_base: storage_base, subset_index: subset_count, stored_value: closed_mask)
+    return subset_count
+}
+
+fn dfa_build_row(storage_base: i64, states_count: i64, queue_index: i64, subset_count: i64) -> i64 {
+    const BYTE_COUNT: i64 = 256
+    const SUBSET_CAPACITY: i64 = 1024
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || states_count < ZERO || queue_index < ZERO || subset_count < ONE || subset_count > SUBSET_CAPACITY {
+        return subset_count
+    }
+    let subset_mask: i64 = subset_get(storage_base: storage_base, subset_index: queue_index)
+    var count: i64 = subset_count
+    var byte_value: i64 = ZERO
+    while byte_value < BYTE_COUNT {
+        let moved: i64 = move_set(storage_base: storage_base, states_count: states_count, mask: subset_mask, byte_value: byte_value)
+        let closed: i64 = epsilon_closure(storage_base: storage_base, states_count: states_count, start_mask: moved)
+        let target: i64 = dfa_intern_subset(storage_base: storage_base, subset_count: count, closed_mask: closed)
+        if target == count {
+            count += 1
+        }
+        trans_set(storage_base: storage_base, dfa_state: queue_index, byte_value: byte_value, stored_value: target)
+        byte_value += 1
+    }
+    return count
+}
+
+fn dfa_set_flags(storage_base: i64, subset_count: i64, accept_state: i64) -> i64 {
+    const SUBSET_CAPACITY: i64 = 1024
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || subset_count <= ZERO || accept_state < ZERO || accept_state >= BIT_LIMIT {
+        return ZERO
+    }
+    var index: i64 = ZERO
+    while index < subset_count && index < SUBSET_CAPACITY {
+        let subset_mask: i64 = subset_get(storage_base: storage_base, subset_index: index)
+        var flag_value: i64 = ZERO
+        if index > ZERO && ((subset_mask >> accept_state) & ONE) != ZERO {
+            flag_value = ONE
+        }
+        flag_set(storage_base: storage_base, dfa_state: index, stored_value: flag_value)
+        index += 1
+    }
+    return subset_count
+}
+
+fn build_dfa(storage_base: i64, start_state: i64, accept_state: i64) -> i64 {
+    const STATE_COUNT_INDEX: i64 = 0
+    const SUBSET_CAPACITY: i64 = 1024
+    const BIT_LIMIT: i64 = 63
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    const TWO: i64 = 2
+    if storage_base <= ZERO || start_state < ZERO || start_state >= BIT_LIMIT || accept_state < ZERO || accept_state >= BIT_LIMIT {
+        return ZERO
+    }
+    let nfa_states: i64 = meta_get(storage_base: storage_base, meta_index: STATE_COUNT_INDEX)
+    let start_mask: i64 = 1 << start_state
+    let initial: i64 = epsilon_closure(storage_base: storage_base, states_count: nfa_states, start_mask: start_mask)
+    var count: i64 = ONE
+    if initial != ZERO {
+        subset_set(storage_base: storage_base, subset_index: ONE, stored_value: initial)
+        count = TWO
+    }
+    var queue_index: i64 = ONE
+    while queue_index < count && queue_index < SUBSET_CAPACITY {
+        count = dfa_build_row(storage_base: storage_base, states_count: nfa_states, queue_index: queue_index, subset_count: count)
+        queue_index += 1
+    }
+    let flagged: i64 = dfa_set_flags(storage_base: storage_base, subset_count: count, accept_state: accept_state)
+    if flagged < ZERO {
+        print_i64(flagged)
+    }
+    return count
+}
+
+fn fill_input(storage_base: i64, length: i64) {
+    const RNG_SEED: i64 = 424242
+    const RNG_MULTIPLIER: i64 = 1103515245
+    const RNG_ADDEND: i64 = 12345
+    const RNG_MASK: i64 = 2147483647
+    const PICK_SHIFT: i64 = 16
+    const PICK_MASK: i64 = 7
+    const CHAR_A: i64 = 97
+    const CHAR_B: i64 = 98
+    const CHAR_C: i64 = 99
+    const PICK_C_THRESHOLD: i64 = 6
+    const PICK_B_THRESHOLD: i64 = 3
+    const PICK_PARITY_MASK: i64 = 1
+    const ZERO: i64 = 0
+    if storage_base <= ZERO || length < ZERO {
+        return
+    }
+    var rng: i64 = RNG_SEED
+    var index: i64 = ZERO
+    while index < length {
+        rng = (rng * RNG_MULTIPLIER + RNG_ADDEND) & RNG_MASK
+        let pick: i64 = (rng >> PICK_SHIFT) & PICK_MASK
+        var code: i64 = CHAR_A
+        if pick >= PICK_C_THRESHOLD {
+            code = CHAR_C + (pick & PICK_PARITY_MASK)
+        }
+        if pick < PICK_C_THRESHOLD && pick >= PICK_B_THRESHOLD {
+            code = CHAR_B
+        }
+        buffer_put(storage_base: storage_base, byte_index: index, stored_value: code)
+        index += 1
+    }
+}
+
+fn scan_input(storage_base: i64, length: i64, start_state: i64) -> i64 {
+    const DFA_CAPACITY: i64 = 1024
+    const ROLL_MULTIPLIER: i64 = 131
+    const WORD_MASK: i64 = 4294967295
+    const MATCH_MULTIPLIER: i64 = 7919
+    const ZERO: i64 = 0
+    const ONE: i64 = 1
+    if storage_base <= ZERO || length < ZERO || start_state < ZERO || start_state >= DFA_CAPACITY {
+        return ZERO
+    }
+    var current_state: i64 = start_state
+    var matches: i64 = ZERO
+    var rolling: i64 = ZERO
+    var index: i64 = ZERO
+    while index < length {
+        if current_state < ZERO || current_state >= DFA_CAPACITY {
+            return ZERO
+        }
+        let byte_value: i64 = buffer_get(storage_base: storage_base, byte_index: index)
+        let next_state: i64 = trans_get(storage_base: storage_base, dfa_state: current_state, byte_value: byte_value)
+        rolling = (rolling * ROLL_MULTIPLIER + next_state) & WORD_MASK
+        let accepted: i64 = flag_get(storage_base: storage_base, dfa_state: next_state)
+        if accepted != ZERO {
+            matches += ONE
+            current_state = start_state
+        } else {
+            current_state = next_state
+        }
+        index += 1
+    }
+    return (matches * MATCH_MULTIPLIER + rolling) & WORD_MASK
+}
+
+#[init_alloc]
+fn main() {
+    const META_BYTES: i64 = 64
+    const STATE_LIMIT: i64 = 500
+    const STATE_FIELD_COUNT: i64 = 4
+    const SLOT_BYTES: i64 = 8
+    const STATE_TABLE_BYTES: i64 = STATE_LIMIT * STATE_FIELD_COUNT * SLOT_BYTES
+    const PATTERN_BYTES: i64 = 64
+    const SUBSET_CAPACITY: i64 = 1024
+    const SUBSET_BYTES: i64 = SUBSET_CAPACITY * SLOT_BYTES
+    const TRANS_SLOTS: i64 = 262144
+    const TRANS_BYTES: i64 = TRANS_SLOTS * SLOT_BYTES
+    const FLAGS_BYTES: i64 = SUBSET_CAPACITY * SLOT_BYTES
+    const INPUT_BYTES: i64 = 8388608
+    const TOTAL_BYTES: i64 = META_BYTES + STATE_TABLE_BYTES + PATTERN_BYTES + SUBSET_BYTES + TRANS_BYTES + FLAGS_BYTES + INPUT_BYTES
+    const COUNT_INDEX: i64 = 0
+    const POS_INDEX: i64 = 1
+    const NFA_WEIGHT: i64 = 131
+    const DFA_WEIGHT: i64 = 17
+    const WORD_MASK: i64 = 4294967295
+    const START_DFA_STATE: i64 = 1
+    const WILD_CODE: i64 = 0
+    const WILD_FLAG: i64 = 1
+    const ZERO: i64 = 0
+    let base: i64 = mem_alloc_zeroed(TOTAL_BYTES)
+    if base == ZERO {
+        print_i64(ZERO)
+        return
+    }
+    let arena: i64 = base + ZERO
+    write_pattern(storage_base: arena)
+    meta_set(storage_base: arena, meta_index: COUNT_INDEX, stored_value: ZERO)
+    meta_set(storage_base: arena, meta_index: POS_INDEX, stored_value: ZERO)
+    let parsed: i64 = parse_alternation(storage_base: arena)
+    let wild_fragment: i64 = make_char_fragment(storage_base: arena, char_code: WILD_CODE, wild_flag: WILD_FLAG)
+    let prefix_fragment: i64 = star_fragment(storage_base: arena, inner_fragment: wild_fragment)
+    let full_fragment: i64 = concat_fragments(storage_base: arena, left_fragment: prefix_fragment, right_fragment: parsed)
+    let start_nfa_state: i64 = fragment_start(fragment_value: full_fragment)
+    let accept_nfa_state: i64 = fragment_finish(fragment_value: full_fragment)
+    let dfa_states: i64 = build_dfa(storage_base: arena, start_state: start_nfa_state, accept_state: accept_nfa_state)
+    fill_input(storage_base: arena, length: INPUT_BYTES)
+    let scan: i64 = scan_input(storage_base: arena, length: INPUT_BYTES, start_state: START_DFA_STATE)
+    let nfa_states: i64 = meta_get(storage_base: arena, meta_index: COUNT_INDEX)
+    let checksum: i64 = (scan + nfa_states * NFA_WEIGHT + dfa_states * DFA_WEIGHT) & WORD_MASK
+    print_i64(checksum)
+    let freed: i64 = mem_free(base)
+    if freed < ZERO {
+        print_i64(freed)
+    }
+}

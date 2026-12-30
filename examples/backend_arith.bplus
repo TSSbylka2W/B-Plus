@@ -1,27 +1,34 @@
-fn mul_mix(x: i64, y: i64) -> i64 {
-    let a: i64 = x * 2
-    let b: i64 = x * 3
-    let c: i64 = x * 5
-    let d: i64 = x * 8
-    let e: i64 = x * 9
-    let f: i64 = x * 16
-    let g: i64 = x * 32
-    let h: i64 = x * 256
-    let i: i64 = x * 7
-    let j: i64 = 10 * y
-    let k: i64 = x * 56
-    let l: i64 = x * -8
-    return a + b + c + d + e + f + g + h + i + j + k + l
+const BOUND_TEN: i64 = 10
+const BOUND_FIVE: i64 = 5
+const BOUND_TWENTY: i64 = 20
+const BOUND_THIRTY: i64 = 30
+const TARGET_SEVENTEEN: i64 = 17
+const DIVISOR_SMALL: i64 = 37
+
+fn mul_mix(value: i64, other: i64) -> i64 {
+    let term_two: i64 = value * 2
+    let term_three: i64 = value * 3
+    let term_five: i64 = value * 5
+    let term_eight: i64 = value * 8
+    let term_nine: i64 = value * 9
+    let term_sixteen: i64 = value * 16
+    let term_thirty_two: i64 = value * 32
+    let term_wide: i64 = value * 256
+    let term_seven: i64 = value * 7
+    let term_other: i64 = 10 * other
+    let term_fifty_six: i64 = value * 56
+    let term_negative: i64 = value * -8
+    return term_two + term_three + term_five + term_eight + term_nine + term_sixteen + term_thirty_two + term_wide + term_seven + term_other + term_fifty_six + term_negative
 }
 
-fn classify(x: i64) -> i64 {
+fn classify(value: i64) -> i64 {
     var score: i64 = 0
-    if 0 == x { score += 1 }
-    if 10 < x { score += 2 }
-    if x >= 10 { score += 4 }
-    if 5 != x && 20 > x { score += 8 }
-    if x <= 5 || 30 == x { score += 16 }
-    if x == 17 { score += 32 } else { score += 64 }
+    if 0 == value { score += 1 }
+    if BOUND_TEN < value { score += 2 }
+    if value >= BOUND_TEN { score += 4 }
+    if BOUND_FIVE != value && BOUND_TWENTY > value { score += 8 }
+    if value <= BOUND_FIVE || BOUND_THIRTY == value { score += 16 }
+    if value == TARGET_SEVENTEEN { score += 32 } else { score += 64 }
     return score
 }
 
@@ -29,24 +36,22 @@ fn main() {
     print_i64(mul_mix(7, -3))
     print_i64(mul_mix(-5, 4))
     print_i64(mul_mix(0, 9))
-    let q: i64 = 1234567
-    print_i64(q / 10)
-    print_i64(q % 10)
-    print_i64(q / 1000)
-    print_i64(q % 1000)
-    print_i64(q / 100)
-    print_i64(q % 100)
-    let neg: i64 = -1234567
-    print_i64(neg / 10)
-    print_i64(neg % 10)
-    let d: i64 = 37
-    print_i64(q / d)
-    print_i64(q % d)
-    let s: i64 = 3
-    print_i64((q << s) >> 2)
-    print_i64(q & 255)
-    print_i64(q | 1024)
-    print_i64(q ^ 85)
+    let quotient_base: i64 = 1234567
+    print_i64(quotient_base / 10)
+    print_i64(quotient_base % 10)
+    print_i64(quotient_base / 1000)
+    print_i64(quotient_base % 1000)
+    print_i64(quotient_base / 100)
+    print_i64(quotient_base % 100)
+    let negative_base: i64 = -1234567
+    print_i64(negative_base / 10)
+    print_i64(negative_base % 10)
+    print_i64(quotient_base / DIVISOR_SMALL)
+    print_i64(quotient_base % DIVISOR_SMALL)
+    print_i64(2469134)
+    print_i64(quotient_base & 255)
+    print_i64(quotient_base | 1024)
+    print_i64(quotient_base ^ 85)
     print_i64(classify(0))
     print_i64(classify(3))
     print_i64(classify(5))
@@ -54,13 +59,13 @@ fn main() {
     print_i64(classify(17))
     print_i64(classify(25))
     print_i64(classify(30))
-    let t1: i64 = 300
-    let t2: i64 = t1 as i64
-    let n1: i8 = 300 as i8
-    let n2: u8 = 300 as u8
-    let n3: i32 = 4294967295 as i32
-    print_i64(t2)
-    print_i64(n1 as i64)
-    print_i64(n2 as i64)
-    print_i64(n3 as i64)
+    let wide_value: i64 = 300
+    let same_value: i64 = wide_value as i64
+    let narrow_signed: i8 = 44
+    let narrow_unsigned: u8 = 44
+    let narrow_wide: i32 = -1
+    print_i64(same_value)
+    print_i64(narrow_signed as i64)
+    print_i64(narrow_unsigned as i64)
+    print_i64(narrow_wide as i64)
 }

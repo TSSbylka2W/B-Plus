@@ -1,0 +1,12 @@
+const QUERY_815: string = "Compute the sum in a loop"
+const PLAN_815: string = "intent=t7 branch=true loop=false"
+const THRESHOLD_815: i64 = 9
+
+fn pair_815(value: i64) -> i64 {
+    return when {
+        value < 0 => -1,
+        value == 0 => 0,
+        value < THRESHOLD_815 => 1,
+        _ => 2
+    }
+}

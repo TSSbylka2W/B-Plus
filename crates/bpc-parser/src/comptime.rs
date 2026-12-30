@@ -27,7 +27,6 @@ pub fn fold_program(program: &Program) -> Program {
     Program::new(items)
         .with_tests(tests)
         .with_forbid_unsafe(program.forbid_unsafe())
-        .with_allow_legacy_style(program.allow_legacy_style())
 }
 
 pub fn fold_items(items: Vec<Item>) -> Vec<Item> {
@@ -275,19 +274,5 @@ fn fold_call(
     }
     fallback()
 }
-
-fn int_literal(value: i128, span: bpc_diagnostics::ByteSpan) -> Expr {
-    if value >= 0 {
-        return Expr::new(ExprKind::Literal(Literal::Int(value.to_string())), span);
-    }
-    Expr::new(
-        ExprKind::Unary {
-            op: super::ast::UnaryOp::Negate,
-            operand: Box::new(Expr::new(
-                ExprKind::Literal(Literal::Int(value.unsigned_abs().to_string())),
-                span,
-            )),
-        },
-        span,
-    )
-}
+mod comptime_ext1;
+pub use self::comptime_ext1::*;

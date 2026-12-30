@@ -1,3 +1,15 @@
+import "./neuro_tokens_cuda_part1.bplus"
+const BYTE_ONE: i64 = 8
+const BYTE_TWO: i64 = 16
+const BYTE_THREE: i64 = 24
+const BYTE_MASK: i64 = 255
+const LOW_MASK: i64 = 2147483647
+const SIGN_SHIFT: i64 = 31
+const MASK_BYTES: i64 = 32
+const LANE_COUNT: i64 = 8
+const LANE_STRIDE: i64 = 4
+const SECOND_OFFSET: i64 = 64
+const VECTOR_OFFSET: i64 = 32
 fn load_u8(address: i64, byte_offset: i64) -> i64 {
     let view: *u8 = address as *u8
     return view[byte_offset] as i64
@@ -12,28 +24,21 @@ fn store_u8(address: i64, byte_offset: i64, value: i64) {
 }
 
 fn load_u32(address: i64, byte_offset: i64) -> i64 {
-    const BYTE_ONE: i64 = 8
-    const BYTE_TWO: i64 = 16
-    const BYTE_THREE: i64 = 24
     let b0: i64 = load_u8(address, byte_offset)
     let b1: i64 = load_u8(address, byte_offset + 1)
     let b2: i64 = load_u8(address, byte_offset + 2)
     let b3: i64 = load_u8(address, byte_offset + 3)
-    return b0 | (b1 << BYTE_ONE) | (b2 << BYTE_TWO) | (b3 << BYTE_THREE)
+    return b0 | ((b1 & BYTE_MASK) << BYTE_ONE) | ((b2 & BYTE_MASK) << BYTE_TWO) | ((b3 & BYTE_MASK) << BYTE_THREE)
 }
 
 fn store_u32(address: i64, byte_offset: i64, value: i64) {
-    const BYTE_ONE: i64 = 8
-    const BYTE_TWO: i64 = 16
-    const BYTE_THREE: i64 = 24
-    const BYTE_MASK: i64 = 255
     if address < 0 || byte_offset < 0 || value < 0 {
         return
     }
     let b0: i64 = value & BYTE_MASK
     let b1: i64 = (value >> BYTE_ONE) & BYTE_MASK
     let b2: i64 = (value >> BYTE_TWO) & BYTE_MASK
-    let b3: i64 = value >> BYTE_THREE
+    let b3: i64 = (value & 4294967295) >> BYTE_THREE
     store_u8(address: address, byte_offset: byte_offset, value: b0)
     store_u8(address: address, byte_offset: byte_offset + 1, value: b1)
     store_u8(address: address, byte_offset: byte_offset + 2, value: b2)
@@ -41,10 +46,6 @@ fn store_u32(address: i64, byte_offset: i64, value: i64) {
 }
 
 fn load_i32(address: i64, byte_offset: i64) -> i64 {
-    const BYTE_ONE: i64 = 8
-    const BYTE_TWO: i64 = 16
-    const BYTE_THREE: i64 = 24
-    const BYTE_MASK: i64 = 255
     let raw: i64 = load_u32(address, byte_offset)
     let sign_bit: i64 = (raw >> BYTE_THREE) & BYTE_MASK
     if sign_bit >= (BYTE_ONE * BYTE_ONE * BYTE_TWO) {
@@ -54,11 +55,9 @@ fn load_i32(address: i64, byte_offset: i64) -> i64 {
 }
 
 fn galois_add(left_value: i64, right_value: i64) -> i64 {
-    const LOW_MASK: i64 = 2147483647
-    const SIGN_SHIFT: i64 = 31
     const WORD_MASK: i64 = 4294967295
     let raw: i64 = (left_value + right_value) & WORD_MASK
-    return ((raw & LOW_MASK) + (raw >> SIGN_SHIFT)) & WORD_MASK
+    return ((raw & LOW_MASK) + ((raw >> SIGN_SHIFT) & WORD_MASK)) & WORD_MASK
 }
 
 fn sat_add_byte(left_value: i64, right_value: i64) -> i64 {
@@ -78,11 +77,6 @@ fn sat_sub_byte(left_value: i64, right_value: i64) -> i64 {
 }
 
 fn init_token_scratch(region_address: i64, scratch_address: i64) {
-    const MASK_BYTES: i64 = 32
-    const LANE_COUNT: i64 = 8
-    const LANE_STRIDE: i64 = 4
-    const VECTOR_OFFSET: i64 = 32
-    const SECOND_OFFSET: i64 = 64
     if region_address < 0 || scratch_address < 0 {
         return
     }
@@ -103,10 +97,6 @@ fn init_token_scratch(region_address: i64, scratch_address: i64) {
 }
 
 fn update_lanes(region_address: i64, scratch_address: i64, block_offset: i64) {
-    const LANE_COUNT: i64 = 8
-    const LANE_STRIDE: i64 = 4
-    const VECTOR_OFFSET: i64 = 32
-    const SECOND_OFFSET: i64 = 64
     if region_address < 0 || scratch_address < 0 || block_offset < 0 {
         return
     }
@@ -127,8 +117,6 @@ fn update_lanes(region_address: i64, scratch_address: i64, block_offset: i64) {
 }
 
 fn update_mask(region_address: i64, scratch_address: i64, block_offset: i64) {
-    const MASK_BYTES: i64 = 32
-    const VECTOR_OFFSET: i64 = 32
     if region_address < 0 || scratch_address < 0 || block_offset < 0 {
         return
     }
@@ -142,155 +130,4 @@ fn update_mask(region_address: i64, scratch_address: i64, block_offset: i64) {
         store_u8(address: scratch_address, byte_offset: byte_index, value: lowered)
         byte_index += 1
     }
-}
-
-fn process_block(
-    region_address: i64,
-    scratch_address: i64,
-    token_index: i64,
-    tick_index: i64,
-    block_index: i64,
-    acc_value: i64,
-) -> i64 {
-    const BLOCK_STRIDE: i64 = 64
-    const RATE_LIMIT: i64 = 100
-    const RATE_KEEP: i64 = 2
-    const MASK_SLOT: i64 = 31
-    const LOW_BYTE: i64 = 255
-    const ACC_BASE: i64 = 131
-    const WORD_MASK: i64 = 4294967295
-    const MIX_K: i64 = 2654435761
-    const MIX_TOKEN: i64 = 40503
-    const MIX_TICK: i64 = 977
-    const MIX_BIAS: i64 = 17
-    const MASK_SHIFT: i64 = 5
-    if region_address < 0 || scratch_address < 0 || token_index < 0 || tick_index < 0 || block_index < 0 || acc_value < 0 {
-        return 0
-    }
-    let block_offset: i64 = block_index * BLOCK_STRIDE
-    let word: i64 = load_u32(region_address, block_offset)
-    let mixed: i64 = (word ^ (block_index * MIX_K + token_index * MIX_TOKEN + tick_index * MIX_TICK + MIX_BIAS)) & WORD_MASK
-    update_lanes(region_address: region_address, scratch_address: scratch_address, block_offset: block_offset)
-    var acc: i64 = acc_value
-    if (mixed % RATE_LIMIT) < RATE_KEEP {
-        update_mask(region_address: region_address, scratch_address: scratch_address, block_offset: block_offset)
-        let first_slot: i64 = mixed & MASK_SLOT
-        let second_slot: i64 = (mixed >> MASK_SHIFT) & MASK_SLOT
-        let first_byte: i64 = load_u8(scratch_address, first_slot)
-        let second_byte: i64 = load_u8(scratch_address, second_slot)
-        acc = (acc * ACC_BASE + first_byte + second_byte) & WORD_MASK
-    } else {
-        let mixed_low: i64 = mixed & LOW_BYTE
-        acc = (acc * ACC_BASE + word + mixed_low) & WORD_MASK
-    }
-    return acc
-}
-
-fn finalize_tick(region_address: i64, scratch_address: i64, acc_value: i64) -> i64 {
-    const MASK_BYTES: i64 = 32
-    const LANE_COUNT: i64 = 8
-    const LANE_STRIDE: i64 = 4
-    const VECTOR_OFFSET: i64 = 32
-    const SECOND_OFFSET: i64 = 64
-    const ACC_BASE: i64 = 131
-    const LANE_BIAS: i64 = 11
-    const WORD_MASK: i64 = 4294967295
-    if region_address < 0 || scratch_address < 0 || acc_value < 0 {
-        return 0
-    }
-    var acc: i64 = acc_value
-    var lane_index: i64 = 0
-    while lane_index < LANE_COUNT {
-        let lane_offset: i64 = lane_index * LANE_STRIDE
-        let tv_value: i64 = load_i32(scratch_address, VECTOR_OFFSET + lane_offset)
-        let gv_value: i64 = load_u32(scratch_address, SECOND_OFFSET + lane_offset)
-        acc = (acc * ACC_BASE + tv_value + gv_value + LANE_BIAS) & WORD_MASK
-        lane_index += 1
-    }
-    var byte_index: i64 = 0
-    while byte_index < MASK_BYTES {
-        let mask_byte: i64 = load_u8(scratch_address, byte_index)
-        store_u8(address: region_address, byte_offset: byte_index, value: mask_byte)
-        byte_index += 1
-    }
-    return acc
-}
-
-fn run_token_region(region_address: i64, scratch_address: i64, token_index: i64) -> i64 {
-    const TICK_COUNT: i64 = 3
-    const BLOCK_COUNT: i64 = 10240
-    if region_address < 0 || scratch_address < 0 || token_index < 0 {
-        return 0
-    }
-    init_token_scratch(region_address, scratch_address)
-    var acc: i64 = 0
-    var tick_index: i64 = 0
-    while tick_index < TICK_COUNT {
-        var block_index: i64 = 0
-        while block_index < BLOCK_COUNT {
-            acc = process_block(
-                region_address: region_address,
-                scratch_address: scratch_address,
-                token_index: token_index,
-                tick_index: tick_index,
-                block_index: block_index,
-                acc_value: acc,
-            )
-            block_index += 1
-        }
-        acc = finalize_tick(
-            region_address: region_address,
-            scratch_address: scratch_address,
-            acc_value: acc,
-        )
-        tick_index += 1
-    }
-    return acc
-}
-
-#[gpu]
-fn run_token_kernel(
-    buffer_zero_view: *u8,
-    buffer_one_view: *u8,
-    buffer_two_view: *u8,
-    buffer_three_view: *u8,
-    output_view: *u32,
-    scratch_view: *u8,
-) {
-    const REGION_STRIDE: i64 = 655360
-    const SCRATCH_STRIDE: i64 = 128
-    const BUFFER_MASK: i64 = 3
-    const BUFFER_ONE: i64 = 1
-    const BUFFER_TWO: i64 = 2
-    const BUFFER_THREE: i64 = 3
-    const TOKEN_SHIFT: i64 = 2
-    const WORD_STRIDE: i64 = 4
-    let token_index: i64 = gpu_global_id()
-    let buffer_zero: i64 = buffer_zero_view as i64
-    let buffer_one: i64 = buffer_one_view as i64
-    let buffer_two: i64 = buffer_two_view as i64
-    let buffer_three: i64 = buffer_three_view as i64
-    let output_address: i64 = output_view as i64
-    let scratch_address: i64 = scratch_view as i64
-    if buffer_zero <= 0 || buffer_one <= 0 || buffer_two <= 0 || buffer_three <= 0 || output_address <= 0 || scratch_address <= 0 {
-        return
-    }
-    var region_address: i64 = buffer_zero
-    let selector: i64 = token_index & BUFFER_MASK
-    if selector == BUFFER_ONE {
-        region_address = buffer_one
-    } else if selector == BUFFER_TWO {
-        region_address = buffer_two
-    } else if selector == BUFFER_THREE {
-        region_address = buffer_three
-    }
-    let slot_index: i64 = token_index >> TOKEN_SHIFT
-    region_address += slot_index * REGION_STRIDE
-    let token_scratch: i64 = scratch_address + token_index * SCRATCH_STRIDE
-    let contribution: i64 = run_token_region(
-        region_address: region_address,
-        scratch_address: token_scratch,
-        token_index: token_index,
-    )
-    store_u32(address: output_address, byte_offset: token_index * WORD_STRIDE, value: contribution)
 }

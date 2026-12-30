@@ -1,143 +1,209 @@
+const RAW_NET_MAX_IO_BYTES: i64 = 1048576
+const RAW_NET_BURST_BYTES: i64 = 64
+const RAW_NET_MAX_CAPTURE_LEN: i64 = 65535
+const RAW_NET_MAX_CAPTURE_TIMEOUT_MS: i64 = 60000
+const RAW_NET_OK: i64 = 0
+const RAW_NET_ERR: i64 = -1
+const RAW_NET_ERR_EXPIRED: i64 = -2
+const RAW_NET_ERR_IO: i64 = -3
+const RAW_NET_ERR_CLOSE: i64 = -4
+
 struct RawIo {
     handle: i64,
-    buf_addr: i64,
+    buffer: *u8,
     len: i64,
     deadline_ms: i64,
 }
 
 struct RawCapture {
     mode: i64,
-    buf_addr: i64,
+    buffer: *u8,
     len: i64,
     timeout_ms: i64,
 }
 
-fn raw_net_send64(cap: NetRaw, handle: i64, ptr: *u8) -> i64 {
-    let sent: i64 = raw_net_send(handle, ptr, 64, 1000)
-    if sent == 64 {
-        return 0
-    }
-    return -1
+fn raw_net_cap_ready(cap: NetRaw) -> bool {
+    return cap == cap
 }
 
-fn raw_net_send1(cap: NetRaw, handle: i64, ptr: *u8) -> i64 {
-    let sent: i64 = raw_net_send(handle, ptr, 1, 1000)
-    if sent == 1 {
-        return 0
+fn raw_net_io_valid(cap: NetRaw, handle: i64, len: i64, deadline_ms: i64) -> bool {
+    if !raw_net_cap_ready(cap) {
+        return false
     }
-    return -1
+    if handle < 0 || len < 0 || len > RAW_NET_MAX_IO_BYTES || deadline_ms <= 0 {
+        return false
+    }
+    return true
+}
+
+fn raw_net_expired(started: i64, timeout_ms: i64) -> bool {
+    let now: i64 = monotonic_ms()
+    if now < 0 {
+        return true
+    }
+    if now < started {
+        return false
+    }
+    return now - started >= timeout_ms
+}
+
+fn raw_net_send64(cap: NetRaw, handle: i64, buffer_ptr: *u8) -> i64 {
+    if !raw_net_cap_ready(cap) {
+        return RAW_NET_ERR
+    }
+    let sent: i64 = raw_net_send(handle: handle, buffer: buffer_ptr, length: RAW_NET_BURST_BYTES, timeout_ms: 1000)
+    if sent == RAW_NET_BURST_BYTES {
+        return RAW_NET_OK
+    }
+    return RAW_NET_ERR
+}
+
+fn raw_net_send1(cap: NetRaw, handle: i64, buffer_ptr: *u8) -> i64 {
+    if !raw_net_cap_ready(cap) {
+        return RAW_NET_ERR
+    }
+    let sent: i64 = raw_net_send(handle: handle, buffer: buffer_ptr, length: 1, timeout_ms: 1000)
+    if sent == 1 {
+        return RAW_NET_OK
+    }
+    return RAW_NET_ERR
+}
+
+fn raw_net_send_offset(cap: NetRaw, handle: i64, buffer: *u8, offset: i64, deadline_ms: i64) -> i64 {
+    if raw_net_expired(started: 0, timeout_ms: deadline_ms) {
+        return RAW_NET_ERR_EXPIRED
+    }
+    var cursor: *u8 = buffer
+    let pointer: *u8 = (&mut cursor[offset]) as *u8
+    let status: i64 = raw_net_send64(cap: cap, handle: handle, buffer_ptr: pointer)
+    if status != RAW_NET_OK {
+        return RAW_NET_ERR_IO
+    }
+    return RAW_NET_OK
+}
+
+fn raw_net_send_offset1(cap: NetRaw, handle: i64, buffer: *u8, offset: i64, deadline_ms: i64) -> i64 {
+    if raw_net_expired(started: 0, timeout_ms: deadline_ms) {
+        return RAW_NET_ERR_EXPIRED
+    }
+    var cursor: *u8 = buffer
+    let pointer: *u8 = (&mut cursor[offset]) as *u8
+    let status: i64 = raw_net_send1(cap: cap, handle: handle, buffer_ptr: pointer)
+    if status != RAW_NET_OK {
+        return RAW_NET_ERR_IO
+    }
+    return RAW_NET_OK
 }
 
 fn raw_net_send_all(cap: NetRaw, io: RawIo) -> i64 {
-    let handle: i64 = io.handle
-    let buf: *u8 = io.buf_addr as *u8
-    let len: i64 = io.len
-    let deadline_ms: i64 = io.deadline_ms
-    if handle < 0 || len < 0 || len > 1048576 || deadline_ms <= 0 {
-        return -1
+    if !raw_net_io_valid(cap: cap, handle: io.handle, len: io.len, deadline_ms: io.deadline_ms) {
+        return RAW_NET_ERR
     }
     var total: i64 = 0
-    while total + 64 <= len {
-        let now: i64 = monotonic_ms()
-        if now < 0 || now >= deadline_ms {
-            return -2
+    var steps: i64 = 0
+    while io.len - total >= RAW_NET_BURST_BYTES && steps < RAW_NET_MAX_IO_BYTES {
+        let status: i64 = raw_net_send_offset(
+            cap: cap,
+            handle: io.handle,
+            buffer: io.buffer,
+            offset: total,
+            deadline_ms: io.deadline_ms,
+        )
+        if status != RAW_NET_OK {
+            return status
         }
-        let ptr: *u8 = ((buf as i64) + total) as *u8
-        if raw_net_send64(cap, handle, ptr) != 0 {
-            return -3
-        }
-        total = total + 64
+        total = total + RAW_NET_BURST_BYTES
+        steps += 1
     }
-    while total < len {
-        let now: i64 = monotonic_ms()
-        if now < 0 || now >= deadline_ms {
-            return -2
-        }
-        let ptr: *u8 = ((buf as i64) + total) as *u8
-        if raw_net_send1(cap, handle, ptr) != 0 {
-            return -3
+    if total > io.len {
+        return RAW_NET_ERR
+    }
+    while total < io.len && steps < RAW_NET_MAX_IO_BYTES {
+        let status: i64 = raw_net_send_offset1(
+            cap: cap,
+            handle: io.handle,
+            buffer: io.buffer,
+            offset: total,
+            deadline_ms: io.deadline_ms,
+        )
+        if status != RAW_NET_OK {
+            return status
         }
         total = total + 1
+        steps += 1
+    }
+    if total < io.len {
+        return RAW_NET_ERR
     }
     return total
 }
 
 fn raw_net_recv_until(cap: NetRaw, io: RawIo) -> i64 {
-    let handle: i64 = io.handle
-    let buf: *u8 = io.buf_addr as *u8
-    let len: i64 = io.len
-    let deadline_ms: i64 = io.deadline_ms
-    if handle < 0 || len <= 0 || len > 1048576 || deadline_ms <= 0 {
-        return -1
+    if !raw_net_io_valid(cap: cap, handle: io.handle, len: io.len, deadline_ms: io.deadline_ms) {
+        return RAW_NET_ERR
     }
     var total: i64 = 0
-    while total < len {
-        let now: i64 = monotonic_ms()
-        if now < 0 || now >= deadline_ms {
+    var steps: i64 = 0
+    while total < io.len && steps < RAW_NET_MAX_IO_BYTES {
+        if raw_net_expired(started: 0, timeout_ms: io.deadline_ms) {
             if total > 0 {
                 return total
             }
-            return -2
+            return RAW_NET_ERR_EXPIRED
         }
-        let ptr: *u8 = ((buf as i64) + total) as *u8
+        var cursor: *u8 = io.buffer
+        let pointer: *u8 = (&mut cursor[total]) as *u8
         var got: i64 = 0
-        if len - total >= 64 {
-            got = raw_net_recv(handle, ptr, 64, 1)
+        if io.len - total >= RAW_NET_BURST_BYTES {
+            got = raw_net_recv(handle: io.handle, buffer: pointer, length: RAW_NET_BURST_BYTES, timeout_ms: 1)
         } else {
-            got = raw_net_recv(handle, ptr, 1, 1)
+            got = raw_net_recv(handle: io.handle, buffer: pointer, length: 1, timeout_ms: 1)
         }
         if got < 0 {
             if total > 0 {
                 return total
             }
-            return -3
+            return RAW_NET_ERR_IO
         }
         if got == 0 {
             return total
         }
-        if total >= len - got {
-            return len
+        if total >= io.len - got {
+            return io.len
         }
         total = total + got
+        steps += 1
     }
-    return total
+    if total < io.len {
+        return total
+    }
+    return io.len
 }
 
-fn raw_net_capture_once(cap: NetRaw, cfg: RawCapture) -> i64 {
-    let mode: i64 = cfg.mode
-    let buf: *u8 = cfg.buf_addr as *u8
-    let len: i64 = cfg.len
-    let timeout_ms: i64 = cfg.timeout_ms
-    if len <= 0 || len > 65535 || timeout_ms <= 0 || timeout_ms > 60000 {
-        return -1
+fn raw_net_capture_loop(cap: NetRaw, handle: &i64, capture: &RawCapture, started: i64) -> i64 {
+    if !raw_net_cap_ready(cap) {
+        return RAW_NET_ERR_EXPIRED
     }
-    let started: i64 = monotonic_ms()
-    if started < 0 {
-        return -1
-    }
-    let handle: i64 = raw_net_open(mode)
-    if handle < 0 {
-        return -1
+    if *handle < 0 {
+        return RAW_NET_ERR_EXPIRED
     }
     var total: i64 = 0
-    var result: i64 = -2
-    while total < len {
-        let now: i64 = monotonic_ms()
-        if now < 0 || now >= started + timeout_ms {
-            break
-        }
-        let ptr: *u8 = ((buf as i64) + total) as *u8
+    var result: i64 = RAW_NET_ERR_EXPIRED
+    var steps: i64 = 0
+    while total < capture.len && !raw_net_expired(started: started, timeout_ms: capture.timeout_ms) && steps < RAW_NET_MAX_IO_BYTES {
+        var cursor: *u8 = capture.buffer
+        let pointer: *u8 = (&mut cursor[total]) as *u8
         var got: i64 = 0
-        if len - total >= 64 {
-            got = raw_net_recv(handle, ptr, 64, 1)
+        if capture.len - total >= RAW_NET_BURST_BYTES {
+            got = raw_net_recv(handle: *handle, buffer: pointer, length: RAW_NET_BURST_BYTES, timeout_ms: 1)
         } else {
-            got = raw_net_recv(handle, ptr, 1, 1)
+            got = raw_net_recv(handle: *handle, buffer: pointer, length: 1, timeout_ms: 1)
         }
         if got < 0 {
             if total > 0 {
                 result = total
             } else {
-                result = -3
+                result = RAW_NET_ERR_IO
             }
             break
         }
@@ -145,16 +211,39 @@ fn raw_net_capture_once(cap: NetRaw, cfg: RawCapture) -> i64 {
             result = total
             break
         }
-        if total >= len - got {
-            total = len
-            result = len
+        if total >= capture.len - got {
+            total = capture.len
+            result = capture.len
             break
         }
         total = total + got
+        steps += 1
     }
+    if total < capture.len {
+        return result
+    }
+    return total
+}
+
+fn raw_net_capture_once(cap: NetRaw, cfg: RawCapture) -> i64 {
+    if !raw_net_io_valid(cap: cap, handle: 0, len: cfg.len, deadline_ms: cfg.timeout_ms) {
+        return RAW_NET_ERR
+    }
+    if cfg.len <= 0 || cfg.len > RAW_NET_MAX_CAPTURE_LEN || cfg.timeout_ms > RAW_NET_MAX_CAPTURE_TIMEOUT_MS {
+        return RAW_NET_ERR
+    }
+    let started: i64 = monotonic_ms()
+    if started < 0 {
+        return RAW_NET_ERR
+    }
+    let handle: i64 = raw_net_open(cfg.mode)
+    if handle < 0 {
+        return RAW_NET_ERR
+    }
+    let result: i64 = raw_net_capture_loop(cap: cap, handle: &handle, capture: &cfg, started: started)
     let closed: i64 = raw_net_close(handle)
     if closed < 0 {
-        return -4
+        return RAW_NET_ERR_CLOSE
     }
     return result
 }

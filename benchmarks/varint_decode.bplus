@@ -1,31 +1,34 @@
+const HEADER_MARGIN: i64 = 16
+const SHIFT_ONE: i64 = 7
+const SHIFT_TWO: i64 = 14
+const STRIDE: i64 = 3
+const OFFSET_MASK: i64 = 4194303
+const HEADER_BYTES: i64 = 16
+const SEED_BYTES: i64 = 8
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
 fn write_payload(base_pointer: i64, payload_bytes: i64) -> i64 {
-    const HEADER_MARGIN: i64 = 16
     const LOW_MASK: i64 = 127
     const HIGH_BIT: i64 = 128
-    const SHIFT_ONE: i64 = 7
-    const SHIFT_TWO: i64 = 14
-    const STRIDE: i64 = 3
-    const OFFSET_MASK: i64 = 4194303
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     var k: i64 = 0
-    while k < payload_bytes {
+    while (k < payload_bytes) && k < LOOP_ITERATION_CAP_ITEMS {
         let value: i64 = (k >> 1) & 2097151
         let off: i64 = (k & OFFSET_MASK) + HEADER_MARGIN
-        let w0: i64 = mem_write_u8(base_pointer, off, (value & LOW_MASK) | HIGH_BIT)
+        let w0: i64 = mem_write_u8(addr: base_pointer, offset: off, value: (value & LOW_MASK) | HIGH_BIT)
         if w0 < 0 {
             return base_pointer
         }
         let w1: i64 = mem_write_u8(
-            base_pointer,
-            off + 1,
-            ((value >> SHIFT_ONE) & LOW_MASK) | HIGH_BIT,
+            addr: base_pointer,
+            offset: off + 1,
+            value: ((value >> SHIFT_ONE) & LOW_MASK) | HIGH_BIT,
         )
         if w1 < 0 {
             return base_pointer
         }
-        let w2: i64 = mem_write_u8(base_pointer, off + 2, (value >> SHIFT_TWO) & LOW_MASK)
+        let w2: i64 = mem_write_u8(addr: base_pointer, offset: off + 2, value: (value >> SHIFT_TWO) & LOW_MASK)
         if w2 < 0 {
             return base_pointer
         }
@@ -36,15 +39,9 @@ fn write_payload(base_pointer: i64, payload_bytes: i64) -> i64 {
 
 #[init_alloc]
 fn main() {
-    const HEADER_BYTES: i64 = 16
-    const HEADER_MARGIN: i64 = 16
     const LOW_MASK: i64 = 127
-    const SHIFT_ONE: i64 = 7
-    const SHIFT_TWO: i64 = 14
     const BYTE_SHIFT: i64 = 8
     const PAYLOAD_BYTES: i64 = 3000000
-    const STRIDE: i64 = 3
-    const SEED_BYTES: i64 = 8
     let total: i64 = HEADER_MARGIN + PAYLOAD_BYTES
     let base: i64 = mem_alloc(total)
     if base == 0 {
@@ -53,7 +50,7 @@ fn main() {
     let header_bytes: [16]u8 = [66, 80, 76, 85, 64, 66, 15, 0, 7, 0, 0, 0, 0, 0, 0, 0]
     var hi: i64 = 0
     while hi < HEADER_BYTES {
-        let hs: i64 = mem_write_u8(base, hi, header_bytes[hi] as i64)
+        let hs: i64 = mem_write_u8(addr: base, offset: hi, value: header_bytes[hi] as i64)
         if hs < 0 {
             let free_status: i64 = mem_free(base)
             if free_status < 0 {
@@ -68,30 +65,30 @@ fn main() {
     let m1: i64 = mem_read_u8(filled, 1)
     let m2: i64 = mem_read_u8(filled, 2)
     let m3: i64 = mem_read_u8(filled, 3)
-    let magic: i64 = m0 | (m1 << BYTE_SHIFT) | (m2 << 16) | (m3 << 24)
+    let magic: i64 = m0 | ((m1 & 4294967295) << BYTE_SHIFT) | ((m2 & 4294967295) << 16) | ((m3 & 4294967295) << 24)
     let c0: i64 = mem_read_u8(filled, 4)
     let c1: i64 = mem_read_u8(filled, 5)
     let c2: i64 = mem_read_u8(filled, 6)
     let c3: i64 = mem_read_u8(filled, 7)
-    let count: i64 = c0 | (c1 << BYTE_SHIFT) | (c2 << 16) | (c3 << 24)
+    let count: i64 = c0 | ((c1 & 4294967295) << BYTE_SHIFT) | ((c2 & 4294967295) << 16) | ((c3 & 4294967295) << 24)
     var seed: i64 = 0
     var seed_index: i64 = 0
     while seed_index < SEED_BYTES {
         let seed_byte: i64 = mem_read_u8(filled, 8 + seed_index)
-        seed = seed | (seed_byte << (seed_index * BYTE_SHIFT))
+        seed = seed | ((seed_byte & 4294967295) << (seed_index * BYTE_SHIFT))
         seed_index += 1
     }
-    var pos: i64 = HEADER_MARGIN
+    var scan_byte: i64 = HEADER_MARGIN
     var acc: i64 = 0
     var decoded: i64 = 0
-    while pos < total {
-        let b0: i64 = mem_read_u8(filled, pos)
-        let b1: i64 = mem_read_u8(filled, pos + 1)
-        let b2: i64 = mem_read_u8(filled, pos + 2)
-        let value: i64 = (b0 & LOW_MASK) | ((b1 & LOW_MASK) << SHIFT_ONE) | (b2 << SHIFT_TWO)
+    while (scan_byte < total) && scan_byte < LOOP_ITERATION_CAP_ITEMS {
+        let b0: i64 = mem_read_u8(filled, scan_byte)
+        let b1: i64 = mem_read_u8(filled, scan_byte + 1)
+        let b2: i64 = mem_read_u8(filled, scan_byte + 2)
+        let value: i64 = (b0 & LOW_MASK) | ((b1 & LOW_MASK) << SHIFT_ONE) | ((b2 & 4294967295) << SHIFT_TWO)
         acc += value + (magic & 7) + (seed & 3) + (count & 1)
         decoded += 1
-        pos += STRIDE
+        scan_byte += STRIDE
     }
     print_i64(acc + decoded)
     let final_free: i64 = mem_free(filled)

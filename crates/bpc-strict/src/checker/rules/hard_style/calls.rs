@@ -39,29 +39,39 @@ fn check_call(
     functions: &BTreeMap<String, &FunctionItem>,
     out: &mut Vec<Diagnostic>,
 ) {
-    if let ExprKind::Call { callee, args } = &expr.kind
-        && args.len() >= 3
-        && let Some(target) = find_name(callee, functions)
-        && target.params.len() >= 3
-    {
-        let complete_named = expr
-            .named_arguments
-            .as_ref()
-            .is_some_and(|names| names.len() == args.len() && names.iter().all(Option::is_some));
-        if !complete_named {
-            push(
-                ctx,
-                out,
-                "E0523",
-                format!(
-                    "call to `{}` with {} arguments must use named arguments `param: value`",
-                    target.name,
-                    target.params.len()
-                ),
-                expr.span,
-                "write every argument as `param: value` so the call is self-documenting",
-            );
-        }
+    let ExprKind::Call { callee, args } = &expr.kind else {
+        return;
+    };
+    if args.len() < 3 {
+        return;
+    }
+    let requirement = find_name(callee, functions).map_or_else(
+        || match &callee.kind {
+            ExprKind::Identifier(name) => bpc_resolver::builtin_parameters(name)
+                .filter(|parameters| parameters.len() >= 3)
+                .map(|parameters| (name.clone(), parameters.len())),
+            _ => None,
+        },
+        |target| (target.params.len() >= 3).then(|| (target.name.clone(), target.params.len())),
+    );
+    let Some((name, parameter_count)) = requirement else {
+        return;
+    };
+    let complete_named = expr
+        .named_arguments
+        .as_ref()
+        .is_some_and(|names| names.len() == args.len() && names.iter().all(Option::is_some));
+    if !complete_named {
+        push(
+            ctx,
+            out,
+            "E0523",
+            format!(
+                "call to `{name}` with {parameter_count} arguments must use named arguments `param: value`"
+            ),
+            expr.span,
+            "write every argument as `param: value` so the call is self-documenting",
+        );
     }
 }
 

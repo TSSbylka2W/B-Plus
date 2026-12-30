@@ -1,27 +1,45 @@
+import "./simd_hashmap_part1.bplus"
+const MUL_ONE: i64 = 1664525
+const ADD_ONE: i64 = 1013904223
+const MUL_TWO: i64 = 1103515245
+const MUL_THREE: i64 = 12345
+const SHIFT_SIXTEEN: i64 = 16
+const SHIFT_FIFTEEN: i64 = 15
+const SHIFT_THIRTEEN: i64 = 13
+const INITIAL_LIMIT_ITEMS: i64 = 1000000
+const INITIAL_MUL: i64 = 37
+const INITIAL_ADD: i64 = 11
+const EXTRA_MUL: i64 = 53
+const EXTRA_ADD: i64 = 3
+const HIGH_SHIFT: i64 = 32
+const LOW_BIT_MASK: i64 = 1
+const HIGH_MASK: i64 = -4294967296
+const GROUP_SIZE_ITEMS: i64 = 16
+const CTRL_OFFSET_MASK: i64 = 2097151
+const GROUP_MASK_BITS: i64 = 65535
+const GROUPS: i64 = 131072
+const PACK_SHIFT: i64 = 16
+const HASH_SHIFT: i64 = 20
+const CTRL_MASK: i64 = 127
+const CTRL_SET: i64 = 128
+const SLOT_MASK: i64 = 2097151
+const TABLE_OFFSET: i64 = 2097152
+const WORD_INDEX_MASK: i64 = 1048575
+const SLOT_SHIFT: i64 = 1
+const SLOT_BYTES: i64 = 8
+const CTRL_DELETED: i64 = 1
 fn hash_key(key: i64) -> i64 {
     const WORD_MASK: i64 = 4294967295
-    const MUL_ONE: i64 = 1664525
-    const ADD_ONE: i64 = 1013904223
-    const MUL_TWO: i64 = 1103515245
-    const MUL_THREE: i64 = 12345
-    const SHIFT_SIXTEEN: i64 = 16
-    const SHIFT_FIFTEEN: i64 = 15
-    const SHIFT_THIRTEEN: i64 = 13
     var x: i64 = (key * MUL_ONE + ADD_ONE) & WORD_MASK
-    x = ((x ^ (x >> SHIFT_SIXTEEN)) * MUL_TWO) & WORD_MASK
-    x = ((x ^ (x >> SHIFT_FIFTEEN)) * MUL_THREE) & WORD_MASK
-    return (x ^ (x >> SHIFT_THIRTEEN)) & WORD_MASK
+    x = ((x ^ ((x >> SHIFT_SIXTEEN) & WORD_MASK)) * MUL_TWO) & WORD_MASK
+    x = ((x ^ ((x >> SHIFT_FIFTEEN) & WORD_MASK)) * MUL_THREE) & WORD_MASK
+    return (x ^ ((x >> SHIFT_THIRTEEN) & WORD_MASK)) & WORD_MASK
 }
 
 fn value_for_key(key: i64) -> i64 {
     const VALUE_MASK: i64 = 65535
-    const INITIAL_LIMIT: i64 = 1000000
-    const INITIAL_MUL: i64 = 37
-    const INITIAL_ADD: i64 = 11
     const EXTRA_BASE: i64 = 1000001
-    const EXTRA_MUL: i64 = 53
-    const EXTRA_ADD: i64 = 3
-    if key >= 1 && key <= INITIAL_LIMIT {
+    if key >= 1 && key <= INITIAL_LIMIT_ITEMS {
         return (((key - 1) * INITIAL_MUL + INITIAL_ADD) & VALUE_MASK)
     }
     if key >= EXTRA_BASE {
@@ -39,8 +57,6 @@ fn first_bit(mask: i64) -> i64 {
 
 fn extract_key(word: i64, slot: i64) -> i64 {
     const WORD_MASK: i64 = 4294967295
-    const HIGH_SHIFT: i64 = 32
-    const LOW_BIT_MASK: i64 = 1
     if (slot & LOW_BIT_MASK) == 0 {
         return word & WORD_MASK
     }
@@ -49,9 +65,6 @@ fn extract_key(word: i64, slot: i64) -> i64 {
 
 fn merge_key(word: i64, slot: i64, key: i64) -> i64 {
     const WORD_MASK: i64 = 4294967295
-    const HIGH_MASK: i64 = -4294967296
-    const HIGH_SHIFT: i64 = 32
-    const LOW_BIT_MASK: i64 = 1
     if (slot & LOW_BIT_MASK) == 0 {
         return (word & HIGH_MASK) | (key & WORD_MASK)
     }
@@ -59,11 +72,7 @@ fn merge_key(word: i64, slot: i64, key: i64) -> i64 {
 }
 
 fn scan_group(base_pointer: i64, group_offset: i64, ctrl_byte: i64) -> i64 {
-    const GROUP_SIZE: i64 = 16
-    const CTRL_OFFSET_MASK: i64 = 2097151
-    const PACK_SHIFT: i64 = 16
-    const GROUP_MASK_BITS: i64 = 65535
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return 0
     }
     if group_offset < 0 {
@@ -72,7 +81,7 @@ fn scan_group(base_pointer: i64, group_offset: i64, ctrl_byte: i64) -> i64 {
     var match_mask: i64 = 0
     var empty_mask: i64 = 0
     var k: i64 = 0
-    while k < GROUP_SIZE {
+    while k < GROUP_SIZE_ITEMS {
         let ctrl_offset: i64 = (group_offset + k) & CTRL_OFFSET_MASK
         let ctrl: i64 = mem_read_u8(base_pointer, ctrl_offset)
         if ctrl == ctrl_byte {
@@ -83,25 +92,14 @@ fn scan_group(base_pointer: i64, group_offset: i64, ctrl_byte: i64) -> i64 {
         }
         k += 1
     }
-    let packed: i64 = (empty_mask << PACK_SHIFT) & (GROUP_MASK_BITS << PACK_SHIFT)
+    let packed: i64 = ((empty_mask & 4294967295) << PACK_SHIFT) & ((GROUP_MASK_BITS & 4294967295) << PACK_SHIFT)
     return match_mask | packed
 }
 
+#[matrix_kernel]
 fn map_insert(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
-    const GROUPS: i64 = 131072
     const GROUP_MASK: i64 = 131071
-    const GROUP_SIZE: i64 = 16
-    const GROUP_MASK_BITS: i64 = 65535
-    const PACK_SHIFT: i64 = 16
-    const SLOT_MASK: i64 = 2097151
-    const TABLE_OFFSET: i64 = 2097152
-    const WORD_INDEX_MASK: i64 = 1048575
-    const HASH_SHIFT: i64 = 20
-    const CTRL_MASK: i64 = 127
-    const CTRL_SET: i64 = 128
-    const SLOT_SHIFT: i64 = 1
-    const SLOT_BYTES: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     if result[0] < 0 {
@@ -112,13 +110,13 @@ fn map_insert(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
     var group: i64 = h & GROUP_MASK
     var probes: i64 = 0
     while probes < GROUPS {
-        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE
+        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE_ITEMS
         let masks: i64 = scan_group(base_pointer: base_pointer, group_offset: group_offset, ctrl_byte: ctrl_byte)
         let match_mask: i64 = masks & GROUP_MASK_BITS
         let empty_mask: i64 = (masks >> PACK_SHIFT) & GROUP_MASK_BITS
-        var m: i64 = match_mask
-        while m != 0 {
-            let slot: i64 = (group_offset + first_bit(mask: m)) & SLOT_MASK
+        var match_bits: i64 = match_mask
+        while match_bits != 0 {
+            let slot: i64 = (group_offset + first_bit(mask: match_bits)) & SLOT_MASK
             let word_offset: i64 = TABLE_OFFSET + ((slot >> SLOT_SHIFT) & WORD_INDEX_MASK) * SLOT_BYTES
             let word: i64 = mem_read_i64(base_pointer, word_offset)
             let stored_key: i64 = extract_key(word: word, slot: slot)
@@ -126,18 +124,18 @@ fn map_insert(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
                 result[0] = 1
                 return base_pointer
             }
-            m = m & (m - 1)
+            match_bits = match_bits & (match_bits - 1)
         }
         if empty_mask != 0 {
             let slot: i64 = (group_offset + first_bit(mask: empty_mask)) & SLOT_MASK
-            let ctrl_status: i64 = mem_write_u8(base_pointer, slot, ctrl_byte)
+            let ctrl_status: i64 = mem_write_u8(addr: base_pointer, offset: slot, value: ctrl_byte)
             if ctrl_status < 0 {
                 return base_pointer
             }
             let word_offset: i64 = TABLE_OFFSET + ((slot >> SLOT_SHIFT) & WORD_INDEX_MASK) * SLOT_BYTES
             let old_word: i64 = mem_read_i64(base_pointer, word_offset)
             let new_word: i64 = merge_key(word: old_word, slot: slot, key: key)
-            let write_status: i64 = mem_write_i64(base_pointer, word_offset, new_word)
+            let write_status: i64 = mem_write_i64(addr: base_pointer, offset: word_offset, value: new_word)
             if write_status < 0 {
                 return base_pointer
             }
@@ -151,21 +149,10 @@ fn map_insert(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
     return base_pointer
 }
 
+#[matrix_kernel]
 fn map_lookup(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
-    const GROUPS: i64 = 131072
     const GROUP_MASK: i64 = 131071
-    const GROUP_SIZE: i64 = 16
-    const GROUP_MASK_BITS: i64 = 65535
-    const PACK_SHIFT: i64 = 16
-    const SLOT_MASK: i64 = 2097151
-    const TABLE_OFFSET: i64 = 2097152
-    const WORD_INDEX_MASK: i64 = 1048575
-    const HASH_SHIFT: i64 = 20
-    const CTRL_MASK: i64 = 127
-    const CTRL_SET: i64 = 128
-    const SLOT_SHIFT: i64 = 1
-    const SLOT_BYTES: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     if result[0] < 0 {
@@ -176,13 +163,13 @@ fn map_lookup(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
     var group: i64 = h & GROUP_MASK
     var probes: i64 = 0
     while probes < GROUPS {
-        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE
+        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE_ITEMS
         let masks: i64 = scan_group(base_pointer: base_pointer, group_offset: group_offset, ctrl_byte: ctrl_byte)
         let match_mask: i64 = masks & GROUP_MASK_BITS
         let empty_mask: i64 = (masks >> PACK_SHIFT) & GROUP_MASK_BITS
-        var m: i64 = match_mask
-        while m != 0 {
-            let slot: i64 = (group_offset + first_bit(mask: m)) & SLOT_MASK
+        var match_bits: i64 = match_mask
+        while match_bits != 0 {
+            let slot: i64 = (group_offset + first_bit(mask: match_bits)) & SLOT_MASK
             let word_offset: i64 = TABLE_OFFSET + ((slot >> SLOT_SHIFT) & WORD_INDEX_MASK) * SLOT_BYTES
             let word: i64 = mem_read_i64(base_pointer, word_offset)
             let stored_key: i64 = extract_key(word: word, slot: slot)
@@ -190,7 +177,7 @@ fn map_lookup(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
                 result[0] = value_for_key(key: key)
                 return base_pointer
             }
-            m = m & (m - 1)
+            match_bits = match_bits & (match_bits - 1)
         }
         if empty_mask != 0 {
             result[0] = 0
@@ -204,35 +191,23 @@ fn map_lookup(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
 }
 
 fn mark_deleted(base_pointer: i64, slot: i64) -> i64 {
-    const CTRL_DELETED: i64 = 1
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return 0
     }
     if slot < 0 {
         return 0
     }
-    let delete_status: i64 = mem_write_u8(base_pointer, slot, CTRL_DELETED)
+    let delete_status: i64 = mem_write_u8(addr: base_pointer, offset: slot, value: CTRL_DELETED)
     if delete_status < 0 {
-        return 0
+        return delete_status
     }
     return 1
 }
 
+#[matrix_kernel]
 fn map_remove(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
-    const GROUPS: i64 = 131072
     const GROUP_MASK: i64 = 131071
-    const GROUP_SIZE: i64 = 16
-    const GROUP_MASK_BITS: i64 = 65535
-    const PACK_SHIFT: i64 = 16
-    const SLOT_MASK: i64 = 2097151
-    const TABLE_OFFSET: i64 = 2097152
-    const WORD_INDEX_MASK: i64 = 1048575
-    const HASH_SHIFT: i64 = 20
-    const CTRL_MASK: i64 = 127
-    const CTRL_SET: i64 = 128
-    const SLOT_SHIFT: i64 = 1
-    const SLOT_BYTES: i64 = 8
-    if base_pointer <= 0 {
+    if base_pointer == 0 || base_pointer < 0 {
         return base_pointer
     }
     if result[0] < 0 {
@@ -243,13 +218,13 @@ fn map_remove(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
     var group: i64 = h & GROUP_MASK
     var probes: i64 = 0
     while probes < GROUPS {
-        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE
+        let group_offset: i64 = (group & GROUP_MASK) * GROUP_SIZE_ITEMS
         let masks: i64 = scan_group(base_pointer: base_pointer, group_offset: group_offset, ctrl_byte: ctrl_byte)
         let match_mask: i64 = masks & GROUP_MASK_BITS
         let empty_mask: i64 = (masks >> PACK_SHIFT) & GROUP_MASK_BITS
-        var m: i64 = match_mask
-        while m != 0 {
-            let slot: i64 = (group_offset + first_bit(mask: m)) & SLOT_MASK
+        var match_bits: i64 = match_mask
+        while match_bits != 0 {
+            let slot: i64 = (group_offset + first_bit(mask: match_bits)) & SLOT_MASK
             let word_offset: i64 = TABLE_OFFSET + ((slot >> SLOT_SHIFT) & WORD_INDEX_MASK) * SLOT_BYTES
             let word: i64 = mem_read_i64(base_pointer, word_offset)
             let stored_key: i64 = extract_key(word: word, slot: slot)
@@ -257,7 +232,7 @@ fn map_remove(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
                 result[0] = mark_deleted(base_pointer: base_pointer, slot: slot)
                 return base_pointer
             }
-            m = m & (m - 1)
+            match_bits = match_bits & (match_bits - 1)
         }
         if empty_mask != 0 {
             result[0] = 0
@@ -268,119 +243,4 @@ fn map_remove(base_pointer: i64, key: i64, result: &mut [1]i64) -> i64 {
     }
     result[0] = 0
     return base_pointer
-}
-
-fn process_remove(base_pointer: i64, index: i64, result: &mut [1]i64) -> i64 {
-    const OFFSET_MOD: i64 = 3
-    const KEY_SHIFT: i64 = 1
-    if base_pointer <= 0 {
-        return base_pointer
-    }
-    if result[0] < 0 {
-        return base_pointer
-    }
-    if index < 0 {
-        return base_pointer
-    }
-    let remainder: i64 = index - (index / OFFSET_MOD) * OFFSET_MOD
-    result[0] = 0
-    if remainder == 0 {
-        return map_remove(base_pointer: base_pointer, key: index + KEY_SHIFT, result: result)
-    }
-    return base_pointer
-}
-
-#[init_alloc]
-fn main() {
-    const CTRL_BYTES: i64 = 2097152
-    const TABLE_BYTES: i64 = 8388608
-    const INITIAL_COUNT: i64 = 1000000
-    const EXTRA_COUNT: i64 = 200000
-    const EXTRA_BASE: i64 = 1000001
-    const OFFSET_MOD: i64 = 3
-    const KEY_MASK: i64 = 255
-    const HASH_MUL: i64 = 131
-    const WORD_MASK: i64 = 4294967295
-    const WEIGHT_INSERTED: i64 = 7
-    const WEIGHT_REMOVED: i64 = 13
-    const WEIGHT_EXTRA: i64 = 17
-    let allocated: i64 = mem_alloc_zeroed(CTRL_BYTES + TABLE_BYTES)
-    if allocated == 0 {
-        return
-    }
-    var base: i64 = allocated
-    var result: [1]i64 = [0; 1]
-    var inserted: i64 = 0
-    var i: i64 = 0
-    while i < INITIAL_COUNT {
-        let key: i64 = i + 1
-        let next_base: i64 = map_insert(base_pointer: base, key: key, result: &mut result)
-        base = next_base
-        if result[0] != 0 {
-            inserted += 1
-        }
-        i += 1
-    }
-    var sum1: i64 = 0
-    i = 0
-    while i < INITIAL_COUNT {
-        let key: i64 = i + 1
-        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
-        base = next_base
-        let found: i64 = result[0]
-        sum1 = (sum1 * HASH_MUL + found * (key & KEY_MASK) + WEIGHT_INSERTED) & WORD_MASK
-        i += 1
-    }
-    var removed: i64 = 0
-    i = 0
-    while i < INITIAL_COUNT {
-        let next_base: i64 = process_remove(base_pointer: base, index: i, result: &mut result)
-        base = next_base
-        if result[0] != 0 {
-            removed += 1
-        }
-        i += 1
-    }
-    var sum2: i64 = 0
-    i = 0
-    while i < INITIAL_COUNT {
-        let key: i64 = i + 1
-        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
-        base = next_base
-        let found: i64 = result[0]
-        sum2 = (sum2 * HASH_MUL + found + key) & WORD_MASK
-        i += 1
-    }
-    var extra_inserted: i64 = 0
-    i = 0
-    while i < EXTRA_COUNT {
-        let key: i64 = i + EXTRA_BASE
-        let next_base: i64 = map_insert(base_pointer: base, key: key, result: &mut result)
-        base = next_base
-        if result[0] != 0 {
-            extra_inserted += 1
-        }
-        i += 1
-    }
-    var sum3: i64 = 0
-    i = 0
-    while i < EXTRA_COUNT {
-        let key: i64 = i + EXTRA_BASE
-        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
-        base = next_base
-        let found: i64 = result[0]
-        sum3 = (sum3 * HASH_MUL + found + (key & KEY_MASK)) & WORD_MASK
-        i += 1
-    }
-    let checksum: i64 = (inserted * WEIGHT_INSERTED
-        + removed * WEIGHT_REMOVED
-        + extra_inserted * WEIGHT_EXTRA
-        + sum1
-        + sum2
-        + sum3) & WORD_MASK
-    print_i64(checksum)
-    let free_status: i64 = mem_free(base)
-    if free_status < 0 {
-        print_i64(free_status)
-    }
 }

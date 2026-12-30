@@ -1,21 +1,21 @@
-// Longest Collatz chain for n < 1_000_000
+const LIMIT_ITEMS: i64 = 1000000
+#[matrix_kernel]
 fn main() {
-    const LIMIT: i64 = 1000000
-    var best: i64 = 0;
-    var n: i64 = 1;
-    while n < LIMIT {
-        var x: i64 = n;
-        var len: i64 = 1;
+    var best: i64 = 0
+    var n: i64 = 1
+    while n < LIMIT_ITEMS {
+        var x: i64 = n
+        var len: i64 = 1
         while x != 1 {
             if x % 2 == 0 {
-                x = x / 2;
+                x = x / 2
             } else {
-                x = 3 * x + 1;
+                x = 3 * x + 1
             }
-            len += 1;
+            len += 1
         }
-        if len > best { best = len; }
-        n += 1;
+        if len > best { best = len }
+        n += 1
     }
-    print_i64(best);
+    print_i64(best)
 }

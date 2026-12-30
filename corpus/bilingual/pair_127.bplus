@@ -1,0 +1,12 @@
+const QUERY_127: string = "Classify a number by threshold"
+const PLAN_127: string = "intent=t7 branch=true loop=false"
+const THRESHOLD_127: i64 = 9
+
+fn pair_127(value: i64) -> i64 {
+    return when {
+        value < 0 => -1,
+        value == 0 => 0,
+        value < THRESHOLD_127 => 1,
+        _ => 2
+    }
+}

@@ -1,6 +1,7 @@
+use super::plan_helpers::{handler_reachability, timeout_literal};
 use crate::plan_graph::{PlanGraph, PlanState, build_plan_graph};
 use bpc_diagnostics::{Diagnostic, Severity, Stage};
-use bpc_parser::ast::{Expr, ExprKind, ItemKind, Literal, Program, StateMember, UnaryOp};
+use bpc_parser::ast::{ItemKind, Program, StateMember};
 
 pub(super) fn plan_diagnostics(program: &Program, file: &str) -> Vec<Diagnostic> {
     let Some(graph) = build_plan_graph(program) else {
@@ -18,7 +19,6 @@ pub(super) fn plan_diagnostics(program: &Program, file: &str) -> Vec<Diagnostic>
     push_invalid_timeouts(program, file, &mut diagnostics);
     diagnostics
 }
-
 fn push_invalid_timeouts(program: &Program, file: &str, diagnostics: &mut Vec<Diagnostic>) {
     for item in program.items() {
         let ItemKind::State(state) = &item.kind else {
@@ -44,18 +44,6 @@ fn push_invalid_timeouts(program: &Program, file: &str, diagnostics: &mut Vec<Di
                 );
             }
         }
-    }
-}
-
-fn timeout_literal(expr: &Expr) -> Option<i64> {
-    match &expr.kind {
-        ExprKind::Literal(Literal::Int(text)) => text.replace('_', "").parse().ok(),
-        ExprKind::Paren(inner) => timeout_literal(inner),
-        ExprKind::Unary {
-            op: UnaryOp::Negate,
-            operand,
-        } => timeout_literal(operand).and_then(i64::checked_neg),
-        _ => None,
     }
 }
 
@@ -180,20 +168,6 @@ fn push_unhandled_fires(graph: &PlanGraph, file: &str, diagnostics: &mut Vec<Dia
         };
         push(diagnostics, "E0459", message, fire.span, &help, file);
     }
-}
-
-fn handler_reachability(graph: &PlanGraph, event: &str) -> (bool, bool) {
-    let mut handled_any = false;
-    let mut handled_reachable = false;
-    for state in &graph.states {
-        for transition in &state.transitions {
-            if transition.event == event {
-                handled_any = true;
-                handled_reachable |= state.reachable;
-            }
-        }
-    }
-    (handled_any, handled_reachable)
 }
 
 fn push(

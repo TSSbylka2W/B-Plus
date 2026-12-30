@@ -1,11 +1,17 @@
 import "../std/http.bplus"
 
+const HTTP_METHOD: string = "POST"
+const HTTP_PATH: string = "/items"
+const HTTP_PAYLOAD: string = "hello"
+const HTTP_CONTENT_TYPE: string = "text/plain"
+const HTTP_RESPONSE_BODY: string = "created"
+
 fn main() {
-    let request: string = http_request("POST", "/items", "hello")
+    let request: string = http_request(HTTP_METHOD, HTTP_PATH, HTTP_PAYLOAD)
     print(http_method(request))
     print(http_request_path(request))
     print(http_header_value(request, "Content-Length"))
-    let response: string = http_response(201, "text/plain", "created")
+    let response: string = http_response(201, HTTP_CONTENT_TYPE, HTTP_RESPONSE_BODY)
     print_i64(http_status_code(response))
     print(http_body(response))
     print(http_status_text(404))

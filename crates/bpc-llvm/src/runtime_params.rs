@@ -3,6 +3,8 @@ use bpc_hir::BuiltinFunction;
 
 pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
     match kind {
+        BuiltinFunction::AvailableParallelism => Vec::new(),
+        BuiltinFunction::ParallelBatch => vec![I64, I64, PTR, I64, PTR],
         BuiltinFunction::Print
         | BuiltinFunction::Len
         | BuiltinFunction::Strlen
@@ -33,6 +35,12 @@ pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
         BuiltinFunction::Strcmp | BuiltinFunction::StrConcat => vec![PTR, PTR],
         BuiltinFunction::MinI64
         | BuiltinFunction::MaxI64
+        | BuiltinFunction::CheckedAddI64
+        | BuiltinFunction::CheckedAddI64Ok
+        | BuiltinFunction::CheckedMulI64
+        | BuiltinFunction::CheckedMulI64Ok
+        | BuiltinFunction::SaturatingAddI64
+        | BuiltinFunction::SaturatingMulI64
         | BuiltinFunction::ThreadSpawn
         | BuiltinFunction::AtomicStore
         | BuiltinFunction::AtomicAdd
@@ -48,6 +56,7 @@ pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
             vec![PTR, PTR, I64]
         }
         BuiltinFunction::MemFindPattern => vec![PTR, I64, PTR, I64],
+        BuiltinFunction::StrFindByte => vec![PTR, I64, I64],
         BuiltinFunction::TaintSliceChecked => vec![PTR, I64, I64, I64],
         BuiltinFunction::MemSet | BuiltinFunction::MemWriteU8 | BuiltinFunction::MemWriteI64 => {
             vec![PTR, I64, I64]

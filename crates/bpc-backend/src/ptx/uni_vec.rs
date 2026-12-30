@@ -160,22 +160,28 @@ impl Uni<'_> {
         let right_space = self.space_of(right);
         let load_op = scalar_load_op(&elem_ty)?;
         let target = self.reg_of(dest);
-        let accumulate = if op == BinaryOp::NotEqual {
-            "or"
-        } else {
-            "and"
+        let is_float = matches!(elem_ty, Ty::F32 | Ty::F64);
+        let cmp = match op {
+            BinaryOp::Equal => "eq",
+            BinaryOp::NotEqual => {
+                if is_float {
+                    "neu"
+                } else {
+                    "ne"
+                }
+            }
+            BinaryOp::Less => "lt",
+            BinaryOp::LessEqual => "le",
+            BinaryOp::Greater => "gt",
+            BinaryOp::GreaterEqual => "ge",
+            _ => return Err(BackendError::new("unsupported vector comparison")),
         };
-        let _ = writeln!(
-            self.out,
-            "    mov.u32 {target}, {};",
-            u32::from(op != BinaryOp::NotEqual)
-        );
+        let _ = writeln!(self.out, "    mov.u32 {target}, 1;");
         let suffix = match &elem_ty {
             Ty::F32 => "f32",
             Ty::F64 => "f64",
             other => int_suffix(other),
         };
-        let cmp = if op == BinaryOp::NotEqual { "ne" } else { "eq" };
         for lane in 0..u64::from(lanes) {
             let offset = lane * elem_bytes;
             let lhs = scratch(self, &elem_ty);
@@ -196,10 +202,7 @@ impl Uni<'_> {
             );
             let _ = writeln!(self.out, "    setp.{cmp}.{suffix} {pred}, {lhs}, {rhs};");
             let _ = writeln!(self.out, "    selp.b32 {lane_value}, 1, 0, {pred};");
-            let _ = writeln!(
-                self.out,
-                "    {accumulate}.b32 {target}, {target}, {lane_value};"
-            );
+            let _ = writeln!(self.out, "    and.b32 {target}, {target}, {lane_value};");
         }
         Ok(())
     }

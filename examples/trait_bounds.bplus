@@ -3,8 +3,8 @@ pure trait Score {
 }
 
 struct Pair {
-    a: i64,
-    b: i64,
+    left: i64,
+    right: i64,
 }
 
 impl Score for i64 {
@@ -12,7 +12,7 @@ impl Score for i64 {
 }
 
 impl Score for Pair {
-    fn score(x: Pair) -> i64 { return x.a + x.b }
+    fn score(x: Pair) -> i64 { return x.left + x.right }
 }
 
 fn apply<T: Score>(x: T) -> i64 {
@@ -21,6 +21,6 @@ fn apply<T: Score>(x: T) -> i64 {
 
 fn main() {
     print_i64(apply::<i64>(41))
-    print_i64(apply::<Pair>(Pair { a: 20, b: 22 }))
+    print_i64(apply::<Pair>(Pair { left: 20, right: 22 }))
     print_i64(apply::<i64>(1))
 }

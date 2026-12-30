@@ -11,6 +11,8 @@ enum Shape {
     Rect(i64, i64),
 }
 
+const BAG_LABEL: string = "kit"
+
 #[derive(Clone, Eq, Debug)]
 struct Bag {
     label: string
@@ -34,12 +36,12 @@ fn show_twice<T: Clone + Eq + Debug>(x: T) -> T {
 }
 
 fn main() {
-    let p: Point = Point { x: 3, y: 4 }
-    let q: Point = Point.clone(p)
-    print(Point.debug(q))
-    print_bool(Point.eq(p, q))
+    let point: Point = Point { x: 3, y: 4 }
+    let point_copy: Point = Point.clone(point)
+    print(Point.debug(point_copy))
+    print_bool(Point.eq(point, point_copy))
     let moved: Point = Point { x: 3, y: 5 }
-    print_bool(Point.eq(p, moved))
+    print_bool(Point.eq(point, moved))
 
     let dot: Shape = Shape.Dot
     let circle: Shape = Shape.Circle(7)
@@ -53,7 +55,7 @@ fn main() {
     let ok: bool = true
     print(Point.debug(Point { x: 1, y: 2 }))
 
-    var bag: Bag = Bag { label: "kit", point: p, values: [5, 6, 7] }
+    var bag: Bag = Bag { label: BAG_LABEL, point: point, values: [5, 6, 7] }
     let bag_copy: Bag = Bag.clone(bag)
     print(Bag.debug(bag_copy))
     print_bool(Bag.eq(bag, bag_copy))

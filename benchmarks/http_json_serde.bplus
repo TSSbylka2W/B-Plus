@@ -1,13 +1,36 @@
+import "./http_json_serde_part1.bplus"
+import "./http_json_serde_part2.bplus"
+import "./http_json_serde_part3.bplus"
+const WORK_BYTES: i64 = 65536
+const BYTE_MASK: i64 = 255
+const ZERO_CHAR: i64 = 48
+const C_LBRACE: i64 = 123
+const C_RBRACE: i64 = 125
+const C_D: i64 = 100
+const C_N: i64 = 110
+const C_S: i64 = 115
+const C_T: i64 = 116
+const C_E: i64 = 101
+const C_M: i64 = 109
+const C_SPACE: i64 = 32
+const C_TAB: i64 = 9
+const C_LF: i64 = 10
+const C_CR: i64 = 13
+const C_COMMA: i64 = 44
+const C_RBRACKET: i64 = 93
+const C_QUOTE: i64 = 34
+const C_LBRACKET: i64 = 91
+const C_COLON: i64 = 58
+const C_BACKSLASH: i64 = 92
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
 fn put_byte(storage_base: i64, byte_offset: i64, byte_value: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
-    const BYTE_MASK: i64 = 255
     if storage_base <= 0 {
         return byte_offset
     }
     if byte_offset < 0 || byte_offset >= WORK_BYTES {
         return byte_offset
     }
-    let write_status: i64 = mem_write_u8(storage_base, byte_offset, byte_value & BYTE_MASK)
+    let write_status: i64 = mem_write_u8(addr: storage_base, offset: byte_offset, value: byte_value & BYTE_MASK)
     if write_status < 0 {
         return byte_offset
     }
@@ -15,7 +38,6 @@ fn put_byte(storage_base: i64, byte_offset: i64, byte_value: i64) -> i64 {
 }
 
 fn get_byte(storage_base: i64, byte_offset: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
     if storage_base <= 0 {
         return 0
     }
@@ -26,7 +48,6 @@ fn get_byte(storage_base: i64, byte_offset: i64) -> i64 {
 }
 
 fn bounds_ok(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
     if storage_base <= 0 {
         return 0
     }
@@ -40,9 +61,7 @@ fn bounds_ok(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
 }
 
 fn append_digits(storage_base: i64, cursor: i64, number_value: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
     const BASE_TEN: i64 = 10
-    const ZERO_CHAR: i64 = 48
     if storage_base <= 0 {
         return cursor
     }
@@ -65,19 +84,7 @@ fn append_digits(storage_base: i64, cursor: i64, number_value: i64) -> i64 {
 }
 
 fn build_json(storage_base: i64, identifier: i64, count_value: i64, item_index: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
-    const C_LBRACE: i64 = 123
-    const C_RBRACE: i64 = 125
-    const C_QUOTE: i64 = 34
-    const C_COLON: i64 = 58
-    const C_COMMA: i64 = 44
     const C_I: i64 = 105
-    const C_D: i64 = 100
-    const C_N: i64 = 110
-    const C_S: i64 = 115
-    const C_T: i64 = 116
-    const C_E: i64 = 101
-    const C_M: i64 = 109
     if storage_base <= 0 {
         return 0
     }
@@ -118,10 +125,6 @@ fn build_json(storage_base: i64, identifier: i64, count_value: i64, item_index: 
 }
 
 fn is_whitespace(code: i64) -> i64 {
-    const C_SPACE: i64 = 32
-    const C_TAB: i64 = 9
-    const C_LF: i64 = 10
-    const C_CR: i64 = 13
     if code == C_SPACE {
         return 1
     }
@@ -138,9 +141,6 @@ fn is_whitespace(code: i64) -> i64 {
 }
 
 fn is_delimiter(code: i64) -> i64 {
-    const C_COMMA: i64 = 44
-    const C_RBRACE: i64 = 125
-    const C_RBRACKET: i64 = 93
     if is_whitespace(code) != 0 {
         return 1
     }
@@ -157,10 +157,6 @@ fn is_delimiter(code: i64) -> i64 {
 }
 
 fn is_forbidden(code: i64) -> i64 {
-    const C_QUOTE: i64 = 34
-    const C_LBRACE: i64 = 123
-    const C_LBRACKET: i64 = 91
-    const C_COLON: i64 = 58
     if code == C_QUOTE {
         return 1
     }
@@ -177,7 +173,6 @@ fn is_forbidden(code: i64) -> i64 {
 }
 
 fn skip_ws(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
     if storage_base <= 0 {
         return start_offset
     }
@@ -185,7 +180,7 @@ fn skip_ws(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
         return start_offset
     }
     var position: i64 = start_offset
-    while position < text_length {
+    while (position < text_length) && position < LOOP_ITERATION_CAP_ITEMS {
         let code: i64 = get_byte(storage_base, position)
         if is_whitespace(code) != 0 {
             position += 1
@@ -197,9 +192,6 @@ fn skip_ws(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
 }
 
 fn skip_string(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
-    const C_QUOTE: i64 = 34
-    const C_BACKSLASH: i64 = 92
     if storage_base <= 0 {
         return -1
     }
@@ -210,7 +202,7 @@ fn skip_string(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
         return -1
     }
     var position: i64 = start_offset + 1
-    while position < text_length {
+    while (position < text_length) && position < LOOP_ITERATION_CAP_ITEMS {
         let code: i64 = get_byte(storage_base, position)
         if code == C_QUOTE {
             return position + 1
@@ -225,7 +217,6 @@ fn skip_string(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
 }
 
 fn skip_primitive(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
     if storage_base <= 0 {
         return -1
     }
@@ -233,7 +224,7 @@ fn skip_primitive(storage_base: i64, start_offset: i64, text_length: i64) -> i64
         return -1
     }
     var position: i64 = start_offset
-    while position < text_length {
+    while (position < text_length) && position < LOOP_ITERATION_CAP_ITEMS {
         let code: i64 = get_byte(storage_base, position)
         if is_delimiter(code) != 0 {
             break
@@ -250,8 +241,6 @@ fn skip_primitive(storage_base: i64, start_offset: i64, text_length: i64) -> i64
 }
 
 fn validate_member(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const C_COLON: i64 = 58
-    const C_QUOTE: i64 = 34
     var position: i64 = skip_string(storage_base: storage_base, start_offset: start_offset, text_length: text_length)
     if position < 0 {
         return -1
@@ -271,746 +260,4 @@ fn validate_member(storage_base: i64, start_offset: i64, text_length: i64) -> i6
         return skip_string(storage_base: storage_base, start_offset: position, text_length: text_length)
     }
     return skip_primitive(storage_base: storage_base, start_offset: position, text_length: text_length)
-}
-
-fn validate_object(storage_base: i64, start_offset: i64, text_length: i64) -> i64 {
-    const C_LBRACE: i64 = 123
-    const C_RBRACE: i64 = 125
-    const C_COMMA: i64 = 44
-    var position: i64 = skip_ws(storage_base: storage_base, start_offset: start_offset, text_length: text_length)
-    if position >= text_length {
-        return -1
-    }
-    if get_byte(storage_base, position) != C_LBRACE {
-        return -1
-    }
-    position = skip_ws(storage_base: storage_base, start_offset: position + 1, text_length: text_length)
-    if position < text_length && get_byte(storage_base, position) == C_RBRACE {
-        return position + 1
-    }
-    while position < text_length {
-        position = validate_member(storage_base: storage_base, start_offset: position, text_length: text_length)
-        if position < 0 {
-            return -1
-        }
-        position = skip_ws(storage_base: storage_base, start_offset: position, text_length: text_length)
-        if position >= text_length {
-            return -1
-        }
-        let separator: i64 = get_byte(storage_base, position)
-        if separator == C_RBRACE {
-            return position + 1
-        }
-        if separator != C_COMMA {
-            return -1
-        }
-        position = skip_ws(storage_base: storage_base, start_offset: position + 1, text_length: text_length)
-    }
-    return -1
-}
-
-fn json_valid(storage_base: i64, text_length: i64) -> i64 {
-    const C_LBRACE: i64 = 123
-    if bounds_ok(storage_base: storage_base, start_offset: 0, text_length: text_length) == 0 {
-        return 0
-    }
-    var position: i64 = skip_ws(storage_base: storage_base, start_offset: 0, text_length: text_length)
-    if position >= text_length {
-        return 0
-    }
-    if get_byte(storage_base, position) != C_LBRACE {
-        return 0
-    }
-    position = validate_object(storage_base: storage_base, start_offset: position, text_length: text_length)
-    if position < 0 {
-        return 0
-    }
-    position = skip_ws(storage_base: storage_base, start_offset: position, text_length: text_length)
-    if position == text_length {
-        return 1
-    }
-    return 0
-}
-
-fn key_matches(storage_base: i64, position: i64, text_length: i64, key_kind: i64) -> i64 {
-    const QUOTE_CHAR: i64 = 34
-    const CHAR_I: i64 = 105
-    const CHAR_D: i64 = 100
-    const CHAR_N: i64 = 110
-    const CHAR_S: i64 = 115
-    const KEY_SPAN: i64 = 4
-    const ID_KIND: i64 = 0
-    const N_KIND: i64 = 1
-    if text_length < KEY_SPAN {
-        return 0
-    }
-    if position < 0 || position > text_length - KEY_SPAN {
-        return 0
-    }
-    if get_byte(storage_base, position) != QUOTE_CHAR {
-        return 0
-    }
-    let c1: i64 = get_byte(storage_base, position + 1)
-    let c2: i64 = get_byte(storage_base, position + 2)
-    if key_kind == ID_KIND {
-        if c1 == CHAR_I && c2 == CHAR_D && get_byte(storage_base, position + KEY_SPAN - 1) == QUOTE_CHAR {
-            return KEY_SPAN
-        }
-        return 0
-    }
-    if c2 != QUOTE_CHAR {
-        return 0
-    }
-    if key_kind == N_KIND {
-        if c1 == CHAR_N {
-            return KEY_SPAN - 1
-        }
-        return 0
-    }
-    if c1 == CHAR_S {
-        return KEY_SPAN - 1
-    }
-    return 0
-}
-
-fn probe_key(storage_base: i64, position: i64, text_length: i64, key_kind: i64) -> i64 {
-    const C_COLON: i64 = 58
-    let match_length: i64 = key_matches(storage_base: storage_base, position: position, text_length: text_length, key_kind: key_kind)
-    if match_length <= 0 {
-        return -1
-    }
-    var next_position: i64 = skip_ws(storage_base: storage_base, start_offset: position + match_length, text_length: text_length)
-    if next_position >= text_length {
-        return -1
-    }
-    if get_byte(storage_base, next_position) != C_COLON {
-        return -1
-    }
-    next_position = skip_ws(storage_base: storage_base, start_offset: next_position + 1, text_length: text_length)
-    if next_position >= text_length {
-        return -1
-    }
-    return next_position
-}
-
-fn find_value(storage_base: i64, text_length: i64, key_kind: i64) -> i64 {
-    if bounds_ok(storage_base: storage_base, start_offset: 0, text_length: text_length) == 0 {
-        return -1
-    }
-    var position: i64 = 0
-    while position < text_length {
-        let value_position: i64 = probe_key(storage_base: storage_base, position: position, text_length: text_length, key_kind: key_kind)
-        if value_position >= 0 {
-            return value_position
-        }
-        position += 1
-    }
-    return -1
-}
-
-fn get_i64_value(storage_base: i64, text_length: i64, key_kind: i64) -> i64 {
-    const C_MINUS: i64 = 45
-    const ZERO_CHAR: i64 = 48
-    const NINE_CHAR: i64 = 57
-    const BASE_TEN: i64 = 10
-    let start_position: i64 = find_value(storage_base: storage_base, text_length: text_length, key_kind: key_kind)
-    if start_position < 0 {
-        return 0
-    }
-    var position: i64 = start_position
-    var sign: i64 = 1
-    if get_byte(storage_base, position) == C_MINUS {
-        sign = -1
-        position += 1
-    }
-    var parsed: i64 = 0
-    while position < text_length {
-        let code: i64 = get_byte(storage_base, position)
-        if code < ZERO_CHAR || code > NINE_CHAR {
-            break
-        }
-        parsed = parsed * BASE_TEN + (code - ZERO_CHAR)
-        position += 1
-    }
-    return parsed * sign
-}
-
-fn decode_escape(code: i64) -> i64 {
-    const CHAR_N: i64 = 110
-    const CHAR_R: i64 = 114
-    const CHAR_T: i64 = 116
-    const LF_CHAR: i64 = 10
-    const CR_CHAR: i64 = 13
-    const TAB_CHAR: i64 = 9
-    if code == CHAR_N {
-        return LF_CHAR
-    }
-    if code == CHAR_R {
-        return CR_CHAR
-    }
-    if code == CHAR_T {
-        return TAB_CHAR
-    }
-    return code
-}
-
-fn get_string_packed(storage_base: i64, text_length: i64, key_kind: i64) -> i64 {
-    const C_QUOTE: i64 = 34
-    const C_BACKSLASH: i64 = 92
-    const PACK_SHIFT: i64 = 8
-    const BYTE_MASK: i64 = 255
-    const FIRST_CHAR_COUNT: i64 = 1
-    let start_position: i64 = find_value(storage_base: storage_base, text_length: text_length, key_kind: key_kind)
-    if start_position < 0 {
-        return 0
-    }
-    if get_byte(storage_base, start_position) != C_QUOTE {
-        return 0
-    }
-    var position: i64 = start_position + 1
-    var decoded_count: i64 = 0
-    var first_byte: i64 = 0
-    while position < text_length {
-        let code: i64 = get_byte(storage_base, position)
-        if code == C_QUOTE {
-            return (decoded_count << PACK_SHIFT) | first_byte
-        }
-        var stride: i64 = 1
-        var decoded: i64 = code
-        if code == C_BACKSLASH && position + 1 < text_length {
-            decoded = decode_escape(get_byte(storage_base, position + 1))
-            stride = 2
-        }
-        decoded_count += 1
-        if decoded_count == FIRST_CHAR_COUNT {
-            first_byte = decoded & BYTE_MASK
-        }
-        position += stride
-    }
-    return 0
-}
-
-fn append_reason(storage_base: i64, cursor: i64, code: i64) -> i64 {
-    const STATUS_OK: i64 = 200
-    const C_CAP_O: i64 = 79
-    const C_CAP_K: i64 = 75
-    const C_CAP_U: i64 = 85
-    const C_LOWER_N: i64 = 110
-    const C_LOWER_K: i64 = 107
-    const C_LOWER_O: i64 = 111
-    const C_LOWER_W: i64 = 119
-    var position: i64 = cursor
-    if code == STATUS_OK {
-        position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_O)
-        position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_K)
-        return position
-    }
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_U)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_K)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_W)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    return position
-}
-
-fn append_http_prefix(storage_base: i64, cursor: i64) -> i64 {
-    const C_H: i64 = 72
-    const C_T: i64 = 84
-    const C_P: i64 = 80
-    const C_SLASH: i64 = 47
-    const C_ONE: i64 = 49
-    const C_DOT: i64 = 46
-    const C_SPACE: i64 = 32
-    var position: i64 = cursor
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_H)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_P)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SLASH)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_ONE)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_DOT)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_ONE)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
-    return position
-}
-
-fn append_headers_prefix(storage_base: i64, cursor: i64) -> i64 {
-    const C_CAP_C: i64 = 67
-    const C_LOWER_O: i64 = 111
-    const C_LOWER_N: i64 = 110
-    const C_LOWER_T: i64 = 116
-    const C_LOWER_E: i64 = 101
-    const C_HYPHEN: i64 = 45
-    const C_CAP_T: i64 = 84
-    const C_LOWER_Y: i64 = 121
-    const C_LOWER_P: i64 = 112
-    const C_COLON: i64 = 58
-    const C_SPACE: i64 = 32
-    const C_LOWER_A: i64 = 97
-    const C_LOWER_L: i64 = 108
-    const C_LOWER_I: i64 = 105
-    const C_LOWER_C: i64 = 99
-    const C_SLASH: i64 = 47
-    const C_LOWER_J: i64 = 106
-    const C_LOWER_S: i64 = 115
-    const C_LOWER_G: i64 = 103
-    const C_LOWER_H: i64 = 104
-    const C_CR: i64 = 13
-    const C_LF: i64 = 10
-    var position: i64 = cursor
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_HYPHEN)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_Y)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_A)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_A)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SLASH)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_J)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_S)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_HYPHEN)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_G)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_H)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
-    return position
-}
-
-fn append_connection_tail(storage_base: i64, cursor: i64) -> i64 {
-    const C_CR: i64 = 13
-    const C_LF: i64 = 10
-    const C_CAP_C: i64 = 67
-    const C_LOWER_O: i64 = 111
-    const C_LOWER_N: i64 = 110
-    const C_LOWER_E: i64 = 101
-    const C_LOWER_C: i64 = 99
-    const C_LOWER_T: i64 = 116
-    const C_LOWER_I: i64 = 105
-    const C_COLON: i64 = 58
-    const C_SPACE: i64 = 32
-    const C_LOWER_L: i64 = 108
-    const C_LOWER_S: i64 = 115
-    var position: i64 = cursor
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_S)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
-    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
-    return position
-}
-
-fn copy_range(storage_base: i64, dest_offset: i64, source_offset: i64, copy_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
-    const OFFSET_MASK: i64 = 65535
-    if storage_base <= 0 {
-        return -1
-    }
-    if dest_offset < 0 || source_offset < 0 || copy_length < 0 {
-        return -1
-    }
-    if copy_length > WORK_BYTES - dest_offset {
-        return -1
-    }
-    if copy_length > WORK_BYTES - source_offset {
-        return -1
-    }
-    var offset: i64 = 0
-    while offset < copy_length {
-        let source_index: i64 = (source_offset + offset) & OFFSET_MASK
-        let dest_index: i64 = (dest_offset + offset) & OFFSET_MASK
-        let byte_value: i64 = get_byte(storage_base, source_index)
-        let cursor: i64 = put_byte(storage_base: storage_base, byte_offset: dest_index, byte_value: byte_value)
-        if cursor < 0 {
-            return -1
-        }
-        offset += 1
-    }
-    return (dest_offset + copy_length) & OFFSET_MASK
-}
-
-fn build_response(storage_base: i64, response_offset: i64, text_length: i64) -> i64 {
-    const WORK_BYTES: i64 = 65536
-    const STATUS_CODE: i64 = 200
-    if storage_base <= 0 {
-        return 0
-    }
-    if response_offset < 0 || response_offset >= WORK_BYTES || text_length < 0 {
-        return 0
-    }
-    var cursor: i64 = append_http_prefix(storage_base, response_offset)
-    cursor = append_digits(storage_base: storage_base, cursor: cursor, number_value: STATUS_CODE)
-    cursor = put_byte(storage_base: storage_base, byte_offset: cursor, byte_value: 32)
-    cursor = append_reason(storage_base: storage_base, cursor: cursor, code: STATUS_CODE)
-    cursor = append_headers_prefix(storage_base, cursor)
-    cursor = append_digits(storage_base: storage_base, cursor: cursor, number_value: text_length)
-    cursor = append_connection_tail(storage_base, cursor)
-    cursor = copy_range(storage_base: storage_base, dest_offset: cursor, source_offset: 0, copy_length: text_length)
-    if cursor < 0 {
-        return 0
-    }
-    return cursor - response_offset
-}
-
-fn prefix_matches(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
-    const C_H: i64 = 72
-    const C_T: i64 = 84
-    const C_P: i64 = 80
-    const MIN_LENGTH: i64 = 12
-    if response_length < MIN_LENGTH {
-        return 0
-    }
-    var position: i64 = response_offset
-    if get_byte(storage_base, position) != C_H {
-        return 0
-    }
-    position = (response_offset + 1) & 65535
-    if get_byte(storage_base, position) != C_T {
-        return 0
-    }
-    position = (response_offset + 2) & 65535
-    if get_byte(storage_base, position) != C_T {
-        return 0
-    }
-    position = (response_offset + 3) & 65535
-    if get_byte(storage_base, position) != C_P {
-        return 0
-    }
-    return 1
-}
-
-fn http_status_code(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
-    const C_SPACE: i64 = 32
-    const ZERO_CHAR: i64 = 48
-    const NINE_CHAR: i64 = 57
-    const SCAN_BIAS: i64 = 2
-    const DIGIT_OFFSET: i64 = 3
-    const HUNDRED: i64 = 100
-    const TEN: i64 = 10
-    if prefix_matches(storage_base: storage_base, response_offset: response_offset, response_length: response_length) == 0 {
-        return 0
-    }
-    var relative: i64 = 0
-    while relative + SCAN_BIAS < response_length {
-        let index: i64 = (response_offset + relative) & 65535
-        if get_byte(storage_base, index) == C_SPACE {
-            break
-        }
-        relative += 1
-    }
-    if relative + DIGIT_OFFSET >= response_length {
-        return 0
-    }
-    let first_index: i64 = (response_offset + relative + 1) & 65535
-    let second_index: i64 = (response_offset + relative + 2) & 65535
-    let third_index: i64 = (response_offset + relative + 3) & 65535
-    let digit_a: i64 = get_byte(storage_base, first_index) - ZERO_CHAR
-    let digit_b: i64 = get_byte(storage_base, second_index) - ZERO_CHAR
-    let digit_c: i64 = get_byte(storage_base, third_index) - ZERO_CHAR
-    if digit_a < 0 || digit_a > NINE_CHAR {
-        return 0
-    }
-    if digit_b < 0 || digit_b > NINE_CHAR {
-        return 0
-    }
-    if digit_c < 0 || digit_c > NINE_CHAR {
-        return 0
-    }
-    return digit_a * HUNDRED + digit_b * TEN + digit_c
-}
-
-fn header_end_position(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
-    const C_CR: i64 = 13
-    const C_LF: i64 = 10
-    const SPAN: i64 = 3
-    const OFFSET_MASK: i64 = 65535
-    if response_length <= SPAN {
-        return -1
-    }
-    var relative: i64 = 0
-    while relative + SPAN < response_length {
-        let index_zero: i64 = (response_offset + relative) & OFFSET_MASK
-        let index_one: i64 = (response_offset + relative + 1) & OFFSET_MASK
-        let index_two: i64 = (response_offset + relative + 2) & OFFSET_MASK
-        let index_three: i64 = (response_offset + relative + 3) & OFFSET_MASK
-        if get_byte(storage_base, index_zero) == C_CR
-            && get_byte(storage_base, index_one) == C_LF
-            && get_byte(storage_base, index_two) == C_CR
-            && get_byte(storage_base, index_three) == C_LF {
-            return relative
-        }
-        relative += 1
-    }
-    return -1
-}
-
-fn hash_string_range(storage_base: i64, start_offset: i64, byte_count: i64) -> i64 {
-    const POLY: i64 = 131
-    const WORD_MASK: i64 = 4294967295
-    const OFFSET_MASK: i64 = 65535
-    if storage_base <= 0 {
-        return 0
-    }
-    if start_offset < 0 {
-        return 0
-    }
-    var hash_value: i64 = 0
-    var offset: i64 = 0
-    while offset < byte_count {
-        let index: i64 = (start_offset + offset) & OFFSET_MASK
-        let byte_value: i64 = get_byte(storage_base, index)
-        hash_value = (hash_value * POLY + byte_value) & WORD_MASK
-        offset += 1
-    }
-    return hash_value
-}
-
-fn line_end_position(storage_base: i64, response_offset: i64, line_start: i64, limit_end: i64) -> i64 {
-    const C_LF: i64 = 10
-    const OFFSET_MASK: i64 = 65535
-    var position: i64 = line_start
-    while position < limit_end {
-        let index: i64 = (response_offset + position) & OFFSET_MASK
-        if get_byte(storage_base, index) == C_LF {
-            return position
-        }
-        position += 1
-    }
-    return position
-}
-
-fn line_is_content_type(
-    storage_base: i64,
-    response_offset: i64,
-    line_start: i64,
-    line_end: i64,
-) -> i64 {
-    const NAME_LEN: i64 = 12
-    const MIN_LINE_LEN: i64 = 14
-    const COLON: i64 = 58
-    const NAME_HASH: i64 = 1608073398
-    const OFFSET_MASK: i64 = 65535
-    if line_end - line_start < MIN_LINE_LEN {
-        return 0
-    }
-    let name_start: i64 = (response_offset + line_start) & OFFSET_MASK
-    let name_hash: i64 = hash_string_range(storage_base: storage_base, start_offset: name_start, byte_count: NAME_LEN)
-    if name_hash != NAME_HASH {
-        return 0
-    }
-    let colon_index: i64 = (response_offset + line_start + NAME_LEN) & OFFSET_MASK
-    if get_byte(storage_base, colon_index) != COLON {
-        return 0
-    }
-    return 1
-}
-
-fn skip_space_run(
-    storage_base: i64,
-    response_offset: i64,
-    value_start: i64,
-    line_end: i64,
-) -> i64 {
-    const C_SPACE: i64 = 32
-    const OFFSET_MASK: i64 = 65535
-    var position: i64 = value_start
-    while position < line_end {
-        let index: i64 = (response_offset + position) & OFFSET_MASK
-        if get_byte(storage_base, index) != C_SPACE {
-            return position
-        }
-        position += 1
-    }
-    return position
-}
-
-fn trim_line_cr(
-    storage_base: i64,
-    response_offset: i64,
-    value_start: i64,
-    line_end: i64,
-) -> i64 {
-    const C_CR: i64 = 13
-    const OFFSET_MASK: i64 = 65535
-    var position: i64 = line_end
-    while position > value_start {
-        let index: i64 = (response_offset + position - 1) & OFFSET_MASK
-        if get_byte(storage_base, index) != C_CR {
-            return position
-        }
-        position -= 1
-    }
-    return position
-}
-
-fn header_matches_json(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
-    const VALUE_PREFIX: i64 = 13
-    const HEADER_SKIP: i64 = 1
-    const JSON_LEN: i64 = 16
-    const JSON_HASH: i64 = 2735794323
-    const OFFSET_MASK: i64 = 65535
-    let header_end: i64 = header_end_position(storage_base: storage_base, response_offset: response_offset, response_length: response_length)
-    if header_end < 0 {
-        return 0
-    }
-    var line_start: i64 = 0
-    while line_start < header_end {
-        let line_end: i64 = line_end_position(storage_base: storage_base, response_offset: response_offset, line_start: line_start, limit_end: header_end)
-        if line_is_content_type(storage_base: storage_base, response_offset: response_offset, line_start: line_start, line_end: line_end) != 0 {
-            let raw_start: i64 = line_start + VALUE_PREFIX
-            let value_start: i64 = skip_space_run(storage_base: storage_base, response_offset: response_offset, value_start: raw_start, line_end: line_end)
-            let value_end: i64 = trim_line_cr(storage_base: storage_base, response_offset: response_offset, value_start: value_start, line_end: line_end)
-            if value_end - value_start != JSON_LEN {
-                return 0
-            }
-            let value_index: i64 = (response_offset + value_start) & OFFSET_MASK
-            let value_hash: i64 = hash_string_range(storage_base: storage_base, start_offset: value_index, byte_count: JSON_LEN)
-            if value_hash == JSON_HASH {
-                return 1
-            }
-            return 0
-        }
-        line_start = line_end + HEADER_SKIP
-    }
-    return 0
-}
-
-fn body_hash(storage_base: i64, start_offset: i64, byte_count: i64) -> i64 {
-    const POLY: i64 = 131
-    const WORD_MASK: i64 = 4294967295
-    const OFFSET_MASK: i64 = 65535
-    if storage_base <= 0 {
-        return 0
-    }
-    if start_offset < 0 {
-        return 0
-    }
-    if byte_count <= 0 {
-        return 0
-    }
-    var hash_value: i64 = 0
-    var offset: i64 = 0
-    while offset < byte_count {
-        let index: i64 = (start_offset + offset) & OFFSET_MASK
-        let byte_value: i64 = get_byte(storage_base, index)
-        hash_value = (hash_value * POLY + byte_value) & WORD_MASK
-        offset += 1
-    }
-    return hash_value
-}
-
-#[init_alloc]
-fn main() {
-    const WORK_BYTES: i64 = 65536
-    const RESPONSE_OFFSET: i64 = 32768
-    const ITERATIONS: i64 = 50000
-    const ID_BASE: i64 = 1000
-    const N_MUL: i64 = 37
-    const N_ADD: i64 = 5
-    const N_MASK: i64 = 65535
-    const ID_KIND: i64 = 0
-    const N_KIND: i64 = 1
-    const S_KIND: i64 = 2
-    const HEADER_LEN: i64 = 16
-    const BODY_GAP: i64 = 4
-    const ACC_MUL: i64 = 1103515245
-    const ACC_ADD: i64 = 12345
-    const WORD_MASK: i64 = 4294967295
-    const PACK_SHIFT: i64 = 8
-    const BYTE_MASK: i64 = 255
-    let allocated: i64 = mem_alloc_zeroed(WORK_BYTES)
-    if allocated == 0 {
-        return
-    }
-    let base: i64 = allocated + 0
-    var acc: i64 = 0
-    var i: i64 = 0
-    while i < ITERATIONS {
-        let identifier: i64 = i + ID_BASE
-        let count_value: i64 = (i * N_MUL + N_ADD) & N_MASK
-        let text_len: i64 = build_json(storage_base: base, identifier: identifier, count_value: count_value, item_index: i)
-        let flag: i64 = json_valid(storage_base: base, text_length: text_len)
-        let parsed_id: i64 = get_i64_value(storage_base: base, text_length: text_len, key_kind: ID_KIND)
-        let parsed_n: i64 = get_i64_value(storage_base: base, text_length: text_len, key_kind: N_KIND)
-        let packed: i64 = get_string_packed(storage_base: base, text_length: text_len, key_kind: S_KIND)
-        let s_len: i64 = packed >> PACK_SHIFT
-        let first: i64 = packed & BYTE_MASK
-        let response_len: i64 = build_response(storage_base: base, response_offset: RESPONSE_OFFSET, text_length: text_len)
-        let status: i64 = http_status_code(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
-        let header_match: i64 = header_matches_json(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
-        var header_len: i64 = 0
-        if header_match != 0 {
-            header_len = HEADER_LEN
-        }
-        let header_end: i64 = header_end_position(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
-        var body_len: i64 = 0
-        var body_sum: i64 = 0
-        if header_end >= 0 {
-            let body_start: i64 = RESPONSE_OFFSET + header_end + BODY_GAP
-            body_len = response_len - header_end - BODY_GAP
-            body_sum = body_hash(storage_base: base, start_offset: body_start, byte_count: body_len)
-        }
-        let total: i64 = flag + parsed_id + parsed_n + s_len + first + status + header_len + body_len + body_sum + text_len + ACC_ADD
-        acc = (acc * ACC_MUL + total) & WORD_MASK
-        i += 1
-    }
-    print_i64(acc)
-    let free_status: i64 = mem_free(allocated)
-    if free_status < 0 {
-        print_i64(free_status)
-    }
 }

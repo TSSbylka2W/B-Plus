@@ -86,16 +86,35 @@ fn bitplane_type(bits: u64) -> Option<Ty> {
     }
 }
 
+pub fn valid_vector_lanes(lanes: u8, element: VectorElement) -> bool {
+    if lanes == 0 || lanes > 64 {
+        return false;
+    }
+    u64::from(lanes)
+        .checked_mul(element.size())
+        .is_some_and(|bytes| bytes > 0 && bytes <= 256)
+}
+
+fn simd_type(name: &str) -> Option<Ty> {
+    let inner = name.strip_prefix("Simd<")?.strip_suffix('>')?;
+    let (base, count) = inner.split_once(',')?;
+    let element = VectorElement::from_name(base.trim())?;
+    if element.int_kind().is_some_and(IntKind::is_big_endian) {
+        return None;
+    }
+    let lanes: u8 = count.trim().parse().ok()?;
+    valid_vector_lanes(lanes, element).then_some(Ty::Vector { element, lanes })
+}
+
 pub fn vector_type(name: &str) -> Option<Ty> {
+    if let Some(simd) = simd_type(name) {
+        return Some(simd);
+    }
     let (base, count) = name.split_once('x')?;
     let element = VectorElement::from_name(base)?;
     if element.int_kind().is_some_and(IntKind::is_big_endian) {
         return None;
     }
     let lanes: u8 = count.parse().ok()?;
-    let bytes = u64::from(lanes).checked_mul(element.size())?;
-    if bytes != 16 && bytes != 32 {
-        return None;
-    }
-    Some(Ty::Vector { element, lanes })
+    valid_vector_lanes(lanes, element).then_some(Ty::Vector { element, lanes })
 }

@@ -1,3 +1,12 @@
+import "./limits.bplus"
+
+const OPTION_MAX_DECIMAL_DIGITS: i64 = 20
+const OPTION_DECIMAL_BASE: i64 = 10
+const OPTION_MINUS_SIGN: i64 = 45
+const OPTION_ZERO_DIGIT: i64 = 48
+const OPTION_NINE_DIGIT: i64 = 57
+const OPTION_PARSE_MAX_STEPS: i64 = 20
+
 struct Option<T> {
     value: T,
     ok: bool,
@@ -26,48 +35,56 @@ fn option_unwrap_or<T>(option: &Option<T>, fallback: T) -> T {
     return fallback
 }
 
+pure fn option_digit_value(byte: i64) -> i64 {
+    if byte < OPTION_ZERO_DIGIT {
+        return -1
+    }
+    if byte > OPTION_NINE_DIGIT {
+        return -1
+    }
+    return byte - OPTION_ZERO_DIGIT
+}
+
 fn parse_i64(text: string) -> Option<i64> {
     let length: i64 = strlen(text)
-    if length == 0 || length > 20 {
+    if length == 0 || length > OPTION_MAX_DECIMAL_DIGITS {
         return option_err::<i64>(0)
     }
     var index: i64 = 0
-    var negative: bool = false
     let first: i64 = mem_read_u8(text as i64, 0)
-    if first == 45 {
-        negative = true
+    let negative: bool = first == OPTION_MINUS_SIGN
+    if negative {
         index = 1
         if length == 1 {
             return option_err::<i64>(0)
         }
     }
-    if length - index > 19 {
+    let sign: i64 = if negative { -1 } else { 1 }
+    var accumulated: i64 = 0
+    var steps: i64 = 0
+    while index < length && steps < OPTION_PARSE_MAX_STEPS {
+        let byte: i64 = mem_read_u8(text as i64, index)
+        let digit_value: i64 = option_digit_value(byte)
+        if digit_value < 0 {
+            return option_err::<i64>(0)
+        }
+        let scaled: CheckedI64 = checked_mul_i64(accumulated, OPTION_DECIMAL_BASE)
+        if !scaled.ok {
+            return option_err::<i64>(0)
+        }
+        let signed_digit: i64 = digit_value * sign
+        let added: CheckedI64 = checked_add_i64(scaled.value, signed_digit)
+        if !added.ok {
+            return option_err::<i64>(0)
+        }
+        accumulated = added.value
+        index += 1
+        steps += 1
+    }
+    if index < length {
         return option_err::<i64>(0)
     }
-    var limit: u64 = 9223372036854775807
-    if negative {
-        limit = 9223372036854775808
-    }
-    var magnitude: u64 = 0
-    while index < length {
-        let byte: i64 = mem_read_u8(text as i64, index)
-        if byte < 48 || byte > 57 {
-            return option_err::<i64>(0)
-        }
-        let digit: u64 = (byte - 48) as u64
-        if magnitude > (limit - digit) / 10 {
-            return option_err::<i64>(0)
-        }
-        magnitude = magnitude * 10 + digit
-        index += 1
-    }
-    if negative {
-        if magnitude == 9223372036854775808 {
-            return Option::<i64> { value: -9223372036854775807 - 1, ok: true }
-        }
-        return Option::<i64> { value: 0 - (magnitude as i64), ok: true }
-    }
-    return Option::<i64> { value: magnitude as i64, ok: true }
+    return option_ok::<i64>(accumulated)
 }
 
 fn try_read_i64() -> Option<i64> {

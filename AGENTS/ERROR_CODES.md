@@ -209,6 +209,25 @@
 | [E0537](#E0537) | hidden copy of a large aggregate | `strict` |
 | [E0538](#E0538) | hot struct cache-line layout is ragged | `strict` |
 | [E0539](#E0539) | var is mutable without a real mutation | `strict` |
+| [E0540](#E0540) | constant name repeats its numeric value | `strict` |
+| [E0541](#E0541) | garbage identifier name | `strict` |
+| [E0542](#E0542) | dead single-use local constant | `strict` |
+| [E0543](#E0543) | fake parameter use | `strict` |
+| [E0544](#E0544) | function body exceeds length limit | `strict` |
+| [E0545](#E0545) | unbounded while loop | `strict` |
+| [E0546](#E0546) | magic string literal in logic | `strict` |
+| [E0547](#E0547) | boolean trap parameter | `strict` |
+| [E0548](#E0548) | allocation inside loop | `strict` |
+| [E0549](#E0549) | silent error fallback stub | `strict` |
+| [E0550](#E0550) | parameter bloat | `strict` |
+| [E0551](#E0551) | accidental quadratic nested loop | `strict` |
+| [E0552](#E0552) | ambiguous unit constant | `strict` |
+| [E0553](#E0553) | unproven division denominator | `strict` |
+| [E0554](#E0554) | trivial test input | `strict` |
+| [E0555](#E0555) | manual buffer offset arithmetic | `strict` |
+| [E0556](#E0556) | overflow-prone bounds check | `strict` |
+| [E0557](#E0557) | unchecked write without capacity guard | `strict` |
+| [E0558](#E0558) | identical if/else branches | `strict` |
 
 ### E06xx — BIR: понижение и верификация
 
@@ -2964,6 +2983,504 @@ hot struct `{name}` is {size} bytes: {reason}
 ```bplus
 fn total() -> i64 { var value: i64 = 1; return value } fn main() { print_i64(total()) }
 ```
+
+<a id="E0540"></a>
+
+### E0540 — constant name repeats its numeric value
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/const_names.rs`
+- **Шаблон сообщения:**
+
+```text
+constant `{name}` only repeats its numeric value `{value}`
+```
+
+**Подсказка:** rename the constant by its domain role, for example MAX_RETRIES or HEADER_BYTES
+
+**Пример:**
+
+```bplus
+fn main() { const NUM_15: i64 = 15; print_i64(NUM_15) }
+```
+
+<a id="E0541"></a>
+
+### E0541 — garbage identifier name
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_names.rs`
+- **Шаблон сообщения:**
+
+```text
+garbage {role} name `{name}` is forbidden
+```
+
+**Подсказка:** rename the identifier after its domain role instead of placeholder abbreviations or single letters
+
+**Пример:**
+
+```bplus
+fn main() { let tmp_value: i64 = 3; print_i64(tmp_value) }
+```
+
+<a id="E0542"></a>
+
+### E0542 — dead single-use local constant
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_constants.rs`
+- **Шаблон сообщения:**
+
+```text
+local constant `{name}` is used fewer than 2 times
+```
+
+**Подсказка:** move the constant to module level at the top of the file or use it in at least two places
+
+**Пример:**
+
+```bplus
+fn main() { const LIMIT: i64 = 10; print_i64(LIMIT) }
+```
+
+<a id="E0543"></a>
+
+### E0543 — fake parameter use
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_fake_use.rs`
+- **Шаблон сообщения:**
+
+```text
+neutral operation on a parameter is a fake use; remove the parameter or use it for real dataflow
+```
+
+**Подсказка:** delete the idle expression and drop parameters that are not needed by the function
+
+**Пример:**
+
+```bplus
+fn compute(value: i64) -> i64 { let ignored: i64 = value + 0; return 3 } fn main() { print_i64(compute(2)) }
+```
+
+<a id="E0544"></a>
+
+### E0544 — function body exceeds length limit
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_size.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` body has {lines} statement lines (limit 50)
+```
+
+**Подсказка:** extract cohesive pure helper functions or a config struct so one function stays at most 50 body lines
+
+**Пример:**
+
+```bplus
+fn main() { let value: i64 = 1; print_i64(value) }
+```
+
+<a id="E0545"></a>
+
+### E0545 — unbounded while loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_loops.rs`
+- **Шаблон сообщения:**
+
+```text
+unbounded while loop has no explicit fuse counter against a named constant
+```
+
+**Подсказка:** add a monotonic fuse counter guarded by `steps < MAX_..._STEPS` and increment it in the loop body
+
+**Пример:**
+
+```bplus
+fn main() { var steps: i64 = 0; while steps < 8 { steps += 1 } }
+```
+
+<a id="E0546"></a>
+
+### E0546 — magic string literal in logic
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_strings.rs`
+- **Шаблон сообщения:**
+
+```text
+magic string literal "{literal}" in logic must be a named constant
+```
+
+**Подсказка:** declare a module-level or local const with a domain name and reference the constant instead
+
+**Пример:**
+
+```bplus
+fn main() { let key: string = "token"; print(key) }
+```
+
+<a id="E0547"></a>
+
+### E0547 — boolean trap parameter
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_params.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` has boolean parameter `{parameter}` in a multi-argument signature
+```
+
+**Подсказка:** replace the bool flag with a named enum such as Mode::Enabled / Mode::Disabled
+
+**Пример:**
+
+```bplus
+fn load(path: string, force: bool) -> i64 { return 1 } fn main() { print_i64(load(path: "x", force: true)) }
+```
+
+<a id="E0548"></a>
+
+### E0548 — allocation inside loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_loop_alloc.rs`
+- **Шаблон сообщения:**
+
+```text
+allocation or string concat `{name}` inside a loop is forbidden
+```
+
+**Подсказка:** preallocate one buffer before the loop and fill it in place; never allocate per iteration
+
+**Пример:**
+
+```bplus
+fn main() { for i in 0..4 { let text: string = i64_to_string(i); print(text) } }
+```
+
+<a id="E0549"></a>
+
+### E0549 — silent error fallback stub
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_errors.rs`
+- **Шаблон сообщения:**
+
+```text
+error branch returns a silent stub literal (0, "", or false)
+```
+
+**Подсказка:** propagate the error explicitly through a status/error result instead of returning a success stub
+
+**Пример:**
+
+```bplus
+fn parse(status: i64) -> i64 { if status != 0 { return 0 } return status } fn main() { print_i64(parse(1)) }
+```
+
+<a id="E0550"></a>
+
+### E0550 — parameter bloat
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_params.rs`
+- **Шаблон сообщения:**
+
+```text
+function `{name}` has {count} parameters (limit 5)
+```
+
+**Подсказка:** group related arguments into a domain config struct passed by reference
+
+**Пример:**
+
+```bplus
+fn build(a: i64, b: i64, c: i64, d: i64, e: i64, f: i64) -> i64 { return 1 } fn main() { print_i64(build(a: 0, b: 1, c: 2, d: 3, e: 4, f: 5)) }
+```
+
+<a id="E0551"></a>
+
+### E0551 — accidental quadratic nested loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_loops.rs`
+- **Шаблон сообщения:**
+
+```text
+nested loop creates accidental quadratic work
+```
+
+**Подсказка:** extract one loop into a helper or mark a deliberate fixed-size kernel with #[matrix_kernel]
+
+**Пример:**
+
+```bplus
+fn main() { for i in 0..4 { for j in 0..4 { print_i64(i + j) } } }
+```
+
+<a id="E0552"></a>
+
+### E0552 — ambiguous unit constant
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_constants.rs`
+- **Шаблон сообщения:**
+
+```text
+constant `{name}` carries `{word}` but has no measurement unit suffix
+```
+
+**Подсказка:** end the constant name with _MS, _US, _SEC, _BYTES, _KB, _MB, or _ITEMS so the unit is unambiguous
+
+**Пример:**
+
+```bplus
+const IO_TIMEOUT: i64 = 50; fn main() { print_i64(IO_TIMEOUT) }
+```
+
+<a id="E0553"></a>
+
+### E0553 — unproven division denominator
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_div.rs`
+- **Шаблон сообщения:**
+
+```text
+division or remainder by a variable denominator is not proven nonzero
+```
+
+**Подсказка:** guard the denominator first with `if denominator == 0 { return ... }` or `assert(denominator != 0)`
+
+**Пример:**
+
+```bplus
+fn share(total: i64, parts: i64) -> i64 { return total / parts } fn main() { print_i64(share(12, 3)) }
+```
+
+<a id="E0554"></a>
+
+### E0554 — trivial test input
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_tests.rs`
+- **Шаблон сообщения:**
+
+```text
+test array input has {count} elements; use at least 4 varied values
+```
+
+**Подсказка:** replace the trivial test vector with at least four nontrivial varied values
+
+**Пример:**
+
+```bplus
+test tiny() { let values: [2]i64 = [1, 1]; assert(values[0] == 1) } fn main() { }
+```
+
+<a id="E0555"></a>
+
+### E0555 — manual buffer offset arithmetic
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_buffers.rs`
+- **Шаблон сообщения:**
+
+```text
+manual buffer offset arithmetic is forbidden; use a cursor struct (PacketWriter/ByteReader)
+```
+
+**Подсказка:** replace `offset + n` computations with a cursor field advanced by the reader/writer helper
+
+**Пример:**
+
+```bplus
+fn main() { var buffer: [4]i64 = [0, 0, 0, 0]; let at: i64 = 1; buffer[at + 2] = 7; print_i64(buffer[0]) }
+```
+
+<a id="E0556"></a>
+
+### E0556 — overflow-prone bounds check
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_buffers.rs`
+- **Шаблон сообщения:**
+
+```text
+overflow-prone bounds check adds offsets; use a subtraction guard (capacity - position >= length)
+```
+
+**Подсказка:** rewrite `position + length > capacity` as `capacity - position >= length` so the check cannot overflow
+
+**Пример:**
+
+```bplus
+fn fits(position: i64, length: i64, capacity: i64) -> i64 { if position + length > capacity { return 0 } return 1 } fn main() { print_i64(fits(position: 1, length: 2, capacity: 4)) }
+```
+
+<a id="E0557"></a>
+
+### E0557 — unchecked write without capacity guard
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_unchecked.rs`
+- **Шаблон сообщения:**
+
+```text
+call to `{name}` has no preceding `*_ensure` capacity guard in this function
+```
+
+**Подсказка:** call the matching `*_ensure` guard once at the top of the function before any `*_unchecked` writes
+
+**Пример:**
+
+```bplus
+fn main() { writer_write_unchecked(0, 1) }
+```
+
+<a id="E0558"></a>
+
+### E0558 — identical if/else branches
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/duplicate_branch.rs`
+- **Шаблон сообщения:**
+
+```text
+identical `if` and `else` branches are forbidden
+```
+
+**Подсказка:** remove the redundant branch or make each branch perform distinct work
+
+**Пример:**
+
+```bplus
+fn pick(value: i64) -> i64 { if value > 0 { return value } else { return value } }
+fn main() { print_i64(pick(2)) }
+```
+
+<a id="E0559"></a>
+
+### E0559 — non-intrinsic checked arithmetic
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/checked_intrinsic.rs`
+- **Шаблон сообщения:**
+
+```text
+`{name}` uses {kind} instead of a direct native checked or saturating intrinsic call
+```
+
+**Подсказка:** map checked/saturating operations directly to native CPU intrinsics (`add`/`imul` plus the `OF` flag) instead of `/`, `%`, `if`, or `while`; define `const I64_MIN: i64 = -9223372036854775807 - 1`
+
+**Пример:**
+
+```bplus
+const I64_MIN: i64 = -9223372036854775807 - 1
+pure fn checked_add_i64(a: i64, b: i64) -> i64 { return __builtin_checked_add_i64(a: a, b: b) }
+```
+
+<a id="E0560"></a>
+
+### E0560 — missing loop tail guard
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/loop_tail_guard.rs`
+- **Шаблон сообщения:**
+
+```text
+step-limited `while` loop on `{index}` and `{step}` has no residual tail guard after the loop
+```
+
+**Подсказка:** add `if index < length { return err }` immediately after a `while index < length && steps < MAX_STEPS` loop, or an explicit error/truncation exit when the step limit is reached
+
+**Пример:**
+
+```bplus
+while index < length && steps < MAX_STEPS {
+    index += 1
+    steps += 1
+}
+if index < length { return err }
+```
+
+<a id="E0561"></a>
+
+### E0561 — loop-invariant branch or mutation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/loop_invariant.rs`
+- **Шаблон сообщения:**
+
+```text
+loop-invariant branch or mutation inside a loop must be hoisted before the loop
+```
+
+**Подсказка:** hoist invariant branches or sign-selecting helper calls before the loop: `let sign: i64 = if negative { -1 } else { 1 }`, then use `digit * sign` in the body
+
+**Пример:**
+
+```bplus
+let sign: i64 = if negative { -1 } else { 1 }
+while index < length {
+    accumulated += digit * sign
+    index += 1
+}
+```
+
+<a id="E0562"></a>
+
+### E0562 — excessive blank lines
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/hygiene_whitespace.rs`
+- **Шаблон сообщения:**
+
+```text
+consecutive blank lines or a blank line before closing `}` is forbidden
+```
+
+**Подсказка:** keep at most one consecutive blank line and remove any blank line immediately before `}`; `bpc fix --write` applies the safe fix automatically
+
+**Пример:**
+
+```bplus
+fn main() {
+    print("ok")
+
+}
+```
+
+<a id="E0584"></a>
+
+### E0584 — parallel_batch shared mutation or mutable shared data
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/thread_data.rs`
+- **Шаблон сообщения:**
+
+```text
+parallel_batch shared data must be immutable; pass read-only `&T` shared state and keep mutable buffers in isolated per-worker scratch
+```
+
+**Подсказка:** pass `shared: (&database) as i64` with an immutable `&Database` step parameter, read shared state only, keep writes in the `&mut Scratch` parameter, and never write globals from the step
+
+**Пример:**
+
+```bplus
+fn work(index: i64, shared: &Database, scratch: &mut Scratch) -> i64 {
+    scratch.acc = shared.base + index
+    return scratch.acc
+}
+let total: i64 = parallel_batch(count: 4, workers: 2, shared: (&database) as i64, scratch_bytes: 64, step: work)
+```
+
 
 ## E06xx — BIR: понижение и верификация
 

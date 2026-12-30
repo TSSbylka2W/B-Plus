@@ -10,7 +10,7 @@ use bpc_parser::ast::{BinaryOp, UnaryOp};
 use bpc_typecheck::Ty;
 use std::collections::{HashMap, HashSet};
 
-struct HeaderScan {
+pub struct HeaderScan {
     header_read: HashSet<MirSlotId>,
     header_written: HashSet<MirSlotId>,
     external_pointer_read: bool,
@@ -274,49 +274,5 @@ fn collect_call_slots(
         _ => {}
     }
 }
-
-fn validate_effects(scan: &HeaderScan, effects: &MemoryEffects) -> Result<(), &'static str> {
-    let conflict = effects
-        .slot_writes
-        .iter()
-        .any(|slot| scan.header_read.contains(slot) || scan.header_written.contains(slot));
-    if conflict {
-        return Err("bound_varying");
-    }
-    if effects.pointer_write && scan.external_pointer_read {
-        return Err("bound_varying");
-    }
-    Ok(())
-}
-
-fn allocate_plan(
-    function: &mut MirFunction,
-    shape: &LoopShape,
-    header_instrs: &[MirInstr],
-    header_defined: HashSet<crate::ids::MirVReg>,
-) -> Result<HeaderPlan, &'static str> {
-    let mut map = HashMap::new();
-    for (position, instr) in header_instrs.iter().enumerate() {
-        if position == shape.compare_pos {
-            continue;
-        }
-        if let Some(dest) = instr_dest(instr) {
-            let ty = function
-                .vregs
-                .get(dest.index())
-                .map_or(Ty::Any, |info| info.ty.clone());
-            let fresh = fresh_vreg(function, ty);
-            map.insert(dest, fresh);
-        }
-    }
-    let mapped_bound = if header_defined.contains(&shape.bound) {
-        *map.get(&shape.bound).ok_or("header_unsupported")?
-    } else {
-        shape.bound
-    };
-    Ok(HeaderPlan {
-        map,
-        defined: header_defined,
-        mapped_bound,
-    })
-}
+mod opt_vectorize_header_part1;
+pub use self::opt_vectorize_header_part1::*;

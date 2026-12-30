@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-const STARTER: &str = r#"#[align(64)]
+const STARTER: &str = r#"const GREETING: string = "hello from B-Plus"
+
+#[align(64)]
 struct Greeting {
     code: i64
 }
@@ -37,11 +39,10 @@ fn main() {
         fallback: 40,
         bias: 2
     )
-    let message: string = when {
-        total + (*greeting_view).code > 0 => "hello from B-Plus",
-        otherwise => "hello from B-Plus"
+    let threshold: i64 = total + (*greeting_view).code
+    if threshold > 0 {
+        print(GREETING)
     }
-    print(message)
 }
 "#;
 

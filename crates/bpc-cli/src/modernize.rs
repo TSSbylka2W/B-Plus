@@ -15,17 +15,6 @@ fn syntax_tokens(source: &str) -> Vec<Token> {
         .collect()
 }
 
-fn strip_legacy_attribute(source: &str) -> String {
-    let mut out = String::with_capacity(source.len());
-    for line in source.lines() {
-        if !line.trim_start().starts_with("#![allow_legacy_style]") {
-            out.push_str(line);
-            out.push('\n');
-        }
-    }
-    out
-}
-
 fn collect_signatures(source: &str) -> BTreeMap<String, Vec<String>> {
     let tokens = syntax_tokens(source);
     let mut signatures = BTreeMap::new();
@@ -242,8 +231,7 @@ fn strip_comments_and_legacy_mut(source: &str) -> String {
 }
 
 pub fn modernize_source(source: &str) -> String {
-    let without_attribute = strip_legacy_attribute(source);
-    let stripped = strip_comments_and_legacy_mut(&without_attribute);
+    let stripped = strip_comments_and_legacy_mut(source);
     let canonical = crate::modernize_canonical::rewrite(&stripped);
     let signatures = collect_signatures(&canonical);
     let rewritten = rewrite_named_calls(&canonical, &signatures);
@@ -267,9 +255,8 @@ mod tests {
 
     #[test]
     fn modernizes_legacy_source() {
-        let source = "#![allow_legacy_style]\n// old comment\nfn add(a: i64, b: i64, c: i64) -> i64 {\n    return a + b + c\n}\nfn main() {\n    let mut x: i64 = 1\n    print_i64(add(1, 2, 3))\n}\n";
+        let source = "// old comment\nfn add(a: i64, b: i64, c: i64) -> i64 {\n    return a + b + c\n}\nfn main() {\n    let mut x: i64 = 1\n    print_i64(add(1, 2, 3))\n}\n";
         let out = modernize_source(source);
-        assert!(!out.contains("allow_legacy_style"));
         assert!(!out.contains("//"));
         assert!(out.contains("var x: i64"));
         assert!(out.contains("add(a: 1, b: 2, c: 3)"));

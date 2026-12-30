@@ -16,7 +16,29 @@ pub fn send(asm: &mut Assembler, imports: &Imports) {
 }
 
 pub fn recv(asm: &mut Assembler, imports: &Imports) {
-    fast_int_call(asm, imports.recv);
+    let timeout = asm.label();
+    let failed = asm.label();
+    let done = asm.label();
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 40);
+    asm.mov_imm64(Reg::R9, 0);
+    asm.call_import(imports.recv);
+    asm.movsxd_reg(Reg::Rax, Reg::Rax);
+    asm.test(Reg::Rax, Reg::Rax);
+    asm.jump_if(Cond::NotSign, done);
+    asm.call_import(imports.wsa_get_last_error);
+    asm.movsxd_reg(Reg::Rax, Reg::Rax);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, 10_035);
+    asm.jump_if(Cond::Equal, timeout);
+    asm.alu_imm32(AluOp::Compare, Reg::Rax, 10_060);
+    asm.jump_if(Cond::Equal, timeout);
+    asm.bind(failed);
+    asm.mov_imm64(Reg::Rax, u64::MAX);
+    asm.jump(done);
+    asm.bind(timeout);
+    asm.mov_imm64(Reg::Rax, (-2_i64).cast_unsigned());
+    asm.bind(done);
+    asm.alu_imm32(AluOp::Add, Reg::Rsp, 40);
+    asm.ret();
 }
 
 pub fn close(asm: &mut Assembler, imports: &Imports) {

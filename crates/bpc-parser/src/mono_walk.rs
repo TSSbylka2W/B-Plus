@@ -99,7 +99,7 @@ impl Mono<'_> {
         })
     }
 
-    fn rewrite_impl(
+    pub(super) fn rewrite_impl(
         &mut self,
         item_impl: &crate::ast::ImplItem,
         subst: &Subst,
@@ -128,6 +128,8 @@ impl Mono<'_> {
         Ok(crate::ast::ImplItem {
             trait_name: item_impl.trait_name.clone(),
             type_name,
+            type_params: item_impl.type_params.clone(),
+            bounds: self.rewrite_bounds(&item_impl.bounds, subst, span)?,
             types: item_impl
                 .types
                 .iter()

@@ -1,0 +1,33 @@
+fn x25519_hex(scalar_hex: string, point_hex: string) -> string {
+    if strlen(scalar_hex) != 64 || strlen(point_hex) != 64 {
+        return ""
+    }
+    let raw = mem_alloc_zeroed(96)
+    if raw == 0 {
+        return ""
+    }
+    let base: i64 = (raw as *u8) as i64
+    let scalar_addr: i64 = base
+    let point_addr: i64 = base + 32
+    let out_addr: i64 = base + 64
+    if crypto_hex_decode(scalar_hex, scalar_addr, 32) != 32 || crypto_hex_decode(point_hex, point_addr, 32) != 32 {
+        mem_free(base)
+        return ""
+    }
+    x25519_ladder(out_addr, scalar_addr, point_addr)
+    if x25519_all_zero(out_addr) {
+        mem_free(base)
+        return ""
+    }
+    let result: string = crypto_hex_encode(out_addr, 32)
+    mem_free(base)
+    return result
+}
+
+fn x25519_base_hex(scalar_hex: string) -> string {
+    return x25519_hex(scalar_hex, "0900000000000000000000000000000000000000000000000000000000000000")
+}
+
+fn x25519_shared_hex(private_hex: string, peer_public_hex: string) -> string {
+    return x25519_hex(private_hex, peer_public_hex)
+}

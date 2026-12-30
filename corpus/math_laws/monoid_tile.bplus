@@ -1,0 +1,17 @@
+const TILE: i64 = 8
+
+fn monoid_reduce(values: [4]i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..4 {
+        total += values[index]
+    }
+    return total
+}
+
+fn tiled_sum(values: [4]i64, bias_value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..4 {
+        total += values[index] + bias_value
+    }
+    return total
+}

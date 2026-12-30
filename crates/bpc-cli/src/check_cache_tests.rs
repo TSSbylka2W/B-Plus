@@ -105,7 +105,8 @@ fn store_roundtrip_rejects_changes_and_corruption() {
 #[test]
 fn check_source_reuses_and_rewrites_cache() {
     let root = temp_root("check");
-    let source = "fn helper(x: i64) -> i64 { return x + 1 } fn main() { print_i64(helper(1)) }";
+    let source =
+        "fn increment(x: i64) -> i64 { return x + 1 } fn main() { print_i64(increment(1)) }";
     assert!(check_source_with_root(source, "check.bplus", Some(root.clone())).is_ok());
     let cache_dir = root.join("check");
     let cache_file = fs::read_dir(&cache_dir)

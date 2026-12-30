@@ -1,11 +1,12 @@
+const WORKER_COUNT: i64 = 8
+const MODULUS_PRIME: i64 = 97
+const LOW_NIBBLE: i64 = 15
+const LCG_MULTIPLIER: i64 = 1103515245
+const LCG_INCREMENT: i64 = 12345
+const LCG_MASK: i64 = 2147483647
+#[matrix_kernel]
 fn main() {
-    const WORKER_COUNT: i64 = 8
     const ITEMS_PER_WORKER: i64 = 2000000
-    const MODULUS_PRIME: i64 = 97
-    const LOW_NIBBLE: i64 = 15
-    const LCG_MULTIPLIER: i64 = 1103515245
-    const LCG_INCREMENT: i64 = 12345
-    const LCG_MASK: i64 = 2147483647
     var total_sum: i64 = 0
     var worker: i64 = 0
     while worker < WORKER_COUNT {

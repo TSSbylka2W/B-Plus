@@ -61,6 +61,10 @@ fn check_cast(ctx: &Context<'_>, expr: &Expr, out: &mut Vec<Diagnostic>) {
     let ExprKind::Cast { operand, .. } = &expr.kind else {
         return;
     };
+    let source_file = ctx.program.file_for_span(expr.span).unwrap_or(ctx.file);
+    if ffi_file(source_file) {
+        return;
+    }
     let mut inner = operand.as_ref();
     while let ExprKind::Paren(wrapped) = &inner.kind {
         inner = wrapped;
@@ -91,9 +95,6 @@ fn check_cast(ctx: &Context<'_>, expr: &Expr, out: &mut Vec<Diagnostic>) {
     }
     if is_pointer(&target) || is_pointer(&source) {
         if matches!(target, Ty::Ptr(_)) && reference_operand(operand) {
-            return;
-        }
-        if ffi_file(ctx.file) {
             return;
         }
         if is_pointer(&target) || is_pointer(&source) {
@@ -145,9 +146,6 @@ fn check_cast(ctx: &Context<'_>, expr: &Expr, out: &mut Vec<Diagnostic>) {
 }
 
 pub(super) fn check(ctx: &Context<'_>, out: &mut Vec<Diagnostic>) {
-    if ffi_file(ctx.file) {
-        return;
-    }
     for item in ctx.program.items() {
         if let ItemKind::Function(function) = &item.kind {
             walk::visit_block(&function.body, &mut |expr| check_cast(ctx, expr, out));

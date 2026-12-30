@@ -11,6 +11,15 @@ pub(super) fn block_deps(block: &Block, taint: &Taint) -> Deps {
     used
 }
 
+fn join_taint(taint: &mut Taint, other: &Taint) {
+    for (name, deps) in other {
+        taint
+            .entry(name.clone())
+            .or_default()
+            .extend(deps.iter().cloned());
+    }
+}
+
 fn set_var(taint: &mut Taint, name: &str, value: Deps) {
     if value.is_empty() {
         taint.remove(name);
@@ -45,6 +54,18 @@ fn assign_flow(target: &Expr, value: &Expr, params: &Deps, taint: &mut Taint, us
     add_deps(used, &target_index_deps(target, taint));
 }
 
+fn effect_builtin(expr: &Expr) -> bool {
+    let ExprKind::Call { callee, .. } = &expr.kind else {
+        return false;
+    };
+    let ExprKind::Identifier(name) = &callee.kind else {
+        return false;
+    };
+    name.starts_with("mmio_write_")
+        || name.starts_with("mem_write_")
+        || name.starts_with("write_cr")
+}
+
 fn expr_stmt(expr: &Expr, params: &Deps, taint: &mut Taint, used: &mut Deps, escape: bool) {
     match &expr.kind {
         ExprKind::Return(Some(value)) => add_deps(used, &deps(value, taint)),
@@ -58,10 +79,12 @@ fn expr_stmt(expr: &Expr, params: &Deps, taint: &mut Taint, used: &mut Deps, esc
             add_deps(used, &deps(condition, taint));
             let mut then_taint = taint.clone();
             flow_block(then_branch, params, &mut then_taint, used);
+            join_taint(taint, &then_taint);
             if let Some(branch) = else_branch {
                 if let ExprKind::Block(block) = &branch.kind {
                     let mut else_taint = taint.clone();
                     flow_block(block, params, &mut else_taint, used);
+                    join_taint(taint, &else_taint);
                 } else {
                     expr_stmt(branch, params, taint, used, escape);
                 }
@@ -76,6 +99,7 @@ fn expr_stmt(expr: &Expr, params: &Deps, taint: &mut Taint, used: &mut Deps, esc
                 if let ExprKind::Block(block) = &arm.body.kind {
                     let mut arm_taint = taint.clone();
                     flow_block(block, params, &mut arm_taint, used);
+                    join_taint(taint, &arm_taint);
                 } else if let ExprKind::Return(Some(value)) = &arm.body.kind {
                     add_deps(used, &deps(value, taint));
                 } else if escape {
@@ -88,7 +112,7 @@ fn expr_stmt(expr: &Expr, params: &Deps, taint: &mut Taint, used: &mut Deps, esc
             flow_block(block, params, &mut inner, used);
         }
         _ => {
-            if escape {
+            if escape || effect_builtin(expr) {
                 add_deps(used, &deps(expr, taint));
             }
         }
@@ -115,6 +139,7 @@ fn flow_stmt(statement: &Stmt, params: &Deps, taint: &mut Taint, used: &mut Deps
             add_deps(used, &deps(&for_range.end, taint));
             let mut inner = taint.clone();
             flow_block(&for_range.body, params, &mut inner, used);
+            join_taint(taint, &inner);
         }
         StmtKind::ForC(for_c) => {
             flow_stmt(&for_c.init, params, taint, used, false);
@@ -122,15 +147,18 @@ fn flow_stmt(statement: &Stmt, params: &Deps, taint: &mut Taint, used: &mut Deps
             flow_stmt(&for_c.step, params, taint, used, false);
             let mut inner = taint.clone();
             flow_block(&for_c.body, params, &mut inner, used);
+            join_taint(taint, &inner);
         }
         StmtKind::While { condition, body } => {
             add_deps(used, &deps(condition, taint));
             let mut inner = taint.clone();
             flow_block(body, params, &mut inner, used);
+            join_taint(taint, &inner);
         }
         StmtKind::Loop(body) => {
             let mut inner = taint.clone();
             flow_block(body, params, &mut inner, used);
+            join_taint(taint, &inner);
         }
     }
 }

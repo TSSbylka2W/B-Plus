@@ -18,7 +18,7 @@ fn tail<const N: i64>(xs: [N]i64, idx: i64[1..N]) -> i64 {
 }
 
 fn sum<const N: i64>(xs: [N]i64) -> i64 {
-    var total: i64 = 0;
+    var total: i64 = 0
     for i in 0..N {
         total += xs[i]
     }

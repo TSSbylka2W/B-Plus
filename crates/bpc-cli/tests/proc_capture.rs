@@ -57,12 +57,12 @@ fn process_source() -> String {
             )
         };
     let missing = if cfg!(windows) {
-        "    let missing: ProcResult = exec_capture(cap_proc(), \"bpc_missing_program_xyz_12345\", \"\", 5000)\n    print_i64(missing.exit_code)\n    print_bool(missing.timed_out)\n"
+        "    let missing: ProcResult = exec_capture(cap: cap_proc(), program: PROC_TEST_MISSING_PROGRAM, args: PROC_TEST_EMPTY_ARGUMENT, timeout_ms: 5000)\n    print_i64(missing.exit_code)\n    print_bool(missing.timed_out)\n"
     } else {
         ""
     };
     format!(
-        "#![allow_legacy_style]\nimport \"{import}\"\nfn main() {{\n    let ok: ProcResult = exec_capture(cap_proc(), \"{ok_prog}\", \"{ok_args}\", 5000)\n    print_i64(ok.exit_code)\n    print_bool(ok.timed_out)\n    print(ok.output)\n    let bad: ProcResult = exec_capture(cap_proc(), \"{bad_prog}\", \"{bad_args}\", 5000)\n    print_i64(bad.exit_code)\n    print_bool(bad.timed_out)\n    let mixed: ProcResult = exec_capture(cap_proc(), \"{mix_prog}\", \"{mix_args}\", 5000)\n    print_i64(mixed.exit_code)\n    print_bool(mixed.timed_out)\n    print(mixed.output)\n    let slow: ProcResult = exec_capture(cap_proc(), \"{slow_prog}\", \"{slow_args}\", 500)\n    print_i64(slow.exit_code)\n    print_bool(slow.timed_out)\n{missing}}}\n"
+        "import \"{import}\"\nconst PROC_TEST_EMPTY_ARGUMENT: string = \"\"\nconst PROC_TEST_MISSING_PROGRAM: string = \"bpc_missing_program_xyz_12345\"\nconst PROC_TEST_OK_PROGRAM: string = \"{ok_prog}\"\nconst PROC_TEST_OK_ARGS: string = \"{ok_args}\"\nconst PROC_TEST_BAD_PROGRAM: string = \"{bad_prog}\"\nconst PROC_TEST_BAD_ARGS: string = \"{bad_args}\"\nconst PROC_TEST_MIX_PROGRAM: string = \"{mix_prog}\"\nconst PROC_TEST_MIX_ARGS: string = \"{mix_args}\"\nconst PROC_TEST_SLOW_PROGRAM: string = \"{slow_prog}\"\nconst PROC_TEST_SLOW_ARGS: string = \"{slow_args}\"\nfn main() {{\n    let ok: ProcResult = exec_capture(cap: cap_proc(), program: PROC_TEST_OK_PROGRAM, args: PROC_TEST_OK_ARGS, timeout_ms: 5000)\n    print_i64(ok.exit_code)\n    print_bool(ok.timed_out)\n    print(ok.output)\n    let bad: ProcResult = exec_capture(cap: cap_proc(), program: PROC_TEST_BAD_PROGRAM, args: PROC_TEST_BAD_ARGS, timeout_ms: 5000)\n    print_i64(bad.exit_code)\n    print_bool(bad.timed_out)\n    let mixed: ProcResult = exec_capture(cap: cap_proc(), program: PROC_TEST_MIX_PROGRAM, args: PROC_TEST_MIX_ARGS, timeout_ms: 5000)\n    print_i64(mixed.exit_code)\n    print_bool(mixed.timed_out)\n    print(mixed.output)\n    let slow: ProcResult = exec_capture(cap: cap_proc(), program: PROC_TEST_SLOW_PROGRAM, args: PROC_TEST_SLOW_ARGS, timeout_ms: 500)\n    print_i64(slow.exit_code)\n    print_bool(slow.timed_out)\n{missing}}}\n"
     )
 }
 
@@ -89,7 +89,7 @@ fn strict_accepts_std_proc_and_rejects_missing_or_leaked_capability() {
     let missing = dir.join("missing.bplus");
     std::fs::write(
         &missing,
-        "fn launch() { let r: string = proc_exec_capture(\"cmd\", \"\", \"\", 100) print(r) }\nfn main() { }\n",
+        "const MISSING_PROCESS: string = \"cmd\"\nconst MISSING_EMPTY: string = \"\"\nfn launch() { let result: string = proc_exec_capture(cap: MISSING_PROCESS, program: MISSING_PROCESS, args: MISSING_EMPTY, timeout_ms: 100) print(result) }\nfn main() { }\n",
     )
     .expect("write missing source");
     let rejected = strict_run(&missing);

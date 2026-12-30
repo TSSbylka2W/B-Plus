@@ -1,29 +1,33 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-const SOURCE: &str = "fn double(x: i64) -> i64 { return x * 2 }\n\
-fn add(a: i64, b: i64) -> i64 { return a + b }\n\
-fn fused(n: i64) -> i64 {\n\
-    if n < 0 || n > 8 { return 0 }\n\
+const SOURCE: &str = "const COUNT_CEILING: i64 = 8\n\
+const DOUBLE_FACTOR: i64 = 2\n\
+const ADDEND: i64 = 3\n\
+const OFFSET: i64 = 1\n\
+fn double(value: i64) -> i64 { return value * DOUBLE_FACTOR }\n\
+fn add(first: i64, second: i64) -> i64 { return first + second }\n\
+fn fused(count: i64) -> i64 {\n\
+    if count < 0 || count > COUNT_CEILING { return 0 }\n\
     let xs: [8]i64 = [1, 2, 3, 4, 5, 6, 7, 8]\n\
     var ys: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]\n\
     var zs: [8]i64 = [0, 0, 0, 0, 0, 0, 0, 0]\n\
-    for i in 0..n { ys[i] = xs[i] * 2 }\n\
-    for j in 0..n { zs[j] = xs[j] + 1 }\n\
+    for i in 0..count { ys[i] = xs[i] * DOUBLE_FACTOR }\n\
+    for j in 0..count { zs[j] = xs[j] + OFFSET }\n\
     var acc: i64 = 0\n\
-    for k in 0..n { acc = acc + ys[k] + zs[k] }\n\
+    for k in 0..count { acc = acc + ys[k] + zs[k] }\n\
     return acc\n\
 }\n\
 fn main() {\n\
     print_i64(fused(8))\n\
     print_i64(fused(4))\n\
     print_i64(fused(0))\n\
-    let a: i64 = 5 ~> double ~> add(3)\n\
-    let b: i64 = 5 ~> add(3) ~> double\n\
-    let c: i64 = add(2 ~> double, 1)\n\
-    print_i64(a)\n\
-    print_i64(b)\n\
-    print_i64(c)\n\
+    let first_pipe: i64 = 5 then double then add(ADDEND)\n\
+    let second_pipe: i64 = 5 then add(ADDEND) then double\n\
+    let third_pipe: i64 = 2 then double then add(OFFSET)\n\
+    print_i64(first_pipe)\n\
+    print_i64(second_pipe)\n\
+    print_i64(third_pipe)\n\
 }\n";
 
 fn temp_dir() -> PathBuf {
@@ -114,7 +118,7 @@ fn stream_fusion_and_pipe_match_vm_and_native() {
         String::from_utf8_lossy(&formatted.stderr)
     );
     let formatted_text = String::from_utf8_lossy(&formatted.stdout);
-    assert!(formatted_text.contains("5 ~> double ~> add(3)"));
-    assert!(formatted_text.contains("5 ~> add(3) ~> double"));
+    assert!(formatted_text.contains("5 then double then add(ADDEND)"));
+    assert!(formatted_text.contains("5 then add(ADDEND) then double"));
     let _ = std::fs::remove_dir_all(&dir);
 }

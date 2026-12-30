@@ -29,11 +29,18 @@ pub struct TestItem {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SourceFile {
+    pub path: String,
+    pub start: u32,
+    pub end: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Program {
     items: Vec<Item>,
     tests: Vec<TestItem>,
+    source_files: Vec<SourceFile>,
     forbid_unsafe: bool,
-    allow_legacy_style: bool,
 }
 
 impl Program {
@@ -42,9 +49,28 @@ impl Program {
         Self {
             items,
             tests: Vec::new(),
+            source_files: Vec::new(),
             forbid_unsafe: false,
-            allow_legacy_style: false,
         }
+    }
+
+    #[must_use]
+    pub fn with_source_files(mut self, source_files: Vec<SourceFile>) -> Self {
+        self.source_files = source_files;
+        self
+    }
+
+    #[must_use]
+    pub fn source_files(&self) -> &[SourceFile] {
+        &self.source_files
+    }
+
+    #[must_use]
+    pub fn file_for_span(&self, span: bpc_diagnostics::ByteSpan) -> Option<&str> {
+        self.source_files
+            .iter()
+            .find(|file| span.start() >= file.start && span.end() <= file.end)
+            .map(|file| file.path.as_str())
     }
 
     #[must_use]
@@ -60,19 +86,8 @@ impl Program {
     }
 
     #[must_use]
-    pub const fn with_allow_legacy_style(mut self, allow_legacy_style: bool) -> Self {
-        self.allow_legacy_style = allow_legacy_style;
-        self
-    }
-
-    #[must_use]
     pub const fn forbid_unsafe(&self) -> bool {
         self.forbid_unsafe
-    }
-
-    #[must_use]
-    pub const fn allow_legacy_style(&self) -> bool {
-        self.allow_legacy_style
     }
 
     #[must_use]

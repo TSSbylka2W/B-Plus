@@ -31,6 +31,20 @@ Usage:
                       as Mermaid source (default) or a self-contained HTML page
   bpc fmt <file> [-w] format a B-Plus source file (print it, or rewrite with -w)
   bpc fix <file> [-w] apply safe diagnostic fixes (print it, or rewrite with -w)
+  bpc neuro train [--steps N] run STDP training of the 7D spiking model (~10M synapses)
+  bpc neuro agent --std [--limit N] [--apply]
+                      verify neuro-improvements of std .bplus files in a sandbox
+  bpc neuro fix <file> [-w] compiler-guided neuro fix for a .bplus file
+  bpc neuro corpus [--count N] generate clean strict .bplus training modules
+  bpc neuro phase1 [--docs N] [--samples N] [--neurons N] [--batch N]
+                      train the GPU SNN from scratch on the clean code corpus
+  bpc neuro phase2 [--tasks N] [--batch N] [--iterations N] [--no-clippy]
+                      run sandbox B-Plus/Rust tasks with dense reward STDP
+  bpc neuro agent --task <blueprint.json> [--batch N] [--iterations N] [--cargo]
+                      execute an architect blueprint on the GPU SNN with compiler feedback
+  bpc neuro calibrate [--root <dir>] collect calibration sources and terminal coverage
+  bpc neuro ask \"<query>\" [--brain <brain.bin>] [--root <dir>] [--max-new N]
+                      grounded inference over the 7D brain
   bpc explain <code>  explain an error code (E0000, --format=human|json|agent)
   bpc dll <file> [-o <output.dll>] [-exports a,b]
                       compile to a Windows DLL with an export table
@@ -114,7 +128,9 @@ where
 fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
     match command {
         Command::Check(path) => {
-            pipeline::with_source(&path, crate::check_cache::check_source)?;
+            let outcome = pipeline::with_source(&path, crate::check_cache::check_source);
+            crate::tooling_cmd::auto_sync_workspace();
+            outcome?;
             write_stdout(b"ok\n").map(|()| 0)
         }
         Command::DryRun(path) => pipeline::dry_run(&path),
@@ -163,8 +179,8 @@ fn dispatch_inspect(command: Command) -> Result<u8, CliError> {
         Command::Fix { path, write } => {
             crate::tooling_cmd::fix_source_file(&path, write).map(|()| 0)
         }
-        Command::Explain { code, json } => {
-            crate::tooling_cmd::explain_code(&code, json).map(|()| 0)
+        Command::Explain { code, json, agent } => {
+            crate::tooling_cmd::explain_code(&code, json, agent).map(|()| 0)
         }
         Command::Dll {
             path,
@@ -264,11 +280,5 @@ fn default_dll_path(path: &str) -> String {
     output.set_extension("dll");
     output.to_string_lossy().into_owned()
 }
-
-fn module_name(path: &str) -> String {
-    let name = std::path::Path::new(path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("module.dll");
-    name.to_owned()
-}
+mod commands_ext1;
+pub use self::commands_ext1::*;

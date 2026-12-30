@@ -107,30 +107,74 @@ impl Vm<'_> {
         ty: &bpc_typecheck::Ty,
         regs: &mut [u64],
     ) -> Result<(), VmError> {
+        let Some((element, lanes)) = ty.vector_parts() else {
+            return Err(VmError::new("vector operation on non-vector type"));
+        };
         let total = vector_bytes(ty)?;
+        let width = usize::try_from(element.size()).map_err(|_| VmError::new("vector width"))?;
         let left_bytes = self.memory.read_bytes(reg(regs, left)?, total)?;
         let right_bytes = self.memory.read_bytes(reg(regs, right)?, total)?;
-        let equal = if ty.is_float_vector() {
-            let Some((element, lanes)) = ty.vector_parts() else {
-                return Err(VmError::new("vector operation on non-vector type"));
-            };
-            let width =
-                usize::try_from(element.size()).map_err(|_| VmError::new("vector width"))?;
+        let all_lanes = |predicate: fn(Option<std::cmp::Ordering>) -> bool| {
             (0..usize::from(lanes)).all(|lane| {
                 let start = lane.saturating_mul(width);
                 let left_bits = decode_lane(&left_bytes, start, width);
                 let right_bits = decode_lane(&right_bytes, start, width);
-                float_lane_equal(element, left_bits, right_bits)
+                predicate(compare_lane(element, left_bits, right_bits))
             })
-        } else {
-            left_bytes == right_bytes
         };
+        let equal = || all_lanes(|ordering| ordering == Some(std::cmp::Ordering::Equal));
         let value = match op {
-            BinaryOp::Equal => equal,
-            BinaryOp::NotEqual => !equal,
+            BinaryOp::Equal => equal(),
+            BinaryOp::NotEqual => !equal(),
+            BinaryOp::Less => all_lanes(|ordering| ordering == Some(std::cmp::Ordering::Less)),
+            BinaryOp::LessEqual => all_lanes(|ordering| {
+                matches!(
+                    ordering,
+                    Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+                )
+            }),
+            BinaryOp::Greater => {
+                all_lanes(|ordering| ordering == Some(std::cmp::Ordering::Greater))
+            }
+            BinaryOp::GreaterEqual => all_lanes(|ordering| {
+                matches!(
+                    ordering,
+                    Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+                )
+            }),
             _ => return Err(VmError::new("unsupported vector comparison operator")),
         };
         set(regs, dest, u64::from(value))
+    }
+}
+
+fn compare_lane(
+    element: bpc_typecheck::VectorElement,
+    left: u64,
+    right: u64,
+) -> Option<std::cmp::Ordering> {
+    use crate::exec_simd::{lane_bits, low_u32, signed_value};
+    use bpc_typecheck::VectorElement;
+    match element {
+        VectorElement::F32 => {
+            let left = f32::from_bits(low_u32(left));
+            let right = f32::from_bits(low_u32(right));
+            left.partial_cmp(&right)
+        }
+        VectorElement::F64 => f64::from_bits(left).partial_cmp(&f64::from_bits(right)),
+        VectorElement::Int(kind) => {
+            let bits = lane_bits(element);
+            if kind.is_signed() {
+                Some(signed_value(left, bits).cmp(&signed_value(right, bits)))
+            } else {
+                let mask = if bits >= 64 {
+                    u64::MAX
+                } else {
+                    (1_u64 << bits) - 1
+                };
+                Some((left & mask).cmp(&(right & mask)))
+            }
+        }
     }
 }
 
@@ -200,24 +244,6 @@ fn apply_float(
             Ok(result.to_bits())
         }
         bpc_typecheck::VectorElement::Int(_) => Err(VmError::new("integer vector float operation")),
-    }
-}
-
-fn float_lane_equal(element: bpc_typecheck::VectorElement, left: u64, right: u64) -> bool {
-    use std::cmp::Ordering;
-    match element {
-        bpc_typecheck::VectorElement::F32 => {
-            let (Ok(left_bits), Ok(right_bits)) = (u32::try_from(left), u32::try_from(right))
-            else {
-                return false;
-            };
-            f32::from_bits(left_bits).partial_cmp(&f32::from_bits(right_bits))
-                == Some(Ordering::Equal)
-        }
-        bpc_typecheck::VectorElement::F64 => {
-            f64::from_bits(left).partial_cmp(&f64::from_bits(right)) == Some(Ordering::Equal)
-        }
-        bpc_typecheck::VectorElement::Int(_) => left == right,
     }
 }
 

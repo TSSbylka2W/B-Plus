@@ -146,6 +146,8 @@ pub(super) fn impl_item(context: &mut Context<'_>, def: &TypeDef, derive: Derive
         kind: ItemKind::Impl(ImplItem {
             trait_name: derive.name().to_owned(),
             type_name: def.name.clone(),
+            type_params: Vec::new(),
+            bounds: Vec::new(),
             types: Vec::new(),
             methods: vec![method],
         }),

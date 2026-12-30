@@ -1,0 +1,29 @@
+const LOW_BOUND: i64 = 0
+const HIGH_BOUND: i64 = 255
+
+fn interval_intersect_low(first_low: i64, second_low: i64) -> i64 {
+    if first_low > second_low {
+        return first_low
+    }
+    return second_low
+}
+
+fn interval_intersect_high(first_high: i64, second_high: i64) -> i64 {
+    if first_high < second_high {
+        return first_high
+    }
+    return second_high
+}
+
+fn knownbits_nonnegative(low_value: i64, high_value: i64, shift: i64) -> i64 {
+    if low_value < LOW_BOUND {
+        return high_value
+    }
+    if high_value < LOW_BOUND {
+        return high_value
+    }
+    if high_value > HIGH_BOUND {
+        return high_value
+    }
+    return (high_value >> shift) & HIGH_BOUND
+}

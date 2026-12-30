@@ -1,0 +1,5 @@
+const QUERY_89: string = "Check division by zero"
+const PLAN_89: string = "intent=t1 branch=false loop=false"
+fn pair_89(left: i64, right: i64) -> i64 {
+    return left - right
+}

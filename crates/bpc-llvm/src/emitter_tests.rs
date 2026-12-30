@@ -282,14 +282,4 @@ fn aligns_loop_headers_to_cache_line() {
          }\n");
     assert!(text.contains("!{!\"llvm.loop.align\", i32 64}"), "{text}");
 }
-
-#[test]
-fn reports_missing_entry_point() {
-    let program = MirProgram {
-        globals: Vec::new(),
-        functions: Vec::new(),
-        builtins: Vec::new(),
-    };
-    let result = emit(&program);
-    assert!(result.is_err());
-}
+mod emitter_tests_ext1;

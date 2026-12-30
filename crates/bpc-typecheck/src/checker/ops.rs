@@ -52,6 +52,7 @@ impl Checker<'_> {
                     "ordering requires operands of the same type",
                 );
                 if !left_ty.is_numeric()
+                    && !left_ty.is_vector()
                     && !matches!(left_ty, Ty::String | Ty::Any | Ty::Ptr(_) | Ty::Null)
                 {
                     self.binary_error(op, &left_ty, &right_ty, span);

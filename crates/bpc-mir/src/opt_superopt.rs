@@ -13,7 +13,7 @@ const MAX_REWRITE_CAP: usize = 64;
 const MAX_CANDIDATE_COST: usize = 6;
 const MAX_BLOCK_INSTRS: usize = 512;
 
-struct Plan {
+pub struct Plan {
     block: usize,
     removed: Vec<usize>,
     insert_at: usize,

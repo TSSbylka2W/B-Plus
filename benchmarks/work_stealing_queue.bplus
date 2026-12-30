@@ -1,16 +1,18 @@
+const TASK_COUNT: i64 = 512
+const COST_MASK: i64 = 1023
+const COST_UNIT: i64 = 400
+const TASK_HASH: i64 = 2654435761
+const KEY_STRIDE: i64 = 131
+const KEY_BIAS: i64 = 7
+const MODULUS_PRIME: i64 = 97
+const LOW_NIBBLE: i64 = 15
+const LCG_MULTIPLIER: i64 = 1103515245
+const LCG_INCREMENT: i64 = 12345
+const LCG_MASK: i64 = 2147483647
+const LOW_MASK: i64 = 4294967295
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
+#[matrix_kernel]
 fn main() {
-    const TASK_COUNT: i64 = 512
-    const COST_MASK: i64 = 1023
-    const COST_UNIT: i64 = 400
-    const TASK_HASH: i64 = 2654435761
-    const KEY_STRIDE: i64 = 131
-    const KEY_BIAS: i64 = 7
-    const MODULUS_PRIME: i64 = 97
-    const LOW_NIBBLE: i64 = 15
-    const LCG_MULTIPLIER: i64 = 1103515245
-    const LCG_INCREMENT: i64 = 12345
-    const LCG_MASK: i64 = 2147483647
-    const LOW_MASK: i64 = 4294967295
     var total_sum: i64 = 0
     var task: i64 = 0
     while task < TASK_COUNT {
@@ -18,7 +20,7 @@ fn main() {
         var key: i64 = task * KEY_STRIDE + KEY_BIAS
         var task_sum: i64 = 0
         var count: i64 = 0
-        while count < cost {
+        while (count < cost) && count < LOOP_ITERATION_CAP_ITEMS {
             let value: i64 = (key * LCG_MULTIPLIER + LCG_INCREMENT) & LCG_MASK
             task_sum = (task_sum + (value % MODULUS_PRIME) * (key & LOW_NIBBLE)) & LOW_MASK
             key += 1

@@ -281,16 +281,5 @@ fn trace_rays(nodes: &[BvhNode], verts: &[i64], order: &[i64], rays: i64) -> i64
     }
     (rolling + hits * 7919 + (sum_t & 4294967295)) & 4294967295
 }
-
-fn main() {
-    let mut verts = vec![0_i64; 9 * 8192];
-    let mut cent = vec![0_i64; 3 * 8192];
-    let mut order = vec![0_i64; 8192];
-    let mut nodes: Vec<BvhNode> = Vec::new();
-    fill_mesh(&mut verts, &mut cent, &mut order);
-    let mut counter: i64 = 0;
-    let root = build_node(&mut nodes, &verts, &cent, &mut order, 0, 8192, &mut counter);
-    if root < 0 { println!("0"); return; }
-    let checksum = trace_rays(&nodes, &verts, &order, 60000);
-    println!("{}", checksum);
-}
+mod raytrace_bvh_ext1;
+use self::raytrace_bvh_ext1::main;

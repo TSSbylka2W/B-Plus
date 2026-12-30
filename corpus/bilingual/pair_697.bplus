@@ -1,0 +1,5 @@
+const QUERY_697: string = "Classify a number by threshold"
+const PLAN_697: string = "intent=t1 branch=false loop=false"
+fn pair_697(left: i64, right: i64) -> i64 {
+    return left - right
+}

@@ -1,0 +1,12 @@
+const QUERY_1023: string = "Clamp a number to a range"
+const PLAN_1023: string = "intent=t7 branch=true loop=false"
+const THRESHOLD_1023: i64 = 9
+
+fn pair_1023(value: i64) -> i64 {
+    return when {
+        value < 0 => -1,
+        value == 0 => 0,
+        value < THRESHOLD_1023 => 1,
+        _ => 2
+    }
+}

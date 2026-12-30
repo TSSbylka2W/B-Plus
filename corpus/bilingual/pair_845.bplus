@@ -1,0 +1,11 @@
+const QUERY_845: string = "Compute the sum in a loop"
+const PLAN_845: string = "intent=t5 branch=false loop=true"
+const ROUNDS_845: i64 = 4
+
+fn pair_845(value: i64) -> i64 {
+    var total: i64 = 0
+    for index in 0..ROUNDS_845 {
+        total += value + index
+    }
+    return total
+}

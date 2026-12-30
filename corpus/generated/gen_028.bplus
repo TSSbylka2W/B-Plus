@@ -1,0 +1,17 @@
+var TOTAL_28: i64 = 5
+
+fn add_pair_28(first_value: i64, second_value: i64) -> i64 {
+    return first_value + second_value
+}
+
+fn mix_global_28(cap: Global, delta_value: i64) -> i64 {
+    if cap == cap {
+        TOTAL_28 += delta_value
+        return TOTAL_28
+    }
+    return 0
+}
+
+fn entry_28(left_value: i64, right_value: i64) -> i64 {
+    return add_pair_28(first_value: left_value, second_value: right_value)
+}

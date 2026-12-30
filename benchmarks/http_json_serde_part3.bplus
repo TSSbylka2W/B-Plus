@@ -1,0 +1,195 @@
+fn line_end_position(storage_base: i64, response_offset: i64, line_start: i64, limit_end: i64) -> i64 {
+    const C_LF: i64 = 10
+    const OFFSET_MASK: i64 = 65535
+    var position: i64 = line_start
+    while position < limit_end {
+        let index: i64 = (response_offset + position) & OFFSET_MASK
+        if get_byte(storage_base, index) == C_LF {
+            return position
+        }
+        position += 1
+    }
+    return position
+}
+
+fn line_is_content_type(
+    storage_base: i64,
+    response_offset: i64,
+    line_start: i64,
+    line_end: i64,
+) -> i64 {
+    const NAME_LEN: i64 = 12
+    const MIN_LINE_LEN: i64 = 14
+    const COLON: i64 = 58
+    const NAME_HASH: i64 = 1608073398
+    const OFFSET_MASK: i64 = 65535
+    if line_end - line_start < MIN_LINE_LEN {
+        return 0
+    }
+    let name_start: i64 = (response_offset + line_start) & OFFSET_MASK
+    let name_hash: i64 = hash_string_range(storage_base: storage_base, start_offset: name_start, byte_count: NAME_LEN)
+    if name_hash != NAME_HASH {
+        return 0
+    }
+    let colon_index: i64 = (response_offset + line_start + NAME_LEN) & OFFSET_MASK
+    if get_byte(storage_base, colon_index) != COLON {
+        return 0
+    }
+    return 1
+}
+
+fn skip_space_run(
+    storage_base: i64,
+    response_offset: i64,
+    value_start: i64,
+    line_end: i64,
+) -> i64 {
+    const C_SPACE: i64 = 32
+    const OFFSET_MASK: i64 = 65535
+    var position: i64 = value_start
+    while position < line_end {
+        let index: i64 = (response_offset + position) & OFFSET_MASK
+        if get_byte(storage_base, index) != C_SPACE {
+            return position
+        }
+        position += 1
+    }
+    return position
+}
+
+fn trim_line_cr(
+    storage_base: i64,
+    response_offset: i64,
+    value_start: i64,
+    line_end: i64,
+) -> i64 {
+    const C_CR: i64 = 13
+    const OFFSET_MASK: i64 = 65535
+    var position: i64 = line_end
+    while position > value_start {
+        let index: i64 = (response_offset + position - 1) & OFFSET_MASK
+        if get_byte(storage_base, index) != C_CR {
+            return position
+        }
+        position -= 1
+    }
+    return position
+}
+
+fn header_matches_json(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
+    const VALUE_PREFIX: i64 = 13
+    const HEADER_SKIP: i64 = 1
+    const JSON_LEN: i64 = 16
+    const JSON_HASH: i64 = 2735794323
+    const OFFSET_MASK: i64 = 65535
+    let header_end: i64 = header_end_position(storage_base: storage_base, response_offset: response_offset, response_length: response_length)
+    if header_end < 0 {
+        return 0
+    }
+    var line_start: i64 = 0
+    while line_start < header_end {
+        let line_end: i64 = line_end_position(storage_base: storage_base, response_offset: response_offset, line_start: line_start, limit_end: header_end)
+        if line_is_content_type(storage_base: storage_base, response_offset: response_offset, line_start: line_start, line_end: line_end) != 0 {
+            let raw_start: i64 = line_start + VALUE_PREFIX
+            let value_start: i64 = skip_space_run(storage_base: storage_base, response_offset: response_offset, value_start: raw_start, line_end: line_end)
+            let value_end: i64 = trim_line_cr(storage_base: storage_base, response_offset: response_offset, value_start: value_start, line_end: line_end)
+            if value_end - value_start != JSON_LEN {
+                return 0
+            }
+            let value_index: i64 = (response_offset + value_start) & OFFSET_MASK
+            let value_hash: i64 = hash_string_range(storage_base: storage_base, start_offset: value_index, byte_count: JSON_LEN)
+            if value_hash == JSON_HASH {
+                return 1
+            }
+            return 0
+        }
+        line_start = line_end + HEADER_SKIP
+    }
+    return 0
+}
+
+fn body_hash(storage_base: i64, start_offset: i64, byte_count: i64) -> i64 {
+    const POLY: i64 = 131
+    const WORD_MASK: i64 = 4294967295
+    const OFFSET_MASK: i64 = 65535
+    if storage_base <= 0 {
+        return 0
+    }
+    if start_offset < 0 {
+        return 0
+    }
+    if byte_count <= 0 {
+        return 0
+    }
+    var hash_value: i64 = 0
+    var offset: i64 = 0
+    while offset < byte_count {
+        let index: i64 = (start_offset + offset) & OFFSET_MASK
+        let byte_value: i64 = get_byte(storage_base, index)
+        hash_value = (hash_value * POLY + byte_value) & WORD_MASK
+        offset += 1
+    }
+    return hash_value
+}
+
+#[init_alloc]
+fn main() {
+    const WORK_BYTES: i64 = 65536
+    const RESPONSE_OFFSET: i64 = 32768
+    const ITERATIONS: i64 = 50000
+    const ID_BASE: i64 = 1000
+    const N_MUL: i64 = 37
+    const N_ADD: i64 = 5
+    const N_MASK: i64 = 65535
+    const ID_KIND: i64 = 0
+    const N_KIND: i64 = 1
+    const S_KIND: i64 = 2
+    const HEADER_LEN: i64 = 16
+    const BODY_GAP: i64 = 4
+    const ACC_MUL: i64 = 1103515245
+    const ACC_ADD: i64 = 12345
+    const WORD_MASK: i64 = 4294967295
+    const PACK_SHIFT: i64 = 8
+    const BYTE_MASK: i64 = 255
+    let allocated: i64 = mem_alloc_zeroed(WORK_BYTES)
+    if allocated == 0 {
+        return
+    }
+    let base: i64 = allocated + 0
+    var acc: i64 = 0
+    var i: i64 = 0
+    while i < ITERATIONS {
+        let identifier: i64 = i + ID_BASE
+        let count_value: i64 = (i * N_MUL + N_ADD) & N_MASK
+        let text_len: i64 = build_json(storage_base: base, identifier: identifier, count_value: count_value, item_index: i)
+        let flag: i64 = json_valid(storage_base: base, text_length: text_len)
+        let parsed_id: i64 = get_i64_value(storage_base: base, text_length: text_len, key_kind: ID_KIND)
+        let parsed_n: i64 = get_i64_value(storage_base: base, text_length: text_len, key_kind: N_KIND)
+        let packed: i64 = get_string_packed(storage_base: base, text_length: text_len, key_kind: S_KIND)
+        let s_len: i64 = packed >> PACK_SHIFT
+        let first: i64 = packed & BYTE_MASK
+        let response_len: i64 = build_response(storage_base: base, response_offset: RESPONSE_OFFSET, text_length: text_len)
+        let status: i64 = http_status_code(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
+        let header_match: i64 = header_matches_json(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
+        var header_len: i64 = 0
+        if header_match != 0 {
+            header_len = HEADER_LEN
+        }
+        let header_end: i64 = header_end_position(storage_base: base, response_offset: RESPONSE_OFFSET, response_length: response_len)
+        var body_len: i64 = 0
+        var body_sum: i64 = 0
+        if header_end >= 0 {
+            let body_start: i64 = RESPONSE_OFFSET + header_end + BODY_GAP
+            body_len = response_len - header_end - BODY_GAP
+            body_sum = body_hash(storage_base: base, start_offset: body_start, byte_count: body_len)
+        }
+        let total: i64 = flag + parsed_id + parsed_n + s_len + first + status + header_len + body_len + body_sum + text_len + ACC_ADD
+        acc = (acc * ACC_MUL + total) & WORD_MASK
+        i += 1
+    }
+    print_i64(acc)
+    let free_status: i64 = mem_free(allocated)
+    if free_status < 0 {
+        print_i64(free_status)
+    }
+}

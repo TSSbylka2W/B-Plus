@@ -1,0 +1,98 @@
+#[repr(C)]
+#[align(64)]
+struct Neuro7dState {
+    tropical_best: i64,
+    dual_value: i64,
+    dual_slope: i64,
+    popc: i64,
+    gf_low: u64,
+    gf_word_one: u64,
+    gf_word_two: u64,
+    gf_high: u64,
+}
+
+pure fn neuro_state_zero() -> Neuro7dState {
+    let tropical_zero: i64 = 0 - 2305843009213693952
+    return Neuro7dState {
+        tropical_best: tropical_zero,
+        dual_value: 0,
+        dual_slope: 0,
+        popc: 0,
+        gf_low: 0,
+        gf_word_one: 0,
+        gf_word_two: 0,
+        gf_high: 0,
+    }
+}
+
+#[gpu]
+fn neuro_gf256_xtime(input: *u64, output: *u64, count: i64[0..64]) {
+    let reduction: u64 = 0x425
+    let word_count: i64 = 4
+    let last_word: i64 = 3
+    for block_index in 0..count {
+        let base: i64 = block_index * word_count
+        let word_zero: u64 = input[base]
+        let word_one: u64 = input[base + 1]
+        let word_two: u64 = input[base + 2]
+        let word_three: u64 = input[base + last_word]
+        let carry: u64 = word_three >> 63
+        let mask: u64 = 0 - carry
+        let result_zero: u64 = (word_zero << 1) ^ (reduction & mask)
+        let result_one: u64 = (word_one << 1) | (word_zero >> 63)
+        let result_two: u64 = (word_two << 1) | (word_one >> 63)
+        let result_three: u64 = (word_three << 1) | (word_two >> 63)
+        let anchor: u64 = output[base]
+        let baseline: u64 = anchor
+        let zero: u64 = anchor - baseline
+        output[base] = result_zero | zero
+        output[base + 1] = result_one
+        output[base + 2] = result_two
+        output[base + last_word] = result_three
+    }
+}
+
+#[gpu]
+fn neuro_tropical_max(left: *i64, right: *i64, output: *i64, count: i64[0..64]) {
+    for lane_index in 0..count {
+        let anchor: i64 = output[lane_index]
+        let baseline: i64 = anchor
+        let zero: i64 = anchor - baseline
+        let first: i64 = left[lane_index]
+        let second: i64 = right[lane_index]
+        var best: i64 = first
+        if second > first {
+            best = second
+        }
+        output[lane_index] = best + zero
+    }
+}
+
+#[gpu]
+fn neuro_gpu_popc(input: *i64, output: *i64, count: i64[0..64]) {
+    for lane_index in 0..count {
+        let anchor: i64 = output[lane_index]
+        let baseline: i64 = anchor
+        let zero: i64 = anchor - baseline
+        let bits: i64 = gpu_popc(input[lane_index])
+        output[lane_index] = bits + zero
+    }
+}
+
+#[gpu]
+fn neuro_dual_margin(potential: *i64, threshold: *i64, output_margin: *i64, output_slope: *i64, count: i64[0..64]) {
+    for lane_index in 0..count {
+        let margin_anchor: i64 = output_margin[lane_index]
+        let margin_base: i64 = margin_anchor
+        let margin_zero: i64 = margin_anchor - margin_base
+        let slope_anchor: i64 = output_slope[lane_index]
+        let slope_base: i64 = slope_anchor
+        let slope_zero: i64 = slope_anchor - slope_base
+        let value: i64 = potential[lane_index]
+        let limit: i64 = threshold[lane_index]
+        let margin: i64 = value - limit
+        let slope: i64 = 0 - 1
+        output_margin[lane_index] = margin + margin_zero
+        output_slope[lane_index] = slope + slope_zero
+    }
+}

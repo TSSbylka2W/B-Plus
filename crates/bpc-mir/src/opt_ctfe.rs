@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 const MAX_TRIP_COUNT: u64 = 256;
 const MAX_FOLD_ROUNDS: usize = 8;
 
-struct Plan {
+pub struct Plan {
     values: HashMap<MirVReg, u64>,
     mem: HashMap<(Base, i64), u8>,
     defined: HashSet<MirVReg>,

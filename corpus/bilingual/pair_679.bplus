@@ -1,0 +1,12 @@
+const QUERY_679: string = "Check division by zero"
+const PLAN_679: string = "intent=t7 branch=true loop=false"
+const THRESHOLD_679: i64 = 9
+
+fn pair_679(value: i64) -> i64 {
+    return when {
+        value < 0 => -1,
+        value == 0 => 0,
+        value < THRESHOLD_679 => 1,
+        _ => 2
+    }
+}

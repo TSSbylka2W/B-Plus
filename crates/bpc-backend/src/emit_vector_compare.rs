@@ -1,17 +1,68 @@
 use crate::emit::Emitter;
+use crate::emit_vector_lane::lane_mem;
 use crate::error::BackendError;
-use crate::x64::{AluOp, Cond, Mem, Reg, VectorOp, Xmm};
+use crate::x64::{AluOp, Cond, FloatOp, Mem, Reg, VectorOp, Xmm};
 use bpc_mir::{MirInstr, MirVReg};
 use bpc_parser::ast::{BinaryOp, UnaryOp};
-use bpc_typecheck::VectorElement;
+use bpc_typecheck::{Ty, VectorElement};
 
-fn vector_bytes(ty: &bpc_typecheck::Ty) -> Result<u64, BackendError> {
+fn vector_bytes(ty: &Ty) -> Result<u64, BackendError> {
     let Some((element, lanes)) = ty.vector_parts() else {
         return Err(BackendError::new("vector operation on non-vector type"));
     };
     u64::from(lanes)
         .checked_mul(element.size())
         .ok_or_else(|| BackendError::new("vector size overflow"))
+}
+
+fn compare_cond(op: BinaryOp, signed: bool) -> Result<Cond, BackendError> {
+    let cond = match op {
+        BinaryOp::Equal => Cond::Equal,
+        BinaryOp::NotEqual => Cond::NotEqual,
+        BinaryOp::Less => {
+            if signed {
+                Cond::Less
+            } else {
+                Cond::Below
+            }
+        }
+        BinaryOp::LessEqual => {
+            if signed {
+                Cond::LessEqual
+            } else {
+                Cond::BelowEqual
+            }
+        }
+        BinaryOp::Greater => {
+            if signed {
+                Cond::Greater
+            } else {
+                Cond::Above
+            }
+        }
+        BinaryOp::GreaterEqual => {
+            if signed {
+                Cond::GreaterEqual
+            } else {
+                Cond::AboveEqual
+            }
+        }
+        _ => return Err(BackendError::new("unsupported vector comparison")),
+    };
+    Ok(cond)
+}
+
+fn float_compare_cond(op: BinaryOp) -> Result<(Cond, Cond, bool), BackendError> {
+    let result = match op {
+        BinaryOp::Equal => (Cond::Equal, Cond::NotParity, false),
+        BinaryOp::NotEqual => (Cond::NotEqual, Cond::Parity, true),
+        BinaryOp::Less => (Cond::Below, Cond::NotParity, false),
+        BinaryOp::LessEqual => (Cond::BelowEqual, Cond::NotParity, false),
+        BinaryOp::Greater => (Cond::Above, Cond::NotParity, false),
+        BinaryOp::GreaterEqual => (Cond::AboveEqual, Cond::NotParity, false),
+        _ => return Err(BackendError::new("unsupported vector comparison")),
+    };
+    Ok(result)
 }
 
 impl Emitter<'_> {
@@ -61,7 +112,7 @@ impl Emitter<'_> {
                     self.negate_float_sse(0, shift, element);
                     self.negate_float_sse(16, shift, element);
                 }
-                _ => return Err(BackendError::new("unsupported vector byte size")),
+                _ => self.emit_vector_unary_scalar(*dest, *op, *operand, ty)?,
             }
             return Ok(());
         }
@@ -72,7 +123,7 @@ impl Emitter<'_> {
                 self.not_sse(*dest, Xmm::X0, 0);
                 self.not_sse(*dest, Xmm::X0, 16);
             }
-            _ => return Err(BackendError::new("unsupported vector byte size")),
+            _ => self.emit_vector_unary_scalar(*dest, *op, *operand, ty)?,
         }
         let _ = dest;
         Ok(())
@@ -116,124 +167,83 @@ impl Emitter<'_> {
         else {
             return Err(BackendError::new("vector compare instruction expected"));
         };
-        let cond = match op {
-            BinaryOp::Equal => Cond::Equal,
-            BinaryOp::NotEqual => Cond::NotEqual,
-            _ => return Err(BackendError::new("unsupported vector comparison")),
-        };
         let Some((element, lanes)) = ty.vector_parts() else {
             return Err(BackendError::new("vector operation on non-vector type"));
         };
-        let total = vector_bytes(ty)?;
+        let false_label = self.asm.label();
+        let join = self.asm.label();
+        let width = element.size();
+        let lane_op = if *op == BinaryOp::NotEqual {
+            BinaryOp::Equal
+        } else {
+            *op
+        };
         self.clear_vec_cache();
-        self.load_into(*left, Reg::R10)?;
-        self.load_into(*right, Reg::R11)?;
-        if element.is_float() {
-            return self.emit_vector_float_compare(*dest, cond, element, lanes, total);
+        for lane in 0..u64::from(lanes) {
+            let offset = lane * width;
+            self.emit_compare_lane(lane_op, element, *left, *right, offset)?;
+            self.asm.test(Reg::Rax, Reg::Rax);
+            self.asm.jump_if(Cond::Equal, false_label);
         }
-        match total {
-            16 => self.compare_sse(cond),
-            32 if self.vec_avx => {
-                self.asm.avx_movdqu_load(Xmm::X0, Mem::new(Reg::R10, 0));
-                self.asm.avx_movdqu_load(Xmm::X1, Mem::new(Reg::R11, 0));
-                self.asm
-                    .avx_vector_reg(VectorOp::Xor, 1, Xmm::X0, Xmm::X0, Xmm::X1);
-                self.asm.avx_vptest_reg(Xmm::X0, Xmm::X0);
-            }
-            32 => {
-                self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 0));
-                self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 0));
-                self.asm.pcmpeqb_xmm_reg(Xmm::X0, Xmm::X1);
-                self.asm.pmovmskb_gp(Reg::Rax, Xmm::X0);
-                self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 16));
-                self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 16));
-                self.asm.pcmpeqb_xmm_reg(Xmm::X0, Xmm::X1);
-                self.asm.pmovmskb_gp(Reg::Rcx, Xmm::X0);
-                self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx);
-                self.asm.alu_imm32(AluOp::Compare, Reg::Rax, 0xFFFF);
-            }
-            _ => return Err(BackendError::new("unsupported vector byte size")),
+        self.asm.mov_imm64(Reg::Rax, 1);
+        self.asm.jump(join);
+        self.asm.bind(false_label);
+        self.asm.mov_imm64(Reg::Rax, 0);
+        self.asm.bind(join);
+        if *op == BinaryOp::NotEqual {
+            self.asm.alu_imm32(AluOp::Xor, Reg::Rax, 1);
         }
-        self.asm.setcc(cond, Reg::Rax);
-        self.asm.movzx8(Reg::Rax, Reg::Rax);
         self.store(*dest)
     }
 
-    fn emit_vector_float_compare(
+    fn emit_compare_lane(
         &mut self,
-        dest: MirVReg,
-        cond: Cond,
+        op: BinaryOp,
         element: VectorElement,
-        lanes: u8,
-        total: u64,
+        left: MirVReg,
+        right: MirVReg,
+        offset: u64,
     ) -> Result<(), BackendError> {
-        let full = (1_i32 << lanes) - 1;
-        let double = element == VectorElement::F64;
-        match total {
-            16 => {
-                self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 0));
-                self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 0));
-                if double {
-                    self.asm.cmppd_xmm(Xmm::X0, Xmm::X1);
-                    self.asm.movmskpd_gp(Reg::Rax, Xmm::X0);
-                } else {
-                    self.asm.cmpps_xmm(Xmm::X0, Xmm::X1);
-                    self.asm.movmskps_gp(Reg::Rax, Xmm::X0);
-                }
-                self.asm.alu_imm32(AluOp::Compare, Reg::Rax, full);
-                self.asm.setcc(cond, Reg::Rax);
-            }
-            32 if self.vec_avx => {
-                self.asm.avx_movdqu_load(Xmm::X0, Mem::new(Reg::R10, 0));
-                self.asm.avx_movdqu_load(Xmm::X1, Mem::new(Reg::R11, 0));
-                if double {
-                    self.asm.avx_cmppd_reg(Xmm::X0, Xmm::X0, Xmm::X1);
-                    self.asm.avx_movmskpd_gp(Reg::Rax, Xmm::X0);
-                } else {
-                    self.asm.avx_cmpps_reg(Xmm::X0, Xmm::X0, Xmm::X1);
-                    self.asm.avx_movmskps_gp(Reg::Rax, Xmm::X0);
-                }
-                self.asm.alu_imm32(AluOp::Compare, Reg::Rax, full);
-                self.asm.setcc(cond, Reg::Rax);
-            }
-            32 => {
-                let low = (1_i32 << (lanes / 2)) - 1;
-                self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 0));
-                self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 0));
-                self.compare_float_half(double, low, Reg::Rax);
-                self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 16));
-                self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 16));
-                self.compare_float_half(double, low, Reg::Rcx);
-                self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx);
-                if cond == Cond::NotEqual {
-                    self.asm.alu_imm32(AluOp::Xor, Reg::Rax, 1);
-                }
-            }
-            _ => return Err(BackendError::new("unsupported vector byte size")),
-        }
-        self.asm.movzx8(Reg::Rax, Reg::Rax);
-        self.store(dest)
-    }
-
-    fn compare_float_half(&mut self, double: bool, full: i32, dest: Reg) {
-        if double {
-            self.asm.cmppd_xmm(Xmm::X0, Xmm::X1);
-            self.asm.movmskpd_gp(dest, Xmm::X0);
+        let width = element.size();
+        self.load_into(left, Reg::R11)?;
+        let left_mem = lane_mem(Reg::R11, offset)?;
+        let signed = element.int_kind().is_some_and(|kind| kind.is_signed());
+        self.load_lane_bits(Reg::Rax, left_mem, width, signed);
+        self.load_into(right, Reg::R11)?;
+        let right_mem = lane_mem(Reg::R11, offset)?;
+        self.load_lane_bits(Reg::Rcx, right_mem, width, signed);
+        if element.is_float() {
+            self.emit_float_compare_lane(op, element, width)?;
         } else {
-            self.asm.cmpps_xmm(Xmm::X0, Xmm::X1);
-            self.asm.movmskps_gp(dest, Xmm::X0);
+            let cond = compare_cond(op, signed)?;
+            self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::Rcx);
+            self.asm.setcc(cond, Reg::Rax);
+            self.asm.movzx8(Reg::Rax, Reg::Rax);
         }
-        self.asm.alu_imm32(AluOp::Compare, dest, full);
-        self.asm.setcc(Cond::Equal, dest);
+        Ok(())
     }
 
-    fn compare_sse(&mut self, cond: Cond) {
-        self.asm.movdqu_xmm_mem(Xmm::X0, Mem::new(Reg::R10, 0));
-        self.asm.movdqu_xmm_mem(Xmm::X1, Mem::new(Reg::R11, 0));
-        self.asm.pcmpeqb_xmm_reg(Xmm::X0, Xmm::X1);
-        self.asm.pmovmskb_gp(Reg::Rax, Xmm::X0);
-        self.asm.alu_imm32(AluOp::Compare, Reg::Rax, 0xFFFF);
-        self.asm.setcc(cond, Reg::Rax);
+    fn emit_float_compare_lane(
+        &mut self,
+        op: BinaryOp,
+        element: VectorElement,
+        width: u64,
+    ) -> Result<(), BackendError> {
+        self.asm.movq_xmm(Xmm::X0, Reg::Rax);
+        self.asm.movq_xmm(Xmm::X1, Reg::Rcx);
+        if element == VectorElement::F32 {
+            self.asm.ucomiss_xmm(Xmm::X0, Xmm::X1);
+        } else {
+            self.asm.alu_xmm(FloatOp::Compare, Xmm::X0, Xmm::X1);
+        }
+        let (primary, auxiliary, is_not_equal) = float_compare_cond(op)?;
+        let _ = width;
+        self.asm.setcc(primary, Reg::Rax);
         self.asm.movzx8(Reg::Rax, Reg::Rax);
+        self.asm.setcc(auxiliary, Reg::Rcx);
+        self.asm.movzx8(Reg::Rcx, Reg::Rcx);
+        let combine = if is_not_equal { AluOp::Or } else { AluOp::And };
+        self.asm.alu_reg(combine, Reg::Rax, Reg::Rcx);
+        Ok(())
     }
 }

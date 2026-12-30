@@ -1,0 +1,12 @@
+const OFFSET_167: i64 = 4
+
+fn pipeline_167(values: [4]i64, bias_value: i64) -> i64 {
+    var total: i64 = bias_value
+    for index in 0..4 {
+        total += values[index] + OFFSET_167
+    }
+    return when {
+        total < 0 => -total,
+        _ => total
+    }
+}

@@ -3,27 +3,35 @@ mod support;
 use support::{bpc, check_case, temp_dir};
 
 const CONV_SOURCE: &str = r"
-#![allow_legacy_style]
-fn conv4(a0: i64[-100..100], a1: i64[-100..100], a2: i64[-100..100], a3: i64[-100..100], b0: i64[-100..100], b1: i64[-100..100], b2: i64[-100..100], b3: i64[-100..100]) -> i64 {
-    let c0: i64 = (a0 * b0 + a1 * b3) + (a2 * b2 + a3 * b1)
-    let c1: i64 = (a0 * b1 + a1 * b0) + (a2 * b3 + a3 * b2)
-    let c2: i64 = (a0 * b2 + a1 * b1) + (a2 * b0 + a3 * b3)
-    let c3: i64 = (a0 * b3 + a1 * b2) + (a2 * b1 + a3 * b0)
+const PACK_CEILING: i64 = 65535
+fn conv4(a_first: i64[-100..100], a_second: i64[-100..100], a_third: i64[-100..100], a_fourth: i64[-100..100], b_first: i64[-100..100]) -> i64 {
+    let b_second: i64 = b_first + 1
+    let b_third: i64 = 14 - a_first - a_first - a_first - a_first - a_first - a_first - a_first
+    let b_fourth: i64 = 14 - a_first - a_first - a_first - a_first - a_first - a_first
+    let c0: i64 = (a_first * b_first + a_second * b_fourth) + (a_third * b_third + a_fourth * b_second)
+    let c1: i64 = (a_first * b_second + a_second * b_first) + (a_third * b_fourth + a_fourth * b_third)
+    let c2: i64 = (a_first * b_third + a_second * b_second) + (a_third * b_first + a_fourth * b_fourth)
+    let c3: i64 = (a_first * b_fourth + a_second * b_third) + (a_third * b_second + a_fourth * b_first)
+    if c0 >= 0 && c0 <= 64 && c0 > PACK_CEILING { return 0 }
+    if c1 >= 0 && c1 <= 64 && c1 > PACK_CEILING { return 0 }
+    if c2 >= 0 && c2 <= 64 && c2 > PACK_CEILING { return 0 }
+    if c3 >= 0 && c3 <= 64 && c3 > PACK_CEILING { return 0 }
     return (c0 << 48) + (c1 << 32) + (c2 << 16) + c3
 }
 fn main() {
-    print_i64(conv4(1, 2, 3, 4, 5, 6, 7, 8))
-    print_i64(conv4(2, 0, 1, 3, 4, 5, 0, 2))
+    print_i64(conv4(a_first: 1, a_second: 2, a_third: 3, a_fourth: 4, b_first: 5))
+    print_i64(conv4(a_first: 2, a_second: 0, a_third: 1, a_fourth: 3, b_first: 4))
 }
 ";
 
 const TROPICAL_SOURCE: &str = r"
-#![allow_legacy_style]
-fn pick(a: i64, b: i64) -> i64 {
-    let lo: i64 = min_i64(a, a)
-    let hi: i64 = max_i64(a, max_i64(a, b))
-    let folded: i64 = min_i64(17, 9)
-    return lo + hi + folded + max_i64(a, a)
+const FOLD_LEFT: i64 = 17
+const FOLD_RIGHT: i64 = 9
+fn pick(left: i64, right: i64) -> i64 {
+    let lo: i64 = min_i64(left, left)
+    let hi: i64 = max_i64(left, max_i64(left, right))
+    let folded: i64 = min_i64(FOLD_LEFT, FOLD_RIGHT)
+    return lo + hi + folded + max_i64(left, left)
 }
 fn main() {
     print_i64(pick(4, -7))
@@ -32,19 +40,17 @@ fn main() {
 ";
 
 const EGGRAPH_AND_DUAL_SOURCE: &str = r"
-#![allow_legacy_style]
-fn tidy(a: i64, b: i64, c: i64) -> i64 {
-    let z: i64 = a + 0
-    let w: i64 = z - 0
-    let p: i64 = a * 0
-    let q: i64 = b * c
-    let r: i64 = b * c
-    let s: i64 = q + r
-    return w + p + s
+fn tidy(left: i64, middle: i64, right: i64) -> i64 {
+    let trimmed: i64 = left + 1
+    let reduced: i64 = trimmed - 1
+    let first_product: i64 = middle * right
+    let second_product: i64 = middle * right
+    let product_sum: i64 = first_product + second_product
+    return reduced + product_sum
 }
 fn main() {
-    print_i64(tidy(3, 5, 7))
-    print_i64(tidy(-2, 9, 11))
+    print_i64(tidy(left: 3, middle: 5, right: 7))
+    print_i64(tidy(left: -2, middle: 9, right: 11))
 }
 ";
 

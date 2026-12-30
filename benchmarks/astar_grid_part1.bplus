@@ -1,0 +1,69 @@
+fn main() {
+    const NODE_COUNT: i64 = 16384
+    const NODE_MASK: i64 = 16383
+    const HEAP_LIMIT: i64 = 66000
+    const STATS_COUNT: i64 = 2
+    const WEIGHTS_OFFSET: i64 = 0
+    const STATS_OFFSET: i64 = 1449216
+    const QUERY_COUNT: i64 = 200
+    const RANDOM_SEED: i64 = 1234567
+    const RANDOM_MULTIPLIER: i64 = 1103515245
+    const RANDOM_INCREMENT: i64 = 12345
+    const RANDOM_MASK: i64 = 2147483647
+    const PICK_SHIFT: i64 = 8
+    const PICK_MODULUS: i64 = 11
+    const WEIGHT_SHIFT: i64 = 16
+    const WEIGHT_MASK: i64 = 7
+    const START_MULTIPLIER: i64 = 337
+    const START_INCREMENT: i64 = 17
+    const GOAL_MULTIPLIER: i64 = 911
+    const GOAL_OFFSET: i64 = 8000
+    const CHECKSUM_MULTIPLIER: i64 = 131
+    const COST_MULTIPLIER: i64 = 17
+    const CHECKSUM_MASK: i64 = 4294967295
+    let base: i64 = start_arena()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            print_i64(early_free)
+        }
+        return
+    }
+    let arena: i64 = base + 0
+    var rng: i64 = RANDOM_SEED
+    var index: i64 = 0
+    while index < NODE_COUNT {
+        rng = (rng * RANDOM_MULTIPLIER + RANDOM_INCREMENT) & RANDOM_MASK
+        let pick: i64 = (rng >> PICK_SHIFT) % PICK_MODULUS
+        if pick == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: 0)
+        } else {
+            let weight: i64 = ((rng >> WEIGHT_SHIFT) & WEIGHT_MASK) + 1
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: index, element_limit: NODE_COUNT, stored_value: weight)
+        }
+        index += 1
+    }
+    var checksum: i64 = 0
+    var query: i64 = 0
+    while query < QUERY_COUNT {
+        let start_cell: i64 = (query * START_MULTIPLIER + START_INCREMENT) & NODE_MASK
+        let goal_cell: i64 = (query * GOAL_MULTIPLIER + GOAL_OFFSET) & NODE_MASK
+        let start_weight: i64 = read_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: start_cell, element_limit: NODE_COUNT)
+        if start_weight == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: start_cell, element_limit: NODE_COUNT, stored_value: 1)
+        }
+        let goal_weight: i64 = read_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: goal_cell, element_limit: NODE_COUNT)
+        if goal_weight == 0 {
+            write_value(storage_base: arena, array_offset: WEIGHTS_OFFSET, element_index: goal_cell, element_limit: NODE_COUNT, stored_value: 2)
+        }
+        let cost: i64 = astar(storage_base: arena, start_cell: start_cell, goal_cell: goal_cell)
+        let visited_count: i64 = read_value(storage_base: arena, array_offset: STATS_OFFSET, element_index: 0, element_limit: STATS_COUNT)
+        checksum = (checksum * CHECKSUM_MULTIPLIER + (cost + 1) * COST_MULTIPLIER + visited_count + query) & CHECKSUM_MASK
+        query += 1
+    }
+    print_i64(checksum)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        print_i64(freed)
+    }
+}

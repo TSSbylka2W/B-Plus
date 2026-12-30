@@ -14,7 +14,7 @@ enum Expr {
 }
 
 #[derive(Default)]
-struct Facts {
+pub struct Facts {
     consts: HashMap<MirVReg, u64>,
     exprs: HashMap<MirVReg, Expr>,
 }
@@ -281,19 +281,5 @@ fn cancel_shift(
     let range = get(state?, inner);
     fits_roundtrip(range, amount).then_some(copy_reg(dest, inner))
 }
-
-fn shift_amount(value: u64) -> u32 {
-    u32::try_from(value & 63).unwrap_or(0)
-}
-
-fn fits_roundtrip(range: Range, amount: u32) -> bool {
-    if amount == 0 {
-        return true;
-    }
-    let Some(limit) = 1_i64.checked_shl(63 - amount) else {
-        return false;
-    };
-    let low = limit.wrapping_neg();
-    let high = limit.wrapping_sub(1);
-    range.lo >= low && range.hi <= high
-}
+mod opt_algebra_ext1;
+pub use self::opt_algebra_ext1::*;

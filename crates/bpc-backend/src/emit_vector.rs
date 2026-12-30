@@ -41,7 +41,10 @@ impl Emitter<'_> {
                 self.clear_vec_cache();
                 self.emit_vector_sse(*dest, vector_op, *left, *right, element_bytes, true)
             }
-            _ => Err(BackendError::new("unsupported vector byte size")),
+            _ => {
+                self.clear_vec_cache();
+                self.emit_vector_binary_scalar(*dest, *op, *left, *right, ty)
+            }
         }
     }
 

@@ -42,7 +42,11 @@ pub fn build_index(program: &Program, resolution: &Resolution) -> Index {
         def_kinds.insert(def.id(), def.kind());
         if matches!(
             def.kind(),
-            DefKind::Local | DefKind::Parameter | DefKind::Global | DefKind::StateVariable
+            DefKind::Local
+                | DefKind::Parameter
+                | DefKind::Global
+                | DefKind::Const
+                | DefKind::StateVariable
         ) {
             defs.insert((def.span(), def.name().to_owned()), def.id());
         }

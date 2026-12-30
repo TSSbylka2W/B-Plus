@@ -1,0 +1,114 @@
+fn process_remove(base_pointer: i64, index: i64, result: &mut [1]i64) -> i64 {
+    const OFFSET_MOD: i64 = 3
+    const KEY_SHIFT: i64 = 1
+    if base_pointer <= 0 {
+        return base_pointer
+    }
+    if result[0] < 0 {
+        return base_pointer
+    }
+    if index < 0 {
+        return base_pointer
+    }
+    let remainder: i64 = index - (index / OFFSET_MOD) * OFFSET_MOD
+    result[0] = 0
+    if remainder == 0 {
+        return map_remove(base_pointer: base_pointer, key: index + KEY_SHIFT, result: result)
+    }
+    return base_pointer
+}
+
+#[init_alloc]
+fn main() {
+    const CTRL_BYTES: i64 = 2097152
+    const TABLE_BYTES: i64 = 8388608
+    const INITIAL_COUNT: i64 = 1000000
+    const EXTRA_COUNT: i64 = 200000
+    const EXTRA_BASE: i64 = 1000001
+    const OFFSET_MOD: i64 = 3
+    const KEY_MASK: i64 = 255
+    const HASH_MUL: i64 = 131
+    const WORD_MASK: i64 = 4294967295
+    const WEIGHT_INSERTED: i64 = 7
+    const WEIGHT_REMOVED: i64 = 13
+    const WEIGHT_EXTRA: i64 = 17
+    let allocated: i64 = mem_alloc_zeroed(CTRL_BYTES + TABLE_BYTES)
+    if allocated == 0 {
+        return
+    }
+    var base: i64 = allocated
+    var result: [1]i64 = [0; 1]
+    var inserted: i64 = 0
+    var i: i64 = 0
+    while i < INITIAL_COUNT {
+        let key: i64 = i + 1
+        let next_base: i64 = map_insert(base_pointer: base, key: key, result: &mut result)
+        base = next_base
+        if result[0] != 0 {
+            inserted += 1
+        }
+        i += 1
+    }
+    var sum1: i64 = 0
+    i = 0
+    while i < INITIAL_COUNT {
+        let key: i64 = i + 1
+        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
+        base = next_base
+        let found: i64 = result[0]
+        sum1 = (sum1 * HASH_MUL + found * (key & KEY_MASK) + WEIGHT_INSERTED) & WORD_MASK
+        i += 1
+    }
+    var removed: i64 = 0
+    i = 0
+    while i < INITIAL_COUNT {
+        let next_base: i64 = process_remove(base_pointer: base, index: i, result: &mut result)
+        base = next_base
+        if result[0] != 0 {
+            removed += 1
+        }
+        i += 1
+    }
+    var sum2: i64 = 0
+    i = 0
+    while i < INITIAL_COUNT {
+        let key: i64 = i + 1
+        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
+        base = next_base
+        let found: i64 = result[0]
+        sum2 = (sum2 * HASH_MUL + found + key) & WORD_MASK
+        i += 1
+    }
+    var extra_inserted: i64 = 0
+    i = 0
+    while i < EXTRA_COUNT {
+        let key: i64 = i + EXTRA_BASE
+        let next_base: i64 = map_insert(base_pointer: base, key: key, result: &mut result)
+        base = next_base
+        if result[0] != 0 {
+            extra_inserted += 1
+        }
+        i += 1
+    }
+    var sum3: i64 = 0
+    i = 0
+    while i < EXTRA_COUNT {
+        let key: i64 = i + EXTRA_BASE
+        let next_base: i64 = map_lookup(base_pointer: base, key: key, result: &mut result)
+        base = next_base
+        let found: i64 = result[0]
+        sum3 = (sum3 * HASH_MUL + found + (key & KEY_MASK)) & WORD_MASK
+        i += 1
+    }
+    let checksum: i64 = (inserted * WEIGHT_INSERTED
+        + removed * WEIGHT_REMOVED
+        + extra_inserted * WEIGHT_EXTRA
+        + sum1
+        + sum2
+        + sum3) & WORD_MASK
+    print_i64(checksum)
+    let free_status: i64 = mem_free(base)
+    if free_status < 0 {
+        print_i64(free_status)
+    }
+}

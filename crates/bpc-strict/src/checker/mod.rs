@@ -12,7 +12,10 @@ use bpc_parser::ast::{
 use bpc_resolver::Resolution;
 use bpc_typecheck::CheckedProgram;
 pub use cache::{StrictCache, StrictCacheEntry, StrictCacheOutcome, check_strict_with_cache};
-pub use rules::{check_hard_style, check_hard_style_syntax};
+pub use rules::{
+    check_hard_style, check_hard_style_syntax, check_hard_style_syntax_with_source,
+    check_hard_style_with_source,
+};
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, Default)]

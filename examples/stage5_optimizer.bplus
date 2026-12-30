@@ -11,21 +11,27 @@ fn is_positive(x: i64[1..50]) -> i64 {
     return 0
 }
 
+#[init_alloc]
+fn optimizer_buffer() -> i64 {
+    return mem_alloc(32)
+}
+
 fn main() {
-    let f: fn(i64) -> i64 = |x: i64| x * 3 + 1
+    let transform: fn(i64) -> i64 = |x: i64| x * 3 + 1
     print_i64(cut(200))
     print_i64(is_positive(7))
-    print_i64(f(0) + f(14))
-    let base: i64 = mem_alloc(32)
+    print_i64(transform(0) + transform(14))
+    let base: i64 = optimizer_buffer()
     if base == 0 {
+        let null_freed: i64 = mem_free(base)
         return
     }
     var i: i64 = 0
     while i < 4 {
-        let status: i64 = mem_write_i64(base, i * 8, i + 10)
+        let status: i64 = mem_write_i64(addr: base, offset: i * 8, value: i + 10)
         if status < 0 {
             print_i64(status)
-            mem_free(base)
+            let loop_freed: i64 = mem_free(base)
             return
         }
         i += 1
@@ -37,5 +43,5 @@ fn main() {
         j += 1
     }
     print_i64(total)
-    mem_free(base)
+    let end_freed: i64 = mem_free(base)
 }

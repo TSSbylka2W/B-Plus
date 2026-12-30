@@ -1,0 +1,25 @@
+fn branchless_parity(value: i64) -> bool {
+    return (value & 1) == 0
+}
+
+fn branchless_clamp(value: i64, low: i64, high: i64) -> i64 {
+    if value < low {
+        return low
+    }
+    if value > high {
+        return high
+    }
+    return value
+}
+
+fn lut_select(index: i64, low_value: i64, high_value: i64) -> i64 {
+    return when {
+        index < 1 => low_value,
+        index < 2 => high_value,
+        _ => low_value
+    }
+}
+
+fn swar_compare_zero(value: i64) -> i64 {
+    return (value - 16843009) & (value ^ 1) & 2155905152
+}

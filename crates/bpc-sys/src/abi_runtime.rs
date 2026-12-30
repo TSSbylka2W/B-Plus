@@ -123,3 +123,71 @@ pub extern "C" fn bpc_c_csprng_fill(buffer: *mut u8, len: i64) -> i64 {
         -1
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bpc_c_str_find_byte(text: *const u8, byte_val: i64, start: i64) -> i64 {
+    let needle = byte_val.cast_unsigned() & 0xff;
+    if text.is_null() || needle == 0 || start < 0 {
+        return -1;
+    }
+    let needle = u8::try_from(needle).unwrap_or(0);
+    let Ok(start) = usize::try_from(start) else {
+        return -1;
+    };
+    let mut index = 0_usize;
+    let mut pointer = text;
+    while index < start || (pointer as usize) & 15 != 0 {
+        let byte = unsafe { *pointer };
+        if byte == 0 {
+            return -1;
+        }
+        if index >= start && byte == needle {
+            return i64::try_from(index).unwrap_or(-1);
+        }
+        index += 1;
+        pointer = unsafe { pointer.add(1) };
+    }
+    scan_byte_blocks(pointer, needle, index)
+}
+
+#[cfg(target_arch = "x86_64")]
+fn scan_byte_blocks(pointer: *const u8, needle: u8, mut index: usize) -> i64 {
+    use core::arch::x86_64::{
+        __m128i, _mm_cmpeq_epi8, _mm_movemask_epi8, _mm_set1_epi8, _mm_setzero_si128,
+    };
+    let pattern = unsafe { _mm_set1_epi8(needle.cast_signed()) };
+    let zero = unsafe { _mm_setzero_si128() };
+    let mut pointer = pointer;
+    loop {
+        let raw = unsafe { core::ptr::read_unaligned(pointer.cast::<[u8; 16]>()) };
+        let chunk = unsafe { core::mem::transmute::<[u8; 16], __m128i>(raw) };
+        let matches = unsafe { _mm_movemask_epi8(_mm_cmpeq_epi8(chunk, pattern)) }.cast_unsigned();
+        let zeroes = unsafe { _mm_movemask_epi8(_mm_cmpeq_epi8(chunk, zero)) }.cast_unsigned();
+        let union = matches | zeroes;
+        if union != 0 {
+            let lane = union.trailing_zeros();
+            let position = index + usize::try_from(lane).unwrap_or(0);
+            if matches & (1_u32 << lane) == 0 {
+                return -1;
+            }
+            return i64::try_from(position).unwrap_or(-1);
+        }
+        index += 16;
+        pointer = unsafe { pointer.add(16) };
+    }
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn scan_byte_blocks(mut pointer: *const u8, needle: u8, mut index: usize) -> i64 {
+    loop {
+        let byte = unsafe { *pointer };
+        if byte == 0 {
+            return -1;
+        }
+        if byte == needle {
+            return i64::try_from(index).unwrap_or(-1);
+        }
+        index += 1;
+        pointer = unsafe { pointer.add(1) };
+    }
+}

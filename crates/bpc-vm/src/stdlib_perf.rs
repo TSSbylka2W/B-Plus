@@ -47,6 +47,27 @@ pub fn taint_slice_checked(args: &[u64]) -> u64 {
     if valid { 0 } else { (-1_i64).cast_unsigned() }
 }
 
+pub fn find_str_byte(vm: &Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
+    let text = arg(args, 0)?;
+    let needle = u8::try_from(arg(args, 1)? & 0xff).unwrap_or(0);
+    let start = arg(args, 2)?.cast_signed();
+    if needle == 0 || start < 0 {
+        return Ok((-1_i64).cast_unsigned());
+    }
+    let Ok(start) = usize::try_from(start) else {
+        return Ok((-1_i64).cast_unsigned());
+    };
+    let bytes = vm.memory.c_string(text)?;
+    let found = bytes
+        .get(start..)
+        .and_then(|tail| tail.iter().position(|byte| *byte == needle))
+        .and_then(|offset| start.checked_add(offset))
+        .map_or((-1_i64).cast_unsigned(), |index| {
+            u64::try_from(index).unwrap_or(u64::MAX)
+        });
+    Ok(found)
+}
+
 pub fn find_pattern(vm: &mut Vm<'_>, args: &[u64]) -> Result<u64, VmError> {
     let Some(len) = non_negative_len(args, 1)? else {
         return Ok((-1_i64).cast_unsigned());

@@ -1,0 +1,282 @@
+fn append_headers_prefix(storage_base: i64, cursor: i64) -> i64 {
+    const C_CAP_C: i64 = 67
+    const C_LOWER_O: i64 = 111
+    const C_LOWER_N: i64 = 110
+    const C_LOWER_T: i64 = 116
+    const C_LOWER_E: i64 = 101
+    const C_HYPHEN: i64 = 45
+    const C_CAP_T: i64 = 84
+    const C_LOWER_Y: i64 = 121
+    const C_LOWER_P: i64 = 112
+    const C_COLON: i64 = 58
+    const C_SPACE: i64 = 32
+    const C_LOWER_A: i64 = 97
+    const C_LOWER_L: i64 = 108
+    const C_LOWER_I: i64 = 105
+    const C_LOWER_C: i64 = 99
+    const C_SLASH: i64 = 47
+    const C_LOWER_J: i64 = 106
+    const C_LOWER_S: i64 = 115
+    const C_LOWER_G: i64 = 103
+    const C_LOWER_H: i64 = 104
+    const C_CR: i64 = 13
+    const C_LF: i64 = 10
+    var position: i64 = cursor
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_HYPHEN)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_Y)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_A)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_P)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_A)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SLASH)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_J)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_S)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_HYPHEN)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_G)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_H)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
+    return position
+}
+
+fn append_connection_tail(storage_base: i64, cursor: i64) -> i64 {
+    const C_CR: i64 = 13
+    const C_LF: i64 = 10
+    const C_CAP_C: i64 = 67
+    const C_LOWER_O: i64 = 111
+    const C_LOWER_N: i64 = 110
+    const C_LOWER_E: i64 = 101
+    const C_LOWER_C: i64 = 99
+    const C_LOWER_T: i64 = 116
+    const C_LOWER_I: i64 = 105
+    const C_COLON: i64 = 58
+    const C_SPACE: i64 = 32
+    const C_LOWER_L: i64 = 108
+    const C_LOWER_S: i64 = 115
+    var position: i64 = cursor
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CAP_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_T)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_I)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_N)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_COLON)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_SPACE)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_C)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_L)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_O)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_S)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LOWER_E)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_CR)
+    position = put_byte(storage_base: storage_base, byte_offset: position, byte_value: C_LF)
+    return position
+}
+
+fn copy_range(storage_base: i64, dest_offset: i64, source_offset: i64, copy_length: i64) -> i64 {
+    const WORK_BYTES: i64 = 65536
+    const OFFSET_MASK: i64 = 65535
+    if storage_base <= 0 {
+        return -1
+    }
+    if dest_offset < 0 || source_offset < 0 || copy_length < 0 {
+        return -1
+    }
+    if copy_length > WORK_BYTES - dest_offset {
+        return -1
+    }
+    if copy_length > WORK_BYTES - source_offset {
+        return -1
+    }
+    var offset: i64 = 0
+    while offset < copy_length {
+        let source_index: i64 = (source_offset + offset) & OFFSET_MASK
+        let dest_index: i64 = (dest_offset + offset) & OFFSET_MASK
+        let byte_value: i64 = get_byte(storage_base, source_index)
+        let cursor: i64 = put_byte(storage_base: storage_base, byte_offset: dest_index, byte_value: byte_value)
+        if cursor < 0 {
+            return -1
+        }
+        offset += 1
+    }
+    return (dest_offset + copy_length) & OFFSET_MASK
+}
+
+fn build_response(storage_base: i64, response_offset: i64, text_length: i64) -> i64 {
+    const WORK_BYTES: i64 = 65536
+    const STATUS_CODE: i64 = 200
+    if storage_base <= 0 {
+        return 0
+    }
+    if response_offset < 0 || response_offset >= WORK_BYTES || text_length < 0 {
+        return 0
+    }
+    var cursor: i64 = append_http_prefix(storage_base, response_offset)
+    cursor = append_digits(storage_base: storage_base, cursor: cursor, number_value: STATUS_CODE)
+    cursor = put_byte(storage_base: storage_base, byte_offset: cursor, byte_value: 32)
+    cursor = append_reason(storage_base: storage_base, cursor: cursor, code: STATUS_CODE)
+    cursor = append_headers_prefix(storage_base, cursor)
+    cursor = append_digits(storage_base: storage_base, cursor: cursor, number_value: text_length)
+    cursor = append_connection_tail(storage_base, cursor)
+    cursor = copy_range(storage_base: storage_base, dest_offset: cursor, source_offset: 0, copy_length: text_length)
+    if cursor < 0 {
+        return 0
+    }
+    return cursor - response_offset
+}
+
+fn prefix_matches(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
+    const C_H: i64 = 72
+    const C_T: i64 = 84
+    const C_P: i64 = 80
+    const MIN_LENGTH: i64 = 12
+    if response_length < MIN_LENGTH {
+        return 0
+    }
+    var position: i64 = response_offset
+    if get_byte(storage_base, position) != C_H {
+        return 0
+    }
+    position = (response_offset + 1) & 65535
+    if get_byte(storage_base, position) != C_T {
+        return 0
+    }
+    position = (response_offset + 2) & 65535
+    if get_byte(storage_base, position) != C_T {
+        return 0
+    }
+    position = (response_offset + 3) & 65535
+    if get_byte(storage_base, position) != C_P {
+        return 0
+    }
+    return 1
+}
+
+fn http_status_code(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
+    const C_SPACE: i64 = 32
+    const ZERO_CHAR: i64 = 48
+    const NINE_CHAR: i64 = 57
+    const SCAN_BIAS: i64 = 2
+    const DIGIT_OFFSET: i64 = 3
+    const HUNDRED: i64 = 100
+    const TEN: i64 = 10
+    if prefix_matches(storage_base: storage_base, response_offset: response_offset, response_length: response_length) == 0 {
+        return 0
+    }
+    var relative: i64 = 0
+    while relative + SCAN_BIAS < response_length {
+        let index: i64 = (response_offset + relative) & 65535
+        if get_byte(storage_base, index) == C_SPACE {
+            break
+        }
+        relative += 1
+    }
+    if relative + DIGIT_OFFSET >= response_length {
+        return 0
+    }
+    let first_index: i64 = (response_offset + relative + 1) & 65535
+    let second_index: i64 = (response_offset + relative + 2) & 65535
+    let third_index: i64 = (response_offset + relative + 3) & 65535
+    let digit_a: i64 = get_byte(storage_base, first_index) - ZERO_CHAR
+    let digit_b: i64 = get_byte(storage_base, second_index) - ZERO_CHAR
+    let digit_c: i64 = get_byte(storage_base, third_index) - ZERO_CHAR
+    if digit_a < 0 || digit_a > NINE_CHAR {
+        return 0
+    }
+    if digit_b < 0 || digit_b > NINE_CHAR {
+        return 0
+    }
+    if digit_c < 0 || digit_c > NINE_CHAR {
+        return 0
+    }
+    return digit_a * HUNDRED + digit_b * TEN + digit_c
+}
+
+fn header_end_position(storage_base: i64, response_offset: i64, response_length: i64) -> i64 {
+    const C_CR: i64 = 13
+    const C_LF: i64 = 10
+    const SPAN: i64 = 3
+    const OFFSET_MASK: i64 = 65535
+    if response_length <= SPAN {
+        return -1
+    }
+    var relative: i64 = 0
+    while relative + SPAN < response_length {
+        let index_zero: i64 = (response_offset + relative) & OFFSET_MASK
+        let index_one: i64 = (response_offset + relative + 1) & OFFSET_MASK
+        let index_two: i64 = (response_offset + relative + 2) & OFFSET_MASK
+        let index_three: i64 = (response_offset + relative + 3) & OFFSET_MASK
+        if get_byte(storage_base, index_zero) == C_CR
+            && get_byte(storage_base, index_one) == C_LF
+            && get_byte(storage_base, index_two) == C_CR
+            && get_byte(storage_base, index_three) == C_LF {
+            return relative
+        }
+        relative += 1
+    }
+    return -1
+}
+
+fn hash_string_range(storage_base: i64, start_offset: i64, byte_count: i64) -> i64 {
+    const POLY: i64 = 131
+    const WORD_MASK: i64 = 4294967295
+    const OFFSET_MASK: i64 = 65535
+    if storage_base <= 0 {
+        return 0
+    }
+    if start_offset < 0 {
+        return 0
+    }
+    var hash_value: i64 = 0
+    var offset: i64 = 0
+    while offset < byte_count {
+        let index: i64 = (start_offset + offset) & OFFSET_MASK
+        let byte_value: i64 = get_byte(storage_base, index)
+        hash_value = (hash_value * POLY + byte_value) & WORD_MASK
+        offset += 1
+    }
+    return hash_value
+}

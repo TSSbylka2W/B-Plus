@@ -10,6 +10,9 @@ pub fn is_builtin_generic_type(base: &str, args: &[String]) -> bool {
     if base == "Arena" || base == "arena" {
         return is_builtin_arena_args(args);
     }
+    if base == "Simd" {
+        return args.len() == 2 && !args[0].is_empty() && is_builtin_arena_args(&args[1..]);
+    }
     matches!(base, "Bytes" | "BitPlane") && is_builtin_arena_args(args)
 }
 

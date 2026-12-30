@@ -1,0 +1,284 @@
+fn channel_is_closed<T>(ch: &Channel<T>) -> bool {
+    if ch.addr == 0 {
+        return true
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    let closed_addr: i64 = (&mut header.closed) as i64
+    return atomic_load(closed_addr) != 0
+}
+
+fn channel_close<T>(ch: &Channel<T>) {
+    if ch.addr == 0 {
+        return
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    let closed_addr: i64 = (&mut header.closed) as i64
+    let wake_addr: i64 = (&mut header.wake) as i64
+    atomic_store(closed_addr, 1)
+    atomic_add(wake_addr, 1)
+    futex_wake(wake_addr, 0)
+}
+
+fn channel_try_push<T>(header: *SyncHeader, value: T) -> bool {
+    let capacity = header.capacity
+    if capacity <= 0 {
+        return false
+    }
+    let closed_addr: i64 = (&mut header.closed) as i64
+    if atomic_load(closed_addr) != 0 {
+        return false
+    }
+    let tail_addr: i64 = (&mut header.tail) as i64
+    let count_addr: i64 = (&mut header.count) as i64
+    let seq_base = header.seq
+    let data: *T = ((header as i64) + channel_data_offset::<T>()) as *T
+    var tries: i64 = 0
+    while tries < 16 {
+        let pos = atomic_load(tail_addr)
+        let slot = channel_slot(pos, capacity)
+        let seq_addr: i64 = seq_base + slot * 8
+        let diff = atomic_load(seq_addr) - pos
+        if diff < 0 {
+            return false
+        }
+        if diff == 0 && atomic_cas(tail_addr, pos, pos + 1) == pos {
+            data[slot] = value
+            atomic_store(seq_addr, pos + 1)
+            atomic_add(count_addr, 1)
+            channel_publish(header)
+            return true
+        }
+        cpu_pause()
+        tries += 1
+    }
+    return false
+}
+
+fn channel_try_take<T>(header: *SyncHeader) -> Option<T> {
+    let capacity = header.capacity
+    if capacity <= 0 {
+        return Option::<T>.None
+    }
+    let head_addr: i64 = (&mut header.head) as i64
+    let count_addr: i64 = (&mut header.count) as i64
+    let seq_base = header.seq
+    let data: *T = ((header as i64) + channel_data_offset::<T>()) as *T
+    var tries: i64 = 0
+    while tries < 16 {
+        let pos = atomic_load(head_addr)
+        let slot = channel_slot(pos, capacity)
+        let seq_addr: i64 = seq_base + slot * 8
+        let diff = atomic_load(seq_addr) - (pos + 1)
+        if diff < 0 {
+            return Option::<T>.None
+        }
+        if diff == 0 && atomic_cas(head_addr, pos, pos + 1) == pos {
+            let value: T = data[slot]
+            atomic_store(seq_addr, pos + capacity)
+            atomic_add(count_addr, -1)
+            channel_publish(header)
+            return Option::<T>.Some(value)
+        }
+        cpu_pause()
+        tries += 1
+    }
+    return Option::<T>.None
+}
+
+fn channel_send<T>(ch: &Channel<T>, value: T) -> bool {
+    if ch.addr == 0 {
+        return false
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    return channel_try_push::<T>(header, value)
+}
+
+fn channel_recv<T>(ch: &Channel<T>) -> Option<T> {
+    if ch.addr == 0 {
+        return Option::<T>.None
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    return channel_try_take::<T>(header)
+}
+
+fn channel_send_wait<T>(ch: &Channel<T>, value: T, timeout_ms: i64) -> bool {
+    if ch.addr == 0 {
+        return false
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    let wake_addr: i64 = (&mut header.wake) as i64
+    let waiters_addr: i64 = (&mut header.waiters) as i64
+    let closed_addr: i64 = (&mut header.closed) as i64
+    var attempts: i64 = 0
+    while attempts < 64 {
+        var spins: i64 = 0
+        var pause: i64 = 1
+        while spins < 6 {
+            if channel_try_push::<T>(header, value) == true {
+                return true
+            }
+            if atomic_load(closed_addr) != 0 {
+                return false
+            }
+            var tick: i64 = 0
+            while tick < pause {
+                cpu_pause()
+                tick += 1
+            }
+            pause *= 2
+            spins += 1
+        }
+        atomic_add(waiters_addr, 1)
+        let snapshot = atomic_load(wake_addr)
+        if channel_try_push::<T>(header, value) == true {
+            atomic_add(waiters_addr, -1)
+            return true
+        }
+        if atomic_load(closed_addr) != 0 {
+            atomic_add(waiters_addr, -1)
+            return false
+        }
+        let waited = futex_wait(wake_addr, snapshot, timeout_ms)
+        atomic_add(waiters_addr, -1)
+        if waited == -2 || waited == -1 {
+            return false
+        }
+        attempts += 1
+    }
+    return channel_send::<T>(ch, value)
+}
+
+fn channel_recv_wait<T>(ch: &Channel<T>, timeout_ms: i64) -> Option<T> {
+    if ch.addr == 0 {
+        return Option::<T>.None
+    }
+    let header: *SyncHeader = ch.addr as *SyncHeader
+    let wake_addr: i64 = (&mut header.wake) as i64
+    let waiters_addr: i64 = (&mut header.waiters) as i64
+    let closed_addr: i64 = (&mut header.closed) as i64
+    var attempts: i64 = 0
+    while attempts < 64 {
+        var spins: i64 = 0
+        var pause: i64 = 1
+        while spins < 6 {
+            let first = channel_try_take::<T>(header)
+            match first {
+                Option::<T>.Some(v) => { return Option::<T>.Some(v) }
+                Option::<T>.None => {}
+            }
+            if atomic_load(closed_addr) != 0 {
+                return Option::<T>.None
+            }
+            var tick: i64 = 0
+            while tick < pause {
+                cpu_pause()
+                tick += 1
+            }
+            pause *= 2
+            spins += 1
+        }
+        atomic_add(waiters_addr, 1)
+        let snapshot = atomic_load(wake_addr)
+        let second = channel_try_take::<T>(header)
+        match second {
+            Option::<T>.Some(v) => {
+                atomic_add(waiters_addr, -1)
+                return Option::<T>.Some(v)
+            }
+            Option::<T>.None => {}
+        }
+        if atomic_load(closed_addr) != 0 {
+            atomic_add(waiters_addr, -1)
+            return Option::<T>.None
+        }
+        let waited = futex_wait(wake_addr, snapshot, timeout_ms)
+        atomic_add(waiters_addr, -1)
+        if waited == -2 || waited == -1 {
+            return Option::<T>.None
+        }
+        attempts += 1
+    }
+    return channel_recv::<T>(ch)
+}
+
+fn thread_pool_new(capacity: i64, workers: i64) -> ThreadPool {
+    if capacity <= 0 || capacity > 4096 || workers <= 0 || workers > 64 {
+        return ThreadPool { addr: 0, handles: 0 }
+    }
+    let task_offset: i64 = sizeof(ThreadPoolHeader) + workers * sizeof(i64)
+    let total: i64 = task_offset + capacity * sizeof(ThreadTask)
+    let raw = mem_alloc_zeroed(total)
+    if raw == 0 {
+        return ThreadPool { addr: 0, handles: 0 }
+    }
+    let handles_raw = mem_alloc_zeroed(workers * sizeof(i64))
+    if handles_raw == 0 {
+        mem_free(raw)
+        return ThreadPool { addr: 0, handles: 0 }
+    }
+    let header: *ThreadPoolHeader = raw as *ThreadPoolHeader
+    header.common.capacity = capacity
+    header.workers = workers
+    let handles: *i64 = handles_raw as *i64
+    let addr: i64 = header as i64
+    let handles_addr: i64 = handles as i64
+    for i in 0..workers {
+        let handle = thread_spawn(thread_pool_worker, addr)
+        let escaped: i64 = (handle as *i64) as i64
+        handles[i] = escaped
+    }
+    return ThreadPool { addr: addr, handles: handles_addr }
+}
+
+fn thread_pool_pending(pool: &ThreadPool) -> i64 {
+    if pool.addr == 0 {
+        return 0
+    }
+    let header: *ThreadPoolHeader = pool.addr as *ThreadPoolHeader
+    return header.common.count
+}
+
+fn thread_pool_submit(pool: &ThreadPool, work: fn(i64) -> i64, arg: i64) -> bool {
+    if pool.addr == 0 {
+        return false
+    }
+    let header: *ThreadPoolHeader = pool.addr as *ThreadPoolHeader
+    let lock_addr: i64 = (&mut header.common.lock) as i64
+    let wake_addr: i64 = (&mut header.common.wake) as i64
+    var attempts: i64 = 0
+    while attempts < 64 {
+        mutex_lock(lock_addr)
+        let capacity = header.common.capacity
+        let count = header.common.count
+        let closed = header.common.closed
+        if capacity <= 0 || closed != 0 {
+            mutex_unlock(lock_addr)
+            return false
+        }
+        if count < capacity {
+            let tail = header.common.tail
+            let slot = tail % capacity
+            if slot < 0 {
+                mutex_unlock(lock_addr)
+                return false
+            }
+            let tasks = thread_pool_tasks(header)
+            tasks[slot] = ThreadTask { work: work, arg: arg }
+            let next = (tail + 1) % capacity
+            header.common.tail = next
+            header.common.count = count + 1
+            atomic_add(wake_addr, 1)
+            futex_wake(wake_addr, 1)
+            mutex_unlock(lock_addr)
+            return true
+        }
+        let snapshot = atomic_load(wake_addr)
+        mutex_unlock(lock_addr)
+        let waited = futex_wait(wake_addr, snapshot, 1000)
+        if waited == -1 || waited == -2 {
+            return false
+        }
+        attempts += 1
+    }
+    return false
+}

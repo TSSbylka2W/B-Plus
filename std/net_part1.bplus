@@ -1,0 +1,87 @@
+fn net_addr_is_protocol_reserved(first_octet: i64, second_octet: i64, third_octet: i64) -> bool {
+    if first_octet == NET_IETF_FIRST && second_octet == NET_IETF_SECOND && third_octet == NET_IETF_THIRD {
+        return true
+    }
+    if first_octet == NET_DOC_FIRST && second_octet == NET_DOC_SECOND && third_octet == NET_DOC_THIRD {
+        return true
+    }
+    if first_octet == NET_TEST_TWO_FIRST && second_octet == NET_TEST_TWO_SECOND && third_octet == NET_TEST_TWO_THIRD {
+        return true
+    }
+    return first_octet == NET_TEST_THREE_FIRST && second_octet == NET_TEST_THREE_SECOND && third_octet == NET_TEST_THREE_THIRD
+}
+
+fn net_addr_is_reserved(first_octet: i64, second_octet: i64, third_octet: i64) -> bool {
+    if first_octet == 0 || first_octet >= NET_MULTICAST_FIRST {
+        return true
+    }
+    if net_addr_is_shared(first_octet: first_octet, second_octet: second_octet) {
+        return true
+    }
+    if net_addr_is_protocol_reserved(
+        first_octet: first_octet,
+        second_octet: second_octet,
+        third_octet: third_octet,
+    ) {
+        return true
+    }
+    return first_octet == NET_BENCH_FIRST && (second_octet == NET_BENCH_LOW || second_octet == NET_BENCH_HIGH)
+}
+
+fn net_addr_is_public(first_octet: i64, second_octet: i64, third_octet: i64, fourth_octet: i64) -> bool {
+    if net_addr_dotted(
+        first_octet: first_octet,
+        second_octet: second_octet,
+        third_octet: third_octet,
+        fourth_octet: fourth_octet,
+    ) < 0 {
+        return false
+    }
+    if net_addr_is_private(
+        first_octet: first_octet,
+        second_octet: second_octet,
+        third_octet: third_octet,
+        fourth_octet: fourth_octet,
+    ) || net_addr_is_loopback(
+        first_octet: first_octet,
+        second_octet: second_octet,
+        third_octet: third_octet,
+        fourth_octet: fourth_octet,
+    ) {
+        return false
+    }
+    return !net_addr_is_reserved(first_octet: first_octet, second_octet: second_octet, third_octet: third_octet)
+}
+
+fn net_addr_port_valid(addr: i64, port: i64) -> bool {
+    return port >= 0 && port <= NET_MAX_PORT && addr >= 0 && addr <= NET_MAX_IPV4_ADDRESS
+}
+
+fn net_addr_validate_public(addr: i64, port: i64) -> i64 {
+    if !net_addr_port_valid(addr: addr, port: port) {
+        return NET_ERROR
+    }
+    let first_octet: i64 = net_octet_masked(address: addr, shift: NET_OCTET_SHIFT_THREE)
+    let second_octet: i64 = net_octet_masked(address: addr, shift: NET_OCTET_SHIFT_TWO)
+    let third_octet: i64 = net_octet_masked(address: addr, shift: NET_OCTET_SHIFT_ONE)
+    let fourth_octet: i64 = addr & NET_MAX_OCTET
+    if !net_addr_is_public(
+        first_octet: first_octet,
+        second_octet: second_octet,
+        third_octet: third_octet,
+        fourth_octet: fourth_octet,
+    ) {
+        return NET_ERROR
+    }
+    return port
+}
+
+fn net_addr_validate_local(cap: NetLocal, addr: i64, port: i64) -> i64 {
+    if !net_local_ready(cap) {
+        return NET_ERROR
+    }
+    if !net_addr_port_valid(addr: addr, port: port) {
+        return NET_ERROR
+    }
+    return port
+}

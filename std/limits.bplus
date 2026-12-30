@@ -1,0 +1,27 @@
+const I64_MAX: i64 = 9223372036854775807
+const I64_MIN: i64 = -9223372036854775807 - 1
+
+struct CheckedI64 {
+    value: i64,
+    ok: bool,
+}
+
+pure fn checked_add_i64(left: i64, right: i64) -> CheckedI64 {
+    let value: i64 = __builtin_checked_add_i64(a: left, b: right)
+    let ok: bool = __builtin_checked_add_i64_ok(a: left, b: right)
+    return CheckedI64 { value: value, ok: ok }
+}
+
+pure fn checked_mul_i64(left: i64, right: i64) -> CheckedI64 {
+    let value: i64 = __builtin_checked_mul_i64(a: left, b: right)
+    let ok: bool = __builtin_checked_mul_i64_ok(a: left, b: right)
+    return CheckedI64 { value: value, ok: ok }
+}
+
+pure fn saturating_add_i64(left: i64, right: i64) -> i64 {
+    return __builtin_saturating_add_i64(a: left, b: right)
+}
+
+pure fn saturating_mul_i64(left: i64, right: i64) -> i64 {
+    return __builtin_saturating_mul_i64(a: left, b: right)
+}

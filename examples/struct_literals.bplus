@@ -4,19 +4,19 @@ struct Point {
 }
 
 struct Triple {
-    a: i64
-    b: i64
-    c: i64
+    first: i64
+    second: i64
+    third: i64
 }
 
 fn main() {
-    var p = Point { x: 10, y: 20 }
-    print_i64(p.x + p.y)
+    let point = Point { x: 10, y: 20 }
+    print_i64(point.x + point.y)
 
-    var q: Point = Point { y: 7, x: 3 }
-    print_i64(q.x)
-    print_i64(q.y)
+    let swapped: Point = Point { y: 7, x: 3 }
+    print_i64(swapped.x)
+    print_i64(swapped.y)
 
-    var t = Triple { c: 30, a: 10 }
-    print_i64(t.a + t.b + t.c)
+    let triple = Triple { third: 30, first: 10 }
+    print_i64(triple.first + triple.second + triple.third)
 }

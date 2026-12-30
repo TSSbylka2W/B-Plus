@@ -1,0 +1,5 @@
+const QUERY_545: string = "Compute the sum in a loop"
+const PLAN_545: string = "intent=t1 branch=false loop=false"
+fn pair_545(left: i64, right: i64) -> i64 {
+    return left - right
+}

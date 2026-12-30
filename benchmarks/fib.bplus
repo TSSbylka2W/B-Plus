@@ -1,18 +1,18 @@
-// Rust benchmark: fib(32)
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
 fn fib(n: i64) -> i64 {
-    if n <= 1 { return n; }
-    var a: i64 = 0;
-    var b: i64 = 1;
-    var i: i64 = 2;
-    while i <= n {
-        let next: i64 = a + b;
-        a = b;
-        b = next;
-        i += 1;
+    if n <= 1 { return n }
+    var first_term: i64 = 0
+    var second_term: i64 = 1
+    var i: i64 = 2
+    while (i <= n) && i < LOOP_ITERATION_CAP_ITEMS {
+        let next: i64 = first_term + second_term
+        first_term = second_term
+        second_term = next
+        i += 1
     }
-    return b;
+    return second_term
 }
 
 fn main() {
-    print_i64(fib(32));
+    print_i64(fib(32))
 }

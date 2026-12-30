@@ -1,7 +1,9 @@
+const MAX_COMPTIME_STEPS: i64 = 256
+
 comptime fn fact(n: i64) -> i64 {
     var result: i64 = 1
     var i: i64 = 2
-    while i <= n {
+    while i <= n && i < MAX_COMPTIME_STEPS {
         result = result * i
         i = i + 1
     }
@@ -9,16 +11,16 @@ comptime fn fact(n: i64) -> i64 {
 }
 
 comptime fn fib(n: i64) -> i64 {
-    var a: i64 = 0
-    var b: i64 = 1
+    var previous: i64 = 0
+    var current: i64 = 1
     var i: i64 = 0
-    while i < n {
-        let next: i64 = a + b
-        a = b
-        b = next
+    while i < n && i < MAX_COMPTIME_STEPS {
+        let next: i64 = previous + current
+        previous = current
+        current = next
         i = i + 1
     }
-    return a
+    return previous
 }
 
 fn main() {

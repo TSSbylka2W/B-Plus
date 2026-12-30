@@ -4,7 +4,12 @@ impl BuiltinFunction {
     pub const fn is_system(self) -> bool {
         matches!(
             self,
-            Self::AppendFile | Self::MmapOpen | Self::MmapClose | Self::BspRun
+            Self::AppendFile
+                | Self::MmapOpen
+                | Self::MmapClose
+                | Self::BspRun
+                | Self::AvailableParallelism
+                | Self::ParallelBatch
         )
     }
 
@@ -20,6 +25,12 @@ impl BuiltinFunction {
             "ctz_i64" => Some(Self::CtzI64),
             "min_i64" => Some(Self::MinI64),
             "max_i64" => Some(Self::MaxI64),
+            "__builtin_checked_add_i64" => Some(Self::CheckedAddI64),
+            "__builtin_checked_add_i64_ok" => Some(Self::CheckedAddI64Ok),
+            "__builtin_checked_mul_i64" => Some(Self::CheckedMulI64),
+            "__builtin_checked_mul_i64_ok" => Some(Self::CheckedMulI64Ok),
+            "__builtin_saturating_add_i64" => Some(Self::SaturatingAddI64),
+            "__builtin_saturating_mul_i64" => Some(Self::SaturatingMulI64),
             "read_i64" => Some(Self::ReadI64),
             "read_line" => Some(Self::ReadLine),
             "net_tcp_listen" => Some(Self::NetTcpListen),
@@ -71,6 +82,8 @@ impl BuiltinFunction {
             "mmap_open" => Some(Self::MmapOpen),
             "mmap_close" => Some(Self::MmapClose),
             "bsp_run" => Some(Self::BspRun),
+            "available_parallelism" => Some(Self::AvailableParallelism),
+            "parallel_batch" => Some(Self::ParallelBatch),
             "mem_alloc" => Some(Self::MemAlloc),
             "__bpc_arena_alloc" => Some(Self::ArenaAlloc),
             "mem_alloc_zeroed" => Some(Self::MemAllocZeroed),
@@ -89,6 +102,7 @@ impl BuiltinFunction {
             "taint_slice_checked" => Some(Self::TaintSliceChecked),
             "nonce_consume" => Some(Self::NonceConsume),
             "mem_find_pattern" => Some(Self::MemFindPattern),
+            "str_find_byte" => Some(Self::StrFindByte),
             "mem_checksum32" => Some(Self::MemChecksum32),
             "af_xdp_open" => Some(Self::AfXdpOpen),
             "af_xdp_recv" => Some(Self::AfXdpRecv),
@@ -161,6 +175,10 @@ impl BuiltinFunction {
             "mmio_write_u64" => Some(Self::MmioWriteU64),
             "scan_eq" => Some(Self::ScanEq),
             "shuffle_lut" => Some(Self::ShuffleLut),
+            "simd_max" => Some(Self::SimdMax),
+            "simd_cmpeq" => Some(Self::SimdCmpeq),
+            "simd_movemask" => Some(Self::SimdMovemask),
+            "simd_reduce_max" => Some(Self::SimdReduceMax),
             "test_clock_set" => Some(Self::TestClockSet),
             "test_clock_advance" => Some(Self::TestClockAdvance),
             "test_clock_now" => Some(Self::TestClockNow),

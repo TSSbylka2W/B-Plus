@@ -37,7 +37,12 @@ mod emit_util;
 mod emit_vector;
 mod emit_vector_cache;
 mod emit_vector_compare;
+mod emit_vector_lane;
+mod emit_vector_scalar;
 mod emit_vector_simd;
+mod emit_vector_simd_ops;
+mod emit_vector_simd_saturate;
+mod emit_vector_simd_scalar;
 mod error;
 mod event;
 mod exports;
@@ -50,6 +55,7 @@ pub mod gpu_inline_remap;
 mod imports;
 mod imports_table;
 mod input_runtime;
+mod intrinsic_runtime;
 mod layout;
 mod linux_thread;
 mod magic;
@@ -60,9 +66,11 @@ mod mmio_runtime;
 mod net_runtime;
 mod net_timeout;
 mod net_udp;
+mod parallel_runtime;
 mod pe;
 mod perf_checksum;
 mod perf_find;
+mod perf_find_byte;
 mod perf_runtime;
 mod posix_system;
 mod print_runtime;
@@ -76,6 +84,7 @@ mod regalloc_guard;
 mod regalloc_loops;
 mod regalloc_scan;
 mod runtime;
+mod runtime_alloc;
 mod simd_runtime;
 pub mod spirv;
 mod stdlib_runtime;
@@ -124,6 +133,8 @@ pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
             | bpc_hir::BuiltinFunction::MmapOpen
             | bpc_hir::BuiltinFunction::MmapClose
             | bpc_hir::BuiltinFunction::BspRun
+            | bpc_hir::BuiltinFunction::AvailableParallelism
+            | bpc_hir::BuiltinFunction::ParallelBatch
     )
 }
 
@@ -134,10 +145,10 @@ mod backend_tests;
 #[cfg(test)]
 mod backend_unit_tests;
 #[cfg(test)]
-mod regalloc_guard_tests;
-#[cfg(test)]
 mod div_tests;
 #[cfg(test)]
 mod freestanding_tests;
+#[cfg(test)]
+mod regalloc_guard_tests;
 #[cfg(test)]
 mod verify_clobber_tests;

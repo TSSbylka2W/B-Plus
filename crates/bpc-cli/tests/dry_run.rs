@@ -5,35 +5,35 @@ use std::process::{Command, Output};
 const OVERFLOW_CASES: &[(&str, &str)] = &[
     (
         "add",
-        "fn main() {\n    let m: i64 = 9223372036854775807\n    print_i64(m + 1)\n}\n",
+        "fn main() {\n    let maximum: i64 = 9223372036854775807\n    print_i64(maximum + 1)\n}\n",
     ),
     (
         "subtract",
-        "fn main() {\n    let m: i64 = -9223372036854775808\n    print_i64(m - 1)\n}\n",
+        "fn main() {\n    let minimum: i64 = -9223372036854775808\n    print_i64(minimum - 1)\n}\n",
     ),
     (
         "multiply",
-        "fn main() {\n    let m: i64 = 3037000500\n    print_i64(m * m)\n}\n",
+        "fn main() {\n    let factor: i64 = 3037000500\n    print_i64(factor * factor)\n}\n",
     ),
     (
         "shift",
-        "fn main() {\n    let a: i64 = 1\n    let s: i64 = 63\n    print_i64(a << s)\n}\n",
+        "fn main() {\n    let base: i64[1..2] = 1\n    let amount: i64 = 63\n    print_i64(base << amount)\n}\n",
     ),
     (
         "negate",
-        "fn main() {\n    let m: i64 = -9223372036854775808\n    print_i64(-m)\n}\n",
+        "fn main() {\n    let minimum: i64 = -9223372036854775808\n    print_i64(-minimum)\n}\n",
     ),
     (
         "min_divide",
-        "fn main() {\n    let m: i64 = -9223372036854775808\n    let d: i64 = -1\n    print_i64(m / d)\n}\n",
+        "fn main() {\n    let minimum: i64 = -9223372036854775808\n    let divisor: i64 = -1\n    assert(divisor != 0)\n    print_i64(minimum / divisor)\n}\n",
     ),
 ];
 
-const BOUNDS_SOURCE: &str = "struct Row {\n    data: [2]i64\n}\n\
+const BOUNDS_SOURCE: &str = "struct Row {\n    cells: [2]i64\n}\n\
 fn main() {\n\
-    let rows: [2]Row = [Row { data: [1, 2] }, Row { data: [3, 4] }]\n\
+    let rows: [2]Row = [Row { cells: [1, 2] }, Row { cells: [3, 4] }]\n\
     let i: i64 = 2\n\
-    print_i64(rows[i].data[0])\n\
+    print_i64(rows[i].cells[0])\n\
 }\n";
 
 fn bpc() -> Command {
@@ -76,7 +76,7 @@ fn assert_finding(output: &Output, label: &str) {
 
 fn divide_source(op: &str) -> String {
     format!(
-        "fn main() {{\n    let c: i64 = 64\n    let x: i64 = 1 << c\n    let z: i64 = x - x\n    print_i64(100 {op} z)\n}}\n"
+        "fn main() {{\n    let amount: i64 = 64\n    let shifted: i64 = 1 << amount\n    let zeroed: i64 = shifted - shifted\n    assert(zeroed != 0)\n    print_i64(100 {op} zeroed)\n}}\n"
     )
 }
 
@@ -141,7 +141,7 @@ fn dry_run_flags_do_not_execute_or_create_files() {
     let hazard = write_source(
         &dir,
         "overflow",
-        "fn main() {\n    let m: i64 = 9223372036854775807\n    print_i64(m + 1)\n}\n",
+        "fn main() {\n    let maximum: i64 = 9223372036854775807\n    print_i64(maximum + 1)\n}\n",
     );
     let log = dir.join("diag.log");
     let hazard_build = bpc()

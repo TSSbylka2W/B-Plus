@@ -1,0 +1,27 @@
+ОБЯЗАТЕЛЬНО: не более 1 вызова bpc-memory-7d на шаг. Повторять mem7d_recall запрещено — если нужного кода нет в ответе, сразу делай точечный read файла (с offset и limit ≤ 60 строк). До ответа `bpc-memory-7d` запрещены `rg`, `Get-Content`, `Get-ChildItem` и любой иной поиск файлов, кроме точечного `read`.
+
+# B+ — жёсткие правила
+
+## Память 7D (MCP `bpc-memory-7d`)
+1. Перед задачей и каждым шагом вызывай `mem7d_briefing(task)` или `mem7d_context(target)` не более одного раза на шаг; повторный вызов с тем же запросом запрещён.
+2. `mem7d_recall`: `layers: 8` (L4, карта `.rs`/pipeline), `layers: 4` (L3, контракты/E-коды), не `layers: 127` без нужды. По умолчанию поиск идёт по L1–L5; `examples/` и `tests/` — только при явном `example`/`pattern` или L6/L7. Если нужного кода нет в ответе — точечный `read` с offset и limit ≤ 60 строк.
+3. `mem7d_briefing` (лимит 1500 символов) — перед чтением/разведкой, показывает CHANGED-файлы и RECENT (2 свежих факта по timestamp); `mem7d_context(target)` — для файла/символа/правила; `mem7d_file(path, focus, lines, mode)` — импорты, сигнатуры, диапазоны строк, полный исходник или outline и WARN о файлах ≥290/300 строк, fn >100 строк или комментариях; `mem7d_search(query, path, ignore_case)` — литеральный поиск с контекстом; `mem7d_files(path, pattern)` — список файлов с числом строк; `mem7d_refs(symbol)` — определения и места вызова из графа vault; `mem7d_check(crate?, test?)` — один вызов clippy (`--all-targets -- -D warnings`) или тестов с тулчейном `+stable-x86_64-pc-windows-gnu`, авто-`mem7d_ingest` при падении и готовый диагноз с кодом.
+4. Если `mem7d_briefing` уже содержит сигнатуры и строки — правь сразу, без предварительного чтения и поиска. `read` — только нужный диапазон, если тела функции нет в сводке.
+5. Следуй `AGENTS/README.md`, `AGENTS/ARCHITECTURE.md`, `CODE_RULES.md`. Инварианты: файл ≤ 300 строк, функция ≤ 100 строк, `addr == 0`, ноль комментариев.
+6. При любой ошибке компиляции/линтера/тестов (`cargo`, `bpc`, тесты) до исправления вызови `mem7d_recall` с текстом или E-кодом ошибки (L3).
+7. После исправления ошибки или нового кода — `mem7d_store(fact, domain)` (до 600 символов); ошибки компилятора, падения `cargo test` и clippy/rustc-диагностики без E0xxx (по `--> path:line:col`) — `mem7d_ingest(output, fix, domain)` (парсит E0xxx, test panic/assertion и file:line, сохраняет факт и возвращает контекст).
+8. После изменения архитектуры (крейты, модули, проходы, форматы, зависимости, протоколы, инварианты) — `mem7d_store`.
+9. После падения тестов, бага ABI Windows (`x86_64-pc-windows-gnu`), ошибки LLVM или ревью — `mem7d_store` (domain: `postmortem`) в формате `Симптом -> Причина -> Как проверять`.
+10. FFI/интринсики: `cargo build -p bpc-sys --release` обновляет `libbpc_rt.a`; C-функции — `#[unsafe(no_mangle)] pub extern "C" fn ...`; `cargo build -p bpc-cli` не пересобирает staticlib. Для релизной пересборки MCP-бинарников без os error 5 используй `scripts/rebuild-mcp.ps1` (переименовывает занятые `.exe` в `.old-<timestamp>`).
+11. `domain`: `syntax` (L1), `types`/`memory` (L2), `contracts`/`errors`/`postmortem` (L3), `deps` (L4), `hardware` (L5), `testing` (L6), `patterns` (L7); допустимы `1`–`7`.
+12. На обзорные вопросы о проекте (архитектура, крейты, пайплайн, статус, правила) отвечай сразу по `mem7d_briefing` и `mem7d_recall`, не открывая `README.md` и `AGENTS/ARCHITECTURE.md` через `Read`.
+
+## Нейро-исполнитель (MCP `bpc-coder`, инструмент `neuro_agent`)
+0. MCP-серверы OpenCode: `bpc-coder` (`C:\B-Plus\target\release\bpc.exe mcp`) и `bpc-memory-7d` (`C:\B-Plus\target\release\bpc-mem-mcp.exe`).
+1. Большая модель-архитектор не пишет код сама: она формирует минималистичный чертёж задачи и передаёт его в MCP-инструмент `neuro_agent` (`language`, `target_file`, `signature`, `task`, `root`).
+2. Локальный GPU-пайплайн `bpc-neuro` сам выполняет поиск контекста в 7D Vault, генерацию на GPU, проверку `bpc strict` / `cargo check`, STDP-обновление весов и запись файла.
+3. Архитектор анализирует результат/диагностику `neuro_agent` и при необходимости уточняет чертёж, не подменяя исполнителя ручным написанием кода.
+
+## Инструменты
+- При `codemode: false` вызывай `mem7d_briefing`/`mem7d_recall` напрямую; в Code Mode — только через квадратные скобки: `tools["bpc-memory-7d"].mem7d_briefing(...)`, `tools["bpc-memory-7d"].mem7d_recall(...)`, `tools["bpc-memory-7d"].mem7d_search(...)` и аналогично для всех `mem7d_*` (MCP-сервер `bpc-memory-7d`). Никаких `tools.bpc_memory_7d.*` через подчёркивания — это ошибка.
+- Нарушение этих правил — блокирующая ошибка процесса.

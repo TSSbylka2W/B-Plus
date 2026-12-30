@@ -1,8 +1,8 @@
 use crate::imports_table::{KERNEL32_COUNT, KERNELBASE_END, NAMES, TOTAL};
 use crate::x64::Assembler;
-use bpc_hir::BuiltinFunction;
-use bpc_mir::MirProgram;
 
+mod network;
+pub use network::uses_network;
 pub const DESCRIPTOR_SIZE: u32 = 80;
 pub const IAT_SIZE: u32 = 480;
 
@@ -77,31 +77,6 @@ pub struct Imports {
     names: [usize; TOTAL],
 }
 
-pub fn uses_network(program: &MirProgram) -> bool {
-    program.builtins.iter().any(|(_, kind)| {
-        matches!(
-            kind,
-            BuiltinFunction::NetTcpListen
-                | BuiltinFunction::NetTcpAccept
-                | BuiltinFunction::NetTcpConnect
-                | BuiltinFunction::NetSend
-                | BuiltinFunction::NetRecv
-                | BuiltinFunction::NetClose
-                | BuiltinFunction::NetUdpBind
-                | BuiltinFunction::NetLocalPort
-                | BuiltinFunction::NetUdpSendTo
-                | BuiltinFunction::NetUdpRecvFrom
-                | BuiltinFunction::NetSetNonblocking
-                | BuiltinFunction::NetSetTimeout
-                | BuiltinFunction::NetTcpConnectTimeout
-                | BuiltinFunction::NetIocpCreate
-                | BuiltinFunction::NetIocpAssociate
-                | BuiltinFunction::NetIocpRecv
-                | BuiltinFunction::NetIocpSend
-                | BuiltinFunction::NetIocpWait
-        )
-    })
-}
 
 impl Imports {
     pub fn new(asm: &mut Assembler) -> Self {

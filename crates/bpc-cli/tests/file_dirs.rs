@@ -22,7 +22,30 @@ fn directory_case(name: &str) -> (PathBuf, String) {
     std::fs::write(files.join(".hidden"), "h").expect("write hidden");
     let root = slash_path(&base);
     let source = format!(
-        "fn main() {{\n let entries: string = file_list(\"{root}/files\")\n print(entries)\n print_i64(strlen(file_list(\"{root}/empty\")))\n print_i64(strlen(file_list(\"{root}/missing\")))\n print_i64(strlen(file_list(\"{root}/files/a.txt\")))\n let first: i64 = file_make_dir(\"{root}/nested/deep\")\n if first < 0 {{ print_i64(first) }} else {{ print_i64(first) }}\n let second: i64 = file_make_dir(\"{root}/nested/deep\")\n if second < 0 {{ print_i64(second) }} else {{ print_i64(second) }}\n let existing_dir: i64 = file_make_dir(\"{root}/existing\")\n if existing_dir < 0 {{ print_i64(existing_dir) }} else {{ print_i64(existing_dir) }}\n let empty_path: i64 = file_make_dir(\"\")\n if empty_path < 0 {{ print_i64(empty_path) }} else {{ print_i64(empty_path) }}\n let file_path: i64 = file_make_dir(\"{root}/files/a.txt\")\n if file_path < 0 {{ print_i64(file_path) }} else {{ print_i64(file_path) }}\n}}\n"
+        "const FILES_PATH: string = \"{root}/files\"\n\
+         const EMPTY_PATH: string = \"{root}/empty\"\n\
+         const MISSING_PATH: string = \"{root}/missing\"\n\
+         const FILE_PATH: string = \"{root}/files/a.txt\"\n\
+         const DEEP_PATH: string = \"{root}/nested/deep\"\n\
+         const EXISTING_PATH: string = \"{root}/existing\"\n\
+         const BLANK_PATH: string = \"\"\n\
+         fn main() {{\n\
+         let entries: string = file_list(FILES_PATH)\n\
+         print(entries)\n\
+         print_i64(strlen(file_list(EMPTY_PATH)))\n\
+         print_i64(strlen(file_list(MISSING_PATH)))\n\
+         print_i64(strlen(file_list(FILE_PATH)))\n\
+         let first_status: i64 = file_make_dir(DEEP_PATH)\n\
+         if first_status < 0 {{ print_i64(first_status) }} else {{ print_i64(0) }}\n\
+         let second_status: i64 = file_make_dir(DEEP_PATH)\n\
+         if second_status < 0 {{ print_i64(second_status) }} else {{ print_i64(0) }}\n\
+         let existing_status: i64 = file_make_dir(EXISTING_PATH)\n\
+         if existing_status < 0 {{ print_i64(existing_status) }} else {{ print_i64(0) }}\n\
+         let blank_status: i64 = file_make_dir(BLANK_PATH)\n\
+         if blank_status < 0 {{ print_i64(blank_status) }} else {{ print_i64(0) }}\n\
+         let file_status: i64 = file_make_dir(FILE_PATH)\n\
+         if file_status < 0 {{ print_i64(file_status) }} else {{ print_i64(0) }}\n\
+         }}\n"
     );
     (base, source)
 }

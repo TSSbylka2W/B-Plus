@@ -16,6 +16,9 @@ impl Checker<'_> {
         named: Option<&NamedArguments>,
     ) -> Ty {
         if named.is_none() {
+            if let Some(ty) = self.try_infer_simd_builtin(callee, args) {
+                return ty;
+            }
             if let Some(ty) = self.try_infer_scan_method(callee, args) {
                 return ty;
             }

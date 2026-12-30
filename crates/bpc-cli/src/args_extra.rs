@@ -5,15 +5,15 @@ where
     I: Iterator<Item = String>,
 {
     let mut code: Option<String> = None;
-    let mut json = false;
+    let mut format = crate::explain::Format::Human;
     while let Some(arg) = iter.next() {
         if let Some(value) = arg.strip_prefix("--format=") {
-            json = explain_json(value)?;
+            format = crate::explain::parse_format(value)?;
         } else if arg == "--format" {
             let value = iter
                 .next()
                 .ok_or_else(|| "missing value for `--format`".to_owned())?;
-            json = explain_json(&value)?;
+            format = crate::explain::parse_format(&value)?;
         } else if arg.starts_with('-') {
             return Err(format!("unknown option `{arg}`"));
         } else if code.is_some() {
@@ -23,11 +23,11 @@ where
         }
     }
     let code = code.ok_or_else(|| "missing error code (expected E0000)".to_owned())?;
-    Ok(Command::Explain { code, json })
-}
-
-fn explain_json(value: &str) -> Result<bool, String> {
-    crate::explain::parse_format(value).map(|format| format == crate::explain::Format::Json)
+    Ok(Command::Explain {
+        code,
+        json: format != crate::explain::Format::Human,
+        agent: format == crate::explain::Format::Agent,
+    })
 }
 
 pub fn graph_command<I>(iter: &mut I) -> Result<Command, String>

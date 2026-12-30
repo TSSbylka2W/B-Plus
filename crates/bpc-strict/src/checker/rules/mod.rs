@@ -1,3 +1,10 @@
+mod calls_abort;
+mod capabilities_kind;
+mod cond_guard;
+mod expr_identifier;
+#[cfg(test)]
+mod float_domain_tests;
+mod plan_helpers;
 mod arena;
 mod bit_interval;
 mod calls;
@@ -33,7 +40,10 @@ mod hard_style;
 mod heap_budget;
 mod helpers;
 mod hot_path;
-pub use hard_style::{check_hard_style, check_hard_style_syntax};
+pub use hard_style::{
+    check_hard_style, check_hard_style_syntax, check_hard_style_syntax_with_source,
+    check_hard_style_with_source,
+};
 mod index;
 mod lifecycle;
 mod linearity;
@@ -59,6 +69,8 @@ mod state;
 mod state_join;
 mod taint;
 mod thread;
+mod thread_data;
+mod thread_data_scan;
 mod thread_scan;
 mod thread_scope;
 mod totality;

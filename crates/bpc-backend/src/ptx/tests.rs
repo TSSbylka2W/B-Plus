@@ -51,7 +51,8 @@ fn emits_universal_scalar_and_vector_pipeline() {
     assert!(text.contains("lop3.b32"));
     assert!(text.contains("ld.global.u32"));
     let popc = emit(POPC);
-    assert!(popc.contains("popc.b64"));
+    assert!(popc.contains("popc.b32"));
+    assert!(popc.contains("shr.u64"));
 }
 
 #[test]

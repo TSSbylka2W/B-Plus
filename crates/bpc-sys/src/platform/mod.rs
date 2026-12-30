@@ -61,19 +61,16 @@ fn join_names(mut names: Vec<Vec<u8>>) -> *mut u8 {
     let mut offset = 0_usize;
     for (index, name) in names.iter().enumerate() {
         if index > 0 {
-            // SAFETY: `offset` stays below `size` because every name and separator was counted.
             unsafe {
                 core::ptr::write(buffer.add(offset), b'\n');
             }
             offset = offset.saturating_add(1);
         }
-        // SAFETY: `offset + name.len()` stays within the allocated `size` bytes.
         unsafe {
             core::ptr::copy_nonoverlapping(name.as_ptr(), buffer.add(offset), name.len());
         }
         offset = offset.saturating_add(name.len());
     }
-    // SAFETY: `offset` equals `size - 1`, so the final NUL fits in the allocation.
     unsafe {
         core::ptr::write(buffer.add(offset), 0);
     }

@@ -15,6 +15,13 @@ pub fn scan_builtin_usage<S: BuildHasher>(
     let mut usage = BuiltinUsage::new();
     for block in &function.blocks {
         for instr in &block.instrs {
+            if let MirInstr::VectorSimd {
+                ty: bpc_typecheck::Ty::Vector { lanes: 32, .. },
+                ..
+            } = instr
+            {
+                usage.set(BuiltinUsage::SUBGROUP_LOCAL_ID);
+            }
             let MirInstr::Call { callee, .. } = instr else {
                 continue;
             };
@@ -41,6 +48,10 @@ pub fn scan_builtin_usage<S: BuildHasher>(
                 | BuiltinFunction::GpuGridDimY
                 | BuiltinFunction::GpuGridDimZ => usage.set(BuiltinUsage::NUM_WORKGROUPS),
                 BuiltinFunction::GpuSharedBase => usage.set(BuiltinUsage::SHARED),
+                BuiltinFunction::ParallelBatch => {
+                    usage.set(BuiltinUsage::LOCAL_ID);
+                    usage.set(BuiltinUsage::SUBGROUP_LOCAL_ID);
+                }
                 _ => {}
             }
         }

@@ -1,93 +1,152 @@
+import "./limits.bplus"
+
+const PROC_EMPTY_TEXT: string = ""
+const PROC_NEGATIVE_ONE: i64 = -1
+const PROC_MAX_EXIT_DIGITS: i64 = 20
+const PROC_MINUS_SIGN: i64 = 45
+const PROC_ZERO_DIGIT: i64 = 48
+const PROC_NINE_DIGIT: i64 = 57
+const PROC_DIGIT_BASE: i64 = 10
+const PROC_INVALID_CODE: i64 = -1
+const PROC_NEWLINE_BYTE: u8 = 10
+const PROC_ASCII_ZERO: i64 = 48
+const PROC_ASCII_ONE: i64 = 49
+const PROC_MAX_CAPTURE_BYTES: i64 = 1048576
+
+struct ProcParse {
+    value: i64,
+    ok: bool,
+}
+
 struct ProcResult {
     exit_code: i64,
     output: string,
     timed_out: bool,
+    parse_ok: bool,
 }
 
 fn proc_header_byte(text: string, index: i64) -> i64 {
     if index < 0 {
-        return -1
+        return PROC_NEGATIVE_ONE
     }
     return mem_read_u8(text as i64, index)
 }
 
-fn proc_parse_exit_code(text: string, end: i64) -> i64 {
-    if end <= 0 || end > 20 {
-        return -1
-    }
-    var index: i64 = 0
-    var negative: bool = false
-    if proc_header_byte(text, 0) == 45 {
-        negative = true
-        index = 1
-        if index >= end {
-            return -1
-        }
-    }
-    var value: i64 = 0
-    while index < end {
-        let byte: i64 = proc_header_byte(text, index)
-        if byte < 48 || byte > 57 {
-            return -1
-        }
-        if value > 922337203685477580 {
-            return -1
-        }
-        value = value * 10 + (byte - 48)
-        index += 1
-    }
-    if negative {
-        return 0 - value
-    }
-    return value
+fn proc_parse_error() -> ProcParse {
+    return ProcParse { value: 0, ok: false }
 }
 
-fn proc_find_newline(text: string, start: i64, length: i64) -> i64 {
-    var index: i64 = start
-    while index < length {
-        if proc_header_byte(text, index) == 10 {
-            return index
-        }
-        index += 1
+pure fn proc_result_failed(exit_code: i64, output: string) -> ProcResult {
+    return ProcResult { exit_code: exit_code, output: output, timed_out: false, parse_ok: false }
+}
+
+fn proc_parse_exit_code(text: string, end: i64) -> ProcParse {
+    if end <= 0 || end > PROC_MAX_EXIT_DIGITS {
+        return proc_parse_error()
     }
-    return -1
+    var index: i64 = 0
+    let negative: bool = proc_header_byte(text, 0) == PROC_MINUS_SIGN
+    if negative {
+        index = 1
+        if index >= end {
+            return proc_parse_error()
+        }
+    }
+    let sign: i64 = if negative { -1 } else { 1 }
+    var value: i64 = 0
+    var steps: i64 = 0
+    while index < end && steps < PROC_MAX_EXIT_DIGITS {
+        let byte: i64 = proc_header_byte(text, index)
+        if byte < PROC_ZERO_DIGIT || byte > PROC_NINE_DIGIT {
+            return proc_parse_error()
+        }
+        let digit: i64 = byte - PROC_ZERO_DIGIT
+        let scaled: CheckedI64 = checked_mul_i64(value, PROC_DIGIT_BASE)
+        if !scaled.ok {
+            return proc_parse_error()
+        }
+        let added: CheckedI64 = checked_add_i64(scaled.value, digit * sign)
+        if !added.ok {
+            return proc_parse_error()
+        }
+        value = added.value
+        index += 1
+        steps += 1
+    }
+    if index < end {
+        return proc_parse_error()
+    }
+    return ProcParse { value: value, ok: true }
+}
+
+fn proc_find_newline(text: string, start: i64) -> i64 {
+    return str_find_byte(text: text, byte_val: PROC_NEWLINE_BYTE, start: start)
+}
+
+#[init_alloc]
+fn proc_copy_output(text: string, start: i64, length: i64) -> string {
+    var copy_len: i64 = 0
+    if start >= 0 && start < length {
+        copy_len = length - start
+    }
+    if copy_len > PROC_MAX_CAPTURE_BYTES {
+        copy_len = PROC_MAX_CAPTURE_BYTES
+    }
+    let buffer: i64 = mem_alloc(copy_len + 1)
+    if buffer == 0 {
+        return PROC_EMPTY_TEXT
+    }
+    if copy_len > 0 {
+        let copied: i64 = mem_copy(dst: buffer, src: (text as i64) + start, len: copy_len)
+        if copied < 0 {
+            let freed: i64 = mem_free(buffer)
+            return PROC_EMPTY_TEXT
+        }
+    }
+    let written: i64 = mem_write_u8(addr: buffer, offset: copy_len, value: 0)
+    if written < 0 {
+        let freed: i64 = mem_free(buffer)
+        return PROC_EMPTY_TEXT
+    }
+    return buffer as string
 }
 
 fn exec_capture(cap: Proc, program: string, args: string, timeout_ms: i64) -> ProcResult {
-    let raw: string = proc_exec_capture(cap, program, args, timeout_ms)
+    let raw: string = proc_exec_capture(cap: cap, program: program, args: args, timeout_ms: timeout_ms)
     let length: i64 = strlen(raw)
-    let first_end: i64 = proc_find_newline(raw, 0, length)
+    let first_end: i64 = proc_find_newline(raw, 0)
     if first_end < 0 {
-        return ProcResult { exit_code: -1, output: "", timed_out: false }
+        let output: string = proc_copy_output(text: raw, start: 0, length: 0)
+        let freed: i64 = mem_free(raw as i64)
+        return proc_result_failed(exit_code: PROC_INVALID_CODE, output: output)
     }
-    let exit_code: i64 = proc_parse_exit_code(raw, first_end)
+    let parsed: ProcParse = proc_parse_exit_code(raw, first_end)
+    if !parsed.ok {
+        let output: string = proc_copy_output(text: raw, start: 0, length: 0)
+        let freed: i64 = mem_free(raw as i64)
+        return proc_result_failed(exit_code: PROC_INVALID_CODE, output: output)
+    }
+    let exit_code: i64 = parsed.value
     let flag_start: i64 = first_end + 1
-    let second_end: i64 = proc_find_newline(raw, flag_start, length)
+    let second_end: i64 = proc_find_newline(raw, flag_start)
     if second_end < 0 {
-        return ProcResult { exit_code: exit_code, output: "", timed_out: false }
+        let output: string = proc_copy_output(text: raw, start: 0, length: 0)
+        let freed: i64 = mem_free(raw as i64)
+        return proc_result_failed(exit_code: exit_code, output: output)
     }
-    let timed_out: bool = flag_start < second_end && proc_header_byte(raw, flag_start) == 49
-    let output_start: i64 = second_end + 1
-    let output_len: i64 = length - output_start
-    if output_len <= 0 {
-        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    if second_end - flag_start != 1 {
+        let output: string = proc_copy_output(text: raw, start: 0, length: 0)
+        let freed: i64 = mem_free(raw as i64)
+        return proc_result_failed(exit_code: exit_code, output: output)
     }
-    if output_len > 1048576 {
-        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
+    let flag_byte: i64 = proc_header_byte(raw, flag_start)
+    if flag_byte != PROC_ASCII_ZERO && flag_byte != PROC_ASCII_ONE {
+        let output: string = proc_copy_output(text: raw, start: 0, length: 0)
+        let freed: i64 = mem_free(raw as i64)
+        return proc_result_failed(exit_code: exit_code, output: output)
     }
-    let buffer: i64 = mem_alloc(output_len + 1)
-    if buffer == 0 {
-        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
-    }
-    let copied: i64 = mem_copy(buffer, (raw as i64) + output_start, output_len)
-    if copied < 0 {
-        mem_free(buffer)
-        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
-    }
-    let written: i64 = mem_write_u8(buffer, output_len, 0)
-    if written < 0 {
-        mem_free(buffer)
-        return ProcResult { exit_code: exit_code, output: "", timed_out: timed_out }
-    }
-    return ProcResult { exit_code: exit_code, output: buffer as string, timed_out: timed_out }
+    let timed_out: bool = flag_byte == PROC_ASCII_ONE
+    let output: string = proc_copy_output(text: raw, start: second_end + 1, length: length)
+    let freed: i64 = mem_free(raw as i64)
+    return ProcResult { exit_code: exit_code, output: output, timed_out: timed_out, parse_ok: true }
 }

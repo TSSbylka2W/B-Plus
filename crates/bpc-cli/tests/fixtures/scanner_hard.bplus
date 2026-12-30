@@ -1,0 +1,67 @@
+const LANE_SEVEN: i64 = 7
+const LANE_FIFTEEN: i64 = 15
+const LANE_SEVENTEEN: i64 = 17
+const LANE_THIRTY_ONE: i64 = 31
+const SCAN_TARGET: i64 = 3
+const SCAN_ZERO: i64 = 7
+const SCAN_WIDE: i64 = 200
+
+fn run_array_scans() {
+    let left_bytes: Aligned<64, [16]u8> = [3, 1, 3, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3]
+    print_i64(left_bytes.scan_eq(SCAN_TARGET) as i64)
+    print_i64(left_bytes.scan_eq(99) as i64)
+    let same_bytes: Aligned<64, [16]u8> = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]
+    print_i64(same_bytes.scan_eq(SCAN_ZERO) as i64)
+    let wide_bytes: Aligned<64, [32]u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 200]
+    print_i64(wide_bytes.scan_eq(SCAN_WIDE) as i64)
+    print_i64(wide_bytes.scan_eq(LANE_FIFTEEN) as i64)
+}
+
+fn run_shuffles() {
+    let left_bytes: Aligned<64, [16]u8> = [3, 1, 3, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3]
+    let lookup: Aligned<64, [16]u8> = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+    let shuffled: Aligned<64, [16]u8> = left_bytes.shuffle_lut(lookup)
+    print_i64(shuffled[0] as i64)
+    print_i64(shuffled[1] as i64)
+    print_i64(shuffled[LANE_FIFTEEN] as i64)
+    let wide_bytes: Aligned<64, [32]u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 200]
+    let tail_lookup: Aligned<64, [32]u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84]
+    let reordered: Aligned<64, [32]u8> = wide_bytes.shuffle_lut(tail_lookup)
+    print_i64(reordered[0] as i64)
+    print_i64(reordered[LANE_FIFTEEN] as i64)
+    print_i64(reordered[LANE_SEVENTEEN] as i64)
+    print_i64(reordered[LANE_THIRTY_ONE] as i64)
+    let low_bytes: Aligned<64, [16]u8> = [0, 128, 1, 129, 2, 130, 3, 131, 4, 132, 5, 133, 6, 134, 7, 135]
+    let small_lookup: Aligned<64, [16]u8> = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
+    let low_result: Aligned<64, [16]u8> = low_bytes.shuffle_lut(small_lookup)
+    print_i64(low_result[0] as i64)
+    print_i64(low_result[1] as i64)
+    print_i64(low_result[LANE_FIFTEEN] as i64)
+}
+
+fn run_bitplane_ops() {
+    let left_bytes: Aligned<64, [16]u8> = [3, 1, 3, 4, 5, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3]
+    let lookup: Aligned<64, [16]u8> = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+    let small_plane: Aligned<64, BitPlane<128>> = left_bytes as Aligned<64, BitPlane<128>>
+    let lookup_plane: Aligned<64, BitPlane<128>> = lookup as Aligned<64, BitPlane<128>>
+    let shuffled_plane: Aligned<64, BitPlane<128>> = small_plane.shuffle_lut(lookup_plane)
+    let shuffled_bytes: Aligned<64, [16]u8> = shuffled_plane as Aligned<64, [16]u8>
+    print_i64(small_plane.scan_eq(SCAN_TARGET) as i64)
+    print_i64(shuffled_bytes[0] as i64)
+    print_i64(shuffled_bytes[LANE_FIFTEEN] as i64)
+    let wide_bytes: Aligned<64, [32]u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 200, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 200]
+    let tail_lookup: Aligned<64, [32]u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99, 98, 97, 96, 95, 94, 93, 92, 91, 90, 89, 88, 87, 86, 85, 84]
+    let wide_plane: Aligned<64, BitPlane<256>> = wide_bytes as Aligned<64, BitPlane<256>>
+    let tail_plane: Aligned<64, BitPlane<256>> = tail_lookup as Aligned<64, BitPlane<256>>
+    let reordered_plane: Aligned<64, BitPlane<256>> = wide_plane.shuffle_lut(tail_plane)
+    let reordered_bytes: Aligned<64, [32]u8> = reordered_plane as Aligned<64, [32]u8>
+    print_i64(wide_plane.scan_eq(SCAN_WIDE) as i64)
+    print_i64(reordered_bytes[LANE_SEVENTEEN] as i64)
+    print_i64(reordered_bytes[LANE_THIRTY_ONE] as i64)
+}
+
+fn main() {
+    run_array_scans()
+    run_shuffles()
+    run_bitplane_ops()
+}

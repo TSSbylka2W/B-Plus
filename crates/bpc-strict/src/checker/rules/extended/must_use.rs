@@ -41,6 +41,7 @@ const MUST_USE_BUILTINS: &[&str] = &[
     "taint_slice_checked",
     "nonce_consume",
     "mem_find_pattern",
+    "str_find_byte",
     "pin_current_thread",
     "net_udp_bind",
     "net_local_port",

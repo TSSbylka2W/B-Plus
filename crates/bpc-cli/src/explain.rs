@@ -1,5 +1,7 @@
 #[path = "explain_hard_style.rs"]
 pub mod explain_hard_style;
+#[path = "explain_hard_style_ext.rs"]
+pub mod explain_hard_style_ext;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Entry {
@@ -15,12 +17,14 @@ pub struct Entry {
 pub enum Format {
     Human,
     Json,
+    Agent,
 }
 
 pub fn parse_format(value: &str) -> Result<Format, String> {
     match value {
         "human" => Ok(Format::Human),
-        "json" | "agent" => Ok(Format::Json),
+        "json" => Ok(Format::Json),
+        "agent" => Ok(Format::Agent),
         other => Err(format!(
             "bpc explain: unknown format `{other}` (expected human | json | agent)"
         )),
@@ -46,7 +50,9 @@ pub fn lookup(raw: &str) -> Result<&'static Entry, String> {
         .chain(crate::explain_layout::LAYOUT)
         .chain(crate::explain_strict::STRICT)
         .chain(crate::explain_strict_ext::STRICT_EXT)
-        .chain(explain_hard_style::HARD_STYLE)
+        .chain(explain_hard_style::HARD_STYLE_A)
+        .chain(explain_hard_style::HARD_STYLE_B)
+        .chain(explain_hard_style_ext::HARD_STYLE_EXT)
         .chain(crate::explain_middle::MIDDLE)
         .find(|entry| entry.id == id_text)
         .ok_or_else(|| format!("bpc explain: unknown code {id_text}"))
@@ -55,7 +61,8 @@ pub fn lookup(raw: &str) -> Result<&'static Entry, String> {
 pub fn render(entry: &Entry, format: Format) -> String {
     match format {
         Format::Human => render_human(entry),
-        Format::Json => render_json(entry),
+        Format::Json => render_json(entry, false),
+        Format::Agent => render_json(entry, true),
     }
 }
 
@@ -66,7 +73,7 @@ fn render_human(entry: &Entry) -> String {
     )
 }
 
-fn render_json(entry: &Entry) -> String {
+fn render_json(entry: &Entry, agent: bool) -> String {
     let mut output = String::new();
     output.push_str("{\"schema\":\"bpc.explain/1\",\"id\":\"");
     output.push_str(entry.id);
@@ -82,7 +89,13 @@ fn render_json(entry: &Entry) -> String {
     push_escaped(&mut output, entry.example);
     output.push_str("\",\"docs\":\"AGENTS/ERROR_CODES.md#");
     output.push_str(entry.id);
-    output.push_str("\"}\n");
+    output.push('"');
+    if agent && let Some(card) = bpc_vault::canonical_fix(entry.id) {
+        output.push_str(",\"canonical_fix\":\"");
+        push_escaped(&mut output, card);
+        output.push('"');
+    }
+    output.push_str("}\n");
     output
 }
 

@@ -1,4 +1,4 @@
-use crate::ast::{ImportItem, Item, ItemKind, Program, TestItem};
+use crate::ast::{ImportItem, Item, ItemKind, Program, SourceFile, TestItem};
 use crate::parse_program;
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use std::collections::BTreeSet;
@@ -19,16 +19,20 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
         items: Vec::new(),
         tests: Vec::new(),
         errors: Vec::new(),
+        source_files: Vec::new(),
         next_base: 0,
         forbid_unsafe: false,
-        allow_legacy_style: false,
     };
     let root = PathBuf::from(file);
     let root_key = fs::canonicalize(&root).unwrap_or(root);
     loader.loaded.insert(root_key);
-    loader.next_base = u32::try_from(source.len())
-        .unwrap_or(u32::MAX)
-        .saturating_add(1);
+    let root_end = u32::try_from(source.len()).unwrap_or(u32::MAX);
+    loader.source_files.push(SourceFile {
+        path: file.to_owned(),
+        start: 0,
+        end: root_end,
+    });
+    loader.next_base = root_end.saturating_add(1);
     loader.load(source, file, 0);
     if !loader.errors.is_empty() {
         return Err(loader.errors);
@@ -43,8 +47,8 @@ fn load(source: &str, file: &str, with_tests: bool) -> Result<Program, Vec<Diagn
     let items = crate::traits::desugar(items, file)?;
     let items = crate::raii::insert(crate::defer::desugar(items));
     let program = Program::new(items)
-        .with_forbid_unsafe(loader.forbid_unsafe)
-        .with_allow_legacy_style(loader.allow_legacy_style);
+        .with_source_files(loader.source_files)
+        .with_forbid_unsafe(loader.forbid_unsafe);
     Ok(if with_tests {
         let tests = crate::raii::insert_tests(crate::defer::desugar_tests(tests));
         program.with_tests(tests)
@@ -58,9 +62,9 @@ struct Loader {
     items: Vec<Item>,
     tests: Vec<TestItem>,
     errors: Vec<Diagnostic>,
+    source_files: Vec<SourceFile>,
     next_base: u32,
     forbid_unsafe: bool,
-    allow_legacy_style: bool,
 }
 
 impl Loader {
@@ -74,9 +78,6 @@ impl Loader {
         };
         if program.forbid_unsafe() {
             self.forbid_unsafe = true;
-        }
-        if program.allow_legacy_style() {
-            self.allow_legacy_style = true;
         }
         for test in program.tests() {
             let mut test = test.clone();
@@ -107,9 +108,13 @@ impl Loader {
         };
         let display = candidate.to_string_lossy().into_owned();
         let base = self.next_base;
-        self.next_base = base
-            .saturating_add(u32::try_from(source.len()).unwrap_or(u32::MAX))
-            .saturating_add(1);
+        let source_len = u32::try_from(source.len()).unwrap_or(u32::MAX);
+        self.source_files.push(SourceFile {
+            path: display.clone(),
+            start: base,
+            end: base.saturating_add(source_len),
+        });
+        self.next_base = base.saturating_add(source_len).saturating_add(1);
         self.load(&source, &display, base);
     }
 
