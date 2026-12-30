@@ -46,7 +46,8 @@
 [../docs/MATH.md](../docs/MATH.md), [../docs/NEURO.md](../docs/NEURO.md),
 [../docs/VAULT.md](../docs/VAULT.md), [../docs/RUNTIME.md](../docs/RUNTIME.md),
 [../docs/OPTIMIZATION.md](../docs/OPTIMIZATION.md),
-[../docs/TOOLING.md](../docs/TOOLING.md).
+[../docs/TOOLING.md](../docs/TOOLING.md),
+[../docs/ANASTASIA.md](../docs/ANASTASIA.md) (дневник сети Anastasia).
 
 ## 3. TL;DR
 
