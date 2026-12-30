@@ -1,60 +1,50 @@
 use crate::neuro_agent::AgentTask;
 use crate::verify_pool::CodeLanguage;
 
-const NAMES: [&str; 20] = [
-    "add_pair",
-    "subtract_pair",
-    "multiply_pair",
-    "combine_pair",
-    "merge_pair",
-    "mix_pair",
-    "shift_pair",
-    "scale_pair",
-    "offset_pair",
-    "adjust_pair",
-    "balance_pair",
-    "weight_pair",
-    "sum_three",
-    "fold_three",
-    "blend_three",
-    "compose_three",
-    "equal_pair",
-    "same_pair",
-    "noop_pair",
-    "reset_pair",
+const STAGES: [&[&str]; 6] = [
+    &["noop_pair", "reset_pair"],
+    &["add_pair", "subtract_pair"],
+    &["multiply_pair", "combine_pair", "merge_pair", "mix_pair"],
+    &[
+        "shift_pair",
+        "scale_pair",
+        "offset_pair",
+        "adjust_pair",
+        "balance_pair",
+        "weight_pair",
+    ],
+    &["sum_three", "fold_three", "blend_three", "compose_three"],
+    &["equal_pair", "same_pair"],
 ];
 
-fn params_for(index: usize) -> &'static str {
-    if index >= 18 {
-        ""
-    } else if index >= 16 {
-        "left_value: i64, right_value: i64"
-    } else if index >= 12 {
-        "first_value: i64, second_value: i64, third_value: i64"
-    } else {
-        "first_value: i64, second_value: i64"
+fn params_for(name: &str) -> &'static str {
+    match name {
+        "noop_pair" | "reset_pair" => "",
+        "equal_pair" | "same_pair" => "left_value: i64, right_value: i64",
+        "sum_three" | "fold_three" | "blend_three" | "compose_three" => {
+            "first_value: i64, second_value: i64, third_value: i64"
+        }
+        _ => "first_value: i64, second_value: i64",
     }
 }
 
-fn return_for(index: usize) -> &'static str {
-    if index >= 18 {
-        ""
-    } else if index >= 16 {
+fn return_for(name: &str) -> &'static str {
+    if matches!(name, "equal_pair" | "same_pair") {
         " -> bool"
     } else {
         " -> i64"
     }
 }
 
-fn make_task(language: CodeLanguage, index: usize, name: &str) -> AgentTask {
+fn make_task(language: CodeLanguage, name: &str) -> AgentTask {
     let prefix = match language {
         CodeLanguage::Rust => "pub fn ",
         CodeLanguage::BPlus => "fn ",
     };
     let signature = format!(
         "{prefix}{name}({}){}",
-        params_for(index),
-        return_for(index)
+        params_for(name),
+        return_for(name)
     );
     let extension = match language {
         CodeLanguage::Rust => "rs",
@@ -65,10 +55,12 @@ fn make_task(language: CodeLanguage, index: usize, name: &str) -> AgentTask {
 }
 
 pub fn phase2_tasks() -> Vec<AgentTask> {
-    let mut tasks = Vec::with_capacity(NAMES.len() * 2);
-    for (index, name) in NAMES.iter().enumerate() {
-        tasks.push(make_task(CodeLanguage::BPlus, index, name));
-        tasks.push(make_task(CodeLanguage::Rust, index, name));
+    let mut tasks = Vec::new();
+    for stage in STAGES {
+        for name in stage {
+            tasks.push(make_task(CodeLanguage::BPlus, name));
+            tasks.push(make_task(CodeLanguage::Rust, name));
+        }
     }
     tasks
 }
@@ -86,5 +78,7 @@ mod tests {
             .filter(|task| task.language == crate::verify_pool::CodeLanguage::Rust)
             .count();
         assert_eq!(rust, 20);
+        assert!(tasks.first().is_some_and(|task| task.signature.contains("()")));
+        assert!(tasks.get(38).is_some_and(|task| task.signature.contains("-> bool")));
     }
 }

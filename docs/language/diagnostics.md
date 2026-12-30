@@ -83,8 +83,8 @@ bpc fix broken.bplus -w       # перезаписать файл
 
 ## Полный список активных кодов
 
-Ниже перечислены все **132** кода, которые сейчас выдаёт компилятор
-(`|Коды| = 132`; проверяется по таблице ниже). Слой — значение `stage` в
+Ниже перечислены все **187** кода, которые сейчас выдаёт компилятор
+(`|Коды| = 187`; проверяется по таблице ниже). Слой — значение `stage` в
 `bpc explain`; шаблон может уточняться подстановками. Устаревшие коды
 (`E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
 `E0203`–`E0209`, `E0211`, `E0901`–`E0904`) не выдаются и в таблицу не входят.
@@ -250,6 +250,27 @@ bpc fix broken.bplus -w       # перезаписать файл
 | [E0560](../../AGENTS/ERROR_CODES.md#E0560) | missing loop tail guard | `strict` | step-limited `while` loop on `{index}` and `{step}` has no residual tail guard after the loop |
 | [E0561](../../AGENTS/ERROR_CODES.md#E0561) | loop-invariant branch or mutation | `strict` | loop-invariant branch or mutation inside a loop must be hoisted before the loop |
 | [E0562](../../AGENTS/ERROR_CODES.md#E0562) | excessive blank lines | `strict` | consecutive blank lines or a blank line before closing `}` is forbidden |
+| [E0563](../../AGENTS/ERROR_CODES.md#E0563) | socket configuration or fixed chunking inside network loop | `strict` | socket configuration or constant cursor increment inside a network loop is forbidden |
+| [E0564](../../AGENTS/ERROR_CODES.md#E0564) | unconditional idle counter in network loop | `strict` | idle/progress fuse counter `{name}` is incremented unconditionally in a network loop |
+| [E0565](../../AGENTS/ERROR_CODES.md#E0565) | hand-written IPv4 mask or missing upper bound | `strict` | hand-written IPv4 bit mask or IPv4 range check without upper bound is forbidden |
+| [E0566](../../AGENTS/ERROR_CODES.md#E0566) | missing buffer address validation before I/O | `strict` | call to `{name}` passes a buffer address without a preceding `buf_addr != 0` validation |
+| [E0567](../../AGENTS/ERROR_CODES.md#E0567) | ambiguous socket EOF handling | `strict` | `{name} == 0` (EOF) branch must return or break immediately instead of continuing the network loop |
+| [E0568](../../AGENTS/ERROR_CODES.md#E0568) | signed address comparison | `strict` | signed address validity comparison with zero is forbidden; use `addr == 0` or `addr != 0` |
+| [E0569](../../AGENTS/ERROR_CODES.md#E0569) | unmasked right shift on signed i64 | `strict` | right shift on signed i64 without a bit mask or proven non-negative value is forbidden |
+| [E0570](../../AGENTS/ERROR_CODES.md#E0570) | unproven left shift of a variable | `strict` | left shift of a variable has no proven `0 <= value <= MAX_FOR_BITS` range bound |
+| [E0571](../../AGENTS/ERROR_CODES.md#E0571) | repeated struct literal | `strict` | struct literal `{name}` is repeated 3 or more times in one function; extract a pure constructor |
+| [E0572](../../AGENTS/ERROR_CODES.md#E0572) | duplicated validator predicate | `strict` | condition duplicates the predicate of a `*_is_valid(...) -> bool` function; call the validator instead |
+| [E0573](../../AGENTS/ERROR_CODES.md#E0573) | non-ASCII character in code or identifier | `strict` | non-ASCII character outside string/char literals and comments is forbidden |
+| [E0574](../../AGENTS/ERROR_CODES.md#E0574) | unsafe numeric parser accumulation | `strict` | raw `* 10` / `+ digit` accumulation or non-digit `break` in a numeric parser is forbidden |
+| [E0575](../../AGENTS/ERROR_CODES.md#E0575) | CSPRNG failure fallback | `strict` | CSPRNG failure path must immediately return an empty/error value |
+| [E0576](../../AGENTS/ERROR_CODES.md#E0576) | leaked local allocation | `strict` | local allocation is not freed or ownership-transferred on every return path |
+| [E0577](../../AGENTS/ERROR_CODES.md#E0577) | unvalidated delimiter concatenation | `strict` | `str_concat` with a delimiter literal requires prior `str_find_byte(...) < 0` validation of each input |
+| [E0578](../../AGENTS/ERROR_CODES.md#E0578) | duplicated concrete trait impls | `strict` | 2 or more concrete impls `Trait for Wrapper<Concrete>` have identical bodies; use one generic impl |
+| [E0579](../../AGENTS/ERROR_CODES.md#E0579) | pointer/length constructor without guard | `strict` | `*_new`/`*_iter`/`*_view` constructor does not validate `len <= 0 \|\| ptr == null` before storing |
+| [E0580](../../AGENTS/ERROR_CODES.md#E0580) | trailing semicolon on statement | `strict` | trailing `;` on a statement is forbidden in B-Plus |
+| [E0581](../../AGENTS/ERROR_CODES.md#E0581) | MMIO access without validator call | `strict` | hardware/MMIO access function must call its matching `*_valid` validator inside the operation |
+| [E0582](../../AGENTS/ERROR_CODES.md#E0582) | tautological absolute-limit bounds check | `strict` | tautological bounds check against an absolute type limit (`x < I64_MIN`, `x > I64_MAX`, `x >= I64_MIN`, `x <= I64_MAX`) |
+| [E0583](../../AGENTS/ERROR_CODES.md#E0583) | bare zero return on read validation failure | `strict` | `*_read` function returns bare `0` on a validation-failure path where 0 is a valid value |
 | [E0584](../../AGENTS/ERROR_CODES.md#E0584) | parallel_batch shared mutation or mutable shared data | `strict` | parallel_batch shared data must be immutable; pass read-only `&T` shared state and keep mutable buffers in isolated per-worker scratch |
 | [E0601](../../AGENTS/ERROR_CODES.md#E0601) | invalid BIR place or block | `bir` | assignment target is not a place |
 | [E0602](../../AGENTS/ERROR_CODES.md#E0602) | out-of-range BIR register or block | `bir` | uses out-of-range register {index} |

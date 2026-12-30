@@ -18,19 +18,143 @@ fn parse_param(part: &str) -> Option<(String, String)> {
         Some((left, right)) => (left.trim(), right.trim()),
         None => (trimmed, "i64"),
     };
+    let name = name.strip_prefix("mut ").unwrap_or(name).trim();
     if name.is_empty() {
         return None;
     }
     Some((name.to_owned(), ty.to_owned()))
 }
 
-pub fn parse_contract(signature: &str) -> Contract {
-    let mut contract = Contract::default();
-    let header = signature
+fn matching_paren(text: &str, open: usize) -> Option<usize> {
+    let mut depth = 0_i32;
+    for (offset, ch) in text.get(open..)?.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(open + offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn split_top_level(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut round = 0_i32;
+    let mut square = 0_i32;
+    let mut angle = 0_i32;
+    let mut start = 0_usize;
+    for (index, ch) in text.char_indices() {
+        match ch {
+            '(' => round += 1,
+            ')' => round -= 1,
+            '[' => square += 1,
+            ']' => square -= 1,
+            '<' => angle += 1,
+            '>' if angle > 0 => angle -= 1,
+            ',' if round == 0 && square == 0 && angle == 0 => {
+                parts.push(text.get(start..index).unwrap_or(""));
+                start = index.saturating_add(1);
+            }
+            _ => {}
+        }
+    }
+    if let Some(tail) = text.get(start..) {
+        parts.push(tail);
+    }
+    parts
+}
+
+pub fn header_text(signature: &str) -> String {
+    let line = signature
         .lines()
         .map(str::trim)
         .find(|line| line.contains("fn "))
         .unwrap_or_else(|| signature.trim());
+    let mut round = 0_i32;
+    let mut square = 0_i32;
+    let mut angle = 0_i32;
+    let mut end = line.len();
+    for (offset, ch) in line.char_indices() {
+        match ch {
+            '(' => round += 1,
+            ')' => round -= 1,
+            '[' => square += 1,
+            ']' => square -= 1,
+            '<' => angle += 1,
+            '>' if angle > 0 => angle -= 1,
+            '{' | ';' if round == 0 && square == 0 && angle == 0 => {
+                end = offset;
+                break;
+            }
+            _ => {}
+        }
+    }
+    line.get(..end)
+        .unwrap_or(line)
+        .trim()
+        .trim_end_matches("->")
+        .trim()
+        .to_owned()
+}
+
+fn top_level_arrow(text: &str) -> Option<usize> {
+    let mut round = 0_i32;
+    let mut square = 0_i32;
+    let mut angle = 0_i32;
+    let bytes = text.as_bytes();
+    let mut index = 0_usize;
+    while index < bytes.len() {
+        let ch = char::from(bytes[index]);
+        match ch {
+            '(' => round += 1,
+            ')' => round -= 1,
+            '[' => square += 1,
+            ']' => square -= 1,
+            '<' => angle += 1,
+            '>' if angle > 0 => angle -= 1,
+            '-' if round == 0
+                && square == 0
+                && angle == 0
+                && bytes.get(index + 1) == Some(&b'>') =>
+            {
+                return Some(index);
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+fn return_type_tail(text: &str) -> &str {
+    let mut round = 0_i32;
+    let mut square = 0_i32;
+    let mut angle = 0_i32;
+    for (offset, ch) in text.char_indices() {
+        match ch {
+            '(' => round += 1,
+            ')' => round -= 1,
+            '[' => square += 1,
+            ']' => square -= 1,
+            '<' => angle += 1,
+            '>' if angle > 0 => angle -= 1,
+            '{' | ';' if round == 0 && square == 0 && angle == 0 => {
+                return text.get(..offset).unwrap_or(text).trim();
+            }
+            _ => {}
+        }
+    }
+    text.trim()
+}
+
+pub fn parse_contract(signature: &str) -> Contract {
+    let mut contract = Contract::default();
+    let header = header_text(signature);
     if let Some(fn_pos) = header.find("fn ") {
         let rest = header.get(fn_pos.saturating_add(3)..).unwrap_or("");
         rest.split(['(', ' ', '<'])
@@ -38,21 +162,24 @@ pub fn parse_contract(signature: &str) -> Contract {
             .unwrap_or("solution")
             .clone_into(&mut contract.name);
     }
-    if let Some(open) = header.find('(')
-        && let Some(close) = header.get(open..).and_then(|tail| tail.find(')'))
-    {
-        let inside = header.get(open + 1..open + close).unwrap_or("");
-        contract.params = inside.split(',').filter_map(parse_param).collect();
+    let open = header.find('(');
+    let close = open.and_then(|position| matching_paren(&header, position));
+    if let (Some(open), Some(close)) = (open, close) {
+        let inside = header.get(open + 1..close).unwrap_or("");
+        contract.params = split_top_level(inside)
+            .into_iter()
+            .filter_map(parse_param)
+            .collect();
     }
-    if let Some(pos) = header.find("->") {
-        header
-            .get(pos.saturating_add(2)..)
-            .unwrap_or("")
-            .split(['{', ';'])
-            .next()
-            .unwrap_or("")
-            .trim()
-            .clone_into(&mut contract.return_type);
+    if let Some(close) = close {
+        let tail = header.get(close + 1..).unwrap_or("");
+        if let Some(pos) = top_level_arrow(tail) {
+            let after = tail.get(pos.saturating_add(2)..).unwrap_or("");
+            return_type_tail(after).clone_into(&mut contract.return_type);
+        }
+    } else if let Some(pos) = top_level_arrow(&header) {
+        let after = header.get(pos.saturating_add(2)..).unwrap_or("");
+        return_type_tail(after).clone_into(&mut contract.return_type);
     }
     contract
 }
@@ -143,18 +270,21 @@ pub fn type_compatible(param_type: &str, return_type: &str) -> bool {
 }
 
 pub fn operator_for(return_type: &str) -> &'static str {
-    if return_type == "bool" {
-        " == "
-    } else {
-        " + "
+    match return_type.trim() {
+        "bool" => " == ",
+        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
+        | "f32" | "f64" => " + ",
+        _ => "",
     }
 }
 
 pub fn literal_candidates(return_type: &str) -> &'static [&'static str] {
-    match return_type {
+    match return_type.trim() {
         "bool" => &["true", "false"],
         "string" | "&str" => &["\"\""],
-        _ => &["0", "1"],
+        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
+        | "f32" | "f64" => &["0", "1"],
+        _ => &[],
     }
 }
 
@@ -162,3 +292,7 @@ pub fn merge_language(mut contract: Contract, language: CodeLanguage) -> Contrac
     contract.language = Some(language);
     contract
 }
+
+#[cfg(test)]
+#[path = "decoder_guard_tests.rs"]
+mod tests;

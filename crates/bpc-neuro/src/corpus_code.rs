@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 mod rustup;
 use rustup::collect_rustup_std;
 
-pub const MAX_CODE_FILE_BYTES: u64 = 65_536;
-pub const MAX_CODE_DOCS: usize = 4096;
+pub const MAX_CODE_FILE_BYTES: u64 = 1_048_576;
+pub const MAX_CODE_DOCS: usize = 65_536;
 pub const MAX_CODE_DEPTH: usize = 8;
 const SKIP_DIRS: [&str; 8] = [
     "target",
@@ -171,10 +171,12 @@ fn doc_priority(path: &str) -> u8 {
         0
     } else if normalized.starts_with("corpus/math_mastery/") {
         1
-    } else if normalized.starts_with("corpus/bilingual/") {
+    } else if normalized.starts_with("rustup/") {
         2
-    } else {
+    } else if normalized.starts_with("corpus/bilingual/") {
         3
+    } else {
+        4
     }
 }
 

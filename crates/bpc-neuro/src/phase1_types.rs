@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_NEURONS: usize = 4096;
 pub const DEFAULT_CONTEXT_TOKENS: usize = 8;
 pub const DEFAULT_TICKS: usize = 4;
-pub const DEFAULT_MAX_DOCS: usize = 4096;
-pub const DEFAULT_MAX_SAMPLES: usize = 8192;
+pub const DEFAULT_MAX_DOCS: usize = 65_536;
+pub const DEFAULT_MAX_SAMPLES: usize = 16_384;
 pub const SAMPLE_DRIVE: i32 = 24;
 pub const TARGET_SPIKES: u32 = 2;
 

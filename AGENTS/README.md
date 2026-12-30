@@ -2,11 +2,13 @@
 
 Каталог фиксирует инварианты проекта: что такое B-Plus, как устроен `bpc`, какие
 команды использовать и что запрещено. Формальная модель — в
-[../docs/FORMAL.md](../docs/FORMAL.md).
+[../docs/FORMAL.md](../docs/FORMAL.md), математическая модель языка с
+формулами и объяснением решений — в
+[../docs/LANGUAGE_MODEL.md](../docs/LANGUAGE_MODEL.md).
 
 ## 1. Три базовых факта
 
-1. **Компилятор — Rust-workspace.** `crates/`, 17 крейтов, edition 2024,
+1. **Компилятор — Rust-workspace.** `crates/`, 24 крейта, edition 2024,
    версия `0.0.0.10`; исходники языка — `.bplus`. Единственная реализация
    компилятора. Детали: [ARCHITECTURE.md](ARCHITECTURE.md),
    [DEPENDENCIES.md](DEPENDENCIES.md).
@@ -29,7 +31,7 @@
 | 6 | [INTERNALS.md](INTERNALS.md) | карта исходников и инварианты проходов |
 | 7 | [COMMANDS.md](COMMANDS.md) | сборка, тесты, запуск, отладка |
 | 8 | [STRICTNESS.md](STRICTNESS.md) | абстрактная область и правила `bpc-strict` |
-| 9 | [ERROR_CODES.md](ERROR_CODES.md) | 119 активных кодов диагностик |
+| 9 | [ERROR_CODES.md](ERROR_CODES.md) | 187 активных кодов диагностик |
 | 10 | [RUST_LAYER.md](RUST_LAYER.md) | границы и правила Rust-слоя |
 | 11 | [TREE.md](TREE.md) | дерево репозитория |
 | 12 | [AGENTS_TREE.md](AGENTS_TREE.md) | дерево этого каталога |
@@ -40,20 +42,25 @@
 | 17 | [TEST_AUDIT.md](TEST_AUDIT.md) | аудит правок тестов и доказательства |
 
 Остальная документация — [../docs/README.md](../docs/README.md).
+Подсистемные документы: [../docs/LANGUAGE_MODEL.md](../docs/LANGUAGE_MODEL.md),
+[../docs/MATH.md](../docs/MATH.md), [../docs/NEURO.md](../docs/NEURO.md),
+[../docs/VAULT.md](../docs/VAULT.md), [../docs/RUNTIME.md](../docs/RUNTIME.md),
+[../docs/OPTIMIZATION.md](../docs/OPTIMIZATION.md),
+[../docs/TOOLING.md](../docs/TOOLING.md).
 
 ## 3. TL;DR
 
 - **Язык:** B-Plus — собственный синтаксис (`{}`-блоки, `fn`, `let`/`let mut`/
   `var`, явные типы, `state`/`on`/`entry`/`pipeline`), два домена: METAL
   (`fn`, типы, `pipeline`) и PLAN (`state`, события, `fire`).
-- **Компилятор:** `bpc 0.0.0.10`, Rust, edition 2024, 17 крейтов.
+- **Компилятор:** `bpc 0.0.0.10`, Rust, edition 2024, 24 крейта.
 - **Конвейер:** `load → resolve → typecheck → strict → HIR → BIR → MIR →
   optimize → verify → native x64 PE/ELF | LLVM IR`.
 - **Автономность:** нативный путь не требует LLVM, линкеров, libc, CRT;
   PE/ELF пишутся байтами в `bpc-backend`.
 - **Один исходник — две платформы:** `bpc run hello.bplus --target windows`
   и `--target linux`.
-- **Диагностика:** 119 активных кодов; источники синхронизированы:
+- **Диагностика:** 187 активных кодов; источники синхронизированы:
   `bpc explain`, `ERROR_CODES.md`, `docs/language[/en]/diagnostics.md`.
 - **Код:** без комментариев, точные имена, `.rs` ≤ 300 строк, функция ≤ 100.
 
@@ -68,8 +75,8 @@ cargo +stable-x86_64-pc-windows-gnu test --workspace
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\bpc.exe
 ```
 
-Ожидаемо: workspace — 724 теста, E2E Windows — `80 passed, 0 failed`,
-E2E `-Target linux` — `77 passed, 0 failed` (3 Windows-only пропущены;
+Ожидаемо: workspace — 1187 тестов, E2E Windows — `82 passed, 0 failed`,
+E2E `-Target linux` — `79 passed, 0 failed` (3 Windows-only пропущены;
 2 LLVM-кейса без `clang` в `PATH` проверяются по маркерам IR; freestanding —
 ELF/flat-структурно).
 
@@ -78,10 +85,11 @@ ELF/flat-структурно).
 ### Зависимости и платформа
 
 - Внешние крейты в workspace — только по правилам `CODE_RULES.md` и ревью;
-  сейчас внешних крейтов нет.
+  сейчас они есть только у `bpc-neuro` (`wgpu`, `pollster` для WebGPU/WGSL),
+  ядро компилятора обходится `std`.
 - Внешний линкер/ассемблер в нативном пути запрещён.
 - libc/CRT в генерируемых образах запрещены: Windows импортирует
-  `kernel32.dll` (18), `kernelbase.dll` (3), `ws2_32.dll` (19); Linux-образ
+  `kernel32.dll` (38), `kernelbase.dll` (3), `ws2_32.dll` (19); Linux-образ
   статический, без `PT_INTERP`.
 - Скачивание чего-либо во время сборки запрещено.
 
@@ -106,11 +114,11 @@ ELF/flat-структурно).
 ```text
 C:\B-Plus\
 ├── AGENTS\      эта папка
-├── crates\      Rust workspace: 17 крейтов
+├── crates\      Rust workspace: 24 крейта
 ├── examples\    примеры .bplus
 ├── std\         стандартная библиотека
 ├── tests\       E2E (cases.txt, run.ps1, expected/), lessons/
-├── docs\        README.md, FORMAL.md, LANGUAGE.md, ROADMAP.md, language/
+├── docs\        README.md, FORMAL.md, LANGUAGE.md, LANGUAGE_MODEL.md, ROADMAP.md, language/
 ├── benchmarks\  замеры B-Plus против Rust/C/C++/Python
 ├── fuzz\        отдельный fuzz-крейт (libfuzzer-sys), вне workspace
 ├── Cargo.toml   workspace компилятора

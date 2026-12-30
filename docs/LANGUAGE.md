@@ -2,7 +2,8 @@
 
 Хартия фиксирует границы языка. Реализация — компилятор `bpc 0.0.0.10`
 (Rust, `crates/`), исходники — `.bplus`. Формальная модель — в
-[FORMAL.md](FORMAL.md).
+[FORMAL.md](FORMAL.md), математическая модель с объяснением «почему так» — в
+[LANGUAGE_MODEL.md](LANGUAGE_MODEL.md).
 
 ## 1. Восемь правил v1
 
@@ -78,8 +79,12 @@ fn fill(p: *u8, n: i64) {
   `std/`;
 - PLAN: `state`, `on event [guard] -> Target`, `entry`, `exit`, `always`,
   переменные состояния, `Self`, `fire`, `fire stdin`;
-- GPU: `pipeline` с ресурсами и проходами, кодогенерация HLSL
-  (`bpc hlsl`).
+- SIMD: векторы `Simd<T,N>`/`TxN` (`1 ≤ N ≤ 64`, `≤ 256` байт),
+  `Bytes<N>`, `BitPlane<N>`; поэлементные операции и `simd_max`/
+  `simd_cmpeq`/`simd_movemask`/`simd_reduce_max`;
+- GPU: `#[gpu]`-ядра (PTX/SPIR-V: `bpc ptx`, `bpc spirv`) и `pipeline`
+  с ресурсами и проходами (HLSL: `bpc hlsl`); `gpu_*` и `parallel_batch`
+  builtin'ы, natural/HLSL-раскладка GPU-структур.
 
 ## 4. Не входит в v1
 
@@ -96,7 +101,7 @@ const-выражения (кроме `N ± C` в границах и длина�
 Ровно два домена:
 
 - **METAL** — системный код: функции, алгоритмы, структуры, память →
-  нативный x64; сюда же GPU/`pipeline` (HLSL).
+  нативный x64; сюда же GPU/`#[gpu]` (PTX/SPIR-V) и `pipeline` (HLSL).
 - **PLAN** — машины состояний: `state`, `on event [guard] -> Target`,
   `entry`, `exit`, `always`; переходы детерминированы порядком объявления
   и проверяются графовыми правилами (`E0454`–`E0459`).
@@ -150,6 +155,8 @@ async fn main() {
 `state`, `pipeline`, `fn` и домен METAL проходят через `bpc-strict`.
 Исполняемые функции и состояния понижаются в HIR → BIR → MIR →
 native/LLVM. `pipeline` превращается в `HirPipeline`; `bpc-cli::hlsl`
-генерирует HLSL. Проверка: `examples/stage9_unified.bplus`,
+генерирует HLSL. `#[gpu]`-функции проходят тот же MIR-пайплайн и
+понижаются в PTX (`bpc ptx`) и SPIR-V (`bpc spirv`), а `bpc gpu-bench`
+запускает ядро через `nvcuda`. Проверка: `examples/stage9_unified.bplus`,
 `tests/e2e` (`stage9_unified`, `stage9_unified_llvm`), unit-тесты
-`strict_stage9_tests.rs`.
+`strict_stage9_tests.rs`, `simd_builtins.rs` и GPU-тесты бэкенда.

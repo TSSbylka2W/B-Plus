@@ -472,7 +472,7 @@ typecheck и strict, `M = lower(HIR(BIR(AST(P))))`, а `M′ = optimize(M)`.
 
 `Inv 7.` Дифференциальные тесты `crates/bpc-cli/tests/differential.rs`
 сравнивают VM/native/LLVM на общем наборе программ, включая стековые
-аргументы ABI; E2E-набор `tests/e2e/cases.txt` содержит 80 кейсов (77 на
+аргументы ABI; E2E-набор `tests/e2e/cases.txt` содержит 82 кейса (79 на
 Linux-цели).
 
 ### 7.2. Платформенная модель
@@ -481,7 +481,7 @@ Linux-цели).
 
 | Цель | Формат | ABI | База | Внешние импорты |
 |------|--------|-----|------|-----------------|
-| Windows | PE32+ | Win64 (`rcx,rdx,r8,r9` + shadow) | `0x140000000` | `kernel32.dll` (18), `kernelbase.dll` (3), `ws2_32.dll` (19) |
+| Windows | PE32+ | Win64 (`rcx,rdx,r8,r9` + shadow) | `0x140000000` | `kernel32.dll` (38), `kernelbase.dll` (3), `ws2_32.dll` (19) |
 | Linux | ELF64 `ET_EXEC` | SysV (`rdi,rsi,rdx,rcx,r8,r9`) | `0x400000` | нет; raw syscalls |
 | `x86_64-none` | ELF64 или flat | SysV, без сисколлов | `--base` | нет |
 
@@ -916,10 +916,12 @@ MIR-проходом §8.8.3 (единый масштаб индекса, тол
 языковой колоночный тип, bit-packing, gather/scatter, полноценные линейные
 in-place типы, арена-индексные операции, Gosper/Zeilberger общего вида,
 аппаратный SLP-векторный кодогенератор и авто-параллельный кодоген
-остаются не реализованными; `Soa`/`SoA` — прозрачные алиасы. Гетерогенный
-план (§8.8.3) — модель стоимости и детерминированное разбиение работы, а не
-исполняемый GPU-кодогенератор: GPU-профиль доступен только как оценка при
-`BPC_GPU_LANES`. `std/arena.bplus` хранит поколение и free-list в одном
+остаются не реализованными; `Soa`/`SoA` — прозрачные алиасы. Сам
+гетерогенный план (§8.8.3) — модель стоимости и детерминированное разбиение
+работы (GPU-профиль доступен как оценка при `BPC_GPU_LANES`); отдельный
+GPU-кодоген для `#[gpu]`/`pipeline` (PTX 8.8, SPIR-V 1.5, HLSL, `nvcuda`,
+`bpc-neuro` WGSL) реализован независимо от этого плана и описан в
+[RUNTIME.md](RUNTIME.md) §8 и [NEURO.md](NEURO.md). `std/arena.bplus` хранит поколение и free-list в одном
 массиве метаданных (`meta[i] > 0` — поколение, `meta[i] <= 0` — закодированная
 ссылка), что уменьшает память дескрипторов вдвое. `Aligned<N, T>` реально
 выравнивает поле структуры и задаёт `MirSlot.align` локального буфера и
@@ -1115,14 +1117,14 @@ stdout, файлы, сеть и код возврата; спецификаци�
 
 ## 9. Эмпирическая база
 
-`Emp 1 (на 2026-12-23, Windows-хост).`
-`cargo test --workspace` — 767 тестов, все зелёные; `fmt` и
-`clippy -D warnings` — чисто; E2E Windows — 82/82 (включая `tls`); E2E Linux-цель — 77/77
+`Emp 1 (на 2026-12-30, Windows-хост).`
+`cargo test --workspace` — 1187 тестов, все зелёные; `fmt` и
+`clippy -D warnings` — чисто; E2E Windows — 82/82 (включая `tls`); E2E Linux-цель — 79/79
 (3 Windows-only пропущены, ELF-образы проверены структурно); E2E прогнан
 release-бинарником `target/release/bpc.exe` (debug-сборка на `examples/tls.bplus`
 неприемлемо медленна и на базовом коммите). `bpc doctor`
 на хосте с `C:\tools\llvm-mingw\bin\clang.exe` (clang 23.1.8) печатает
-`llvm: available`. Каталог `bpc explain` содержит 119 активных кодов и
+`llvm: available`. Каталог `bpc explain` содержит 187 активных кодов и
 сверяется тестом `explain_tests.rs`.
 
 VM, нативный и LLVM-бэкенды дифференциально сверены на scanner builtin'ах

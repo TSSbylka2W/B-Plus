@@ -6,13 +6,18 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+bpc-bir = { path = "../bpc-bir" }
 bpc-diagnostics = { path = "../bpc-diagnostics" }
+bpc-hir = { path = "../bpc-hir" }
 bpc-lexer = { path = "../bpc-lexer" }
+bpc-mir = { path = "../bpc-mir" }
 bpc-parser = { path = "../bpc-parser" }
 bpc-resolver = { path = "../bpc-resolver" }
+bpc-services = { path = "../bpc-services" }
 bpc-strict = { path = "../bpc-strict" }
 bpc-typecheck = { path = "../bpc-typecheck" }
 bpc-vault = { path = "../bpc-vault" }
+bpc-vm = { path = "../bpc-vm" }
 pollster = "1.0"
 wgpu = "30.0.2"
 

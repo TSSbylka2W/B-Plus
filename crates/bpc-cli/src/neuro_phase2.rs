@@ -16,6 +16,7 @@ pub fn run(
         iterations,
         max_tasks: tasks,
         clippy,
+        ..Phase2Config::default()
     };
     let report = run_phase2(&root, &config)
         .map_err(|error| CliError::Runtime(format!("neuro phase2 error: {error}")))?;
@@ -34,6 +35,18 @@ pub fn run(
         report.total_iterations,
         report.backend,
         report.elapsed_ms
+    );
+    let _ = writeln!(
+        out,
+        "formula seeds={} variants={} verified={} improved={} saved={} best_reward={} stdp_updates={} backend={}",
+        report.formula_seeds,
+        report.formula_variants,
+        report.formula_verified,
+        report.formula_improved,
+        report.formula_saved,
+        report.formula_best_reward_milli,
+        report.formula_stdp_updates,
+        report.formula_backend
     );
     let _ = writeln!(out, "saved {}", report.saved_weights);
     for item in &report.results {

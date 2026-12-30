@@ -1,0 +1,3 @@
+fn reset_pair() -> i64 {
+    return 0
+}

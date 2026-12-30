@@ -119,8 +119,22 @@ pub fn run_phase2_with_tasks(
     let started = Instant::now();
     let mut brain = BrainModel::load_for_root(root)?;
     let results = run_phase2_tasks(sandbox, config, &mut brain, tasks)?;
-    let saved_weights = brain.save_for_root(root)?;
-    Ok(summarize(results, saved_weights, started.elapsed().as_millis()))
+    let mut report = summarize(results, String::new(), 0);
+    if config.formula_seeds > 0 {
+        let formula = crate::phase2_evolve::run_formula_search(root, config, &mut brain)?;
+        report.formula_seeds = formula.seeds;
+        report.formula_variants = formula.variants;
+        report.formula_verified = formula.verified;
+        report.formula_improved = formula.improved;
+        report.formula_saved = formula.saved;
+        report.formula_best_reward_milli = formula.best_reward_milli;
+        report.formula_stdp_updates = formula.stdp_updates;
+        report.formula_backend = formula.backend;
+        report.stdp_updates = report.stdp_updates.saturating_add(formula.stdp_updates);
+    }
+    report.saved_weights = brain.save_for_root(root)?;
+    report.elapsed_ms = started.elapsed().as_millis();
+    Ok(report)
 }
 
 pub fn run_phase2(root: &Path, config: &Phase2Config) -> Result<Phase2Report> {
@@ -163,6 +177,8 @@ mod tests {
             iterations: 2,
             max_tasks: 4,
             clippy: false,
+            formula_batch: 0,
+            formula_seeds: 0,
         };
         let results = run_phase2_tasks(&root, &config, &mut brain, &tasks).expect("phase2");
         assert_eq!(results.len(), 2);

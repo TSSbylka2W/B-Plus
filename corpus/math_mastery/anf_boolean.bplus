@@ -1,0 +1,38 @@
+const BYTE_MASK: i64 = 255
+
+fn anf_term_mask(input: i64, term: i64) -> bool {
+    return (input & term) == term
+}
+
+fn anf_eval_xor(table: i64, input: i64) -> bool {
+    let term: i64 = table & 255
+    let valid: i64 = input & (term ^ 255)
+    return valid == 0
+}
+
+fn swar_lane_parity(value: i64) -> i64 {
+    const LOW32: i64 = 4294967295
+    const LOW16: i64 = 65535
+    const LOW8: i64 = 255
+    var folded: i64 = value
+    let high32: i64 = (folded >> 32) & LOW32
+    folded = (folded ^ high32) & LOW32
+    let high16: i64 = (folded >> 16) & LOW16
+    folded = (folded ^ high16) & LOW16
+    let high8: i64 = (folded >> 8) & LOW8
+    folded = (folded ^ high8) & LOW8
+    return folded & 1
+}
+
+fn branchless_select(condition: i64, when_true: i64, when_false: i64) -> i64 {
+    let mask: i64 = -(condition & 1)
+    return (when_true & mask) | (when_false & (mask ^ -1))
+}
+
+fn lut_select(index: i64, low_value: i64, high_value: i64) -> i64 {
+    return when {
+        index < 1 => low_value,
+        index < 2 => high_value,
+        _ => low_value
+    }
+}

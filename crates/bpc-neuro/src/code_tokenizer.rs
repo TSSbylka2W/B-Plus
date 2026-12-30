@@ -4,6 +4,7 @@ use crate::{u32_to_usize, usize_to_u32};
 use std::collections::BTreeMap;
 
 pub const CODE_VOCAB_SIZE: usize = 4096;
+const ATOMIC_LIMIT: usize = CODE_VOCAB_SIZE - 256;
 pub const ERR_ID: u32 = 4;
 
 pub struct CodeTokenizer {
@@ -34,7 +35,7 @@ fn push_atomic(
     ids: &mut BTreeMap<String, u32>,
     piece: &str,
 ) {
-    if piece.is_empty() || ids.contains_key(piece) || pieces.len() >= CODE_VOCAB_SIZE {
+    if piece.is_empty() || ids.contains_key(piece) || pieces.len() >= ATOMIC_LIMIT {
         return;
     }
     let id = usize_to_u32(pieces.len());
@@ -104,6 +105,9 @@ impl CodeTokenizer {
         for piece in single_chars() {
             push_atomic(&mut pieces, &mut bytes, &mut atomic, &mut ids, &piece);
         }
+        for piece in include_str!("vocab_extra.txt").split_whitespace() {
+            push_atomic(&mut pieces, &mut bytes, &mut atomic, &mut ids, piece);
+        }
         let mut byte_ids = [0_u32; 256];
         for byte in 0_u16..=255 {
             let value = u8::try_from(byte).unwrap_or(0);
@@ -124,7 +128,11 @@ impl CodeTokenizer {
         while pieces.len() < CODE_VOCAB_SIZE {
             let index = pieces.len();
             let piece = format!("<unused_{index}>");
-            push_atomic(&mut pieces, &mut bytes, &mut atomic, &mut ids, piece.as_str());
+            let id = usize_to_u32(pieces.len());
+            ids.insert(piece.clone(), id);
+            pieces.push(piece);
+            bytes.push(Vec::new());
+            atomic.push(false);
         }
         let by_first = build_by_first(&bytes, &atomic);
         Self {

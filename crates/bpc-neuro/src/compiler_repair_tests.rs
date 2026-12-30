@@ -1,0 +1,137 @@
+use super::{diagnostic_kind, repair_with_diagnostics};
+use crate::verify_pool_types::diagnostic_item;
+
+#[test]
+fn classifies_rust_and_oracle_diagnostics() {
+    assert_eq!(diagnostic_kind("E0308", "mismatched types"), "type_mismatch");
+    assert_eq!(diagnostic_kind("E0382", "use of moved value"), "use_after_move");
+    assert_eq!(
+        diagnostic_kind("E-ORACLE-TEST", "assertion failed"),
+        "test_assertion"
+    );
+    assert_eq!(
+        diagnostic_kind("E0412", "cannot find type `Widget` in this scope"),
+        "unresolved_type"
+    );
+}
+
+#[test]
+fn classifies_quality_diagnostics() {
+    assert_eq!(
+        diagnostic_kind("E-QUALITY-ALLOC", "asm contains 2 heap allocation calls"),
+        "quality_alloc"
+    );
+    assert_eq!(
+        diagnostic_kind("E-QUALITY-PANIC", "asm contains 1 panic/bounds paths"),
+        "quality_panic"
+    );
+    assert_eq!(
+        diagnostic_kind("E-QUALITY-STACK", "asm stack frame 4096 exceeds limit 1024"),
+        "quality_stack"
+    );
+    assert_eq!(
+        diagnostic_kind("E-QUALITY-COMPILE", "optimized asm build failed"),
+        "quality_compile"
+    );
+}
+
+#[test]
+fn replaces_unwrap_and_expect_in_quality_panic_repair() {
+    let source = "pub fn pick(value: Option<i64>) -> i64 {\n    let first = value.unwrap();\n    first\n}\npub fn other(value: Option<i64>) -> i64 {\n    value.expect(\"missing\")\n}\n";
+    let item = diagnostic_item(
+        "E-QUALITY-PANIC",
+        "asm contains 2 panic/bounds paths",
+        0,
+        1,
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert_eq!(fixed.matches("unwrap_or_default").count(), 2, "{fixed}");
+    assert!(!fixed.contains(".unwrap()"), "{fixed}");
+    assert!(!fixed.contains(".expect("), "{fixed}");
+}
+
+#[test]
+fn closes_unclosed_delimiters_for_syntax_repair() {
+    let source = "pub fn broken(value: i64) -> i64 {\n    if value > 0 {\n        return value;\n";
+    let item = diagnostic_item("E-DELIM", "unclosed bracket", 0, 1, true);
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert!(fixed.ends_with("}\n}\n"), "{fixed}");
+}
+
+#[test]
+fn rewrites_str_addition_and_inserts_numeric_cast() {
+    let source = "pub fn join(a: &str, b: &str) -> String {\n    return a + b;\n}\n";
+    let start = u32::try_from(source.find("a + b").expect("offset")).expect("u32");
+    let item = diagnostic_item(
+        "E0369",
+        "cannot add `&str` to `&str`",
+        start,
+        start + 1,
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert!(fixed.contains("format!(\"{}{}\", a, b)"), "{fixed}");
+    let cast = "pub fn len(a: &str) -> i64 {\n    return a.len();\n}\n";
+    let start = u32::try_from(cast.find("a.len()").expect("offset")).expect("u32");
+    let item = diagnostic_item(
+        "E0308",
+        "mismatched types: expected `i64`, found `usize`",
+        start,
+        start + 7,
+        false,
+    );
+    let fixed = repair_with_diagnostics(cast, &[item]);
+    assert!(fixed.contains("(a.len()) as i64"), "{fixed}");
+}
+
+#[test]
+fn rewrites_usize_try_from_and_u64_cast() {
+    let source = "pub fn index(value: i64) -> usize {\n    return value;\n}\n";
+    let start = u32::try_from(source.find("value;").unwrap_or(0)).unwrap_or(0);
+    let item = diagnostic_item(
+        "E0308",
+        "mismatched types: expected `usize`, found `i64`",
+        start,
+        start.saturating_add(5),
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert!(
+        fixed.contains("usize::try_from(value).unwrap_or_default()"),
+        "{fixed}"
+    );
+    let source = "pub fn widen(value: usize) -> u64 {\n    return value;\n}\n";
+    let start = u32::try_from(source.find("value;").unwrap_or(0)).unwrap_or(0);
+    let item = diagnostic_item(
+        "E0308",
+        "mismatched types: expected `u64`, found `usize`",
+        start,
+        start.saturating_add(5),
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert!(fixed.contains("(value) as u64"), "{fixed}");
+}
+
+#[test]
+fn synthesizes_rust_struct_and_bplus_global_declarations() {
+    let rust = "pub fn read(frame: Frame) -> i64 {\n    frame.value\n}\n";
+    let item = diagnostic_item("E0412", "cannot find type `Frame` in this scope", 0, 1, false);
+    let fixed = repair_with_diagnostics(rust, &[item]);
+    assert!(fixed.starts_with("pub struct Frame {"), "{fixed}");
+    assert!(fixed.contains("pub value: i64"), "{fixed}");
+    let bplus = "fn step() -> i64 {\n    return TOTAL\n}\n";
+    let item = diagnostic_item("E0425", "cannot find value `TOTAL` in this scope", 0, 1, false);
+    let fixed = repair_with_diagnostics(bplus, &[item]);
+    assert!(fixed.starts_with("var TOTAL: i64 = 0\n"), "{fixed}");
+}
+
+#[test]
+fn synthesizes_struct_fields_from_literal_usage() {
+    let rust = "pub fn make() -> Point {\n    Point { x: 1, label: \"ok\" }\n}\n";
+    let item = diagnostic_item("E0412", "cannot find type `Point` in this scope", 0, 1, false);
+    let fixed = repair_with_diagnostics(rust, &[item]);
+    assert!(fixed.contains("pub x: i64,"), "{fixed}");
+    assert!(fixed.contains("pub label: &'static str,"), "{fixed}");
+}

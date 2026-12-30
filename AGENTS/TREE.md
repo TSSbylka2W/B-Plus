@@ -13,8 +13,8 @@ C:\B-Plus\
 ├── .github/workflows/ci.yml
 ├── .gitignore
 ├── AGENTS/                 документация для разработчиков и агентов (AGENTS_TREE.md)
-├── Cargo.toml              workspace: 17 крейтов, edition 2024, lints
-├── Cargo.lock              только bpc-* (внешних зависимостей в workspace нет)
+├── Cargo.toml              workspace: 24 крейта, edition 2024, lints
+├── Cargo.lock              24 bpc-* + транзитивные зависимости wgpu/pollster (bpc-neuro, 149 пакетов)
 ├── CODE_RULES.md           правила кода, стека, сборки, диагностики
 ├── README.md               обзор, сборка, команды, тесты (RU + EN)
 ├── CHANGELOG.md            история изменений
@@ -33,10 +33,12 @@ C:\B-Plus\
 
 ## 2. `crates/`
 
-Все крейты: `0.0.0.10`, edition 2024, без внешних зависимостей.
-`#![forbid(unsafe_code)]` везде, кроме `bpc-sys` (там только SIMD в
-`simd.rs` и Linux syscall/`io_uring` в `ffi/unix_uring.rs`, локально, с
-`// SAFETY:`).
+Все крейты: `0.0.0.10`, edition 2024. Внешние зависимости есть только у
+`bpc-neuro` (`wgpu`, `pollster` для WebGPU/WGSL); остальные 23 крейта
+используют только `std`.
+`#![forbid(unsafe_code)]` везде, кроме `bpc-sys` (там SIMD/SSE/AVX2 в
+`simd.rs`, динамическая загрузка CUDA в `nvcuda.rs`, Linux syscall/`io_uring`
+в `ffi/unix_uring.rs`, локально, с `// SAFETY:`).
 
 ```text
 crates/
@@ -51,9 +53,11 @@ crates/
 │                      effects_tests.rs (93)
 ├── bpc-resolver/      имена, области, импорты, Resolution (13)
 ├── bpc-typecheck/     типы, вывод, borrow checker, view structs, match,
-│                      vectors, vector_element, layout/, const_eval, qualifiers,
-│                      checker/{scan_methods,builtins_io}.rs (`scan_eq`/`shuffle_lut`,
-│                      объявления file_*), CheckedProgram (44)
+│                      vectors, vector_element, layout/ (включая layout/gpu.rs:
+│                      E0325/E0327), const_eval, qualifiers,
+│                      checker/{ops,builtins_simd,builtins_io,gpu_builtins,
+│                      scan_methods}.rs (SIMD/GPU builtin'ы, `scan_eq`/`shuffle_lut`,
+│                      `parallel_batch`), CheckedProgram (58)
 ├── bpc-strict/        checker/rules/* (включая capabilities_needs.rs), bit_interval,
 │                      plan_graph, lifecycle,
 │                      secret, effects, heap_budget, taint, hot_path (116)
@@ -94,28 +98,42 @@ crates/
 │                      driver (BPC_CLANG/PATH, -O3 -march=native), proof_tests,
 │                      sync_tests, optimization_tests (46)
 ├── bpc-backend/       x64-кодоген, codegen_{pe,dll,free}, emit*, emit_scan,
+│                      emit_vector*, emit_vector_simd* (SSE2/AVX2/скаляр),
 │                      regalloc*, x64/{vector,vector_float,sse,asm_priv},
-│                      layout, pe, elf, imports, imports_table, exports,
-│                      file_dir/{sort,unix_list,unix_make,win_list,win_make}
+│                      simd_runtime, cpu_features, perf_{find,find_byte,checksum,runtime},
+│                      gpu_fma, gpu_inline{,_remap}, ptx/ (PTX 8.8),
+│                      spirv/ (SPIR-V 1.5, subgroup, vec_simd, validate),
+│                      metal_transport, layout, pe, elf, imports, imports_table,
+│                      exports, file_dir/{sort,unix_list,unix_make,win_list,win_make}
 │                      (`file_list`/`file_make_dir`), runtime* (asm, mmio,
 │                      uring, linux_thread, perf, raw_net, csprng, futex),
 │                      bsp_runtime, win_*, verify_clobber{,_tests},
-│                      assembler_tests (120)
+│                      assembler_tests (197)
 ├── bpc-vm/            байткод-VM, uring, threads, hardware, stdlib_perf,
 │                      exec_* (включая exec_scan) (30)
 ├── bpc-verify/        ось 7: дифференциальный суд VM/native x64/LLVM/GPU,
 │                      generator/mutator/campaign/shrinker, clobber-отчёт (5)
 ├── bpc-cli/           main, commands, args*, compile, pipeline, native, hybrid,
 │                      fixer, formatter, doctor, tester, verify, dump, graph*,
-│                      hlsl*, explain*, render, diag_log, llms, init, mcp*,
-│                      check_cache*; tests/{build_command,lessons,tooling,
-│                      differential,differential_float_vectors,support,
-│                      vector_copy,field_diff,stream_fusion,select_inline,
-│                      neuro_algebra,file_dirs,verify_command} (72)
+│                      hlsl*, ptx/spirv/gpu-bench (gpu_cmd*), gpu_exec*,
+│                      neuro_cmd/neuro_train/neuro_agent*, explain*, render,
+│                      diag_log, llms, init, mcp*, check_cache*;
+│                      tests/{build_command,lessons,tooling,differential,
+│                      differential_float_vectors,support,vector_copy,
+│                      field_diff,stream_fusion,select_inline,simd_builtins,
+│                      neuro_algebra,file_dirs,verify_command} (131)
 ├── bpc-proto/         checksum, http/, packet/, websocket, tests/, benches/ (16)
-├── bpc-synth/         e-graph/алгебраический синтез выражений (14)
-└── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, random,
-                       topology (18)
+├── bpc-synth/         e-graph/алгебраический синтез выражений (17)
+├── bpc-neuro/         SNN/7D/STDP, WGSL (gpu_snn, gpu_brain, snn_*),
+│                      synapse_batch, verify_pool/iron_oracle/compiler_repair,
+│                      neuro_agent, hard_v2/hard_benchmark (191)
+├── bpc-vault/         7D vault BPV7, BM25, embedding, briefing (73)
+├── bpc-services/      Clock/Fs/Net/Random/Stdio, ProviderPlan, FixedRng (5)
+├── bpc-lsp/           LSP 2.0 JSON-RPC (9)
+├── bpc-mcp-host/      MCP-хост (2)
+├── bpc-mem-mcp/       MCP-сервер памяти 7D (11)
+└── bpc-sys/           сокеты, IOCP/epoll/io_uring, ffi/, simd, nvcuda,
+                       random, topology (43)
 ```
 
 Интеграционные тесты `bpc-cli`: `build_command` (`bpc build` native и
@@ -163,6 +181,13 @@ docs/
 ├── README.md          индекс документации
 ├── FORMAL.md          формальная модель: Def/Th/Inv/Emp, §8 проходы
 ├── LANGUAGE.md        хартия языка v1
+├── LANGUAGE_MODEL.md  математическая модель языка, SIMD/GPU-домены
+├── MATH.md            сводка формул и констант
+├── OPTIMIZATION.md    MIR-проходы, синтез, планирование
+├── RUNTIME.md         бэкенды, SIMD, PTX/SPIR-V/HLSL, nvcuda, рантайм
+├── NEURO.md           bpc-neuro: SNN, WGSL, GPU-батчи, оракулы
+├── VAULT.md           7D vault и MCP-память
+├── TOOLING.md         CLI, fmt/fix, explain, LSP/MCP, GPU-команды
 ├── ROADMAP.md         статус, критерии, дальнейшие шаги
 ├── ZERO_COPY.md       раскладка, endian, GPU, сеть
 ├── defense/           THESES.md, RUST_VS_BPLUS.md, DEMO.md
@@ -201,7 +226,7 @@ examples/
 tests/
 ├── README.md
 ├── e2e/
-│   ├── cases.txt      80 кейсов: 3 Windows-only, 2 LLVM, 1 freestanding
+│   ├── cases.txt      82 кейса: 3 Windows-only, 2 LLVM, 1 freestanding
 │   ├── run.ps1        раннер (-Bpc, -Target; tmp в target/e2e-tmp)
 │   ├── expected/      79 эталонов stdout/маркеров
 │   ├── input/         stdin_events.txt

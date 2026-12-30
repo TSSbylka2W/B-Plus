@@ -95,8 +95,8 @@
 
 ## 4. Бэкенд и платформы
 
-- **Три DLL, а не две.** `kernel32.dll` (18), `kernelbase.dll` (3),
-  `ws2_32.dll` (19): всего 40 слотов, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320`.
+- **Три DLL, а не две.** `kernel32.dll` (38), `kernelbase.dll` (3),
+  `ws2_32.dll` (19): всего 60 слотов, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=480`.
   Утверждения «только kernel32», «16 + 19», «descriptor 60», «IAT 280/296»
   устарели.
 - **ABI различается.** PE/DLL — Win64 (`rcx, rdx, r8, r9` + shadow space),
@@ -115,9 +115,9 @@
 
 ## 5. E2E и документация
 
-- **Счётчики.** `tests/e2e/cases.txt`: 80 кейсов. 3 Windows-only
+- **Счётчики.** `tests/e2e/cases.txt`: 82 кейса. 3 Windows-only
   (`threads`, `atomics`, `thread_pool`) пропускаются на `-Target linux`;
-  остальные 77 выполняются (2 LLVM, 1 freestanding). На Windows идут все 80.
+  остальные 79 выполняются (2 LLVM, 1 freestanding). На Windows идут все 82.
   `ffi_forbidden` проверяет `E0450` на обеих целях.
 - **Формат `cases.txt`:**
   `name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]`.

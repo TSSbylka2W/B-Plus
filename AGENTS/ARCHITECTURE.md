@@ -72,14 +72,31 @@ bpc-mir ─▶ bpc-llvm ─▶ bpc-cli
 | `bpc-bir` | BIR, PLAN-машина, верификатор | нет |
 | `bpc-mir` | MIR, оптимизации, верификатор | нет |
 | `bpc-llvm` | LLVM IR, аннотации, вызов `clang` | нет |
-| `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, встроенные рантаймы | нет |
+| `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, SIMD-рантайм, PTX/SPIR-V, встроенные рантаймы | нет |
 | `bpc-vm` | байткод-VM для тестов семантики | нет |
 | `bpc-proto` | протокольные типы IP/TCP/UDP/HTTP/WebSocket | нет |
 | `bpc-sys` | сокеты, IOCP/epoll/io_uring, SIMD-обёртки | нет |
-| `bpc-cli` | бинарник `bpc`, команды, форматтер, фиксер, `explain`, `hlsl`, `graph` | нет |
+| `bpc-services` | сервисы `Clock`/`Fs`/`Net`/`Random`/`Stdio`, провайдеры, `FixedRng` | нет |
+| `bpc-lsp` | языковой сервер LSP 2.0, проверка, hover, JSON-RPC | нет |
+| `bpc-mcp-host` | MCP-хост для агентов | нет |
+| `bpc-mem-mcp` | MCP-сервер памяти `bpc-memory-7d` | нет |
+| `bpc-vault` | 7D vault: узлы, индексы, BM25, бит-планы | нет |
+| `bpc-synth` | e-graph, аксиомы, доказательный синтез | нет |
+| `bpc-verify` | 7-осевая верификация, дифференциальные кампании | нет |
+| `bpc-neuro` | SNN, 7D-состояние, STDP, WGSL/GPU-обучение (`wgpu`/`pollster`), оракулы и `compiler_repair`, нейро-агент | `wgpu`, `pollster` |
+| `bpc-cli` | бинарник `bpc`, команды, форматтер, фиксер, `explain`, `hlsl`/`ptx`/`spirv`/`gpu-bench`, `gpu_exec`, `graph` | транзитивно через `bpc-neuro` |
 
-В workspace нет внешних крейтов: `Cargo.lock` содержит только 16 `bpc-*`.
-Внешние зависимости отсутствуют и в `bpc-sys`.
+Ядро компилятора (23 крейта, включая `bpc-sys`, `bpc-backend`, `bpc-cli`
+без нейро-модулей) не использует внешних библиотек; `bpc-neuro` подключает
+`wgpu = "30.0.2"` и `pollster = "1.0"` для WebGPU-инференса/обучения
+(`Cargo.lock` содержит 24 `bpc-*` и транзитивное замыкание `wgpu`/`pollster`
+— всего 149 пакетов). `bpc-sys` по-прежнему не линкует внешних C-библиотек:
+драйвер CUDA загружается динамически (`LoadLibraryA`/`dlopen`).
+
+Подсистемные описания: [../docs/NEURO.md](../docs/NEURO.md),
+[../docs/VAULT.md](../docs/VAULT.md), [../docs/RUNTIME.md](../docs/RUNTIME.md),
+[../docs/OPTIMIZATION.md](../docs/OPTIMIZATION.md),
+[../docs/TOOLING.md](../docs/TOOLING.md), [../docs/MATH.md](../docs/MATH.md).
 
 ## 3. Выбор кодогенератора
 
@@ -106,7 +123,7 @@ llvm_required ⇔ (b = llvm)
 `C:\Program Files\LLVM\bin`, `C:\Program Files (x86)\LLVM\bin`,
 `/usr/bin` и др.), после чего проверяется `clang --version`.
 
-## 4. PLAN и `pipeline`
+## 4. PLAN, GPU (`pipeline` и `#[gpu]`)
 
 `state`-машины понижаются в BIR/MIR и исполняются общим бэкендом наравне
 с `fn`: состояние — набор переменных, переход — терминатор/вызов
@@ -115,6 +132,16 @@ llvm_required ⇔ (b = llvm)
 печатает HLSL. Для `pipeline` проверяются раскладка ресурсов
 (`E0325`–`E0327`), отсутствие аллокаций (`E0513`) и лимиты стека/ресурсов
 (`E0426`).
+
+`#[gpu]`-функции проходят общий путь до MIR, затем `gpu_fma`/`gpu_inline`
+и понижаются в PTX (`bpc-backend::ptx`, `.version 8.8`, цель по умолчанию
+`sm_120`, `--sm`) или SPIR-V (`bpc-backend::spirv`, версия 1.5,
+`GLCompute`, `LocalSize [64,1,1]`, `--local-size`); PTX/SPIR-V используют
+SIMD/warp-subgroup-путь для `simd_*` и `parallel_batch`. `bpc gpu-bench`
+запускает ядро через динамический `bpc-sys::nvcuda` (`nvcuda.dll` /
+`libcuda.so.1`), `bpc-cli::gpu_exec` исполняет батчи `std/neuro_7d.bplus`
+с откатом на `cpu-parallel`; `bpc-neuro` использует `wgpu` (WGSL). Подробно —
+[../docs/RUNTIME.md](../docs/RUNTIME.md) §8 и [../docs/NEURO.md](../docs/NEURO.md).
 
 ## 5. Диагностика как значение
 
@@ -164,7 +191,7 @@ CLI-рендер (`crates/bpc-cli/src/render.rs`):
 | Формат | PE32+ `.exe`/`.dll` | ELF64 `ET_EXEC`, статический |
 | Соглашение вызовов | Win64: `rcx, rdx, r8, r9` + shadow space | SysV: `rdi, rsi, rdx, rcx, r8, r9` |
 | База образа | `0x140000000` | `0x400000` |
-| Импорты | `kernel32.dll` (18 функций), `kernelbase.dll` (3), `ws2_32.dll` (19) | нет |
+| Импорты | `kernel32.dll` (38 функций), `kernelbase.dll` (3), `ws2_32.dll` (19) | нет |
 | Сисколлы | через WinAPI | raw `syscall` |
 | ASLR/reloc | выключены | неприменимо (`ET_EXEC`) |
 
@@ -185,7 +212,7 @@ CLI-рендер (`crates/bpc-cli/src/render.rs`):
 4. `diagnostics.validate` выполнен для каждой диагностики, выдаваемой
    проходами.
 5. Множество активных кодов `bpc explain` совпадает с `ACTIVE_CODES` в
-   `explain_tests.rs` (119 кодов); `AGENTS/ERROR_CODES.md` и таблицы
+   `explain_tests.rs` (187 кодов); `AGENTS/ERROR_CODES.md` и таблицы
    `docs/language[/en]/diagnostics.md` синхронизированы.
 6. Нативный путь не запускает внешних процессов; исключение — явный
    LLVM-режим, вызывающий `clang`.

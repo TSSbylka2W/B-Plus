@@ -1,4 +1,4 @@
-use crate::decoder_guard::parse_contract;
+use crate::decoder_guard::{header_text, parse_contract};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_plan_intent::has_any;
@@ -16,19 +16,7 @@ pub fn task_lower(task: &AgentTask) -> String {
 
 pub fn header_line(task: &AgentTask) -> String {
     let signature = task.signature.trim();
-    let line = signature
-        .lines()
-        .map(str::trim)
-        .find(|line| line.contains("fn "))
-        .unwrap_or(signature);
-    let clean = line
-        .split(['{', ';'])
-        .next()
-        .unwrap_or(line)
-        .trim()
-        .trim_end_matches("->")
-        .trim()
-        .to_owned();
+    let clean = header_text(signature);
     if clean.contains("fn ") {
         return clean;
     }
@@ -137,8 +125,33 @@ pub fn const_value(plan: &TaskPlan, wanted: &str) -> Option<String> {
         .map(|(_, value)| value)
 }
 
+fn wrapped_literal(inner: &str) -> String {
+    let trimmed = inner.trim();
+    if trimmed == "()" || trimmed.is_empty() {
+        return "()".to_owned();
+    }
+    if trimmed == "bool" {
+        return "false".to_owned();
+    }
+    if trimmed == "&str" || trimmed == "String" {
+        return "\"\"".to_owned();
+    }
+    if trimmed.starts_with("Option<") {
+        return "None".to_owned();
+    }
+    "0".to_owned()
+}
+
 pub fn default_literal(return_type: &str) -> String {
-    match return_type.trim() {
+    let trimmed = return_type.trim();
+    if trimmed.strip_prefix("Option<").is_some() {
+        return "None".to_owned();
+    }
+    if let Some(rest) = trimmed.strip_prefix("Result<") {
+        let inner = rest.split(',').next().unwrap_or("");
+        return format!("Ok({})", wrapped_literal(inner));
+    }
+    match trimmed {
         "bool" => "false".to_owned(),
         "string" | "&str" => "\"\"".to_owned(),
         "()" | "void" | "" => String::new(),

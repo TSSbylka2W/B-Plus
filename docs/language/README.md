@@ -3,7 +3,8 @@
 Индекс тем справочника. B-Plus — компилируемый язык с собственным синтаксисом:
 `{}`-блоки, `fn`, `let`/`let mut`/`var`, явные типы, домены METAL и PLAN.
 Формальная модель и границы утверждений — [docs/FORMAL.md](../FORMAL.md);
-обзор языка — [docs/LANGUAGE.md](../LANGUAGE.md).
+обзор языка — [docs/LANGUAGE.md](../LANGUAGE.md); математическая модель с
+формулами и объяснением решений — [docs/LANGUAGE_MODEL.md](../LANGUAGE_MODEL.md).
 
 ## 1. Темы
 
@@ -56,8 +57,8 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 ```
 
 `cargo test --workspace` включает unit-тесты крейтов и уроки
-`tests/lessons/`; E2E-раннер исполняет `tests/e2e/cases.txt` (79 кейсов на
-Windows-цели, 76 — на Linux-цели; 3 Windows-only пропускаются). Для
+`tests/lessons/`; E2E-раннер исполняет `tests/e2e/cases.txt` (82 кейса на
+Windows-цели, 79 — на Linux-цели; 3 Windows-only пропускаются). Для
 англоязычной среды: `cargo test --workspace` и `cargo build -p bpc-cli`.
 
 ## 4. Границы

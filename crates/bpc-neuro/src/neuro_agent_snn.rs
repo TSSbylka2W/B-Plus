@@ -4,7 +4,8 @@ use crate::compiler_axes::{
     AXIS_CONTRACT, AXIS_EXPECTED_TYPE, AXIS_INTERVAL, AXIS_OWNERSHIP, AXIS_STRICT_RULES,
     AXIS_SYNTAX_DEPTH, AXIS_VAULT, CompilerAxes, hash_text,
 };
-use crate::decoder_guard::{Contract, merge_language, parse_contract};
+use crate::decoder_guard::{Contract, header_text, merge_language, parse_contract};
+use crate::gpu_token_logits::GpuTokenLogits;
 use crate::spiking_attention::{
     AttentionConfig, AttentionState, KV_DIM, SpikingAttention, hash_word, pack_event,
 };
@@ -17,6 +18,10 @@ use step::decode_one;
 
 #[path = "neuro_agent_snn_step.rs"]
 mod step;
+#[path = "neuro_agent_snn_types.rs"]
+mod neuro_agent_snn_types;
+#[path = "neuro_agent_snn_grammar.rs"]
+mod grammar;
 
 pub const DECODE_MAX_TOKENS: usize = 48;
 const MAX_ATTENTION_STEPS: usize = 512;
@@ -44,6 +49,7 @@ struct Beam {
     used: Vec<bool>,
     phase: Phase,
     axes: CompilerAxes,
+    last_kind: u8,
 }
 
 struct DecodeContext<'a> {
@@ -57,6 +63,7 @@ struct DecodeContext<'a> {
     task_text: &'a str,
     batch_index: usize,
     seed: u32,
+    token_logits: Option<&'a GpuTokenLogits>,
 }
 
 impl Beam {
@@ -67,24 +74,13 @@ impl Beam {
             used: vec![false; contract.params.len()],
             phase: Phase::Header,
             axes: CompilerAxes::new(&contract.return_type),
+            last_kind: 0,
         }
     }
 }
 
 fn header_of(signature: &str, language: CodeLanguage) -> String {
-    let line = signature
-        .lines()
-        .map(str::trim)
-        .find(|line| line.contains("fn "))
-        .unwrap_or_else(|| signature.trim());
-    let clean = line
-        .split(['{', ';'])
-        .next()
-        .unwrap_or(line)
-        .trim()
-        .trim_end_matches("->")
-        .trim()
-        .to_owned();
+    let clean = header_text(signature);
     if clean.contains("fn ") {
         clean
     } else {
@@ -181,6 +177,20 @@ fn attention_seed(
     )
 }
 
+fn gpu_token_logits_for(brain: &BrainModel, tokenizer: &CodeTokenizer) -> Option<GpuTokenLogits> {
+    let neurons = brain.shape.neurons;
+    let vocab = tokenizer.len();
+    if neurons == 0 || neurons != vocab || brain.shape.layers == 0 {
+        return None;
+    }
+    let last = brain.shape.layers.saturating_sub(1);
+    let weights = brain.layer(last);
+    if weights.len() != neurons.saturating_mul(vocab) {
+        return None;
+    }
+    GpuTokenLogits::new(neurons, vocab, weights).ok()
+}
+
 pub fn decode_batch(
     attention: Option<&SpikingAttention>,
     brain: &BrainModel,
@@ -196,6 +206,12 @@ pub fn decode_batch(
     let contract = merge_language(parse_contract(request.signature), request.language);
     let events = prompt_events(tokenizer, request, &prompt_text);
     let (backend, state) = attention_seed(attention, &events, batch);
+    let gpu_logits = if attention.is_some() {
+        gpu_token_logits_for(brain, tokenizer)
+    } else {
+        None
+    };
+    let token_logits = gpu_logits.as_ref();
     let mut sources = Vec::with_capacity(batch);
     for index in 0..batch {
         let seed = hash_word(
@@ -214,6 +230,7 @@ pub fn decode_batch(
             task_text: request.task,
             batch_index: index,
             seed,
+            token_logits,
         };
         sources.push(decode_one(&context));
     }

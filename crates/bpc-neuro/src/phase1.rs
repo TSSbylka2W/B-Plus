@@ -61,7 +61,9 @@ fn collect_samples(
 ) -> (Vec<Sample>, CorpusSummary) {
     let mut samples = Vec::new();
     let mut summary = CorpusSummary::default();
-    for doc in corpus.docs.iter().take(config.max_docs) {
+    let doc_limit = config.max_docs.min(corpus.docs.len());
+    let quota = (config.max_samples / doc_limit.max(1)).clamp(1, 8);
+    for doc in corpus.docs.iter().take(doc_limit) {
         summary.docs = summary.docs.saturating_add(1);
         if doc.language == CodeLanguage::Rust {
             summary.rust_docs = summary.rust_docs.saturating_add(1);
@@ -77,14 +79,14 @@ fn collect_samples(
         summary.tokens = summary
             .tokens
             .saturating_add(tokenizer.encode(&doc.source).len());
-        for sample in token_windows(tokenizer, &doc.source, config.context_tokens) {
+        for sample in token_windows(tokenizer, &doc.source, config.context_tokens)
+            .into_iter()
+            .take(quota)
+        {
             if samples.len() >= config.max_samples {
                 break;
             }
             samples.push(sample);
-        }
-        if samples.len() >= config.max_samples {
-            break;
         }
     }
     (samples, summary)

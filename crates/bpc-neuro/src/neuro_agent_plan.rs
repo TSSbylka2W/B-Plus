@@ -14,14 +14,9 @@ fn resolve_intent(
     combined: &str,
     return_type: &str,
     has_params: bool,
-    has_array: bool,
+    _has_array: bool,
 ) -> TaskIntent {
-    let intent = detect_intent(name, combined, return_type, has_params);
-    if has_array && matches!(intent, TaskIntent::Add | TaskIntent::Generic) {
-        TaskIntent::SumLoop
-    } else {
-        intent
-    }
+    detect_intent(name, combined, return_type, has_params)
 }
 
 fn find_array(params: &[(String, String)]) -> Option<(&str, &str)> {

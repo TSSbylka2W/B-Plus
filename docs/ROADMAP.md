@@ -5,7 +5,7 @@
 
 ## 1. Текущее состояние
 
-`bpc 0.0.0.10` — Rust-workspace из 17 крейтов, edition 2024, исходники
+`bpc 0.0.0.10` — Rust-workspace из 24 крейтов, edition 2024, исходники
 `.bplus`. Конвейер:
 
 ```text
@@ -19,15 +19,15 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 
 Проверки:
 
-- `cargo test --workspace` — 724 теста, 0 failed;
+- `cargo test --workspace` — 1187 тестов (листинг `-- --list`), 0 failed;
 - `cargo clippy --workspace --all-targets -- -D warnings` — без
   предупреждений;
 - `cargo fmt --all -- --check` — без расхождений;
-- `tests/e2e/run.ps1` — Windows: 80/80; `-Target linux` — 77/77 (3
+- `tests/e2e/run.ps1` — Windows: 82/82; `-Target linux` — 79/79 (3
   Windows-only пропущены; ELF на Windows-хосте проверяются структурно;
   2 LLVM-кейса без `clang` в `PATH` — по маркерам IR; freestanding — по
   ELF/flat-структуре);
-- 119 активных кодов диагностик, покрытых `bpc explain` и
+- 187 активных кодов диагностик, покрытых `bpc explain` и
   `AGENTS/ERROR_CODES.md`.
 
 ## 2. Definition of done
@@ -81,7 +81,7 @@ load → resolve → typecheck → strict → HIR → BIR → MIR
 - **Async.** `async fn`, `await expr`, `expr.await`; синтаксическая отметка
   точки ожидания, стирается при понижении; вне `async fn` — ошибка парсера;
   общего `Future`/планировщика нет; пример `examples/async_io.bplus`.
-- **Диагностика.** 119 кодов, байтовые спаны, `help`, машинные `fixes`,
+- **Диагностика.** 187 кодов, байтовые спаны, `help`, машинные `fixes`,
   `bpc explain` (human/json/agent), `bpc fix`, `BPC_DIAG_LOG`.
 - **Кодогенерация.** Нативный x64 PE/ELF, `bpc dll`, LLVM IR
   (`bpc emit-llvm`, `--backend llvm`, `--release` через `bpc-llvm` с

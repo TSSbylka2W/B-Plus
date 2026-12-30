@@ -1,20 +1,28 @@
 use crate::verify_pool::CodeLanguage;
 
+pub const DEFAULT_PHASE2_BATCH: usize = 256;
+pub const DEFAULT_FORMULA_BATCH: usize = 256;
+pub const DEFAULT_FORMULA_SEEDS: usize = 6;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Phase2Config {
     pub batch: usize,
     pub iterations: usize,
     pub max_tasks: usize,
     pub clippy: bool,
+    pub formula_batch: usize,
+    pub formula_seeds: usize,
 }
 
 impl Default for Phase2Config {
     fn default() -> Self {
         Self {
-            batch: 8,
+            batch: DEFAULT_PHASE2_BATCH,
             iterations: 2,
             max_tasks: 40,
             clippy: true,
+            formula_batch: DEFAULT_FORMULA_BATCH,
+            formula_seeds: DEFAULT_FORMULA_SEEDS,
         }
     }
 }
@@ -34,6 +42,16 @@ impl Phase2Config {
         if self.max_tasks == 0 {
             return Err(crate::NeuroError::Model(
                 "phase2 max_tasks must be positive".to_owned(),
+            ));
+        }
+        if self.formula_seeds > 64 {
+            return Err(crate::NeuroError::Model(
+                "phase2 formula_seeds out of range".to_owned(),
+            ));
+        }
+        if self.formula_seeds > 0 && (self.formula_batch == 0 || self.formula_batch > 512) {
+            return Err(crate::NeuroError::Model(
+                "phase2 formula_batch out of range".to_owned(),
             ));
         }
         Ok(())
@@ -66,6 +84,14 @@ pub struct Phase2Report {
     pub clippy_passed: usize,
     pub stdp_updates: usize,
     pub total_iterations: usize,
+    pub formula_seeds: usize,
+    pub formula_variants: usize,
+    pub formula_verified: usize,
+    pub formula_improved: usize,
+    pub formula_saved: usize,
+    pub formula_best_reward_milli: i32,
+    pub formula_stdp_updates: usize,
+    pub formula_backend: String,
     pub backend: String,
     pub saved_weights: String,
     pub elapsed_ms: u128,

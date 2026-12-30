@@ -1,6 +1,6 @@
 # Состояние проекта
 
-Срез на 2026-12-23. Все числа — результат прогонов на указанной ревизии и
+Срез на 2026-12-30. Все числа — результат прогонов на указанной ревизии и
 окружении; при изменении кода их нужно перепроверять, а не переписывать по
 памяти.
 
@@ -13,9 +13,13 @@ base      : 0bd955f (Add neuro SIMD/tropical engine, unified verification, synth
             (константная специализация), data-oriented synthesis (SoA-раскладка
             слотов), гетерогенное планирование (CPU/SIMD/GPU-модель стоимости,
             NUMA-топология, BSP-планировщик), synth-мост equality saturation
-            и свёртка пустых Goto; плюс незавершённые правки парсера/хира
-            (neuro_bits/neuro_soa) и strict-правил
-компилятор: bpc 0.0.0.10, Rust workspace из 17 крейтов, edition 2024
+            и свёртка пустых Goto; SIMD-векторы Simd<T,N>/TxN и SIMD builtins,
+            GPU-путь PTX/SPIR-V/HLSL/nvcuda (bpc ptx/spirv/hlsl/gpu-bench),
+            gpu_exec (std/neuro_7d.bplus), bpc-neuro GPU/WGSL (gpu_snn,
+            gpu_brain, synapse_batch), оракулы и compiler_repair; плюс
+            незавершённые правки парсера/хира (neuro_bits/neuro_soa) и
+            strict-правил
+компилятор: bpc 0.0.0.10, Rust workspace из 24 крейтов, edition 2024
 тулчейн   : stable-x86_64-pc-windows-gnu
 clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входит
 ```
@@ -23,46 +27,38 @@ clang     : C:\tools\llvm-mingw\bin\clang.exe (23.1.8), в PATH не входи�
 Нативный путь не требует LLVM, libc, CRT или внешнего линкера. `clang`
 нужен только LLVM-режиму (`--backend llvm`, `--release` на host-цели).
 `unsafe` разрешён только в `bpc-sys`; остальные крейты —
-`#![forbid(unsafe_code)]`.
+`#![forbid(unsafe_code)]`. GPU-путь не требует CUDA Toolkit: PTX/SPIR-V/HLSL
+генерируются собственными крейтами, `nvcuda` грузит драйвер динамически.
 
 ## 2. Проверки
 
 | Проверка | Результат |
 |----------|-----------|
-| `cargo test --workspace` | 767 тестов, 0 failed, doc-tests 0 |
+| `cargo test --workspace` | 1187 тестов (листинг `-- --list`), 0 failed, doc-tests 0 |
 | `cargo fmt --all -- --check` | без расхождений |
 | `cargo clippy --workspace --all-targets -- -D warnings` | без предупреждений |
 | E2E Windows | 82 passed, 0 failed (включая `tls`) |
-| E2E Linux-цель | 77 passed, 0 failed; 3 Windows-only пропущены |
+| E2E Linux-цель | 79 passed, 0 failed; 3 Windows-only пропущены (`threads`, `atomics`, `thread_pool`) |
 | `bpc doctor` | `llvm: available (C:\tools\llvm-mingw\bin\clang.exe)`, self-test ok |
 | `bpc strict std/*.bplus` (`net`, `raw_net`, `packet`, `http`, `auth`, `tls`, `json`) | ok |
 | Fuzz-корпус парсера/strict | 300 мутаций + 10 семян, без panic |
-| Каталог диагностик | 119 активных кодов, равен `bpc explain` |
+| Каталог диагностик | 187 активных кодов, равен `bpc explain` |
 | Лимиты кода | `.rs` ≤ 300 строк, функции ≤ 100, без BOM, без `#[allow]` |
 | Хвосты E2E | `target/e2e-tmp` пуст после прогона |
 
-Разбиение 767 тестов по крейтам:
-
-```text
-bpc-backend 44, bpc-bir 6, bpc-cli 76 (47 unit + advanced_optimizations 2 +
-build_command 1 + differential 5 + differential_float_vectors 1 + field_diff 1 +
-lessons 1 + neuro_algebra 4 + new_optimizations 3 + select_inline 1 +
-stream_fusion 1 + tensor_optimizations 3 + tooling 5 + vector_copy 1),
-bpc-diagnostics 13, bpc-hir 10, bpc-lexer 10, bpc-llvm 28, bpc-mir 192,
-bpc-parser 71, bpc-proto 15, bpc-resolver 10, bpc-source 3, bpc-strict 178,
-bpc-synth 9, bpc-sys 14, bpc-typecheck 50, bpc-vm 38; сумма 767.
-```
+Тесты распределены по всем 24 крейтам (включая `bpc-vault`, `bpc-neuro`,
+`bpc-synth`, `bpc-verify`, `bpc-lsp`, `bpc-services`, `bpc-mem-mcp`).
+Точный список и число: `cargo +stable-x86_64-pc-windows-gnu test --workspace -- --list`
+(1187 тестов).
 
 Профили Cargo (`Cargo.toml`): `[profile.dev]` — `opt-level = 0`,
-`debug = "line-tables-only"`, `codegen-units = 16`, `incremental = true`;
+`debug = "line-tables-only"`, `codegen-units = 256`, `incremental = true`;
 `[profile.test]` — `opt-level = 1`, `debug = "line-tables-only"`,
-`codegen-units = 16`; `[profile.release]` — `lto = "thin"`,
-`codegen-units = 16` (вместо `fat`/1). Замер на этом хосте: чистая сборка
-`cargo clean --release; cargo build --release` — 130.9 с до правки и 41.5 с
-после (≈3.15× быстрее); инкрементальная — 26–40 с. Сгенерированный код
-`matmul_large` не изменился по контрольной сумме (`805300217`), прогон
-`compare.ps1 -Filter matmul_large -NoRust -Runs 5` дал 61.16/62.53 мс
-(min/median) против 60.07/61.58 мс в таблице — разница в пределах шума.
+`codegen-units = 256`, `incremental = true`; `[profile.release]` —
+`opt-level = 2`, `lto = "fat"`, `codegen-units = 64`, `incremental = true`,
+`panic = "abort"`, `strip = "symbols"`. (Прежний замер сборки и
+`matmul_large` относится к старому профилю `lto = "thin"`/`codegen-units = 16`
+и при изменении профиля подлежит перепроверке.)
 
 ## 3. Конвейер
 
@@ -86,6 +82,9 @@ compile = emit_native ∘ verify_MIR ∘ optimize ∘ lower_MIR ∘ lower_BIR
   → bpc-mir::verify_program
   → bpc-backend (PE32+ / ELF64 / freestanding / DLL)
     или bpc-llvm → clang -O3 -march=native (host, release)
+  → GPU: bpc-backend::{ptx,spirv} (PTX 8.8 / SPIR-V 1.5)
+    или bpc-cli::hlsl (pipeline → HLSL)
+    или bpc-neuro (WGSL для wgpu)
 ```
 
 Выбор бэкенда (`crates/bpc-cli/src/compile.rs`):
@@ -181,13 +180,13 @@ vreg'ы не получают стек. Контракты аргументов/
 
 Команды: `run`, `build`, `emit-llvm`, `check`, `strict`, `test`, `ir`,
 `hir`, `bir`/`bpl`, `cfg`, `dom`, `loops`, `graph`, `fmt`, `fix`,
-`explain`, `dll`, `hlsl`, `doctor`, `llms`, `init`, `mcp`, `--version`,
-`--help`. Детали — [COMMANDS.md](COMMANDS.md).
+`explain`, `dll`, `hlsl`, `ptx`, `spirv`, `gpu-bench`, `verify`, `doctor`,
+`llms`, `init`, `mcp`, `--version`, `--help`. Детали — [COMMANDS.md](COMMANDS.md).
 
 ## 4. Возможности языка и проверок
 
-- Домены METAL/PLAN: `fn`, типы, структуры, `pipeline`/HLSL; `state`,
-  `on`, `always`, `entry`, `exit`, `fire`.
+- Домены METAL/PLAN: `fn`, типы, структуры, `#[gpu]` (PTX/SPIR-V) и
+  `pipeline`/HLSL, `state`, `on`, `always`, `entry`, `exit`, `fire`.
 - Ограниченные непустые срезы `Bytes<min..>`/`Bytes<min..max>`: вызов
   принимает `[N]u8` с `N` в границах, MIR убирает `BoundsCheck` для
   константного индекса `< min`; изменяемые срезы не пересекаются по
@@ -203,24 +202,42 @@ vreg'ы не получают стек. Контракты аргументов/
   `af_xdp`, `rio`), потоки, `extern fn`, `#[stack_limit(N)]`,
   `#[heap_budget(N)]`, `#[hot_path]`, `#[pin_core(N)]`, taint/секреты/
   нонсы (`E0460`–`E0466`).
-- SIMD-поиск и контрольные суммы (`mem_find_pattern`, `mem_checksum32`,
-  `monotonic_ms`) с runtime CPUID-dispatch AVX2/SSE2 (`VPTEST`,
-  `vzeroupper`); сканерные builtin'ы `scan_eq` (маска совпадений `u32`) и
-  `shuffle_lut` (перестановка байт по таблице) для `[16]u8`/`[32]u8` и
-  `BitPlane<128>`/`BitPlane<256>`: VM/native используют `PMOVMSKB`/`VPMOVMSKB`
-  и `PSHUFB`/`VPSHUFB`, LLVM — векторный `icmp eq` + `bitcast`/`zext` и
-  `llvm.x86.{avx2,ssse3}.pshuf.b` (снижается до `VPSHUFB`); прямой вызов
-  `.scan_eq()`/`.shuffle_lut()` на `u8x16`/`u8x32` без промежуточных
-  приведений проверен дифференциальным тестом; срезы `[]u8` пока не
-  поддержаны. Обычные структуры (без `#[repr(C)]`, `#[packed]`, явных
-  `@ offset`, `#[align]` и `Bytes<N>`) раскладываются по размеру полей от
-  больших к меньшим в `LayoutEngine`; логические индексы полей в HIR/MIR не
-  меняются. Векторные типы
-  `u8x16`, `u8x32`, `i8x32`, `u16x8`,
-  `u32x4`, `u64x2`; CMOV для простых select; `~>` (`lhs ~> f(args)` →
-  `f(lhs, args)`, только синтаксический сахар парсера
-  `parser/pipe.rs`); `asm!` и привилегированные интринсики; типизированный
-  MMIO (`std/mmio.bplus`); freestanding `x86_64-none`.
+- Векторы `Simd<T,N>`/`TxN` (`T ∈ {i8,u8,i16,u16,i32,u32,i64,u64,f32,f64}`,
+  `1 ≤ N ≤ 64`, `N · sizeof(T) ≤ 256` байт), `Bytes<N>` и `BitPlane<N>`
+  (`N/8 ∈ {1,2,4,8,16,32}`). Целочисленные векторы: `+ - & | ^ ~ == !=`;
+  float-векторы: `+ - * / == !=`; упорядочивающие `<= < >= >` возвращают
+  `bool`. SIMD builtin'ы: `simd_max`, `simd_cmpeq`, `simd_movemask`
+  (`-> i64`), `simd_reduce_max` (скаляр элемента); ошибки `E0302`,
+  `E0303`, `E0305`, `E0306`, `E0329`. 16-байтовые операции — SSE2,
+  32-байтовые — AVX2 при CPUID/XGETBV или 2×SSE2, остальные — скалярный
+  лейн-путь.
+- SIMD-поиск и контрольные суммы (`mem_find_pattern`, `mem_find_byte`,
+  `mem_checksum32`, `find_header_end`, `internet_checksum`, `crc32c`,
+  `monotonic_ms`) с runtime CPUID/XGETBV-dispatch AVX2/SSE2/SSE4.2/scalar
+  (`VPTEST`, `vzeroupper`; `bpc-sys::simd`, полином CRC32C `0x82F6_3B78`);
+  сканерные builtin'ы `scan_eq` (маска совпадений `u32`) и `shuffle_lut`
+  (перестановка байт по таблице) для `[16]u8`/`[32]u8` и
+  `BitPlane<128>`/`BitPlane<256>`: VM/native используют
+  `PMOVMSKB`/`VPMOVMSKB` и `PSHUFB`/`VPSHUFB`, LLVM — векторный `icmp eq` +
+  `bitcast`/`zext` и `llvm.x86.{avx2,ssse3}.pshuf.b` (снижается до
+  `VPSHUFB`); прямой вызов `.scan_eq()`/`.shuffle_lut()` на
+  `u8x16`/`u8x32` без промежуточных приведений проверен дифференциальным
+  тестом; срезы `[]u8` пока не поддержаны. Обычные структуры (без
+  `#[repr(C)]`, `#[packed]`, явных `@ offset`, `#[align]` и `Bytes<N>`)
+  раскладываются по размеру полей от больших к меньшим в `LayoutEngine`;
+  логические индексы полей в HIR/MIR не меняются.
+- GPU builtin'ы (`gpu_global_id`, `gpu_thread_x/y/z`, `gpu_block_*`,
+  `gpu_grid_dim_*`, `gpu_shared_base`, `gpu_clock`, `gpu_barrier`,
+  `gpu_sqrt/rsqrt/exp2/log2/sin/cos/tanh/rcp/floor/abs/min/max/fma`,
+  `gpu_popc`, `gpu_dp4a`, `gpu_atomic_add_i64/f32`, `gpu_atomic_cas_i64`,
+  `parallel_batch`); GPU-структуры: `#[repr(C)]` обязателен, `#[packed]` —
+  `E0325`, `#[align]`/несовпадение natural/HLSL/размер не кратен 16 —
+  `E0327`; big-endian поля запрещены. PTX 8.8 / `sm_120` по умолчанию,
+  SPIR-V 1.5 / `LocalSize [64,1,1]`, HLSL из `pipeline`.
+- CMOV для простых select; `~>` (`lhs ~> f(args)` → `f(lhs, args)`, только
+  синтаксический сахар парсера `parser/pipe.rs`); `asm!` и
+  привилегированные интринсики; типизированный MMIO (`std/mmio.bplus`);
+  freestanding `x86_64-none`.
 - `std/`: `iter`, `string`, `vec`, `arena`, `sync`, `mmio`, `crypto`
   (SHA-256, HMAC, base64, ChaCha20-Poly1305, X25519), `json`, `http`,
   `redis`, `pg`, `auth`, `tls`, `net`, `raw_net`, `packet`.
@@ -228,7 +245,7 @@ vreg'ы не получают стек. Контракты аргументов/
 
 ## 5. Диагностика и документация
 
-- `bpc explain` содержит 119 кодов `E0001`…`E0702`. Выведены из активного
+- `bpc explain` содержит 187 кодов `E0001`…`E0702`. Выведены из активного
   набора: `E0003`, `E0004`, `E0103`, `E0105`, `E0106`, `E0108`, `E0142`,
   `E0203`–`E0209`, `E0211`, `E0901`–`E0904`.
 - `AGENTS/ERROR_CODES.md` и `docs/language[/en]/diagnostics.md` генерируются
@@ -260,8 +277,8 @@ vreg'ы не получают стек. Контракты аргументов/
    без `-o` файл не пишется. ELF на Windows-хосте проверяется структурно;
    реального запуска ELF, `io_uring`, threads, freestanding, `asm!`, futex
    в этом окружении нет.
-3. **Импорты PE.** `kernel32.dll` (20), `kernelbase.dll` (3), `ws2_32.dll`
-   (19); всего 42 слота, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=336`.
+3. **Импорты PE.** `kernel32.dll` (38), `kernelbase.dll` (3), `ws2_32.dll`
+   (19); всего 60 слотов, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=480`.
    Linux-образ — статический `ET_EXEC` без libc/`PT_INTERP`; `io_uring` и
    потоки через raw syscall (`mmap`, `clone`, `wait4`).
 4. **TLS.** `std/tls.bplus` реализует TLS 1.3 record/ClientHello и
@@ -302,10 +319,13 @@ vreg'ы не получают стек. Контракты аргументов/
    `count ≥ 2`, доказанный нулевой пролог в одном доминирующем блоке и
    неэкранирующий слот; `Soa<T,N>`/`SoA` как языковой колоночный тип и
    bit-packing остаются не реализованными. Гетерогенный план — модель
-   стоимости и разбиение работы (CPU/SIMD, GPU-профиль только через
-   `BPC_GPU_LANES`), без физического GPU/SIMD-кодогенератора. Также не
-   реализованы: полноценные линейные in-place типы, арена-индексные операции,
-   полный Gosper/Zeilberger, аппаратный SLP-векторный кодогенератор,
+   стоимости и разбиение работы (CPU/SIMD/GPU-профили, `BPC_GPU_LANES`);
+   физический кодоген для явных `Simd<T,N>` (SSE2/AVX2), PTX/SPIR-V/HLSL и
+   `nvcuda`/`gpu_exec`, а также `bpc-neuro` (`wgpu`/WGSL) реализованы
+   отдельно (см. [../docs/RUNTIME.md](../docs/RUNTIME.md) §8 и
+   [../docs/NEURO.md](../docs/NEURO.md)). Также не реализованы: полноценные
+   линейные in-place типы, арена-индексные операции, полный
+   Gosper/Zeilberger, автоматический SLP-векторный кодогенератор,
    отдельные типовые слои `Semiring`/`Dual<T>`/Einsum/effect
    rows/defunctionalization/session types/общий NTT/FFT для `N > 64`
    (`opt_conv_fft*` — только фиксированная 4-точечная свёртка), отдельный
@@ -347,6 +367,21 @@ vreg'ы не получают стек. Контракты аргументов/
   или >256 обращений к памяти, core/ANF/superopt/egraph/string-free
   пропускают функции >300–800 инструкций; inline не встраивает callee >150
   инструкций; SSA отключается при >96 блоков или >16384 блок·vreg.
+
+8. **GPU и нейро-оракулы.** PTX-генератор выдаёт `.version 8.8` и
+   `.target sm_120` (флаг `--sm`), SPIR-V-генератор — версию 1.5,
+   `Shader`/`GLCompute`/`LocalSize` (по умолчанию `[64,1,1]`, флаг
+   `--local-size`), HLSL-генератор — `Texture2D`/`RWTexture2D`/`StructuredBuffer`
+   из `pipeline`; GPU-раскладка проверяется (`E0325`/`E0327`). `bpc gpu-bench`
+   и `gpu_exec` (ядра `std/neuro_7d.bplus`) используют динамический
+   `nvcuda`; при отсутствии драйвера/устройства или несовпадении контрольной
+   суммы предусмотрен детерминированный откат (`unavailable`/`cpu-parallel`).
+   `bpc-neuro` использует `wgpu`/WGSL (`gpu_snn`, `gpu_brain`) с CPU-эталоном;
+   оракулы (`verify_pool`, `iron_oracle`, `verify_rust_oracle`,
+   `verify_bplus_oracle`, `verify_rust_quality`, `compiler_repair`) проверяют
+   кандидатов до записи. В `typed_synth.rs` намеренно нет шаблонных решений;
+   `tests/hard_v2.rs` содержит 6 процедурных fuzz-задач, `tests/hard_benchmark.rs`
+   — 8 задач `pass@1`/`pass@8`. Детали — [../docs/NEURO.md](../docs/NEURO.md).
 
 ## 7. Бенчмарки (эмпирические)
 

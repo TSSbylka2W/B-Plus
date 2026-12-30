@@ -17,7 +17,9 @@ bpc-cli ─▶ {все перечисленные}
 bpc-sys, bpc-proto, bpc-vm — независимые библиотеки
 ```
 
-Граф ацикличен. Внешних крейтов нет.
+Граф ацикличен. Ядро компилятора не использует внешних крейтов;
+`bpc-neuro` (и транзитивно `bpc-cli`) подключает `wgpu`/`pollster` для
+WebGPU/WGSL (`gpu_snn`, `gpu_brain`), остальные крейты — только `std`.
 
 ## 2. Frontend
 
@@ -67,8 +69,15 @@ file₁ ≠ file₂ ⇒ span_range(file₁) ∩ span_range(file₂) = ∅
   Отвечает за: вывод и проверку типов; вызовы; `match`; borrow checker
   (`borrow.rs`, `borrow_lifetime.rs`, `borrow_path.rs`, `borrow_scan.rs`,
   коды `E0333`/`E0334`); `view struct` (`view.rs`); раскладку
-  (`layout.rs`, `layout/attrs.rs`, `layout/builder.rs`, `layout/gpu.rs`);
-  const-eval (`const_eval.rs`); `try`.
+  (`layout.rs`, `layout/attrs.rs`, `layout/builder.rs`, `layout/gpu.rs` —
+  natural/HLSL-раскладка GPU-структур, `E0325`/`E0327`); SIMD-операции и
+  builtin'ы (`checker/ops.rs`, `checker/builtins_simd.rs`: `simd_max`,
+  `simd_cmpeq`, `simd_movemask`, `simd_reduce_max`, `E0302`/`E0305`/
+  `E0306`/`E0329`); GPU builtin'ы и `parallel_batch`
+  (`checker/gpu_builtins.rs`); const-eval (`const_eval.rs`); `try`.
+  Типы `Simd<T,N>`/`TxN` проверяются в `bpc-resolver`/`parser::mono_names`:
+  `1 ≤ N ≤ 64`, `N · sizeof(T) ≤ 256` байт; `Bytes<N>`, `BitPlane<N>`
+  (`N/8 ∈ {1,2,4,8,16,32}`).
 - `bpc-strict::check_strict_with_analysis(&program, &resolution, &checked, file)`
   возвращает `StrictAnalysis` с множеством доказанных индексов
   `proven_indices()`. `check_strict` — вариант без анализа для `bpc strict`.
@@ -114,8 +123,13 @@ SoA при доказанном нулевом прологе; `opt_hetero*.rs` 
 CPU/SIMD/GPU-план с NUMA-чанками и BSP-фазами по `bpc_sys::detect_topology()`;
 `opt_synth_*.rs` переписывает срезы выражений через `bpc-synth` при строгом
 снижении цены; `opt_cfg_thread::simplify_gotos` сворачивает пустые `Goto`.
-Не-степенные делители на LLVM-пути оптимизирует `clang -O3`, на
-нативном — `magic.rs`.
+Для GPU-целей (`ptx/`, `spirv/`) перед кодогенерацией дополнительно идут
+`gpu_fma.rs` (слияние `a*b+c` в `fma`) и `gpu_inline.rs`/`gpu_inline_remap.rs`
+(инлайн пользовательских вызовов в ядро, `MAX_ROUNDS = 2048`,
+`MAX_VREGS = 262_144`). MIR хранит векторные операции (`VectorBinary`,
+`VectorSimd`, `VectorSimdKind::{Max, SaturatingAdd, SaturatingSubtract,
+GaloisAdd, GaloisSubtract, Cmpeq, Movemask, ReduceMax}`). Не-степенные
+делители на LLVM-пути оптимизирует `clang -O3`, на нативном — `magic.rs`.
 
 `verify_program` проверяет структуру: `entry` и цели переходов в границах
 `blocks`, все `vreg` в границах `vregs`, слоты в границах `slots`, наличие
@@ -134,13 +148,20 @@ CPU/SIMD/GPU-план с NUMA-чанками и BSP-фазами по `bpc_sys::
 |--------------|------------|
 | `codegen.rs`, `codegen_pe.rs`, `codegen_dll.rs`, `codegen_free.rs` | сборка функций под PE/ELF/DLL/freestanding |
 | `emit*.rs` | понижение MIR-инструкций и терминаторов в x64 |
+| `emit_vector*.rs`, `emit_vector_simd*.rs` | векторные операции `VectorOp`, SIMD builtin'ы (`simd_max`, `simd_cmpeq`, `simd_movemask`, `simd_reduce_max`), насыщение и скаляризация |
+| `simd_runtime.rs`, `cpu_features.rs` | SSE2-поиск конца заголовка (`find_header_end`), CPUID+XGETBV-детект AVX2/SSE4.2 |
+| `perf_find.rs`, `perf_find_byte.rs`, `perf_checksum.rs`, `perf_runtime.rs` | runtime-диспетчеризация AVX2/SSE2/scalar: `mem_find_pattern`, `mem_find_byte`, `mem_checksum32`, `monotonic_ms`/`pin_current_thread` |
+| `gpu_fma.rs`, `gpu_inline.rs`, `gpu_inline_remap.rs` | FMA-план и инлайн `#[gpu]`-функций для PTX/SPIR-V |
+| `ptx/`, `spirv/` | PTX- и SPIR-V-генераторы (`#[gpu]`: `uni_warp`, `vec_simd`, `subgroup`, `opcodes`, `validate`) |
+| `metal_transport.rs` | UDP-кадр `MetalFrame { plane: BitPlane256 }` (`FRAME_BYTES = 32`) |
 | `regalloc*.rs` | распределение регистров |
-| `x64/` | ассемблер-эмиттер (ALU, память, SSE, векторы, привилегированные инструкции) |
+| `x64/` | ассемблер-эмиттер (ALU, память, SSE, AVX2, векторы, привилегированные инструкции) |
 | `layout.rs`, `magic.rs` | раскладка данных, деление на константы |
 | `pe.rs`, `elf.rs` | заголовки и таблицы образов |
 | `imports.rs`, `exports.rs` | импорт/экспорт |
 | `runtime.rs`, `*_runtime.rs` | встроенные функции: печать, память, строки, файлы, сеть, stdin, атомики, потоки, assert; `bsp_runtime.rs` — BSP-планировщик с `with_workers` и барьерами |
 | `bpc-sys/src/topology.rs` | `Topology`/`detect_topology()`: NUMA-узлы и процессоры через ОС, fallback `single(available)` |
+| `bpc-sys/src/simd.rs`, `nvcuda*.rs` | `CpuFeatures`/`internet_checksum`/`crc32c`; динамическая загрузка CUDA Driver API (`nvcuda.dll`/`libcuda.so`, `NvCuda`, `CudaModule`, `DeviceBuffer`) |
 
 ### ABI
 
@@ -154,10 +175,10 @@ CPU/SIMD/GPU-план с NUMA-чанками и BSP-фазами по `bpc_sys::
 - Один раздел `.text` (RVA `0x1000`), file alignment `0x200`, section
   alignment `0x1000`, headers `0x200`, база `0x140000000`, PE32+ x64,
   консольная подсистема (3), `DYNAMIC_BASE` выключен, релокаций нет.
-- Импорт: `kernel32.dll` (20 функций), `kernelbase.dll` (3 функции:
+- Импорт: `kernel32.dll` (38 функций), `kernelbase.dll` (3 функции:
   `WaitOnAddress`, `WakeByAddressSingle`, `WakeByAddressAll`) и
-  `ws2_32.dll` (19 функций) через IAT; всего 42 слота, `DESCRIPTOR_SIZE = 80`,
-  `IAT_SIZE = 336` (`crates/bpc-backend/src/imports.rs`).
+  `ws2_32.dll` (19 функций) через IAT; всего 60 слотов, `DESCRIPTOR_SIZE = 80`,
+  `IAT_SIZE = 480` (`crates/bpc-backend/src/imports.rs`).
 - Точка входа exe: выравнивание стека, `SetConsoleOutputCP(65001)`,
   `WSAStartup(0x0202)`, вызов `__bpc_main` или `main`, затем
   `ExitProcess(0)`.
@@ -251,7 +272,9 @@ error = "LLVM backend requires `clang`, but it was not found on PATH
 | `fixer.rs` | только `safe`-правки frontend-диагностик, до 8 раундов |
 | `formatter.rs` | форматирование по токенам/парсеру, `-w` |
 | `tester.rs` | синтетический `main` для `test`-блоков, запуск на host |
-| `hlsl.rs`, `hlsl_gpu.rs` | генерация HLSL из `HirPipeline` |
+| `hlsl.rs`, `hlsl_gpu.rs`, `hlsl_util.rs` | генерация HLSL из `HirPipeline` (`Texture2D`/`RWTexture2D`, `StructuredBuffer`, `[numthreads]`, `tN`/`uN`) |
+| `gpu_cmd.rs` (+ `gpu_cmd/`), `gpu_exec.rs` (+ `gpu_exec/`) | `bpc ptx`/`spirv`/`gpu-bench`; запуск батчей `std/neuro_7d.bplus` через `nvcuda` с откатом на `cpu-parallel` |
+| `neuro_cmd.rs`, `args_neuro.rs`, `neuro_train.rs`, `neuro_agent.rs`, `neuro_code_agent*.rs` | команды `bpc neuro *` (обучение, агент, сервер), `run_synapse_batch` |
 | `explain*.rs`, `explain_tests.rs` | каталог кодов и `bpc explain` |
 | `hybrid.rs` | `emit-llvm`, `run_llvm`, `build_llvm` |
 | `doctor.rs` | сборка PE и ELF из встроенного примера, строка `llvm:` |
@@ -266,7 +289,7 @@ error = "LLVM backend requires `clang`, but it was not found on PATH
    `error`; `trace_id` без `fixes` у `internal`.
 3. MIR проходит `verify_program` до кодогенерации; BIR-верификатор в CLI
    не вызывается.
-4. Каталог `bpc explain` и `ACTIVE_CODES` совпадают (119 кодов);
+4. Каталог `bpc explain` и `ACTIVE_CODES` совпадают (187 кодов);
    `AGENTS/ERROR_CODES.md` и таблицы диагностик синхронизированы.
 5. Нативный путь не вызывает внешних процессов; исключение — явный
    LLVM-режим с `clang`.

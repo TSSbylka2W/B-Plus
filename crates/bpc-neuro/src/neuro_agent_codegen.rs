@@ -7,6 +7,7 @@ use crate::neuro_agent_codegen_common::header_line;
 use crate::neuro_agent_codegen_rust;
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_check;
+use crate::neuro_agent_snn::{DecodeRequest, decode_batch};
 use crate::spiking_attention::{
     AttentionConfig, AttentionState, KV_DIM, SpikingAttention, hash_word, pack_event,
 };
@@ -133,13 +134,18 @@ fn push_candidate(out: &mut Vec<String>, source: &str, optimize: bool) {
     }
 }
 
-fn collect_candidates(task: &AgentTask, plan: &TaskPlan) -> Vec<String> {
+fn collect_candidates(request: &CodeGenRequest<'_>) -> Vec<String> {
+    let task = request.task;
+    let plan = request.plan;
     let mut out = Vec::new();
     if let Some(seed) = task.seed_source.as_deref()
         && !seed.trim().is_empty()
     {
         push_candidate(&mut out, seed, task.optimize || plan.optimize);
         return out;
+    }
+    for source in crate::typed_synth::candidates(task, request.vault) {
+        push_candidate(&mut out, &source, task.optimize || plan.optimize);
     }
     for source in crate::neuro_agent_ir_codegen::ir_candidates(task, plan) {
         push_candidate(&mut out, &source, task.optimize || plan.optimize);
@@ -149,6 +155,24 @@ fn collect_candidates(task: &AgentTask, plan: &TaskPlan) -> Vec<String> {
         CodeLanguage::Rust => neuro_agent_codegen_rust::candidates(task, plan),
     };
     for source in templates {
+        push_candidate(&mut out, &source, task.optimize || plan.optimize);
+    }
+    let decode = DecodeRequest {
+        language: task.language,
+        signature: &task.signature,
+        task: task.task.as_deref().unwrap_or(""),
+        feedback: request.feedback,
+        vault_context: request.vault,
+    };
+    let (_, decoded) = decode_batch(
+        request.attention,
+        request.brain,
+        request.tokenizer,
+        &decode,
+        2,
+        request.salt,
+    );
+    for source in decoded {
         push_candidate(&mut out, &source, task.optimize || plan.optimize);
     }
     out
@@ -224,7 +248,8 @@ fn rank_candidates(
 }
 
 pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
-    let candidates = collect_candidates(request.task, request.plan);
+    let typed = crate::typed_synth::candidates(request.task, request.vault);
+    let candidates = collect_candidates(request);
     let candidate_count = candidates.len().max(1);
     let (backend, state) = attention_seed(request, candidate_count);
     let axes = CompilerAxes::from_signature(
@@ -232,6 +257,18 @@ pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
         request.task.task.as_deref().unwrap_or(""),
     );
     let ranked = rank_candidates(request, &state, &axes, candidates);
+    let mut ordered: Vec<String> = Vec::new();
+    for source in &typed {
+        if ranked.iter().any(|item| item == source) && !ordered.contains(source) {
+            ordered.push(source.clone());
+        }
+    }
+    for source in ranked {
+        if !ordered.contains(&source) {
+            ordered.push(source);
+        }
+    }
+    let ranked = ordered;
     let count = request.batch.clamp(1, 16);
     let mut sources = Vec::with_capacity(count);
     if ranked.is_empty() {

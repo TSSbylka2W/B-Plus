@@ -27,13 +27,16 @@ fn hash_word(value_in: u32) -> u32 {
   return value ^ (value >> 16u);
 }
 
-fn key_hash(token: u32, step: u32, axis: u32) -> u32 {
-  return hash_word(token ^ (step * 0x9e3779b9u) ^ (axis * 0x85ebca6bu));
+fn key_lane(token: u32, step: u32, axis: u32, lane: u32) -> u32 {
+  return hash_word(
+    token ^ (step * 0x9e3779b9u) ^ (axis * 0x85ebca6bu) ^ (lane * 0x9e3779b1u)
+  );
 }
 
-fn value_hash(token: u32, step: u32, axis: u32) -> u32 {
+fn value_lane(token: u32, step: u32, axis: u32, lane: u32) -> u32 {
   return hash_word(
-    token ^ 0xa5a55a5au ^ (step * 0x27d4eb2du) ^ (axis * 0x165667b1u)
+    token ^ 0xa5a55a5au ^ (step * 0x27d4eb2du) ^ (axis * 0x165667b1u) ^
+      (lane * 0x85ebca77u)
   );
 }
 
@@ -62,15 +65,16 @@ fn snn_attention(@builtin(global_invocation_id) gid: vec3<u32>) {
     let event = events[row + step];
     let axis = (event >> 24u) & 0x7u;
     let token = event & MASK_24;
-    let key = key_hash(token, step, axis);
-    let value = value_hash(token, step, axis);
     let base = (batch_index * AXES + axis) * dim;
     for (var channel: u32 = 0u; channel < dim; channel = channel + 1u) {
+      let lane = channel >> 5u;
       let bit = channel & 31u;
-      if (((key >> bit) & 1u) == 1u) {
+      let hash_key = key_lane(token, step, axis, lane);
+      if (((hash_key >> bit) & 1u) == 1u) {
+        let hash_value = value_lane(token, step, axis, lane);
         let existing = kv_state[base + channel];
         let decayed = decay_value(existing, cfg.decay);
-        let value_bit = (value >> bit) & 1u;
+        let value_bit = (hash_value >> bit) & 1u;
         kv_state[base + channel] = sat_add(decayed, QUANTUM * (value_bit + 1u));
       }
     }

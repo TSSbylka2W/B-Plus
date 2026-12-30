@@ -1,0 +1,35 @@
+const NEWTON_STEPS: i64 = 6
+const SIGN_MASK: i64 = 9223372036854775807
+
+fn modular_inverse_odd(odd_value: i64) -> i64 {
+    let mut inverse: i64 = 1
+    for index in 0..NEWTON_STEPS {
+        inverse = inverse * (2 - odd_value * inverse)
+    }
+    return inverse
+}
+
+fn fast_mod_pow2(value: i64, shift: i64) -> i64 {
+    let mask: i64 = 1 << shift
+    return value & (mask - 1)
+}
+
+fn fast_div_pow2(value: i64, shift: i64) -> i64 {
+    if value < 0 {
+        return value
+    }
+    return (value >> shift) & SIGN_MASK
+}
+
+fn granlund_shift(divisor: i64) -> i64 {
+    if divisor <= 1 {
+        return 0
+    }
+    var value: i64 = divisor - 1
+    var shift: i64 = 0
+    while value > 0 {
+        value = (value >> 1) & SIGN_MASK
+        shift = shift + 1
+    }
+    return shift
+}

@@ -24,7 +24,7 @@ Windows-суффикса, бинарник — `./target/debug/bpc`.
 
 ## 2. Сборка компилятора
 
-Workspace: `Cargo.toml`, 17 крейтов, edition 2024, `0.0.0.10`. Отдельный
+Workspace: `Cargo.toml`, 24 крейта, edition 2024, `0.0.0.10`. Отдельный
 `rust-toolchain.toml` не требуется; используется установленный stable (на
 Windows в этой среде — `stable-x86_64-pc-windows-gnu`).
 
@@ -44,15 +44,15 @@ cargo +stable-x86_64-pc-windows-gnu clippy --workspace --all-targets -- -D warni
 cargo +stable-x86_64-pc-windows-gnu test --workspace
 ```
 
-`cargo test --workspace` включает unit-тесты 17 крейтов и интеграционные
+`cargo test --workspace` включает unit-тесты 24 крейтов и интеграционные
 наборы: `tests/lessons.rs` (14 исходников `tests/lessons/`, каждый обязан
 быть отклонён с ожидаемым кодом), `tests/tooling.rs`
 (`llms`/`init`/`mcp`/`graph`), `tests/differential.rs` (VM/native/LLVM),
 `tests/build_command.rs`, `tests/vector_copy.rs`, `tests/field_diff.rs`,
 `tests/stream_fusion.rs`, `tests/select_inline.rs`,
 `tests/new_optimizations.rs`, `tests/advanced_optimizations.rs`,
-`tests/tensor_optimizations.rs`, `tests/verify_command.rs` (`bpc verify`).
-База: 919 тестов.
+`tests/tensor_optimizations.rs`, `tests/verify_command.rs` (`bpc verify`),
+`tests/simd_builtins.rs`. База: 1187 тестов (`cargo test --workspace -- --list`).
 
 ## 4. Команды `bpc`
 
@@ -77,6 +77,9 @@ bpc fix <file> [-w|--write]
 bpc explain <code> [--format=human|json|agent]
 bpc dll <file> [-o <output.dll>] [-exports a,b]
 bpc hlsl <file> [-o <output.hlsl>]
+bpc ptx <file> [-o <output.ptx>] [--sm <arch>]
+bpc spirv <file> [-o <output.spv>] [--local-size X,Y,Z]
+bpc gpu-bench <file> [--kernel <name>] [--runs <n>]
 bpc doctor
 bpc llms
 bpc init [dir]
@@ -190,9 +193,11 @@ run(file, flags) =
 
 Ось 7 сравнивает нормализованный stdout движков; при расхождении или падении
 печатает `V7-DIFF-MISMATCH`/`V7-ENGINE-FAILURE` и сокращённый шаринкером
-контрпример (≤ 5 строк). GPU-движок выполняется только через внешний
-валидатор из `BPC_GPU_VALIDATOR`; без него он помечается
-`unavailable`/`skipped` и не считается провалом.
+контрпример (≤ 5 строк). GPU-движок оси 7 выполняется только через
+внешний валидатор из `BPC_GPU_VALIDATOR`; без него он помечается
+`unavailable`/`skipped` и не считается провалом. Собственные GPU-команды
+(`bpc gpu-bench`, `gpu_exec` через `nvcuda`) и `bpc-neuro` (`wgpu`/WGSL)
+работают отдельно от `bpc verify`.
 
 ```powershell
 .\target\debug\bpc.exe verify examples\hello.bplus
@@ -244,7 +249,7 @@ run(file, flags) =
 `301`; неизвестный/невалидный — ошибка использования. `--format=human`
 (по умолчанию) — текст; `--format=json` и `--format=agent` — одинаковый
 JSON `bpc.explain/1` (`schema`, `id`, `title`, `stage`, `message`, `help`,
-`example`, `docs`). Всего 119 активных кодов. Единственная команда с
+`example`, `docs`). Всего 187 активных кодов. Единственная команда с
 `--format`.
 
 ### 4.11. `bpc dll`
@@ -257,10 +262,38 @@ PE32+ DLL на любом хосте (исполнение — только Wind
 .\target\debug\bpc.exe dll examples\hello.bplus -o hello.dll -exports bplus_start
 ```
 
-### 4.12. `bpc hlsl`
+### 4.12. `bpc hlsl`, `bpc ptx`, `bpc spirv`, `bpc gpu-bench`
 
-HLSL из `pipeline`: ресурсы `input`/`transient`/`output`/`texture*`/
-`structured`, проходы, `dispatch`, `#include`, `tN`/`uN`. Без `-o` — stdout.
+- `bpc hlsl <file> [-o <output.hlsl>]` — HLSL из `pipeline`: ресурсы
+  `input`/`transient`/`output`/`texture*`/`structured`, проходы, `dispatch`,
+  `#include`, `tN`/`uN`; структуры печатаются с `// offset N, size M` и
+  `// size, align`; без `pipeline` — ошибка. Без `-o` — stdout. Big-endian поля, рекурсивные GPU-структуры и запись в
+  read-only ресурс (`tN`) отклоняются.
+- `bpc ptx <file> [-o <output.ptx>] [--sm <arch>]` — PTX для `#[gpu]`:
+  `.version 8.8`, `.address_size 64`, цель по умолчанию `sm_120`; `--sm`
+  нормализуется к `sm_<1..4 цифры>`. Без `#[gpu]`-функций — ошибка
+  `no #[gpu] functions found for PTX generation`. Перед генерацией MIR
+  проходит `gpu_fma` (слияние `a*b+c`) и `gpu_inline` (инлайн вызовов,
+  `MAX_ROUNDS = 2048`, `MAX_VREGS = 262_144`, рекурсия — ошибка).
+- `bpc spirv <file> [-o <output.spv>] [--local-size X,Y,Z]` — бинарный
+  SPIR-V 1.5 (`0x0001_0500`, LE `u32`), capability `Shader`,
+  `MemoryModel Logical GLSL450`, `ExecutionMode GLCompute`, `LocalSize`
+  по умолчанию `[64,1,1]` (3 числа, разделители `,`/`x`/`X`, ненулевые).
+  SIMD/warp-операции (`simd_movemask`/`simd_reduce_max`/`parallel_batch`)
+  идут через `GroupNonUniform*`/subgroup, иначе — поэлементный fallback;
+  поток слов проверяется `spirv/validate.rs`.
+- `bpc gpu-bench <file> [--kernel <name>] [--runs <n>]` — запуск ядра через
+  динамический `bpc-sys::nvcuda` (`nvcuda.dll`/`libcuda.so.1`): ядро по
+  умолчанию `run_token_kernel`, `--runs 10` (`> 0`),
+  `TOKEN_COUNT = 100`, `BUFFER_BYTES = 16_384_000`, `OUTPUT_BYTES = 400`,
+  `SCRATCH_BYTES = 12_800`, `EXPECTED_CHECKSUM = 4_097_375_674`. Без
+  драйвера/устройства печатает `gpu-bench: unavailable (...)` и выходит с
+  кодом 0; при несовпадении — `GPU checksum mismatch`.
+
+`gpu_exec` (в `neuro_train`) исполняет батч `std/neuro_7d.bplus` на PTX
+(`neuro_gpu_popc`, `neuro_tropical_max`, `neuro_dual_margin`,
+`neuro_gf256_xtime`; `LAUNCH_LANES = 64`, `ELEMENT_BYTES = 8`) и при
+ошибке/несовпадении откатывается на `cpu-parallel`.
 
 ### 4.13. `bpc llms`, `bpc init`, `bpc mcp`
 
@@ -305,8 +338,8 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
   `thread_pool`); 7-е — `llvm` (`stage6_llvm_hybrid`, `stage9_unified_llvm`)
   или `freestanding` (`freestanding_kernel`). Пустые поля сохраняют
   разделители: `||0||llvm`.
-- 80 кейсов: Windows — все 80; Linux-цель — 77 (3 Windows-only
-  пропускаются).
+- 82 кейса: Windows — все 82; Linux-цель — 79 (3 Windows-only
+  пропускаются: `threads`, `atomics`, `thread_pool`).
 - На Windows-хосте Linux-образы не исполняются: `bpc run ... --target linux
   -o <tmp>` должен вернуть код 1 `cannot run`, а файл — пройти
   `Test-ElfImage` (ELF64, little-endian, `ET_EXEC`, `EM_X86_64`, program
@@ -327,6 +360,10 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 | `BPC_DIAG_LOG` | путь к файлу | JSONL-журнал неуспешных (`Err`) вызовов `bpc` |
 | `BPC_CLANG` | путь к `clang` | приоритетный поиск компилятора LLVM |
 | `BPC_GPU_VALIDATOR` | путь к исполняемому файлу | внешний GPU-валидатор для оси 7 `bpc verify`; без него GPU помечается `unavailable`/`skipped` |
+| `BPC_CACHE_DIR` | каталог | каталог кэша `check_cache` |
+| `BPC_NEURO_ORACLE_DIR` | каталог | каталог временных файлов Rust/B-Plus-оракулов (`verify_rust_oracle`, `verify_rust_quality`); по умолчанию `target/neuro_oracle` |
+| `BPC_NEURO_CORPUS_EXTRA` | путь | дополнительный корпус для `bpc-neuro` (`corpus_code`) |
+| `BPC_SHARED_BRAIN` | путь | общий файл модели мозга для `bpc-neuro` (`brain_model_io`) |
 
 | Код `bpc` | Значение |
 |-----------|----------|

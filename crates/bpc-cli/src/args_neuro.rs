@@ -74,8 +74,8 @@ fn neuro_phase1<I>(iter: &mut I) -> Result<Command, String>
 where
     I: Iterator<Item = String>,
 {
-    let mut docs = 4096_usize;
-    let mut samples = 8192_usize;
+    let mut docs = 65_536_usize;
+    let mut samples = 16_384_usize;
     let mut neurons = 4096_usize;
     let mut batch = 128_usize;
     while let Some(arg) = iter.next() {

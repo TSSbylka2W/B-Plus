@@ -4,7 +4,7 @@
 для исходников `.bplus`. Источник истины — каталог команды `bpc explain`
 в `crates/bpc-cli/src/explain_*.rs`; этот файл синхронизирован с ним.
 
-В компиляторе **132** активных кода. Полноту каталога
+В компиляторе **187** активных кодов (каталог содержит 187 записей). Полноту каталога
 проверяет unit-тест `explain_tests.rs`: `ACTIVE_CODES` должен точно
 совпадать с множеством кодов в `explain_*.rs`, которое реально выдаёт
 компилятор. Если вы
@@ -3454,6 +3454,456 @@ consecutive blank lines or a blank line before closing `}` is forbidden
 fn main() {
     print("ok")
 
+}
+```
+
+<a id="E0563"></a>
+
+### E0563 — socket configuration or fixed chunking inside network loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/network_loops.rs`
+- **Шаблон сообщения:**
+
+```text
+socket configuration or constant cursor increment inside a network loop is forbidden
+```
+
+**Подсказка:** set the timeout once before the loop and advance the cursor by the actual `net_send`/`net_recv` result (`offset += sent`)
+
+**Пример:**
+
+```bplus
+let sent: i64 = net_send(socket: sock, buffer: buf + offset, length: remaining)
+if sent <= 0 { return NET_IO_ERROR }
+offset += sent
+```
+
+<a id="E0564"></a>
+
+### E0564 — unconditional idle counter in network loop
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/network_idle.rs`
+- **Шаблон сообщения:**
+
+```text
+idle/progress fuse counter `{name}` is incremented unconditionally in a network loop
+```
+
+**Подсказка:** reset the idle counter on real I/O progress (`if got > 0 { offset += got; idle_steps = 0 } else { idle_steps += 1 }`) or increment it only in the timeout branch
+
+**Пример:**
+
+```bplus
+if got > 0 {
+    offset += got
+    idle_steps = 0
+} else {
+    idle_steps += 1
+}
+```
+
+<a id="E0565"></a>
+
+### E0565 — hand-written IPv4 mask or missing upper bound
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/network_addr.rs`
+- **Шаблон сообщения:**
+
+```text
+hand-written IPv4 bit mask or IPv4 range check without upper bound is forbidden
+```
+
+**Подсказка:** use `net_addr_is_reserved` / `net_addr_port_valid` from `std/net.bplus` and validate `addr >= 0 && addr <= 4294967295`
+
+**Пример:**
+
+```bplus
+if !net_addr_port_valid(addr: addr, port: port) { return NET_ERROR }
+if !net_addr_is_reserved(first_octet: first, second_octet: second, third_octet: third) { return NET_ERROR }
+```
+
+<a id="E0566"></a>
+
+### E0566 — missing buffer address validation before I/O
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/network_buffers.rs`
+- **Шаблон сообщения:**
+
+```text
+call to `{name}` passes a buffer address without a preceding `buf_addr != 0` validation
+```
+
+**Подсказка:** validate the buffer descriptor first: `if io.len < 0 || (io.len > 0 && io.buf_addr == 0) { return false }`
+
+**Пример:**
+
+```bplus
+if io.len < 0 || (io.len > 0 && io.buf_addr == 0) { return false }
+let sent: i64 = net_send(socket: io.fd, buffer: io.buf_addr, length: io.len)
+```
+
+<a id="E0567"></a>
+
+### E0567 — ambiguous socket EOF handling
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/net_eof.rs`
+- **Шаблон сообщения:**
+
+```text
+`{name} == 0` (EOF) branch must return or break immediately instead of continuing the network loop
+```
+
+**Подсказка:** treat 0 as strict EOF: `if got == 0 { return NET_IO_ERROR }`; retry only on `got == NET_WOULD_BLOCK` (-2) and return immediately on any other negative result
+
+**Пример:**
+
+```bplus
+let got: i64 = net_recv(socket: sock, buffer: buf + total, length: remaining)
+if got > 0 {
+    total += got
+    idle_steps = 0
+} else if got == NET_WOULD_BLOCK {
+    idle_steps += 1
+} else {
+    return NET_IO_ERROR
+}
+```
+
+<a id="E0568"></a>
+
+### E0568 — signed address comparison
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/address_compare.rs`
+- **Шаблон сообщения:**
+
+```text
+signed address validity comparison with zero is forbidden; use `addr == 0` or `addr != 0`
+```
+
+**Подсказка:** compare addresses only against zero (`addr == 0` / `addr != 0`): higher-half kernel addresses are negative i64 values
+
+**Пример:**
+
+```bplus
+if io.buf_addr == 0 { return NET_ERROR }
+```
+
+<a id="E0569"></a>
+
+### E0569 — unmasked right shift on signed i64
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/shift_ops.rs`
+- **Шаблон сообщения:**
+
+```text
+right shift on signed i64 without a bit mask or proven non-negative value is forbidden
+```
+
+**Подсказка:** wrap the unpacking shift in a mask: `(value >> shift) & MASK`, or declare `value` as `i64[0..MAX]` / guard `value >= 0`
+
+**Пример:**
+
+```bplus
+let octet: i64 = (address >> shift) & NET_MAX_OCTET
+```
+
+<a id="E0570"></a>
+
+### E0570 — unproven left shift of a variable
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/shift_ops.rs`
+- **Шаблон сообщения:**
+
+```text
+left shift of a variable has no proven `0 <= value <= MAX_FOR_BITS` range bound
+```
+
+**Подсказка:** guard `value >= 0 && value <= MAX_FOR_BITS` or use a ranged `i64[0..MAX]` type before packing fields with `<<`
+
+**Пример:**
+
+```bplus
+if value < 0 || value > 255 { return false }
+let packed: i64 = value << 8
+```
+
+<a id="E0571"></a>
+
+### E0571 — repeated struct literal
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/struct_repeat.rs`
+- **Шаблон сообщения:**
+
+```text
+struct literal `{name}` is repeated 3 or more times in one function; extract a pure constructor
+```
+
+**Подсказка:** return the literal from one `pure fn` constructor and reuse it on every exit path
+
+**Пример:**
+
+```bplus
+pure fn packet_error() -> PacketResult { return PacketResult { code: -1, offset: 0, ok: false } }
+```
+
+<a id="E0572"></a>
+
+### E0572 — duplicated validator predicate
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/validator_dedup.rs`
+- **Шаблон сообщения:**
+
+```text
+condition duplicates the predicate of a `*_is_valid(...) -> bool` function; call the validator instead
+```
+
+**Подсказка:** replace the repeated field checks with a call to the existing `*_is_valid` predicate
+
+**Пример:**
+
+```bplus
+if !mmio_u16_valid(reg: reg) { return false }
+```
+
+<a id="E0573"></a>
+
+### E0573 — non-ASCII character in code or identifier
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/non_ascii.rs`
+- **Шаблон сообщения:**
+
+```text
+non-ASCII character outside string/char literals and comments is forbidden
+```
+
+**Подсказка:** replace homoglyphs and non-ASCII characters with their ASCII equivalents; only strings, chars and comments may contain Unicode
+
+**Пример:**
+
+```bplus
+let value = 1
+```
+
+<a id="E0574"></a>
+
+### E0574 — unsafe numeric parser accumulation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/numeric_parse.rs`
+- **Шаблон сообщения:**
+
+```text
+raw `* 10` / `+ digit` accumulation or non-digit `break` in a numeric parser is forbidden
+```
+
+**Подсказка:** use `checked_mul_i64` / `checked_add_i64` / `parse_i64` and return an error on non-digit characters
+
+**Пример:**
+
+```bplus
+let scaled: CheckedI64 = checked_mul_i64(accumulated, 10)
+if !scaled.ok { return option_err::<i64>(0) }
+```
+
+<a id="E0575"></a>
+
+### E0575 — CSPRNG failure fallback
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/csprng_guard_helpers.rs`
+- **Шаблон сообщения:**
+
+```text
+CSPRNG failure path must immediately return an empty/error value
+```
+
+**Подсказка:** check the CSPRNG result right after the call and return empty/error immediately; never continue with fallback entropy
+
+**Пример:**
+
+```bplus
+if csprng_fill(addr as *u8, 16) != 0 { return "" }
+```
+
+<a id="E0576"></a>
+
+### E0576 — leaked local allocation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/alloc_ownership_live.rs`
+- **Шаблон сообщения:**
+
+```text
+local allocation is not freed or ownership-transferred on every return path
+```
+
+**Подсказка:** call `mem_free` before every return including early returns, or transfer ownership; `#[init_alloc]` functions are exempt
+
+**Пример:**
+
+```bplus
+let raw = mem_alloc(16)
+if raw == 0 { return "" }
+mem_free(raw)
+return "ok"
+```
+
+<a id="E0577"></a>
+
+### E0577 — unvalidated delimiter concatenation
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/delimiter_concat.rs`
+- **Шаблон сообщения:**
+
+```text
+`str_concat` with a delimiter literal requires prior `str_find_byte(...) < 0` validation of each input
+```
+
+**Подсказка:** validate `str_find_byte(text: input, byte_val: DELIM, start: 0) < 0` before joining fields with a delimiter literal
+
+**Пример:**
+
+```bplus
+if str_find_byte(text: subject, byte_val: 124, start: 0) < 0 {
+    return str_concat(subject, "|")
+}
+```
+
+<a id="E0578"></a>
+
+### E0578 — duplicated concrete trait impls
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/specialization.rs`
+- **Шаблон сообщения:**
+
+```text
+2 or more concrete impls `Trait for Wrapper<Concrete>` have identical bodies; use one generic impl
+```
+
+**Подсказка:** replace the duplicated concrete impls with one generic impl over the wrapper type parameter
+
+**Пример:**
+
+```bplus
+impl<I: Iterator> Iterator for MapIter<I> { ... }
+```
+
+<a id="E0579"></a>
+
+### E0579 — pointer/length constructor without guard
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/ptr_len_ctor.rs`
+- **Шаблон сообщения:**
+
+```text
+`*_new`/`*_iter`/`*_view` constructor does not validate `len <= 0 || ptr == null` before storing
+```
+
+**Подсказка:** start with `if len <= 0 || ptr == null { return <empty safe value> }` before constructing the wrapper
+
+**Пример:**
+
+```bplus
+if length <= 0 || elements == null { return SliceIter::<T> { elements: elements, index: 0, length: 0 } }
+```
+
+<a id="E0580"></a>
+
+### E0580 — trailing semicolon on statement
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/trailing_semicolon.rs`
+- **Шаблон сообщения:**
+
+```text
+trailing `;` on a statement is forbidden in B-Plus
+```
+
+**Подсказка:** remove the trailing `;`; statements end at the newline, and `bpc fix --write` applies the safe fix automatically
+
+**Пример:**
+
+```bplus
+let value: i64 = 1;
+```
+
+<a id="E0581"></a>
+
+### E0581 — MMIO access without validator call
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/mmio_access.rs`
+- **Шаблон сообщения:**
+
+```text
+hardware/MMIO access function must call its matching `*_valid` validator inside the operation
+```
+
+**Подсказка:** add `if !mmio_u16_valid(reg: reg) { return ... }` at the top of the read/write function; validation only in `*_new` is insufficient
+
+**Пример:**
+
+```bplus
+fn mmio_u16_read(reg: &MmioU16) -> Option<i64> {
+    if !mmio_u16_valid(reg: reg) { return Option::<i64>.None }
+    return Option::<i64>.Some(mmio_read_u16(reg.addr))
+}
+```
+
+<a id="E0582"></a>
+
+### E0582 — tautological absolute-limit bounds check
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/tautological_bound.rs`
+- **Шаблон сообщения:**
+
+```text
+tautological bounds check against an absolute type limit (`x < I64_MIN`, `x > I64_MAX`, `x >= I64_MIN`, `x <= I64_MAX`)
+```
+
+**Подсказка:** remove the check against the absolute type limit and compare against a meaningful business/range bound instead
+
+**Пример:**
+
+```bplus
+if value < 0 || value > MAX_VALUE { return false }
+```
+
+<a id="E0583"></a>
+
+### E0583 — bare zero return on read validation failure
+
+- **Слой:** `strict`
+- **Где выдаётся:** `crates/bpc-strict/src/checker/rules/hard_style/zero_read_error.rs`
+- **Шаблон сообщения:**
+
+```text
+`*_read` function returns bare `0` on a validation-failure path where 0 is a valid value
+```
+
+**Подсказка:** return `Option<T>` (`Option.None` for invalid, `Option.Some(0)` for real zero) or an explicit error status
+
+**Пример:**
+
+```bplus
+fn mmio_u16_read(reg: &MmioU16) -> Option<i64> {
+    if !mmio_u16_valid(reg: reg) { return Option::<i64>.None }
+    return Option::<i64>.Some(mmio_read_u16(reg.addr))
 }
 ```
 

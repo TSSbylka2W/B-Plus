@@ -1,0 +1,54 @@
+const CRC32_POLY: i64 = 3988292384
+const BIT7: i64 = 128
+const LOW7: i64 = 127
+const BYTE_MASK: i64 = 255
+
+fn crc_step(crc: i64, byte: i64) -> i64 {
+    let mixed: i64 = crc ^ byte
+    var value: i64 = mixed & BYTE_MASK
+    for index in 0..8 {
+        let shifted: i64 = (value >> 1) & LOW7
+        if (value & 1) != 0 {
+            value = shifted ^ (CRC32_POLY & 65535)
+        } else {
+            value = shifted
+        }
+    }
+    return value
+}
+
+fn gf256_xtime(value: i64) -> i64 {
+    let masked: i64 = value & BYTE_MASK
+    let low: i64 = masked & LOW7
+    let doubled: i64 = low * 2
+    if (masked & BIT7) != 0 {
+        return doubled ^ 27
+    }
+    return doubled
+}
+
+fn gf256_mul(first: i64, second: i64) -> i64 {
+    var left: i64 = first & BYTE_MASK
+    var right: i64 = second & BYTE_MASK
+    var product: i64 = 0
+    for index in 0..8 {
+        if (right & 1) != 0 {
+            product = product ^ left
+        }
+        left = gf256_xtime(left)
+        right = (right >> 1) & LOW7
+    }
+    return product
+}
+
+fn release_sequence(previous: i64) -> i64 {
+    return previous + 1
+}
+
+fn checksum_parity(first: i64, second: i64) -> i64 {
+    return (first ^ second) & 1
+}
+
+fn atomic_monotonic_index(value: i64, mask: i64) -> i64 {
+    return (value + 1) & mask
+}

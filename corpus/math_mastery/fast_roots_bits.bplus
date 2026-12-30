@@ -1,0 +1,53 @@
+const MASK32: i64 = 4294967295
+const HIGH31: i64 = 2147483647
+const SQRT_MAX_STEPS: i64 = 64
+
+fn integer_sqrt(value: i64) -> i64 {
+    if value <= 0 {
+        return 0
+    }
+    var guess: i64 = value
+    var next: i64 = (guess + 1) / 2
+    var steps: i64 = 0
+    while next < guess && steps < SQRT_MAX_STEPS {
+        guess = next
+        if guess <= 0 {
+            return 0
+        }
+        next = (guess + value / guess) / 2
+        steps = steps + 1
+    }
+    if next < guess && steps >= SQRT_MAX_STEPS {
+        return 0
+    }
+    return guess
+}
+
+fn test_sqrt(value: i64) -> bool {
+    let root: i64 = integer_sqrt(value)
+    return root * root <= value && (root + 1) * (root + 1) > value
+}
+
+fn reverse_bits32(value: i64) -> i64 {
+    var current: i64 = value & MASK32
+    var result: i64 = 0
+    for index in 0..32 {
+        result = ((result & HIGH31) * 2) | (current & 1)
+        current = (current >> 1) & HIGH31
+    }
+    return result
+}
+
+fn swap_adjacent_pairs(value: i64) -> i64 {
+    let even: i64 = (value & 6148914691236517205) & HIGH31
+    let odd: i64 = (value >> 1) & 6148914691236517205
+    return (even * 2) | odd
+}
+
+fn pade_numerator(value: i64) -> i64 {
+    return value * (15 + value * value)
+}
+
+fn pade_denominator(value: i64) -> i64 {
+    return 15 + 6 * value * value
+}

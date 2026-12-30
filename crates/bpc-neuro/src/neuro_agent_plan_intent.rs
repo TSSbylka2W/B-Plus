@@ -130,7 +130,7 @@ fn detect_loop(lower_name: &str, lower: &str) -> Option<TaskIntent> {
             lower,
             &[
                 "loop",
-                "for ",
+                "for loop",
                 "while",
                 "iterate",
                 "accumulate",
@@ -178,8 +178,8 @@ fn detect_binary(lower_name: &str, lower: &str, bool_return: bool) -> TaskIntent
     if has_any(lower, &["equal", "same", "=="]) || has_any(lower_name, &["equal", "same"]) {
         return TaskIntent::CompareEqual;
     }
-    let is_subtract = has_any(lower, &["subtract", "minus", "difference", "вычит", "разность"])
-        || has_any(lower_name, &["subtract", "minus", "difference"]);
+    let is_subtract = has_any(lower, &["subtract", "difference", "вычит", "разность"])
+        || has_any(lower_name, &["subtract", "difference"]);
     if is_subtract {
         return TaskIntent::Subtract;
     }

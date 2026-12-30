@@ -1,0 +1,34 @@
+const CACHE_LINE: i64 = 64
+const TILE: i64 = 8
+
+fn line_offset(index: i64) -> i64 {
+    return index & (CACHE_LINE - 1)
+}
+
+fn affine_schedule(row: i64, col: i64, skew: i64) -> i64 {
+    return (row + col * skew) * 256 + (col & 255)
+}
+
+fn tile_count(length: i64, tile: i64) -> i64 {
+    if tile <= 0 {
+        return 0
+    }
+    return (length + tile - 1) / tile
+}
+
+fn tiled_lane_index(row: i64, col: i64, cols: i64) -> i64 {
+    let row_tile: i64 = (row / TILE) * TILE
+    let col_tile: i64 = (col / TILE) * TILE
+    return (row_tile * cols + col_tile) & (CACHE_LINE - 1)
+}
+
+fn inner_stride_one(row: i64, cols: i64, col: i64) -> i64 {
+    return row * cols + col
+}
+
+fn trip_count(low: i64, high: i64, stride: i64) -> i64 {
+    if stride <= 0 || low >= high {
+        return 0
+    }
+    return (high - low + stride - 1) / stride
+}

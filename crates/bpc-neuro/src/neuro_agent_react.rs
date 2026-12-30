@@ -1,22 +1,21 @@
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
-use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask, verify_with_test};
+use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
 use crate::neuro_agent_codegen::{CodeGenRequest, generate_sources};
 use crate::neuro_agent_finish::{
     FailureDraft, SuccessInput, complete_success, failure_outcome,
 };
 use crate::neuro_agent_gen::repair_source;
+use crate::neuro_agent_oracle_flow::repair_and_verify;
 use crate::neuro_agent_plan::{TaskPlan, plan_task, vault_query_for};
 use crate::neuro_agent_react_util::{
     cargo_failure, dedup_sources, next_feedback, one_line, trace_repairs,
 };
-use crate::neuro_agent_semantic::{semantic_gate, semantic_summary};
+use crate::neuro_agent_semantic::semantic_summary;
 use crate::spiking_attention::SpikingAttention;
 use crate::vault_bridge::vault_slice_for;
-use crate::verify_pool::{
-    best_index, default_workers, dense_reward_vectors, verify_batch, verify_one,
-};
-use crate::verify_pool_types::{Reward, VerifyDiagnostic, VerifyRequest};
+use crate::verify_pool::{best_index, dense_reward_vectors};
+use crate::verify_pool_types::VerifyDiagnostic;
 use crate::Result;
 use std::path::Path;
 use std::time::Instant;
@@ -108,49 +107,6 @@ fn prepare_sources(
         generation.vault.len()
     ));
     (backend, sources, repaired_before)
-}
-
-fn repair_and_verify(
-    task: &AgentTask,
-    plan: &TaskPlan,
-    sources: &mut [String],
-) -> (Vec<Reward>, bool) {
-    let requests: Vec<VerifyRequest> = sources
-        .iter()
-        .map(|source| VerifyRequest::new(task.language, &task.target_file, source))
-        .collect();
-    let rewards = verify_batch(&requests, default_workers());
-    let mut checked = Vec::with_capacity(sources.len());
-    let mut repaired_inline = false;
-    for (index, mut reward) in rewards.into_iter().enumerate() {
-        let Some(source_slot) = sources.get_mut(index) else {
-            continue;
-        };
-        if !reward.passed {
-            let repaired = repair_source(source_slot, &reward.diagnostics, &task.signature);
-            if repaired != *source_slot {
-                let request = VerifyRequest::new(task.language, &task.target_file, &repaired);
-                let candidate = verify_one(&request);
-                if candidate.passed || candidate.value_milli >= reward.value_milli {
-                    *source_slot = repaired;
-                    reward = candidate;
-                    repaired_inline = true;
-                }
-            }
-        }
-        let request = VerifyRequest::new(task.language, &task.target_file, source_slot);
-        let tested = verify_with_test(task, &request, &reward);
-        let gated = semantic_gate(plan, source_slot, &tested);
-        let baseline = task.seed_source.as_deref();
-        let scored = crate::neuro_agent_opt::efficiency_reward(
-            gated,
-            task.optimize,
-            baseline,
-            source_slot,
-        );
-        checked.push(scored);
-    }
-    (checked, repaired_inline)
 }
 
 fn apply_optimization_meta(
@@ -245,7 +201,8 @@ pub fn run_react(
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
         let (tokens, token_rewards) = dense_reward_vectors(&tokenizer, &best_source, &best_reward);
         meta.token_count = tokens.len();
-        last_updates = brain.apply_token_rewards(&tokens, &tokens, &token_rewards);
+        last_updates =
+            crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &token_rewards);
         meta.trace.push(format!(
             "Verify iteration={} reward={} passed={} semantic={}", iteration.saturating_add(1),
             best_reward.value_milli, best_reward.passed, meta.semantic

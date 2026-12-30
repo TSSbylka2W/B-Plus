@@ -102,6 +102,8 @@ pub fn complete_success(
         input.source,
         input.reward_milli,
     )?;
+    let bottom_up = crate::bottom_up::process_success(root, task, input.source)
+        .unwrap_or_default();
     if task.optimize && !meta.optimizations_applied.is_empty() {
         let _ = crate::vault_bridge_opt::record_optimization(
             root,
@@ -123,6 +125,9 @@ pub fn complete_success(
         backend: input.backend,
         stdp_updates: input.updates,
         vault_update,
+        bottom_up_functions: bottom_up.functions,
+        bottom_up_verified: bottom_up.verified,
+        bottom_up_stored: bottom_up.stored,
         ..AgentOutcome::default()
     };
     apply_meta(&mut outcome, meta);

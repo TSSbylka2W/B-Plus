@@ -1,6 +1,7 @@
 use crate::neuro_agent_opt::estimate_cost;
 use crate::neuro_agent_opt_laws::formula_line;
 use crate::vault_bridge::VaultUpdate;
+use crate::verify_pool_types::CodeLanguage;
 use crate::{NeuroError, Result};
 use bpc_vault::{Node, default_index_path, load_index, write_index_file};
 use std::fs;
@@ -107,4 +108,74 @@ pub fn record_optimization(
         nodes: vault.nodes.len(),
         path: path.to_string_lossy().into_owned(),
     })
+}
+
+fn save_updated(root: &std::path::Path, vault: &bpc_vault::Vault, inserted: usize) -> Result<VaultUpdate> {
+    let path = default_index_path(root);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| {
+            NeuroError::Io(format!("cannot create vault dir: {error}"))
+        })?;
+    }
+    write_index_file(&path, &vault.to_bytes()).map_err(NeuroError::Io)?;
+    Ok(VaultUpdate {
+        applied: true,
+        inserted,
+        nodes: vault.nodes.len(),
+        path: path.to_string_lossy().into_owned(),
+    })
+}
+
+pub fn store_function_signature(
+    root: &std::path::Path,
+    target: &str,
+    language: CodeLanguage,
+    index: usize,
+    signature: &str,
+) -> Result<VaultUpdate> {
+    let mut vault = load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let stamp = sanitize(target);
+    let lang = language.label();
+    let id = format!("mem-bottom-sig-{stamp}-{index}");
+    let title = format!("{target} function {index}");
+    let body: String = signature.chars().take(600).collect();
+    let inserted = usize::from(vault.insert(Node::new(
+        &id,
+        1,
+        &title,
+        &["neuro", "signature", "bottom-up", lang],
+        &body,
+    )));
+    save_updated(root, &vault, inserted)
+}
+
+pub fn record_formula(
+    root: &std::path::Path,
+    seed: &str,
+    before: &str,
+    after: &str,
+    reward_milli: i32,
+) -> Result<VaultUpdate> {
+    let mut vault = load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let hash = fnv(&format!("{seed}:{after}"));
+    let id = format!("mem-formula-{}-{hash:08x}", sanitize(seed));
+    let title = format!("Evolutionary formula {seed}");
+    let pattern: String = after.chars().take(480).collect();
+    let body = format!(
+        "seed={seed} reward={reward_milli} cost={}->{} pattern={}",
+        estimate_cost(before),
+        estimate_cost(after),
+        pattern.replace('\n', " ")
+    );
+    let mut inserted = 0_usize;
+    if vault.insert(Node::new(
+        &id,
+        6,
+        &title,
+        &["optimization", "formula", "evolution", "neuro", "l6", "higher-math"],
+        &body,
+    )) {
+        inserted = 1;
+    }
+    save_updated(root, &vault, inserted)
 }

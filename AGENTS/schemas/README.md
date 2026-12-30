@@ -59,7 +59,7 @@ Edit = { start : ℕ, end : ℕ, replacement : Text }
 {"schema":"bpc.explain/1","id":"E0403","title":"duplicate match arm","stage":"strict","message":"duplicate match arm pattern","help":"remove the arm that repeats an earlier pattern","example":"match x { 0 => 1, 0 => 2, _ => 3 }","docs":"AGENTS/ERROR_CODES.md#E0403"}
 ```
 
-Все 8 полей обязательны; `schema = "bpc.explain/1"`; каталог содержит 119
+Все 8 полей обязательны; `schema = "bpc.explain/1"`; каталог содержит 187
 кодов; `docs = "AGENTS/ERROR_CODES.md#" + id`.
 
 ## 4. `BPC_DIAG_LOG`

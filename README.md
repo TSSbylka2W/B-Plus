@@ -8,7 +8,7 @@
 view-структуры `field Name : Bytes<N>`, векторы `u8x16`/`BitPlane<N>`,
 автоматы `state` с `timeout` и `final state`. Название языка пишется
 **B-Plus** (не `B+`); исходники — `.bplus`. Компилятор
-`bpc` (`0.0.0.10`) написан на Rust (workspace из 17 крейтов, edition 2024)
+`bpc` (`0.0.0.10`) написан на Rust (workspace из 24 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
 внешнего линкера, libc и CRT.
 
@@ -63,9 +63,9 @@ Inv 3.  e₁ : iN, e₂ : iN  ⇒  e₁ / e₂ : iN требует e₂ ≠ 0
         (статически: E0411/E0412/E0448/E0449; иначе runtime-проверка)
 Inv 4.  x : T, займы: borrows(x) = shared* ⊕ exclusive?
         (один &mut XOR любое число &T; E0333/E0334)
-Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
-        (kernel32.dll: 18, kernelbase.dll: 3, ws2_32.dll: 19),
-        DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 байт
+Inv 5.  PE-образ: 60 = 38 + 3 + 19 слотов импорта
+        (kernel32.dll: 38, kernelbase.dll: 3, ws2_32.dll: 19),
+        DESCRIPTOR_SIZE = 80, IAT_SIZE = 60 · 8 = 480 байт
         (crates/bpc-backend/src/imports.rs)
 ```
 
@@ -92,7 +92,7 @@ Inv 5.  PE-образ: 40 = 18 + 3 + 19 слотов импорта
 ```text
 Emp 1 (2026-12-23). `cargo test --workspace` — все тесты зелёные, fmt/clippy
 чисты; E2E Windows — 82/82, включая `tls` (debug и release, `--backend llvm`).
-Emp 1.1. Linux-цель: 77/77 на 2026-12-22 (3 Windows-only пропущены).
+Emp 1.1. Linux-цель: 79/79 на 2026-12-30 (3 Windows-only пропущены).
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
 Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
         benchmarks/RESULTS.md, 2026-12-22 18:35, 7 измерений):
@@ -116,7 +116,8 @@ Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 зад
 Каноническая запись B-Plus — выражения, диапазоны, контракты и модели
 памяти, а не императивные цепочки операторов. Грамматика ядра — `Def 1`,
 §2.1 [FORMAL.md](docs/FORMAL.md); полные правила —
-[docs/language/README.md](docs/language/README.md).
+[docs/language/README.md](docs/language/README.md); математическая модель с
+формулами и объяснением решений — [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md).
 
 `when` — выражение с обязательной ветвью `_` (без неё `E0335`), `~>` —
 левоассоциативный конвейер (`x ~> f(a)` = `f(x, a)`, приоритет ниже `||`),
@@ -311,7 +312,7 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | Модули | `import "path.bplus"`, `std/*.bplus` | `mod`, crate, Cargo |
 | Точка входа | `fn main()`, `entry main {}`, `async fn main()` | `fn main()` |
 | Операторы | фиксированный приоритет, без перегрузки; конвейер `~>` ниже `\|\|` | перегрузка через `std::ops` |
-| Проверка | 119 кодов `E0xxx`, `bpc explain`, машинные `fixes` | rustc / clippy |
+| Проверка | 187 кодов `E0xxx`, `bpc explain`, машинные `fixes` | rustc / clippy |
 
 Полное описание синтаксиса и семантики: [docs/language/README.md](docs/language/README.md)
 (RU) и [docs/language/en/README.md](docs/language/en/README.md) (EN).
@@ -324,10 +325,17 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 |---|---|
 | [docs/README.md](docs/README.md) | индекс документации |
 | [docs/FORMAL.md](docs/FORMAL.md) | формальная модель, теоремы, границы доказанного |
+| [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md) | математическая модель языка и объяснение решений |
+| [docs/MATH.md](docs/MATH.md) | сводная шпаргалка формул всего проекта |
+| [docs/NEURO.md](docs/NEURO.md) | нейро-подсистема: SNN, 7D, алгебры, агент |
+| [docs/VAULT.md](docs/VAULT.md) | 7D vault, BM25, MCP-память |
+| [docs/RUNTIME.md](docs/RUNTIME.md) | рантайм, бэкенды, PE/ELF, сервисы, GPU |
+| [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |
+| [docs/TOOLING.md](docs/TOOLING.md) | CLI, LSP, MCP, диагностика и фиксы |
 | [docs/LANGUAGE.md](docs/LANGUAGE.md) | хартия языка |
 | [docs/language/README.md](docs/language/README.md) | справочник языка по темам |
 | [docs/language/en/README.md](docs/language/en/README.md) | English reference |
-| [docs/language/diagnostics.md](docs/language/diagnostics.md) | диагностика, 119 кодов |
+| [docs/language/diagnostics.md](docs/language/diagnostics.md) | диагностика, 187 кодов |
 | [docs/language/en/diagnostics.md](docs/language/en/diagnostics.md) | diagnostics (EN) |
 | [AGENTS/ERROR_CODES.md](AGENTS/ERROR_CODES.md) | каталог кодов |
 | [AGENTS/ARCHITECTURE.md](AGENTS/ARCHITECTURE.md) | архитектура |
@@ -710,6 +718,14 @@ crates/
   bpc-cli           бинарник bpc и команды
   bpc-proto         протокольные типы
   bpc-sys           сокеты, события, SIMD
+  bpc-services      детерминированные сервисы: часы, ФС, RNG, сеть, stdio
+  bpc-lsp           языковой сервер LSP 2.0
+  bpc-mcp-host      MCP-хост для агентов
+  bpc-mem-mcp       MCP-сервер памяти 7D vault
+  bpc-vault         7D vault: индексы, BM25, бит-планы
+  bpc-synth         e-graph, аксиомы, доказательный синтез
+  bpc-verify        7-осевая верификация и дифференциальные кампании
+  bpc-neuro         SNN, 7D-состояние, нейро-агент
 examples/           примеры .bplus
 std/                стандартная библиотека
 tests/e2e/          E2E-кейсы и раннер
@@ -756,13 +772,13 @@ Compilation pipeline and invariants:
 ```text
 compile = backend ∘ verify_MIR ∘ optimize ∘ lower_MIR
         ∘ lower_HIR ∘ strict ∘ typecheck ∘ resolve ∘ load
-PE imports: 40 = 18 (kernel32) + 3 (kernelbase) + 19 (ws2_32)
-DESCRIPTOR_SIZE = 80, IAT_SIZE = 40 · 8 = 320 bytes
+PE imports: 60 = 38 (kernel32) + 3 (kernelbase) + 19 (ws2_32)
+DESCRIPTOR_SIZE = 80, IAT_SIZE = 60 · 8 = 480 bytes
 ```
 
 No mechanical formal proof exists; the limits are listed in
-[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 724 workspace tests;
-E2E 80 on Windows and 77 on the Linux target (release `bpc` binary);
+[docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 1187 workspace tests;
+E2E 82 on Windows and 79 on the Linux target (release `bpc` binary);
 benchmarks (B-Plus/Rust by min, 26 tasks, 2026-12-22 18:35, 7 runs):
 field_stream 0.20, matmul_large 0.51, parallel_reduce 0.56, loop_sum 0.57,
 mpmc_pipeline 0.60, conv2d_stencil 0.68, varint_decode 0.69, chacha20 0.75,
@@ -897,7 +913,7 @@ and labelled there as the archive
 | Modules | `import "path.bplus"`, `std/*.bplus` | `mod`, crate, Cargo |
 | Entry | `fn main()`, `entry main {}`, `async fn main()` | `fn main()` |
 | Operators | fixed precedence, no overloading; `~>` pipeline below `\|\|` | overloading via `std::ops` |
-| Diagnostics | 119 codes `E0xxx`, `bpc explain`, machine `fixes` | rustc / clippy |
+| Diagnostics | 187 codes `E0xxx`, `bpc explain`, machine `fixes` | rustc / clippy |
 
 ## Bounded optimizer passes
 

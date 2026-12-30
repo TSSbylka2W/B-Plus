@@ -5,6 +5,7 @@ use crate::layout_map::layout_passport_node;
 use crate::model::{MAX_NODES, Node, Vault};
 use crate::ops_matrix::ops_matrix_node;
 use crate::pipeline::pipeline_nodes;
+use crate::primitives::corpus_primitive_nodes;
 use crate::strict::strict_nodes;
 use crate::tree::tree_nodes;
 use crate::workspace::{default_index_path, load_index, scan_workspace_with_limit};
@@ -21,6 +22,9 @@ pub fn is_memory_node(node: &Node) -> bool {
 
 pub fn assemble_vault(root: &Path, preserved: &[Node]) -> Vault {
     let mut vault = builtin_vault();
+    for node in corpus_primitive_nodes(root) {
+        let _ = vault.insert(node);
+    }
     for node in strict_nodes(root) {
         let _ = vault.insert(node);
     }

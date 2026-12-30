@@ -4,7 +4,7 @@
 
 METAL is the domain of functions, variables, types, structs, pointers and
 control flow. There is no state machine: execution starts at `main` and runs
-top to bottom. The GPU side (`pipeline`, HLSL generation) also belongs to
+top to bottom. The GPU side (`#[gpu]` kernels and `pipeline`) also belongs to
 METAL; there is no separate GPU domain.
 
 ```bplus
@@ -96,7 +96,44 @@ Invariants:
 
 Reference: `examples/stage9_unified.bplus` (native and `emit-llvm`).
 
-## 6. Bare metal (freestanding)
+## 6. GPU in METAL: `#[gpu]` and `pipeline`
+
+- `#[gpu] fn name(args...)` is a compute kernel. Such functions lower through
+  MIR to PTX (`bpc ptx`, defaults `.version 8.8`, `.target sm_120`, flag
+  `--sm`) and SPIR-V (`bpc spirv`, version 1.5, `GLCompute`,
+  `--local-size X,Y,Z`, default `64,1,1`). PTX/SPIR-V expose `gpu_*` builtins
+  (work-item/block/grid identifiers, `gpu_barrier`, `f32` math, `gpu_popc`,
+  `gpu_dp4a`, `gpu_atomic_add_i64`/`gpu_atomic_add_f32`/`gpu_atomic_cas_i64`)
+  and `parallel_batch(count, workers, shared, scratch_bytes, step)`.
+- `pipeline` is a graph of passes and resources (`input`/`transient`/`output`/
+  `texture*`/`structured`/`rwstructured`) and lowers to `HirPipeline` and HLSL
+  (`bpc hlsl`: `Texture2D`/`RWTexture2D` with `tN`/`uN`, `StructuredBuffer`/
+  `RWStructuredBuffer`, `[numthreads]`, `#include
+  "/Engine/Public/Platform.ush"`).
+- GPU resource structs must be `#[repr(C)]` with natural/HLSL layout, without
+  `#[packed]` (`E0325`) or `#[align]` (`E0327`); a top-level structured-buffer
+  element has a non-zero size divisible by 16 bytes (`E0327`). Big-endian
+  fields are rejected in GPU structs.
+- The language also provides SIMD vectors `Simd<T,N>`/`TxN` (see
+  [types.md](types.md)); their operations and builtins `simd_max`/
+  `simd_cmpeq`/`simd_movemask`/`simd_reduce_max` work in `#[gpu]` kernels too
+  (warp/subgroup).
+
+```bplus
+#[gpu]
+fn scale(input: *u64, output: *u64, count: i64[0..64]) {
+    let id: i64 = gpu_global_id()
+    if id < count {
+        output[id] = input[id] + 1
+    }
+}
+```
+
+Why: one MIR pipeline and one set of builtins provide portable kernels
+(NVIDIA PTX, Vulkan SPIR-V, HLSL) without a separate GPU language; layout is
+checked before code generation, so buffers need no conversion.
+
+## 7. Bare metal (freestanding)
 
 `--freestanding` (or `--target x86_64-none`) disables syscalls, imports and the
 PE/ELF runtime. Available: `asm!`/privileged intrinsics, typed MMIO

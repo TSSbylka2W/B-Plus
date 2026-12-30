@@ -180,28 +180,50 @@ expression (`sizeof(value)`, `sizeof(&value)`); struct and enum names resolve
 as types first. Sizes follow `LayoutEngine` (`#[packed]`/`#[align]` honored);
 references and pointers occupy 8 bytes. See `examples/sizeof.bplus`.
 
-## 8. Vectors
+## 8. Vectors and SIMD
 
-Built-in fixed-size vector types (16 or 32 bytes):
+A vector type is `Simd<T, N>` or the equivalent `TxN` form:
 
 ```text
-16B: u8x16, i8x16, u16x8, i16x8, u32x4, i32x4, u64x2, i64x2
-32B: u8x32, i8x32, u16x16, i16x16, u32x8, i32x8, u64x4, i64x4
+T ∈ {i8, u8, i16, u16, i32, u32, i64, u64, f32, f64}
+1 ≤ N ≤ 64,   N · sizeof(T) ≤ 256 bytes
+examples: Simd<u8, 16> = u8x16, Simd<i32, 8> = i32x8,
+          Simd<f32, 4> = f32x4, Simd<f64, 2> = f64x2
 ```
 
-- `+`, `-`, `^`, `&`, `|`, `~` are element-wise; overflow wraps modulo the
-  element width;
-- `==`, `!=` return `bool`: true when every byte (lane) matches (differs for
-  `!=`);
-- create and read with same-size casts: `let v: u8x32 = init as u8x32`,
-  `let out: [32]u8 = v as [32]u8`; cross-size casts are `E0303`, unsupported
-  operations are `E0302`;
-- the native backend checks CPUID/XGETBV: 32-byte operations use YMM under
-  AVX2 and an SSE2 fallback otherwise; 16-byte operations always use SSE2;
-- VM, native and LLVM backends must agree (`tests/differential.rs`,
-  `examples/vectors.bplus`).
+`Bytes<N>` (`N > 0`) and `BitPlane<N>` (`N mod 8 = 0`,
+`N/8 ∈ {1,2,4,8,16,32}`) are built in as well.
 
-Not supported: ordering comparisons, shifts, gather/scatter, masked loads.
+- Integer vectors: `+`, `-`, `&`, `|`, `^`, `~`, `==`, `!=`; float vectors:
+  `+`, `-`, `*`, `/`, `==`, `!=`. Operations are element-wise; integer
+  overflow wraps modulo the element width (`wrap_w`).
+- `==`/`!=` return `bool`: true when all lanes match (or differ);
+  ordering comparisons `<=`, `<`, `>=`, `>` also return `bool` and are true
+  when the condition holds in every lane.
+- Vector casts keep the same byte size: `let v: u8x32 = init as u8x32`,
+  `let out: [32]u8 = v as [32]u8`; a different-size cast is `E0303`, an
+  unsupported operation is `E0302`, division by a literal zero is `E0329`.
+
+SIMD builtins:
+
+| Function | Result | Meaning |
+|----------|--------|---------|
+| `simd_max(a, b)` | vector `a` | lane-wise `max(a_i, b_i)` |
+| `simd_cmpeq(a, b)` | vector `a` | lane mask: all ones or 0 |
+| `simd_movemask(v)` | `i64` | bit `i` = high bit of lane `v_i` |
+| `simd_reduce_max(v)` | scalar `T` | maximum across all lanes |
+
+Builtin errors: wrong argument count — `E0305`, non-vector argument or
+mismatched vector types — `E0306`.
+
+Native backend: 16-byte operations use SSE2; 32-byte operations use AVX2
+when CPUID/XGETBV confirms it, otherwise two 16-byte SSE2 passes; other
+sizes use a lane-by-lane scalar path with the same result. VM, native and
+LLVM backends must agree (`tests/differential.rs`,
+`crates/bpc-cli/tests/simd_builtins.rs`).
+
+Not supported: vector shifts, gather/scatter, masked loads, integer vector
+division.
 
 ## 9. Status
 
@@ -211,7 +233,8 @@ Not supported: ordering comparisons, shifts, gather/scatter, masked loads.
 | `f64`/`f32`, SSE2 arithmetic | ✅ | `examples/floats.bplus` |
 | string literals and escapes | ✅ | unit/E2E |
 | `i8`, `i16`, `u8`, `u16`, `u32` | ✅ | unit/E2E |
-| 16/32-byte vectors | ✅ | `tests/differential.rs` |
+| `Simd<T,N>`/`TxN`, float vectors, comparisons | ✅ | `tests/differential.rs` |
+| `simd_max`/`simd_cmpeq`/`simd_movemask`/`simd_reduce_max` | ✅ | `simd_builtins.rs` |
 
 ## 10. See also
 

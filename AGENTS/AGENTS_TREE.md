@@ -1,16 +1,13 @@
 # Дерево `AGENTS/` и правила поддержки
 
-Срез на 2026-12-26. Файлы каталога — рабочая документация для разработчиков
+Срез на 2026-12-30. Файлы каталога — рабочая документация для разработчиков
 и ИИ-агентов; источник истины по поведению — Rust-код в `crates/` и тесты.
-Дерево `crates/` (включая `opt_lattice*`, `opt_monoid*`, `opt_polyhedral*`,
-`opt_hetero*`, `opt_soa_*`, `opt_synth_*`, `opt_whole_*`, `opt_cfg_thread`,
-`opt_granlund*`, `opt_roofline*`, `opt_licm*`,
-`bpc-sys/src/topology.rs`, `bpc-hir/src/builtins_lookup.rs`,
-`bpc-backend/src/{imports_table,assembler_tests,file_dir}.rs`,
-`bpc-backend/src/file_dir/*`, `bpc-typecheck/src/checker/builtins_io.rs`,
-`bpc-cli/tests/file_dirs.rs`, `bpc-cli/src/check_cache*.rs`,
-`bpc-parser/src/effects_tests.rs`, `bpc-parser/src/parser/item_clauses.rs`,
-`bpc-strict/src/checker/rules/capabilities_needs.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
+Дерево `crates/` (включая SIMD/GPU-модули `bpc-backend/src/{emit_vector*,
+simd_runtime,cpu_features,perf_*,gpu_fma,gpu_inline*,ptx/,spirv/,
+metal_transport}.rs`, `bpc-sys/src/{simd,nvcuda*}.rs`, `bpc-cli/src/{gpu_cmd*,
+gpu_exec*,hlsl*,neuro*}.rs`, модули `bpc-neuro`, `bpc-vault`, `bpc-services`,
+`opt_*`, `bpc-typecheck/src/{checker/builtins_simd,checker/gpu_builtins,
+layout/gpu}.rs`) и `benchmarks/` (26 пар) ведётся в `TREE.md`.
 
 ## 1. Состав
 
@@ -25,7 +22,7 @@ C:\B-Plus\AGENTS\
 ├── PLATFORMS.md           PE32+/ELF64/freestanding, ABI, импорт, DLL, E2E
 ├── COMMANDS.md            сборка, проверки, команды bpc, E2E, коды возврата
 ├── STRICTNESS.md          абстрактная область и правила bpc-strict
-├── ERROR_CODES.md         сгенерированный каталог: 119 активных кодов
+├── ERROR_CODES.md         каталог: 187 активных кодов
 ├── AI_ERRORS.md           Diagnostic как API, рендеры, JSON, explain, журнал
 ├── RUST_LAYER.md          крейты, границы, правила Rust-слоя
 ├── TREE.md                дерево репозитория
@@ -49,6 +46,7 @@ C:\B-Plus\AGENTS\
 | Сборка, тесты, команды | `COMMANDS.md`, `GOTCHAS.md`, `STATUS.md` |
 | Изменение компилятора | `INTERNALS.md`, `RUST_LAYER.md`, `../CODE_RULES.md` |
 | Платформы, бэкенд, E2E | `PLATFORMS.md`, `DEPENDENCIES.md`, `GOTCHAS.md` |
+| SIMD, GPU, рантайм, нейро | `../docs/RUNTIME.md`, `../docs/NEURO.md`, `../docs/MATH.md`, `../docs/LANGUAGE_MODEL.md` |
 | Диагностика и коды | `AI_ERRORS.md`, `ERROR_CODES.md`, `schemas/README.md`, `STRICTNESS.md` |
 | Формальные утверждения | `../docs/FORMAL.md` |
 | Поиск по репозиторию | `TREE.md` |
@@ -63,7 +61,7 @@ C:\B-Plus\AGENTS\
 3. **Каталог кодов.** `ERROR_CODES.md` и таблицы
    `docs/language[/en]/diagnostics.md` генерируются из `explain_*.rs`;
    руками не правятся. Полноту проверяет `explain_tests.rs`:
-   `ACTIVE_CODES` = множество карточек (119).
+   `ACTIVE_CODES` = множество карточек (187).
 4. **Схемы.** `diagnostic.schema.json`, `explain.schema.json`,
    `diag_log.schema.json` меняются только вместе с сериализацией
    (`bpc-diagnostics::json`, `bpc-cli::explain`, `bpc-cli::diag_log`) и

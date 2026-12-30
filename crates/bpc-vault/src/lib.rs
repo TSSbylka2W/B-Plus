@@ -20,6 +20,7 @@ mod graph;
 mod ident;
 mod imports;
 mod incremental;
+mod index_cache;
 mod knowledge;
 mod knowledge_base;
 mod knowledge_canonical;
@@ -33,6 +34,7 @@ mod nodetarget;
 mod note_gate;
 mod ops_matrix;
 mod pipeline;
+mod primitives;
 mod query;
 mod queryboost;
 mod ranking;
@@ -70,6 +72,9 @@ pub use corpus::{ALL_LAYERS, CORE_LAYERS, SANDBOX_LAYERS};
 pub use fileview::{file_briefing, file_briefing_mode, parse_line_range};
 pub use ident::query_identifiers;
 pub use imports::extract_imports;
+pub use index_cache::{
+    builtin_vault_shared, clear_cache, load_index_shared, vault_shared_for,
+};
 pub use knowledge::builtin_vault;
 pub use linecheck::{
     MAX_FILE_LINES, WARN_FILE_LINES, comment_lines, comment_warning, line_warning,
@@ -80,6 +85,7 @@ pub use knowledge_canonical::canonical_fix;
 pub use knowledge_opt::{
     OPTIMIZATION_FORMULAS, OptimizationFormula, add_math_laws, optimization_formula,
 };
+pub use primitives::{add_primitives, corpus_primitive_nodes};
 pub use model::{FORMAT_VERSION, MAX_NODES, Node, Vault, extract_links, tokenize};
 pub use note_gate::{MAX_NOTE_CHARS, note_is_fresh, validate_note};
 pub use query::{DEFAULT_BUDGET, QueryOptions, Slice, query, query_ref, unix_now};

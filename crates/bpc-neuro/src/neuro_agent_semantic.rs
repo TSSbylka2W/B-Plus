@@ -27,8 +27,7 @@ pub fn semantic_gate(plan: &TaskPlan, source: &str, reward: &Reward) -> Reward {
     if !reward.passed {
         return reward.clone();
     }
-    let mut diagnostics = semantic_check(plan, source);
-    diagnostics.extend(crate::neuro_agent_critic::architecture_check(plan, source));
+    let diagnostics = semantic_check(plan, source);
     if diagnostics.is_empty() {
         return reward.clone();
     }

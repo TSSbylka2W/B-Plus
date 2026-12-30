@@ -1,7 +1,7 @@
 use crate::bitplane::BitPlane;
 use crate::store::VaultRef;
 use crate::text::node_tokens;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use crate::text::{extract_links, tokenize};
 
@@ -38,6 +38,7 @@ pub struct Vault {
     pub nodes: Vec<Node>,
     pub token_index: BTreeMap<String, BitPlane>,
     pub layer_index: [BitPlane; 7],
+    ids: BTreeSet<String>,
 }
 
 impl Vault {
@@ -46,7 +47,7 @@ impl Vault {
     }
 
     pub fn insert(&mut self, node: Node) -> bool {
-        if self.nodes.len() >= MAX_NODES || self.nodes.iter().any(|item| item.id == node.id) {
+        if self.nodes.len() >= MAX_NODES || self.ids.contains(&node.id) {
             return false;
         }
         let index = self.nodes.len();
@@ -55,6 +56,7 @@ impl Vault {
         for token in node_tokens(&node) {
             self.token_index.entry(token).or_default().insert(index);
         }
+        self.ids.insert(node.id.clone());
         self.nodes.push(node);
         true
     }
@@ -62,6 +64,7 @@ impl Vault {
     pub fn rebuild_index(&mut self) {
         self.token_index.clear();
         self.layer_index = std::array::from_fn(|_| BitPlane::empty());
+        self.ids = self.nodes.iter().map(|node| node.id.clone()).collect();
         for (index, node) in self.nodes.iter().enumerate() {
             let layer = usize::from(node.layer.clamp(1, 7) - 1);
             self.layer_index[layer].insert(index);
@@ -85,6 +88,7 @@ impl Vault {
             return None;
         }
         let removed = self.nodes.remove(index);
+        self.ids.remove(&removed.id);
         self.rebuild_index();
         Some(removed)
     }
@@ -93,14 +97,20 @@ impl Vault {
         if start > self.nodes.len() || start.saturating_add(nodes.len()) > MAX_NODES {
             return false;
         }
-        for (offset, node) in nodes.iter().enumerate() {
-            if self.nodes.iter().take(start).any(|old| old.id == node.id)
-                || nodes.iter().take(offset).any(|old| old.id == node.id)
-            {
+        let mut seen: BTreeSet<&str> = self
+            .nodes
+            .iter()
+            .take(start)
+            .map(|node| node.id.as_str())
+            .collect();
+        for node in &nodes {
+            if !seen.insert(node.id.as_str()) {
                 return false;
             }
         }
+        let ids: BTreeSet<String> = seen.into_iter().map(str::to_owned).collect();
         self.nodes.truncate(start);
+        self.ids = ids;
         let mut keep = BitPlane::empty();
         for index in 0..start {
             keep.insert(index);
@@ -126,11 +136,7 @@ impl Vault {
 
     pub fn replace_node(&mut self, index: usize, node: Node) -> bool {
         if index >= self.nodes.len()
-            || self
-                .nodes
-                .iter()
-                .enumerate()
-                .any(|(other, existing)| other != index && existing.id == node.id)
+            || (self.ids.contains(&node.id) && self.nodes.get(index).is_some_and(|old| old.id != node.id))
         {
             return false;
         }
@@ -147,6 +153,8 @@ impl Vault {
         for token in node_tokens(&node) {
             self.token_index.entry(token).or_default().insert(index);
         }
+        self.ids.remove(&self.nodes[index].id);
+        self.ids.insert(node.id.clone());
         self.nodes[index] = node;
         self.token_index.retain(|_, plane| plane.count() > 0);
         true

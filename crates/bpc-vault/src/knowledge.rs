@@ -3,6 +3,7 @@ use crate::knowledge_canonical::add_canonical_fixes;
 use crate::knowledge_errors::add_errors;
 use crate::knowledge_opt::{add_math_laws, add_optimizations};
 use crate::model::Vault;
+use crate::primitives::add_primitives;
 use crate::subsystems::add_subsystems;
 
 pub fn builtin_vault() -> Vault {
@@ -16,5 +17,6 @@ pub fn builtin_vault() -> Vault {
     add_errors(&mut vault);
     add_canonical_fixes(&mut vault);
     add_subsystems(&mut vault);
+    add_primitives(&mut vault);
     vault
 }

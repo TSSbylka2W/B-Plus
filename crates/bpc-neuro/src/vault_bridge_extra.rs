@@ -32,6 +32,77 @@ fn neighbor_score(node: &Node, parent: &str, stem: &str, target: &str) -> usize 
     score
 }
 
+fn type_tokens(text: &str) -> Vec<String> {
+    let lower = text.to_ascii_lowercase();
+    let mut tokens: Vec<String> = Vec::new();
+    for word in lower.split(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_') {
+        let mapped = match word {
+            "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
+            | "bool" | "char" | "str" | "string" | "vec" | "option" | "result" | "slice"
+            | "tuple" => Some(word),
+            _ => None,
+        };
+        if let Some(token) = mapped
+            && !tokens.iter().any(|item| item == token)
+        {
+            tokens.push(token.to_owned());
+        }
+    }
+    if lower.contains("&str") && !tokens.iter().any(|item| item == "str") {
+        tokens.push("str".to_owned());
+    }
+    if lower.contains("&[") && !tokens.iter().any(|item| item == "slice") {
+        tokens.push("slice".to_owned());
+    }
+    if lower.contains('(') && !tokens.iter().any(|item| item == "tuple") {
+        tokens.push("tuple".to_owned());
+    }
+    tokens
+}
+
+fn collapse(text: &str, limit: usize) -> String {
+    text.split_whitespace()
+        .collect::<Vec<&str>>()
+        .join(" ")
+        .chars()
+        .take(limit)
+        .collect()
+}
+
+pub fn typed_examples(vault: &Vault, signature: &str, limit: usize) -> Vec<String> {
+    let tokens = type_tokens(signature);
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let mut ranked: Vec<(usize, usize, String)> = vault
+        .nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| {
+            let body = node.body.to_ascii_lowercase();
+            let matches = tokens.iter().filter(|token| body.contains(token.as_str())).count();
+            if matches == 0 {
+                return None;
+            }
+            let layer_bonus = if node.layer >= 4 { 2 } else { 1 };
+            let score = matches.saturating_mul(4).saturating_add(layer_bonus);
+            let example = format!("{} :: {}", node.title, collapse(&node.body, 150));
+            Some((score, index, example))
+        })
+        .collect();
+    ranked.sort_by(|left, right| {
+        right
+            .0
+            .cmp(&left.0)
+            .then_with(|| left.1.cmp(&right.1))
+    });
+    ranked
+        .into_iter()
+        .take(limit)
+        .map(|(_, _, line)| line)
+        .collect()
+}
+
 pub fn neighbor_lines(vault: &Vault, target: &str, limit: usize) -> Vec<String> {
     let normalized = target.replace('\\', "/");
     let parent = normalized.rsplit_once('/').map_or("", |(head, _)| head);

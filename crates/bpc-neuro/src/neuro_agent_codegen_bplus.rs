@@ -128,19 +128,6 @@ fn clamp_source(task: &AgentTask, plan: &TaskPlan) -> String {
     ];
     assemble(task, &top_consts(plan), &body)
 }
-fn clamp_when_source(task: &AgentTask, plan: &TaskPlan) -> String {
-    let primary = plan.primary_param();
-    let (low, high) = clamp_bounds(plan);
-    let body = vec![
-        "return when {".to_owned(),
-        format!("    {low} > {high} => {low},"),
-        format!("    {primary} < {low} => {low},"),
-        format!("    {primary} > {high} => {high},"),
-        format!("    _ => {primary}"),
-        "}".to_owned(),
-    ];
-    assemble(task, &top_consts(plan), &body)
-}
 fn extreme_source(task: &AgentTask, plan: &TaskPlan, maximum: bool) -> String {
     let names = scalar_params(plan);
     let (first, second) = match names.as_slice() {
@@ -286,7 +273,6 @@ pub fn candidates(task: &AgentTask, plan: &TaskPlan) -> Vec<String> {
     let mut out = vec![primary.clone()];
     let alternate = match plan.intent {
         TaskIntent::Classify => classify_source(task, plan, true),
-        TaskIntent::Clamp => clamp_when_source(task, plan),
         TaskIntent::Add => linear_multiline(task, plan, "+"),
         TaskIntent::Subtract => linear_multiline(task, plan, "-"),
         TaskIntent::Multiply => linear_multiline(task, plan, "*"),

@@ -1,5 +1,5 @@
 use crate::gpu_snn_types::{AXES, WORDS_PER_AXIS};
-use crate::vault_bridge_extra::neighbor_lines;
+use crate::vault_bridge_extra::{neighbor_lines, typed_examples};
 use crate::verify_pool_types::CodeLanguage;
 use crate::{NeuroError, Result};
 use bpc_vault::{Node, Vault, default_index_path, load_index};
@@ -16,6 +16,7 @@ pub struct VaultSlice {
     pub rules: Vec<String>,
     pub imports: Vec<String>,
     pub patterns: Vec<String>,
+    pub examples: Vec<String>,
     pub neighbors: Vec<String>,
     pub context: String,
     pub axes: [[u32; WORDS_PER_AXIS]; AXES],
@@ -108,6 +109,9 @@ fn compose_context(slice: &VaultSlice) -> String {
     for item in &slice.patterns {
         lines.push(format!("L6 {item}"));
     }
+    for item in &slice.examples {
+        lines.push(format!("EX {item}"));
+    }
     for item in &slice.neighbors {
         lines.push(format!("L4 {item}"));
     }
@@ -158,6 +162,7 @@ pub fn collect_slice(vault: &Vault, target: &str, query: &str) -> VaultSlice {
         rules: layer_lines(vault, 1, query, target, per_layer),
         imports: layer_lines(vault, 2, query, target, per_layer),
         patterns: layer_lines(vault, 5, query, target, per_layer),
+        examples: typed_examples(vault, query, 5),
         neighbors: neighbor_lines(vault, target, per_layer),
         ..VaultSlice::default()
     };
@@ -167,6 +172,7 @@ pub fn collect_slice(vault: &Vault, target: &str, query: &str) -> VaultSlice {
         .saturating_add(slice.rules.len())
         .saturating_add(slice.imports.len())
         .saturating_add(slice.patterns.len())
+        .saturating_add(slice.examples.len())
         .saturating_add(slice.neighbors.len());
     slice.context = compose_context(&slice);
     slice.axes = encode_axes(&slice);
@@ -274,7 +280,7 @@ pub fn update_after_reward(
 }
 
 pub fn vault_slice_for(root: &Path, target: &str, query: &str) -> VaultSlice {
-    let vault = load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let vault = bpc_vault::vault_shared_for(root);
     collect_slice(&vault, target, query)
 }
 

@@ -14,7 +14,7 @@ const SKIP_DIRS: [&str; 7] = [
     "dist",
 ];
 const MAX_FILE_BYTES: u64 = 65_536;
-const MAX_FILES: usize = 512;
+const MAX_FILES: usize = 4096;
 const MAX_DEPTH: usize = 8;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -66,6 +66,9 @@ fn layer_for(relative: &str) -> u8 {
     if relative.starts_with("demo/errors/") || relative.starts_with("crates/bpc-strict/") {
         return 3;
     }
+    if relative.starts_with("crates/") {
+        return 1;
+    }
     1
 }
 
@@ -100,8 +103,8 @@ fn collect_files(directory: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             .and_then(|value| value.to_str())
             .unwrap_or("");
         let is_bplus = extension == "bplus";
-        let is_strict_rs = extension == "rs" && path.to_string_lossy().contains("bpc-strict");
-        if is_bplus || is_strict_rs {
+        let is_crate_rs = extension == "rs" && path.to_string_lossy().contains("crates");
+        if is_bplus || is_crate_rs {
             out.push(path);
         }
     }
@@ -137,6 +140,10 @@ fn collect_workspace_docs(root: &Path, docs: &mut Vec<CorpusDoc>) {
     let strict = root.join(STRICT_CRATE_DIR);
     if strict.is_dir() {
         collect_files(&strict, 0, &mut files);
+    }
+    let crates = root.join("crates");
+    if crates.is_dir() {
+        collect_files(&crates, 0, &mut files);
     }
     files.sort();
     files.dedup();

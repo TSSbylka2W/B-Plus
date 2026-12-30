@@ -1,7 +1,6 @@
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::neuro_agent_react::run_react;
-use crate::verify_pool::verify_one;
-use crate::verify_pool_types::{CodeLanguage, Reward, VerifyRequest};
+use crate::verify_pool_types::CodeLanguage;
 use crate::vault_bridge::VaultUpdate;
 use crate::{NeuroError, Result};
 use std::path::Path;
@@ -41,6 +40,55 @@ impl EditMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct QualityPolicy {
+    pub zero_alloc: bool,
+    pub forbid_panic: bool,
+    pub require_simd: bool,
+    pub max_instructions: Option<u32>,
+    pub max_stack_bytes: Option<u32>,
+}
+
+impl QualityPolicy {
+    #[must_use]
+    pub const fn no_alloc() -> Self {
+        Self {
+            zero_alloc: true,
+            forbid_panic: true,
+            require_simd: false,
+            max_instructions: None,
+            max_stack_bytes: None,
+        }
+    }
+
+    #[must_use]
+    pub const fn with_simd(mut self) -> Self {
+        self.require_simd = true;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_max_instructions(mut self, limit: u32) -> Self {
+        self.max_instructions = Some(limit);
+        self
+    }
+
+    #[must_use]
+    pub const fn with_max_stack(mut self, limit: u32) -> Self {
+        self.max_stack_bytes = Some(limit);
+        self
+    }
+
+    #[must_use]
+    pub const fn enabled(self) -> bool {
+        self.zero_alloc
+            || self.forbid_panic
+            || self.require_simd
+            || self.max_instructions.is_some()
+            || self.max_stack_bytes.is_some()
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AgentTask {
     pub language: CodeLanguage,
@@ -52,6 +100,7 @@ pub struct AgentTask {
     pub iterations: usize,
     pub cargo_check: bool,
     pub optimize: bool,
+    pub quality: QualityPolicy,
     pub seed_source: Option<String>,
     pub write_target: bool,
     pub edit_mode: EditMode,
@@ -71,6 +120,7 @@ impl AgentTask {
             iterations: DEFAULT_AGENT_ITERATIONS,
             cargo_check: false,
             optimize: false,
+            quality: QualityPolicy::default(),
             seed_source: None,
             write_target: true,
             edit_mode: EditMode::Create,
@@ -82,6 +132,23 @@ impl AgentTask {
     #[must_use]
     pub fn with_test(mut self, test: &str) -> Self {
         self.test = Some(test.to_owned());
+        self
+    }
+
+    #[must_use]
+    pub fn with_prompt(mut self, prompt: &str) -> Self {
+        self.task = Some(prompt.to_owned());
+        self
+    }
+
+    #[must_use]
+    pub fn with_spec(self, spec: &str) -> Self {
+        self.with_prompt(spec)
+    }
+
+    #[must_use]
+    pub fn with_quality(mut self, quality: QualityPolicy) -> Self {
+        self.quality = quality;
         self
     }
 
@@ -140,6 +207,9 @@ pub struct AgentOutcome {
     pub verify_ms: u64,
     pub token_count: usize,
     pub tok_s: u64,
+    pub bottom_up_functions: usize,
+    pub bottom_up_verified: usize,
+    pub bottom_up_stored: usize,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -160,26 +230,6 @@ pub(crate) struct AgentMeta {
     pub gpu_ms: u64,
     pub verify_ms: u64,
     pub token_count: usize,
-}
-
-pub(crate) fn verify_with_test(task: &AgentTask, request: &VerifyRequest, reward: &Reward) -> Reward {
-    if !reward.passed {
-        return reward.clone();
-    }
-    let Some(test) = task.test.as_deref() else {
-        return reward.clone();
-    };
-    if test.trim().is_empty() {
-        return reward.clone();
-    }
-    let combined = format!("{}\n{}", request.source, test);
-    let test_request = VerifyRequest {
-        language: task.language,
-        file: task.target_file.clone(),
-        source: combined,
-        cargo_check: task.cargo_check,
-    };
-    verify_one(&test_request)
 }
 
 fn load_or_init_brain(root: &Path) -> Result<BrainModel> {
@@ -210,6 +260,10 @@ pub fn run_agent_task_on_brain(
 #[cfg(test)]
 #[path = "neuro_agent_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "neuro_agent_attached_tests.rs"]
+mod attached_tests;
 
 #[cfg(test)]
 #[path = "neuro_agent_extra_tests.rs"]

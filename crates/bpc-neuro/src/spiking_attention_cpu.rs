@@ -1,7 +1,7 @@
 use crate::gpu_snn_types::AXES;
 use crate::spiking_attention::{
-    AttentionConfig, AttentionState, KV_DECAY, KV_QUANTUM, decay_value, key_hash, sat_add,
-    unpack_event, value_hash,
+    AttentionConfig, AttentionState, KV_DECAY, KV_QUANTUM, decay_value, key_lane, sat_add,
+    unpack_event, value_lane,
 };
 use crate::{NeuroError, Result, usize_to_u32};
 
@@ -22,14 +22,17 @@ pub fn run_cpu_reference(
                 continue;
             };
             let (axis, token) = unpack_event(event);
-            let key = key_hash(token, usize_to_u32(step), usize_to_u32(axis));
-            let value = value_hash(token, usize_to_u32(step), usize_to_u32(axis));
+            let step_u32 = usize_to_u32(step);
+            let axis_u32 = usize_to_u32(axis);
             let base = (batch_index * AXES + axis) * config.dim;
             for channel in 0..config.dim {
+                let lane = channel >> 5;
                 let bit = channel & 31;
+                let key = key_lane(token, step_u32, axis_u32, lane);
                 if (key >> bit) & 1 == 0 {
                     continue;
                 }
+                let value = value_lane(token, step_u32, axis_u32, lane);
                 let existing = state.kv.get(base + channel).copied().unwrap_or(0);
                 let decayed = decay_value(existing, KV_DECAY);
                 let value_bit = (value >> bit) & 1;

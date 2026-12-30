@@ -14,19 +14,7 @@ use std::fmt::Write as _;
 #[cfg(test)]
 pub fn build_header(task: &AgentTask) -> String {
     let signature = task.signature.trim();
-    let line = signature
-        .lines()
-        .map(str::trim)
-        .find(|line| line.contains("fn "))
-        .unwrap_or(signature);
-    let clean = line
-        .split(['{', ';'])
-        .next()
-        .unwrap_or(line)
-        .trim()
-        .trim_end_matches("->")
-        .trim()
-        .to_owned();
+    let clean = crate::decoder_guard::header_text(signature);
     if clean.contains("fn ") {
         clean
     } else {
@@ -146,7 +134,8 @@ pub fn repair_source(source: &str, diagnostics: &[VerifyDiagnostic], signature: 
             }
         }
     }
-    out
+    let out = crate::compiler_repair::repair_with_diagnostics(&out, diagnostics);
+    crate::compiler_repair::add_contract_structs(&out, signature)
 }
 
 pub fn diagnostic_text(diagnostics: &[VerifyDiagnostic], source: &str) -> String {

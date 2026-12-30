@@ -4,7 +4,7 @@
 
 METAL — домен функций, переменных, типов, структур, указателей и
 управляющих конструкций. Машины состояний здесь нет: исполнение начинается в
-`main` и идёт сверху вниз. GPU-часть (`pipeline`, генерация HLSL) также
+`main` и идёт сверху вниз. GPU-часть (`#[gpu]`-ядра и `pipeline`) также
 относится к METAL; отдельного GPU-домена в языке нет.
 
 ```bplus
@@ -97,7 +97,45 @@ fn main() {
 
 Эталон: `examples/stage9_unified.bplus` (native и `emit-llvm`).
 
-## 6. Голое железо (freestanding)
+## 6. GPU в METAL: `#[gpu]` и `pipeline`
+
+- `#[gpu] fn name(args...)` — вычислительное ядро. Такие функции
+  понижаются MIR в PTX (`bpc ptx`, по умолчанию `.version 8.8`, `.target
+  sm_120`, флаг `--sm`) и SPIR-V (`bpc spirv`, версия 1.5, `GLCompute`,
+  `--local-size X,Y,Z`, по умолчанию `64,1,1`). В PTX/SPIR-V доступны
+  `gpu_*` builtin'ы (идентификаторы потока/блока, `gpu_barrier`,
+  математика `f32`, `gpu_popc`, `gpu_dp4a`, атомики
+  `gpu_atomic_add_i64`/`gpu_atomic_add_f32`/`gpu_atomic_cas_i64`) и
+  `parallel_batch(count, workers, shared, scratch_bytes, step)`.
+- `pipeline` — граф проходов и ресурсов (`input`/`transient`/`output`/
+  `texture*`/`structured`/`rwstructured`), понижается в `HirPipeline` и
+  генерирует HLSL (`bpc hlsl`: `Texture2D`/`RWTexture2D` с `tN`/`uN`,
+  `StructuredBuffer`/`RWStructuredBuffer`, `[numthreads]`, `#include
+  "/Engine/Public/Platform.ush"`).
+- GPU-структуры ресурсов обязаны быть `#[repr(C)]` с natural/HLSL-
+  раскладкой, без `#[packed]` (`E0325`) и без `#[align]` (`E0327`);
+  top-level-элемент structured buffer имеет ненулевой размер, кратный 16
+  байтам (`E0327`). Big-endian поля в GPU-структурах запрещены.
+- Язык даёт и SIMD-векторы `Simd<T,N>`/`TxN` (см. [types.md](types.md)):
+  их операции и builtin'ы `simd_max`/`simd_cmpeq`/`simd_movemask`/
+  `simd_reduce_max` работают и в `#[gpu]`-ядрах (warp/subgroup).
+
+```bplus
+#[gpu]
+fn scale(input: *u64, output: *u64, count: i64[0..64]) {
+    let id: i64 = gpu_global_id()
+    if id < count {
+        output[id] = input[id] + 1
+    }
+}
+```
+
+Почему так: один и тот же MIR-пайплайн и одни builtin'ы дают
+кроссплатформенные ядра (NVIDIA PTX, Vulkan SPIR-V, HLSL) без отдельного
+GPU-языка; раскладка проверяется до кодогенерации, поэтому буферы
+читаются без конвертации.
+
+## 7. Голое железо (freestanding)
 
 `--freestanding` (или `--target x86_64-none`) отключает сисколлы, импорты и
 рантайм PE/ELF. Доступны `asm!`/привилегированные встроенные функции,

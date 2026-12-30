@@ -193,13 +193,18 @@ dependencies = [
 name = "bpc-neuro"
 version = "0.0.0-10"
 dependencies = [
+ "bpc-bir",
  "bpc-diagnostics",
+ "bpc-hir",
  "bpc-lexer",
+ "bpc-mir",
  "bpc-parser",
  "bpc-resolver",
+ "bpc-services",
  "bpc-strict",
  "bpc-typecheck",
  "bpc-vault",
+ "bpc-vm",
  "pollster",
  "wgpu",
 ]

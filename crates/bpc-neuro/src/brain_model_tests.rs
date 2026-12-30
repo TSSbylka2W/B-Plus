@@ -8,7 +8,10 @@ fn layered_brain_roundtrips_and_keeps_param_budget() {
     let updates = model.apply_context_reward(&[1, 2, 3], &[4, 5], 1000);
     assert!(updates > 0);
     let big = BrainShape::big_default().expect("big");
-    assert!((50_000_000..=200_000_000).contains(&big.params()));
+    assert_eq!(big.layers, 64);
+    assert_eq!(big.neurons, 4096);
+    assert_eq!(big.params(), 1_073_741_824);
+    assert_eq!(big.params() / (1024 * 1024), 1024);
 }
 
 #[test]

@@ -10,6 +10,13 @@
 | [../README.md](../README.md) | обзор, сборка, команды, тесты |
 | [FORMAL.md](FORMAL.md) | формальная модель: определения, теоремы, доказательства, границы применимости |
 | [LANGUAGE.md](LANGUAGE.md) | хартия языка v1: правила, домены, границы |
+| [LANGUAGE_MODEL.md](LANGUAGE_MODEL.md) | математическая модель языка и объяснение решений: формулы и «почему так» |
+| [MATH.md](MATH.md) | сводная математическая шпаргалка формул всего проекта |
+| [NEURO.md](NEURO.md) | нейро-подсистема: SNN, 7D, алгебры, STDP, агент |
+| [VAULT.md](VAULT.md) | 7D vault: слои, BM25, активация, MCP-память |
+| [RUNTIME.md](RUNTIME.md) | рантайм: бэкенды, PE/ELF, ABI, сервисы, GPU, сеть |
+| [OPTIMIZATION.md](OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |
+| [TOOLING.md](TOOLING.md) | CLI, LSP, MCP, диагностика, форматирование, фиксы |
 | [../AGENTS/ARCHITECTURE.md](../AGENTS/ARCHITECTURE.md) | конвейер, крейты, диагностика, платформы |
 | [../AGENTS/INTERNALS.md](../AGENTS/INTERNALS.md) | карта исходников и инварианты проходов |
 | [../AGENTS/STRICTNESS.md](../AGENTS/STRICTNESS.md) | абстрактные области и правила `bpc-strict` |

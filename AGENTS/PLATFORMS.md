@@ -41,7 +41,7 @@ target(flags) =
 | Формат | PE32+ (`.exe`, `.dll`) | ELF64 `ET_EXEC` | ELF64 или flat |
 | Бэкенд | `codegen_pe.rs`, `codegen_dll.rs`, `pe.rs` | `codegen.rs`, `elf.rs` | `codegen_free.rs`, `elf.rs::image_at` |
 | Вызовы | Win64: `rcx, rdx, r8, r9` + shadow space | SysV: `rdi, rsi, rdx, rcx, r8, r9` | SysV |
-| Импорты | `kernel32.dll` (18), `kernelbase.dll` (3), `ws2_32.dll` (19) | нет; raw syscall | нет |
+| Импорты | `kernel32.dll` (38), `kernelbase.dll` (3), `ws2_32.dll` (19) | нет; raw syscall | нет |
 | База | `0x140000000` | `0x400000` | `--base` (по умолчанию `0x100000`) |
 | Вход | стартер в `.text` | стартер, `exit(60)` | `--entry` или первая из `_start`, `__bpc_main`, `main` |
 | ASLR/reloc | выключены | нет (`ET_EXEC`) | нет |
@@ -63,11 +63,17 @@ target(flags) =
 истины — `crates/bpc-backend/src/imports.rs`:
 
 ```text
-kernel32.dll   : 18 функций
+kernel32.dll   : 38 функций
   GetStdHandle, WriteFile, ReadFile, ExitProcess, CreateFileA, CloseHandle,
-  GetFileSizeEx, DeleteFileA, VirtualAlloc, SetConsoleOutputCP, CreateThread,
+  GetFileSizeEx, CreateFileMappingA, MapViewOfFile, UnmapViewOfFile,
+  DeleteFileA, VirtualAlloc, SetConsoleOutputCP, CreateThread,
   WaitForSingleObject, CreateIoCompletionPort, GetQueuedCompletionStatus,
-  GetLastError, SetFileCompletionNotificationModes, LoadLibraryA, GetProcAddress
+  GetLastError, SetFileCompletionNotificationModes, LoadLibraryA,
+  GetProcAddress, VirtualAllocExNuma, SetThreadGroupAffinity,
+  CreateDirectoryA, GetFileAttributesA, FindFirstFileA, FindNextFileA,
+  FindClose, CreateProcessW, CreatePipe, MultiByteToWideChar,
+  TerminateProcess, GetExitCodeProcess, PeekNamedPipe, GetTickCount64,
+  CreateJobObjectW, SetInformationJobObject, AssignProcessToJobObject
 kernelbase.dll : 3 функции
   WaitOnAddress, WakeByAddressSingle, WakeByAddressAll
 ws2_32.dll     : 19 функций
@@ -77,14 +83,14 @@ ws2_32.dll     : 19 функций
 ```
 
 ```text
-TOTAL           = 18 + 3 + 19 = 40 слотов IAT
+TOTAL           = 38 + 3 + 19 = 60 слотов IAT
 DESCRIPTOR_SIZE = 80   = 4 записи IMAGE_IMPORT_DESCRIPTOR × 20 байт
                         (3 библиотеки + нулевой терминатор)
-IAT_SIZE        = 320  = 40 × 8 байт
+IAT_SIZE        = 480  = 60 × 8 байт
 ```
 
-Утверждения «только `kernel32`», «16 + 19 = 35», «descriptor 60», «IAT
-280/296» — устаревшие и не соответствуют коду.
+Утверждения «только `kernel32`», «18 + 3 + 19 = 40», «16 + 19 = 35»,
+«descriptor 60», «IAT 320/336» — устаревшие и не соответствуют коду.
 
 ### 3.3. Точка входа и DLL
 
@@ -140,7 +146,7 @@ bpc run <file> --freestanding [-o <image>] [--flat] [--base <addr>] [--entry <na
 2. Ни один native-образ (кроме `x86_64-none`) не вызывает внешних
    процессов при компиляции; линкер и ассемблер не используются.
 3. Размеры таблиц импорта фиксированы константами
-   `TOTAL=40`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320` и проверяются тестами
+   `TOTAL=60`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=480` и проверяются тестами
    `pe.rs`/`backend_tests.rs`.
 4. На Windows-хосте ELF-образ не исполняется: корректность проверяется
    структурно (`Test-ElfImage`: magic, class, data, type, machine, program
@@ -155,9 +161,9 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\target\debug\bpc.exe
 ```
 
-- Windows-цель: 80 кейсов `cases.txt` (включая 2 LLVM, 1 freestanding,
+- Windows-цель: 82 кейса `cases.txt` (включая 2 LLVM, 1 freestanding,
   3 Windows-only: `threads`, `atomics`, `thread_pool`).
-- Linux-цель: 77 кейсов; 3 Windows-only пропускаются по 6-му полю `windows`.
+- Linux-цель: 79 кейсов; 3 Windows-only пропускаются по 6-му полю `windows`.
   `ffi_forbidden` проверяет `E0450` на обеих целях.
 - На Windows-хосте Linux-кейсы проверяются структурно: `bpc run --target
   linux -o <tmp>` возвращает код 1 `cannot run`, файл проходит

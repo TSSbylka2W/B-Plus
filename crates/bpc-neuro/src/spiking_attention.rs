@@ -6,7 +6,8 @@ use crate::gpu_snn_types::AXES;
 use crate::spiking_attention_cpu::run_cpu_reference;
 use crate::{NeuroError, Result, u32_to_usize, usize_to_u32};
 
-pub const KV_DIM: usize = 32;
+pub const KV_DIM: usize = 128;
+pub const HASH_LANES: usize = 4;
 pub const KV_DECAY: u32 = 2;
 pub const KV_QUANTUM: u32 = 64;
 pub const MAX_ATTN_STEPS: usize = 4096;
@@ -91,12 +92,29 @@ pub fn unpack_event(event: u32) -> (usize, u32) {
     (u32_to_usize((event >> 24) & 7), event & 0x00ff_ffff)
 }
 
+pub fn key_lane(token: u32, step: u32, axis: u32, lane: usize) -> u32 {
+    let mixed = token
+        ^ step.wrapping_mul(0x9e37_79b9)
+        ^ axis.wrapping_mul(0x85eb_ca6b)
+        ^ usize_to_u32(lane).wrapping_mul(0x9e37_79b1);
+    hash_word(mixed)
+}
+
 pub fn key_hash(token: u32, step: u32, axis: u32) -> u32 {
-    hash_word(token ^ step.wrapping_mul(0x9e37_79b9) ^ axis.wrapping_mul(0x85eb_ca6b))
+    key_lane(token, step, axis, 0)
+}
+
+pub fn value_lane(token: u32, step: u32, axis: u32, lane: usize) -> u32 {
+    let mixed = token
+        ^ 0xa5a5_5a5a
+        ^ step.wrapping_mul(0x27d4_eb2d)
+        ^ axis.wrapping_mul(0x1656_67b1)
+        ^ usize_to_u32(lane).wrapping_mul(0x85eb_ca77);
+    hash_word(mixed)
 }
 
 pub fn value_hash(token: u32, step: u32, axis: u32) -> u32 {
-    hash_word(token ^ 0xa5a5_5a5a ^ step.wrapping_mul(0x27d4_eb2d) ^ axis.wrapping_mul(0x1656_67b1))
+    value_lane(token, step, axis, 0)
 }
 
 pub fn attention_readout(
@@ -107,10 +125,11 @@ pub fn attention_readout(
     query_token: u32,
 ) -> u32 {
     let base = (batch_index * AXES + axis) * dim;
-    let query = key_hash(query_token, 0, usize_to_u32(axis));
     let mut total = 0_u32;
     for channel in 0..dim {
+        let lane = channel >> 5;
         let bit = channel & 31;
+        let query = key_lane(query_token, 0, usize_to_u32(axis), lane);
         if (query >> bit) & 1 != 0 {
             let value = kv.get(base + channel).copied().unwrap_or(0);
             total = sat_add(total, value);
@@ -138,13 +157,15 @@ impl AttentionState {
         let dim = self.dim;
         let base = (batch_index * AXES + axis) * dim;
         let norm_index = batch_index.saturating_mul(AXES).saturating_add(axis);
-        let key = key_hash(token, step, usize_to_u32(axis));
-        let value = value_hash(token, step, usize_to_u32(axis));
+        let axis_u32 = usize_to_u32(axis);
         for channel in 0..dim {
+            let lane = channel >> 5;
             let bit = channel & 31;
+            let key = key_lane(token, step, axis_u32, lane);
             if (key >> bit) & 1 == 0 {
                 continue;
             }
+            let value = value_lane(token, step, axis_u32, lane);
             let existing = self.kv.get(base + channel).copied().unwrap_or(0);
             let decayed = decay_value(existing, KV_DECAY);
             let value_bit = (value >> bit) & 1;

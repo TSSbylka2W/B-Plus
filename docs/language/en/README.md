@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Bpc .\target\debug\b
 ```
 
 `cargo test --workspace` includes crate unit tests and `tests/lessons/`; the
-E2E runner executes `tests/e2e/cases.txt` (79 cases on the Windows target, 76
+E2E runner executes `tests/e2e/cases.txt` (82 cases on the Windows target, 79
 on the Linux target; 3 Windows-only cases are skipped). On an English-locale
 host use `cargo test --workspace` and `cargo build -p bpc-cli`.
 

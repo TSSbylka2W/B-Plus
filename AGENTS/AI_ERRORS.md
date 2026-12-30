@@ -109,7 +109,7 @@ bpc explain E0403 --format=agent
 
 - `stage` каталога (`parse`, `sema`, `type`, `layout`, `strict`, `frontend`,
   `hir`, `bir`, `mir`) не совпадает с `Diagnostic::Stage`.
-- Активных кодов 119; `explain_tests.rs` требует точного равенства
+- Активных кодов 187; `explain_tests.rs` требует точного равенства
   `ACTIVE_CODES` и каталога. Не выдаются: `E0003`, `E0004`, `E0103`,
   `E0105`, `E0106`, `E0108`, `E0142`, `E0203`–`E0209`, `E0211`,
   `E0901`–`E0904`.

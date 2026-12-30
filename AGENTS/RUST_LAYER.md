@@ -1,9 +1,11 @@
 # Rust-слой: границы и правила
 
-Компилятор B-Plus целиком реализован на Rust: workspace из 17 крейтов в
-`crates/`, edition 2024, `0.0.0.10`. Внешних крейтов нет. Нативный путь
-не требует LLVM, libc, CRT или внешнего линкера; `clang` нужен только
-явному LLVM-режиму и `--release` на host-цели.
+Компилятор B-Plus целиком реализован на Rust: workspace из 24 крейтов в
+`crates/`, edition 2024, `0.0.0.10`. Ядро компилятора не использует внешних
+крейтов; `bpc-neuro` подключает `wgpu` и `pollster` для WebGPU/WGSL
+(остальные 23 крейта — только `std`). Нативный путь не требует LLVM, libc,
+CRT или внешнего линкера; `clang` нужен только явному LLVM-режиму и
+`--release` на host-цели.
 
 ## 1. Крейты
 
@@ -14,27 +16,35 @@
 | `bpc-lexer` | токенизация | максимальное поглощение; спаны монотонны |
 | `bpc-parser` | AST, парсер, `load_program`, десугаринги | фиксированная точка импортов; непересекающиеся спаны файлов |
 | `bpc-resolver` | имена, области, импорты | каждая ссылка имеет ровно один `DefId` |
-| `bpc-typecheck` | типы, вывод, borrow checker, layout, const-eval, `match` | займы по `perm : Place → 2^{R,W,F}` |
+| `bpc-typecheck` | типы, вывод, borrow checker, layout, const-eval, `match`, SIMD/GPU builtin'ы | займы по `perm : Place → 2^{R,W,F}`; GPU-layout `E0325`/`E0327` |
 | `bpc-strict` | правила `E04xx`/`E05xx`, PLAN/pipeline | абстрактная интерпретация `A = (E,C,Λ,T,K)` |
 | `bpc-hir` | HIR, `HirPipeline` | типы функций известны до понижения тел |
 | `bpc-bir` | BIR, PLAN-машина, верификатор | верификатор вызывается тестами, не CLI |
 | `bpc-mir` | MIR, оптимизации, верификатор | `verify_program` — структурный предикат |
 | `bpc-llvm` | LLVM IR, аннотации, запуск `clang` | только host-триплет |
-| `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, рантаймы | `TOTAL=40`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=320` |
-| `bpc-vm` | байткод-VM, встроенные функции | эталон для дифференциальных тестов; нативный путь её не использует |
+| `bpc-backend` | x64-кодоген, PE32+/ELF64/DLL, SIMD-рантайм, PTX/SPIR-V, рантаймы | `TOTAL=60`, `DESCRIPTOR_SIZE=80`, `IAT_SIZE=480`; PTX `.version 8.8`/`sm_120`, SPIR-V 1.5 |
+| `bpc-vm` | байткод-VM, встроенные функции, SIMD-операции | эталон для дифференциальных тестов; нативный путь её не использует |
 | `bpc-verify` | ось 7: дифференциальный суд VM/native/LLVM/GPU, генератор, мутатор, кампания, шаринкер | GPU только через `BPC_GPU_VALIDATOR`; иначе `unavailable`/`skipped` |
 | `bpc-proto` | IP/TCP/UDP, HTTP, WebSocket | общий код для тестов/инструментов |
-| `bpc-sys` | сокеты, IOCP/epoll/io_uring, SIMD | единственный крейт с `unsafe` |
-| `bpc-cli` | бинарник `bpc`, команды, `fmt`, `fix`, `explain`, `hlsl`, `graph` | единственный корень графа зависимостей |
+| `bpc-sys` | сокеты, IOCP/epoll/io_uring, SIMD (`simd`), динамический CUDA Driver API (`nvcuda`) | единственный крейт с `unsafe` |
+| `bpc-services` | детерминированные `Clock`/`Fs`/`Net`/`Random`/`Stdio`, `ProviderPlan`, `FixedRng` | тесты без реального окружения |
+| `bpc-lsp` | LSP 2.0: `initialize`, синхронизация, `hover`, диагностика | `change = 1`, `Content-Length`-фрейминг |
+| `bpc-mcp-host` | MCP-хост для агентов | stdio JSON-RPC |
+| `bpc-mem-mcp` | MCP-сервер памяти 7D vault (`mem7d_*`) | сохраняет узлы `mem-*` при синхронизации |
+| `bpc-vault` | 7D vault, `BPV7` v5, BM25, бит-планы 512 бит | `MAX_NODES = 1_500_000`; FNV-1a идентификаторы |
+| `bpc-synth` | e-graph, аксиомы, `deduce`, доказательный синтез | `MAX_ROUNDS = 128`; принимается только строгий выигрыш |
+| `bpc-neuro` | SNN, 7D-состояние, STDP, WGSL/GPU (`gpu_snn`/`gpu_brain`), оракулы и `compiler_repair`, `neuro_agent` | нейро-слой необязателен для компиляции; `typed_synth` без шаблонов |
+| `bpc-cli` | бинарник `bpc`, команды, `fmt`, `fix`, `explain`, `hlsl`/`ptx`/`spirv`/`gpu-bench`, `gpu_exec`, `graph` | единственный корень графа зависимостей |
 
 Граф зависимостей — DAG, описан в [ARCHITECTURE.md](ARCHITECTURE.md) §2.
 
 ## 2. Правила Rust-слоя
 
 1. `#![forbid(unsafe_code)]` во всех крейтах, кроме `bpc-sys`. В `bpc-sys`
-   единственное место `unsafe` — SIMD-интринсики AVX2/SSE2/SSE4.2 в
-   `simd.rs`, локально, с `// SAFETY:`; у крейта собственный `[lints]`
-   вместо наследования `workspace = true`.
+   `unsafe` локализован в SIMD-интринсиках AVX2/SSE2/SSE4.2 (`simd.rs`),
+   динамической загрузке CUDA (`nvcuda.rs`) и платформенных ABI/syscall-слоях,
+   всегда с `// SAFETY:`; у крейта собственный `[lints]` вместо наследования
+   `workspace = true`.
 2. В продакшене запрещены `unwrap()`, `expect()`, `panic!()`, `todo!()`;
    ошибки передаются через `Result`/`Option` и `?`. В тестах
    `expect("...")` допустим для предусловий.

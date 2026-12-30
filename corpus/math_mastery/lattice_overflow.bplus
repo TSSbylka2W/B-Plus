@@ -1,0 +1,52 @@
+const INT_MAX: i64 = 9223372036854775807
+const INT_MIN: i64 = -9223372036854775807 - 1
+
+fn add_interval_safe(left_low: i64, left_high: i64, right_low: i64, right_high: i64) -> bool {
+    if left_low < INT_MIN - right_low {
+        return false
+    }
+    if left_high > INT_MAX - right_high {
+        return false
+    }
+    return true
+}
+
+fn mul_interval_safe(left_low: i64, left_high: i64, right_low: i64, right_high: i64) -> bool {
+    if left_low == 0 && left_high == 0 {
+        return true
+    }
+    if right_low == 0 && right_high == 0 {
+        return true
+    }
+    if right_low == 0 {
+        if left_low < 0 && right_high < 0 {
+            return false
+        }
+        if left_high > 0 && right_high > 0 {
+            return false
+        }
+        return true
+    }
+    if left_low > INT_MAX / right_low {
+        return false
+    }
+    return true
+}
+
+fn known_zero_mask(value: i64, mask: i64) -> i64 {
+    return value & (mask ^ -1)
+}
+
+fn known_one_mask(value: i64, mask: i64) -> i64 {
+    return value & mask
+}
+
+fn join_known_bits(first_zero: i64, first_one: i64, second_zero: i64, second_one: i64, mask: i64) -> i64 {
+    let known: i64 = (first_zero | first_one) & (second_zero | second_one)
+    let ones: i64 = first_one & second_one
+    return ((known & (ones ^ -1)) << 32) | (ones & mask)
+}
+
+fn safe_shift(shift: i64, width: i64) -> bool {
+    return shift >= 0 && shift < width
+}

@@ -1,0 +1,62 @@
+use super::score_piece;
+use crate::brain_model::{BrainModel, BrainShape};
+use crate::code_tokenizer::CodeTokenizer;
+use crate::decoder_guard::parse_contract;
+use crate::neuro_agent_snn::{Beam, DecodeContext};
+use crate::spiking_attention::{AttentionState, KV_DIM};
+use crate::verify_pool_types::CodeLanguage;
+
+fn penalty(signature: &str, text: &str, piece: &str) -> i64 {
+    let Ok(shape) = BrainShape::new(8, 1) else {
+        return 0;
+    };
+    let Ok(brain) = BrainModel::new(shape) else {
+        return 0;
+    };
+    let tokenizer = CodeTokenizer::seeded();
+    let contract = parse_contract(signature);
+    let state = AttentionState::zero(1, KV_DIM);
+    let prompt: Vec<u32> = tokenizer.encode("");
+    let beam = Beam::new(prompt.clone(), text.to_owned(), &contract);
+    let context = DecodeContext {
+        brain: &brain,
+        tokenizer: &tokenizer,
+        state: &state,
+        contract: &contract,
+        language: CodeLanguage::Rust,
+        prompt_text: text,
+        prompt_tokens: &prompt,
+        task_text: "",
+        batch_index: 0,
+        seed: 0,
+        token_logits: None,
+    };
+    score_piece(&context, &beam, piece)
+}
+
+#[test]
+fn penalizes_void_return_expression() {
+    assert_eq!(penalty("fn f() -> ()", "fn f() { return ", "0"), -600);
+    assert_eq!(penalty("fn f() -> ()", "fn f() { return ", ";"), 0);
+}
+
+#[test]
+fn penalizes_bare_option_and_slice_values() {
+    let option = "fn f(buf: &mut [u32]) -> Option<i64>";
+    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "0"), -600);
+    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "Some"), 0);
+    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "buf"), -600);
+    let int = "fn f(buf: &mut [u32]) -> i64";
+    assert_eq!(penalty(int, "fn f(buf: &mut [u32]) { return ", "buf"), -600);
+    assert_eq!(penalty(int, "fn f(buf: &mut [u32]) { return ", "1"), 0);
+}
+
+#[test]
+fn penalizes_slice_and_string_arithmetic() {
+    let slice = "fn f(buf: &mut [u32]) -> i64";
+    assert_eq!(penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "+"), -600);
+    assert_eq!(penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "["), 0);
+    let text = "fn f(left: &str, right: &str) -> i64";
+    assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "+"), -600);
+    assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "."), 0);
+}

@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 pub const BRIEFING_LIMIT: usize = 1500;
 const INVARIANTS: &str = "INVARIANTS: file <= 300 lines; function <= 100 lines; addr == 0 invalid; zero comments; no unwrap/expect/panic!/#[allow]; lints deny.";
-const ABSENT: &str = "ABSENT: no generic Simd<T,N>; no implicit casts; no GC; no runtime reflection; no exceptions/macros; no user-written code descriptions (scanner-only).";
+const ABSENT: &str = "ABSENT: no implicit casts; no GC; no runtime reflection; no exceptions/macros; no user-written code descriptions (scanner-only).";
 
 fn task_terms(task: &str) -> BTreeSet<String> {
     expanded_terms(task)

@@ -65,7 +65,15 @@ fn parse_cargo_json(stdout: &str) -> Vec<VerifyDiagnostic> {
         let Some((start, end, code)) = find_span(line) else {
             continue;
         };
-        let message = field_message(line);
+        let raw = field_message(line);
+        let message = if raw == "mismatched types" {
+            match crate::rust_oracle_json::unexpected_types(line) {
+                Some(label) => format!("mismatched types: {label}"),
+                None => raw,
+            }
+        } else {
+            raw
+        };
         out.push(diagnostic_item(&code, &message, start, end, false));
         if out.len() >= 32 {
             break;

@@ -7,8 +7,8 @@ use crate::snn_trainer_types::{WEIGHT_MAX, WEIGHT_MIN, sparse_weight};
 use crate::{NeuroError, Result, u32_to_usize};
 
 pub const DEFAULT_BRAIN_NEURONS: usize = 4096;
-pub const DEFAULT_BRAIN_LAYERS: usize = 4;
-pub const MAX_BRAIN_LAYERS: usize = 8;
+pub const DEFAULT_BRAIN_LAYERS: usize = 64;
+pub const MAX_BRAIN_LAYERS: usize = 64;
 pub const BRAIN_DRIVE: i32 = 40;
 pub const BRAIN_TICKS: usize = 4;
 

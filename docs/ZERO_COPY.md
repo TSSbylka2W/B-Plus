@@ -95,19 +95,29 @@ VM использует `from_be_bytes`/`to_be_bytes`. Порядок байт �
 
 ## 4. GPU-раскладка
 
-Для `#[repr(C)]`-структур в `pipeline`-ресурсах проверяется:
+Для GPU-структур (`layout/gpu.rs`, `pipeline`-ресурсы и `#[gpu]`-буферы)
+проверяется:
 
 ```text
-|S| ≡ 0 (mod 16)                       (элемент structured buffer)
-off_i + |τ_i| ≤ off_{i+1}             (поля не пересекаются)
-a(τ_i) = natural(τ_i)                  (float4 = 16, скаляры/векторы — natural)
+S обязана иметь #[repr(C)]                 иначе E0327
+#[packed] запрещён                          E0325
+#[align] на GPU-структуре/поле запрещён     E0327 (смещение ≠ HLSL)
+|S| ≠ 0 и |S| ≡ 0 (mod 16)                  E0327 (top-level element)
+off_i = align_up(off_{i-1} + |τ_{i-1}|, a_nat(τ_i))
+a(τ_i) = natural_align(τ_i)                 (HLSL natural layout)
+size(S) = align_up(cursor, max a_nat)       (совпадает с LayoutEngine)
+off_i + |τ_i| ≤ off_{i+1}                   (поля не пересекаются)
 stride(массив) = round_up(|T|, a(T))
 ```
 
-`#[packed]` в GPU-ресурсах запрещён; big-endian поля запрещены до явной
-конвертации на границе. HLSL-генератор берёт смещения и размеры из
-`LayoutEngine` и печатает `packoffset`/`register` или эквивалентные
-аннотации.
+Big-endian поля (`be_uN`) в GPU-ресурсах запрещены до явной конвертации
+на границе. HLSL-генератор берёт смещения и размеры из `LayoutEngine`:
+печатает структуры с комментариями `// offset N, size M` и
+`// size, align`, ресурсы — как `Texture2D<float4> register(tN)`,
+`RWTexture2D<float4> register(uN)`, `StructuredBuffer<T>` /
+`RWStructuredBuffer<T>`; запись в read-only ресурс (`tN`) и рекурсивные
+GPU-структуры отклоняются. PTX/SPIR-V-ядра работают с явными буферами
+`*T` и используют те же правила natural-раскладки для структур-ресурсов.
 
 ## 5. Сетевой слой и zero-copy
 
@@ -124,8 +134,14 @@ stride(массив) = round_up(|T|, a(T))
   `af_xdp_*`, `rio_*`) требуют capability `NetRaw` и положительных
   таймаутов; на неподдерживаемой платформе возвращают `-1`. Реальные
   NIC/AF_XDP/RIO-тесты требуют соответствующего хоста.
-- SIMD-функции (`mem_find_pattern`, `mem_checksum32`) используют
-  runtime-диспетчеризацию AVX2/SSE2 по CPUID с scalar-fallback.
+- SIMD-функции используют runtime-диспетчеризацию по CPUID/XGETBV с
+  scalar-fallback: `mem_find_pattern` (`perf_find.rs`), `mem_find_byte`
+  (`perf_find_byte.rs`), `mem_checksum32` (`perf_checksum.rs`),
+  `find_header_end` (`simd_runtime.rs`, SSE2 `movdqu/pcmpeqb/pmovmskb/bsf`
+  по 16 байт). В `bpc-sys::simd`: `internet_checksum` (16-битная
+  ones-complement сумма, AVX2→SSE2→scalar) и `crc32c` (SSE4.2→scalar,
+  полином `0x82F6_3B78`). Векторные операции 16 байт — SSE2, 32 байта —
+  AVX2 или 2×SSE2, прочие размеры — поэлементный скалярный путь.
 
 ## 6. Диагностики раскладки
 
@@ -136,7 +152,9 @@ stride(массив) = round_up(|T|, a(T))
 | `#[align]` в `packed`-структуре | typecheck |
 | переполнение размера/смещения | typecheck |
 | non-`i64` поле в native-структуре без `#[repr(C)]`/`#[packed]` | typecheck |
-| GPU: packed, big-endian, неверный размер/выравнивание | `E0325`–`E0327` |
+| GPU: `#[packed]` в GPU-ресурсе | `E0325` |
+| GPU: нет `#[repr(C)]`, `#[align]`, несовпадение natural/HLSL, размер 0 или не кратен 16 | `E0327` |
+| GPU: big-endian поле | ошибка `bpc hlsl` (`big-endian fields are not supported in GPU structs`) |
 | неявное преобразование `be_uN ↔ uN` | typecheck |
 
 ## 7. Проверка

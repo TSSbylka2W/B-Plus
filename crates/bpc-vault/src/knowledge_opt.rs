@@ -8,7 +8,7 @@ pub struct OptimizationFormula {
     pub body: &'static str,
 }
 
-pub const OPTIMIZATION_FORMULAS: [OptimizationFormula; 14] = [
+pub const OPTIMIZATION_FORMULAS: [OptimizationFormula; 18] = [
     OptimizationFormula {
         id: "opt-bit-packing",
         title: "Optimization: bit packing and SWAR masks",
@@ -93,6 +93,30 @@ pub const OPTIMIZATION_FORMULAS: [OptimizationFormula; 14] = [
         tags: &["optimization", "formula", "math", "chebyshev", "pade", "approx"],
         body: "Approximate smooth functions on interval [a,b] with Chebyshev nodes `x_k = (a+b)/2 + (b-a)/2 * cos(pi*(k+0.5)/N)` and polynomial coefficients `c_j = (2/N) sum f(x_k) T_j(t_k)`. Pade [m/n] matches Taylor coefficients through rational `P(x)/Q(x)` near zero, with error bounded on the interval. Replace sin/exp/log/sqrt hot calls with fixed-degree polynomials when guaranteed error is below target ULP; range-reduce first.",
     },
+    OptimizationFormula {
+        id: "opt-lattice-overflow",
+        title: "Law: Interval times KnownBits lattice and overflow proofs",
+        tags: &["optimization", "formula", "math", "lattice", "interval", "knownbits", "overflow"],
+        body: "Product lattice `(Interval x KnownBits)` join narrows ranges and bit knowledge. Overflow proof: signed add is safe when `min + min >= MIN && max + max <= MAX`; unsigned add when `max <= MAX - other_max`; multiply check sign extremes or use checked bound `a <= MAX / b`. Known zero/one masks prove shift counts `< width` and divisibility by powers of two before rewriting division to shifts and masks.",
+    },
+    OptimizationFormula {
+        id: "opt-crc-galois",
+        title: "Law: CRC, Galois network codes and slicing-by-8",
+        tags: &["optimization", "formula", "math", "crc", "galois", "network", "gf2n"],
+        body: "CRC over GF(2)[x] is polynomial remainder; reflected CRC tables derive from `table[b] = fold(b, poly)`. Slicing-by-8 processes 8 bytes per iteration combining GF(2) linear tables; CRC32C and CRC64 use reflected polys `0x82f63b78` and `0x42f0e1eba9ea3693`. Network parity uses XOR sums; Reed-Solomon erasure decoding uses `GF(2^8)` log/exp tables and Forney syndromes. Prefer shift/XOR loops with masks for constant-time hashes.",
+    },
+    OptimizationFormula {
+        id: "opt-fast-roots-permute",
+        title: "Law: fast integer roots, Pade and bit permutations",
+        tags: &["optimization", "formula", "math", "sqrt", "icbrt", "bitperm", "pade"],
+        body: "Integer square root via Newton `x = (x + n / x) >> 1` on an overestimate converges quadratically; verify `x*x <= n < (x+1)*(x+1)`. Integer cube root uses scaled Newton `x = (2*x + n/(x*x))/3` with u128 intermediates. Bit reversals/permutations use butterfly swaps `x = ((x >> 1) & 0x5555...) | ((x & 0x5555...) << 1)`, then 2/4/8/16/32-bit stages; arbitrary permutations use composable masks and shifts or PDEP/PEXT where available.",
+    },
+    OptimizationFormula {
+        id: "opt-atomics-lockfree",
+        title: "Law: lock-free atomics with Acquire/Release ordering",
+        tags: &["optimization", "formula", "math", "atomics", "lockfree", "acquire", "release"],
+        body: "Publish data with store `Release` after writing payload; readers load `Acquire` to establish happens-before. Compare-exchange uses `AcqRel` on success and `Acquire` on failure; counters use `Relaxed` where no data dependency exists. Single-producer ring buffer publishes `tail` with Release and consumes `head` with Acquire; seqlock increments odd/even with AcqRel and validates sequence after reading. Use `fetch_add`, `fetch_or`, and CAS loops with backoff; never mix Relaxed publication with payload writes.",
+    },
 ];
 
 pub fn add_math_laws(vault: &mut Vault) {
@@ -126,6 +150,21 @@ pub fn add_math_laws(vault: &mut Vault) {
             "law-chebyshev-pade",
             "Law: Chebyshev interpolation and Pade rational approximation",
             "Chebyshev nodes minimize interpolation error on a closed interval; coefficients are computed by discrete cosine projection. Pade approximants match derivatives at a point using rational functions and replace costly transcendentals with bounded-error polynomial arithmetic in hot paths.",
+        ),
+        (
+            "law-crc-galois-network",
+            "Law: CRC, Galois fields and network erasure codes",
+            "CRC and network checksums are GF(2) polynomial arithmetic: addition is XOR, multiplication is carry-less with reduction modulo the generator polynomial. Slicing-by-8 uses linear GF(2) tables for eight bytes per step; Reed-Solomon parity and erasure recovery operate over GF(2^8) with primitive polynomial 0x11d and log/exp tables.",
+        ),
+        (
+            "law-fast-roots-bitperm",
+            "Law: fast integer roots, Padé and bit permutations",
+            "Integer nth roots use Newton iteration with initial power-of-two upper bounds and exact correction; Newton for sqrt doubles bits per step. Bit permutation networks factor any mask permutation into log(width) butterfly stages of shifts and masks; PEXT/PDEP accelerate arbitrary bit gathers/scatters. Padé approximants match derivatives at a point to bound rational approximation error.",
+        ),
+        (
+            "law-atomics-ordering",
+            "Law: lock-free atomics Acquire/Release memory ordering",
+            "Release store and Acquire load synchronize publication of immutable payload; AcqRel RMW establishes both directions. Relaxed is valid only for independent counters and statistics where no other memory is ordered. Lock-free ring buffers use monotonic sequence counters with CAS; seqlocks use odd/even sequence checks and Acquire loads to avoid torn reads without blocking.",
         ),
     ];
     for (id, title, body) in nodes {

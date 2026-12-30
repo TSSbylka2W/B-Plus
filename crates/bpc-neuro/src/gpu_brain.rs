@@ -36,7 +36,11 @@ fn config_bytes(neurons: usize, op_count: usize) -> [u8; 16] {
     out
 }
 
-fn pack_ops(model: &BrainModel, ops: &[BrainOp]) -> Result<Vec<u32>> {
+fn pack_ops(
+    model: &BrainModel,
+    ops: &[BrainOp],
+    layer_offset: usize,
+) -> Result<Vec<u32>> {
     let cells = model
         .shape
         .neurons
@@ -47,11 +51,14 @@ fn pack_ops(model: &BrainModel, ops: &[BrainOp]) -> Result<Vec<u32>> {
         if op.delta == 0 {
             continue;
         }
-        if op.layer >= model.shape.layers || op.layer >= GPU_LAYERS || op.index >= cells {
+        if op.layer >= model.shape.layers || op.index >= cells {
             return Err(NeuroError::Model("brain op out of range".to_owned()));
         }
+        if op.layer < layer_offset || op.layer >= layer_offset.saturating_add(GPU_LAYERS) {
+            continue;
+        }
         let index = usize_to_u32(op.index) & 0x00ff_ffff;
-        let layer = usize_to_u32(op.layer) << 24;
+        let layer = usize_to_u32(op.layer.saturating_sub(layer_offset)) << 24;
         packed.push(index | layer);
         packed.push(u32::from_ne_bytes(op.delta.to_ne_bytes()));
     }
@@ -72,8 +79,15 @@ fn store_layer(model: &mut BrainModel, layer: usize, bytes: &[u8]) -> usize {
     updates
 }
 
-fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport> {
-    let packed = pack_ops(model, ops)?;
+fn train_gpu_chunk(
+    context: &GpuContext,
+    model: &mut BrainModel,
+    ops: &[BrainOp],
+    layer_offset: usize,
+    pipeline: &wgpu::ComputePipeline,
+    layout: &wgpu::BindGroupLayout,
+) -> Result<BrainTrainReport> {
+    let packed = pack_ops(model, ops, layer_offset)?;
     let count = packed.len() / 2;
     if count == 0 {
         return Ok(BrainTrainReport {
@@ -81,12 +95,11 @@ fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport
             ..BrainTrainReport::default()
         });
     }
-    let context = GpuContext::new()?;
     let device = &context.device;
     let queue = &context.queue;
-    let (pipeline, layout) = make_pipeline(device, "brain_train", TRAIN_SHADER);
     let mut weight_buffers = Vec::with_capacity(GPU_LAYERS);
-    for layer in 0..GPU_LAYERS {
+    for local in 0..GPU_LAYERS {
+        let layer = layer_offset.saturating_add(local);
         let bytes = if layer < model.shape.layers {
             weight_bytes(model.layer(layer))
         } else {
@@ -100,7 +113,7 @@ fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport
     queue.write_buffer(&config_buffer, 0, &config_bytes(model.shape.neurons, count));
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("brain-train-bind"),
-        layout: &layout,
+        layout,
         entries: &[
             bind_entry(0, &config_buffer),
             bind_entry(1, &weight_buffers[0]),
@@ -119,7 +132,7 @@ fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport
             label: Some("brain-train-pass"),
             timestamp_writes: None,
         });
-        pass.set_pipeline(&pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &bind_group, &[]);
         pass.dispatch_workgroups(usize_to_u32(count.div_ceil(64)).max(1), 1, 1);
     }
@@ -129,8 +142,12 @@ fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport
     let mut updates = 0_usize;
     let cells = model.shape.layer_len();
     let size = u64::try_from(cells.saturating_mul(4)).unwrap_or(0);
-    for (layer, buffer) in weight_buffers.iter().enumerate().take(model.shape.layers) {
-        let bytes = read_buffer(device, queue, buffer, size)?;
+    for local in 0..GPU_LAYERS {
+        let layer = layer_offset.saturating_add(local);
+        if layer >= model.shape.layers {
+            break;
+        }
+        let bytes = read_buffer(device, queue, &weight_buffers[local], size)?;
         updates = updates.saturating_add(store_layer(model, layer, &bytes));
     }
     Ok(BrainTrainReport {
@@ -139,6 +156,24 @@ fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport
         spikes: stats.get(1).copied().unwrap_or(0),
         ops: count,
     })
+}
+
+fn train_gpu(model: &mut BrainModel, ops: &[BrainOp]) -> Result<BrainTrainReport> {
+    let context = GpuContext::new()?;
+    let (pipeline, layout) = make_pipeline(&context.device, "brain_train", TRAIN_SHADER);
+    let mut total = BrainTrainReport {
+        backend: "gpu-wgpu".to_owned(),
+        ..BrainTrainReport::default()
+    };
+    let mut layer_offset = 0_usize;
+    while layer_offset < model.shape.layers {
+        let chunk = train_gpu_chunk(&context, model, ops, layer_offset, &pipeline, &layout)?;
+        total.updates = total.updates.saturating_add(chunk.updates);
+        total.spikes = total.spikes.saturating_add(chunk.spikes);
+        total.ops = total.ops.saturating_add(chunk.ops);
+        layer_offset = layer_offset.saturating_add(GPU_LAYERS);
+    }
+    Ok(total)
 }
 
 pub fn train_cpu(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport {
@@ -171,13 +206,48 @@ pub fn train_cpu(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport {
 }
 
 pub fn train_brain(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport {
-    if model.shape.layers <= GPU_LAYERS
-        && model.shape.neurons >= 256
-        && let Ok(report) = train_gpu(model, ops)
-    {
+    if model.shape.neurons >= 256 && let Ok(report) = train_gpu(model, ops) {
         return report;
     }
     train_cpu(model, ops)
+}
+
+pub(crate) fn apply_token_rewards(
+    model: &mut BrainModel,
+    context_tokens: &[u32],
+    chosen_tokens: &[u32],
+    rewards_milli: &[i32],
+) -> usize {
+    let n = model.shape.neurons;
+    if n == 0 || chosen_tokens.is_empty() {
+        return 0;
+    }
+    let last = model.shape.layers.saturating_sub(1);
+    let mut ops = Vec::with_capacity(chosen_tokens.len());
+    for (position, &token) in chosen_tokens.iter().enumerate() {
+        let reward = rewards_milli.get(position).copied().unwrap_or(0);
+        if reward == 0 {
+            continue;
+        }
+        let magnitude = (reward.abs() / 100).clamp(1, 8);
+        let delta = if reward > 0 { magnitude } else { -magnitude };
+        let post = crate::u32_to_usize(token) % n;
+        let pre_token = context_tokens
+            .get(context_tokens.len().saturating_sub(1).saturating_sub(position % 4))
+            .copied()
+            .unwrap_or_else(|| context_tokens.first().copied().unwrap_or(token));
+        let pre = (crate::u32_to_usize(pre_token).wrapping_add(position)) % n;
+        let index = pre.saturating_mul(n).saturating_add(post);
+        ops.push(BrainOp {
+            layer: last,
+            index,
+            delta,
+        });
+    }
+    if ops.is_empty() {
+        return 0;
+    }
+    train_brain(model, &ops).updates
 }
 
 #[cfg(test)]

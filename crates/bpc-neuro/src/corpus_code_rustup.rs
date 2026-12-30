@@ -1,41 +1,6 @@
-use super::{CodeDoc, CodeLanguage, MAX_CODE_DOCS, collect_paths, read_doc};
+use super::{CodeDoc, CodeLanguage, MAX_CODE_DOCS, MAX_CODE_FILE_BYTES, collect_paths, read_doc};
 use std::fs;
 use std::path::PathBuf;
-
-fn has_macro_call(source: &str) -> bool {
-    let bytes = source.as_bytes();
-    let mut index = 0_usize;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        if !(byte.is_ascii_alphabetic() || byte == b'_') {
-            index = index.saturating_add(1);
-            continue;
-        }
-        let start = index;
-        while index < bytes.len()
-            && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
-        {
-            index = index.saturating_add(1);
-        }
-        if bytes.get(index).copied() != Some(b'!') {
-            continue;
-        }
-        let next = bytes.get(index.saturating_add(1)).copied().unwrap_or(0);
-        let opens = matches!(next, b'(' | b'[' | b'{') || next.is_ascii_whitespace();
-        let name = source.get(start..index).unwrap_or("");
-        if opens && !name.is_empty() && name != "macro_rules" {
-            return true;
-        }
-    }
-    false
-}
-
-fn clean_rust_std(source: &str) -> bool {
-    !source.contains("unsafe")
-        && !source.contains("macro_rules!")
-        && !source.contains("macro ")
-        && !has_macro_call(source)
-}
 
 fn rustup_library() -> Option<PathBuf> {
     let home = std::env::var("RUSTUP_HOME")
@@ -69,6 +34,135 @@ fn rustup_library() -> Option<PathBuf> {
     None
 }
 
+fn keyword_fn_offset(line: &str) -> Option<usize> {
+    let code = line.split("//").next().unwrap_or("");
+    let bytes = code.as_bytes();
+    let mut index = 0_usize;
+    while index + 2 <= bytes.len() {
+        if bytes.get(index..index + 2) != Some(b"fn") {
+            index += 1;
+            continue;
+        }
+        let before_ok = index == 0
+            || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
+        let after_ok = bytes
+            .get(index + 2)
+            .is_some_and(|byte| byte.is_ascii_whitespace());
+        if before_ok && after_ok {
+            return Some(index);
+        }
+        index += 2;
+    }
+    None
+}
+
+fn char_literal(bytes: &[u8], index: usize) -> bool {
+    let Some(&next) = bytes.get(index.saturating_add(1)) else {
+        return false;
+    };
+    if next == b'\\' {
+        return true;
+    }
+    bytes.get(index.saturating_add(2)) == Some(&b'\'')
+}
+
+fn matching_end(source: &str, start: usize) -> Option<usize> {
+    let bytes = source.as_bytes();
+    let mut depth = 0_i32;
+    let mut opened = false;
+    let mut quote = 0_u8;
+    let mut index = start;
+    while index < bytes.len() {
+        let byte = bytes.get(index).copied().unwrap_or(0);
+        if quote != 0 {
+            if byte == b'\\' {
+                index = index.saturating_add(2);
+                continue;
+            }
+            if byte == quote {
+                quote = 0;
+            }
+            index += 1;
+            continue;
+        }
+        match byte {
+            b'"' => quote = b'"',
+            b'\'' if char_literal(bytes, index) => quote = b'\'',
+            b'{' => {
+                depth = depth.saturating_add(1);
+                opened = true;
+            }
+            b'}' if opened => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(index.saturating_add(1));
+                }
+            }
+            b';' if !opened => return None,
+            _ => {}
+        }
+        index += 1;
+    }
+    None
+}
+
+fn test_ranges(source: &str) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut offset = 0_usize;
+    while let Some(relative) = source.get(offset..).and_then(|tail| tail.find("#[cfg(test)]")) {
+        let start = offset.saturating_add(relative);
+        let after = start.saturating_add("#[cfg(test)]".len());
+        let tail = source.get(after..).unwrap_or("");
+        let Some(delim) = tail.find(['{', ';']) else {
+            break;
+        };
+        let position = after.saturating_add(delim);
+        if tail.as_bytes().get(delim) == Some(&b'{')
+            && let Some(end) = matching_end(source, position)
+        {
+            out.push((start, end));
+            offset = end;
+            continue;
+        }
+        offset = after.saturating_add(1);
+    }
+    out
+}
+
+fn inside_ranges(ranges: &[(usize, usize)], offset: usize) -> bool {
+    ranges
+        .iter()
+        .any(|(start, end)| offset >= *start && offset < *end)
+}
+
+fn extract_functions(source: &str) -> Vec<String> {
+    let ranges = test_ranges(source);
+    let mut out = Vec::new();
+    let mut offset = 0_usize;
+    for line in source.split_inclusive('\n') {
+        if let Some(position) = keyword_fn_offset(line) {
+            let start = offset.saturating_add(position);
+            if inside_ranges(&ranges, start) {
+                offset = offset.saturating_add(line.len());
+                continue;
+            }
+            if let Some(end) = matching_end(source, start) {
+                if let Some(snippet) = source.get(start..end) {
+                    if !snippet.contains("unsafe")
+                        && !snippet.contains("macro_rules!")
+                        && !snippet.contains("#[test]")
+                        && snippet.len() <= usize::try_from(MAX_CODE_FILE_BYTES).unwrap_or(0)
+                    {
+                        out.push(snippet.to_owned());
+                    }
+                }
+            }
+        }
+        offset = offset.saturating_add(line.len());
+    }
+    out
+}
+
 pub(super) fn collect_rustup_std(docs: &mut Vec<CodeDoc>) {
     let Some(library) = rustup_library() else {
         return;
@@ -92,13 +186,30 @@ pub(super) fn collect_rustup_std(docs: &mut Vec<CodeDoc>) {
             let Some(doc) = read_doc(&library, &path, CodeLanguage::Rust) else {
                 continue;
             };
-            if !clean_rust_std(&doc.source) {
-                continue;
+            for (index, snippet) in extract_functions(&doc.source).into_iter().enumerate() {
+                if docs.len() >= MAX_CODE_DOCS {
+                    return;
+                }
+                docs.push(CodeDoc {
+                    path: format!("rustup/{}/{}/fn{index}", name, doc.path),
+                    language: CodeLanguage::Rust,
+                    source: snippet,
+                });
             }
-            docs.push(CodeDoc {
-                path: format!("rustup/{}", doc.path),
-                ..doc
-            });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extract_functions;
+
+    #[test]
+    fn extracts_clean_functions_from_source() {
+        let source = "pub fn add(a: i64, b: i64) -> i64 {\n    a + b\n}\nfn skip() { unsafe {} }\n";
+        let items = extract_functions(source);
+        assert_eq!(items.len(), 1);
+        assert!(items[0].starts_with("fn add"));
+        assert!(items[0].contains("a + b"));
     }
 }
