@@ -56,7 +56,12 @@ progress = 100·[compiled] + 750·(passed / total) + 150·[passed = total ∧ qu
 - в `bpc-neuro` появился сигнал частичного прогресса (`verify_progress.rs`,
   веса `100 / 750 / 150`);
 - развиваются оракулы и модули уточнения (`verify_*`, `compiler_repair`,
-  `neuro_agent_refine`).
+  `neuro_agent_refine`);
+- Anastasia внесена в 7D-память (L2, домен `memory`): сеть B-Plus на
+  1.07 млрд параметров, дневник `docs/ANASTASIA.md`, сигнал прогресса
+  `verify_progress_milli`;
+- артефакт сети в проекте: `.bpc/neuro_gpu_snn.bin` — 1 073 741 844 байт
+  (≈1.07 ГБ).
 
 **Следующий шаг:** продолжать вести записи о прогрессе сети после каждого
 значимого этапа и сверять цифры прогресса с кодом и тестами.
