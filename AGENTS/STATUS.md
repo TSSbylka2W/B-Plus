@@ -376,7 +376,10 @@ vreg'ы не получают стек. Контракты аргументов/
    и `gpu_exec` (ядра `std/neuro_7d.bplus`) используют динамический
    `nvcuda`; при отсутствии драйвера/устройства или несовпадении контрольной
    суммы предусмотрен детерминированный откат (`unavailable`/`cpu-parallel`).
-   `bpc-neuro` использует `wgpu`/WGSL (`gpu_snn`, `gpu_brain`) с CPU-эталоном;
+   `bpc-neuro` — сеть **Anastasia** (1.07 млрд параметров,
+   `NEURAL_ENTITY_NAME`; дневник [../docs/ANASTASIA.md](../docs/ANASTASIA.md),
+   внесена в 7D-память) — использует `wgpu`/WGSL (`gpu_snn`, `gpu_brain`)
+   с CPU-эталоном;
    оракулы (`verify_pool`, `iron_oracle`, `verify_rust_oracle`,
    `verify_bplus_oracle`, `verify_rust_quality`, `compiler_repair`) проверяют
    кандидатов до записи. В `typed_synth.rs` намеренно нет шаблонных решений;

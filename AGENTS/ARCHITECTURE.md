@@ -83,7 +83,7 @@ bpc-mir ─▶ bpc-llvm ─▶ bpc-cli
 | `bpc-vault` | 7D vault: узлы, индексы, BM25, бит-планы | нет |
 | `bpc-synth` | e-graph, аксиомы, доказательный синтез | нет |
 | `bpc-verify` | 7-осевая верификация, дифференциальные кампании | нет |
-| `bpc-neuro` | SNN, 7D-состояние, STDP, WGSL/GPU-обучение (`wgpu`/`pollster`), оракулы и `compiler_repair`, нейро-агент | `wgpu`, `pollster` |
+| `bpc-neuro` | SNN (сеть **Anastasia**, 1.07 млрд параметров, `NEURAL_ENTITY_NAME`; дневник [../docs/ANASTASIA.md](../docs/ANASTASIA.md)), 7D-состояние, STDP, WGSL/GPU-обучение (`wgpu`/`pollster`), оракулы и `compiler_repair`, нейро-агент | `wgpu`, `pollster` |
 | `bpc-cli` | бинарник `bpc`, команды, форматтер, фиксер, `explain`, `hlsl`/`ptx`/`spirv`/`gpu-bench`, `gpu_exec`, `graph` | транзитивно через `bpc-neuro` |
 
 Ядро компилятора (23 крейта, включая `bpc-sys`, `bpc-backend`, `bpc-cli`

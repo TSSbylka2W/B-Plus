@@ -10,7 +10,8 @@ view-структуры `field Name : Bytes<N>`, векторы `u8x16`/`BitPlan
 **B-Plus** (не `B+`); исходники — `.bplus`. Компилятор
 `bpc` (`0.0.0.10`) написан на Rust (workspace из 24 крейтов, edition 2024)
 и переводит один исходник в Windows PE32+ (`x64`) и Linux ELF64 (`x86-64`) без
-внешнего линкера, libc и CRT.
+внешнего линкера, libc и CRT. Нейронная сеть проекта — **Anastasia**
+(1.07 млрд параметров); её дневник прогресса — [docs/ANASTASIA.md](docs/ANASTASIA.md).
 
 ## 1. Определение и математическая модель
 
@@ -328,6 +329,7 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | [docs/LANGUAGE_MODEL.md](docs/LANGUAGE_MODEL.md) | математическая модель языка и объяснение решений |
 | [docs/MATH.md](docs/MATH.md) | сводная шпаргалка формул всего проекта |
 | [docs/NEURO.md](docs/NEURO.md) | нейро-подсистема: SNN, 7D, алгебры, агент |
+| [docs/ANASTASIA.md](docs/ANASTASIA.md) | дневник сети Anastasia: прогресс сети на 1.07 млрд параметров |
 | [docs/VAULT.md](docs/VAULT.md) | 7D vault, BM25, MCP-память |
 | [docs/RUNTIME.md](docs/RUNTIME.md) | рантайм, бэкенды, PE/ELF, сервисы, GPU |
 | [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |
@@ -725,7 +727,7 @@ crates/
   bpc-vault         7D vault: индексы, BM25, бит-планы
   bpc-synth         e-graph, аксиомы, доказательный синтез
   bpc-verify        7-осевая верификация и дифференциальные кампании
-  bpc-neuro         SNN, 7D-состояние, нейро-агент
+  bpc-neuro         SNN (сеть Anastasia, 1.07 млрд параметров), 7D-состояние, нейро-агент
 examples/           примеры .bplus
 std/                стандартная библиотека
 tests/e2e/          E2E-кейсы и раннер

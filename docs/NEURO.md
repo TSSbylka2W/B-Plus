@@ -7,10 +7,16 @@
 `bpc-neuro` подключается только командами `bpc neuro *`, `bpc bake` и
 MCP-инструментом `neuro_agent`.
 
+Нейронная сеть проекта носит имя **Anastasia** (1.07 млрд параметров,
+`1 070 000 000`); в коде это `pub const NEURAL_ENTITY_NAME: &str = "Anastasia"`
+в `crates/bpc-neuro/src/lib.rs`. Дневник её прогресса —
+[ANASTASIA.md](ANASTASIA.md).
+
 ## 1. Карта модулей
 
 | Группа | Модули | Назначение |
 |--------|--------|------------|
+| Идентичность | `lib.rs` (`NEURAL_ENTITY_NAME`), [ANASTASIA.md](ANASTASIA.md) | сеть **Anastasia** (1.07 млрд параметров) и дневник её прогресса |
 | Токенизация | `code_tokenizer*`, `bpe`, `bpe_encode`, `tokenizer*`, `vocab_*`, `seeds` | словарь кода `CODE_VOCAB_SIZE = 4096`, BPE, атомарные токены |
 | Корпус | `corpus`, `corpus_code`, `phase1_types`, `terminal_*` | чтение исходников, окна контекста, покрытие терминалов |
 | SNN-ядро | `snn_core`, `snn_trainer*`, `snn_io`, `gpu_snn*`, `gpu_brain`, `spiking_attention*`, `parallel_brain` | спайки, мембранный потенциал, торможение, CPU/GPU-проходы |
