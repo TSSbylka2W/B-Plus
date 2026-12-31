@@ -8,6 +8,7 @@ use crate::subsystems::add_subsystems;
 
 pub fn builtin_vault() -> Vault {
     let mut vault = Vault::new();
+    vault.ensure_root();
     add_foundation(&mut vault);
     add_semantics(&mut vault);
     add_hardware(&mut vault);

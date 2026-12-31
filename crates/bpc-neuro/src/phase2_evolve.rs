@@ -89,7 +89,7 @@ fn attention_rows(
     ("cpu-reference".to_owned(), AttentionState::zero(rows.len(), KV_DIM))
 }
 
-pub(crate) fn rank_variants(
+pub fn rank_variants(
     _seed: &FormulaSeed,
     raw: Vec<String>,
     brain: &BrainModel,
@@ -109,7 +109,7 @@ pub(crate) fn rank_variants(
         .into_iter()
         .enumerate()
         .map(|(index, source)| {
-            let tokens = rows.get(index).map(Vec::as_slice).unwrap_or(&[]);
+            let tokens: &[u32] = rows.get(index).map_or(&[], Vec::as_slice);
             let brain_part = snn_score(brain, tokens).saturating_mul(4);
             let attn_part = attention_score(&state, index, tokens);
             let cost_gain = base_cost

@@ -94,3 +94,16 @@ fn rejects_invalid_gpu_resource_declarations() {
     let nested = "#[packed]\nstruct P { x: u32 }\n#[repr(C)]\nstruct S { p: P, a: u32, b: u64 }\npipeline P2 { resource r { type = structured element = S } }";
     assert!(check_error_codes(nested).contains(&"E0325".to_owned()));
 }
+
+#[test]
+fn gpu_layout_attribute_validates_struct_definition() {
+    check_ok("#[gpu_layout]\n#[repr(C)]\nstruct Item { id: u32, pos: [4]f32, flags: u64 }");
+    let codes = check_error_codes("#[gpu_layout]\n#[repr(C)]\nstruct S { x: f32 }");
+    assert_eq!(codes, vec!["E0327".to_owned()]);
+    let codes = check_error_codes("#[gpu_layout]\nstruct S { x: f32, y: f32, z: f32, w: f32 }");
+    assert_eq!(codes, vec!["E0327".to_owned()]);
+    let codes = check_error_codes("#[gpu_layout(1)]\n#[repr(C)]\nstruct S { x: f32, y: f32, z: f32, w: f32 }");
+    assert!(codes.contains(&"E0320".to_owned()));
+    let codes = check_error_codes("#[gpu_layout]\n#[repr(C)]\nstruct S { x: be_u32, y: [2]u64 }");
+    assert_eq!(codes, vec!["E0326".to_owned()]);
+}

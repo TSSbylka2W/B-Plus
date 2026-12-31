@@ -153,6 +153,31 @@ pub fn decode_lsh_payload(bytes: &[u8]) -> Result<(usize, Vec<SpikeState7D>)> {
     Ok((cols, states))
 }
 
+fn encode_state(out: &mut Vec<u8>, state: &SpikeState7D) {
+    for axis in 0..AXES {
+        if let Some(plane) = state.planes.get(axis) {
+            for word in plane.words() {
+                out.extend_from_slice(&word.to_le_bytes());
+            }
+        }
+    }
+}
+
+pub fn encode_lsh_payload(planes: &[SpikeState7D], cols: usize) -> Result<Vec<u8>> {
+    let vocab = u32::try_from(planes.len())
+        .map_err(|_| NeuroError::Format("lsh vocab overflow".to_owned()))?;
+    let columns = u32::try_from(cols)
+        .map_err(|_| NeuroError::Format("lsh cols overflow".to_owned()))?;
+    let mut out = Vec::with_capacity(LSH_HEADER + planes.len().saturating_mul(STATE_BYTES));
+    out.extend_from_slice(&LSH_MAGIC);
+    out.extend_from_slice(&vocab.to_le_bytes());
+    out.extend_from_slice(&columns.to_le_bytes());
+    for state in planes {
+        encode_state(&mut out, state);
+    }
+    Ok(out)
+}
+
 pub fn state_bits(state: &SpikeState7D) -> usize {
     state.planes.iter().map(BitPlane256::count).sum()
 }

@@ -27,6 +27,35 @@ fn expr_reads(expr: &IrExpr, known: &[String]) -> bool {
     vars.iter().all(|name| known.iter().any(|item| item == name))
 }
 
+fn lhs_name(text: &str, start: usize, eq: usize) -> String {
+    let candidate = text.get(start..eq).unwrap_or("").trim();
+    let mut cursor = start;
+    while cursor > 0 && matches!(text.as_bytes()[cursor - 1], b' ' | b'\t') {
+        cursor = cursor.saturating_sub(1);
+    }
+    if cursor == 0 || !text.as_bytes()[cursor - 1].is_ascii_alphabetic() {
+        return candidate.to_owned();
+    }
+    let mut word_start = cursor;
+    while word_start > 0 && is_ident_char(char::from(text.as_bytes()[word_start - 1])) {
+        word_start = word_start.saturating_sub(1);
+    }
+    let previous = text.get(word_start..cursor).unwrap_or("");
+    let lower = previous.to_ascii_lowercase();
+    if previous
+        .chars()
+        .next()
+        .is_some_and(|ch| ch.is_ascii_uppercase())
+        && !matches!(
+            lower.as_str(),
+            "let" | "var" | "result" | "otherwise" | "else" | "invalid" | "payload"
+        )
+    {
+        return lower;
+    }
+    candidate.to_owned()
+}
+
 pub fn synth_defs(text: &str, params: &[(String, String)], rules: &mut ParsedRules) {
     let mut known: Vec<String> = params.iter().map(|(name, _)| name.clone()).collect();
     known.extend(rules.lets.iter().map(|(name, _)| name.clone()));
@@ -43,7 +72,7 @@ pub fn synth_defs(text: &str, params: &[(String, String)], rules: &mut ParsedRul
         {
             start = start.saturating_sub(1);
         }
-        let name = text.get(start..eq).unwrap_or("");
+        let name = lhs_name(text, start, eq);
         let previous_ok = start == 0
             || bytes
                 .get(start.saturating_sub(1))
@@ -56,12 +85,12 @@ pub fn synth_defs(text: &str, params: &[(String, String)], rules: &mut ParsedRul
             && name
                 .bytes()
                 .all(|byte| is_ident_char(char::from(byte)))
-            && !known.iter().any(|item| item == name)
+            && !known.iter().any(|item| item == &name)
             && let Some(expr) = parse_expr_text(rhs)
             && expr_reads(&expr, &known)
         {
-            rules.lets.push((name.to_owned(), expr));
-            known.push(name.to_owned());
+            rules.lets.push((name.clone(), expr));
+            known.push(name);
         }
         cursor = rhs_start;
     }
@@ -120,6 +149,7 @@ pub fn synth_arrows(text: &str, rules: &mut ParsedRules) {
                 .map_or(value_text, |(left, _)| left);
             if let (Some(cond), Some(value)) =
                 (parse_expr_text(&cond_norm), parse_right(value_clean))
+                && !rules.guards.iter().any(|(existing, _)| existing == &cond)
             {
                 rules.guards.push((cond, value));
             }
@@ -209,13 +239,15 @@ pub fn synth_invalid(text: &str, rules: &mut ParsedRules) {
 }
 
 pub fn synth_fallback(text: &str, rules: &mut ParsedRules) {
+    let known: Vec<String> = rules.lets.iter().map(|(name, _)| name.clone()).collect();
     if let Some(rest) =
         find_ci(text, "otherwise").and_then(|pos| text.get(pos.saturating_add("otherwise".len())..))
     {
         let rest = rest.trim_start();
         let rest = strip_prefix_ci(rest, "result is").unwrap_or(rest);
         let rest = strip_prefix_ci(rest, "return").unwrap_or(rest);
-        if let Some(value) = parse_right(rest) {
+        let collapsed = crate::neuro_agent_ir_synth_piece::collapse_known(rest, &known);
+        if let Some(value) = parse_right(&collapsed) {
             rules.fallback = Some(value);
             return;
         }

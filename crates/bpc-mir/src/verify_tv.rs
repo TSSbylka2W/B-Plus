@@ -1,7 +1,17 @@
 use crate::ir::{MirFunction, MirProgram, MirTerminator};
+use bpc_hir::{BuiltinFunction, FunctionId};
+use std::collections::HashMap;
+
+struct GridMismatch {
+    location: Vec<u64>,
+    before: u64,
+    after: u64,
+}
 
 #[path = "verify_tv_corpus.rs"]
 mod corpus_impl;
+#[path = "verify_tv_grid.rs"]
+mod grid_impl;
 use corpus_impl::corpus;
 #[path = "verify_tv_eval.rs"]
 mod eval_impl;
@@ -38,6 +48,8 @@ pub fn evaluate_concrete(function: &MirFunction, inputs: &[u64]) -> Option<u64> 
 
 pub fn validate_translation(before: &MirProgram, after: &MirProgram) -> TranslationReport {
     let mut report = TranslationReport::default();
+    let before_builtins = crate::gpu_call::builtin_map(before);
+    let after_builtins = crate::gpu_call::builtin_map(after);
     for old in &before.functions {
         let Some(new) = after
             .functions
@@ -46,6 +58,22 @@ pub fn validate_translation(before: &MirProgram, after: &MirProgram) -> Translat
         else {
             continue;
         };
+        if is_gpu_function(old, &before_builtins) || is_gpu_function(new, &after_builtins) {
+            let expected = grid_impl::simulate(before, old);
+            let actual = grid_impl::simulate(after, new);
+            if let (Some(expected), Some(actual)) = (expected, actual) {
+                report.checked = report.checked.saturating_add(1);
+                if let Some(mismatch) = grid_impl::compare(&expected, &actual) {
+                    report.mismatches.push(TvMismatch {
+                        function: old.name.clone(),
+                        inputs: mismatch.location,
+                        before: mismatch.before,
+                        after: mismatch.after,
+                    });
+                }
+                continue;
+            }
+        }
         if !eligible(old) || !eligible(new) || old.params.len() != new.params.len() {
             continue;
         }
@@ -53,6 +81,17 @@ pub fn validate_translation(before: &MirProgram, after: &MirProgram) -> Translat
         check_function(old, new, &mut report);
     }
     report
+}
+
+fn is_gpu_function(
+    function: &MirFunction,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+) -> bool {
+    if function.neuro_flags.gpu() {
+        return true;
+    }
+    let refs = crate::gpu_call::function_refs(function);
+    crate::gpu_uniform::has_gpu_builtin(function, &refs, builtins)
 }
 
 fn check_function(old: &MirFunction, new: &MirFunction, report: &mut TranslationReport) {

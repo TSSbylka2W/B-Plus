@@ -146,17 +146,15 @@ fn extract_functions(source: &str) -> Vec<String> {
                 offset = offset.saturating_add(line.len());
                 continue;
             }
-            if let Some(end) = matching_end(source, start) {
-                if let Some(snippet) = source.get(start..end) {
-                    if !snippet.contains("unsafe")
+            if let Some(end) = matching_end(source, start)
+                && let Some(snippet) = source.get(start..end)
+                    && !snippet.contains("unsafe")
                         && !snippet.contains("macro_rules!")
                         && !snippet.contains("#[test]")
                         && snippet.len() <= usize::try_from(MAX_CODE_FILE_BYTES).unwrap_or(0)
                     {
                         out.push(snippet.to_owned());
                     }
-                }
-            }
         }
         offset = offset.saturating_add(line.len());
     }

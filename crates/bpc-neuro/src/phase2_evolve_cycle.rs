@@ -21,44 +21,65 @@ struct GenerationOutcome {
     partial_updates: usize,
 }
 
+struct EvolutionContext<'a> {
+    root: &'a Path,
+    brain: &'a mut BrainModel,
+    tokenizer: &'a CodeTokenizer,
+    attention: Option<&'a SpikingAttention>,
+    seed: &'a FormulaSeed,
+    config: &'a Phase2Config,
+}
+
 fn evaluate_generation(
-    root: &Path,
-    brain: &mut BrainModel,
-    tokenizer: &CodeTokenizer,
-    attention: Option<&SpikingAttention>,
-    seed: &FormulaSeed,
-    config: &Phase2Config,
+    context: &mut EvolutionContext<'_>,
     baseline: &str,
     generation: usize,
 ) -> Result<GenerationOutcome> {
-    let mutation_seed = hash_text(&format!("{}:{generation}", seed.signature));
+    let mutation_seed = hash_text(&format!("{}:{generation}", context.seed.signature));
     let raw = crate::formula_mutate::generate_variants(
         baseline,
-        config.formula_batch.max(1),
+        context.config.formula_batch.max(1),
         mutation_seed,
     );
     let variants = raw.len();
-    let (backend, ranked) = rank_variants(seed, raw, brain, tokenizer, attention, baseline);
+    let (backend, ranked) = rank_variants(
+        context.seed,
+        raw,
+        context.brain,
+        context.tokenizer,
+        context.attention,
+        baseline,
+    );
     let pool: Vec<String> = ranked
         .into_iter()
         .take(crate::phase2_select::STATIC_POOL_PER_SEED)
         .collect();
     let verified = pool.len();
-    let pool_scores = verify_seed_candidates(seed, &pool, crate::verify_pool::default_workers());
+    let pool_scores = verify_seed_candidates(
+        context.seed,
+        &pool,
+        crate::verify_pool::default_workers(),
+    );
     let (candidates, scores) =
-        crate::phase2_select::select_window(pool, pool_scores, MAX_VERIFY_PER_SEED);
+        crate::phase2_select::select_window(pool, &pool_scores, MAX_VERIFY_PER_SEED);
     let mut improved = None;
     let mut best_partial: Option<(String, i32)> = None;
     for (index, score) in scores.iter().enumerate() {
         let Some(source) = candidates.get(index) else {
             continue;
         };
-        if source == baseline || source == seed.source {
+        if source == baseline || source == context.seed.source {
             continue;
         }
         if score.passed && score.improved {
-            let (boosted, updates) =
-                strengthen(root, brain, tokenizer, seed, source, score.reward_milli)?;
+            let (boosted, updates) = strengthen(
+                context.root,
+                context.brain,
+                context.tokenizer,
+                context.seed,
+                source,
+                score.reward_milli,
+            )?;
             improved = Some((source.clone(), boosted, updates));
             break;
         }
@@ -70,12 +91,13 @@ fn evaluate_generation(
             best_partial = Some((source.clone(), score.reward_milli));
         }
     }
-    let mut partial_updates = 0_usize;
-    if improved.is_none()
-        && let Some((source, reward_milli)) = best_partial
-    {
-        partial_updates = reinforce_partial(brain, tokenizer, &source, reward_milli);
-    }
+    let partial_updates = if improved.is_some() {
+        0
+    } else {
+        best_partial.map_or(0, |(source, reward_milli)| {
+            reinforce_partial(context.brain, context.tokenizer, &source, reward_milli)
+        })
+    };
     Ok(GenerationOutcome {
         variants,
         verified,
@@ -113,6 +135,14 @@ fn evolve_seed(
         backend: String::new(),
     };
     let mut leader: Option<String> = None;
+    let mut context = EvolutionContext {
+        root,
+        brain,
+        tokenizer,
+        attention,
+        seed,
+        config,
+    };
     for generation in 0..FORMULA_GENERATIONS {
         let baseline = if generation == 0 {
             seed.source.to_owned()
@@ -122,16 +152,7 @@ fn evolve_seed(
             };
             current
         };
-        let outcome = evaluate_generation(
-            root,
-            brain,
-            tokenizer,
-            attention,
-            seed,
-            config,
-            &baseline,
-            generation,
-        )?;
+        let outcome = evaluate_generation(&mut context, &baseline, generation)?;
         summary.variants = summary.variants.saturating_add(outcome.variants);
         summary.verified = summary.verified.saturating_add(outcome.verified);
         if summary.backend.is_empty() || outcome.backend == "gpu-wgpu" {
@@ -168,6 +189,10 @@ pub fn run_formula_evolution(
     }
     let tokenizer = CodeTokenizer::seeded();
     let attention = SpikingAttention::new().ok();
+    let selected: Vec<&FormulaSeed> = seeds.iter().take(count).collect();
+    let samples: Vec<&str> = selected.iter().map(|seed| seed.source).collect();
+    let baseline_metric = crate::golden::control_metric(brain, &tokenizer, &samples);
+    crate::golden::save_golden(root, brain)?;
     for seed in seeds.iter().take(count) {
         let current = evolve_seed(
             root,
@@ -188,5 +213,7 @@ pub fn run_formula_evolution(
             outcome.backend = current.backend;
         }
     }
+    let current_metric = crate::golden::control_metric(brain, &tokenizer, &samples);
+    let _ = crate::golden::rollback_if_degraded(root, brain, baseline_metric, current_metric)?;
     Ok(outcome)
 }

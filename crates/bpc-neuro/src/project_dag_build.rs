@@ -1,6 +1,8 @@
 use crate::project_dag::{
     FunctionNode, MAX_FUNCTION_LINES, MAX_FUNCTIONS_PER_FILE, ModuleNode, ProjectDag,
 };
+use crate::project_dag_crate::{module_path, parse_crate_prefix, sanitize_name};
+use crate::project_dag_signature::parse_functions;
 use crate::verify_pool_types::CodeLanguage;
 
 fn function(name: &str, responsibility: &str) -> FunctionNode {
@@ -8,26 +10,23 @@ fn function(name: &str, responsibility: &str) -> FunctionNode {
         name: name.to_owned(),
         responsibility: responsibility.to_owned(),
         budget_lines: MAX_FUNCTION_LINES,
-    }
-}
-
-fn extension(language: CodeLanguage) -> &'static str {
-    match language {
-        CodeLanguage::Rust => "rs",
-        CodeLanguage::BPlus => "bplus",
+        params: Vec::new(),
+        return_type: "i64".to_owned(),
     }
 }
 
 fn make_module(
     name: &str,
     language: CodeLanguage,
+    crate_name: &str,
     responsibility: &str,
     dependencies: &[String],
     functions: Vec<FunctionNode>,
 ) -> ModuleNode {
     ModuleNode {
         name: name.to_owned(),
-        path: format!("src/{name}.{}", extension(language)),
+        path: module_path(name, crate_name, language),
+        crate_name: crate_name.to_owned(),
         responsibility: responsibility.to_owned(),
         dependencies: dependencies.to_vec(),
         functions,
@@ -45,69 +44,12 @@ fn first_ident(text: &str) -> Option<String> {
     (!ident.is_empty()).then_some(ident)
 }
 
-fn sanitize_name(text: &str) -> String {
-    let mut out = String::new();
-    let mut last_us = true;
-    for ch in text.chars().flat_map(char::to_lowercase) {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch);
-            last_us = false;
-        } else if !last_us && !out.is_empty() {
-            out.push('_');
-            last_us = true;
-        }
-    }
-    while out.ends_with('_') {
-        out.pop();
-    }
-    if out.is_empty() {
-        "solution".to_owned()
-    } else {
-        out
-    }
-}
-
 fn contains_phrase(lower: &str, phrases: &[&str]) -> Option<(usize, usize)> {
     phrases.iter().find_map(|phrase| {
         lower
             .find(phrase)
             .map(|start| (start, start.saturating_add(phrase.len())))
     })
-}
-
-fn parse_functions(text: &str) -> Vec<FunctionNode> {
-    let mut out: Vec<FunctionNode> = Vec::new();
-    for raw in text.split([',', ';']) {
-        for piece in raw.split(" and ").flat_map(|item| item.split(" Рё ")) {
-            let segment = piece.trim();
-            let lower = segment.to_ascii_lowercase();
-            if segment.is_empty()
-                || lower.starts_with("depends")
-                || lower.starts_with("Р·Р°РІРёСЃРёС‚")
-                || lower.starts_with("with ")
-                || lower.starts_with("СЃ ")
-            {
-                continue;
-            }
-            let cleaned = segment
-                .strip_prefix("fn ")
-                .unwrap_or(segment)
-                .trim();
-            let Some(name) = first_ident(cleaned) else {
-                continue;
-            };
-            if name == "module" || name == "depends" || out.iter().any(|item| item.name == name) {
-                continue;
-            }
-            let responsibility = cleaned
-                .get(name.len()..)
-                .map(str::trim)
-                .filter(|text| !text.is_empty())
-                .unwrap_or("implement behavior");
-            out.push(function(&name, responsibility));
-        }
-    }
-    out
 }
 
 fn split_module_clause(clause: &str) -> Option<(String, String)> {
@@ -206,6 +148,7 @@ fn split_budget(modules: Vec<ModuleNode>, language: CodeLanguage) -> Vec<ModuleN
                 out.push(make_module(
                     &name,
                     language,
+                    &module.crate_name,
                     &module.responsibility,
                     &dependencies,
                     chunk,
@@ -219,17 +162,37 @@ fn split_budget(modules: Vec<ModuleNode>, language: CodeLanguage) -> Vec<ModuleN
 pub fn decompose_task(prompt: &str, language: CodeLanguage) -> ProjectDag {
     let mut modules: Vec<ModuleNode> = Vec::new();
     let mut pending_deps: Vec<(String, Vec<String>)> = Vec::new();
+    let mut current_crate: Option<String> = None;
+    let mut workspace = false;
     for clause in prompt.split(['\n', ';']) {
         let text = clause.trim();
         if text.is_empty() {
             continue;
         }
-        if let Some((name, body)) = split_module_clause(text) {
+        let (parsed_crate, body_text) = parse_crate_prefix(text);
+        if parsed_crate.is_some() {
+            current_crate = parsed_crate;
+            workspace = true;
+        }
+        let body_clause = body_text.trim();
+        if body_clause.is_empty() {
+            continue;
+        }
+        if let Some((name, body)) = split_module_clause(body_clause) {
             let (function_text, dependencies) = extract_dependencies(&body);
             let functions = parse_functions(&function_text);
             let responsibility = format!("module {name} responsibilities");
-            modules.push(make_module(&name, language, &responsibility, &dependencies, functions));
-        } else if let Some(pair) = parse_dependency_clause(text) {
+            let crate_name = current_crate.clone().unwrap_or_default();
+            workspace = workspace || !crate_name.is_empty();
+            modules.push(make_module(
+                &name,
+                language,
+                &crate_name,
+                &responsibility,
+                &dependencies,
+                functions,
+            ));
+        } else if let Some(pair) = parse_dependency_clause(body_clause) {
             pending_deps.push(pair);
         }
     }
@@ -250,7 +213,15 @@ pub fn decompose_task(prompt: &str, language: CodeLanguage) -> ProjectDag {
             .map_or_else(|| "solution".to_owned(), |word| sanitize_name(word));
         let functions = parse_functions(prompt);
         let responsibility = format!("main task implementation for {name}");
-        modules.push(make_module(&name, language, &responsibility, &[], functions));
+        modules.push(make_module(
+            &name,
+            language,
+            "",
+            &responsibility,
+            &[],
+            functions,
+        ));
+        workspace = false;
     }
     for (owner, deps) in pending_deps {
         if let Some(target) = modules.iter_mut().find(|item| item.name == owner) {
@@ -278,5 +249,6 @@ pub fn decompose_task(prompt: &str, language: CodeLanguage) -> ProjectDag {
     ProjectDag {
         language,
         modules: split_budget(unique, language),
+        workspace,
     }
 }

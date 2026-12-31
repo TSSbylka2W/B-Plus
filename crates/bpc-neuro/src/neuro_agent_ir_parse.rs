@@ -67,6 +67,8 @@ fn tokenize(text: &str) -> Vec<String> {
                 | b')'
                 | b','
                 | b'.'
+                | b'['
+                | b']'
         ) {
             out.push(char::from(byte).to_string());
         }
@@ -161,9 +163,9 @@ impl ExprParser {
             if self.take().as_deref() != Some(")") {
                 return None;
             }
-            return Some(self.parse_postfix(inner));
+            return self.parse_postfix(inner);
         }
-        if token == "," || token == ")" {
+        if token == "," || token == ")" || token == "]" {
             return None;
         }
         let mut expr = if let Ok(value) = token.parse::<i64>() {
@@ -174,34 +176,59 @@ impl ExprParser {
             return None;
         } else if self.peek() == Some("(") {
             self.pos = self.pos.saturating_add(1);
-            let mut args = Vec::new();
-            while self.peek() != Some(")") {
-                args.push(self.parse_or()?);
-                if self.peek() == Some(",") {
-                    self.pos = self.pos.saturating_add(1);
-                } else {
-                    break;
-                }
-            }
-            if self.take().as_deref() != Some(")") {
-                return None;
-            }
+            let args = self.parse_args()?;
             IrExpr::Call(token, args)
         } else {
             IrExpr::Var(token)
         };
-        expr = self.parse_postfix(expr);
+        expr = self.parse_postfix(expr)?;
         Some(expr)
     }
 
-    fn parse_postfix(&mut self, mut expr: IrExpr) -> IrExpr {
-        while self.peek() == Some(".") {
-            self.pos = self.pos.saturating_add(1);
-            if let Some(field) = self.take() {
-                expr = IrExpr::Field(Box::new(expr), field);
+    fn parse_args(&mut self) -> Option<Vec<IrExpr>> {
+        let mut args = Vec::new();
+        while self.peek() != Some(")") {
+            args.push(self.parse_or()?);
+            if self.peek() == Some(",") {
+                self.pos = self.pos.saturating_add(1);
+            } else {
+                break;
             }
         }
-        expr
+        (self.take().as_deref() == Some(")")).then_some(args)
+    }
+
+    fn parse_postfix(&mut self, mut expr: IrExpr) -> Option<IrExpr> {
+        loop {
+            if self.peek() == Some("[") {
+                self.pos = self.pos.saturating_add(1);
+                let index = self.parse_or()?;
+                if self.take().as_deref() != Some("]") {
+                    return None;
+                }
+                expr = IrExpr::Index(Box::new(expr), Box::new(index));
+                continue;
+            }
+            if self.peek() == Some(".") {
+                self.pos = self.pos.saturating_add(1);
+                let field = self.take()?;
+                if self.peek() == Some("(") {
+                    self.pos = self.pos.saturating_add(1);
+                    let args = self.parse_args()?;
+                    expr = IrExpr::Method(Box::new(expr), field, args);
+                } else {
+                    expr = IrExpr::Field(Box::new(expr), field);
+                }
+                continue;
+            }
+            if self.peek() == Some("as") {
+                self.pos = self.pos.saturating_add(1);
+                let ty = self.take()?;
+                expr = IrExpr::Cast(Box::new(expr), ty);
+                continue;
+            }
+            return Some(expr);
+        }
     }
 }
 

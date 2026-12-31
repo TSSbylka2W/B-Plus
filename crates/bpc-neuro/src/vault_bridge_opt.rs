@@ -167,15 +167,52 @@ pub fn record_formula(
         estimate_cost(after),
         pattern.replace('\n', " ")
     );
-    let mut inserted = 0_usize;
-    if vault.insert(Node::new(
+    let inserted = usize::from(vault.insert(Node::new(
         &id,
         6,
         &title,
         &["optimization", "formula", "evolution", "neuro", "l6", "higher-math"],
         &body,
-    )) {
-        inserted = 1;
-    }
+    )));
+    save_updated(root, &vault, inserted)
+}
+
+pub fn record_repo(
+    root: &std::path::Path,
+    source_node: &str,
+    prompt: &str,
+    report: &crate::repo_synth::RepoReport,
+    sandbox: &str,
+) -> Result<VaultUpdate> {
+    let mut vault = load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let hash = fnv(&format!("{source_node}:{prompt}"));
+    let id = format!("mem-repo-{}-{hash:08x}", sanitize(source_node));
+    let title = format!("Repo synth from {source_node}");
+    let files: Vec<String> = report
+        .files
+        .iter()
+        .map(|item| format!("{}:{}", item.path, if item.success { "ok" } else { "fail" }))
+        .collect();
+    let body: String = format!(
+        "repo_synth source_node={source_node} language={} modules={} passed={} failed={} vault_nodes={} elapsed_ms={} sandbox={} files={}",
+        report.language.label(),
+        report.modules,
+        report.passed,
+        report.failed,
+        report.vault_nodes,
+        report.elapsed_ms,
+        sandbox,
+        files.join(",")
+    )
+    .chars()
+    .take(600)
+    .collect();
+    let inserted = usize::from(vault.insert(Node::new(
+        &id,
+        6,
+        &title,
+        &["repo", "synth", "multi-module", "neuro", "live", "l6"],
+        &body,
+    )));
     save_updated(root, &vault, inserted)
 }

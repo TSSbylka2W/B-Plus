@@ -64,24 +64,24 @@ pub fn intent_failure(
             }
         }
         TaskIntent::CompareOrder => {
-            if !has_comparison(body) {
-                Some("order task requires relational comparison".to_owned())
-            } else {
+            if has_comparison(body) {
                 params_failure(body, names)
+            } else {
+                Some("order task requires relational comparison".to_owned())
             }
         }
         TaskIntent::Classify | TaskIntent::Clamp => {
-            if !has_comparison(body) {
-                Some("conditional task requires comparison guards".to_owned())
-            } else {
+            if has_comparison(body) {
                 params_failure(body, names)
+            } else {
+                Some("conditional task requires comparison guards".to_owned())
             }
         }
         TaskIntent::Max | TaskIntent::Min => {
-            if !has_comparison(body) {
-                Some("min/max task requires a conditional comparison".to_owned())
-            } else {
+            if has_comparison(body) {
                 params_failure(body, names)
+            } else {
+                Some("min/max task requires a conditional comparison".to_owned())
             }
         }
         TaskIntent::Absolute => {

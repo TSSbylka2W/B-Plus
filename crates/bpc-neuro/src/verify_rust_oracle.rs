@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::neuro_agent::AgentTask;
 use crate::oracle_test_output::{parse_rust_test_output, rust_failure_message, rust_progress};
 use crate::oracle_tests::rust_test_module;
@@ -163,7 +165,13 @@ fn compile_rust(
     }
 }
 
-fn execute_rust(exe_path: &Path, dir: &Path, stem: &str, source_len: usize) -> Option<VerifyDiagnostic> {
+fn execute_rust(
+    exe_path: &Path,
+    rs_path: &Path,
+    dir: &Path,
+    stem: &str,
+    source_len: usize,
+) -> Option<VerifyDiagnostic> {
     let mut run = Command::new(exe_path);
     run.arg("--test-threads=1");
     match run_capture(&mut run, TEST_TIMEOUT, dir, &format!("{stem}.run")) {
@@ -176,11 +184,20 @@ fn execute_rust(exe_path: &Path, dir: &Path, stem: &str, source_len: usize) -> O
             } else {
                 "E-ORACLE-TEST"
             };
-            let message = if code == "E-QUALITY-ALLOC" {
+            let mut message = if code == "E-QUALITY-ALLOC" {
                 format!("zero-alloc violated: {}", rust_failure_message(&summary))
             } else {
                 rust_failure_message(&summary)
             };
+            if !message.contains("bpc_call=") {
+                let call = crate::oracle_callsite::source_line_at(rs_path, &combined)
+                    .and_then(|line| crate::oracle_callsite::assertion_call(&line))
+                    .filter(|call| call.contains('('))
+                    .or_else(|| crate::oracle_callsite::nearby_context_call(rs_path, &combined));
+                if let Some(call) = call {
+                    let _ = write!(message, "; bpc_call={call}");
+                }
+            }
             Some(progress_diagnostic(code, &message, source_len, rust_progress(&summary)))
         }
         Err(error) => Some(error_diagnostic(
@@ -200,7 +217,7 @@ fn progress_diagnostic(
     let end = u32::try_from(len.min(1)).unwrap_or(1);
     diagnostic_progress(
         code,
-        &message.chars().take(300).collect::<String>(),
+        &message.chars().take(720).collect::<String>(),
         0,
         end,
         false,
@@ -217,7 +234,7 @@ fn cleanup_rust_oracle(rs_path: &Path, exe_path: &Path, dir: &Path, stem: &str) 
         dir.join(format!("{stem}.run.stdout")),
         dir.join(format!("{stem}.run.stderr")),
     ] {
-        let _ = fs::remove_file(path);
+        let _ = crate::safety_guard::safe_remove_file(&path);
     }
 }
 
@@ -260,7 +277,7 @@ pub fn verify_rust_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnosti
     let (mut diagnostics, compiled) =
         compile_rust(source.len(), &stem, &rs_path, &exe_path, &dir);
     let mut failed = !compiled;
-    if !failed && let Some(diag) = execute_rust(&exe_path, &dir, &stem, source.len()) {
+    if !failed && let Some(diag) = execute_rust(&exe_path, &rs_path, &dir, &stem, source.len()) {
         failed = true;
         diagnostics.push(diag);
     }

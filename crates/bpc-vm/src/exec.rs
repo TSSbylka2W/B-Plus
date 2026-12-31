@@ -57,6 +57,22 @@ pub fn run_program_with_services(
     Ok(VmOutput { stdout: vm.output })
 }
 
+fn run_global_init(vm: &mut Vm<'_>, name: &str) -> Result<(), VmError> {
+    if name == "__bpc_main" {
+        return Ok(());
+    }
+    let init = vm
+        .program
+        .functions
+        .iter()
+        .find(|function| function.name == "__bpc_main")
+        .map(|function| function.id);
+    if let Some(id) = init {
+        vm.call(id, &[], None)?;
+    }
+    Ok(())
+}
+
 pub fn run_function_with_services(
     program: &MirProgram,
     name: &str,
@@ -66,6 +82,7 @@ pub fn run_function_with_services(
 ) -> Result<VmOutput, VmError> {
     let mut vm = Vm::new(program, input, services);
     vm.setup_globals();
+    run_global_init(&mut vm, name)?;
     let entry = program
         .functions
         .iter()
@@ -84,6 +101,9 @@ pub fn run_function_capture(
 ) -> (Result<(), VmError>, Vec<u8>) {
     let mut vm = Vm::new(program, input, services);
     vm.setup_globals();
+    if let Err(error) = run_global_init(&mut vm, name) {
+        return (Err(error), vm.output);
+    }
     let Some(entry) = program
         .functions
         .iter()

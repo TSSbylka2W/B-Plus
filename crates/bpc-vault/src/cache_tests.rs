@@ -22,7 +22,7 @@ fn cached_index_avoids_reparse_and_tracks_file_changes() {
     let _ = vault.insert(Node::new("cached-2", 1, "cached", &["cache"], "value"));
     let _ = fs::write(&path, vault.to_bytes());
     let changed = load_index_shared(&root).expect("changed load");
-    assert_eq!(changed.nodes.len(), 2);
+    assert_eq!(changed.nodes.len(), 3);
     let fresh_root = root.join("missing");
     let builtin = vault_shared_for(&fresh_root);
     assert_ne!(builtin.nodes.len(), 0);

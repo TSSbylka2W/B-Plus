@@ -90,7 +90,9 @@ impl Agent {
     fn new(root: PathBuf) -> Self {
         let (tokenizer, mask) = load_assets(&root);
         let core = load_or_new_core(&root);
-        let sandbox = root.join(".bpc").join("neuro_sandbox");
+        let sandbox = bpc_neuro::safety_guard::create_sandbox("cli-agent")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| root.join(".bpc").join("neuro_sandbox"));
         Self {
             root,
             sandbox,
@@ -106,12 +108,8 @@ impl Agent {
 
     fn write_sandbox(&self, relative: &str, content: &str) -> Result<String, CliError> {
         let path = self.sandbox.join(relative);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|error| CliError::io(format!("cannot create sandbox: {error}")))?;
-        }
-        fs::write(&path, content.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write sandbox file: {error}")))?;
+        bpc_neuro::safety_guard::guard_write(&self.sandbox, &path, content)
+            .map_err(CliError::io)?;
         Ok(path.to_string_lossy().into_owned())
     }
 
@@ -154,9 +152,12 @@ impl Agent {
                 self.verified += 1;
                 let applied_note = if apply {
                     let target = self.root.join(relative);
-                    fs::write(&target, attempt.candidate.as_bytes()).map_err(|error| {
-                        CliError::io(format!("cannot write `{}`: {error}", target.display()))
-                    })?;
+                    bpc_neuro::safety_guard::guard_write(
+                        &self.root,
+                        &target,
+                        &attempt.candidate,
+                    )
+                    .map_err(CliError::io)?;
                     self.applied += 1;
                     "yes"
                 } else {

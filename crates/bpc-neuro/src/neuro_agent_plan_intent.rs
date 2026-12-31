@@ -39,7 +39,7 @@ fn detect_special(
     {
         return Some(TaskIntent::Clamp);
     }
-    if has_any(lower, &["absolute", "modulus", "модуль", "abs "])
+    if has_any(lower, &["absolute", "модуль", "abs "])
         || has_any(lower_name, &["abs", "absolute", "magnitude"])
         || has_token(lower, "abs")
     {

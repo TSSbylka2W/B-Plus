@@ -31,20 +31,20 @@ fn score_token(
     let axis = axis_of(piece);
     let attention = i64::from(beam.kv.readout(0, axis, candidate.id))
         / i64::from(KV_QUANTUM.saturating_mul(2));
-    let axes = i64::from(beam.axes.axis_readout(axis, candidate.id) & 63) / 4;
+    let axis_score = i64::from(beam.axes.axis_readout(axis, candidate.id) & 63) / 4;
     let noise_seed = context.seed
         ^ hash_word(candidate.id ^ usize_to_u32(step).wrapping_mul(2_654_435_761));
-    let noise = i64::from(hash_word(noise_seed) & 15);
+    let noise = i64::from(hash_word(noise_seed) & 127);
     base.saturating_add(attention)
-        .saturating_add(axes)
+        .saturating_add(axis_score)
         .saturating_add(noise)
         .saturating_add(score_piece(context, beam, piece))
 }
 
 fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
     let vocab = context.tokenizer.len();
-    if let (Some(gpu), Some(mut cache)) = (context.token_logits, beam.logits.take()) {
-        if cache.len() == vocab {
+    if let (Some(gpu), Some(mut cache)) = (context.token_logits, beam.logits.take())
+        && cache.len() == vocab {
             let mut cached = beam.cached_tokens;
             let mut ok = true;
             while ok && cached < beam.tokens.len() {
@@ -86,11 +86,19 @@ fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
                 return cache;
             }
         }
-    }
     let values = full_token_logits(context.brain, &beam.tokens, vocab);
     beam.logits = Some(values.clone());
     beam.cached_tokens = beam.tokens.len();
     values
+}
+
+fn sampled_penalty(context: &DecodeContext<'_>, candidate: AllowedToken, step: usize, spread: i64) -> i64 {
+    let seed = context
+        .seed
+        .wrapping_add(usize_to_u32(step).wrapping_mul(0x9e37_79b9));
+    let unit = i64::from(hash_word(seed ^ candidate.id) & 0xFFFF);
+    let temperature = (spread / 4).clamp(1, 512);
+    unit.saturating_sub(32_768).saturating_mul(temperature) / 32_768
 }
 
 fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -> bool {
@@ -100,7 +108,7 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
         return false;
     }
     let logits = token_logits(context, beam);
-    let mut best: Option<(i64, AllowedToken, String)> = None;
+    let mut options: Vec<(i64, AllowedToken, String)> = Vec::new();
     for candidate in allowed {
         let Some(piece) = context.tokenizer.token_str(candidate.id) else {
             continue;
@@ -113,14 +121,26 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
             continue;
         }
         let score = score_token(context, beam, &logits, candidate, piece, step);
-        let replace = best
+        options.push((score, candidate, piece.to_owned()));
+    }
+    if options.is_empty() {
+        beam.phase = Phase::Done;
+        return false;
+    }
+    let best = options.iter().map(|item| item.0).max().unwrap_or(0);
+    let worst = options.iter().map(|item| item.0).min().unwrap_or(best);
+    let spread = best.saturating_sub(worst);
+    let mut chosen: Option<(i64, AllowedToken, String)> = None;
+    for (score, candidate, piece) in options {
+        let key = score.saturating_add(sampled_penalty(context, candidate, step, spread));
+        let replace = chosen
             .as_ref()
-            .is_none_or(|(best_score, _, _)| score > *best_score);
+            .is_none_or(|(best_key, _, _)| key > *best_key);
         if replace {
-            best = Some((score, candidate, piece.to_owned()));
+            chosen = Some((key, candidate, piece));
         }
     }
-    let Some((_, candidate, piece)) = best else {
+    let Some((_, candidate, piece)) = chosen else {
         beam.phase = Phase::Done;
         return false;
     };
@@ -169,12 +189,11 @@ pub(super) fn decode_one(context: &DecodeContext<'_>) -> String {
         context.contract,
         kv,
     );
-    if let Some(values) = context.prefix_logits {
-        if values.len() == context.tokenizer.len() {
+    if let Some(values) = context.prefix_logits
+        && values.len() == context.tokenizer.len() {
             beam.logits = Some(values.to_vec());
             beam.cached_tokens = context.prefix_tokens.len();
         }
-    }
     beam.axes = CompilerAxes::from_signature(context.prompt_text, context.task_text);
     for step in 0..DECODE_MAX_TOKENS {
         if beam.phase == Phase::Done || !choose_candidate(context, &mut beam, step) {

@@ -1,6 +1,7 @@
 use crate::iron_oracle::verify_task_reward;
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_gen::repair_source;
+use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_gate;
 use crate::verify_pool::verify_one;
@@ -31,6 +32,11 @@ fn repair_candidate(
         return (reward, false);
     }
     let repaired = repair_source(source_slot, &reward.diagnostics, &task.signature);
+    let repaired = crate::neuro_agent_signature::restore(
+        &repaired,
+        &task.signature,
+        task.language == crate::verify_pool_types::CodeLanguage::Rust,
+    );
     if repaired == *source_slot {
         return (reward, false);
     }
@@ -46,36 +52,50 @@ fn repair_candidate(
     (reward, false)
 }
 
+fn align_selected(selected: Vec<String>, original: Vec<TaggedSource>) -> Vec<TaggedSource> {
+    let mut pool = original;
+    let mut out = Vec::with_capacity(selected.len());
+    for source in selected {
+        if let Some(position) = pool.iter().position(|item| item.source == source) {
+            out.push(pool.remove(position));
+        } else {
+            out.push(TaggedSource::new(source, SourceOrigin::Ir));
+        }
+    }
+    out
+}
+
 pub fn repair_and_verify(
     task: &AgentTask,
     plan: &TaskPlan,
-    sources: &mut Vec<String>,
+    sources: &mut Vec<TaggedSource>,
 ) -> (Vec<Reward>, bool) {
+    let raw: Vec<String> = sources.iter().map(|item| item.source.clone()).collect();
     let selected = crate::neuro_agent_filter::select_top(
         task,
         plan,
-        sources.clone(),
+        raw,
         crate::neuro_agent_filter::TOP_VERIFY,
     );
-    sources.clear();
-    sources.extend(selected);
+    let aligned = align_selected(selected, std::mem::take(sources));
+    sources.extend(aligned);
     let total = sources.len();
     let mut checked = Vec::with_capacity(total);
     let mut repaired_inline = false;
     for index in 0..total {
-        let Some(source_slot) = sources.get_mut(index) else {
+        let Some(item) = sources.get_mut(index) else {
             continue;
         };
-        let reward = initial_reward(task, source_slot.as_str());
-        let (reward, repaired) = repair_candidate(task, reward, source_slot);
+        let reward = initial_reward(task, item.source.as_str());
+        let (reward, repaired) = repair_candidate(task, reward, &mut item.source);
         repaired_inline = repaired_inline || repaired;
-        let gated = semantic_gate(plan, source_slot, &reward);
+        let gated = semantic_gate(plan, &item.source, &reward);
         let baseline = task.seed_source.as_deref();
         let scored = crate::neuro_agent_opt::efficiency_reward(
             gated,
             task.optimize,
             baseline,
-            source_slot,
+            &item.source,
         );
         let passed = scored.passed;
         checked.push(scored);

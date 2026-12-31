@@ -1,10 +1,35 @@
 use super::Checker;
 use crate::layout::gpu::validate_gpu_struct;
 use bpc_diagnostics::ByteSpan;
-use bpc_parser::ast::{AssignOp, Expr, ExprKind, PipelineItem, PipelineResource, Stmt, StmtKind};
+use bpc_parser::ast::{
+    AssignOp, Expr, ExprKind, ItemKind, PipelineItem, PipelineResource, Stmt, StmtKind,
+};
 use bpc_resolver::DefKind;
 
 impl Checker<'_> {
+    pub(crate) fn check_gpu_layout_structs(&mut self) {
+        let program = self.program;
+        for item in program.items() {
+            let ItemKind::Struct(struct_item) = &item.kind else {
+                continue;
+            };
+            let Some(def) = self.resolution.lookup_from_root(&struct_item.name) else {
+                continue;
+            };
+            let marked = self
+                .layouts
+                .struct_layout(def)
+                .is_some_and(|layout| layout.gpu_layout);
+            if !marked {
+                continue;
+            }
+            let issues = validate_gpu_struct(&self.layouts, self.resolution, def, item.span);
+            for issue in issues {
+                self.error(issue.code, issue.message, issue.span, issue.help);
+            }
+        }
+    }
+
     pub(crate) fn check_pipeline_resources(&mut self, pipeline: &PipelineItem) {
         for resource in &pipeline.resources {
             self.check_pipeline_resource(resource);

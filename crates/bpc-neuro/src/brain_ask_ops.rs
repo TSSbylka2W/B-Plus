@@ -18,10 +18,14 @@ pub const IM_START: &str = "<|im_start|>";
 pub const IM_END: &str = "<|im_end|>";
 pub const SYSTEM_PROMPT: &str = "Ты локальный ИИ-разработчик языка B+ и Rust.";
 
-pub fn chatml_prompt(query: &str) -> String {
+pub fn chatml_prompt_with_system(system: &str, query: &str) -> String {
     format!(
-        "{IM_START}system\n{SYSTEM_PROMPT}{IM_END}\n{IM_START}user\n{query}{IM_END}\n{IM_START}assistant\n"
+        "{IM_START}system\n{system}{IM_END}\n{IM_START}user\n{query}{IM_END}\n{IM_START}assistant\n"
     )
+}
+
+pub fn chatml_prompt(query: &str) -> String {
+    chatml_prompt_with_system(SYSTEM_PROMPT, query)
 }
 
 pub fn blend_scores(
@@ -99,11 +103,12 @@ pub fn vault_context(root: &Path, query: &str) -> (usize, String) {
         &vault,
         query,
         QueryOptions {
-            layers: 31,
-            budget: 800,
+            layers: 127,
+            budget: 1200,
         },
     );
-    (slice.selected.len(), slice.text)
+    let count = slice.selected.len().max(usize::from(!slice.text.trim().is_empty()));
+    (count, slice.text)
 }
 
 pub fn add_embedding(

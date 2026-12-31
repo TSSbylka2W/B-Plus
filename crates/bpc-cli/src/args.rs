@@ -166,6 +166,10 @@ pub enum Command {
     NeuroTrain {
         steps: usize,
     },
+    NeuroSft {
+        epochs: usize,
+        limit: usize,
+    },
     NeuroAgent {
         std_only: bool,
         limit: usize,
@@ -185,6 +189,18 @@ pub enum Command {
         batch: usize,
         iterations: usize,
         clippy: bool,
+    },
+    NeuroLive {
+        cycles: usize,
+        interval_ms: usize,
+        pause_poll_ms: usize,
+        auto_train: bool,
+        auto_rounds: usize,
+        auto_tasks: usize,
+        auto_batch: usize,
+        auto_iterations: usize,
+        auto_samples: usize,
+        auto_seed: u64,
     },
     NeuroCodeAgent {
         language: String,

@@ -1,3 +1,4 @@
+pub use crate::decoder_style::{ROBOT_CLICHES, VoiceDecoder};
 use crate::verify_pool_types::CodeLanguage;
 use crate::verify_rust::check_rust_syntax;
 

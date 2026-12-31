@@ -69,7 +69,12 @@ pub fn semantic_message(plan: &TaskPlan, source: &str) -> Option<String> {
     if source.lines().count() > 300 {
         return Some("generated file exceeds 300 lines".to_owned());
     }
-    let names: Vec<String> = plan.params.iter().map(|(name, _)| name.clone()).collect();
+    let names: Vec<String> = plan
+        .params
+        .iter()
+        .filter(|(_, ty)| ty.trim() != "Global")
+        .map(|(name, _)| name.clone())
+        .collect();
     let body = body_text(source);
     crate::neuro_agent_semantic_intent::intent_failure(plan, &body, &names)
 }

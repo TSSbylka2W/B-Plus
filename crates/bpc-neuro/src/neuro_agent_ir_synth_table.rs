@@ -90,14 +90,13 @@ fn entry_guard(names: &[String], values: &[IrExpr]) -> Option<IrExpr> {
     if names.len() != values.len() || names.is_empty() {
         return None;
     }
-    let parts: Vec<IrExpr> = names
+    names
         .iter()
         .zip(values.iter())
         .map(|(name, value)| condition("==", IrExpr::Var(name.clone()), value.clone()))
-        .collect();
-    parts.into_iter().reduce(|left, right| {
-        IrExpr::Binary("&&".to_owned(), Box::new(left), Box::new(right))
-    })
+        .reduce(|left, right| {
+            IrExpr::Binary("&&".to_owned(), Box::new(left), Box::new(right))
+        })
 }
 
 pub fn synth_tables(text: &str, params: &[(String, String)], rules: &mut ParsedRules) {

@@ -1,10 +1,17 @@
 use crate::neuro_agent_ir::IrExpr;
 use crate::neuro_agent_ir_parse::parse_expr_text;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RuleStep {
+    Let { name: String, expr: IrExpr },
+    Guard { cond: IrExpr, ret: IrExpr },
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ParsedRules {
     pub lets: Vec<(String, IrExpr)>,
     pub guards: Vec<(IrExpr, IrExpr)>,
+    pub steps: Vec<RuleStep>,
     pub fallback: Option<IrExpr>,
     pub direct_return: bool,
 }
@@ -66,7 +73,8 @@ fn split_fallback_marker(text: &str) -> (&str, Option<&str>) {
 
 fn trim_clause(text: &str) -> &str {
     text.trim()
-        .trim_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':' | '(' | ')'))
+        .trim_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'))
+        .trim()
 }
 
 fn parse_guard_segment(segment: &str, rules: &mut ParsedRules) {
@@ -98,7 +106,11 @@ fn parse_guard_segment(segment: &str, rules: &mut ParsedRules) {
     if let (Some(condition), Some(value)) =
         (parse_expr_text(cond), parse_expr_text(ret_clean))
     {
-        rules.guards.push((condition, value));
+        rules.guards.push((condition.clone(), value.clone()));
+        rules.steps.push(RuleStep::Guard {
+            cond: condition,
+            ret: value,
+        });
         if let Some(fallback_text) = fallback_part {
             let fallback_text = trim_clause(strip_return_word(fallback_text));
             if let Some(expr) = parse_expr_text(fallback_text) {
@@ -192,7 +204,11 @@ fn parse_let(segment: &str, rules: &mut ParsedRules) -> bool {
         return false;
     }
     if let Some(expr) = parse_expr_text(trim_clause(value)) {
-        rules.lets.push((name.to_owned(), expr));
+        rules.lets.push((name.to_owned(), expr.clone()));
+        rules.steps.push(RuleStep::Let {
+            name: name.to_owned(),
+            expr,
+        });
         return true;
     }
     false

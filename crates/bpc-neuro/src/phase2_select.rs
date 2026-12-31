@@ -10,11 +10,7 @@ fn rank_key(entry: &Entry) -> (u8, i32, i64, i64, i64) {
         3_u8
     } else if score.passed {
         2_u8
-    } else if score.progress_milli > 0 {
-        1_u8
-    } else {
-        0_u8
-    };
+    } else { u8::from(score.progress_milli > 0) };
     let cost = crate::neuro_agent_opt::estimate_cost(source);
     let length = i64::try_from(source.len()).unwrap_or(i64::MAX);
     (
@@ -28,7 +24,7 @@ fn rank_key(entry: &Entry) -> (u8, i32, i64, i64, i64) {
 
 pub fn select_window(
     pool: Vec<String>,
-    scores: Vec<FormulaCandidateScore>,
+    scores: &[FormulaCandidateScore],
     limit: usize,
 ) -> (Vec<String>, Vec<FormulaCandidateScore>) {
     let mut entries: Vec<Entry> = pool
@@ -52,12 +48,8 @@ pub fn select_window(
                 *index,
             )
         })
-        .map(|(position, _)| position)
-        .unwrap_or(0);
-    let cheapest_entry = entries
-        .get(cheapest)
-        .cloned()
-        .unwrap_or((String::new(), FormulaCandidateScore::default(), 0));
+        .map_or(0, |(position, _)| position);
+    let cheapest_entry = entries.get(cheapest).cloned().unwrap_or_default();
     entries.sort_by(|left, right| {
         rank_key(right)
             .cmp(&rank_key(left))
@@ -66,11 +58,9 @@ pub fn select_window(
     entries.truncate(limit.min(entries.len()));
     if !cheapest_entry.0.is_empty()
         && !entries.iter().any(|entry| entry.2 == cheapest_entry.2)
-    {
-        if let Some(last) = entries.last_mut() {
+        && let Some(last) = entries.last_mut() {
             *last = cheapest_entry;
         }
-    }
     let sources = entries.iter().map(|entry| entry.0.clone()).collect();
     let picked = entries.iter().map(|entry| entry.1).collect();
     (sources, picked)
@@ -105,7 +95,7 @@ mod tests {
                 instructions: 3,
             },
         ];
-        let (sources, picked) = select_window(pool, scores, 2);
+        let (sources, picked) = select_window(pool, &scores, 2);
         assert_eq!(sources.len(), 2);
         assert_eq!(sources[0], "pub fn f() -> i64 { 1 + 2 + 3 }");
         assert!(picked[0].passed);

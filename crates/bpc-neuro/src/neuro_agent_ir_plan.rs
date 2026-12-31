@@ -1,53 +1,87 @@
-use crate::neuro_agent_ir::{FlowBlock, FlowIr, IrExpr, IrLoop, IrStmt, dataflow_edges};
-use crate::neuro_agent_ir_rules::{parse_rules, ParsedRules};
+use crate::neuro_agent_ir::{FlowBlock, FlowIr, IrExpr, IrLoop, IrStmt};
+use crate::neuro_agent_ir_dataflow::dataflow_edges;
+use crate::neuro_agent_ir_rules::{ParsedRules, RuleStep, parse_rules};
 use crate::neuro_agent_ir_validate::validate_rules;
 use crate::neuro_agent_plan::TaskIntent;
 
-fn explicit_blocks(rules: &ParsedRules) -> Vec<FlowBlock> {
-    let mut blocks = Vec::new();
-    let lets: Vec<IrStmt> = rules
+fn ordered_steps(rules: &ParsedRules) -> Vec<RuleStep> {
+    if !rules.steps.is_empty() {
+        return rules.steps.clone();
+    }
+    let mut steps: Vec<RuleStep> = rules
         .lets
         .iter()
-        .map(|(name, expr)| IrStmt::Let {
-            name: name.clone(),
-            ty: String::new(),
-            expr: expr.clone(),
-        })
+        .map(|(name, expr)| RuleStep::Let { name: name.clone(), expr: expr.clone() })
         .collect();
-    if rules.guards.is_empty() {
-        let mut stmts = lets;
+    for (cond, ret) in &rules.guards {
+        steps.push(RuleStep::Guard { cond: cond.clone(), ret: ret.clone() });
+    }
+    steps
+}
+
+fn explicit_blocks(rules: &ParsedRules) -> Vec<FlowBlock> {
+    let mut steps = ordered_steps(rules);
+    if let Some(fallback) = rules.fallback.as_ref() {
+        while matches!(
+            steps.last(),
+            Some(RuleStep::Guard { ret, .. }) if ret == fallback
+        ) {
+            steps.pop();
+        }
+    }
+    let guard_count = steps.iter().filter(|item| matches!(item, RuleStep::Guard { .. })).count();
+    if guard_count == 0 {
+        let mut stmts: Vec<IrStmt> = Vec::new();
+        for step in steps {
+            if let RuleStep::Let { name, expr } = step {
+                stmts.push(IrStmt::Let {
+                    name,
+                    ty: String::new(),
+                    expr,
+                });
+            }
+        }
         if let Some(ret) = rules.fallback.clone() {
             stmts.push(IrStmt::Return(ret));
         }
-        blocks.push(FlowBlock {
+        return vec![FlowBlock {
             label: "entry".to_owned(),
             stmts,
             successors: Vec::new(),
-        });
-        return blocks;
+        }];
     }
-    let first = if rules.guards.len() > 1 {
-        "check_0".to_owned()
-    } else {
-        "fallback".to_owned()
-    };
-    blocks.push(FlowBlock {
+    let mut entry_stmts: Vec<IrStmt> = Vec::new();
+    let mut checks: Vec<Vec<IrStmt>> = Vec::new();
+    for step in steps {
+        match step {
+            RuleStep::Let { name, expr } => {
+                let stmt = IrStmt::Let {
+                    name,
+                    ty: String::new(),
+                    expr,
+                };
+                if let Some(last) = checks.last_mut() {
+                    last.push(stmt);
+                } else {
+                    entry_stmts.push(stmt);
+                }
+            }
+            RuleStep::Guard { cond, ret } => {
+                checks.push(vec![IrStmt::Guard { cond, ret }]);
+            }
+        }
+    }
+    let first = if guard_count > 1 { "check_0".to_owned() } else { "fallback".to_owned() };
+    let mut blocks = vec![FlowBlock {
         label: "entry".to_owned(),
-        stmts: lets,
+        stmts: entry_stmts,
         successors: vec![first],
-    });
-    for (index, (cond, ret)) in rules.guards.iter().enumerate() {
-        let next = if index + 1 < rules.guards.len() {
-            format!("check_{}", index + 1)
-        } else {
-            "fallback".to_owned()
-        };
+    }];
+    for (index, stmts) in checks.into_iter().enumerate() {
+        let next = if index + 1 < guard_count { format!("check_{}", index + 1) } else { "fallback".to_owned() };
         blocks.push(FlowBlock {
             label: format!("check_{index}"),
-            stmts: vec![IrStmt::Guard {
-                cond: cond.clone(),
-                ret: ret.clone(),
-            }],
+            stmts,
             successors: vec![next],
         });
     }
@@ -150,6 +184,11 @@ pub fn build_ir(
     name.clone_into(&mut ir.name);
     ir.params = params.to_vec();
     return_type.clone_into(&mut ir.return_type);
+    if let Some(program) =
+        crate::neuro_agent_ir_program::build_program(name, params, return_type, description)
+    {
+        return program;
+    }
     let mut rules = parse_rules(description);
     if !rules.has_explicit() {
         rules = crate::neuro_agent_ir_synth::synth_rules(description, params);
@@ -184,13 +223,19 @@ pub fn build_ir(
     ir
 }
 
-pub fn conditions_for(ir: &FlowIr) -> Vec<String> {
+pub fn conditions_for_language(
+    ir: &FlowIr,
+    language: crate::verify_pool_types::CodeLanguage,
+) -> Vec<String> {
     let mut out = Vec::new();
     for block in &ir.blocks {
         for stmt in &block.stmts {
             match stmt {
                 IrStmt::Guard { cond, .. } => {
-                    let text = format!("if {}", crate::neuro_agent_ir_codegen::render_expr(cond, true));
+                    let text = format!(
+                        "if {}",
+                        crate::neuro_agent_ir_codegen::render_expr_for(cond, true, language)
+                    );
                     if !out.iter().any(|item| item == &text) {
                         out.push(text);
                     }
@@ -198,8 +243,8 @@ pub fn conditions_for(ir: &FlowIr) -> Vec<String> {
                 IrStmt::Loop(IrLoop::Range { var, from, to, .. }) => {
                     let text = format!(
                         "for {var} in {}..{}",
-                        crate::neuro_agent_ir_codegen::render_expr(from, true),
-                        crate::neuro_agent_ir_codegen::render_expr(to, true)
+                        crate::neuro_agent_ir_codegen::render_expr_for(from, true, language),
+                        crate::neuro_agent_ir_codegen::render_expr_for(to, true, language)
                     );
                     if !out.iter().any(|item| item == &text) {
                         out.push(text);
@@ -209,7 +254,34 @@ pub fn conditions_for(ir: &FlowIr) -> Vec<String> {
                     let bound = bound.as_deref().unwrap_or("4");
                     out.push(format!("for {index} in 0..{bound}"));
                 }
-                IrStmt::Let { .. } | IrStmt::Return(_) => {}
+                IrStmt::Loop(IrLoop::Fold(spec) | IrLoop::Scan(spec)) => {
+                    out.push(format!("while {} < len({})", spec.index, spec.source));
+                }
+                IrStmt::WhileLen { index, source, .. } => out.push(format!("while {index} < len({source})")),
+                IrStmt::If { cond, .. } | IrStmt::While { cond, .. } => {
+                    let text = format!(
+                        "if {}",
+                        crate::neuro_agent_ir_codegen::render_expr_for(cond, true, language)
+                    );
+                    if !out.iter().any(|item| item == &text) {
+                        out.push(text);
+                    }
+                }
+                IrStmt::ForEach { var, iter, .. } => {
+                    let text = format!(
+                        "for {var} in {}",
+                        crate::neuro_agent_ir_codegen::render_expr_for(iter, true, language)
+                    );
+                    if !out.iter().any(|item| item == &text) {
+                        out.push(text);
+                    }
+                }
+                IrStmt::Let { .. }
+                | IrStmt::Var { .. }
+                | IrStmt::Assign { .. }
+                | IrStmt::Expr(_)
+                | IrStmt::IndexAssign { .. }
+                | IrStmt::Return(_) => {}
             }
         }
     }

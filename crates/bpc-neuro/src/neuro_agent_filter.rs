@@ -2,9 +2,8 @@ use crate::decoder_guard::{delimiter_balance, parse_contract};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::TaskPlan;
 
-#[path = "neuro_agent_filter_fallback.rs"]
-mod fallback;
 pub const TOP_VERIFY: usize = 16;
+const FALLBACK_VERIFY: usize = 4;
 
 fn delimiter_ok(source: &str) -> bool {
     delimiter_balance(source) == Some(0)
@@ -89,6 +88,9 @@ fn function_body(source: &str, position: usize) -> Option<&str> {
 }
 
 fn contract_ok(task: &AgentTask, source: &str) -> bool {
+    if crate::neuro_agent_signature::struct_name(&task.signature).is_some() {
+        return crate::neuro_agent_signature::matches(source, &task.signature);
+    }
     let contract = parse_contract(&task.signature);
     if contract.name.is_empty() {
         return false;
@@ -104,22 +106,26 @@ fn contract_ok(task: &AgentTask, source: &str) -> bool {
     };
     let header = source.get(position..open).unwrap_or("");
     let parsed = parse_contract(header);
-    if parsed.return_type.trim() != contract.return_type.trim() {
+    if parsed.name != contract.name
+        || parsed.return_type.trim() != contract.return_type.trim()
+        || parsed.params.len() != contract.params.len()
+    {
         return false;
     }
-    let params_match = contract.params.iter().all(|(name, ty)| {
-        parsed
-            .params
-            .iter()
-            .any(|(other, other_ty)| other == name && other_ty.trim() == ty.trim())
-    });
+    let params_match = contract
+        .params
+        .iter()
+        .zip(parsed.params.iter())
+        .all(|((name, ty), (other, other_ty))| {
+            other == name && other_ty.trim() == ty.trim()
+        });
     if !params_match {
         return false;
     }
     contract
         .params
         .iter()
-        .all(|(name, _)| has_token(body, name))
+        .all(|(name, ty)| ty.trim() == "Global" || has_token(body, name))
 }
 
 fn trivial_stub(plan: &TaskPlan, name: &str, source: &str) -> bool {
@@ -152,10 +158,70 @@ fn trivial_stub(plan: &TaskPlan, name: &str, source: &str) -> bool {
     {
         return true;
     }
+    if let Some((callee, _)) = expression.split_once('(')
+        && is_ident_char(callee.trim().chars().last().unwrap_or('\0'))
+        && source.contains(&format!("fn {}(", callee.trim()))
+    {
+        return false;
+    }
     (plan.requires.require_branch || plan.requires.require_loop)
         && !control
         && !trimmed.contains('<')
         && !trimmed.contains('>')
+}
+
+struct Candidate {
+    contract: u8,
+    delimiters: u8,
+    fit: u8,
+    semantic: u8,
+    has_name: u8,
+    cost: i64,
+    len: usize,
+    index: usize,
+    source: String,
+}
+
+fn make_candidate(
+    task: &AgentTask,
+    plan: &TaskPlan,
+    name: &str,
+    index: usize,
+    source: String,
+) -> Candidate {
+    let contract = u8::from(contract_ok(task, &source));
+    let delimiters = u8::from(delimiter_ok(&source));
+    let has_name = u8::from(if name.is_empty() {
+        source.contains("fn ")
+    } else {
+        function_position(&source, name).is_some()
+    });
+    let fit = u8::from(plan_fit(plan, &source));
+    let semantic =
+        u8::from(crate::neuro_agent_semantic::semantic_check(plan, &source).is_empty());
+    let cost = crate::neuro_agent_opt::estimate_cost(&source);
+    let len = source.len();
+    Candidate {
+        contract,
+        delimiters,
+        fit,
+        semantic,
+        has_name,
+        cost,
+        len,
+        index,
+        source,
+    }
+}
+
+fn push_unique(selected: &mut Vec<(usize, String)>, candidate: &Candidate) {
+    if selected
+        .iter()
+        .any(|existing| existing.1 == candidate.source)
+    {
+        return;
+    }
+    selected.push((candidate.index, candidate.source.clone()));
 }
 
 pub fn select_top(
@@ -165,135 +231,65 @@ pub fn select_top(
     limit: usize,
 ) -> Vec<String> {
     let contract = parse_contract(&task.signature);
-    let rescue = fallback::select(task, &sources);
-    let mut scored: Vec<(bool, bool, bool, bool, i64, usize, usize, String)> = sources
+    let candidates: Vec<Candidate> = sources
         .into_iter()
         .enumerate()
-        .filter(|(_, source)| {
-            !source.trim().is_empty()
-                && !trivial_stub(plan, &contract.name, source)
-        })
-        .map(|(index, source)| {
-            let contract = contract_ok(task, &source);
-            let delimiters = delimiter_ok(&source);
-            let fit = plan_fit(plan, &source);
-            let semantic = crate::neuro_agent_semantic::semantic_check(plan, &source).is_empty();
-            let cost = crate::neuro_agent_opt::estimate_cost(&source);
-            (contract, delimiters, fit, semantic, cost, source.len(), index, source)
-        })
-        .filter(|item| item.0 && item.1)
+        .filter(|(_, source)| !source.trim().is_empty() && delimiter_ok(source))
+        .map(|(index, source)| make_candidate(task, plan, &contract.name, index, source))
         .collect();
-    scored.sort_by(|left, right| {
+    let mut preferred: Vec<&Candidate> = candidates
+        .iter()
+        .filter(|item| {
+            item.contract != 0
+                && item.delimiters != 0
+                && !trivial_stub(plan, &contract.name, &item.source)
+        })
+        .collect();
+    preferred.sort_by(|left, right| {
         right
-            .0
-            .cmp(&left.0)
-            .then_with(|| right.1.cmp(&left.1))
-            .then_with(|| right.2.cmp(&left.2))
-            .then_with(|| right.3.cmp(&left.3))
-            .then_with(|| left.4.cmp(&right.4))
-            .then_with(|| left.5.cmp(&right.5))
-            .then_with(|| left.6.cmp(&right.6))
+            .fit
+            .cmp(&left.fit)
+            .then_with(|| right.semantic.cmp(&left.semantic))
+            .then_with(|| left.cost.cmp(&right.cost))
+            .then_with(|| left.len.cmp(&right.len))
+            .then_with(|| left.index.cmp(&right.index))
     });
-    let mut selected: Vec<(usize, String)> = Vec::with_capacity(limit.min(scored.len()));
-    for item in scored {
-        if selected.iter().any(|existing| existing.1 == item.7) {
-            continue;
-        }
-        selected.push((item.6, item.7));
+    let mut selected: Vec<(usize, String)> = Vec::new();
+    for item in preferred {
+        push_unique(&mut selected, item);
         if selected.len() >= limit {
             break;
         }
     }
     if selected.is_empty() {
-        selected = rescue;
+        let mut rescue: Vec<&Candidate> = candidates
+            .iter()
+            .filter(|item| item.delimiters != 0)
+            .collect();
+        rescue.sort_by(|left, right| {
+            right
+                .has_name
+                .cmp(&left.has_name)
+                .then_with(|| right.delimiters.cmp(&left.delimiters))
+                .then_with(|| right.contract.cmp(&left.contract))
+                .then_with(|| right.fit.cmp(&left.fit))
+                .then_with(|| right.semantic.cmp(&left.semantic))
+                .then_with(|| left.cost.cmp(&right.cost))
+                .then_with(|| left.len.cmp(&right.len))
+                .then_with(|| left.index.cmp(&right.index))
+        });
+        let cap = limit.clamp(1, FALLBACK_VERIFY);
+        for item in rescue {
+            push_unique(&mut selected, item);
+            if selected.len() >= cap {
+                break;
+            }
+        }
     }
     selected.sort_by_key(|item| item.0);
     selected.into_iter().map(|item| item.1).collect()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{contract_ok, delimiter_ok, select_top, TOP_VERIFY};
-    use crate::neuro_agent::AgentTask;
-    use crate::neuro_agent_plan::plan_task;
-    use crate::verify_pool_types::CodeLanguage;
-
-    #[test]
-    fn rejects_wrong_name_return_or_unused_params() {
-        let task = AgentTask::new(
-            CodeLanguage::Rust,
-            "src/pick.rs",
-            "pub fn pick(a: i64, b: i64) -> i64",
-        )
-        .with_spec("Pick one input.");
-        let good = "pub fn pick(a: i64, b: i64) -> i64 {\n    return a + b\n}\n";
-        assert!(contract_ok(&task, good));
-        assert!(delimiter_ok(good));
-        assert!(!contract_ok(
-            &task,
-            "pub fn other(a: i64, b: i64) -> i64 {\n    return a + b\n}\n"
-        ));
-        assert!(!contract_ok(
-            &task,
-            "pub fn pick(a: i64, b: i64) -> i32 {\n    return a + b\n}\n"
-        ));
-        assert!(!contract_ok(
-            &task,
-            "pub fn pick(a: i64, b: i64) -> i64 {\n    return a\n}\n"
-        ));
-        assert!(!delimiter_ok("pub fn pick(a: i64) -> i64 {\n    return a\n"));
-    }
-
-    #[test]
-    fn selects_top_sixteen_by_static_key() {
-        let task = AgentTask::new(
-            CodeLanguage::Rust,
-            "src/pick.rs",
-            "pub fn pick(a: i64, b: i64) -> i64",
-        )
-        .with_spec("Pick one input.");
-        let plan = plan_task(&task, "");
-        let mut sources = Vec::new();
-        for index in 0..24 {
-            sources.push(format!(
-                "pub fn pick(a: i64, b: i64) -> i64 {{\n    let bias = {index};\n    return a + b + bias\n}}\n"
-            ));
-        }
-        let filtered = select_top(&task, &plan, sources, TOP_VERIFY);
-        assert_eq!(filtered.len(), TOP_VERIFY);
-        assert!(contract_ok(&task, &filtered[0]));
-    }
-
-    #[test]
-    fn drops_stub_and_missing_param_candidates() {
-        let task = AgentTask::new(
-            CodeLanguage::BPlus,
-            "src/add.bplus",
-            "fn add(left: i64, right: i64) -> i64",
-        )
-        .with_spec("Add two numbers.");
-        let plan = plan_task(&task, "");
-        let sources = vec![
-            "fn add(left: i64, right: i64) -> i64 {\n    return 0\n}\n".to_owned(),
-            "fn add(left: i64, right: i64) -> i64 {\n    return left\n}\n".to_owned(),
-            "fn add(left: i64, right: i64) -> i64 {\n    return left + right\n}\n".to_owned(),
-        ];
-        let filtered = select_top(&task, &plan, sources, TOP_VERIFY);
-        assert_eq!(filtered.len(), 1);
-        assert!(filtered[0].contains("left + right"));
-    }
-
-    #[test]
-    fn contract_matches_target_name_not_helper_prefix() {
-        let task = AgentTask::new(
-            CodeLanguage::BPlus,
-            "src/mod_solve.bplus",
-            "fn mod_solve(value: i64, modulus: i64) -> i64",
-        )
-        .with_spec("Modular solve.");
-        let helper = "fn mod_solve_step1(value: i64, modulus: i64) -> i64 {\n    return value + modulus\n}\n";
-        assert!(!contract_ok(&task, helper));
-        let pipeline = "fn mod_solve_step1(value: i64, modulus: i64) -> i64 {\n    return value + modulus\n}\n\nfn mod_solve(value: i64, modulus: i64) -> i64 {\n    let s1: i64 = mod_solve_step1(value: value, modulus: modulus)\n    return s1\n}\n";
-        assert!(contract_ok(&task, pipeline));
-    }
-}
+#[path = "neuro_agent_filter_tests.rs"]
+mod tests;

@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::bottom_up_steps::MicroResult;
 use crate::decoder_guard::{Contract, parse_contract};
 use crate::neuro_agent::AgentTask;
@@ -74,19 +76,21 @@ pub fn compose_pipeline(task: &AgentTask, results: &[MicroResult]) -> Option<Str
             contract.name,
             call_text(&contract, &args, task.language)
         );
-        out.push_str(&format!(
-            "    let s{}: {} = {}{}\n",
+        let _ = writeln!(
+            out,
+            "    let s{}: {} = {}{}",
             index.saturating_add(1),
             ret,
             call,
             semicolon
-        ));
+        );
     }
-    out.push_str(&format!(
-        "    return s{}{}\n}}\n",
+    let _ = writeln!(
+        out,
+        "    return s{}{}\n}}",
         verified.len(),
         semicolon
-    ));
+    );
     Some(out)
 }
 

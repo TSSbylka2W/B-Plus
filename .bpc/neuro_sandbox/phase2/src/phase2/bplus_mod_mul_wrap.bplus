@@ -1,3 +1,0 @@
-fn mod_mul_wrap(value: i64, modulus: i64) -> i64 {
-    return value + modulus
-}

@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::verify_pool_types::VerifyDiagnostic;
 
 fn is_ident(ch: char) -> bool {
@@ -118,12 +120,15 @@ fn pick_sentinel(source: &str) -> i64 {
     value
 }
 
+const SENTINEL_NAME: &str = "SPLIT_SENTINEL";
+
 fn build_helper(
     name: &str,
     ret: &str,
     params: &[(String, String)],
     first: &[String],
     sentinel: i64,
+    rust: bool,
 ) -> String {
     let used: Vec<(String, String)> = params
         .iter()
@@ -134,12 +139,16 @@ fn build_helper(
         .iter()
         .map(|(param, ty)| format!("{param}: {ty}"))
         .collect();
-    let mut out = format!("fn {name}({}) -> {ret} {{\n", signature.join(", "));
+    let semi = if rust { ";" } else { "" };
+    let mut out = format!(
+        "const {SENTINEL_NAME}: i64 = {sentinel}{semi}\nfn {name}({}) -> {ret} {{\n",
+        signature.join(", ")
+    );
     for stmt in first {
         out.push_str(stmt);
         out.push('\n');
     }
-    out.push_str(&format!("    return {sentinel}\n}}\n"));
+    let _ = writeln!(out, "    return {SENTINEL_NAME}\n}}");
     out
 }
 
@@ -147,7 +156,7 @@ fn call_args(params: &[(String, String)], first: &[String]) -> String {
     params
         .iter()
         .filter(|(param, _)| first.iter().any(|stmt| contains_ident(stmt, param)))
-        .map(|(param, _)| format!("{param}: {param}"))
+        .map(|(param, _)| param.clone())
         .collect::<Vec<String>>()
         .join(", ")
 }
@@ -183,20 +192,25 @@ pub fn split_complexity(source: &str, item: &VerifyDiagnostic) -> Option<String>
         return None;
     }
     let half = guards.len() / 2;
-    let (first, rest) = guards.split_at(half);
+    let (first, remaining) = guards.split_at(half);
     let helper_name = format!("{name}_part1");
     if source.contains(&helper_name) {
         return None;
     }
     let sentinel = pick_sentinel(source);
-    let helper = build_helper(&helper_name, ret, &params, first, sentinel);
+    let rust = source.contains(';');
+    let helper = build_helper(&helper_name, ret, &params, first, sentinel, rust);
     let mut main = format!("{header} {{\n");
-    main.push_str(&format!(
-        "    let part: {ret} = {helper_name}({})\n",
+    let _ = writeln!(
+        main,
+        "    let part: {ret} = {helper_name}({})",
         call_args(&params, first)
-    ));
-    main.push_str(&format!("    if part != {sentinel} {{\n        return part\n    }}\n"));
-    for stmt in rest {
+    );
+    let _ = writeln!(
+        main,
+        "    if part != {SENTINEL_NAME} {{\n        return part\n    }}"
+    );
+    for stmt in remaining {
         main.push_str(stmt);
         main.push('\n');
     }
@@ -212,32 +226,5 @@ pub fn split_complexity(source: &str, item: &VerifyDiagnostic) -> Option<String>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::split_complexity;
-    use crate::verify_pool_types::VerifyDiagnostic;
-
-    #[test]
-    fn splits_long_guard_chain_into_helper() {
-        let mut source = String::from("fn f(a: i64, b: i64) -> i64 {\n");
-        for index in 0..10 {
-            source.push_str(&format!(
-                "    if a == {index} && b == 1 {{\n        return {}\n    }}\n",
-                index + 2
-            ));
-        }
-        source.push_str("    return 0\n}\n");
-        let item = VerifyDiagnostic {
-            code: "E0535".to_owned(),
-            message: "function `f` has cyclomatic complexity 20 (limit 12)".to_owned(),
-            start: 0,
-            end: 1,
-            penalty_milli: -1,
-            syntax: false,
-            progress_milli: 0,
-        };
-        let fixed = split_complexity(&source, &item).expect("split");
-        assert!(fixed.contains("fn f_part1("));
-        assert!(fixed.contains("if part !="));
-        assert!(fixed.contains("return 0"));
-    }
-}
+#[path = "compiler_repair_split_tests.rs"]
+mod tests;

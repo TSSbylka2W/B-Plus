@@ -12,6 +12,7 @@ pub struct NodeRef<'a> {
     pub body: &'a str,
     pub hits: u32,
     pub stamp: u64,
+    pub immutable: bool,
 }
 
 pub struct VaultRef<'a> {
@@ -79,16 +80,24 @@ fn parse_node<'a>(cursor: &mut Cursor<'a>, version: usize) -> Result<NodeRef<'a>
     let body_len = cursor
         .u32()
         .ok_or_else(|| "truncated body length".to_owned())?;
-    let (hits, stamp) = if version >= 2 {
+    let (hits, stamp, immutable) = if version >= 2 {
         let hits = cursor
             .u32_raw()
             .ok_or_else(|| "truncated node hits".to_owned())?;
         let stamp = cursor
             .u64_raw()
             .ok_or_else(|| "truncated node stamp".to_owned())?;
-        (hits, stamp)
+        let immutable = if version >= 6 {
+            cursor
+                .u8()
+                .ok_or_else(|| "truncated node immutable".to_owned())?
+                != 0
+        } else {
+            false
+        };
+        (hits, stamp, immutable)
     } else {
-        (0, 0)
+        (0, 0, false)
     };
     let id = cursor
         .text(id_len)
@@ -110,6 +119,7 @@ fn parse_node<'a>(cursor: &mut Cursor<'a>, version: usize) -> Result<NodeRef<'a>
         body,
         hits,
         stamp,
+        immutable,
     })
 }
 
@@ -203,7 +213,7 @@ impl<'a> VaultRef<'a> {
         let version = cursor
             .u32()
             .ok_or_else(|| "truncated vault header".to_owned())?;
-        if !matches!(version, 1..=5) {
+        if !matches!(version, 1..=6) {
             return Err(format!("unsupported vault index version {version}"));
         }
         let plane_len = if version >= 5 {
@@ -248,8 +258,10 @@ impl<'a> VaultRef<'a> {
             let mut restored = Node::new(node.id, node.layer, node.title, &tags, node.body);
             restored.hits = node.hits;
             restored.stamp = node.stamp;
-            let _ = vault.insert(restored);
+            restored.immutable = node.immutable || node.layer == 0;
+            vault.insert_copy(restored);
         }
+        vault.ensure_root();
         vault
     }
 }

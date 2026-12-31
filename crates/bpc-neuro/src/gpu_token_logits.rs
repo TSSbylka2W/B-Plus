@@ -61,7 +61,7 @@ impl GpuTokenLogits {
     }
 
     pub fn new_layered(neurons: usize, vocab: usize, layers: &[&[i8]]) -> Result<Self> {
-        let expected = neurons.checked_mul(vocab).unwrap_or(usize::MAX);
+        let expected = neurons.saturating_mul(vocab);
         if neurons == 0 || vocab == 0 || layers.is_empty() {
             return Err(NeuroError::Model(
                 "logits weight shape mismatch".to_owned(),

@@ -103,7 +103,7 @@ pub(super) fn evaluate(function: &MirFunction, inputs: &[u64]) -> Option<u64> {
     }
 }
 
-fn vreg_ty(function: &MirFunction, reg: MirVReg) -> Ty {
+pub(super) fn vreg_ty(function: &MirFunction, reg: MirVReg) -> Ty {
     function
         .vregs
         .get(reg.index())
@@ -204,7 +204,7 @@ fn execute_instr(
     Some(())
 }
 
-fn evaluate_unary(op: UnaryOp, value: u64) -> u64 {
+pub(super) fn evaluate_unary(op: UnaryOp, value: u64) -> u64 {
     match op {
         UnaryOp::Negate => value.cast_signed().wrapping_neg().cast_unsigned(),
         UnaryOp::Not => u64::from(value == 0),
@@ -213,7 +213,7 @@ fn evaluate_unary(op: UnaryOp, value: u64) -> u64 {
     }
 }
 
-fn evaluate_cast(value: u64, source: &Ty, target: &Ty) -> Option<u64> {
+pub(super) fn evaluate_cast(value: u64, source: &Ty, target: &Ty) -> Option<u64> {
     if source.is_float() || target.is_float() {
         return None;
     }
@@ -225,7 +225,7 @@ fn evaluate_cast(value: u64, source: &Ty, target: &Ty) -> Option<u64> {
     }
 }
 
-fn evaluate_binary(op: BinaryOp, left: u64, right: u64, unsigned: bool) -> Option<u64> {
+pub(super) fn evaluate_binary(op: BinaryOp, left: u64, right: u64, unsigned: bool) -> Option<u64> {
     let signed_left = left.cast_signed();
     let signed_right = right.cast_signed();
     let result = match op {

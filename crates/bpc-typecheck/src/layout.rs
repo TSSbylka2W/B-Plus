@@ -30,6 +30,7 @@ pub struct StructLayout {
     pub align: u64,
     pub packed: bool,
     pub repr_c: bool,
+    pub gpu_layout: bool,
     pub fields: Vec<FieldLayout>,
 }
 

@@ -35,20 +35,16 @@ fn top_level_comparison(expr: &str) -> Option<(&str, &str)> {
             index = index.saturating_add(1);
             continue;
         }
-        let width = if expr
-            .get(index..)
-            .is_some_and(|rest| rest.starts_with("==") || rest.starts_with("!="))
-        {
+        let pair = expr.get(index..).is_some_and(|rest| {
+            rest.starts_with("==")
+                || rest.starts_with("!=")
+                || rest.starts_with("<=")
+                || rest.starts_with(">=")
+        });
+        let width = if pair {
             2_usize
-        } else if expr
-            .get(index..)
-            .is_some_and(|rest| rest.starts_with("<=") || rest.starts_with(">="))
-        {
-            2_usize
-        } else if ch == b'<' || ch == b'>' {
-            1_usize
         } else {
-            0_usize
+            usize::from(ch == b'<' || ch == b'>')
         };
         if width == 0 {
             index = index.saturating_add(1);

@@ -1,1 +1,0 @@
-fn sat_shift_bounded(value: i64, amount: i64) -> i64 {return value&amount}

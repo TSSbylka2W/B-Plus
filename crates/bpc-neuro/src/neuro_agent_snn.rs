@@ -238,7 +238,8 @@ pub fn decode_batch(
         let seed = hash_word(
             usize_to_u32(salt)
                 .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
-                .wrapping_add(hash_text(&header)),
+                .wrapping_add(hash_text(&header))
+                .wrapping_add(hash_text(request.task)),
         );
         let context = DecodeContext {
             brain,

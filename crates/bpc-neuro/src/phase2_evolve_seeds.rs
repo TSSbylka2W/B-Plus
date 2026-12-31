@@ -25,7 +25,7 @@ pub const BOUNDARY_POINTS: [i64; 17] = [
     1_i64 << 62,
 ];
 
-pub fn formula_seeds() -> Vec<FormulaSeed> {
+fn arithmetic_seeds() -> Vec<FormulaSeed> {
     vec![
         FormulaSeed {
             name: "add_zero",
@@ -87,6 +87,11 @@ pub fn formula_seeds() -> Vec<FormulaSeed> {
             signature: "pub fn clamp_byte(value: i64) -> i64",
             source: "pub fn clamp_byte(value: i64) -> i64 {\n    if value < -128 {\n        return -128\n    }\n    if value > 127 {\n        return 127\n    }\n    return value\n}\n",
         },
+    ]
+}
+
+fn remaining_seeds() -> Vec<FormulaSeed> {
+    vec![
         FormulaSeed {
             name: "abs_safe",
             signature: "pub fn abs_safe(value: i64) -> i64",
@@ -148,6 +153,12 @@ pub fn formula_seeds() -> Vec<FormulaSeed> {
             source: "pub fn is_power_two(value: i64) -> bool {\n    if value <= 0 {\n        return false\n    }\n    return (value & (value - 1)) == 0\n}\n",
         },
     ]
+}
+
+pub fn formula_seeds() -> Vec<FormulaSeed> {
+    let mut seeds = arithmetic_seeds();
+    seeds.extend(remaining_seeds());
+    seeds
 }
 
 fn baseline_function(seed: &FormulaSeed) -> String {

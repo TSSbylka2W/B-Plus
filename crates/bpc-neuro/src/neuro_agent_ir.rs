@@ -9,6 +9,25 @@ pub enum IrExpr {
     Binary(String, Box<Self>, Box<Self>),
     Call(String, Vec<Self>),
     Field(Box<Self>, String),
+    Cond(Box<Self>, Box<Self>, Box<Self>),
+    Index(Box<Self>, Box<Self>),
+    Method(Box<Self>, String, Vec<Self>),
+    Cast(Box<Self>, String),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CollectionLoop {
+    pub source: String,
+    pub index: String,
+    pub item: String,
+    pub acc: String,
+    pub ty: String,
+    pub init: IrExpr,
+    pub op: String,
+    pub body: IrExpr,
+    pub filter: Option<IrExpr>,
+    pub target: Option<String>,
+    pub string_source: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -29,37 +48,96 @@ pub enum IrLoop {
         extra: Vec<IrExpr>,
         bound: Option<String>,
     },
+    Fold(Box<CollectionLoop>),
+    Scan(Box<CollectionLoop>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IrStmt {
     Let { name: String, ty: String, expr: IrExpr },
+    Var { name: String, ty: String, expr: IrExpr },
+    Assign { name: String, expr: IrExpr },
     Guard { cond: IrExpr, ret: IrExpr },
+    If { cond: IrExpr, body: Vec<Self> },
+    While { cond: IrExpr, body: Vec<Self> },
     Loop(IrLoop),
     Return(IrExpr),
+    ForEach { var: String, iter: IrExpr, body: Vec<Self> },
+    Expr(IrExpr),
+    IndexAssign { name: String, index: IrExpr, expr: IrExpr },
+    WhileLen { index: String, source: String, string_source: bool, body: Vec<Self> },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IrFunction {
+    pub name: String,
+    pub params: Vec<(String, String)>,
+    pub return_type: String,
+    pub stmts: Vec<IrStmt>,
+}
+
+fn reads_stmt(stmt: &IrStmt, out: &mut Vec<String>) {
+    match stmt {
+        IrStmt::Let { expr, .. } | IrStmt::Var { expr, .. } | IrStmt::Return(expr) => {
+            expr.reads(out);
+        }
+        IrStmt::Assign { expr, .. } | IrStmt::Expr(expr) => expr.reads(out),
+        IrStmt::IndexAssign { name, index, expr } => {
+            out.push(name.clone());
+            index.reads(out);
+            expr.reads(out);
+        }
+        IrStmt::Guard { cond, ret } => {
+            cond.reads(out);
+            ret.reads(out);
+        }
+        IrStmt::If { cond, body } | IrStmt::While { cond, body } => {
+            cond.reads(out);
+            for item in body {
+                reads_stmt(item, out);
+            }
+        }
+        IrStmt::ForEach { iter, body, .. } => {
+            iter.reads(out);
+            for item in body {
+                reads_stmt(item, out);
+            }
+        }
+        IrStmt::Loop(IrLoop::Range { from, to, item, .. }) => {
+            from.reads(out);
+            to.reads(out);
+            item.reads(out);
+        }
+        IrStmt::Loop(IrLoop::Array { param, extra, .. }) => {
+            out.push(param.clone());
+            for item in extra {
+                item.reads(out);
+            }
+        }
+        IrStmt::Loop(IrLoop::Fold(spec) | IrLoop::Scan(spec)) => {
+            out.push(spec.source.clone());
+            if let Some(target) = &spec.target {
+                out.push(target.clone());
+            }
+            spec.init.reads(out);
+            spec.body.reads(out);
+            if let Some(filter) = &spec.filter {
+                filter.reads(out);
+            }
+        }
+        IrStmt::WhileLen { source, body, .. } => {
+            out.push(source.clone());
+            for item in body {
+                reads_stmt(item, out);
+            }
+        }
+    }
 }
 
 impl IrStmt {
     pub fn reads(&self) -> Vec<String> {
         let mut out = Vec::new();
-        match self {
-            Self::Let { expr, .. } | Self::Return(expr) => expr.reads(&mut out),
-            Self::Guard { cond, ret } => {
-                cond.reads(&mut out);
-                ret.reads(&mut out);
-            }
-            Self::Loop(IrLoop::Range { from, to, item, .. }) => {
-                from.reads(&mut out);
-                to.reads(&mut out);
-                item.reads(&mut out);
-            }
-            Self::Loop(IrLoop::Array { param, extra, .. }) => {
-                out.push(param.clone());
-                for item in extra {
-                    item.reads(&mut out);
-                }
-            }
-        }
+        reads_stmt(self, &mut out);
         out.sort();
         out.dedup();
         out
@@ -71,7 +149,19 @@ impl IrExpr {
         match self {
             Self::Int(_) | Self::Bool(_) => {}
             Self::Var(name) => out.push(name.clone()),
-            Self::Unary(_, inner) | Self::Field(inner, _) => inner.reads(out),
+            Self::Unary(_, inner) | Self::Field(inner, _) | Self::Cast(inner, _) => {
+                inner.reads(out);
+            }
+            Self::Index(base, index) => {
+                base.reads(out);
+                index.reads(out);
+            }
+            Self::Method(base, _, args) => {
+                base.reads(out);
+                for arg in args {
+                    arg.reads(out);
+                }
+            }
             Self::Binary(_, left, right) => {
                 left.reads(out);
                 right.reads(out);
@@ -80,6 +170,11 @@ impl IrExpr {
                 for arg in args {
                     arg.reads(out);
                 }
+            }
+            Self::Cond(cond, then_expr, else_expr) => {
+                cond.reads(out);
+                then_expr.reads(out);
+                else_expr.reads(out);
             }
         }
     }
@@ -98,6 +193,8 @@ pub struct FlowIr {
     pub params: Vec<(String, String)>,
     pub return_type: String,
     pub consts: Vec<(String, i64)>,
+    pub globals: Vec<(String, String, i64)>,
+    pub helpers: Vec<IrFunction>,
     pub blocks: Vec<FlowBlock>,
     pub dataflow: Vec<(String, String)>,
     pub explicit_rules: usize,
@@ -111,6 +208,8 @@ impl FlowIr {
             params: Vec::new(),
             return_type: String::new(),
             consts: Vec::new(),
+            globals: Vec::new(),
+            helpers: Vec::new(),
             blocks: Vec::new(),
             dataflow: Vec::new(),
             explicit_rules: 0,
@@ -167,37 +266,4 @@ pub fn needs_neural(plan: &TaskPlan) -> bool {
     plan.ir.is_complex()
         || plan.intent == crate::neuro_agent_plan::TaskIntent::Generic
         || (plan.requires.require_loop && plan.array_param().is_some())
-}
-
-pub fn dataflow_edges(consts: &[(String, i64)], blocks: &[FlowBlock]) -> Vec<(String, String)> {
-    let mut producers: Vec<String> = consts.iter().map(|(name, _)| name.clone()).collect();
-    let mut edges = Vec::new();
-    for block in blocks {
-        for (index, stmt) in block.stmts.iter().enumerate() {
-            let consumer = match stmt {
-                IrStmt::Let { name, .. } => name.clone(),
-                IrStmt::Guard { .. } => format!("{}:guard{}", block.label, index),
-                IrStmt::Loop(IrLoop::Range { acc, .. } | IrLoop::Array { acc, .. }) => acc.clone(),
-                IrStmt::Return(_) => "return".to_owned(),
-            };
-            for read in stmt.reads() {
-                if producers.contains(&read) {
-                    edges.push((read, consumer.clone()));
-                }
-            }
-            if let IrStmt::Let { name, .. } = stmt
-                && !producers.iter().any(|item| item == name)
-            {
-                producers.push(name.clone());
-            }
-            if let IrStmt::Loop(IrLoop::Range { acc, .. } | IrLoop::Array { acc, .. }) = stmt
-                && !producers.iter().any(|item| item == acc)
-            {
-                producers.push(acc.clone());
-            }
-        }
-    }
-    edges.sort();
-    edges.dedup();
-    edges
 }

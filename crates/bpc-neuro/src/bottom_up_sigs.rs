@@ -27,12 +27,13 @@ pub fn helper_signature(parent: &str, name: &str) -> Option<String> {
 }
 
 pub fn replace_return(signature: &str, new_return: &str) -> String {
-    if let Some(position) = signature.rfind("->") {
-        let head = signature.get(..position).unwrap_or(signature).trim_end();
-        format!("{head} -> {new_return}")
-    } else {
-        format!("{} -> {new_return}", signature.trim_end())
-    }
+    signature.rfind("->").map_or_else(
+        || format!("{} -> {new_return}", signature.trim_end()),
+        |position| {
+            let head = signature.get(..position).unwrap_or(signature).trim_end();
+            format!("{head} -> {new_return}")
+        },
+    )
 }
 
 pub fn chained_signature(

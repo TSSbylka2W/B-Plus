@@ -1,6 +1,6 @@
 ﻿use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_codegen_common::{
-    classify_arms, compare_op, const_value, constant_parts, default_literal, numeric_type,
+    classify_arms, compare_op, const_value, constant_parts, default_literal_rust, numeric_type,
     scalar_params, task_lower,
 };
 use crate::neuro_agent_plan::{TaskIntent, TaskPlan};
@@ -250,7 +250,7 @@ fn empty_source(task: &AgentTask, plan: &TaskPlan) -> String {
     if !plan.has_return() {
         return crate::neuro_agent_codegen_common::assemble(task, &[], &[]);
     }
-    let literal = default_literal(&plan.return_type);
+    let literal = default_literal_rust(&plan.return_type);
     crate::neuro_agent_codegen_common::assemble(task, &[], &[literal])
 }
 fn generic_source(task: &AgentTask, plan: &TaskPlan) -> String {

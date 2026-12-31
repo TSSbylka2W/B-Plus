@@ -119,8 +119,7 @@ pub fn fix(path: &str, write: bool) -> Result<u8, CliError> {
         let _ = writeln!(out, "safe_fixes={}", applied.join(","));
     }
     if write && verified && candidate != source {
-        std::fs::write(path, candidate.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+        crate::tooling_cmd::guard_write_file(path, &candidate)?;
         let _ = writeln!(out, "wrote {path}");
     } else if verified_change {
         out.push_str("--- patch ---\n");

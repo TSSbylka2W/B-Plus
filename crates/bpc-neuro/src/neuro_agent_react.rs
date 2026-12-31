@@ -1,27 +1,21 @@
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
-use crate::neuro_agent_finish::{
-    FailureDraft, SuccessInput, complete_success, failure_outcome,
-};
+use crate::neuro_agent_finish::failure_outcome;
 use crate::neuro_agent_oracle_flow::repair_and_verify;
 use crate::neuro_agent_plan::{TaskPlan, plan_task, vault_query_for};
 use crate::neuro_agent_prepare::{GenerationRequest, prepare_sources};
-use crate::neuro_agent_react_util::{
-    cargo_failure, next_feedback, one_line, trace_repairs,
+use crate::neuro_agent_react_state::{
+    ReactBuffers, elapsed_ms, failure_draft, finish_success, note_iteration_failure,
 };
+use crate::neuro_agent_react_util::{one_line, trace_repairs};
 use crate::neuro_agent_semantic::semantic_summary;
 use crate::spiking_attention::SpikingAttention;
 use crate::vault_bridge::vault_slice_for;
 use crate::verify_pool::{best_index, dense_reward_vectors};
-use crate::verify_pool_types::VerifyDiagnostic;
 use crate::Result;
 use std::path::Path;
 use std::time::Instant;
-
-fn elapsed_ms(started: Instant) -> u64 {
-    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
 
 fn query_and_plan(
     root: &Path,
@@ -70,41 +64,28 @@ fn apply_optimization_meta(
     }
 }
 
-fn record_failure(
-    best_source: &str,
-    text: &str,
-    fallback: &str,
-    diagnostics: Vec<VerifyDiagnostic>,
-    feedback: &mut Vec<VerifyDiagnostic>,
-    feedback_text: &mut String,
-    last_code: &mut String,
-    last_diag: &mut String,
-) -> bool {
-    let chosen = if text.trim().is_empty() { fallback } else { text };
-    let repeated = *last_code == best_source && *last_diag == chosen;
-    *feedback = diagnostics;
-    *feedback_text = crate::neuro_agent_refine::feedback_context(chosen, best_source);
-    best_source.clone_into(last_code);
-    chosen.clone_into(last_diag);
-    repeated
+struct ReactSetup {
+    tokenizer: CodeTokenizer,
+    attention: Option<SpikingAttention>,
+    meta: AgentMeta,
+    plan: TaskPlan,
+    vault_text: String,
+    helper_source: String,
+    pipeline: String,
+    edit_base: Option<String>,
 }
 
-pub fn run_react(
-    root: &Path,
-    task: &AgentTask,
-    brain: &mut BrainModel,
-) -> Result<AgentOutcome> {
+fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup {
     let tokenizer = CodeTokenizer::seeded();
     let attention = SpikingAttention::new().ok();
     let mut meta = AgentMeta::default();
-    let started = Instant::now();
     let (slice, plan) = query_and_plan(root, task, &mut meta);
     let base_context =
         crate::vault_l6::merged_context(root, task, &slice.context, &mut meta.trace);
     let bottom_up = crate::bottom_up_steps::synthesize_bottom_up(
         root,
         task,
-        &*brain,
+        brain,
         &tokenizer,
         attention.as_ref(),
         &base_context,
@@ -115,20 +96,40 @@ pub fn run_react(
     } else {
         format!("{base_context}\n{}", bottom_up.context)
     };
-    let helper_source = bottom_up.helper_source;
-    let pipeline = bottom_up.pipeline;
     let edit_base = crate::neuro_agent_edit::read_edit_base(root, task);
-    let mut feedback_text = String::new();
-    let mut feedback: Vec<VerifyDiagnostic> = Vec::new();
-    let mut last_code = String::new();
-    let mut last_diag = String::new();
-    let mut last_reward = -4000_i32;
-    let mut last_backend = String::from("cpu-reference");
-    let mut last_updates = 0_usize;
+    ReactSetup {
+        tokenizer,
+        attention,
+        meta,
+        plan,
+        vault_text,
+        helper_source: bottom_up.helper_source,
+        pipeline: bottom_up.pipeline,
+        edit_base,
+    }
+}
+
+pub fn run_react(
+    root: &Path,
+    task: &AgentTask,
+    brain: &mut BrainModel,
+) -> Result<AgentOutcome> {
+    let setup = setup_react(root, task, brain);
+    let ReactSetup {
+        tokenizer,
+        attention,
+        mut meta,
+        plan,
+        vault_text,
+        helper_source,
+        pipeline,
+        edit_base,
+    } = setup;
+    let started = Instant::now();
+    let mut buffers = ReactBuffers::default();
     let iterations = task.iterations.clamp(1, 8);
-    let mut executed = 0_usize;
     for iteration in 0..iterations {
-        executed = iteration.saturating_add(1);
+        buffers.executed = iteration.saturating_add(1);
         let generation = GenerationRequest {
             task,
             plan: &plan,
@@ -141,78 +142,72 @@ pub fn run_react(
             edit_base: edit_base.as_deref(),
         };
         let gpu_start = Instant::now();
-        let previous = if last_code.is_empty() {
-            None
-        } else {
-            Some(last_code.as_str())
-        };
+        let previous = (!buffers.last_code.is_empty()).then_some(buffers.last_code.as_str());
         let (backend, mut sources, repaired_before) = prepare_sources(
             &generation,
-            &feedback_text,
-            &feedback,
+            &buffers.feedback_text,
+            &buffers.feedback,
             previous,
+            buffers.last_origin,
             iteration,
             &mut meta,
         );
         meta.gpu_ms = meta.gpu_ms.saturating_add(elapsed_ms(gpu_start));
-        last_backend = backend;
+        buffers.last_backend = backend;
         let verify_start = Instant::now();
         let (checked, repaired_inline) = repair_and_verify(task, &plan, &mut sources);
         meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
         meta.trace.push(format!("VerifyPool candidates={}", sources.len()));
         let Some(best) = best_index(&checked) else {
-            if last_diag.trim().is_empty() {
-                last_diag = "E-FILTER: no candidates passed static contract/semantic filter"
-                    .to_owned();
+            if buffers.last_diag.trim().is_empty() {
+                "E-FILTER: no candidates passed static contract/semantic filter"
+                    .clone_into(&mut buffers.last_diag);
             }
             break;
         };
         let best_reward = checked.get(best).cloned().unwrap_or_default();
-        let best_source = sources.get(best).cloned().unwrap_or_default();
-        last_reward = best_reward.value_milli;
+        let best_entry = sources.get(best).cloned().unwrap_or_default();
+        let best_source = best_entry.source;
+        buffers.last_origin = best_entry.origin;
+        buffers.last_origin.label().clone_into(&mut meta.solved_by);
+        buffers.last_reward = best_reward.value_milli;
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
         let (tokens, token_rewards) = dense_reward_vectors(&tokenizer, &best_source, &best_reward);
         meta.token_count = tokens.len();
-        last_updates =
+        buffers.last_updates =
             crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &token_rewards);
         meta.trace.push(format!(
-            "Verify iteration={} reward={} passed={} semantic={}", iteration.saturating_add(1),
-            best_reward.value_milli, best_reward.passed, meta.semantic
+            "Verify iteration={} reward={} passed={} semantic={}",
+            iteration.saturating_add(1),
+            best_reward.value_milli,
+            best_reward.passed,
+            meta.semantic
         ));
         trace_repairs(&mut meta, iteration, repaired_before, repaired_inline);
         if best_reward.passed {
-            meta.elapsed_ms = elapsed_ms(started);
-            let cargo = cargo_failure(
-                task, iteration, &best_source, &last_backend, last_updates, &mut meta,
+            return finish_success(
+                root,
+                task,
+                &mut meta,
+                started,
+                iteration,
+                &best_source,
+                &buffers,
             );
-            if let Some(outcome) = cargo {
-                return Ok(outcome);
-            }
-            let input = SuccessInput {
-                iteration, source: &best_source, backend: last_backend,
-                updates: last_updates, reward_milli: best_reward.value_milli,
-            };
-            return complete_success(root, task, &meta, input);
         }
-        let (diagnostics, text, first_diag) = next_feedback(&checked, &sources);
-        meta.trace.push(format!(
-            "Fix iteration={} feedback={}",
-            iteration.saturating_add(1), one_line(&first_diag, 240)
-        ));
-        let repeated = record_failure(
-            &best_source, &text, &first_diag, diagnostics,
-            &mut feedback, &mut feedback_text, &mut last_code, &mut last_diag,
-        );
-        if repeated {
+        if note_iteration_failure(
+            &sources,
+            &checked,
+            iteration,
+            &best_source,
+            &mut meta,
+            &mut buffers,
+        ) {
             break;
         }
     }
     meta.elapsed_ms = elapsed_ms(started);
-    let draft = FailureDraft {
-        iterations: executed, reward_milli: last_reward, diagnostics: last_diag,
-        code: last_code, backend: last_backend, stdp_updates: last_updates,
-    };
-    Ok(failure_outcome(task, draft, &meta))
+    Ok(failure_outcome(task, failure_draft(buffers), &meta))
 }

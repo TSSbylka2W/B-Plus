@@ -1,1 +1,0 @@
-fn merge_nibble_flags(flags: i64, source: i64) -> i64 {return flags&source}

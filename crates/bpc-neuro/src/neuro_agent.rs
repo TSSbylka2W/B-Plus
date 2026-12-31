@@ -94,6 +94,7 @@ pub struct AgentTask {
     pub language: CodeLanguage,
     pub target_file: String,
     pub signature: String,
+    pub seed: u64,
     pub task: Option<String>,
     pub test: Option<String>,
     pub batch: usize,
@@ -114,6 +115,7 @@ impl AgentTask {
             language,
             target_file: target_file.to_owned(),
             signature: signature.to_owned(),
+            seed: 0,
             task: None,
             test: None,
             batch: DEFAULT_AGENT_BATCH,
@@ -197,6 +199,7 @@ pub struct AgentOutcome {
     pub trace: Vec<String>,
     pub semantic: String,
     pub semantic_passed: bool,
+    pub solved_by: String,
     pub optimization_formulas: Vec<String>,
     pub optimizations_applied: Vec<String>,
     pub baseline_cost: i64,
@@ -221,6 +224,7 @@ pub(crate) struct AgentMeta {
     pub trace: Vec<String>,
     pub semantic: String,
     pub semantic_passed: bool,
+    pub solved_by: String,
     pub optimization_formulas: Vec<String>,
     pub optimizations_applied: Vec<String>,
     pub baseline_cost: i64,
@@ -230,6 +234,7 @@ pub(crate) struct AgentMeta {
     pub gpu_ms: u64,
     pub verify_ms: u64,
     pub token_count: usize,
+    pub cases: Vec<crate::neuro_agent_cegis_expr::Case>,
 }
 
 fn load_or_init_brain(root: &Path) -> Result<BrainModel> {

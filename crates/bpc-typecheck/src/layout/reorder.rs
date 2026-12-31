@@ -73,6 +73,7 @@ pub(super) fn reorderable(attrs: &StructAttrs, is_view: bool, fields: &[FieldDef
         && !attrs.packed
         && attrs.align.is_none()
         && attrs.field_size.is_none()
+        && !attrs.gpu_layout
         && fields
             .iter()
             .all(|field| field.offset.is_none() && field.attributes.is_empty())

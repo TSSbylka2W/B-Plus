@@ -140,6 +140,13 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
     ),
 ];
 
+const RUST_PROCEDURAL: [(&str, &str, &str, &str); 4] = [
+    ("slice_mix_bytes", "data: &[u8], index: usize", "i64", "let raw = data.get(index).cloned().unwrap_or(0) as i64, let low = raw & 255, let shifted = low << 2, return shifted ^ raw"),
+    ("slice_shift_word", "data: &[u8], index: usize", "u32", "let low = data.get(index).cloned().unwrap_or(0) as u32, let next = data.get(index + 1).cloned().unwrap_or(0) as u32, return low | next << 8"),
+    ("option_pick_byte", "data: &[u8], index: usize", "Option<i64>", "let raw = data.get(index).cloned().unwrap_or(0) as i64, if raw == 0 return None, return Some(raw & 255)"),
+    ("result_clamp_step", "value: i64, limit: i64", "Result<i64, i64>", "if value > limit return Err(value), let space = limit - value, return Ok(space & 255)"),
+];
+
 fn params_for(name: &str) -> &'static str {
     match name {
         "noop_pair" | "reset_pair" => "",
@@ -217,6 +224,15 @@ pub fn phase2_tasks() -> Vec<AgentTask> {
             Some(spec),
         ));
     }
+    for (name, params, return_type, spec) in RUST_PROCEDURAL {
+        tasks.push(build_task(
+            CodeLanguage::Rust,
+            name,
+            params,
+            return_type,
+            Some(spec),
+        ));
+    }
     tasks
 }
 
@@ -229,26 +245,26 @@ mod tests {
     #[test]
     fn builds_eighty_diverse_tasks() {
         let tasks = phase2_tasks();
-        assert_eq!(tasks.len(), 80);
+        assert_eq!(tasks.len(), 84);
         let rust = tasks
             .iter()
             .filter(|task| task.language == crate::verify_pool::CodeLanguage::Rust)
             .count();
-        assert_eq!(rust, 40);
+        assert_eq!(rust, 44);
         assert!(tasks.first().is_some_and(|task| task.signature.contains("()")));
         assert!(tasks.get(38).is_some_and(|task| task.signature.contains("-> bool")));
         let names: HashSet<&str> = tasks
             .iter()
             .map(|task| task.signature.as_str())
             .collect();
-        assert_eq!(names.len(), 80);
+        assert_eq!(names.len(), 84);
     }
 
     #[test]
     fn procedural_tasks_compile_to_explicit_ir_rules() {
         let tasks = phase2_tasks();
         let procedural: Vec<_> = tasks.iter().filter(|task| task.task.is_some()).collect();
-        assert_eq!(procedural.len(), 40);
+        assert_eq!(procedural.len(), 44);
         for task in procedural {
             let plan = plan_task(task, "");
             let parsed = crate::neuro_agent_ir_rules::parse_rules(

@@ -115,7 +115,7 @@ fn run_manifest_cargo(
         command.env("CARGO_TARGET_DIR", target);
     }
     let output = command.output();
-    let _ = fs::remove_dir_all(&dir);
+    let _ = crate::safety_guard::safe_remove_dir_all(&dir);
     match output {
         Ok(result) => {
             let diagnostics = parse_cargo_json(&String::from_utf8_lossy(&result.stdout));

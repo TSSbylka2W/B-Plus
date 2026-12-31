@@ -135,7 +135,11 @@ pub fn repair_source(source: &str, diagnostics: &[VerifyDiagnostic], signature: 
         }
     }
     let out = crate::compiler_repair::repair_with_diagnostics(&out, diagnostics);
-    crate::compiler_repair::add_contract_structs(&out, signature)
+    let out = crate::compiler_repair::add_contract_structs(&out, signature);
+    let rust = signature.trim_start().starts_with("pub ")
+        || out.contains("pub fn ")
+        || out.contains(';');
+    crate::neuro_agent_signature::restore(&out, signature, rust)
 }
 
 pub fn diagnostic_text(diagnostics: &[VerifyDiagnostic], source: &str) -> String {

@@ -169,8 +169,15 @@ fn micro_iteration(
         micro: true,
     };
     let (_, generated) = generate_sources(&request);
+    let needs_branch = plan.requires.require_branch && !plan.conditions.is_empty();
+    let has_control = |source: &str| {
+        ["if ", "match ", "when ", "while ", "for "]
+            .iter()
+            .any(|item| source.contains(item))
+    };
     let allowed = |source: &str| {
         body_hash(source).is_none_or(|hash| !forbidden.contains(&hash))
+            && (!needs_branch || has_control(source))
     };
     let mut sources: Vec<String> = Vec::new();
     for source in generated {
@@ -249,12 +256,12 @@ pub fn run_micro_cycle(
             result.progress_milli = reward.progress_milli.max(result.progress_milli);
             result.diagnostics = diagnostic_text(&reward.diagnostics, &source);
             result.source.clone_from(&source);
-            if reward.passed && lines >= 1 && lines <= MICRO_MAX_LINES {
+            if reward.passed && (1..=MICRO_MAX_LINES).contains(&lines) {
                 result.verified = true;
                 break;
             }
         }
-        feedback = reward.diagnostics.clone();
+        feedback.clone_from(&reward.diagnostics);
         let text = diagnostic_text(&reward.diagnostics, &source);
         feedback_text = feedback_context(&text, &source);
         previous = source;

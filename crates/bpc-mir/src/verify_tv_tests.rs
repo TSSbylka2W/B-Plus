@@ -1,4 +1,4 @@
-﻿use crate::opt_stage5_tests::lower_raw;
+use crate::opt_stage5_tests::lower_raw;
 use crate::validate_translation;
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr, MirProgram, MirSlot, MirTerminator};
@@ -197,4 +197,5 @@ fn linear_validator_rejects_overlapping_copy() {
     };
     assert!(error.diagnostics().iter().any(|item| item.id() == "E0715"));
 }
+
 

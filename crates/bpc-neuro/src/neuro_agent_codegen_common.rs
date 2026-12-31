@@ -18,6 +18,11 @@ pub fn header_line(task: &AgentTask) -> String {
     let signature = task.signature.trim();
     let clean = header_text(signature);
     if clean.contains("fn ") {
+        if task.language == CodeLanguage::Rust
+            && clean.trim_start().starts_with("fn ")
+        {
+            return format!("pub {clean}");
+        }
         return clean;
     }
     let contract = parse_contract(signature);
@@ -155,6 +160,41 @@ pub fn default_literal(return_type: &str) -> String {
         "bool" => "false".to_owned(),
         "string" | "&str" => "\"\"".to_owned(),
         "()" | "void" | "" => String::new(),
+        _ => "0".to_owned(),
+    }
+}
+
+pub fn default_literal_rust(return_type: &str) -> String {
+    let trimmed = return_type.trim();
+    if trimmed.strip_prefix("Option<").is_some() {
+        return "None".to_owned();
+    }
+    if let Some(rest) = trimmed.strip_prefix("Result<") {
+        let inner = rest.split(',').next().unwrap_or("");
+        return format!("Ok({})", default_literal_rust(inner));
+    }
+    if trimmed.starts_with("Vec<") || trimmed.starts_with("vec<") {
+        return "Vec::new()".to_owned();
+    }
+    if trimmed.starts_with('[') && trimmed.ends_with(']') {
+        if let Some((inner, tail)) = trimmed[1..trimmed.len() - 1].rsplit_once(';') {
+            let count = tail.trim();
+            let value = default_literal_rust(inner);
+            if !count.is_empty() && !value.is_empty() {
+                return format!("[{value}; {count}]");
+            }
+        }
+        return "Vec::new()".to_owned();
+    }
+    if trimmed.starts_with("&[") {
+        return "&[]".to_owned();
+    }
+    match trimmed {
+        "bool" => "false".to_owned(),
+        "String" => "String::new()".to_owned(),
+        "&str" | "str" => "\"\"".to_owned(),
+        "char" => "'\\0'".to_owned(),
+        "()" | "" => String::new(),
         _ => "0".to_owned(),
     }
 }

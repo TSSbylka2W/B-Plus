@@ -9,6 +9,7 @@ pub struct StructAttrs {
     pub packed: bool,
     pub align: Option<u64>,
     pub field_size: Option<u64>,
+    pub gpu_layout: bool,
 }
 
 fn apply_repr(
@@ -99,6 +100,18 @@ pub fn parse_struct_attrs(
             }
             "align" => attrs.align = parse_align(attribute, file, errors),
             "field" => attrs.field_size = parse_field_size(attribute, file, errors),
+            "gpu_layout" => {
+                if attribute.arg.is_some() {
+                    bad_argument(
+                        errors,
+                        file,
+                        attribute.span,
+                        "#[gpu_layout] takes no argument",
+                    );
+                } else {
+                    attrs.gpu_layout = true;
+                }
+            }
             other => unknown_attribute(errors, file, attribute.span, other),
         }
     }

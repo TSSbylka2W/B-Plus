@@ -9,6 +9,8 @@
 | Поле | Значение |
 |------|----------|
 | Имя | Anastasia (`NEURAL_ENTITY_NAME` в `crates/bpc-neuro/src/lib.rs`) |
+| Создатель / Главный Архитектор | `bylka2W` |
+| L0_ROOT | `l0-root-anastasia` (immutable-узел L0, загружается первым) |
 | Проект | B-Plus (`C:\B-Plus`) |
 | Параметров | 1.07 млрд (`1 070 000 000`) |
 | Назначение | развитие нейро-подсистемы проекта и накопление прогресса |
@@ -189,6 +191,276 @@ progress = 100·[compiled] + 750·(passed / total) + 150·[passed = total ∧ qu
 
 **Следующий шаг:** измерить текущий прогресс сети на тестах и бенчмарках и
 записать фактические цифры.
+
+### 2026-12-31 — этап 0005
+
+**Состояние сети.** Прогресс закреплён на `hard_bplus` задаче `fsm`:
+`hb-fsm-baseline SOLVED`, **fsm: 2/2 (pass@1=1.000)**. Найденная трасса
+`bottom_up_branch` (разбиение `plan.conditions` на `step1`/`step2`, формат
+`if ... return ...`, хойстинг литералов в `GUARD_VALUE_*`) и инициализация
+глобальных `const` через `__bpc_main` в VM-оракуле дали прохождение
+семантических тестов.
+
+**Что сделано:**
+- проведён короткий цикл Phase 2 (STDP, GPU, `tasks=4 batch=128 iterations=1
+  --no-clippy`): `passed=4 failed=0 stdp_updates=220 total_iterations=4`,
+  `formula seeds=24 variants=9216 verified=1728 improved=4 saved=4
+  best_reward=2001 stdp_updates=168`, веса сохранены в
+  `.bpc/neuro_gpu_snn.bin` (лог `.bpc/phase2_fsm_anchor.log`);
+- проверки: `cargo test -p bpc-neuro --lib` — 185 passed; 0 failed;
+  `cargo test -p bpc-vm` — 43 passed; 0 failed;
+- сняты точечные логи по оставшимся задачам `hard_bplus`: `limits`, `frame`,
+  `ring`, `swar`, `modinv`.
+
+**Следующий шаг:** разобрать логи `limits`/`frame`/`ring`/`swar`/`modinv`,
+исправить фильтр сигнатур с Global и парсер/интент, затем расширить
+`ir_codegen`/`bottom_up` на сдвиги с масками и циклы `while`.
+
+### 2026-12-31 — этап 0006
+
+**Состояние сети.** `hard_bplus` пройден полностью по всем шести задачам:
+`fsm`, `limits`, `frame`, `ring`, `swar`, `modinv` — **6/6 (2/2 каждая,
+`BENCH_BPLUS TOTAL pass@1=1.000 pass@8=1.000`)**.
+
+**Что сделано:**
+- расширен IR: `Var`/`Assign`/`If`/`While`, глобальные переменные,
+  хелперы (`popcount`, `select_bit`, `mod_inverse`) и рендер в B+/Rust;
+- добавлены обобщённые синтезаторы программ по спецификации для
+  state-machine с глобальным состоянием, bit-dispatch со сдвигами/масками и
+  модульного произведения через расширенный Евклид (только примитивы и
+  математические законы, без эталонных решений);
+- исправлен интент `modinv` (убран ложный триггер `absolute` по слову
+  `modulus`) и дедупликация guard-правил;
+- устранён повторяющийся финальный `return -1` после guard в `fsm`
+  (`E0558`): хвостовые guard'ы с тем же возвратом, что и fallback,
+  отбрасываются в IR-плане.
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib -j 44` —
+  **185 passed; 0 failed**;
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --test hard_bplus` —
+  **7 passed**, `BENCH_BPLUS TOTAL pass@1=1.000 pass@8=1.000`
+  (лог `.bpc/hard_bplus_all2.log`);
+- короткий Phase 2 (STDP, GPU, `tasks=4 batch=128 iterations=1 --no-clippy`):
+  `passed=4 failed=0 stdp_updates=220 total_iterations=4`,
+  `formula seeds=24 variants=9216 verified=1728 improved=4 saved=4
+  best_reward=2001 stdp_updates=168`, веса сохранены в
+  `.bpc/neuro_gpu_snn.bin` (лог `.bpc/phase2_all_fixed.log`).
+
+**Следующий шаг:** закрепить изменения через `scripts/push.ps1`, затем
+расширять обобщённые IR-синтезаторы на `hard_v2` и `hard_benchmark` без
+подмены генератора готовыми решениями.
+
+### 2026-12-31 — этап 0007
+
+**Состояние сети.** В ядро B-Plus внесены жёсткие законы безопасности
+Anastasia; создатель и главный архитектор — `bylka2W`.
+
+**Что сделано:**
+- корневой узел 7D Vault `l0-root-anastasia` уровня `L0_ROOT`: `immutable=true`,
+  загружается первым в `builtin_vault()`, `Vault::from_bytes()`, `ensure_root()`
+  и при сборке sync; защищён от удаления, обновления, замены, сжатия и
+  перезаписи; формат хранилища обновлён до `FORMAT_VERSION = 6`;
+- `safety_guard`: запрет записи в `.git/`, `tests/`, `crates/bpc-neuro/tests/`,
+  `verify_*.rs`, `AGENTS.md`, `.bpc/root`, `.bpc/vault.idx` и `l0-root-anastasia`;
+  лимит патча — не более 20% удаляемых строк за шаг и файл не длиннее 300 строк;
+  удаление файлов разрешено только внутри песочниц `R:\tmp\bpc-sandbox-*` и
+  `%TEMP%\bpc-sandbox-*`;
+- golden checkpoint `.bpc/neuro_gpu_snn.golden.bin` сохраняется перед циклами
+  обучения/самоэволюции; при падении контрольной метрики на 1% и более веса
+  автоматически откатываются к golden;
+- watchdog для `bpc neuro live`: мониторинг температуры GPU через `nvidia-smi`,
+  загрузки CPU и полноэкранных 3D-приложений; при перегреве/игре обучение
+  ставится на паузу, VRAM освобождается, после снятия причины работа
+  возобновляется;
+- внутренний цикл размышления из 4 шагов: Homeostasis Monitor, Goal Generator,
+  Forward Model (прогноз модулей/тестов и отбраковка ломающих веток),
+  Memory Replay/консолидация в 7D Vault + STDP;
+- нейромодуляция: Curiosity/Information Gain повышает температуру поиска на
+  незнакомых структурах и плато; Reward Prediction Error сравнивает ожидание с
+  результатом Iron Oracle и разрешает STDP-обновление только при новизне/ошибке;
+- самоэволюция выполняет эксперименты только в копии workspace внутри внешней
+  песочницы; промоушен в основной репозиторий разрешён лишь после 100% успеха
+  `cargo test --workspace`, нуля предупреждений clippy и реального роста
+  бенчмарка;
+- добавлена CLI-команда `bpc neuro live` (`--cycles`, `--interval-ms`,
+  `--pause-ms`).
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-vault -j 44` —
+  **31 unit-тест + все интеграционные тесты, 0 failed** (включая `root_tests` защиты L0);
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib safety_tests` —
+  **10 passed, 0 failed**;
+- `cargo +stable-x86_64-pc-windows-gnu check --workspace` — успешно.
+
+**Следующий шаг:** прогнать полный `cargo test --workspace` и закрепить этап
+через `scripts/push.ps1`; затем проверить `bpc neuro live` на реальном GPU с
+watchdog и golden-откатом.
+
+### 2026-12-31 — этап 0008
+
+**Состояние сети.** Движок `bpc-neuro` на GPU/wgpu; в IR добавлены
+универсальные примитивы свёрток/сканов и циклов по коллекциям и строкам,
+запущен прототип многофайловой сборки `repo_synth`.
+
+**Что сделано:**
+- полный Phase 2 (`84` задачи: `44` Rust + `40` B+): `passed=84 failed=0`,
+  `stdp_updates=5175`, `backend=gpu-wgpu`, `elapsed_ms=313139`;
+  формульный эволюционный проход: `seeds=24 variants=9216 verified=1728
+  improved=4 saved=4 best_reward=2001 stdp_updates=161`;
+  веса сохранены в `.bpc/neuro_gpu_snn.bin`;
+- `hard_benchmark` (8 кейсов × 8 samples): `pass@1=0.125`, `pass@8=0.125`;
+  `lower_bound` — `1.000 (8/8)`, остальные 7 кейсов — `0.000 (0/8)`;
+- `hard_v2` (6 кейсов × 2 samples): `pass@1=0.000`, `pass@8=0.000` по всем
+  кейсам (`tlv`, `bits`, `btree`, `conv`, `graph`, `ring`);
+- IR: `IrLoop::Fold`, `IrLoop::Scan` (с произвольным оператором, фильтром,
+  целью скана и строковым/срезовым источником), `IrStmt::WhileLen`,
+  кодогенерация Rust (`while index < source.len()`) и B+
+  (`for index in 0..len(source)`), парсер прозы
+  `fold <source> with <op> from <init> into <acc>` и
+  `scan <source> into <target> with <op> from <init> into <acc>`;
+- `project_dag_signature.rs` + `project_dag.rs`: скаффолд функций с
+  параметрами и возвращаемыми типами; `repo_synth.rs`:
+  DAG → scaffold → запись → индексация Vault → топологическая генерация →
+  workspace verify (`cargo check`/B+ verify) → откат модуля при ошибке;
+  `neuro_agent_ir_program_call.rs` поддерживает межмодульные вызовы
+  `return fn(args)` и контекст зависимостей в оракуле;
+- тест `repo_synth`: 6 связанных Rust-модулей — `6/6` успешно с импортом
+  `use crate::base_ops::add;`, 2 B+-модуля — `2/2`, отклонение циклов и
+  превышения `max_files`.
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib` —
+  **257 passed, 0 failed** (включая `repo_synth` 3/3 и IR-коллекции 4/4);
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --test hard_benchmark
+  -- --nocapture` — `BENCH TOTAL pass@1=0.125 pass@8=0.125`;
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --test hard_v2
+  -- --nocapture` — `BENCH_V2 TOTAL pass@1=0.000 pass@8=0.000`.
+
+**Следующий шаг:** подключать новые IR-примитивы к обобщённому синтезу и
+обучению на GPU, поднимать `hard_v2`/`hard_benchmark` без шаблонных решений,
+расширять `repo_synth` до property-тестов и многофайловой B+-проверки.
+
+### 2026-12-31 — этап 0009
+
+**Аудит честности.** Модули `neuro_agent_constraints*.rs` (`dp`, `graph`,
+`struct`, `parse`, `ir`, а также `sum/count/min/max/binary search` в
+`neuro_agent_constraints.rs`) — это детерминированные IR/heuristic-конструкторы
+по описанию задачи (LCS, Kahn/Dijkstra, кольцевой буфер, `parse_i64`, текстовые
+свёртки, merge интервалов), а не веса BPCSNN02 и не вывод нейросети. В
+бенчмарк-логах их победы учитываются только в `ir_solved`; удалён нечестный
+файл `neuro_agent_constraints_v2_bits_tlv.rs` с копией эталонов `hard_v2`.
+
+**Что сделано:**
+- Провенанс кандидатов: `SourceOrigin { Ir, Nn, Cegis }` + `TaggedSource`;
+  `generate_sources_tagged` сохраняет происхождение через
+  prepare/select/repair/verify, `AgentOutcome.solved_by` показывает, кто решил
+  задачу (`ir`, `nn` или `cegis`).
+- `hard_benchmark`, `hard_v2`, `hard_bplus` печатают раздельно `nn_solved`
+  (SNN decode + CEGIS/PBE) и `ir_solved`, плюс `cegis=` в составе `nn`.
+- Phase 2: `phase2_random.rs` генерирует случайные тренировочные задачи по
+  seed (`BPC_PHASE2_SEED`): цепочки сдвигов/битовых операций (`<<`, `>>`,
+  `&`, `|`, `^`, `+`, `-`) и свёртки массивов `fold data with <op> from
+  <init> ...` с пост-сдвигом, с проверочными тестами для Rust. В `run_phase2`
+  16 случайных задач идут перед статическими; это тренирует BPCSNN02 на
+  комбинациях операций, не подменяя декодер и не копируя эталоны бенчмарков.
+
+**Проверки:**
+- `phase2_random` unit tests — 2/2 (explicit IR на 16 seed × 12 случайных
+  задач + генерация тестов проходит Iron Oracle);
+- `cargo test -p bpc-neuro --lib` — 272 passed, 2 failed (оба падения —
+  незавершённый параллельный WIP `greeting_omission`/`social_note`, не
+  относящийся к этому этапу);
+- `hard_benchmark`: `pass@1=1.000 pass@8=1.000 nn_solved=0 ir_solved=64
+  cegis=0`;
+- `hard_v2`: `pass@1=0.000 pass@8=0.000 nn_solved=0 ir_solved=0 cegis=0`;
+- `hard_bplus`: `pass@1=1.000 pass@8=1.000 nn_solved=0 ir_solved=12 cegis=0`.
+
+**Следующий шаг:** подключать обобщённые конструкторы к `hard_v2` без копий
+эталонов, наращивать `nn_solved` через Phase 2/GPU-обучение на случайных
+комбинациях операций и разбирать падения `hard_v2` по журналам Iron Oracle.
+
+### 2026-12-31 — этап 0010
+
+**Сигнатуры и честность декодера.** Добавлен `neuro_agent_signature.rs`:
+кандидат сверяется с целевой сигнатурой по имени, числу и типам параметров
+(переименование параметров разрешено), а после `repair_source`,
+`compiler_repair` и `apply_edit` сигнатура восстанавливается; в
+`prepare_sources` неподходящие кандидаты отсекаются до верификации. Это
+закрывает класс ошибок E0061 из-за мутаций заголовка. В `decode_batch` seed
+включает соль итерации, `task.seed` и текст задачи; `choose_candidate`
+сэмплирует токены с seed-зависимым шумом относительно разброса скоров, поэтому
+8 гипотез действительно различаются (unit-тест на 8 уникальных траекторий и
+разные соли). В `rank_candidates` под `BPC_NN_ONLY=1` отключён IR-бонус.
+
+**hard_v3 и Phase 2.** Создан `crates/bpc-neuro/tests/hard_v3.rs` с тремя
+задачами: Zero-Copy Parser `< 'a>`, Atomic SPSC Ring (2 потока, стресс) и
+Streaming Decoder (чанки 1–7 байт), с честными счётчиками `nn_solved`,
+`ir_solved`, `cegis`. В `phase2_primitives.rs` добавлены процедурные
+тренировочные задачи по этим кирпичикам (`&'a [u8]`, `AtomicUsize`, потоковое
+состояние между чанками) и подключены в `run_phase2` (12 задач). Добавлен
+`weak_class_cycle.rs` и метод `GlobalWorkspace::weak_class_cycle`: отбор
+классов с `nn_solved == 0`, 32 упрощённые задачи на класс, прогон Phase 2,
+сохранение весов и Golden Checkpoint.
+
+**repo_synth для пакетов 6–12 файлов.** `repo_synth_parallel.rs` генерирует
+модули одного уровня зависимостей параллельно (клоны BPCSNN02, затем слияние
+весов дельт), скелеты контрактов индексируются в 7D Vault до синтеза.
+`repo_synth_verify.rs` добавлены `cargo clippy -- -D warnings` и `cargo test`
+для сквозной проверки Rust-пакета. `repo_synth_package.rs` после успешной
+сборки сохраняет узел `mem-repo-*` (уровень 7, теги `repo/package/synth`)
+как готовый строительный блок; тест шести связанных модулей проверяет узел в
+vault.
+
+**Проверки:**
+- `cargo test -p bpc-neuro --lib` — **294 passed, 0 failed**;
+- `BPC_NN_ONLY=1 cargo test --test hard_v3 -- --nocapture` (1 seed) —
+  `BENCH_V3 TOTAL pass@1=0.000 pass@8=0.000 nn_solved=0 ir_solved=0 cegis=0`;
+- `BPC_NN_ONLY=1 cargo test --test hard_benchmark -- --nocapture` —
+  `pass@1=0.000 pass@8=0.000 nn_solved=0 ir_solved=0 cegis=0`, E0061 отсутствует;
+- `BPC_NN_ONLY=1 BPC_PHASE2_SEED=303 bpc neuro phase2 --tasks 28 --batch 64
+  --iterations 1 --no-clippy` — `passed=5 failed=23 stdp_updates=1398
+  backend=gpu-wgpu elapsed_ms=132525` (включая 12 primitive-задач, частичный
+  прогресс обновляет синапсы BPCSNN02).
+
+### 2026-12-31 — этап 0011
+
+**Чистый clippy `bpc-neuro`.** Устранены все 206 замечаний
+`cargo +stable-x86_64-pc-windows-gnu clippy -p bpc-neuro --lib -- -D warnings`
+без `#[allow]` и без комментариев, с сохранением инвариантов: файл ≤ 300 строк,
+функция ≤ 100 строк.
+
+**Что сделано:**
+- `format_push_string` → `writeln!`/`write!` в генераторах pipeline/random/
+  primitives/repair; `clone` → `clone_into`/`clone_from`; `map_or` →
+  `map_or_else`; `mul_add` в формуле парламента и ресурсов; cast-итераторы и
+  `clamp` вместо ручных сравнений; `usize::from`/`u64::try_from` без `as`.
+- `struct_excessive_bools` разведены вложенными структурами флагов:
+  `RelationalTurn` → `TurnSignals`/`TurnGates`, `WorkspaceReport` →
+  `ReportOutcome`/`ReportSocial`, `MemoryLossReport`/`ResourceReport` →
+  `MemoryLossFlags`/`ResourceFlags`; `Constraints` переведён на битмаску `u8`
+  с `Copy`-геттерами `sorted/empty/invalid/sum/count/max/min`.
+- `too_many_arguments`/`too_many_lines`: `MindCycleInput`+`PresenceInput` для
+  `run_mind_cycle`, `EvolutionContext` для `evaluate_generation`,
+  `neuro_agent_react_state.rs` (`ReactBuffers`, `setup_react`,
+  `finish_success`, `note_iteration_failure`, `failure_draft`), разбиение
+  `formula_seeds` на `arithmetic_seeds`/`remaining_seeds`.
+- `unnecessary_wraps`: `bottom_up::process_success` → `BottomUpReport`,
+  `subseq_body` → `String`, `neuro_agent_constraints_ir::render` → `String`;
+  `apply_priority_turn` вычисляет `ignoring/calm/deliberate/harsh` из
+  состояния; `relational_before_think` принимает `&RelationalInputs`.
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu clippy -p bpc-neuro --lib
+  --message-format short -- -D warnings` — **0 ошибок**;
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib` —
+  **316 passed, 0 failed** (включая gpu/phase2/repo_synth);
+- все изменённые файлы `src` ≤ 300 строк, функции ≤ 100 строк, `#[allow]` и
+  комментариев нет.
+
+**Следующий шаг:** удерживать clippy `--all-targets` на `bpc-neuro` и остальных
+крейтах на нуле, затем продолжать `hard_v2`/`hard_v3` через GPU-обучение и
+честный `nn_solved` без шаблонов.
 
 ## 3. Почему так
 

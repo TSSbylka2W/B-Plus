@@ -81,4 +81,20 @@ pub const MIDDLE: &[Entry] = &[
         help: "report a compiler bug if the source program is valid",
         example: "compiler bug",
     },
+    Entry {
+        id: "E0703",
+        title: "divergent GPU barrier",
+        stage: "mir",
+        message: "gpu_barrier is reached in divergent control flow",
+        help: "move gpu_barrier out of thread-dependent branches and loops so every thread in the block reaches the same barrier",
+        example: "#[gpu] fn k() { if gpu_thread_x() == 0 { gpu_barrier() } }",
+    },
+    Entry {
+        id: "E0704",
+        title: "GPU shared memory race",
+        stage: "mir",
+        message: "two threads access the same shared memory bytes without an intervening barrier",
+        help: "give each thread a disjoint shared slot or insert gpu_barrier between conflicting accesses",
+        example: "#[gpu] fn k() { let p: *i64 = gpu_shared_base() as *i64 p[0] = gpu_thread_x() }",
+    },
 ];

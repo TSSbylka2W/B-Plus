@@ -6,14 +6,16 @@ where
 {
     let Some(sub) = iter.next() else {
         return Err(
-            "missing neuro subcommand (expected `train`, `phase1`, `phase2`, `corpus`, `agent`, `fix`, `calibrate`, `ask`, or `serve`)"
+            "missing neuro subcommand (expected `train`, `phase1`, `phase2`, `live`, `corpus`, `agent`, `fix`, `calibrate`, `ask`, or `serve`)"
                 .to_owned(),
         );
     };
     match sub.as_str() {
         "train" => neuro_train(iter),
+        "sft" => neuro_sft(iter),
         "phase1" => neuro_phase1(iter),
         "phase2" => neuro_phase2(iter),
+        "live" => neuro_live(iter),
         "corpus" => neuro_corpus(iter),
         "agent" => neuro_agent(iter),
         "fix" => neuro_fix(iter),
@@ -23,7 +25,7 @@ where
         "serve" => crate::args_neuro_serve::neuro_serve(iter),
         "proxy" => crate::args_neuro_serve::neuro_proxy(iter),
         other => Err(format!(
-            "unknown neuro subcommand `{other}` (expected `train`, `phase1`, `phase2`, `corpus`, `agent`, `fix`, `calibrate`, `ask`, or `serve`)"
+            "unknown neuro subcommand `{other}` (expected `train`, `phase1`, `phase2`, `live`, `corpus`, `agent`, `fix`, `calibrate`, `ask`, or `serve`)"
         )),
     }
 }
@@ -54,6 +56,30 @@ where
         }
     }
     Ok(Command::NeuroTrain { steps })
+}
+
+fn neuro_sft<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut epochs = 3_usize;
+    let mut limit = 280_usize;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = flag_value(&arg, "--epochs") {
+            epochs = parse_usize(&value, "--epochs")?;
+        } else if arg == "--epochs" {
+            epochs = parse_usize(&next_value(iter, "--epochs")?, "--epochs")?;
+        } else if let Some(value) = flag_value(&arg, "--limit") {
+            limit = parse_usize(&value, "--limit")?;
+        } else if arg == "--limit" {
+            limit = parse_usize(&next_value(iter, "--limit")?, "--limit")?;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else {
+            return Err(format!("unexpected argument `{arg}`"));
+        }
+    }
+    Ok(Command::NeuroSft { epochs, limit })
 }
 
 fn next_value<I>(iter: &mut I, flag: &str) -> Result<String, String>

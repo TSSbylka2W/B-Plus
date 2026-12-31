@@ -145,6 +145,42 @@ fn synthesizes_rust_struct_and_bplus_global_declarations() {
 }
 
 #[test]
+fn inserts_zero_divisor_guard_for_bplus_and_rust_modulo() {
+    assert_eq!(
+        diagnostic_kind("E0412", "divisor of `%` may be zero"),
+        "zero_divisor"
+    );
+    let bplus = "fn mod_bucket_edge(value: i64, stride: i64) -> i64 {\n    let unit: i64 = stride & 255\n    let bucket: i64 = value % unit\n    return bucket\n}\n";
+    let start = u32::try_from(bplus.find("value % unit").unwrap_or(0)).unwrap_or(0);
+    let item = diagnostic_item(
+        "E0412",
+        "divisor of `%` may be zero",
+        start,
+        start.saturating_add(12),
+        false,
+    );
+    let fixed = repair_with_diagnostics(bplus, &[item]);
+    assert!(
+        fixed.contains("if unit == 0 {\n        return 0\n    }\n    let bucket: i64 = value % unit"),
+        "{fixed}"
+    );
+    let rust = "pub fn rem(value: i64, divisor: i64) -> i64 {\n    let raw = value % divisor;\n    raw\n}\n";
+    let start = u32::try_from(rust.find("value % divisor").unwrap_or(0)).unwrap_or(0);
+    let item = diagnostic_item(
+        "E0449",
+        "divisor of `%` may be zero in a total function",
+        start,
+        start.saturating_add(15),
+        false,
+    );
+    let fixed = repair_with_diagnostics(rust, &[item]);
+    assert!(
+        fixed.contains("if divisor == 0 {\n        return 0;\n    }\n    let raw = value % divisor;"),
+        "{fixed}"
+    );
+}
+
+#[test]
 fn synthesizes_struct_fields_from_literal_usage() {
     let rust = "pub fn make() -> Point {\n    Point { x: 1, label: \"ok\" }\n}\n";
     let item = diagnostic_item("E0412", "cannot find type `Point` in this scope", 0, 1, false);

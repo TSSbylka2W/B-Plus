@@ -24,19 +24,25 @@ fn tv_snapshot(function: &MirFunction) -> Option<MirFunction> {
 }
 
 #[cfg(debug_assertions)]
-fn tv_check(before: Option<MirFunction>, after: &MirFunction) {
+fn tv_check(
+    before: Option<MirFunction>,
+    after: &MirFunction,
+    builtins: &HashMap<FunctionId, BuiltinFunction>,
+) {
     let Some(before) = before else {
         return;
     };
+    let entries: Vec<(FunctionId, BuiltinFunction)> =
+        builtins.iter().map(|(id, kind)| (*id, *kind)).collect();
     let old = crate::ir::MirProgram {
         globals: Vec::new(),
         functions: vec![before],
-        builtins: Vec::new(),
+        builtins: entries.clone(),
     };
     let new = crate::ir::MirProgram {
         globals: Vec::new(),
         functions: vec![after.clone()],
-        builtins: Vec::new(),
+        builtins: entries,
     };
     let report = crate::validate_translation(&old, &new);
     debug_assert!(
@@ -53,7 +59,12 @@ fn tv_snapshot(_: &MirFunction) -> Option<MirFunction> {
 }
 
 #[cfg(not(debug_assertions))]
-fn tv_check(_: Option<MirFunction>, _: &MirFunction) {}
+fn tv_check(
+    _: Option<MirFunction>,
+    _: &MirFunction,
+    _: &HashMap<FunctionId, BuiltinFunction>,
+) {
+}
 
 pub fn optimize_function(
     function: &mut MirFunction,
@@ -70,7 +81,7 @@ pub fn optimize_function(
         optimize_function_before_polyhedral(function);
     }
     if heavy {
-        tv_check(snapshot, function);
+        tv_check(snapshot, function, builtins);
         return;
     }
     crate::opt_tropical::reduce_tropical(function, builtins);
@@ -92,7 +103,7 @@ pub fn optimize_function(
     optimize_function_tail(function, builtins);
     profile_pass("tail_total", start);
     profile_pass("fn_total", fn_start);
-    tv_check(snapshot, function);
+    tv_check(snapshot, function, builtins);
 }
 
 pub fn optimize_function_tail(

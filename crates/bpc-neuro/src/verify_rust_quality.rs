@@ -243,7 +243,7 @@ fn compile_asm(source: &str, entry: &str, dir: &Path, stem: &str)
         dir.join(format!("{stem}.asm.stdout")),
         dir.join(format!("{stem}.asm.stderr")),
     ] {
-        let _ = fs::remove_file(path);
+        let _ = crate::safety_guard::safe_remove_file(&path);
     }
     result
 }

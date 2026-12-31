@@ -107,6 +107,7 @@ impl<'a> Builder<'a> {
             align: if attrs.packed { 1 } else { struct_align },
             packed: attrs.packed,
             repr_c: attrs.repr_c,
+            gpu_layout: attrs.gpu_layout,
             fields,
         };
         self.visiting.remove(&def);

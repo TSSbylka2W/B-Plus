@@ -67,12 +67,13 @@ pub fn pass_at_k(n: usize, c: usize, k: usize) -> f64 {
 pub const BENCH_BATCH: usize = 128;
 pub const BENCH_ITERATIONS: usize = 8;
 
-pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> bool {
+pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> String {
     let root = benchmark_root(label);
     let agent_task = AgentTask {
         batch: BENCH_BATCH,
         iterations: BENCH_ITERATIONS,
         write_target: false,
+        seed,
         ..task.clone()
     };
     let outcome = run_agent_task(&root, &agent_task);
@@ -81,19 +82,23 @@ pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> bool {
         Ok(outcome) if outcome.success => {
             let recheck = check_seed_source(&agent_task, &outcome.code, &format!("{label}-recheck"));
             assert!(recheck, "{label} false success");
-            eprintln!("{label} SOLVED seed={seed} ({})", outcome.code.lines().count());
-            true
+            eprintln!(
+                "{label} SOLVED seed={seed} origin={} ({})",
+                outcome.solved_by,
+                outcome.code.lines().count()
+            );
+            outcome.solved_by
         }
         Ok(outcome) => {
             eprintln!(
                 "{label} unsolved seed={seed} diagnostics={}",
                 outcome.diagnostics.chars().take(140).collect::<String>()
             );
-            false
+            String::new()
         }
         Err(error) => {
             eprintln!("{label} agent error seed={seed}: {error}");
-            false
+            String::new()
         }
     }
 }

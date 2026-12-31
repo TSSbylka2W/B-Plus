@@ -26,7 +26,7 @@ fn slice_inner(ty: &str) -> Option<&str> {
     let clean = ty.trim();
     for prefix in ["&mut [", "&[", "["] {
         if let Some(rest) = clean.strip_prefix(prefix) {
-            let inner = rest.split(|ch| ch == ']' || ch == ';').next()?;
+            let inner = rest.split([']', ';']).next()?;
             if scalar_type(inner) {
                 return Some(inner);
             }
@@ -123,23 +123,23 @@ fn slice_steps(
         .cloned()
         .unwrap_or_else(|| spec.to_owned());
     let ret = contract.return_type.trim();
-    let step1 = format!("{}_step1", contract.name);
-    let step2 = format!("{}_step2", contract.name);
-    let step3 = format!("{}_step3", contract.name);
+    let guard_name = format!("{}_step1", contract.name);
+    let chain_name = format!("{}_step2", contract.name);
+    let pack_name = format!("{}_step3", contract.name);
     let mut steps = Vec::new();
-    let first = helper_signature(&task.signature, &step1).map(|base| replace_return(&base, "bool"));
+    let first = helper_signature(&task.signature, &guard_name).map(|base| replace_return(&base, "bool"));
     push_step(
         &mut steps,
         first,
         format!("{validate}. Validate bounds and lengths before the loop; return true only for valid inputs."),
     );
-    let second = chained_signature(&task.signature, contract, &step2, Some("bool"), 0, ret);
+    let second = chained_signature(&task.signature, contract, &chain_name, Some("bool"), 0, ret);
     push_step(
         &mut steps,
         second,
         format!("{core}. Consume previous validation result and original parameters; use every parameter."),
     );
-    let third = chained_signature(&task.signature, contract, &step3, Some(ret), 0, ret);
+    let third = chained_signature(&task.signature, contract, &pack_name, Some(ret), 0, ret);
     push_step(
         &mut steps,
         third,
@@ -183,6 +183,10 @@ pub fn plan_micro_steps(task: &AgentTask) -> Vec<MicroStep> {
     let spec = task.task.as_deref().unwrap_or("").trim();
     if spec.is_empty() {
         return Vec::new();
+    }
+    let plan = crate::neuro_agent_plan::plan_task(task, "");
+    if plan.ir.explicit_rules > 0 && (plan.requires.require_branch || !plan.conditions.is_empty()) {
+        return crate::bottom_up_branch::branch_steps(task, &contract, &plan);
     }
     let clauses = split_clauses(spec);
     if has_slice(&contract) {

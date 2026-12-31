@@ -5,7 +5,7 @@ const ATOMIC_TOKENS: [&str; 18] = [
 
 fn mix(seed: u32, index: usize) -> u32 {
     let mut value = seed
-        .wrapping_add((index as u32).wrapping_mul(2_654_435_761))
+        .wrapping_add(u32::try_from(index).unwrap_or(u32::MAX).wrapping_mul(2_654_435_761))
         .wrapping_add(0x9E37_79B9);
     value ^= value >> 16;
     value = value.wrapping_mul(0x85EB_CA6B);

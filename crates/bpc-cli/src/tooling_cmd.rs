@@ -23,6 +23,7 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
         Command::VaultSync { root } => Some(vault_sync(root.as_deref())),
         Command::Modernize { path, write } => Some(modernize_file(path, *write)),
         Command::NeuroTrain { steps } => Some(crate::neuro_train::train(*steps)),
+        Command::NeuroSft { epochs, limit } => Some(crate::neuro_sft::run(*epochs, *limit)),
         Command::NeuroAgent {
             std_only,
             limit,
@@ -46,6 +47,29 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             *iterations,
             *clippy,
         )),
+        Command::NeuroLive {
+            cycles,
+            interval_ms,
+            pause_poll_ms,
+            auto_train,
+            auto_rounds,
+            auto_tasks,
+            auto_batch,
+            auto_iterations,
+            auto_samples,
+            auto_seed,
+        } => Some(crate::neuro_live::run(crate::neuro_live::LiveOptions {
+            cycles: *cycles,
+            interval_ms: *interval_ms,
+            pause_poll_ms: *pause_poll_ms,
+            auto_train: *auto_train,
+            auto_rounds: *auto_rounds,
+            auto_tasks: *auto_tasks,
+            auto_batch: *auto_batch,
+            auto_iterations: *auto_iterations,
+            auto_samples: *auto_samples,
+            auto_seed: *auto_seed,
+        })),
         Command::NeuroCodeAgent {
             language,
             target,
@@ -141,11 +165,22 @@ fn dispatch_neuro_server(command: &Command) -> Option<Result<u8, CliError>> {
     }
 }
 
+pub(crate) fn guard_write_file(path: &str, content: &str) -> Result<(), CliError> {
+    let current = std::env::current_dir().unwrap_or_default();
+    let root = bpc_vault::workspace_root(&current).unwrap_or_else(|| current.clone());
+    let raw = Path::new(path);
+    let target = if raw.is_absolute() {
+        raw.to_path_buf()
+    } else {
+        current.join(raw)
+    };
+    bpc_neuro::safety_guard::guard_write(&root, &target, content).map_err(CliError::io)
+}
+
 pub fn format_source(path: &str, write: bool) -> Result<(), CliError> {
     let formatted = pipeline::with_source(path, crate::formatter::format_source)?;
     if write {
-        std::fs::write(path, formatted.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+        guard_write_file(path, &formatted)?;
         Ok(())
     } else {
         write_stdout(formatted.as_bytes())
@@ -158,8 +193,7 @@ pub fn fix_source_file(path: &str, write: bool) -> Result<(), CliError> {
         return write_stdout(fixed.as_bytes());
     }
     if fixed != original {
-        std::fs::write(path, fixed.as_bytes())
-            .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+        guard_write_file(path, &fixed)?;
     }
     Ok(())
 }
@@ -224,8 +258,7 @@ fn modernize_file(path: &str, write: bool) -> Result<u8, CliError> {
     let modern = crate::modernize::modernize_source(&source);
     if write {
         if modern != source {
-            std::fs::write(path, modern.as_bytes())
-                .map_err(|error| CliError::io(format!("cannot write `{path}`: {error}")))?;
+            guard_write_file(path, &modern)?;
         }
         write_stdout(format!("modernized {path}\n").as_bytes()).map(|()| 0)
     } else {

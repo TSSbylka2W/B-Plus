@@ -39,8 +39,8 @@ pub fn extract_functions(source: &str) -> Vec<FunctionUnit> {
             header.push(' ');
             header.push_str(line);
         }
-        if let Some(header) = pending.clone() {
-            if let Some(open) = header.find('{') {
+        if let Some(header) = pending.clone()
+            && let Some(open) = header.find('{') {
                 let signature = header.get(..open).unwrap_or("").trim().to_owned();
                 let name = function_name(&signature);
                 if !name.is_empty() {
@@ -48,7 +48,6 @@ pub fn extract_functions(source: &str) -> Vec<FunctionUnit> {
                 }
                 pending = None;
             }
-        }
         if line.contains('{') || line.contains('}') {
             let next = depth.saturating_add(brace_delta(line));
             depth = next.max(0);

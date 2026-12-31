@@ -1,7 +1,10 @@
 use crate::neuro_agent_ir::IrExpr;
-use crate::neuro_agent_ir_rules::ParsedRules;
+use crate::neuro_agent_ir_rules::{ParsedRules, RuleStep};
 
-const BUILTINS: [&str; 5] = ["abs", "min", "max", "len", "clamp"];
+const BUILTINS: [&str; 15] = [
+    "abs", "min", "max", "len", "clamp", "push", "pop", "get", "is_empty", "iter", "Some", "Ok",
+    "Err", "unwrap_or", "cloned",
+];
 
 fn collect_vars(expr: &IrExpr, out: &mut Vec<String>) {
     expr.reads(out);
@@ -15,10 +18,28 @@ fn collect_calls(expr: &IrExpr, out: &mut Vec<String>) {
                 collect_calls(arg, out);
             }
         }
-        IrExpr::Unary(_, inner) | IrExpr::Field(inner, _) => collect_calls(inner, out),
+        IrExpr::Unary(_, inner) | IrExpr::Field(inner, _) | IrExpr::Cast(inner, _) => {
+            collect_calls(inner, out);
+        }
+        IrExpr::Index(base, index) => {
+            collect_calls(base, out);
+            collect_calls(index, out);
+        }
+        IrExpr::Method(base, name, args) => {
+            collect_calls(base, out);
+            out.push(name.clone());
+            for arg in args {
+                collect_calls(arg, out);
+            }
+        }
         IrExpr::Binary(_, left, right) => {
             collect_calls(left, out);
             collect_calls(right, out);
+        }
+        IrExpr::Cond(cond, then_expr, else_expr) => {
+            collect_calls(cond, out);
+            collect_calls(then_expr, out);
+            collect_calls(else_expr, out);
         }
         IrExpr::Int(_) | IrExpr::Bool(_) | IrExpr::Var(_) => {}
     }
@@ -73,10 +94,31 @@ pub fn validate_rules(
     vault: &str,
 ) -> bool {
     let calls = vault_functions(vault);
-    let mut known: Vec<String> = params
-        .iter()
-        .map(|(name, _)| name.clone())
-        .collect();
+    let mut known: Vec<String> = vec!["None".to_owned()];
+    known.extend(params.iter().map(|(name, _)| name.clone()));
+    if !rules.steps.is_empty() {
+        for step in &rules.steps {
+            match step {
+                RuleStep::Let { name, expr } => {
+                    if !expr_valid(expr, &known, &calls) {
+                        return false;
+                    }
+                    known.push(name.clone());
+                }
+                RuleStep::Guard { cond, ret } => {
+                    if !expr_valid(cond, &known, &calls) || !expr_valid(ret, &known, &calls) {
+                        return false;
+                    }
+                }
+            }
+        }
+        if let Some(fallback) = rules.fallback.as_ref()
+            && !expr_valid(fallback, &known, &calls)
+        {
+            return false;
+        }
+        return true;
+    }
     let mut valid_lets = Vec::new();
     for (name, expr) in std::mem::take(&mut rules.lets) {
         if !expr_valid(&expr, &known, &calls) {

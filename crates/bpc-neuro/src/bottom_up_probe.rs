@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::bottom_up_plan::{is_slice_type, scalar_type};
 use crate::decoder_guard::parse_contract;
 use crate::neuro_agent::AgentTask;
@@ -62,13 +64,10 @@ fn rust_scalar_values(ty: &str) -> Option<[String; 3]> {
 
 fn rust_slice_values(ty: &str) -> Option<[String; 3]> {
     let clean = ty.trim();
-    let (mutable, rest) = if let Some(inner) = clean.strip_prefix("&mut ") {
-        (true, inner)
-    } else if let Some(inner) = clean.strip_prefix('&') {
-        (false, inner)
-    } else {
-        (false, clean)
-    };
+    let (mutable, rest) = clean.strip_prefix("&mut ").map_or_else(
+        || clean.strip_prefix('&').map_or((false, clean), |inner| (false, inner)),
+        |inner| (true, inner),
+    );
     let inner = rest.strip_prefix('[')?.strip_suffix(']')?;
     if !scalar_type(inner) {
         return None;
@@ -170,9 +169,9 @@ fn bplus_probe_block(task: &AgentTask) -> Option<String> {
     };
     let mut out = String::new();
     out.push_str("test \"__bpc_micro_probe\" {\n");
-    out.push_str(&format!("    let first: {typed} = {}\n", call(0)));
-    out.push_str(&format!("    let second: {typed} = {}\n", call(1)));
-    out.push_str(&format!("    let third: {typed} = {}\n", call(2)));
+    let _ = writeln!(out, "    let first: {typed} = {}", call(0));
+    let _ = writeln!(out, "    let second: {typed} = {}", call(1));
+    let _ = writeln!(out, "    let third: {typed} = {}", call(2));
     out.push_str("    assert(first != second || second != third || first != third)\n");
     out.push_str("}\n");
     Some(out)

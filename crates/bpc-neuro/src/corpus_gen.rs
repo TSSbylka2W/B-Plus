@@ -68,7 +68,7 @@ fn remove_stale(dir: &Path, count: usize) {
         if let Ok(index) = digits.parse::<usize>()
             && index >= count
         {
-            let _ = fs::remove_file(entry.path());
+            let _ = crate::safety_guard::safe_remove_file(&entry.path());
         }
     }
 }

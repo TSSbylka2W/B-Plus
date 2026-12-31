@@ -244,6 +244,19 @@ fn rust_property_loop(name: &str, contract: &Contract) -> Option<String> {
     ))
 }
 
+fn escape_rust_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 fn auto_rust_tests(task: &AgentTask) -> Option<String> {
     let contract = parse_contract(&task.signature);
     let name = if contract.name.is_empty() {
@@ -256,7 +269,8 @@ fn auto_rust_tests(task: &AgentTask) -> Option<String> {
     for variant in 0..4_usize {
         let call = rust_call(name, &contract, variant)?;
         let check = if rust_eq_type(&contract.return_type) {
-            format!("let first = {call};\n        let second = {call};\n        assert_eq!(first, second);")
+            let call_literal = escape_rust_string(&call);
+            format!("let first = {call};\n        let second = {call};\n        assert_eq!(first, second, \"bpc_call={call_literal}\");")
         } else {
             format!("let _ = {call};")
         };

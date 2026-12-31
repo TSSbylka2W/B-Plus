@@ -2,7 +2,6 @@ use crate::bottom_up_parse::{FunctionUnit, extract_functions};
 use crate::iron_oracle::verify_task_diagnostics;
 use crate::neuro_agent::AgentTask;
 use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_progress};
-use crate::Result;
 use std::path::Path;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -52,10 +51,10 @@ pub fn process_success(
     root: &Path,
     task: &AgentTask,
     source: &str,
-) -> Result<BottomUpReport> {
+) -> BottomUpReport {
     let units = extract_functions(source);
     if !needs_decomposition(source, &units) {
-        return Ok(BottomUpReport::default());
+        return BottomUpReport::default();
     }
     let mut report = BottomUpReport {
         applied: true,
@@ -82,7 +81,7 @@ pub fn process_success(
             report.signatures.push(unit.signature.clone());
         }
     }
-    Ok(report)
+    report
 }
 
 #[cfg(test)]
@@ -101,15 +100,12 @@ mod tests {
             "src/bottom_up.rs",
             "pub fn add_two(value: i64) -> i64",
         );
-        let report = process_success(&root, &task, source);
-        assert!(report.is_ok());
-        if let Ok(value) = report {
-            assert!(value.applied);
-            assert_eq!(value.functions, 2);
-            assert_eq!(value.verified, 2);
-            assert_eq!(value.stored, 2);
-            assert!(root.join(".bpc").join("vault.idx").exists());
-        }
+        let value = process_success(&root, &task, source);
+        assert!(value.applied);
+        assert_eq!(value.functions, 2);
+        assert_eq!(value.verified, 2);
+        assert_eq!(value.stored, 2);
+        assert!(root.join(".bpc").join("vault.idx").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

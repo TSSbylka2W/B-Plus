@@ -65,6 +65,12 @@ impl BitPlane256 {
         }
     }
 
+    pub fn xor_assign(&mut self, other: &Self) {
+        for (target, source) in self.words.iter_mut().zip(other.words.iter()) {
+            *target ^= source;
+        }
+    }
+
     pub fn resonance(&self, other: &Self) -> u32 {
         self.words
             .iter()
@@ -108,6 +114,12 @@ impl SpikeState7D {
     pub fn union_assign(&mut self, other: &Self) {
         for (target, source) in self.planes.iter_mut().zip(other.planes.iter()) {
             target.union_assign(source);
+        }
+    }
+
+    pub fn xor_assign(&mut self, other: &Self) {
+        for (target, source) in self.planes.iter_mut().zip(other.planes.iter()) {
+            target.xor_assign(source);
         }
     }
 

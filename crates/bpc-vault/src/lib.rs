@@ -27,10 +27,19 @@ mod knowledge_canonical;
 mod knowledge_errors;
 pub mod knowledge_opt;
 mod layout_map;
+mod life_decay;
+mod life_graph;
+mod life_recall;
+mod life_sleep;
 mod linecheck;
 mod manifest;
 mod model;
+mod model_codec;
+mod model_ops;
 mod nodetarget;
+mod root;
+#[cfg(test)]
+mod root_tests;
 mod note_gate;
 mod ops_matrix;
 mod pipeline;
@@ -76,6 +85,17 @@ pub use index_cache::{
     builtin_vault_shared, clear_cache, load_index_shared, vault_shared_for,
 };
 pub use knowledge::builtin_vault;
+pub use life_decay::{
+    DECAY_REMOVE_FLOOR, DECAY_WARM_VALENCE, DecayOutcome, decay_life_memories,
+};
+pub use life_graph::{
+    LIFE_LAYER, LIFE_PREFIX, LIFE_TITLE, LifeEpisode, append_episode, build_episode_node,
+};
+pub use life_recall::{recall_life, recall_life_for_state, timeline};
+pub use life_sleep::{
+    SLEEP_DECAY, SLEEP_FLOOR_SALIENCE, SLEEP_MAX_AGE_MILLIS, SLEEP_MIN_AGE_MILLIS,
+    SLEEP_PRUNE_SALIENCE, SleepReport, sleep_consolidate,
+};
 pub use linecheck::{
     MAX_FILE_LINES, WARN_FILE_LINES, comment_lines, comment_warning, line_warning,
     long_file_warnings,
@@ -87,6 +107,10 @@ pub use knowledge_opt::{
 };
 pub use primitives::{add_primitives, corpus_primitive_nodes};
 pub use model::{FORMAT_VERSION, MAX_NODES, Node, Vault, extract_links, tokenize};
+pub use root::{
+    CREATOR_NAME, ROOT_BODY, ROOT_LAYER, ROOT_NODE_ID, ROOT_NODE_TITLE, is_protected_node,
+    is_root_id, root_node,
+};
 pub use note_gate::{MAX_NOTE_CHARS, note_is_fresh, validate_note};
 pub use query::{DEFAULT_BUDGET, QueryOptions, Slice, query, query_ref, unix_now};
 pub use refs::refs;

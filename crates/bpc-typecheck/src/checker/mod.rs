@@ -108,6 +108,7 @@ impl<'a> Checker<'a> {
         self.layouts = layouts;
         self.errors.extend(errors);
         self.collect_struct_layouts();
+        self.check_gpu_layout_structs();
         self.collect_enum_layouts();
         self.push_scope();
         self.declare_builtins();

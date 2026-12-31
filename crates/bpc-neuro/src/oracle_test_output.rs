@@ -54,6 +54,7 @@ fn detail_line(line: &str) -> bool {
         || trimmed.starts_with("right:")
         || trimmed.starts_with("expected")
         || trimmed.starts_with("found")
+        || trimmed.contains("bpc_call=")
         || trimmed.contains("zero-alloc violated")
 }
 
@@ -72,12 +73,11 @@ pub fn parse_rust_test_output(stdout: &str, stderr: &str) -> RustTestSummary {
     let mut detail_parts: Vec<String> = Vec::new();
     let mut in_detail = false;
     for line in combined.lines() {
-        if line.trim_start().starts_with("test result:") {
-            if let Some((passed, failed)) = parse_result_line(line) {
+        if line.trim_start().starts_with("test result:")
+            && let Some((passed, failed)) = parse_result_line(line) {
                 summary.passed = summary.passed.max(passed);
                 summary.failed = summary.failed.max(failed);
             }
-        }
         if let Some(name) = failed_name(line)
             && !summary.failed_names.iter().any(|item| item == &name)
         {
@@ -86,8 +86,8 @@ pub fn parse_rust_test_output(stdout: &str, stderr: &str) -> RustTestSummary {
         if line.contains("panicked at") {
             in_detail = true;
         }
-        if in_detail && detail_line(line) && detail_parts.len() < 4 {
-            detail_parts.push(truncate_chars(line.trim(), 90));
+        if in_detail && detail_line(line) && detail_parts.len() < 8 {
+            detail_parts.push(truncate_chars(line.trim(), 220));
         }
         if line.trim_start().starts_with("failures:") && !detail_parts.is_empty() {
             in_detail = false;
@@ -102,7 +102,7 @@ pub fn parse_rust_test_output(stdout: &str, stderr: &str) -> RustTestSummary {
             }
         }
     }
-    summary.detail = compact_join(&detail_parts, 150);
+    summary.detail = compact_join(&detail_parts, 360);
     summary
 }
 
@@ -123,7 +123,7 @@ pub fn rust_failure_message(summary: &RustTestSummary) -> String {
             "rust tests failed: {}/{} passed{names}{detail}",
             summary.passed, total
         ),
-        300,
+        520,
     )
 }
 
@@ -152,5 +152,17 @@ mod tests {
         assert!(message.contains("right: 4"), "{message}");
         assert!(rust_progress(&summary) > 500);
         assert!(rust_progress(&summary) < 1000);
+    }
+
+    #[test]
+    fn keeps_counterexample_call_and_expected_value_in_feedback() {
+        let long_path = "C:\\Users\\Local\\AppData\\Local\\Temp\\bpc-sandbox-1234\\bpc-neuro-oracle\\rust_1234_77.rs:42:9";
+        let stdout = format!(
+            "running 1 test\ntest oracle_boundary_0 ... FAILED\n\nfailures:\n\n---- oracle_boundary_0 stdout ----\nthread 'oracle_boundary_0' panicked at {long_path}:\nassertion `left == right` failed: bpc_call=mix(7, 2)\n  left: 9\n right: 14\n\nfailures:\n    oracle_boundary_0\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n"
+        );
+        let summary = parse_rust_test_output(&stdout, "");
+        let message = rust_failure_message(&summary);
+        assert!(message.contains("bpc_call=mix(7, 2)"), "{message}");
+        assert!(message.contains("right: 14"), "{message}");
     }
 }

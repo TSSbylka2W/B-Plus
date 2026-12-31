@@ -17,22 +17,30 @@ const CUT_WORDS: [&str; 12] = [
     "with",
 ];
 
-pub(crate) fn find_ci(text: &str, needle: &str) -> Option<usize> {
+pub fn find_ci(text: &str, needle: &str) -> Option<usize> {
     text.to_ascii_lowercase().find(&needle.to_ascii_lowercase())
 }
 
-pub(crate) fn trim_clause(text: &str) -> &str {
+pub fn trim_clause(text: &str) -> &str {
     text.trim()
         .trim_matches(|ch: char| matches!(ch, ',' | '.' | ';' | ':'))
 }
 
-pub(crate) fn is_ident_char(ch: char) -> bool {
+pub fn is_ident_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_'
 }
 
-pub(crate) fn cut_clause(text: &str) -> usize {
+pub fn cut_clause(text: &str) -> usize {
+    let bytes = text.as_bytes();
     for (index, ch) in text.char_indices() {
         if matches!(ch, ';' | '\n' | ',') {
+            return index;
+        }
+        if ch == '.'
+            && bytes
+                .get(index.saturating_add(1))
+                .is_none_or(|next| next.is_ascii_whitespace())
+        {
             return index;
         }
         if ch.is_whitespace() {
@@ -46,13 +54,13 @@ pub(crate) fn cut_clause(text: &str) -> usize {
     text.len()
 }
 
-pub(crate) fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+pub fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let head = text.get(..prefix.len())?;
     head.eq_ignore_ascii_case(prefix)
         .then(|| text.get(prefix.len()..).unwrap_or(""))
 }
 
-pub(crate) fn segments(text: &str) -> Vec<&str> {
+pub fn segments(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0_usize;
     let bytes = text.as_bytes();
@@ -86,18 +94,19 @@ pub(crate) fn segments(text: &str) -> Vec<&str> {
     out
 }
 
-pub(crate) fn parse_right(text: &str) -> Option<IrExpr> {
+pub fn parse_right(text: &str) -> Option<IrExpr> {
     let cleaned = trim_clause(text.trim_start());
     let piece = trim_clause(cleaned.get(..cut_clause(cleaned)).unwrap_or(cleaned));
     parse_expr_text(piece)
 }
 
-pub(crate) fn condition(op: &str, left: IrExpr, right: IrExpr) -> IrExpr {
+pub fn condition(op: &str, left: IrExpr, right: IrExpr) -> IrExpr {
     IrExpr::Binary(op.to_owned(), Box::new(left), Box::new(right))
 }
 
 pub fn synth_rules(text: &str, params: &[(String, String)]) -> ParsedRules {
     let mut rules = ParsedRules::default();
+    crate::neuro_agent_ir_synth_piece::synth_piece_rules(text, params, &mut rules);
     crate::neuro_agent_ir_synth_rules::synth_defs(text, params, &mut rules);
     crate::neuro_agent_ir_synth_rules::synth_arrows(text, &mut rules);
     crate::neuro_agent_ir_synth_table::synth_tables(text, params, &mut rules);
@@ -157,7 +166,7 @@ mod tests {
         assert!(plan.ir.explicit_rules > 0);
         let candidates = crate::neuro_agent_ir_codegen::ir_candidates(&task, &plan);
         assert_eq!(candidates.len(), 1);
-        assert!(candidates[0].contains("if ((state ^ 2) | (signal ^ 1)) == 0"));
+        assert!(candidates[0].contains("if (state == 2) && (signal == 1)"));
         assert!(candidates[0].contains("return 0"));
     }
 }

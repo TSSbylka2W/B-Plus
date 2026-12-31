@@ -36,11 +36,11 @@ fn node_score(node: &bpc_vault::Node, tags: &[String]) -> i64 {
     let body = node.body.to_ascii_lowercase();
     let mut score = 0_i64;
     for tag in tags {
+        let empty: &[&str] = &[];
         let aliases = TAG_ALIASES
             .iter()
             .find(|(name, _)| *name == tag.as_str())
-            .map(|(_, aliases)| *aliases)
-            .unwrap_or(&[]);
+            .map_or(empty, |(_, aliases)| *aliases);
         for alias in aliases {
             if title.contains(alias) {
                 score = score.saturating_add(8);
@@ -61,14 +61,12 @@ fn node_score(node: &bpc_vault::Node, tags: &[String]) -> i64 {
 
 fn formula_excerpt(body: &str) -> String {
     let trimmed = body.trim();
-    let text = if let Some(position) = trimmed.find("pattern=") {
+    let text = trimmed.find("pattern=").map_or(trimmed, |position| {
         trimmed
             .get(position.saturating_add(8)..)
             .unwrap_or(trimmed)
             .trim()
-    } else {
-        trimmed
-    };
+    });
     text.chars().take(MAX_BODY_CHARS).collect()
 }
 

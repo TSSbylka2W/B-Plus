@@ -6,7 +6,24 @@ use crate::verify_pool::CodeLanguage;
 use crate::{NeuroError, Result};
 use std::fs;
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+const RANDOM_PHASE2_TASKS: usize = 16;
+
+fn training_seed() -> u64 {
+    if let Ok(raw) = std::env::var("BPC_PHASE2_SEED")
+        && let Ok(parsed) = raw.trim().parse::<u64>()
+    {
+        return parsed;
+    }
+    let pid = u64::from(std::process::id());
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0x9E37_79B9_7F4A_7C15, |duration| {
+            u64::try_from(duration.as_nanos() & u128::from(u64::MAX)).unwrap_or(0)
+        })
+        ^ pid.rotate_left(17)
+}
 
 fn normalize_task(task: &AgentTask, config: &Phase2Config) -> AgentTask {
     let mut next = task.clone();
@@ -118,6 +135,7 @@ pub fn run_phase2_with_tasks(
     config.validate()?;
     let started = Instant::now();
     let mut brain = BrainModel::load_for_root(root)?;
+    crate::golden::save_golden(root, &brain)?;
     let results = run_phase2_tasks(sandbox, config, &mut brain, tasks)?;
     let mut report = summarize(results, String::new(), 0);
     if config.formula_seeds > 0 {
@@ -138,12 +156,13 @@ pub fn run_phase2_with_tasks(
 }
 
 pub fn run_phase2(root: &Path, config: &Phase2Config) -> Result<Phase2Report> {
-    let sandbox = root
-        .join(".bpc")
-        .join("neuro_sandbox")
-        .join("phase2");
-    let _ = fs::remove_dir_all(&sandbox);
-    let tasks = phase2_tasks();
+    let sandbox = crate::safety_guard::create_sandbox("phase2").map_err(NeuroError::Io)?;
+    let _ = crate::safety_guard::safe_remove_dir_all(&sandbox);
+    let _ = fs::create_dir_all(&sandbox);
+    let seed = training_seed();
+    let mut tasks = crate::phase2_random::random_training_tasks(seed, RANDOM_PHASE2_TASKS);
+    tasks.extend(crate::phase2_primitives::primitive_training_tasks(seed, 12));
+    tasks.extend(phase2_tasks());
     run_phase2_with_tasks(root, &sandbox, config, &tasks)
 }
 
@@ -198,6 +217,11 @@ mod tests {
             "step_lamp_machine",
             "sat_shift_bounded",
             "mod_mul_wrap",
+            "slice_mix_bytes",
+            "slice_shift_word",
+            "option_pick_byte",
+            "result_clamp_step",
+            "mod_bucket_edge",
         ];
         let tasks: Vec<AgentTask> = crate::phase2_tasks::phase2_tasks()
             .into_iter()
@@ -205,17 +229,17 @@ mod tests {
                 task.task.is_some() && wanted.iter().any(|name| task.signature.contains(name))
             })
             .collect();
-        assert_eq!(tasks.len(), 8);
+        assert_eq!(tasks.len(), 14);
         let config = Phase2Config {
             batch: 2,
             iterations: 1,
-            max_tasks: 8,
+            max_tasks: 14,
             clippy: false,
             formula_batch: 0,
             formula_seeds: 0,
         };
         let results = run_phase2_tasks(&root, &config, &mut brain, &tasks).expect("phase2");
-        assert_eq!(results.len(), 8);
+        assert_eq!(results.len(), 14);
         assert!(results.iter().all(|item| item.success), "{results:?}");
         let _ = std::fs::remove_dir_all(&root);
     }

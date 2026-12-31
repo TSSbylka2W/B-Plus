@@ -194,7 +194,10 @@ impl Analysis<'_> {
             &bounds.loop_bound,
         );
         let (require_branch, require_loop, require_const) = if ir.explicit_rules > 0 {
-            conditions = crate::neuro_agent_ir_plan::conditions_for(&ir);
+            conditions = crate::neuro_agent_ir_plan::conditions_for_language(
+                &ir,
+                self.task.language,
+            );
             constants.retain(|item| {
                 item.split_once('=')
                     .is_some_and(|(name, _)| {

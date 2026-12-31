@@ -169,7 +169,7 @@ fn run_file(
         stats.hard = stats.hard.saturating_add(1);
         return Some(format!("{}\n{}\n", file.relative, detail));
     };
-    if let Err(error) = fs::write(&file.path, code.as_bytes()) {
+    if let Err(error) = bpc_neuro::safety_guard::guard_write(root, &file.path, &code) {
         stats.hard = stats.hard.saturating_add(1);
         let detail = format!("cannot write migrated source: {error}");
         let _ = writeln!(log, "HARD {} detail={}", file.relative, compact(&detail, 240));
@@ -256,7 +256,7 @@ pub fn run(root: &str, iterations: usize) -> Result<u8, CliError> {
         .unwrap_or_else(|error| format!("save error: {error}"));
     let hard_path = root_path.join(".bpc").join("migrate_hard.txt");
     let _ = fs::create_dir_all(root_path.join(".bpc"));
-    let _ = fs::write(&hard_path, hard_entries.as_bytes());
+    let _ = bpc_neuro::safety_guard::guard_write(root_path, &hard_path, &hard_entries);
     let percent = stats
         .closed
         .saturating_mul(100)

@@ -20,7 +20,7 @@ pub fn dedup_sources(sources: Vec<String>) -> Vec<String> {
 }
 
 fn feedback_priority(code: &str) -> u8 {
-    if code.starts_with("E0") { 0 } else { 1 }
+    u8::from(!code.starts_with("E0"))
 }
 
 fn feedback_from(

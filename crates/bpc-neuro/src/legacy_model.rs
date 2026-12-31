@@ -1,12 +1,15 @@
+use crate::ask_bridge::prepare;
 use crate::brain_ask::{AskResult, GeneratedToken};
 use crate::brain_ask_ops::{
     BLEND, CONTEXT_WEIGHT, LAYER_BLEND, MAX_CONTEXT_BYTES, MAX_CONTEXT_TOKENS, MAX_PROMPT_TOKENS,
-    add_embedding, blend_scores, build_lookup, chatml_prompt, score_rows, token_text, tokenize,
-    top_entries, vault_context,
+    add_embedding, blend_scores, build_lookup, chatml_prompt_with_system, score_rows, token_text,
+    tokenize, top_entries,
 };
 use crate::brain_header::{BrainHeader, BrainEntry};
 use crate::brain_payload::decode_matrix_payload;
 use crate::dispatch::{backend_label, plan};
+use crate::speech_policy::SpeechPolicy;
+use crate::truth_audit::AnswerProvenance;
 use crate::transplant::TransplantedMatrix;
 use crate::vocab_tokens::TokenCodec;
 use crate::{NeuroError, Result};
@@ -72,6 +75,19 @@ pub fn legacy_select_best(scored: &[(f32, u32)], used: &[u32]) -> Option<(f32, u
             })
             .copied()
     })
+}
+
+fn penalize_scored(
+    policy: &SpeechPolicy,
+    vocab: &[String],
+    codec: &TokenCodec,
+    scored: &mut [(f32, u32)],
+    reply: &str,
+) {
+    for (score, id) in scored.iter_mut() {
+        let text = token_text(vocab, *id, codec);
+        *score -= policy.penalty_for(reply, *id, &text);
+    }
 }
 
 impl LegacyModel {
@@ -143,10 +159,12 @@ impl LegacyModel {
         scored: &mut Vec<(f32, u32)>,
         max_new: usize,
         lanes: usize,
+        policy: &SpeechPolicy,
     ) -> Result<(Vec<GeneratedToken>, String)> {
         let mut generated = Vec::new();
         let mut used = Vec::new();
         let mut answer_bytes = Vec::new();
+        let mut reply = String::new();
         for _ in 0..max_new {
             let Some((score, id)) = legacy_select_best(scored, &used) else {
                 break;
@@ -155,6 +173,7 @@ impl LegacyModel {
                 break;
             }
             let text = token_text(&self.vocab, id, &self.codec);
+            reply.push_str(&text);
             let raw = self
                 .vocab
                 .get(id as usize)
@@ -173,6 +192,7 @@ impl LegacyModel {
                 }
             }
             *scored = self.logits(hidden, &used, lanes);
+            penalize_scored(policy, &self.vocab, &self.codec, scored, &reply);
         }
         Ok((generated, String::from_utf8_lossy(&answer_bytes).into_owned()))
     }
@@ -181,28 +201,44 @@ impl LegacyModel {
         if query.trim().is_empty() {
             return Err(NeuroError::Model("query must not be empty".to_owned()));
         }
-        let templated = chatml_prompt(query);
+        let prepared = prepare(root, query);
+        let policy = prepared.policy.bind_vocabulary(&self.vocab);
+        let templated = chatml_prompt_with_system(&prepared.system_prompt, query);
         let prompt_tokens = tokenize(templated.as_bytes(), &self.lookup, MAX_PROMPT_TOKENS);
         if prompt_tokens.is_empty() {
             return Err(NeuroError::Model("query produced no tokens".to_owned()));
         }
-        let (vault_nodes, grounding) = vault_context(root, query);
-        let context_len = grounding.len().min(MAX_CONTEXT_BYTES);
+        let clipped: String = prepared
+            .grounding
+            .chars()
+            .take(MAX_CONTEXT_BYTES)
+            .collect();
         let context_tokens = tokenize(
-            &grounding.as_bytes()[..context_len],
+            clipped.as_bytes(),
             &self.lookup,
             MAX_CONTEXT_TOKENS,
         );
         let mut hidden = self.build_hidden(&prompt_tokens, &context_tokens)?;
         let dispatch = plan(1);
         let mut scored = self.logits(&hidden, &[], dispatch.lanes);
+        penalize_scored(&policy, &self.vocab, &self.codec, &mut scored, "");
         let top = top_entries(&self.vocab, scored.clone(), &self.codec);
         let top: Vec<GeneratedToken> = top
             .into_iter()
             .map(|(score, id, text)| GeneratedToken { id, text, score })
             .collect();
         let (generated, answer) =
-            self.generate(&mut hidden, &mut scored, max_new, dispatch.lanes)?;
+            self.generate(&mut hidden, &mut scored, max_new, dispatch.lanes, &policy)?;
+        let _conflict = crate::ask_bridge::audit_and_persist(
+            root,
+            query,
+            &prepared.report,
+            &answer,
+            AnswerProvenance::Decoder,
+        );
+        let vault_nodes = prepared.vault_nodes;
+        let grounding = prepared.grounding;
+        let contract = prepared.report.contract;
         Ok(AskResult {
             backend: backend_label(dispatch.backend),
             lanes: dispatch.lanes,
@@ -210,6 +246,7 @@ impl LegacyModel {
             context_tokens: context_tokens.len(),
             vault_nodes,
             grounding,
+            contract,
             top,
             generated,
             answer,

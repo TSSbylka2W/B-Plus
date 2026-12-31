@@ -5,7 +5,7 @@ where
 {
     let mut brain: Option<String> = None;
     let mut root: Option<String> = None;
-    let mut max_new = 6_usize;
+    let mut max_new = 128_usize;
     let mut parts: Vec<String> = Vec::new();
     while let Some(arg) = iter.next() {
         if let Some(value) = option_value(&arg, "--brain", iter)? {

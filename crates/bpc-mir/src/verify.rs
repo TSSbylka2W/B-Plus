@@ -10,6 +10,9 @@ pub fn verify_program(program: &MirProgram, file: &str) -> Result<(), MirError> 
     for function in &program.functions {
         verifier.verify_function(function);
     }
+    for (code, message) in crate::gpu_verify::verify_gpu_program(program) {
+        verifier.error(&code, message);
+    }
     if verifier.errors.is_empty() {
         Ok(())
     } else {

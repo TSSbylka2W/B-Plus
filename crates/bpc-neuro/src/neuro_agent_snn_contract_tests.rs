@@ -61,3 +61,37 @@ fn penalizes_slice_and_string_arithmetic() {
     assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "+"), -600);
     assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "."), 0);
 }
+
+#[test]
+fn decode_batch_samples_distinct_seeded_hypotheses() {
+    let tokenizer = CodeTokenizer::seeded();
+    let Ok(shape) = BrainShape::new(tokenizer.len().max(8), 1) else {
+        return;
+    };
+    let Ok(brain) = BrainModel::new(shape) else {
+        return;
+    };
+    let signature = "pub fn scan(data: &[u8]) -> i64";
+    let request = crate::neuro_agent_snn::DecodeRequest {
+        language: CodeLanguage::Rust,
+        signature,
+        task: "count non zero bytes and return the sum",
+        feedback: "",
+        vault_context: "",
+    };
+    let (_, first) =
+        crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 7);
+    let (_, second) =
+        crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 7);
+    let (_, other) =
+        crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 13);
+    assert_eq!(first, second);
+    let unique = |items: &[String]| {
+        let mut values: Vec<&str> = items.iter().map(String::as_str).collect();
+        values.sort_unstable();
+        values.dedup();
+        values.len()
+    };
+    assert!(unique(&first) > 1, "all decoded hypotheses were identical");
+    assert_ne!(first, other, "salt did not change sampled hypotheses");
+}

@@ -71,12 +71,13 @@ fn benchmark_root(name: &str) -> PathBuf {
     root
 }
 
-fn run_case(case: &Case, sample: usize) -> bool {
+fn run_case(case: &Case, sample: usize) -> String {
     let root = benchmark_root(&format!("{}-{sample}", case.name));
     let task = AgentTask {
         batch: 4,
         iterations: 2,
         write_target: false,
+        seed: u64::try_from(sample).unwrap_or(0),
         test: Some(case.test_code.to_owned()),
         task: Some(case.task.to_owned()),
         ..AgentTask::new(CodeLanguage::Rust, "src/bench.rs", case.signature)
@@ -86,7 +87,7 @@ fn run_case(case: &Case, sample: usize) -> bool {
         Err(error) => {
             eprintln!("{} sample {sample}: agent error {error}", case.name);
             let _ = fs::remove_dir_all(&root);
-            return false;
+            return String::new();
         }
     };
     if !outcome.success {
@@ -94,9 +95,11 @@ fn run_case(case: &Case, sample: usize) -> bool {
             "{} sample {sample}: failed diagnostics={} code={}",
             case.name, outcome.diagnostics, outcome.code
         );
+        let _ = fs::remove_dir_all(&root);
+        return String::new();
     }
     let _ = fs::remove_dir_all(&root);
-    outcome.success
+    outcome.solved_by
 }
 
 fn as_f64(value: usize) -> f64 {
@@ -122,21 +125,47 @@ fn hard_benchmark_suite_metrics() {
     let samples = 8_usize;
     let mut pass1_sum = 0.0_f64;
     let mut pass8_sum = 0.0_f64;
+    let mut nn_total = 0_usize;
+    let mut ir_total = 0_usize;
+    let mut cegis_total = 0_usize;
     for case in CASES {
-        let successes = (0..samples).filter(|sample| run_case(case, *sample)).count();
+        let mut successes = 0_usize;
+        let mut nn_solved = 0_usize;
+        let mut ir_solved = 0_usize;
+        let mut cegis_solved = 0_usize;
+        for sample in 0..samples {
+            let origin = run_case(case, sample);
+            if !origin.is_empty() {
+                successes += 1;
+                match origin.as_str() {
+                    "nn" => nn_solved += 1,
+                    "cegis" => {
+                        nn_solved += 1;
+                        cegis_solved += 1;
+                    }
+                    _ => ir_solved += 1,
+                }
+            }
+        }
         let pass1 = pass_at_k(samples, successes, 1);
         let pass8 = pass_at_k(samples, successes, 8);
         pass1_sum += pass1;
         pass8_sum += pass8;
+        nn_total += nn_solved;
+        ir_total += ir_solved;
+        cegis_total += cegis_solved;
         eprintln!(
-            "BENCH {} pass@1={:.3} pass@8={:.3} successes={}/{}",
-            case.name, pass1, pass8, successes, samples
+            "BENCH {} pass@1={:.3} pass@8={:.3} successes={}/{} nn_solved={} ir_solved={} cegis={}",
+            case.name, pass1, pass8, successes, samples, nn_solved, ir_solved, cegis_solved
         );
     }
     let total = as_f64(CASES.len());
     eprintln!(
-        "BENCH TOTAL pass@1={:.3} pass@8={:.3}",
+        "BENCH TOTAL pass@1={:.3} pass@8={:.3} nn_solved={} ir_solved={} cegis={}",
         pass1_sum / total,
-        pass8_sum / total
+        pass8_sum / total,
+        nn_total,
+        ir_total,
+        cegis_total
     );
 }

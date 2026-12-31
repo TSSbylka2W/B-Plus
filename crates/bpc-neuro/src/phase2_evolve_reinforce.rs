@@ -11,12 +11,14 @@ pub fn reinforce_partial(
     source: &str,
     reward_milli: i32,
 ) -> usize {
-    let mut reward = Reward::default();
-    reward.value_milli = reward_milli.clamp(
-        REWARD_FLOOR_MILLI,
-        REWARD_SUCCESS_MILLI.saturating_sub(1),
-    );
-    reward.passed = false;
+    let reward = Reward {
+        value_milli: reward_milli.clamp(
+            REWARD_FLOOR_MILLI,
+            REWARD_SUCCESS_MILLI.saturating_sub(1),
+        ),
+        passed: false,
+        ..Reward::default()
+    };
     let (tokens, rewards) = crate::verify_pool::dense_reward_vectors(tokenizer, source, &reward);
     crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &rewards)
 }
@@ -30,9 +32,11 @@ pub fn strengthen(
     reward_milli: i32,
 ) -> Result<(i32, usize)> {
     let boosted = reward_milli.saturating_mul(2).saturating_add(1).max(2001);
-    let mut reward = Reward::default();
-    reward.passed = true;
-    reward.value_milli = boosted;
+    let reward = Reward {
+        passed: true,
+        value_milli: boosted,
+        ..Reward::default()
+    };
     let (tokens, rewards) = crate::verify_pool::dense_reward_vectors(tokenizer, source, &reward);
     let updates = crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &rewards);
     let _ = crate::vault_bridge_opt::record_formula(

@@ -12,12 +12,15 @@ pub struct FunctionNode {
     pub name: String,
     pub responsibility: String,
     pub budget_lines: usize,
+    pub params: Vec<(String, String)>,
+    pub return_type: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ModuleNode {
     pub name: String,
     pub path: String,
+    pub crate_name: String,
     pub responsibility: String,
     pub dependencies: Vec<String>,
     pub functions: Vec<FunctionNode>,
@@ -27,6 +30,7 @@ pub struct ModuleNode {
 pub struct ProjectDag {
     pub language: CodeLanguage,
     pub modules: Vec<ModuleNode>,
+    pub workspace: bool,
 }
 
 pub fn module_count(dag: &ProjectDag) -> usize {
@@ -61,6 +65,9 @@ fn visit_cycle(
 impl ProjectDag {
     pub fn validate(&self) -> Vec<String> {
         let mut errors = Vec::new();
+        if self.workspace {
+            errors.extend(crate::repo_workspace::validate_workspace(self));
+        }
         let mut names: Vec<&str> = self.modules.iter().map(|node| node.name.as_str()).collect();
         names.sort_unstable();
         for pair in names.windows(2) {
@@ -162,15 +169,41 @@ impl ProjectDag {
             .map(|node| {
                 let mut lines = Vec::new();
                 for item in &node.functions {
+                    let params: Vec<String> = item
+                        .params
+                        .iter()
+                        .map(|(name, ty)| format!("{name}: {ty}"))
+                        .collect();
+                    let arrow = if item.return_type.trim().is_empty() {
+                        String::new()
+                    } else {
+                        format!(" -> {}", item.return_type.trim())
+                    };
                     match self.language {
                         CodeLanguage::Rust => {
-                            lines.push(format!("pub fn {}() -> i64 {{", item.name));
-                            lines.push("    0".to_owned());
+                            let literal =
+                                crate::neuro_agent_codegen_common::default_literal_rust(&item.return_type);
+                            lines.push(format!(
+                                "pub fn {}({}){arrow} {{",
+                                item.name,
+                                params.join(", ")
+                            ));
+                            if !literal.is_empty() {
+                                lines.push(format!("    {literal}"));
+                            }
                             lines.push("}".to_owned());
                         }
                         CodeLanguage::BPlus => {
-                            lines.push(format!("fn {}() -> i64 {{", item.name));
-                            lines.push("    return 0".to_owned());
+                            let literal =
+                                crate::neuro_agent_codegen_common::default_literal(&item.return_type);
+                            lines.push(format!(
+                                "fn {}({}){arrow} {{",
+                                item.name,
+                                params.join(", ")
+                            ));
+                            if !literal.is_empty() {
+                                lines.push(format!("    return {literal}"));
+                            }
                             lines.push("}".to_owned());
                         }
                     }
@@ -192,12 +225,7 @@ impl ProjectDag {
         let mut written = Vec::new();
         for (path, source) in self.scaffold_files() {
             let target = root.join(&path);
-            if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|error| format!("{}: {error}", parent.display()))?;
-            }
-            std::fs::write(&target, source)
-                .map_err(|error| format!("{}: {error}", target.display()))?;
+            crate::safety_guard::guard_write(root, &target, &source)?;
             written.push(path);
         }
         Ok(written)
@@ -205,66 +233,5 @@ impl ProjectDag {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{decompose_task, module_count};
-    use crate::verify_pool_types::CodeLanguage;
-
-    #[test]
-    fn decomposes_generic_explicit_modules_into_dependency_dag() {
-        let dag = decompose_task(
-            "module parser_tokens: next_token; module parser: parse_value, parse_expression depends on parser_tokens",
-            CodeLanguage::Rust,
-        );
-        assert_eq!(module_count(&dag), 2);
-        assert_eq!(dag.modules[0].path, "src/parser_tokens.rs");
-        assert_eq!(dag.modules[1].dependencies, vec!["parser_tokens".to_owned()]);
-        assert!(dag.validate().is_empty(), "{:?}", dag.validate());
-        assert_eq!(
-            dag.topological_order(),
-            vec!["parser_tokens".to_owned(), "parser".to_owned()]
-        );
-    }
-
-    #[test]
-    fn splits_large_module_to_respect_file_budget() {
-        let dag = decompose_task(
-            "module math_ops: a, b, c, d, e",
-            CodeLanguage::BPlus,
-        );
-        assert_eq!(module_count(&dag), 2);
-        assert!(dag.validate().is_empty(), "{:?}", dag.validate());
-    }
-
-    #[test]
-    fn writes_multi_file_scaffold_within_limits() {
-        let dag = decompose_task(
-            "module math_ops: a, b, c, d, e",
-            CodeLanguage::Rust,
-        );
-        let files = dag.scaffold_files();
-        assert_eq!(files.len(), 2);
-        for (path, source) in &files {
-            assert!(path.starts_with("src/"));
-            assert!(source.lines().count() <= super::MAX_FILE_LINES);
-            assert!(source.contains("pub fn "));
-        }
-        let root = std::env::temp_dir().join(format!("bpc-dag-{}", std::process::id()));
-        let written = dag.write_files(&root).expect("write");
-        assert_eq!(written.len(), 2);
-        for path in &written {
-            assert!(root.join(path).exists());
-        }
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn rejects_cycles_and_missing_dependencies() {
-        let dag = decompose_task(
-            "module a: x depends on b; module b: y depends on a; module c: z depends on missing",
-            CodeLanguage::Rust,
-        );
-        let errors = dag.validate();
-        assert!(errors.iter().any(|item| item.contains("cycle")));
-        assert!(errors.iter().any(|item| item.contains("missing")));
-    }
-}
+#[path = "project_dag_tests.rs"]
+mod tests;

@@ -71,7 +71,7 @@ impl RefractoryLayer {
         }
         let role = usize_to_u64(self.tick).wrapping_add(1);
         let bound = planes.bind_role(role);
-        self.state.union_assign(&bound);
+        self.state.xor_assign(&bound);
         self.fired.push(id);
         self.tick = self.tick.saturating_add(1);
     }

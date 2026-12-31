@@ -116,5 +116,9 @@ pub mod opt_whole_program_tests;
 pub mod proof_cert_tests;
 #[path = "verify_symbolic_tests.rs"]
 pub mod verify_symbolic_tests;
+#[path = "gpu_verify_tests.rs"]
+pub mod gpu_verify_tests;
+#[path = "verify_tv_grid_tests.rs"]
+pub mod verify_tv_grid_tests;
 #[path = "verify_tv_tests.rs"]
 pub mod verify_tv_tests;

@@ -41,7 +41,7 @@ fn error_code(line: &str) -> String {
         .to_owned()
 }
 
-pub(crate) fn unexpected_types(line: &str) -> Option<String> {
+pub fn unexpected_types(line: &str) -> Option<String> {
     let marker = "\"label\":\"expected `";
     let pos = line.find(marker)?;
     let rest = line.get(pos.saturating_add(marker.len())..)?;
@@ -52,6 +52,37 @@ pub(crate) fn unexpected_types(line: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkspaceDiagnostic {
+    pub file: String,
+    pub line: u32,
+    pub code: String,
+    pub message: String,
+}
+
+pub fn parse_workspace_json(text: &str) -> Vec<WorkspaceDiagnostic> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !line.contains("\"level\":\"error\"") || !line.contains("\"file_name\":\"") {
+            continue;
+        }
+        let file = json_string(line, "file_name").unwrap_or_default();
+        let line_start = field_u32(line, "\"line_start\":").unwrap_or(0);
+        let message = json_string(line, "message").unwrap_or_else(|| "rustc error".to_owned());
+        let code = error_code(line);
+        out.push(WorkspaceDiagnostic {
+            file,
+            line: line_start,
+            code,
+            message: message.chars().take(240).collect(),
+        });
+        if out.len() >= 32 {
+            break;
+        }
+    }
+    out
 }
 
 pub fn parse_rustc_json(text: &str) -> Vec<VerifyDiagnostic> {
@@ -67,10 +98,7 @@ pub fn parse_rustc_json(text: &str) -> Vec<VerifyDiagnostic> {
         let message = json_string(line, "message").unwrap_or_else(|| "rustc error".to_owned());
         let code = error_code(line);
         let message = if message == "mismatched types" {
-            match unexpected_types(line) {
-                Some(label) => format!("mismatched types: {label}"),
-                None => message,
-            }
+            unexpected_types(line).map_or(message, |label| format!("mismatched types: {label}"))
         } else {
             message
         };

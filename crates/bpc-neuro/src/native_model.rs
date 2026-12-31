@@ -3,6 +3,7 @@ use crate::brain_header::{BrainEntry, BrainHeader};
 use crate::checksum::checksum64;
 use crate::lsh_embed7d::{LSH_KIND, decode_lsh_payload};
 use crate::refractory_7d::state_similarity;
+use crate::sft_decoder::SftDecoder;
 use crate::spike7d::SpikeState7D;
 use crate::{NeuroError, Result, usize_to_u64};
 use std::fs::File;
@@ -45,6 +46,7 @@ pub struct NativeModel {
     pub output_planes: Vec<SpikeState7D>,
     pub transitions: Vec<Vec<Synapse>>,
     pub episodes: Vec<Episode>,
+    pub sft_decoder: Option<SftDecoder>,
     pub im_end_id: Option<u32>,
     pub eos_id: Option<u32>,
 }
@@ -66,7 +68,7 @@ pub fn context_state(planes: &[SpikeState7D], ids: &[u32]) -> SpikeState7D {
         let index = usize::try_from(*id).unwrap_or(usize::MAX);
         if let Some(entry) = planes.get(index) {
             let role = usize_to_u64(position).wrapping_add(1);
-            state.union_assign(&entry.bind_role(role));
+            state.xor_assign(&entry.bind_role(role));
         }
     }
     state
@@ -267,3 +269,4 @@ fn find_token(vocab: &[String], token: &str) -> Option<u32> {
         .and_then(|index| u32::try_from(index).ok())
 }
 mod native_model_part1;
+mod native_model_save;

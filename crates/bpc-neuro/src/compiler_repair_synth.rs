@@ -169,6 +169,57 @@ pub fn fix_missing_value(source: &str, item: &VerifyDiagnostic) -> Option<String
     Some(prepend_declaration(source, &declaration))
 }
 
+fn divisor_text(source: &str, item: &VerifyDiagnostic) -> Option<String> {
+    let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
+    let end = usize::try_from(item.end).unwrap_or(start).max(start).min(source.len());
+    let snippet = if end > start {
+        source.get(start..end)?
+    } else {
+        source.get(start..)?.lines().next()?
+    };
+    let (_, right) = snippet.rsplit_once('%')?;
+    let divisor = right.trim().trim_end_matches([';', ',']).trim();
+    if divisor.is_empty() || divisor.contains('\n') || divisor.contains(';') {
+        None
+    } else {
+        Some(divisor.to_owned())
+    }
+}
+
+fn line_start_at(source: &str, offset: usize) -> usize {
+    source
+        .as_bytes()
+        .get(..offset.min(source.len()))
+        .and_then(|bytes| bytes.iter().rposition(|byte| *byte == b'\n'))
+        .map_or(0, |index| index.saturating_add(1))
+}
+
+pub fn fix_zero_divisor(source: &str, item: &VerifyDiagnostic) -> Option<String> {
+    if !item.message.contains("may be zero") {
+        return None;
+    }
+    let divisor = divisor_text(source, item)?;
+    let line_start = line_start_at(source, usize::try_from(item.start).unwrap_or(0));
+    let before = source
+        .get(line_start.saturating_sub(160)..line_start)
+        .unwrap_or("");
+    if before.contains(&format!("if {divisor} == 0")) {
+        return None;
+    }
+    let line = source.get(line_start..)?;
+    let indent_len = line.len().saturating_sub(line.trim_start().len());
+    let pad = line.get(..indent_len).unwrap_or("");
+    let semi = if looks_like_rust(source) { ";" } else { "" };
+    let guard = format!(
+        "{pad}if {divisor} == 0 {{\n{pad}    return 0{semi}\n{pad}}}\n"
+    );
+    let mut out = String::with_capacity(source.len().saturating_add(guard.len()));
+    out.push_str(source.get(..line_start)?);
+    out.push_str(&guard);
+    out.push_str(source.get(line_start..)?);
+    Some(out)
+}
+
 pub fn contract_structs(signature: &str, source: &str) -> Option<String> {
     let contract = crate::decoder_guard::parse_contract(signature);
     let ret = contract.return_type.trim();

@@ -47,22 +47,34 @@ fn bench_seeds() -> usize {
         .clamp(1, 8)
 }
 
-fn measure(name: &str, build: TaskBuilder, base: u64, samples: usize) -> (f64, f64) {
+fn measure(name: &str, build: TaskBuilder, base: u64, samples: usize) -> (f64, f64, usize, usize, usize) {
     let mut successes = 0_usize;
+    let mut nn_solved = 0_usize;
+    let mut ir_solved = 0_usize;
+    let mut cegis_solved = 0_usize;
     for sample in 0..samples {
         let seed = sample_seed(base, sample);
         let (task, _) = build(seed);
         let label = format!("v2-{name}-metric");
-        if v2::support::check_baseline(&task, &label, seed) {
+        let origin = v2::support::check_baseline(&task, &label, seed);
+        if !origin.is_empty() {
             successes = successes.saturating_add(1);
+            match origin.as_str() {
+                "nn" => nn_solved = nn_solved.saturating_add(1),
+                "cegis" => {
+                    nn_solved = nn_solved.saturating_add(1);
+                    cegis_solved = cegis_solved.saturating_add(1);
+                }
+                _ => ir_solved = ir_solved.saturating_add(1),
+            }
         }
     }
     let pass1 = v2::support::pass_at_k(samples, successes, 1);
     let pass8 = v2::support::pass_at_k(samples, successes, 8);
     eprintln!(
-        "BENCH_V2 {name} pass@1={pass1:.3} pass@8={pass8:.3} successes={successes}/{samples}"
+        "BENCH_V2 {name} pass@1={pass1:.3} pass@8={pass8:.3} successes={successes}/{samples} nn_solved={nn_solved} ir_solved={ir_solved} cegis={cegis_solved}"
     );
-    (pass1, pass8)
+    (pass1, pass8, nn_solved, ir_solved, cegis_solved)
 }
 
 #[test]
@@ -85,15 +97,24 @@ fn hard_v2_suite_metrics() {
     ];
     let mut pass1_sum = 0.0_f64;
     let mut pass8_sum = 0.0_f64;
+    let mut nn_total = 0_usize;
+    let mut ir_total = 0_usize;
+    let mut cegis_total = 0_usize;
     for (name, build) in tasks {
-        let (pass1, pass8) = measure(name, build, base, samples);
+        let (pass1, pass8, nn, ir, cegis) = measure(name, build, base, samples);
         pass1_sum += pass1;
         pass8_sum += pass8;
+        nn_total = nn_total.saturating_add(nn);
+        ir_total = ir_total.saturating_add(ir);
+        cegis_total = cegis_total.saturating_add(cegis);
     }
     let total = f64::from(u32::try_from(tasks.len()).unwrap_or(u32::MAX));
     eprintln!(
-        "BENCH_V2 TOTAL pass@1={:.3} pass@8={:.3}",
+        "BENCH_V2 TOTAL pass@1={:.3} pass@8={:.3} nn_solved={} ir_solved={} cegis={}",
         pass1_sum / total,
-        pass8_sum / total
+        pass8_sum / total,
+        nn_total,
+        ir_total,
+        cegis_total
     );
 }

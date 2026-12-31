@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use crate::batch_width;
 use crate::bottom_up_micro::{MicroCycle, body_hash, run_micro_cycle};
 pub use crate::bottom_up_micro::MicroResult;
@@ -39,10 +41,11 @@ fn store_and_context(
     .is_ok()
     {
         outcome.signatures.push(result.signature.clone());
-        outcome.context.push_str(&format!(
+        let _ = write!(
+            outcome.context,
             "\nverified_helper_signature: {}\n",
             result.signature
-        ));
+        );
     }
     if !outcome.helper_source.is_empty() {
         outcome.helper_source.push('\n');
@@ -114,7 +117,8 @@ fn resolve_results(
                 || (!result.verified && result.diagnostics.trim().is_empty())
             {
                 result.verified = false;
-                result.diagnostics = "E0531: duplicate function body rejected".to_owned();
+                "E0531: duplicate function body rejected"
+                    .clone_into(&mut result.diagnostics);
             }
         }
         if !result.verified && !context.is_empty() {
@@ -160,7 +164,7 @@ pub fn synthesize_bottom_up(
         brain.shape.neurons,
         tokenizer.len(),
     );
-    let workers = steps.len().min(MICRO_WORKERS).max(1);
+    let workers = steps.len().clamp(1, MICRO_WORKERS);
     let verify_workers = (crate::verify_pool::DEFAULT_WORKERS / workers).max(1);
     let cycle = MicroCycle {
         brain,
@@ -181,8 +185,14 @@ pub fn synthesize_bottom_up(
     let results = resolve_results(&cycle, task, &steps, results);
     for (index, result) in results.into_iter().enumerate() {
         if !result.verified && !result.diagnostics.trim().is_empty() {
-            outcome.context.push_str(&format!(
+            let _ = write!(
+                outcome.context,
                 "\nbottom_up_step_error: {} {}\n",
+                result.signature,
+                failure_text(&result)
+            );
+            meta.trace.push(format!(
+                "BottomUp step_error={} {}",
                 result.signature,
                 failure_text(&result)
             ));

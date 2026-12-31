@@ -1,7 +1,6 @@
 ﻿use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
 use crate::vault_bridge::{VaultUpdate, update_after_reward};
 use crate::{NeuroError, Result};
-use std::fs;
 use std::path::Path;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -15,18 +14,8 @@ pub struct FailureDraft {
 }
 
 pub fn write_target(root: &Path, target: &str, source: &str) -> Result<String> {
-    let path = if Path::new(target).is_absolute() {
-        Path::new(target).to_path_buf()
-    } else {
-        root.join(target)
-    };
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            NeuroError::Io(format!("cannot create target dir: {error}"))
-        })?;
-    }
-    fs::write(&path, source.as_bytes())
-        .map_err(|error| NeuroError::Io(format!("cannot write target file: {error}")))?;
+    let path = crate::safety_guard::resolve_target(root, target);
+    crate::safety_guard::guard_write(root, &path, source).map_err(NeuroError::Io)?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -38,6 +27,7 @@ fn apply_meta(outcome: &mut AgentOutcome, meta: &AgentMeta) {
     outcome.trace.clone_from(&meta.trace);
     outcome.semantic.clone_from(&meta.semantic);
     outcome.semantic_passed = meta.semantic_passed;
+    outcome.solved_by.clone_from(&meta.solved_by);
     outcome.optimization_formulas.clone_from(&meta.optimization_formulas);
     outcome.optimizations_applied.clone_from(&meta.optimizations_applied);
     outcome.baseline_cost = meta.baseline_cost;
@@ -102,8 +92,7 @@ pub fn complete_success(
         input.source,
         input.reward_milli,
     )?;
-    let bottom_up = crate::bottom_up::process_success(root, task, input.source)
-        .unwrap_or_default();
+    let bottom_up = crate::bottom_up::process_success(root, task, input.source);
     if task.optimize && !meta.optimizations_applied.is_empty() {
         let _ = crate::vault_bridge_opt::record_optimization(
             root,

@@ -21,6 +21,7 @@ pub struct AskResult {
     pub context_tokens: usize,
     pub vault_nodes: usize,
     pub grounding: String,
+    pub contract: String,
     pub top: Vec<GeneratedToken>,
     pub generated: Vec<GeneratedToken>,
     pub answer: String,

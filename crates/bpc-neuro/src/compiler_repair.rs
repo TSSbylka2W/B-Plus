@@ -9,6 +9,9 @@ pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
     if message.contains("cannot find type") || message.contains("unresolved type") {
         return "unresolved_type";
     }
+    if message.contains("divisor") && message.contains("may be zero") {
+        return "zero_divisor";
+    }
     match code {
         "E0308" => "type_mismatch",
         "E-DELIM" => "delimiter_error",
@@ -268,7 +271,6 @@ fn fix_quality_panic(source: &str) -> Option<String> {
     let fixed = replace_expect_calls(&source.replace(".unwrap()", ".unwrap_or_default()"));
     (fixed != source).then_some(fixed)
 }
-
 pub fn add_contract_structs(source: &str, signature: &str) -> String {
     synth::contract_structs(signature, source).unwrap_or_else(|| source.to_owned())
 }
@@ -280,6 +282,7 @@ pub fn repair_with_diagnostics(source: &str, diagnostics: &[VerifyDiagnostic]) -
             "unresolved_type" => synth::fix_missing_type(&out, item),
             "unresolved_value" => synth::fix_missing_value(&out, item),
             "operator_trait" => fix_operator(&out, item),
+            "zero_divisor" => synth::fix_zero_divisor(&out, item),
             "type_mismatch" => fix_cast(&out, item),
             "delimiter_error" => fix_unclosed_delimiters(&out),
             "quality_panic" => fix_quality_panic(&out),
@@ -292,9 +295,6 @@ pub fn repair_with_diagnostics(source: &str, diagnostics: &[VerifyDiagnostic]) -
     }
     out
 }
-
 #[cfg(test)]
 #[path = "compiler_repair_tests.rs"]
 mod tests;
-
-
