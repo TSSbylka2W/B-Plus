@@ -157,7 +157,7 @@ mod tests {
         assert!(plan.ir.explicit_rules > 0);
         let candidates = crate::neuro_agent_ir_codegen::ir_candidates(&task, &plan);
         assert_eq!(candidates.len(), 1);
-        assert!(candidates[0].contains("if (state == 2) && (signal == 1)"));
+        assert!(candidates[0].contains("if ((state ^ 2) | (signal ^ 1)) == 0"));
         assert!(candidates[0].contains("return 0"));
     }
 }
