@@ -39,7 +39,6 @@ impl UnifiedMind {
 }
 
 pub enum ServeModel {
-    Ask(AskBrain),
     Unified(UnifiedMind),
     Spike(SpikeBrain),
 }
@@ -48,7 +47,7 @@ impl ServeModel {
     pub fn save_path(&self, path: &Path) -> Result<(), String> {
         match self {
             Self::Spike(brain) => brain.save_path(path).map_err(|error| error.to_string()),
-            Self::Ask(_) | Self::Unified(_) => Ok(()),
+            Self::Unified(_) => Ok(()),
         }
     }
 }
@@ -82,7 +81,6 @@ pub fn complete_model(
     max_new: usize,
 ) -> Result<Completion, String> {
     match model {
-        ServeModel::Ask(ask) => ask_completion(ask, root, query, max_new),
         ServeModel::Unified(mind) => {
             let intent = activation_from_query(query);
             if intent.engineering_requested() {
