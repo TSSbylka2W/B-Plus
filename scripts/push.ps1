@@ -3,6 +3,7 @@ param(
     [string[]]$Paths = @(),
     [switch]$DryRun,
     [switch]$ForceGitLab,
+    [switch]$ForceGitHub,
     [switch]$SkipGitHub,
     [switch]$SkipGitLab
 )
@@ -15,7 +16,7 @@ $Paths = @($Paths | ForEach-Object { if ($_ -match ',') { $_ -split ',' } else {
 $GitHubName = 'TSSbylka2W'
 $GitHubEmail = 'TSSbylka2W@users.noreply.github.com'
 $GitLabName = 'bylka2W'
-$GitLabEmail = 'shvedovdim@gmail.com'
+$GitLabEmail = 'bylka2W@users.noreply.gitlab.com'
 $GitHubRemote = 'github'
 $GitLabRemote = 'origin'
 $GitHubBranch = 'main'
@@ -86,10 +87,24 @@ if ($status.Count -gt 0) {
 }
 
 if (-not $SkipGitHub) {
+    $githubPushArgs = @('push')
+    if ($ForceGitHub) {
+        if (-not $DryRun) {
+            & git fetch $GitHubRemote $GitHubBranch
+            if ($LASTEXITCODE -ne 0) { Fail "git fetch $GitHubRemote $GitHubBranch failed" }
+        }
+        $githubTip = (& git rev-parse "refs/remotes/$GitHubRemote/$GitHubBranch").Trim()
+        $githubPushArgs += "--force-with-lease=refs/heads/${GitHubBranch}:${githubTip}"
+    }
+    $githubPushArgs += @($GitHubRemote, "refs/heads/${GitHubBranch}:refs/heads/${GitHubBranch}")
     if ($DryRun) {
-        Write-Output "[dry-run] git push $GitHubRemote refs/heads/$GitHubBranch`:$GitHubBranch (author $GitHubName)"
+        Write-Output "[dry-run] git $($githubPushArgs -join ' ') (author $GitHubName)"
     } else {
-        Git-Run @('push', $GitHubRemote, "refs/heads/${GitHubBranch}:refs/heads/${GitHubBranch}")
+        & git @githubPushArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Output "github: push rejected. If history was rewritten, retry with -ForceGitHub."
+            exit 1
+        }
         Write-Output "github: pushed $GitHubBranch as $GitHubName <$GitHubEmail>"
     }
 }

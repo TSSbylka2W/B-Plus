@@ -21,11 +21,11 @@
 1. `github` = `https://github.com/TSSbylka2W/B-Plus.git`: ветка `main`, **все**
    коммиты автор/коммиттер `TSSbylka2W <TSSbylka2W@users.noreply.github.com>`.
    `origin` = `https://gitlab.com/bylka2W/B-Plus.git`: ветка `main`, **все**
-   коммиты автор/коммиттер `bylka2W <shvedovdim@gmail.com>`; локальное зеркало
+   коммиты автор/коммиттер `bylka2W <bylka2W@users.noreply.gitlab.com>`; локальное зеркало
    — ветка `gitlab-main`. Деревья `main` и `gitlab-main` всегда совпадают.
 2. Пуш выполняется только через
    `powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -Message "<текст>"`
-   (флаги: `-Paths`, `-DryRun`, `-ForceGitLab`, `-SkipGitHub`, `-SkipGitLab`).
+   (флаги: `-Paths`, `-DryRun`, `-ForceGitHub`, `-ForceGitLab`, `-SkipGitHub`, `-SkipGitLab`).
    Скрипт коммитит изменения в `main` от `TSSbylka2W`, пушит `github`, затем
    переносит дерево одним коммитом в `gitlab-main` от `bylka2W` и пушит
    `origin`.
