@@ -12,6 +12,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
 $Paths = @($Paths | ForEach-Object { if ($_ -match ',') { $_ -split ',' } else { $_ } } | Where-Object { $_ })
+$env:BPC_PUSH_SCRIPT = '1'
+& git config core.hooksPath scripts/git-hooks
+if ($LASTEXITCODE -ne 0) { Fail 'git config core.hooksPath failed' }
 
 $GitHubName = 'TSSbylka2W'
 $GitHubEmail = 'TSSbylka2W@users.noreply.github.com'

@@ -31,7 +31,10 @@
    `origin`.
 3. Запрещено: `git merge`/`-s ours` GitHub-истории в GitLab; коммиты от
    `TSSbylka2W` в GitLab; коммиты от `bylka2W` в GitHub; прямой `git push` в
-   обход `scripts\push.ps1`.
+   обход `scripts\push.ps1`. Прямой `git push` блокируется хуком
+   `scripts/git-hooks/pre-push` (`core.hooksPath=scripts/git-hooks`), который
+   пропускает пуш только с флагом окружения `BPC_PUSH_SCRIPT=1` от
+   `scripts\push.ps1`.
 4. GitLab `main` защищена: для переписывания истории включи
    Settings → Repository → Protected branches → `main` → Allowed to force push
    и используй `-ForceGitLab`; обычные пуши идут fast-forward.

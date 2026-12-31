@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ "$BPC_PUSH_SCRIPT" != "1" ]; then
+  echo "Direct git push is forbidden. Use: powershell -ExecutionPolicy Bypass -File scripts/push.ps1 -Message \"<text>\"" >&2
+  exit 1
+fi
+exit 0

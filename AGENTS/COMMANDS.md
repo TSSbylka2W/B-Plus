@@ -399,6 +399,10 @@ powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -ForceGitHub -ForceGit
   включи Settings → Repository → Protected branches → `main` →
   Allowed to force push и запусти с `-ForceGitLab`; дальнейшие пуши идут
   fast-forward без force.
+- Прямой `git push` запрещён и блокируется хуком `scripts/git-hooks/pre-push`
+  (подключается `core.hooksPath=scripts/git-hooks`, скрипт выставляет его сам).
+  Хук пропускает пуш только при `BPC_PUSH_SCRIPT=1`, который выставляет
+  `scripts/push.ps1`. Любой пуш — только через скрипт.
 - Локальные `user.name`/`user.email` в `.git/config` не переопределяются
   (действует глобальный профиль `bylka2W`); автора на коммит скрипт задаёт
   сам. Токены, пароли и приватные ключи в файлы не записываются.
