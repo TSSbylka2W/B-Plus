@@ -292,8 +292,8 @@ pub fn decode_single(
         brain,
         tokenizer,
         request,
-        1,
+        2,
         u32_to_usize(seed) % 1_000_000,
     );
-    sources.into_iter().next().unwrap_or_default()
+    sources.into_iter().nth(1).unwrap_or_default()
 }
