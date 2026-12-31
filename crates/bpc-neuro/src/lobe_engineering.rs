@@ -13,6 +13,10 @@ use std::path::Path;
 
 pub const ENGINEERING_ATTEMPTS: usize = 2;
 
+pub fn state_for_root(root: &Path) -> StateTensor {
+    load_workspace(root).last_tensor
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EngineeringOutcome {
     pub accepted: bool,

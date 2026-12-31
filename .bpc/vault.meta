@@ -1178,7 +1178,7 @@ BPVM3 1249
 1798640061296899900	7509	crates/bpc-cli/src/neuro_serve/neuro_serve_tools.rs
 1798639903893305500	2476	crates/bpc-cli/src/neuro_serve/neuro_serve_tools_http.rs
 1798639904167948000	3010	crates/bpc-cli/src/neuro_serve/neuro_serve_tools_tests.rs
-1798752448521052300	5883	crates/bpc-cli/src/neuro_serve_model.rs
+1798752672686927600	5846	crates/bpc-cli/src/neuro_serve_model.rs
 1798730935824835100	1261	crates/bpc-cli/src/neuro_sft.rs
 1798566497668493800	2818	crates/bpc-cli/src/neuro_surgery.rs
 1798547651834640400	5737	crates/bpc-cli/src/neuro_train.rs
@@ -1830,7 +1830,7 @@ BPVM3 1249
 1798732527181104900	2718	crates/bpc-neuro/src/live_repo_tests.rs
 1798744447954160700	2368	crates/bpc-neuro/src/live_voice.rs
 1798744319714320400	1816	crates/bpc-neuro/src/live_voice_tests.rs
-1798752530098281400	8314	crates/bpc-neuro/src/lobe_engineering.rs
+1798752672680926800	8406	crates/bpc-neuro/src/lobe_engineering.rs
 1798752530098281400	6575	crates/bpc-neuro/src/lobes.rs
 1798752530098281400	2820	crates/bpc-neuro/src/lobes_tests.rs
 1798730233809772300	6300	crates/bpc-neuro/src/lsh_embed7d.rs

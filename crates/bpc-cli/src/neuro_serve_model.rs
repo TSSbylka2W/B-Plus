@@ -3,7 +3,6 @@ use bpc_neuro::brain_ask::BrainModel as AskBrain;
 use bpc_neuro::brain_model::BrainModel as SpikeBrain;
 use bpc_neuro::lobe_engineering;
 use bpc_neuro::lobes::activation_from_query;
-use bpc_neuro::trajectory::load_workspace;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -33,7 +32,7 @@ impl UnifiedMind {
 
     fn run_engineering(&self, root: &Path, query: &str) -> Result<(), String> {
         let brain = self.spike()?;
-        let state = load_workspace(root).last_tensor;
+        let state = lobe_engineering::state_for_root(root);
         let _outcome = lobe_engineering::run(root, query, brain, &state);
         Ok(())
     }
