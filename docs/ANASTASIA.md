@@ -150,6 +150,27 @@ progress = 100·[compiled] + 750·(passed / total) + 150·[passed = total ∧ qu
 микро-функции и проходил семантические assert'ы на `hard_bplus`/`hard_v2`,
 затем повторить цикл «Обучение → Замер → Дневник».
 
+### 2026-12-31 — этап 0002
+
+**Что сделано:**
+- GitHub `main` возвращён на чистую историю `TSSbylka2W` (`51e58df`) без
+  merge-коммита с GitLab-историей;
+- подготовлена чистая ветка `gitlab-main` (`0a55702`) от старой истории
+  GitLab (`472823d`) с одним коммитом автора `bylka2W`; дерево совпадает с
+  `main`;
+- добавлен `scripts/push.ps1`: коммит в `main` от `TSSbylka2W`, пуш в
+  `github`, зеркальный коммит в `gitlab-main` от `bylka2W` и пуш в `origin`;
+- правило закреплено в `AGENTS.md`, `AGENTS/COMMANDS.md`, `AGENTS/README.md`
+  и в 7D-памяти.
+
+**Прогресс сети:** процесс пуша отделён от личности сети: GitHub-история
+принадлежит `TSSbylka2W`, GitLab-история — `bylka2W`, а сеть Anastasia
+фиксирует этапы в этом дневнике.
+
+**Следующий шаг:** GitLab `main` пока защищена от force-push; после
+разрешения Allowed to force push отправить `gitlab-main → origin/main` и
+дальше пушить только через `scripts/push.ps1`.
+
 ## 3. Почему так
 
 Дневник — это не отчёт о компиляторе, а история прогресса Anastasia внутри

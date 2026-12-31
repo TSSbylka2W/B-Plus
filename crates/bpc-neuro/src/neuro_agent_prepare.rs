@@ -38,6 +38,7 @@ pub fn prepare_sources(
         attention: generation.attention,
         batch: generation.task.batch,
         salt: iteration.saturating_mul(31),
+        micro: false,
     };
     let (backend, generated) = generate_sources(&request);
     let mut sources = dedup_sources(generated);

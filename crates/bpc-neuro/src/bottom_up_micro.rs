@@ -113,6 +113,7 @@ fn micro_iteration(
         attention: cycle.attention,
         batch: task.batch,
         salt,
+        micro: true,
     };
     let (_, generated) = generate_sources(&request);
     let mut sources: Vec<String> = Vec::new();
@@ -130,8 +131,12 @@ fn micro_iteration(
             }
         }
     }
-    let sources =
-        crate::neuro_agent_filter::select_top(task, &plan, sources, crate::neuro_agent_filter::TOP_VERIFY);
+    let sources = crate::neuro_agent_filter::select_top(
+        task,
+        &plan,
+        sources,
+        batch_width::MICRO_VERIFY_TOP,
+    );
     let rewards = verify_sources(task, &sources, cycle.verify_workers);
     let mut best = Reward::default();
     let mut best_source = String::new();

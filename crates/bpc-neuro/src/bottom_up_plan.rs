@@ -157,12 +157,12 @@ fn scalar_steps(task: &AgentTask, contract: &Contract, clauses: &[String]) -> Ve
         let signature = if index == 0 || !chain {
             helper_signature(&task.signature, &name)
         } else {
-            chained_signature(&task.signature, contract, &name, Some(ret), index, ret)
+            chained_signature(&task.signature, contract, &name, Some(ret), 0, ret)
         };
         let spec = if index == 0 {
             clause.clone()
         } else {
-            format!("{clause}. Consume previous result `prev` together with remaining parameters.")
+            format!("{clause}. Consume previous result `prev` together with every original parameter.")
         };
         push_step(&mut steps, signature, spec);
     }
@@ -219,8 +219,13 @@ mod tests {
         assert!(steps[0].signature.contains("header: i64"));
         assert!(steps[0].signature.contains("payload: i64"));
         assert!(steps[1].signature.contains("prev: i64"));
+        assert!(steps[1].signature.contains("header: i64"));
         assert!(steps[1].signature.contains("payload: i64"));
         assert!(steps[1].spec.contains("prev"));
+        for step in steps.iter().skip(1) {
+            assert!(step.signature.contains("header: i64"));
+            assert!(step.signature.contains("payload: i64"));
+        }
         assert!(MICRO_MIN_LINES <= MICRO_MAX_LINES);
     }
 
@@ -240,7 +245,13 @@ mod tests {
         assert!(steps[0].signature.ends_with("-> bool"));
         assert!(steps[0].signature.contains("input: &[i64]"));
         assert!(steps[1].signature.contains("prev: bool"));
+        assert!(steps[1].signature.contains("input: &[i64]"));
+        assert!(steps[1].signature.contains("kernel: &[i64]"));
+        assert!(steps[1].signature.contains("out: &mut [i64]"));
         assert!(steps[2].signature.contains("prev: i64"));
+        assert!(steps[2].signature.contains("input: &[i64]"));
+        assert!(steps[2].signature.contains("kernel: &[i64]"));
+        assert!(steps[2].signature.contains("out: &mut [i64]"));
         assert!(steps[2].signature.ends_with("-> i64"));
     }
 

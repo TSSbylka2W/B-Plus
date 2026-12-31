@@ -16,6 +16,28 @@
 11. `domain`: `syntax` (L1), `types`/`memory` (L2), `contracts`/`errors`/`postmortem` (L3), `deps` (L4), `hardware` (L5), `testing` (L6), `patterns` (L7); допустимы `1`–`7`.
 12. На обзорные вопросы о проекте (архитектура, крейты, пайплайн, статус, правила) отвечай сразу по `mem7d_briefing` и `mem7d_recall`, не открывая `README.md` и `AGENTS/ARCHITECTURE.md` через `Read`.
 
+## Пуш и идентичность (обязательно)
+
+1. `github` = `https://github.com/TSSbylka2W/B-Plus.git`: ветка `main`, **все**
+   коммиты автор/коммиттер `TSSbylka2W <TSSbylka2W@users.noreply.github.com>`.
+   `origin` = `https://gitlab.com/bylka2W/B-Plus.git`: ветка `main`, **все**
+   коммиты автор/коммиттер `bylka2W <shvedovdim@gmail.com>`; локальное зеркало
+   — ветка `gitlab-main`. Деревья `main` и `gitlab-main` всегда совпадают.
+2. Пуш выполняется только через
+   `powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -Message "<текст>"`
+   (флаги: `-Paths`, `-DryRun`, `-ForceGitLab`, `-SkipGitHub`, `-SkipGitLab`).
+   Скрипт коммитит изменения в `main` от `TSSbylka2W`, пушит `github`, затем
+   переносит дерево одним коммитом в `gitlab-main` от `bylka2W` и пушит
+   `origin`.
+3. Запрещено: `git merge`/`-s ours` GitHub-истории в GitLab; коммиты от
+   `TSSbylka2W` в GitLab; коммиты от `bylka2W` в GitHub; прямой `git push` в
+   обход `scripts\push.ps1`.
+4. GitLab `main` защищена: для переписывания истории включи
+   Settings → Repository → Protected branches → `main` → Allowed to force push
+   и используй `-ForceGitLab`; обычные пуши идут fast-forward.
+5. После пуша — `mem7d_store` (факт об этапе/пуше, domain `contracts` или
+   `memory`) и запись этапа в `docs/ANASTASIA.md`.
+
 ## Нейро-исполнитель (MCP `bpc-coder`, инструмент `neuro_agent`)
 0. MCP-серверы OpenCode: `bpc-coder` (`C:\B-Plus\target\release\bpc.exe mcp`) и `bpc-memory-7d` (`C:\B-Plus\target\release\bpc-mem-mcp.exe`).
 1. Большая модель-архитектор не пишет код сама: она формирует минималистичный чертёж задачи и передаёт его в MCP-инструмент `neuro_agent` (`language`, `target_file`, `signature`, `task`, `root`).

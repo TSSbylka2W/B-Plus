@@ -63,7 +63,7 @@ incremental = true
 
 [profile.release]
 opt-level = 2
-lto = "fat"
+lto = "thin"
 codegen-units = 64
 incremental = true
 panic = "abort"

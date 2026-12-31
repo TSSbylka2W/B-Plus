@@ -51,6 +51,8 @@ struct Beam {
     axes: CompilerAxes,
     last_kind: u8,
     kv: AttentionState,
+    logits: Option<Vec<i64>>,
+    cached_tokens: usize,
 }
 
 struct DecodeContext<'a> {
@@ -65,6 +67,7 @@ struct DecodeContext<'a> {
     batch_index: usize,
     seed: u32,
     token_logits: Option<&'a GpuTokenLogits>,
+    prefix_logits: Option<&'a [i64]>,
 }
 
 impl Beam {
@@ -77,6 +80,8 @@ impl Beam {
             axes: CompilerAxes::new(&contract.return_type),
             last_kind: 0,
             kv,
+            logits: None,
+            cached_tokens: 0,
         }
     }
 }
@@ -227,6 +232,7 @@ pub fn decode_batch(
         None
     };
     let token_logits = gpu_logits.as_ref();
+    let prefix_logits = token_logits.and_then(|gpu| gpu.logits(&prefix_tokens).ok());
     let mut sources = Vec::with_capacity(batch);
     for index in 0..batch {
         let seed = hash_word(
@@ -246,6 +252,7 @@ pub fn decode_batch(
             batch_index: index,
             seed,
             token_logits,
+            prefix_logits: prefix_logits.as_deref(),
         };
         sources.push(decode_one(&context));
     }

@@ -136,19 +136,36 @@ fn wrap_option(source: &str, item: &VerifyDiagnostic) -> Option<String> {
     Some(out)
 }
 
+fn inside_function_body(source: &str, offset: usize) -> bool {
+    let Some(head) = source.get(..offset.min(source.len())) else {
+        return false;
+    };
+    let Some(fn_pos) = head.rfind("fn ") else {
+        return false;
+    };
+    let Some(open) = source
+        .get(fn_pos..)
+        .and_then(|tail| tail.find('{'))
+        .map(|pos| pos.saturating_add(fn_pos))
+    else {
+        return false;
+    };
+    offset > open
+}
+
 fn fix_cast(source: &str, item: &VerifyDiagnostic) -> Option<String> {
     if item.code != "E0308" {
+        return None;
+    }
+    let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
+    let end = usize::try_from(item.end).unwrap_or(start).min(source.len());
+    if end <= start || !inside_function_body(source, start) {
         return None;
     }
     if let Some(wrapped) = wrap_option(source, item) {
         return Some(wrapped);
     }
     let target = cast_target(&item.message)?;
-    let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
-    let end = usize::try_from(item.end).unwrap_or(start).min(source.len());
-    if end <= start {
-        return None;
-    }
     let snippet = source.get(start..end)?;
     if snippet.trim().is_empty() || snippet.contains(" as ") || snippet.contains("try_from") {
         return None;

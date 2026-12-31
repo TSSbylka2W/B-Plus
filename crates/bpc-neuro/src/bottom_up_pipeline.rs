@@ -83,14 +83,14 @@ mod tests {
                 ..MicroResult::default()
             },
             MicroResult {
-                signature: "pub fn pick_step2(prev: i64, b: i64) -> i64".to_owned(),
-                source: "pub fn pick_step2(prev: i64, b: i64) -> i64 {\n    return prev ^ b\n}\n".to_owned(),
+                signature: "pub fn pick_step2(prev: i64, a: i64, b: i64) -> i64".to_owned(),
+                source: "pub fn pick_step2(prev: i64, a: i64, b: i64) -> i64 {\n    return prev ^ a ^ b\n}\n".to_owned(),
                 verified: true,
                 ..MicroResult::default()
             },
             MicroResult {
-                signature: "pub fn pick_step3(prev: i64) -> i64".to_owned(),
-                source: "pub fn pick_step3(prev: i64) -> i64 {\n    return prev + 1\n}\n".to_owned(),
+                signature: "pub fn pick_step3(prev: i64, a: i64, b: i64) -> i64".to_owned(),
+                source: "pub fn pick_step3(prev: i64, a: i64, b: i64) -> i64 {\n    return prev + a + b\n}\n".to_owned(),
                 verified: true,
                 ..MicroResult::default()
             },
@@ -100,8 +100,8 @@ mod tests {
             return;
         };
         assert!(source.contains("let s1: i64 = pick_step1(a, b);"));
-        assert!(source.contains("let s2: i64 = pick_step2(s1, b);"));
-        assert!(source.contains("let s3: i64 = pick_step3(s2);"));
+        assert!(source.contains("let s2: i64 = pick_step2(s1, a, b);"));
+        assert!(source.contains("let s3: i64 = pick_step3(s2, a, b);"));
         assert!(source.contains("return s3;"));
     }
 }

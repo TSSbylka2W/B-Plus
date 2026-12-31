@@ -40,13 +40,37 @@ fn score_token(
         .saturating_add(score_piece(context, beam, piece))
 }
 
-fn token_logits(context: &DecodeContext<'_>, beam: &Beam) -> Vec<i64> {
+fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
     let vocab = context.tokenizer.len();
-    let gpu = context
-        .token_logits
-        .and_then(|source| source.logits(&beam.tokens).ok())
-        .filter(|values| values.len() == vocab);
-    gpu.unwrap_or_else(|| full_token_logits(context.brain, &beam.tokens, vocab))
+    if let (Some(gpu), Some(mut cache)) = (context.token_logits, beam.logits.take()) {
+        if cache.len() == vocab {
+            let mut cached = beam.cached_tokens;
+            let mut ok = true;
+            while ok && cached < beam.tokens.len() {
+                let Some(&token) = beam.tokens.get(cached) else {
+                    break;
+                };
+                match gpu.token_logits(token, cached) {
+                    Ok(add) if add.len() == vocab => {
+                        for (slot, delta) in cache.iter_mut().zip(add) {
+                            *slot = slot.saturating_add(delta);
+                        }
+                        cached = cached.saturating_add(1);
+                    }
+                    _ => ok = false,
+                }
+            }
+            if ok {
+                beam.cached_tokens = cached;
+                beam.logits = Some(cache.clone());
+                return cache;
+            }
+        }
+    }
+    let values = full_token_logits(context.brain, &beam.tokens, vocab);
+    beam.logits = Some(values.clone());
+    beam.cached_tokens = beam.tokens.len();
+    values
 }
 
 fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -> bool {
@@ -125,6 +149,12 @@ pub(super) fn decode_one(context: &DecodeContext<'_>) -> String {
         context.contract,
         kv,
     );
+    if let Some(values) = context.prefix_logits {
+        if values.len() == context.tokenizer.len() {
+            beam.logits = Some(values.to_vec());
+            beam.cached_tokens = context.prefix_tokens.len();
+        }
+    }
     beam.axes = CompilerAxes::from_signature(context.prompt_text, context.task_text);
     for step in 0..DECODE_MAX_TOKENS {
         if beam.phase == Phase::Done || !choose_candidate(context, &mut beam, step) {

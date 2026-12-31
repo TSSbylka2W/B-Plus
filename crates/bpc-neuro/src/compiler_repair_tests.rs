@@ -86,6 +86,23 @@ fn rewrites_str_addition_and_inserts_numeric_cast() {
 }
 
 #[test]
+fn skips_cast_repair_inside_function_signature() {
+    let source = "pub fn ring_push(slots: &mut [i64], capacity: i64) -> i64 {\n    if capacity <= 0 {\n        return 0;\n    }\n    capacity\n}\n";
+    let start = u32::try_from(source.find(") -> i64").expect("paren")).expect("u32");
+    let item = diagnostic_item(
+        "E0308",
+        "mismatched types: expected `i64`, found `usize`",
+        start,
+        start.saturating_add(1),
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[item]);
+    assert_eq!(fixed, source);
+    assert!(!fixed.contains(") as i64"));
+    assert!(!fixed.contains("try_from"));
+}
+
+#[test]
 fn rewrites_usize_try_from_and_u64_cast() {
     let source = "pub fn index(value: i64) -> usize {\n    return value;\n}\n";
     let start = u32::try_from(source.find("value;").unwrap_or(0)).unwrap_or(0);

@@ -25,6 +25,7 @@ pub struct CodeGenRequest<'a> {
     pub attention: Option<&'a SpikingAttention>,
     pub batch: usize,
     pub salt: usize,
+    pub micro: bool,
 }
 
 fn prompt_text(request: &CodeGenRequest<'_>) -> String {
@@ -254,7 +255,11 @@ pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
         request.brain.shape.neurons,
         request.tokenizer.len(),
     );
-    let width = crate::batch_width::width(request.batch, gpu);
+    let width = if request.micro {
+        crate::batch_width::micro_width(gpu)
+    } else {
+        crate::batch_width::width(request.batch, gpu)
+    };
     let typed = crate::typed_synth::candidates(request.task, request.vault);
     let candidates = collect_candidates(request, width);
     let candidate_count = candidates.len().max(1);

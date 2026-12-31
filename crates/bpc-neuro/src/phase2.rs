@@ -186,4 +186,37 @@ mod tests {
         assert!(results.iter().any(|item| item.stdp_updates > 0));
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    #[test]
+    fn phase2_verifies_procedural_tasks_in_both_languages() {
+        let root = std::env::temp_dir().join(format!("bpc-phase2-proc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let shape = BrainShape::new(16, 1).expect("shape");
+        let mut brain = BrainModel::new(shape).expect("brain");
+        let wanted = [
+            "pack_byte_pair",
+            "step_lamp_machine",
+            "sat_shift_bounded",
+            "mod_mul_wrap",
+        ];
+        let tasks: Vec<AgentTask> = crate::phase2_tasks::phase2_tasks()
+            .into_iter()
+            .filter(|task| {
+                task.task.is_some() && wanted.iter().any(|name| task.signature.contains(name))
+            })
+            .collect();
+        assert_eq!(tasks.len(), 8);
+        let config = Phase2Config {
+            batch: 2,
+            iterations: 1,
+            max_tasks: 8,
+            clippy: false,
+            formula_batch: 0,
+            formula_seeds: 0,
+        };
+        let results = run_phase2_tasks(&root, &config, &mut brain, &tasks).expect("phase2");
+        assert_eq!(results.len(), 8);
+        assert!(results.iter().all(|item| item.success), "{results:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

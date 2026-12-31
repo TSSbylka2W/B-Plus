@@ -371,30 +371,37 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 | 1 | ошибка использования/компиляции/проверки; провал `bpc test`; не-host или freestanding `run` |
 | другое | код завершения скомпилированной программы (`bpc run` на host) |
 
-## 7. Git-процесс: GitLab (главный) и GitHub (зеркало)
+## 7. Git-процесс: GitHub (`TSSbylka2W`) и GitLab (`bylka2W`)
 
-Главный репозиторий (source of truth) — **GitLab**, вторичное зеркало —
-**GitHub**.
+| Роль | Remote | URL | Локальная ветка | Автор и коммиттер |
+|------|--------|-----|-----------------|-------------------|
+| GitHub | `github` | `https://github.com/TSSbylka2W/B-Plus.git` | `main` | `TSSbylka2W <TSSbylka2W@users.noreply.github.com>` |
+| GitLab | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` | `gitlab-main` → `origin/main` | `bylka2W <shvedovdim@gmail.com>` |
 
-| Роль | Remote | URL |
-|------|--------|-----|
-| Главный | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` |
-| Зеркало | `github` | `https://github.com/TSSbylka2W/B-Plus.git` |
+- Ветки `main` и `gitlab-main` — зеркала по дереву
+  (`main^{tree} == gitlab-main^{tree}`), но с независимыми историями: на
+  GitHub все коммиты от `TSSbylka2W`, на GitLab — от `bylka2W`. Их нельзя
+  сливать (`git merge`, `-s ours`) и переписывать чужой историей.
+- Единственный способ пуша — скрипт:
 
-- Основная ветка — `main` (либо `feat/<название>` с последующим слиянием в
-  `main`). Все изменения сначала пушатся в GitLab, затем синхронизируются в
-  GitHub: `git push origin main && git push github main`.
-- Проверка remotes: `git remote -v`. При расхождении историй `main` чужая
-  история не переписывается: создаётся отдельный коммит поверх `main`
-  соответствующего remote.
-- Автор коммитов (глобальный профиль, без локальных переопределений):
-  основной профиль GitLab — `user.name = "bylka2W"` и email, привязанный к
-  аккаунту GitLab `bylka2W`; профиль GitHub при необходимости синхронизации
-  — `user.name = "TSSbylka2W"` и тот же email. Адрес почты берётся из
-  глобального `git config user.email` и в документации не публикуется.
-  Проверка: `git config --get user.name`, `git config --get user.email`.
-  Токены, пароли, приватные ключи и `noreply`-адреса не используются и в
-  файлы не записываются.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -Message "Update ..."
+powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -Paths docs\FILE.md,scripts\push.ps1 -Message "Update ..."
+powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -DryRun -Message "check"
+powershell -ExecutionPolicy Bypass -File scripts\push.ps1 -ForceGitLab -Message "sync"
+```
+
+  Скрипт коммитит изменения (все или `-Paths`) в `main` как `TSSbylka2W`,
+  пушит `github/main`, создаёт на `gitlab-main` коммит с тем же деревом и
+  сообщением от `bylka2W` и пушит `origin/main`. Пустой `-Message` даёт
+  `Update project state`.
+- GitLab `main` защищена от force-push. Для первичной замены истории
+  включи Settings → Repository → Protected branches → `main` →
+  Allowed to force push и запусти с `-ForceGitLab`; дальнейшие пуши идут
+  fast-forward без force.
+- Локальные `user.name`/`user.email` в `.git/config` не переопределяются
+  (действует глобальный профиль `bylka2W`); автора на коммит скрипт задаёт
+  сам. Токены, пароли и приватные ключи в файлы не записываются.
 - Чеклист перед `git push` (все пункты обязательны, все должны быть
   зелёными):
 
@@ -407,4 +414,5 @@ powershell -ExecutionPolicy Bypass -File tests\e2e\run.ps1 -Target linux -Bpc .\
 ```
 
 - Версия `0.0.0.10` заморожена; коммиты и push выполняются только по явной
-  просьбе пользователя.
+  просьбе пользователя. После пуша — `mem7d_store` и запись в
+  `docs/ANASTASIA.md` при значимом этапе.

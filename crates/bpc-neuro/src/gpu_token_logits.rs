@@ -100,6 +100,18 @@ impl GpuTokenLogits {
                 .wrapping_rem(neurons_u32.max(1));
             rows.push(index);
         }
+        self.rows_logits(&rows)
+    }
+
+    pub fn token_logits(&self, token: u32, position: usize) -> Result<Vec<i64>> {
+        let neurons_u32 = usize_to_u32(self.neurons);
+        let index = token
+            .wrapping_add(usize_to_u32(position))
+            .wrapping_rem(neurons_u32.max(1));
+        self.rows_logits(&[index])
+    }
+
+    fn rows_logits(&self, rows: &[u32]) -> Result<Vec<i64>> {
         let count = rows.len();
         if count == 0 {
             return Ok(vec![0_i64; self.vocab]);
@@ -107,7 +119,7 @@ impl GpuTokenLogits {
         let device = &self.context.device;
         let queue = &self.context.queue;
         let config = uniform_buffer(device, "logits-config", 16);
-        let row_buffer = storage_buffer(device, "logits-context", &u32_bytes(&rows));
+        let row_buffer = storage_buffer(device, "logits-context", &u32_bytes(rows));
         let output =
             storage_buffer(device, "logits-output", &u32_bytes(&vec![0_u32; self.vocab]));
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {

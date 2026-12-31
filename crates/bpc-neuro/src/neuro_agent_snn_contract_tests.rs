@@ -30,6 +30,7 @@ fn penalty(signature: &str, text: &str, piece: &str) -> i64 {
         batch_index: 0,
         seed: 0,
         token_logits: None,
+        prefix_logits: None,
     };
     score_piece(&context, &beam, piece)
 }
