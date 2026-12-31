@@ -1,6 +1,7 @@
 use super::grammar::{AllowedToken, allowed_tokens};
 use super::{Beam, DECODE_MAX_TOKENS, DecodeContext, Phase, axis_of};
 use crate::brain_model_logits::full_token_logits;
+use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::compiler_axes::CompilerAxes;
 use crate::decoder_guard::prefix_accepts;
 use crate::spiking_attention::{KV_QUANTUM, hash_word};
@@ -50,12 +51,31 @@ fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
                 let Some(&token) = beam.tokens.get(cached) else {
                     break;
                 };
-                match gpu.token_logits(token, cached) {
+                let position = cached;
+                match gpu.token_logits(token, position) {
                     Ok(add) if add.len() == vocab => {
                         for (slot, delta) in cache.iter_mut().zip(add) {
                             *slot = slot.saturating_add(delta);
                         }
-                        cached = cached.saturating_add(1);
+                        if position >= CONTEXT_TOKEN_LIMIT {
+                            let expired_position = position.saturating_sub(CONTEXT_TOKEN_LIMIT);
+                            let Some(&expired) = beam.tokens.get(expired_position) else {
+                                ok = false;
+                                break;
+                            };
+                            match gpu.token_logits(expired, expired_position) {
+                                Ok(sub) if sub.len() == vocab => {
+                                    for (slot, delta) in cache.iter_mut().zip(sub) {
+                                        *slot = slot.saturating_sub(delta);
+                                    }
+                                }
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        cached = position.saturating_add(1);
                     }
                     _ => ok = false,
                 }

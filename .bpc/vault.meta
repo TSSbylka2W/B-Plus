@@ -1,10 +1,10 @@
-BPVM3 1289
-1798707375555019300	9509	AGENTS.md
+BPVM3 1290
+1798708371288359200	9592	AGENTS.md
 1798649400046182800	6533	AGENTS/AGENTS_TREE.md
 1798647977697238500	9048	AGENTS/AI_ERRORS.md
 1798660927761145500	13819	AGENTS/ARCHITECTURE.md
 1797856976156039400	4568	AGENTS/CODE_STYLE.md
-1798707375555019300	25132	AGENTS/COMMANDS.md
+1798708371288359200	25157	AGENTS/COMMANDS.md
 1798649442767562800	7281	AGENTS/DEPENDENCIES.md
 1798647977759508300	118812	AGENTS/ERROR_CODES.md
 1798649490953122500	10043	AGENTS/GOTCHAS.md
@@ -1707,7 +1707,7 @@ BPVM3 1289
 1798561254188070800	3076	crates/bpc-neuro/src/code_tokenizer_io.rs
 1798634643251640500	1752	crates/bpc-neuro/src/code_tokenizer_norm.rs
 1798625602396075700	8241	crates/bpc-neuro/src/compiler_axes.rs
-1798706939501309400	9593	crates/bpc-neuro/src/compiler_repair.rs
+1798708362999358900	9820	crates/bpc-neuro/src/compiler_repair.rs
 1798650025621591800	5959	crates/bpc-neuro/src/compiler_repair_synth.rs
 1798706943463823800	5840	crates/bpc-neuro/src/compiler_repair_tests.rs
 1798650083609485400	6017	crates/bpc-neuro/src/corpus.rs
@@ -1733,7 +1733,7 @@ BPVM3 1289
 1798565866429059400	2913	crates/bpc-neuro/src/gpu_snn_tests.rs
 1798561430314407900	4143	crates/bpc-neuro/src/gpu_snn_types.rs
 1798707097108090300	5968	crates/bpc-neuro/src/gpu_token_logits.rs
-1798652788535525800	859	crates/bpc-neuro/src/gpu_token_logits_tests.rs
+1798708363000357800	2094	crates/bpc-neuro/src/gpu_token_logits_tests.rs
 1798643957774119900	1996	crates/bpc-neuro/src/iron_oracle.rs
 1798559215868574400	7802	crates/bpc-neuro/src/legacy_model.rs
 1798663971597520800	4984	crates/bpc-neuro/src/lib.rs
@@ -1788,7 +1788,7 @@ BPVM3 1289
 1798658092829802100	6862	crates/bpc-neuro/src/neuro_agent_snn_contract.rs
 1798707266529846300	2440	crates/bpc-neuro/src/neuro_agent_snn_contract_tests.rs
 1798652932468600700	7411	crates/bpc-neuro/src/neuro_agent_snn_grammar.rs
-1798707128110129600	5818	crates/bpc-neuro/src/neuro_agent_snn_step.rs
+1798708363001357400	7068	crates/bpc-neuro/src/neuro_agent_snn_step.rs
 1798653201713983000	2725	crates/bpc-neuro/src/neuro_agent_snn_types.rs
 1798650237446891500	1829	crates/bpc-neuro/src/neuro_agent_snn_types_tests.rs
 1798653424146639000	9651	crates/bpc-neuro/src/neuro_agent_tests.rs
@@ -1811,7 +1811,7 @@ BPVM3 1289
 1798662493211985200	7445	crates/bpc-neuro/src/phase2_evolve_seeds.rs
 1798661335400499500	2691	crates/bpc-neuro/src/phase2_evolve_verify.rs
 1798661351059017400	3430	crates/bpc-neuro/src/phase2_select.rs
-1798707454215335700	8801	crates/bpc-neuro/src/phase2_tasks.rs
+1798708363002356300	8909	crates/bpc-neuro/src/phase2_tasks.rs
 1798662493211985200	2853	crates/bpc-neuro/src/phase2_types.rs
 1798494969337995900	7840	crates/bpc-neuro/src/polyhedral.rs
 1798494965092771300	3578	crates/bpc-neuro/src/polyhedral_tests.rs

@@ -262,13 +262,8 @@ fn fix_unclosed_delimiters(source: &str) -> Option<String> {
 }
 
 fn fix_quality_panic(source: &str) -> Option<String> {
-    let unwrapped = source.replace(".unwrap()", ".unwrap_or_default()");
-    let fixed = replace_expect_calls(&unwrapped);
-    if fixed == source {
-        None
-    } else {
-        Some(fixed)
-    }
+    let fixed = replace_expect_calls(&source.replace(".unwrap()", ".unwrap_or_default()"));
+    (fixed != source).then_some(fixed)
 }
 
 pub fn add_contract_structs(source: &str, signature: &str) -> String {

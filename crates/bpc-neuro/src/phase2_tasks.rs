@@ -1,4 +1,4 @@
-use crate::neuro_agent::AgentTask;
+﻿use crate::neuro_agent::AgentTask;
 use crate::verify_pool::CodeLanguage;
 
 const STAGES: [&[&str]; 6] = [
@@ -50,33 +50,33 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
     ),
     (
         "step_lamp_machine",
-        "state: i64, event: i64",
+        "mode: i64, event: i64",
         "i64",
-        "if state == 0 return 1 + (event & 1), if state == 1 return 2 - (event & 1), if state == 2 return 3, return event & 1",
+        "let bit = event & 1, if mode == 0 return 1 + bit, if mode == 1 return 2 - bit, if mode == 2 return 3, return bit",
     ),
     (
         "advance_gate_cycle",
-        "state: i64, slip: i64",
+        "mode: i64, slip: i64",
         "i64",
-        "if state == 0 return 1, if state == 1 return 2 + (slip & 1), if state == 2 return 3, return slip & 1",
+        "if mode == 0 return 1, if mode == 1 return 2 + (slip & 1), if mode == 2 return 3, return slip & 1",
     ),
     (
         "next_door_state",
-        "state: i64, pulse: i64",
+        "mode: i64, pulse: i64",
         "i64",
-        "if state == 0 return pulse & 1, if state == 1 return 2, if state == 2 return 3, return pulse & 1",
+        "if mode == 0 return pulse & 1, if mode == 1 return 2, if mode == 2 return 3, return pulse & 1",
     ),
     (
         "switch_valve_state",
-        "state: i64, toggle: i64",
+        "mode: i64, toggle: i64",
         "i64",
-        "if state == 0 return toggle & 1, if state == 1 return 2 + (toggle & 1), if state == 2 return 3, return 1",
+        "if mode == 0 return toggle & 1, if mode == 1 return 2 + (toggle & 1), if mode == 2 return 3, return 1",
     ),
     (
         "route_signal_state",
-        "state: i64, request: i64",
+        "mode: i64, request: i64",
         "i64",
-        "if state == 0 return request & 1, if state == 1 return 2, if state == 2 return 3 - (request & 1), return 0",
+        "if mode == 0 return request & 1, if mode == 1 return 2, if mode == 2 return 3 - (request & 1), return 0",
     ),
     (
         "sat_add_bounded",
@@ -100,7 +100,7 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
         "sat_shift_bounded",
         "value: i64, amount: i64",
         "i64",
-        "let step = amount & 7, let shifted = value << step, if shifted > 2048 return 2048, if shifted < -2048 return -2048, return shifted",
+        "let shift_by = amount & 7, let shifted = value << shift_by, if shifted > 2048 return 2048, if shifted < -2048 return -2048, return shifted",
     ),
     (
         "sat_avg_bounded",
@@ -134,9 +134,9 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
     ),
     (
         "mod_bucket_edge",
-        "value: i64, step: i64",
+        "value: i64, stride: i64",
         "i64",
-        "if step == 0 return 0, let unit = step & 255, if unit == 0 return 1, let bucket = value % unit, if bucket == 0 return 1, return bucket",
+        "if stride == 0 return 0, let unit = stride & 255, if unit == 0 return 1, let bucket = value % unit, if bucket == 0 return 1, return bucket",
     ),
 ];
 

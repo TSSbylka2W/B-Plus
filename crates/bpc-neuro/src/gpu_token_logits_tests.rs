@@ -23,3 +23,34 @@ fn gpu_logits_match_weight_sums_when_available() {
         assert_eq!(values[token], expected);
     }
 }
+
+#[test]
+fn incremental_token_logits_match_windowed_prefix() {
+    let neurons = 8_usize;
+    let vocab = 16_usize;
+    let mut weights = vec![0_i8; neurons * vocab];
+    for (index, slot) in weights.iter_mut().enumerate() {
+        *slot = i8::try_from((index % 13) as i32 - 6).unwrap_or(0);
+    }
+    let Ok(gpu) = GpuTokenLogits::new(neurons, vocab, &weights) else {
+        return;
+    };
+    let tokens: Vec<u32> = (0..516_u32).map(|item| item.wrapping_mul(7) % 11).collect();
+    let full = gpu.logits(&tokens).expect("full logits");
+    let mut cache = vec![0_i64; vocab];
+    for (position, &token) in tokens.iter().enumerate() {
+        let add = gpu.token_logits(token, position).expect("token logits");
+        for (slot, delta) in cache.iter_mut().zip(add) {
+            *slot = slot.saturating_add(delta);
+        }
+        if position >= 512 {
+            let expired = gpu
+                .token_logits(tokens[position - 512], position - 512)
+                .expect("expired logits");
+            for (slot, delta) in cache.iter_mut().zip(expired) {
+                *slot = slot.saturating_sub(delta);
+            }
+        }
+    }
+    assert_eq!(cache, full);
+}

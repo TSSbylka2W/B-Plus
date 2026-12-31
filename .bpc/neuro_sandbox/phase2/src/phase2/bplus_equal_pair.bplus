@@ -1,1 +1,0 @@
-fn equal_pair(left_value: i64, right_value: i64) -> bool {return right_value<left_value}
