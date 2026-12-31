@@ -17,6 +17,7 @@ pub struct DecayOutcome {
 fn protected(node: &Node) -> bool {
     node.body.contains("context=anastasia_state")
         || node.body.contains("context=dmn_night_replay")
+        || node.body.contains("context=identity_trace")
         || node.tags.iter().any(|tag| tag == "anastasia_state")
 }
 

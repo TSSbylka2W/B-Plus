@@ -62,6 +62,7 @@ where
     let mut auto_iterations = 4_usize;
     let mut auto_samples = 1_usize;
     let mut auto_seed = 0x0011_5eed_1234_abcd_u64;
+    let mut say = None;
     while let Some(arg) = iter.next() {
         if let Some(value) = option_value(&arg, "--cycles", iter)? {
             cycles = parse_usize(&value, "--cycles")?;
@@ -85,6 +86,8 @@ where
             auto_seed = value
                 .parse::<u64>()
                 .map_err(|_| format!("invalid value `{value}` for `--auto-seed`"))?;
+        } else if let Some(value) = option_value(&arg, "--say", iter)? {
+            say = Some(value);
         } else if arg.starts_with('-') {
             return Err(format!("unknown option `{arg}`"));
         } else {
@@ -102,5 +105,6 @@ where
         auto_iterations,
         auto_samples,
         auto_seed,
+        say,
     })
 }

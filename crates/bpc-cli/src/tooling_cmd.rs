@@ -47,6 +47,11 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             *iterations,
             *clippy,
         )),
+        Command::NeuroDistill {
+            epochs,
+            limit,
+            seed,
+        } => Some(crate::neuro_distill::run(*epochs, *limit, *seed)),
         Command::NeuroLive {
             cycles,
             interval_ms,
@@ -58,6 +63,7 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             auto_iterations,
             auto_samples,
             auto_seed,
+            say,
         } => Some(crate::neuro_live::run(crate::neuro_live::LiveOptions {
             cycles: *cycles,
             interval_ms: *interval_ms,
@@ -69,6 +75,7 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             auto_iterations: *auto_iterations,
             auto_samples: *auto_samples,
             auto_seed: *auto_seed,
+            say: say.clone(),
         })),
         Command::NeuroCodeAgent {
             language,

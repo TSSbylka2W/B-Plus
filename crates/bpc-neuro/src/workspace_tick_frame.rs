@@ -4,6 +4,7 @@ use crate::senses::{
     unix_millis,
 };
 use crate::state_tensor::{StateTensor, embed_memory};
+use crate::theory_of_mind::SubtextReport;
 use crate::workspace::{IdentityCore, PlanCandidate, PlanScore};
 use crate::workspace_loop::GlobalWorkspace;
 use crate::workspace_loop_util::{
@@ -26,6 +27,7 @@ pub struct TickFrame {
     pub chosen: Option<PlanCandidate>,
     pub tensor: StateTensor,
     pub greeting_omission: bool,
+    pub subtext: SubtextReport,
     pub relational: RelationalTurn,
 }
 
@@ -48,6 +50,7 @@ impl GlobalWorkspace {
         let context = detect_human_context(events, tempo_state);
         let (affect_valence, affect_energy) = affect_from_events(events);
         let text = effective_query(events, query_text);
+        let subtext = self.theory_of_mind.observe(now_millis, &text);
         if has_direct_message(events) && !crate::inbound_audit::empty_praise(&text) {
             self.neuromod.mirror_creator(affect_valence, affect_energy);
         }
@@ -123,6 +126,7 @@ impl GlobalWorkspace {
             chosen,
             tensor,
             greeting_omission: self.greeting_omission,
+            subtext,
             relational,
         }
     }

@@ -179,6 +179,8 @@ mod tests {
             clippy: false,
             formula_batch: 16,
             formula_seeds: 1,
+            distill_epochs: 0,
+            distill_max_examples: 0,
         };
         let outcome = run_formula_search(&root, &config, &mut brain);
         assert!(outcome.is_ok());

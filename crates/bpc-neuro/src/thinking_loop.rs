@@ -11,6 +11,8 @@ pub const UNRESOLVED_LIMIT: f32 = 0.42;
 pub struct ThinkingOutcome {
     pub passes: usize,
     pub converged: bool,
+    pub ambivalent: bool,
+    pub doubt: String,
     pub final_unresolved: f32,
     pub final_energy: f32,
     pub self_prediction_error: f32,
@@ -22,6 +24,8 @@ impl Default for ThinkingOutcome {
         Self {
             passes: 0,
             converged: false,
+            ambivalent: false,
+            doubt: String::new(),
             final_unresolved: 1.0,
             final_energy: 1.0,
             self_prediction_error: 0.0,
@@ -79,9 +83,20 @@ pub fn run_thinking(
             && (step.phase == ThoughtPhase::Ordered || prediction.magnitude < 0.12);
     }
     converged = converged || (step.unresolved <= UNRESOLVED_LIMIT && step.energy <= 1.0);
+    let ambivalent = !converged;
+    let doubt = if ambivalent {
+        format!(
+            "с одной стороны хочется ясного вывода, но мысль ещё колеблется (незавершённость {:.2})",
+            step.unresolved
+        )
+    } else {
+        String::new()
+    };
     let outcome = ThinkingOutcome {
         passes,
         converged,
+        ambivalent,
+        doubt,
         final_unresolved: step.unresolved,
         final_energy: step.energy,
         self_prediction_error,

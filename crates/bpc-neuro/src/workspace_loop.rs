@@ -1,11 +1,15 @@
 use crate::agency::AgencyDrive;
 use crate::geodesic::ThoughtPhase;
+use crate::liquid_time::LiquidMind;
+use crate::meta_observer::MetaObserver;
 use crate::mind_systems::creator_guard::CreatorGuard;
 use crate::mind_systems::parliament::InternalParliament;
 use crate::mind_systems::presence::PresenceState;
 use crate::mind_systems::resources::ResourceHomeostasis;
 use crate::neuromod::NeuromodulatorState;
+use crate::priming::SubconsciousPrimer;
 use crate::senses::{SensoryEvent, SensoryKind, unix_millis};
+use crate::theory_of_mind::TheoryOfMind;
 use crate::social_note::SocialNote;
 use crate::state_tensor::{StateTensor, THOUGHT_DIM};
 use crate::watchdog::{ThermalConfig, ThermalSample};
@@ -43,6 +47,14 @@ pub struct GlobalWorkspace {
     pub(crate) creator_guard: CreatorGuard,
     pub(crate) thermal_sample: Option<ThermalSample>,
     pub(crate) thermal_config: ThermalConfig,
+    pub(crate) liquid: LiquidMind,
+    pub(crate) meta_observer: MetaObserver,
+    pub(crate) theory_of_mind: TheoryOfMind,
+    pub(crate) priming: SubconsciousPrimer,
+    pub(crate) imagination: crate::imagination::Imagination,
+    pub(crate) proactive_care: crate::proactive_care::ProactiveCareMonitor,
+    pub(crate) external_resonance_milli: i32,
+    pub(crate) external_synchrony_milli: i32,
 }
 
 impl Default for GlobalWorkspace {
@@ -74,6 +86,14 @@ impl Default for GlobalWorkspace {
             creator_guard: CreatorGuard::new(),
             thermal_sample: None,
             thermal_config: ThermalConfig::default(),
+            liquid: LiquidMind::new(),
+            meta_observer: MetaObserver::new(),
+            theory_of_mind: TheoryOfMind::new(),
+            priming: SubconsciousPrimer::new(),
+            imagination: crate::imagination::Imagination::new(),
+            proactive_care: crate::proactive_care::ProactiveCareMonitor::new(),
+            external_resonance_milli: 0,
+            external_synchrony_milli: 0,
         }
     }
 }
@@ -163,6 +183,15 @@ impl GlobalWorkspace {
 
     pub fn spontaneous_count(&self) -> u32 {
         self.runtime.spontaneous_count()
+    }
+
+    pub fn apply_resonance_feedback(&mut self, resonance_milli: i32, synchrony_milli: i32) {
+        self.external_resonance_milli = resonance_milli.clamp(0, 1000);
+        self.external_synchrony_milli = synchrony_milli.clamp(0, 1000);
+    }
+
+    pub fn autobiography(&self) -> &crate::meta_observer::AutobiographicalSelf {
+        &self.meta_observer.self_model
     }
 
     pub fn geodesic_steps(&self) -> u64 {

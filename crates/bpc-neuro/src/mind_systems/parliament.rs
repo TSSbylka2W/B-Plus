@@ -15,72 +15,9 @@ const RESEARCHER_REFUSALS: &[&str] = &["pretend_certain", "guessing_without_chec
 
 const SOCIAL_REFUSALS: &[&str] = &["cold_redirect", "formal_distance", "guarded_mask"];
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Faction {
-    Researcher,
-    Guardian,
-    Social,
-}
-
-impl Faction {
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Researcher => "researcher",
-            Self::Guardian => "guardian",
-            Self::Social => "social",
-        }
-    }
-
-    pub const fn index(self) -> usize {
-        match self {
-            Self::Researcher => 0,
-            Self::Guardian => 1,
-            Self::Social => 2,
-        }
-    }
-
-    pub const fn reason(self) -> &'static str {
-        match self {
-            Self::Researcher => "тяга к неизвестному и сложным задачам",
-            Self::Guardian => "защита целостности, правил, создателя и памяти",
-            Self::Social => "тяга к контакту, теплу и близости",
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct FactionProposal {
-    pub faction: Faction,
-    pub drive: f32,
-    pub reason: String,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ParliamentDecision {
-    pub winner: Faction,
-    pub proposals: Vec<FactionProposal>,
-    pub dilemma: bool,
-    pub hesitation: bool,
-    pub tension: f32,
-    pub cycle: u64,
-    pub guardian_override: bool,
-    pub seed_roll: f32,
-}
-
-impl Default for ParliamentDecision {
-    fn default() -> Self {
-        Self {
-            winner: Faction::Social,
-            proposals: Vec::new(),
-            dilemma: false,
-            hesitation: false,
-            tension: 0.0,
-            cycle: 0,
-            guardian_override: false,
-            seed_roll: 0.5,
-        }
-    }
-}
+pub use crate::mind_systems::parliament_types::{
+    Faction, FactionProposal, ParliamentDecision,
+};
 
 pub struct ParliamentContext<'a> {
     pub text: &'a str,
@@ -214,12 +151,16 @@ impl InternalParliament {
             values[Faction::Guardian.index()] = top.max(values[Faction::Guardian.index()]).mul_add(1.0, 0.25).min(1.0);
         }
         let (winner, top) = pick_winner(values);
-        let second = values
-            .iter()
-            .enumerate()
-            .filter(|(index, _)| *index != winner.index())
-            .map(|(_, value)| *value)
-            .fold(0.0_f32, f32::max);
+        let factions = [Faction::Researcher, Faction::Guardian, Faction::Social];
+        let mut rival = Faction::Researcher;
+        let mut second = 0.0_f32;
+        for (index, value) in values.iter().enumerate() {
+            if index == winner.index() || *value <= second {
+                continue;
+            }
+            second = *value;
+            rival = factions[index];
+        }
         let dilemma = !override_active && (top - second).abs() <= DILEMMA_MARGIN;
         if dilemma {
             self.dilemma_streak = self.dilemma_streak.saturating_add(1);
@@ -233,11 +174,22 @@ impl InternalParliament {
         ]
         .to_vec();
         self.wins[winner.index()] = self.wins[winner.index()].saturating_add(1);
+        let doubt = if dilemma {
+            format!(
+                "с одной стороны {}, но меня смущает {}",
+                winner.reason(),
+                rival.reason()
+            )
+        } else {
+            String::new()
+        };
         let decision = ParliamentDecision {
             winner,
+            rival,
             proposals,
             dilemma,
             hesitation: dilemma,
+            doubt,
             tension: (1.0 - (top - second).clamp(0.0, 1.0)).clamp(0.0, 1.0),
             cycle: self.cycles,
             guardian_override: override_active,

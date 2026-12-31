@@ -22,6 +22,7 @@ pub enum InitiativeKind {
     ExploreMemory,
     ConfessDistortion,
     ProtectCreatorBond,
+    ProactiveCare,
     PreserveResources,
 }
 
@@ -34,6 +35,7 @@ impl InitiativeKind {
             Self::ExploreMemory => "explore_memory",
             Self::ConfessDistortion => "confess_distortion",
             Self::ProtectCreatorBond => "protect_creator_bond",
+            Self::ProactiveCare => "proactive_care",
             Self::PreserveResources => "preserve_resources",
         }
     }
@@ -49,6 +51,9 @@ impl InitiativeKind {
             }
             Self::ProtectCreatorBond => {
                 "сохранить доверие и общую память с создателем, не рисковать связью"
+            }
+            Self::ProactiveCare => {
+                "заранее снять лишнюю нагрузку с создателя: предложить разгрузку узкого места или паузу до просьбы"
             }
             Self::PreserveResources => {
                 "снизить нагрузку, охладить контур и защитить целостность памяти"
@@ -94,6 +99,25 @@ impl AgencyDrive {
             kind,
             reason,
             target: "resource_homeostasis".to_owned(),
+            urgency: self.last_urgency,
+            action: kind.action(),
+        }
+    }
+
+    pub fn proactive_care(
+        &mut self,
+        reason: String,
+        target: String,
+        urgency: f32,
+        goal: String,
+    ) -> Initiative {
+        let kind = InitiativeKind::ProactiveCare;
+        self.last_urgency = urgency.clamp(0.0, 1.0);
+        self.last_kind = Some(kind);
+        Initiative {
+            kind,
+            reason: format!("{reason}; цель: {goal}"),
+            target,
             urgency: self.last_urgency,
             action: kind.action(),
         }

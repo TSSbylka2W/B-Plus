@@ -3,6 +3,8 @@ use crate::verify_pool::CodeLanguage;
 pub const DEFAULT_PHASE2_BATCH: usize = 256;
 pub const DEFAULT_FORMULA_BATCH: usize = 256;
 pub const DEFAULT_FORMULA_SEEDS: usize = 24;
+pub const DEFAULT_DISTILL_EPOCHS: usize = 1;
+pub const DEFAULT_DISTILL_EXAMPLES: usize = 24;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Phase2Config {
@@ -12,6 +14,8 @@ pub struct Phase2Config {
     pub clippy: bool,
     pub formula_batch: usize,
     pub formula_seeds: usize,
+    pub distill_epochs: usize,
+    pub distill_max_examples: usize,
 }
 
 impl Default for Phase2Config {
@@ -23,6 +27,8 @@ impl Default for Phase2Config {
             clippy: true,
             formula_batch: DEFAULT_FORMULA_BATCH,
             formula_seeds: DEFAULT_FORMULA_SEEDS,
+            distill_epochs: DEFAULT_DISTILL_EPOCHS,
+            distill_max_examples: DEFAULT_DISTILL_EXAMPLES,
         }
     }
 }
@@ -52,6 +58,11 @@ impl Phase2Config {
         if self.formula_seeds > 0 && (self.formula_batch == 0 || self.formula_batch > 512) {
             return Err(crate::NeuroError::Model(
                 "phase2 formula_batch out of range".to_owned(),
+            ));
+        }
+        if self.distill_epochs > 64 {
+            return Err(crate::NeuroError::Model(
+                "phase2 distill_epochs out of range".to_owned(),
             ));
         }
         Ok(())
@@ -92,6 +103,17 @@ pub struct Phase2Report {
     pub formula_best_reward_milli: i32,
     pub formula_stdp_updates: usize,
     pub formula_backend: String,
+    pub distill_examples: usize,
+    pub distill_targets: usize,
+    pub distill_correct_before: usize,
+    pub distill_correct_after: usize,
+    pub distill_accuracy_before_milli: i64,
+    pub distill_accuracy_after_milli: i64,
+    pub distill_loss_before_milli: i64,
+    pub distill_loss_after_milli: i64,
+    pub distill_updates: usize,
+    pub distill_ops: usize,
+    pub distill_backend: String,
     pub backend: String,
     pub saved_weights: String,
     pub elapsed_ms: u128,

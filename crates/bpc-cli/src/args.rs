@@ -190,6 +190,11 @@ pub enum Command {
         iterations: usize,
         clippy: bool,
     },
+    NeuroDistill {
+        epochs: usize,
+        limit: usize,
+        seed: u64,
+    },
     NeuroLive {
         cycles: usize,
         interval_ms: usize,
@@ -201,6 +206,7 @@ pub enum Command {
         auto_iterations: usize,
         auto_samples: usize,
         auto_seed: u64,
+        say: Option<String>,
     },
     NeuroCodeAgent {
         language: String,

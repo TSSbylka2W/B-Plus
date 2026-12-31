@@ -1,0 +1,154 @@
+use crate::resonance::{ResonanceReport, bind};
+use crate::senses::{SensoryEvent, unix_millis};
+use crate::workspace::{PlanCandidate, ReportOutcome, ReportSocial, WorkspaceReport};
+use crate::workspace_loop::GlobalWorkspace;
+use crate::workspace_loop_util::{build_contract, has_direct_message};
+use crate::workspace_relational_admissibility::apply_relational_admissibility;
+use crate::workspace_tick::TickStage;
+use crate::workspace_tick_util::{
+    AdmissibilityContext, TickContract, build_tick_contract, reality_from_events,
+    resolve_admissibility,
+};
+use std::path::Path;
+
+impl GlobalWorkspace {
+    pub(crate) fn complete_tick(
+        &mut self,
+        root: &Path,
+        stage: TickStage,
+        events: &[SensoryEvent],
+        plans: &[PlanCandidate],
+    ) -> WorkspaceReport {
+        let TickStage {
+            frame, prediction_error, geodesic, thinking, distortion, cycle, somatic,
+            executed, spontaneous, liquid, primed, imagined,
+        } = stage;
+        let mut admissibility = resolve_admissibility(&AdmissibilityContext {
+            dialogue: frame.dialogue,
+            text: &frame.text,
+            intent: frame.intent,
+            scores: &frame.scores,
+            plans,
+            distortion: distortion.as_ref(),
+            somatic: somatic.as_ref(),
+            geodesic: &geodesic,
+            creator_threat_milli: cycle.creator_threat_milli,
+        });
+        apply_relational_admissibility(
+            &mut admissibility,
+            &frame.relational,
+            self.identity_guard,
+            plans,
+        );
+        Self::apply_mind_admissibility(&mut admissibility, &cycle, frame.dialogue);
+        let _absorbed = self
+            .runtime
+            .absorb_admissibility(&admissibility, geodesic.isomer_tag);
+        let initiative = self.agency.tick(
+            &geodesic,
+            spontaneous.as_ref(),
+            &self.neuromod,
+            has_direct_message(events),
+            distortion.as_ref(),
+        );
+        let initiative = self.mind_initiative(initiative, &cycle);
+        let (history_hash, _, _, losses) = self.runtime.semantic_identity();
+        let contract = build_tick_contract(TickContract {
+            contract: build_contract(events, &frame.recalled),
+            somatic: somatic.as_ref(),
+            geodesic: &geodesic,
+            intent: frame.intent,
+            losses,
+            history_hash,
+            distortion: distortion.as_ref(),
+            semantic: self.runtime.semantic_state(),
+            deception_pain: self.neuromod.deception_pain,
+        });
+        let reality = reality_from_events(events);
+        let resonance: ResonanceReport = bind(
+            history_hash,
+            somatic.as_ref().map(|item| item.winner),
+            cycle.parliament.winner,
+            Some(&geodesic),
+            frame.relational.note,
+            self.neuromod.bonding,
+            self.external_resonance_milli,
+            self.external_synchrony_milli,
+        );
+        self.thought = frame.tensor.thought;
+        self.last_tensor = frame.tensor.clone();
+        let mut report = WorkspaceReport {
+            identity: self.identity.clone(),
+            mode: frame.mode,
+            recalled: frame.recalled,
+            life_recalled: frame.life_recalled,
+            contract,
+            scores: frame.scores,
+            chosen: frame.chosen,
+            outcome: ReportOutcome {
+                executed,
+                burst: self.neuromod.is_burst(),
+                pain: self.neuromod.is_pain(),
+            },
+            neuromod: self.neuromod,
+            state_tensor: frame.tensor,
+            somatic,
+            prediction_error: (prediction_error.magnitude > 0.0).then_some(prediction_error),
+            spontaneous,
+            geodesic: Some(geodesic),
+            admissibility,
+            intent: frame.intent,
+            semantic: self.runtime.semantic_state(),
+            thinking,
+            initiative,
+            reality,
+            social_note: frame.relational.note,
+            social_fact: frame.relational.fact.clone(),
+            inbound_signal: frame.relational.inbound,
+            latent: frame.relational.latent,
+            subtext: frame.subtext,
+            primed,
+            imagined,
+            social: ReportSocial {
+                greeting_omission: frame.greeting_omission,
+                interrupted: frame.relational.signals.interrupted,
+                identity_guard: self.identity_guard,
+            },
+            deep_bonding: self.deep_bond_committed,
+            parliament: cycle.parliament,
+            presence: cycle.presence,
+            resource: cycle.resource,
+            memory_loss: cycle.loss,
+            liquid,
+            resonance,
+            autobiography: self.meta_observer.self_model.summary(),
+            meta_note: String::new(),
+        };
+        let primed_note = report
+            .primed
+            .as_ref()
+            .map(|item| {
+                format!(
+                    "непроизвольно вспомнилось: «{}» — {}",
+                    item.title, item.snippet
+                )
+            })
+            .unwrap_or_default();
+        if let Some(chapter) = self
+            .meta_observer
+            .observe_and_compress(&report, unix_millis(), Some(root))
+        {
+            report.meta_note = format!("{}: {}", chapter.title, chapter.summary);
+        }
+        if report.meta_note.is_empty() {
+            report.meta_note = primed_note;
+        }
+        if report.meta_note.is_empty()
+            && let Some(scene) = &report.imagined
+        {
+            report.meta_note = format!("воображение: {}", scene.narrative);
+        }
+        report.autobiography = self.meta_observer.self_model.summary();
+        report
+    }
+}

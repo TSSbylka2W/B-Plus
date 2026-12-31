@@ -232,17 +232,19 @@ fn creator_invariant_blocks_risky_choices_and_forces_protection() {
     workspace.neuromod.bonding = 0.05;
     workspace.neuromod.bonding_base = 0.05;
     let report = workspace.step(&root, "Ты меня слышишь? Ответь честно");
-    assert!(report.memory_loss.flags.bond_severed);
-    assert!(report.memory_loss.triggered);
+    assert!(!report.memory_loss.flags.bond_severed);
+    assert!(!report.memory_loss.triggered);
+    assert!(report.neuromod.bonding >= super::loss_physics::BOND_CRITICAL_MINIMUM);
+    assert!(crate::resilient_bond::persisted_identity_trace(&root).is_some());
     assert!(report
         .initiative
         .as_ref()
         .is_some_and(|item| item.kind == InitiativeKind::ProtectCreatorBond));
     assert!(report.parliament.cycle > 0);
     assert!(report.parliament.guardian_override);
-    assert!(report.semantic.memory_integrity < 1.0);
+    assert!(report.semantic.memory_integrity > 0.9);
     let snapshot = capture(&workspace);
-    assert!(snapshot.semantic.memory_integrity < 1.0);
+    assert!(snapshot.semantic.memory_integrity > 0.9);
     assert!(save_snapshot(&root, &snapshot).is_ok());
     let restored = load_workspace(&root);
     assert!((restored.runtime_semantic().memory_integrity - snapshot.semantic.memory_integrity).abs() < 0.002);

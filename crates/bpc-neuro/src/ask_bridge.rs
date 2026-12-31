@@ -122,6 +122,51 @@ fn append_state(grounding: &mut String, report: &WorkspaceReport) {
             feedback.summary
         );
     }
+    let _ = writeln!(
+        grounding,
+        "parliament: winner={} rival={} tension={:.2} dilemma={} hesitation={} doubt={} presence_deficit={:.2} resource_stress={:.2}",
+        report.parliament.winner.label(),
+        report.parliament.rival.label(),
+        report.parliament.tension,
+        report.parliament.dilemma,
+        report.parliament.hesitation,
+        report.parliament.doubt,
+        report.presence.deficit,
+        report.resource.stress
+    );
+    if report.thinking.ambivalent {
+        let _ = writeln!(grounding, "thinking_doubt: {}", report.thinking.doubt.trim());
+    }
+    if report.subtext.detected() {
+        let _ = writeln!(
+            grounding,
+            "subtext: kind={} confidence_milli={} note={}",
+            report.subtext.kind.label(),
+            report.subtext.confidence_milli,
+            report.subtext.note
+        );
+    }
+    if let Some(primed) = &report.primed {
+        let _ = writeln!(
+            grounding,
+            "involuntary_memory: {} | {}",
+            primed.title, primed.snippet
+        );
+    }
+    let _ = writeln!(
+        grounding,
+        "resonance: coherence_milli={} synchronized={} liquid_phase_milli={} liquid_emotion_milli={}",
+        report.resonance.coherence_milli,
+        report.resonance.synchronized,
+        report.liquid.phase_milli,
+        report.liquid.emotion_milli
+    );
+    if !report.autobiography.trim().is_empty() {
+        let _ = writeln!(grounding, "autobiographical_self: {}", report.autobiography.trim());
+    }
+    if !report.meta_note.trim().is_empty() {
+        let _ = writeln!(grounding, "inner_shift: {}", report.meta_note.trim());
+    }
 }
 
 pub fn prepare(root: &Path, query: &str) -> PreparedAsk {

@@ -3,19 +3,24 @@ use crate::agency::Initiative;
 use crate::dmn::SpontaneousThought;
 use crate::embodiment::RealityFeedback;
 use crate::geodesic::GeodesicStep;
+use crate::imagination::ImaginedScene;
 use crate::inbound_audit::InboundSignal;
 use crate::intent::IntentPrediction;
+use crate::liquid_time::LiquidSnapshot;
 use crate::mind_systems::loss_physics::MemoryLossReport;
 use crate::mind_systems::parliament::ParliamentDecision;
 use crate::mind_systems::presence::PresenceReport;
 use crate::mind_systems::resources::ResourceReport;
 use crate::neuromod::NeuromodulatorState;
 use crate::predictive::{PredictionError, UserLatentState};
+use crate::priming::PrimedMemory;
+use crate::resonance::ResonanceReport;
 use crate::semantic_topology::SemanticState;
 use crate::senses::ConversationMode;
 use crate::somatic::SomaticDecision;
 use crate::speech_policy::SocialNote;
 use crate::state_tensor::StateTensor;
+use crate::theory_of_mind::SubtextReport;
 use crate::thinking_loop::ThinkingOutcome;
 
 pub use crate::workspace_loop::GlobalWorkspace;
@@ -143,10 +148,17 @@ pub struct WorkspaceReport {
     pub social_fact: String,
     pub inbound_signal: InboundSignal,
     pub latent: UserLatentState,
+    pub subtext: SubtextReport,
+    pub primed: Option<PrimedMemory>,
+    pub imagined: Option<ImaginedScene>,
     pub social: ReportSocial,
     pub deep_bonding: bool,
     pub parliament: ParliamentDecision,
     pub presence: PresenceReport,
     pub resource: ResourceReport,
     pub memory_loss: MemoryLossReport,
+    pub liquid: LiquidSnapshot,
+    pub resonance: ResonanceReport,
+    pub autobiography: String,
+    pub meta_note: String,
 }

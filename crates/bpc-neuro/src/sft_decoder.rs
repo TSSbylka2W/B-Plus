@@ -147,15 +147,22 @@ impl SftDecoder {
         let mut logits = vec![0.0_f32; vocab];
         let mut probs = vec![0.0_f32; vocab];
         let mut prev = self.start_row();
-        let mut out = Vec::new();
+        let mut out: Vec<(u32, f32)> = Vec::new();
         for step in 0..max_new.max(1) {
             self.prepare_input(base, prev, step, &mut input);
             self.hidden(&input, &mut hidden, &mut logits, &mut probs);
             let mut best_index = 0_usize;
             let mut best = f32::NEG_INFINITY;
             for (index, value) in probs.iter().enumerate() {
-                if *value > best {
-                    best = *value;
+                let mut score = *value;
+                if let Some(&token) = self.tokens.get(index) {
+                    let window_start = out.len().saturating_sub(4);
+                    if out[window_start..].iter().any(|recent| recent.0 == token) {
+                        score *= 0.2;
+                    }
+                }
+                if score > best {
+                    best = score;
                     best_index = index;
                 }
             }

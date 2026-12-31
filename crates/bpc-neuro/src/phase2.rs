@@ -126,6 +126,28 @@ fn summarize(
     report
 }
 
+fn run_distillation(
+    config: &Phase2Config,
+    brain: &mut BrainModel,
+    tasks: &[AgentTask],
+) -> Option<crate::brain_distill::DistillReport> {
+    if config.distill_epochs == 0 || config.distill_max_examples == 0 {
+        return None;
+    }
+    let examples = crate::distill_data::build_examples(tasks, config.distill_max_examples);
+    let tokenizer = crate::code_tokenizer::CodeTokenizer::seeded();
+    let distill_config = crate::brain_distill::DistillConfig {
+        epochs: config.distill_epochs,
+        ..crate::brain_distill::DistillConfig::default()
+    };
+    Some(crate::brain_distill::train_teacher_forced(
+        brain,
+        &tokenizer,
+        &examples,
+        &distill_config,
+    ))
+}
+
 pub fn run_phase2_with_tasks(
     root: &Path,
     sandbox: &Path,
@@ -136,8 +158,22 @@ pub fn run_phase2_with_tasks(
     let started = Instant::now();
     let mut brain = BrainModel::load_for_root(root)?;
     crate::golden::save_golden(root, &brain)?;
+    let distill = run_distillation(config, &mut brain, tasks);
     let results = run_phase2_tasks(sandbox, config, &mut brain, tasks)?;
     let mut report = summarize(results, String::new(), 0);
+    if let Some(found) = distill {
+        report.distill_examples = found.examples;
+        report.distill_targets = found.targets;
+        report.distill_correct_before = found.correct_before;
+        report.distill_correct_after = found.correct_after;
+        report.distill_accuracy_before_milli = found.accuracy_before_milli;
+        report.distill_accuracy_after_milli = found.accuracy_after_milli;
+        report.distill_loss_before_milli = found.loss_before_milli;
+        report.distill_loss_after_milli = found.loss_after_milli;
+        report.distill_updates = found.updates;
+        report.distill_ops = found.ops;
+        report.distill_backend = found.backend;
+    }
     if config.formula_seeds > 0 {
         let formula = crate::phase2_evolve::run_formula_search(root, config, &mut brain)?;
         report.formula_seeds = formula.seeds;
@@ -198,6 +234,8 @@ mod tests {
             clippy: false,
             formula_batch: 0,
             formula_seeds: 0,
+            distill_epochs: 0,
+            distill_max_examples: 0,
         };
         let results = run_phase2_tasks(&root, &config, &mut brain, &tasks).expect("phase2");
         assert_eq!(results.len(), 2);
@@ -237,6 +275,8 @@ mod tests {
             clippy: false,
             formula_batch: 0,
             formula_seeds: 0,
+            distill_epochs: 0,
+            distill_max_examples: 0,
         };
         let results = run_phase2_tasks(&root, &config, &mut brain, &tasks).expect("phase2");
         assert_eq!(results.len(), 14);

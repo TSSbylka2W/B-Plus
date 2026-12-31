@@ -272,6 +272,9 @@ pub fn semantic_candidates(
     }
     out.extend(crate::neuro_agent_constraints_graph::graph_candidates(task, contract, text));
     out.extend(crate::neuro_agent_constraints_struct::struct_candidates(task, text));
+    out.extend(crate::neuro_agent_constraints_primitives::primitive_candidates(
+        task, contract, text,
+    ));
     if let Some(source) = text_sum_candidate(task, contract, hints, text) {
         out.push(source);
     }

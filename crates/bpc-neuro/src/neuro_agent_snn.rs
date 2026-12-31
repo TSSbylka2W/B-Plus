@@ -22,6 +22,12 @@ mod step;
 mod neuro_agent_snn_types;
 #[path = "neuro_agent_snn_grammar.rs"]
 mod grammar;
+#[path = "neuro_agent_snn_full.rs"]
+mod full;
+#[path = "neuro_agent_snn_full_beam.rs"]
+mod full_beam;
+#[path = "neuro_agent_snn_full_mcts.rs"]
+mod full_mcts;
 
 pub const DECODE_MAX_TOKENS: usize = 48;
 const MAX_ATTENTION_STEPS: usize = 512;
@@ -233,6 +239,15 @@ pub fn decode_batch(
     };
     let token_logits = gpu_logits.as_ref();
     let prefix_logits = token_logits.and_then(|gpu| gpu.logits(&prefix_tokens).ok());
+    let full_request = full::FullRequest {
+        brain,
+        tokenizer,
+        language: request.language,
+        signature: request.signature,
+        gpu: token_logits,
+        prompt_logits: prefix_logits.as_deref(),
+        prompt_tokens: &prefix_tokens,
+    };
     let mut sources = Vec::with_capacity(batch);
     for index in 0..batch {
         let seed = hash_word(
@@ -241,21 +256,26 @@ pub fn decode_batch(
                 .wrapping_add(hash_text(&header))
                 .wrapping_add(hash_text(request.task)),
         );
-        let context = DecodeContext {
-            brain,
-            tokenizer,
-            state: &state,
-            contract: &contract,
-            language: request.language,
-            prompt_text: &prompt_text,
-            prefix_tokens: &prefix_tokens,
-            task_text: request.task,
-            batch_index: index,
-            seed,
-            token_logits,
-            prefix_logits: prefix_logits.as_deref(),
+        let source = if index % 2 == 0 {
+            full::decode_full(&full_request, index / 2, seed)
+        } else {
+            let context = DecodeContext {
+                brain,
+                tokenizer,
+                state: &state,
+                contract: &contract,
+                language: request.language,
+                prompt_text: &prompt_text,
+                prefix_tokens: &prefix_tokens,
+                task_text: request.task,
+                batch_index: index,
+                seed,
+                token_logits,
+                prefix_logits: prefix_logits.as_deref(),
+            };
+            decode_one(&context)
         };
-        sources.push(decode_one(&context));
+        sources.push(source);
     }
     (backend, sources)
 }

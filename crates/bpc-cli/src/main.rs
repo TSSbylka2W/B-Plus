@@ -60,6 +60,7 @@ mod neuro_chat;
 mod neuro_cmd;
 mod neuro_migrate;
 mod neuro_corpus;
+mod neuro_distill;
 mod neuro_phase1;
 mod neuro_phase2;
 mod neuro_http;

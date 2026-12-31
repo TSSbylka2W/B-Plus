@@ -1,6 +1,7 @@
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::code_tokenizer::CodeTokenizer;
-use crate::truth_audit::audit_replay;
+use crate::senses::unix_millis;
+use crate::truth_audit::{DeceptionConflict, audit_replay};
 use crate::workspace_loop::GlobalWorkspace;
 use crate::Result;
 use bpc_vault::{LIFE_PREFIX, LifeEpisode, append_episode, timeline};
@@ -18,6 +19,7 @@ pub struct NightReplayReport {
     pub vocabulary_tokens: usize,
     pub habit_boosts: usize,
     pub intuition_bias: i32,
+    pub belief_revisions: usize,
 }
 
 fn story_of(body: &str) -> &str {
@@ -49,14 +51,17 @@ fn replay_node(
     error_evidence: &str,
     report: &mut NightReplayReport,
     seen: &mut BTreeMap<u32, u32>,
-) {
+) -> Option<DeceptionConflict> {
     let tokens = tokenizer.encode(story);
     if tokens.len() < 2 {
-        return;
+        return None;
     }
     let conflict = audit_replay(story, error_evidence);
+    let mut revision = None;
     let (reward, matched_conflict) = if let Some(record) = &conflict {
         report.conflicts = report.conflicts.saturating_add(1);
+        report.belief_revisions = report.belief_revisions.saturating_add(1);
+        revision = Some(record.clone());
         (-record.severity_milli.max(300), true)
     } else if failed_text(story) || valence < -0.25 {
         (-320, false)
@@ -89,6 +94,18 @@ fn replay_node(
         let entry = seen.entry(*token).or_insert(0);
         *entry = entry.saturating_add(1);
     }
+    revision
+}
+
+fn record_belief_revision(root: &Path, conflict: &DeceptionConflict) {
+    let summary = format!(
+        "пересмотр прежнего вывода: было «{}», но новый опыт показывает «{}» (источник: {})",
+        conflict.claim, conflict.reality, conflict.source
+    );
+    let mut episode = LifeEpisode::new(unix_millis(), -0.35, 0.45, "belief_revision", summary);
+    episode.tags.push("belief_revision".to_owned());
+    episode.tags.push("night_replay".to_owned());
+    let _ = append_episode(root, &episode);
 }
 
 pub fn replay_night(
@@ -123,7 +140,7 @@ pub fn replay_night(
         } else {
             error_evidence.as_str()
         };
-        replay_node(
+        if let Some(conflict) = replay_node(
             model,
             tokenizer,
             story,
@@ -131,14 +148,16 @@ pub fn replay_night(
             reality,
             &mut report,
             &mut seen,
-        );
+        ) {
+            record_belief_revision(root, &conflict);
+        }
     }
     report
 }
 
 fn record_report(root: &Path, report: &NightReplayReport, now_millis: u64) {
     let summary = format!(
-        "episodes={} replayed={} conflicts={} positive={} negative={} updates={} vocab={} habits={} intuition={}",
+        "episodes={} replayed={} conflicts={} positive={} negative={} updates={} vocab={} habits={} intuition={} revisions={}",
         report.episodes,
         report.replayed,
         report.conflicts,
@@ -147,7 +166,8 @@ fn record_report(root: &Path, report: &NightReplayReport, now_millis: u64) {
         report.weight_updates,
         report.vocabulary_tokens,
         report.habit_boosts,
-        report.intuition_bias
+        report.intuition_bias,
+        report.belief_revisions
     );
     let valence = if report.conflicts > 0 { -0.25 } else { 0.35 };
     let mut episode = LifeEpisode::new(now_millis, valence, 0.35, "dmn_night_replay", summary);

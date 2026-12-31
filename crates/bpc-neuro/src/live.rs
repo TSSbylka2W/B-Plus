@@ -27,6 +27,7 @@ pub struct LiveConfig {
     pub auto_iterations: usize,
     pub auto_samples: usize,
     pub auto_seed: u64,
+    pub say: Vec<String>,
 }
 
 impl Default for LiveConfig {
@@ -46,6 +47,7 @@ impl Default for LiveConfig {
             auto_iterations: 4,
             auto_samples: 1,
             auto_seed: 0x0011_5eed_1234_abcd,
+            say: Vec::new(),
         }
     }
 }
@@ -86,6 +88,16 @@ pub struct LiveReport {
     pub night_weight_updates: usize,
     pub resource_preserve_cycles: usize,
     pub recovery_cycles: usize,
+    pub spike_threads: usize,
+    pub resonance_milli: i32,
+    pub liquid_phase_milli: i32,
+    pub last_voice: String,
+    pub initiative_message: String,
+    pub voice_error: String,
+    pub autobiography: String,
+    pub proactive_care_actions: usize,
+    pub proactive_idle_streak: u32,
+    pub last_care_target: String,
 }
 
 const SLEEP_EVERY_CYCLES: usize = 60;
@@ -121,6 +133,8 @@ pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
     let mut attention = SpikingAttention::new().ok();
     let mut workspace = GlobalWorkspace::new();
     workspace.set_thermal_config(config.thermal);
+    let spike = crate::spike_runtime::SpikeRuntime::start(Default::default())
+        .map_err(crate::NeuroError::Model)?;
     let mut watcher = FileWatcher::new();
     let mut tempo = DeveloperTempo::new();
     let mut report = LiveReport::default();
@@ -129,20 +143,28 @@ pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
     let summary =
         "live deliberation loop trains Rust branch: pub fn live_probe(value: i64) -> i64 { value + 1 }";
     let mut completed = 0_usize;
+    let mut spoken = 0_usize;
     while config.cycles == 0 || completed < config.cycles {
         let (sample, paused) = wait_for_resources(config, &mut attention);
         report.paused_cycles = report.paused_cycles.saturating_add(paused);
         for _ in 0..paused.min(4) {
             workspace.signal_stop_threat();
+            spike.stimulate_input(0.8);
         }
         workspace.set_thermal_sample(Some(sample.clone()));
         let events = watcher.snapshot(root);
         tempo.observe_all(&events);
-        let cognitive = workspace.run_tick_with_senses(root, &events, &[], summary, false, &tempo);
-        cognitive.neuromod.sync_legacy(&mut neuromod);
-        if cognitive.resource.flags.preserve_mode {
-            report.resource_preserve_cycles = report.resource_preserve_cycles.saturating_add(1);
+        crate::live_bridge::sync_spike(&spike, &mut workspace, &mut report, !events.is_empty());
+        if let Some(query) = config.say.get(spoken) {
+            crate::live_bridge::speak_query(&spike, root, query, &mut report);
+            spoken = spoken.saturating_add(1);
         }
+        let mut cognitive = workspace.run_tick_with_senses(root, &events, &[], summary, false, &tempo);
+        crate::live_care::observe_care(&mut workspace, &mut cognitive, &events, &sample, paused, &mut report);
+        report.autobiography = cognitive.autobiography.clone();
+        crate::live_bridge::speak_initiative(root, &cognitive, &mut report);
+        cognitive.neuromod.sync_legacy(&mut neuromod);
+        if cognitive.resource.flags.preserve_mode { report.resource_preserve_cycles = report.resource_preserve_cycles.saturating_add(1); }
         if let Some(thought) = &cognitive.spontaneous {
             report.spontaneous = report.spontaneous.saturating_add(1);
             report.last_thought.clone_from(&thought.text);

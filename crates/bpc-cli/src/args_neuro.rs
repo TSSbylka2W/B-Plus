@@ -15,6 +15,7 @@ where
         "sft" => neuro_sft(iter),
         "phase1" => neuro_phase1(iter),
         "phase2" => neuro_phase2(iter),
+        "distill" => neuro_distill(iter),
         "live" => neuro_live(iter),
         "corpus" => neuro_corpus(iter),
         "agent" => neuro_agent(iter),
@@ -80,6 +81,44 @@ where
         }
     }
     Ok(Command::NeuroSft { epochs, limit })
+}
+
+fn neuro_distill<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut epochs = 1_usize;
+    let mut limit = 24_usize;
+    let mut seed = 0x0011_5eed_1234_abcd_u64;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = flag_value(&arg, "--epochs") {
+            epochs = parse_usize(&value, "--epochs")?;
+        } else if arg == "--epochs" {
+            epochs = parse_usize(&next_value(iter, "--epochs")?, "--epochs")?;
+        } else if let Some(value) = flag_value(&arg, "--limit") {
+            limit = parse_usize(&value, "--limit")?;
+        } else if arg == "--limit" {
+            limit = parse_usize(&next_value(iter, "--limit")?, "--limit")?;
+        } else if let Some(value) = flag_value(&arg, "--seed") {
+            seed = value
+                .parse::<u64>()
+                .map_err(|_| format!("invalid value `{value}` for `--seed`"))?;
+        } else if arg == "--seed" {
+            let value = next_value(iter, "--seed")?;
+            seed = value
+                .parse::<u64>()
+                .map_err(|_| format!("invalid value `{value}` for `--seed`"))?;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else {
+            return Err(format!("unexpected argument `{arg}`"));
+        }
+    }
+    Ok(Command::NeuroDistill {
+        epochs,
+        limit,
+        seed,
+    })
 }
 
 fn next_value<I>(iter: &mut I, flag: &str) -> Result<String, String>

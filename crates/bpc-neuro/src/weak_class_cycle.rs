@@ -69,7 +69,14 @@ pub fn training_tasks_for(class: &str, seed: u64, count: usize) -> Vec<AgentTask
     }
     let kind = class_kind(class);
     if kind == 3 {
-        return crate::phase2_random::random_training_tasks(seed, count);
+        let mut out = crate::curriculum::class_curriculum_tasks(class, seed, count);
+        if out.len() < count {
+            out.extend(crate::phase2_random::random_training_tasks(
+                seed ^ 0x51ED_270B,
+                count.saturating_sub(out.len()),
+            ));
+        }
+        return out;
     }
     let pool = crate::phase2_primitives::primitive_training_tasks(
         seed,

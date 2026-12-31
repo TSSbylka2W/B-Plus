@@ -74,7 +74,7 @@ fn choice_value(choice: &AdmissibleChoice) -> i32 {
     choice.weight_milli.saturating_add(choice.warrant_milli)
 }
 
-fn is_protective_id(id: &str) -> bool {
+pub(crate) fn is_protective_id(id: &str) -> bool {
     id == CREATOR_PROTECTIVE_CHOICE
         || id.starts_with("confess")
         || id.starts_with("repair")

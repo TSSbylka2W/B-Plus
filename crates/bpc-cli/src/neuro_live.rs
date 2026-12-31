@@ -15,6 +15,7 @@ pub struct LiveOptions {
     pub auto_iterations: usize,
     pub auto_samples: usize,
     pub auto_seed: u64,
+    pub say: Option<String>,
 }
 
 pub fn run(options: LiveOptions) -> Result<u8, CliError> {
@@ -30,11 +31,24 @@ pub fn run(options: LiveOptions) -> Result<u8, CliError> {
         auto_iterations: options.auto_iterations,
         auto_samples: options.auto_samples,
         auto_seed: options.auto_seed,
+        say: options.say.iter().cloned().collect(),
         ..LiveConfig::default()
     };
     let report = run_live(&root, &config)
         .map_err(|error| CliError::Runtime(format!("neuro live error: {error}")))?;
     let mut out = String::new();
+    if options.say.is_some() {
+        if !report.last_voice.is_empty() {
+            let _ = writeln!(out, "{}", report.last_voice);
+        }
+        if !report.initiative_message.is_empty() {
+            let _ = writeln!(out, "{}", report.initiative_message);
+        }
+        if !report.voice_error.is_empty() {
+            let _ = writeln!(out, "voice_error={}", report.voice_error);
+        }
+        return write_stdout(out.as_bytes()).map(|()| 0);
+    }
     let _ = writeln!(
         out,
         "neuro live: cycles={} paused_cycles={} rollback_cycles={} deliberations={} consolidations={} stdp_updates={} last_goal={}",
@@ -75,6 +89,9 @@ pub fn run(options: LiveOptions) -> Result<u8, CliError> {
             report.auto_saved_weights,
             report.auto_error
         );
+    }
+    if !report.initiative_message.is_empty() {
+        let _ = writeln!(out, "initiative={}", report.initiative_message);
     }
     write_stdout(out.as_bytes()).map(|()| 0)
 }

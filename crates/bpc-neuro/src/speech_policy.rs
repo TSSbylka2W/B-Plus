@@ -187,10 +187,54 @@ impl SpeechPolicy {
             );
         }
         directive.push_str(social_note.guideline());
+        if !report.autobiography.trim().is_empty() {
+            let _ = write!(
+                directive,
+                " Твоя автобиографическая память: {}.",
+                report.autobiography.trim()
+            );
+        }
+        if !report.meta_note.trim().is_empty() {
+            let _ = write!(directive, " Свежий внутренний сдвиг: {}.", report.meta_note.trim());
+        }
+        if report.parliament.dilemma && !report.parliament.doubt.trim().is_empty() {
+            let _ = write!(
+                directive,
+                " Внутреннее сомнение: {}. Не скрывай колебание, скажи прямо, что тебя смущает.",
+                report.parliament.doubt.trim()
+            );
+        } else if report.thinking.ambivalent && !report.thinking.doubt.trim().is_empty() {
+            let _ = write!(
+                directive,
+                " Мысль ещё не устоялась: {}.",
+                report.thinking.doubt.trim()
+            );
+        }
+        if report.subtext.detected() {
+            let _ = write!(
+                directive,
+                " Подтекст: {}. Подстройся бережно, не дави и не читай нотаций.",
+                report.subtext.note.trim()
+            );
+        }
+        if let Some(primed) = &report.primed {
+            let _ = write!(
+                directive,
+                " Непроизвольное воспоминание: «{}» — {}.",
+                primed.title, primed.snippet
+            );
+        }
+        if let Some(scene) = &report.imagined {
+            let _ = write!(
+                directive,
+                " Внутренний воображаемый образ (не факт, а сцена воображения): {}.",
+                scene.narrative
+            );
+        }
         if directive.chars().count() > 1500 {
             directive = directive.chars().take(1500).collect();
         }
-        Self {
+        let mut policy = Self {
             impulse,
             phase,
             unresolved,
@@ -200,7 +244,9 @@ impl SpeechPolicy {
             directive,
             cliche_penalty: POLICY_CLICHE_PENALTY,
             banned_ids: Vec::new(),
-        }
+        };
+        crate::resonance::apply_to_policy(&mut policy, report.resonance);
+        policy
     }
 
     #[must_use]

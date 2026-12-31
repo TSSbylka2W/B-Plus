@@ -43,6 +43,7 @@ pub(crate) struct MindCycle {
     pub(crate) parliament: ParliamentDecision,
     pub(crate) loss: MemoryLossReport,
     pub(crate) creator_threat_milli: i32,
+    pub(crate) priority_milli: i32,
     pub(crate) creator_active: bool,
 }
 
@@ -103,6 +104,15 @@ impl GlobalWorkspace {
             .presence
             .tick(now_millis, input_presence.contact, life_nodes, &mut self.neuromod);
         let _ = self.presence.apply_to_geodesic(geodesic, &mut self.neuromod);
+        let raw_bonding = self.neuromod.bonding;
+        let _ = crate::resilient_bond::stabilize_bond(
+            root,
+            &mut self.neuromod.bonding,
+            &mut self.neuromod.bonding_base,
+            geodesic.phase,
+            now_millis,
+            self.deep_bond_committed,
+        );
         let memory_nodes = vault_node_count(root);
         let sample = self.thermal_sample.clone();
         let config = self.thermal_config;
@@ -114,16 +124,17 @@ impl GlobalWorkspace {
             RESOURCE_MAX_VAULT_NODES,
             &mut self.neuromod,
         );
+        let mut threat_neuro = self.neuromod;
+        threat_neuro.bonding = raw_bonding;
         let threat = creator_threat(
-            &self.neuromod,
+            &threat_neuro,
             distortion_active,
             distortion_milli,
             self.identity_guard,
             presence.deficit,
             resource.stress,
         );
-        let threat_milli = threat_milli(threat);
-        let creator_active = self.creator_guard.observe(threat_milli);
+        let base_threat_milli = threat_milli(threat);
         let decision = self.parliament.deliberate(&ParliamentContext {
             text,
             unresolved: geodesic.unresolved,
@@ -140,20 +151,32 @@ impl GlobalWorkspace {
             resource_stress: resource.stress,
         });
         apply_parliament_bias(&decision, &mut self.neuromod);
-        let chaos = chaos_level(prediction_magnitude, &resource);
-        let loss = self.runtime.apply_loss_physics(
-            root,
-            self.neuromod.bonding,
-            distortion_active,
-            chaos,
-            now_millis,
-        );
+        let priority = if input_presence.dialogue {
+            crate::admissibility_priority::unconditional_priority_milli(
+                &decision,
+                &self.neuromod,
+            )
+        } else {
+            0
+        };
+        let threat_milli = base_threat_milli;
+        let creator_active = self.creator_guard.observe(threat_milli);
+        let loss = self
+            .runtime
+            .apply_loss_physics(
+                root,
+                self.neuromod.bonding,
+                distortion_active,
+                chaos_level(prediction_magnitude, &resource),
+                now_millis,
+            );
         MindCycle {
             presence,
             resource,
             parliament: decision,
             loss,
             creator_threat_milli: threat_milli,
+            priority_milli: priority,
             creator_active,
         }
     }
@@ -167,6 +190,10 @@ impl GlobalWorkspace {
             apply_parliament_admissibility(summary, &cycle.parliament);
         }
         apply_resource_admissibility(summary, &cycle.resource);
+        crate::admissibility_priority::enforce_unconditional_priority(
+            summary,
+            cycle.priority_milli,
+        );
     }
 
     pub(crate) fn mind_initiative(
