@@ -1,4 +1,7 @@
-use super::{CIRCUIT_COUNT, Circuit, SpikeRuntime, SpikeRuntimeConfig};
+use super::{
+    CIRCUIT_COUNT, Circuit, MAX_LOGICAL_THREADS, SpikeRuntime, SpikeRuntimeConfig,
+    planned_worker_count,
+};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -16,10 +19,11 @@ fn circuits_run_in_parallel_and_integrate_real_dt() -> Result<(), String> {
     let runtime = start_fast()?;
     let first = runtime.snapshot();
     assert!(first.living);
-    assert_eq!(first.thread_count, CIRCUIT_COUNT);
-    assert!(first.thread_count >= 7);
+    assert!(first.thread_count >= CIRCUIT_COUNT);
+    assert_eq!(first.thread_count, planned_worker_count(first.logical_cpu_width));
+    assert!(first.thread_count <= MAX_LOGICAL_THREADS);
     assert!(first.logical_cpu_width >= 1);
-    assert!(first.logical_cpu_width <= 44);
+    assert!(first.logical_cpu_width <= MAX_LOGICAL_THREADS);
     thread::sleep(Duration::from_millis(30));
     let second = runtime.snapshot();
     assert!(second.liquid.dt_millis > 0.0);

@@ -120,6 +120,36 @@ fn fallback_limits_to_four_and_prefers_function_name() {
 }
 
 #[test]
+fn complex_lifetime_contract_reaches_candidates() {
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/exam_task.rs",
+        "pub fn parse_packet<'a>(input: &'a [u8]) -> Result<(&'a [u8], usize), u8>",
+    )
+    .with_spec("zero-copy parser");
+    let plan = plan_task(&task, "");
+    let source = "pub fn parse_packet<'a>(input: &'a [u8]) -> Result<(&'a [u8], usize), u8> {\n    if input.len() < 2 {\n        return Err(0);\n    }\n    let len = usize::from(input[0]) * 256 + usize::from(input[1]);\n    if input.len() < len + 2 {\n        return Err(1);\n    }\n    Ok((&input[2..2 + len], len + 2))\n}\n";
+    let filtered = select_top(&task, &plan, vec![source.to_owned()], TOP_VERIFY);
+    assert_eq!(filtered.len(), 1);
+    assert!(filtered[0].contains("parse_packet"));
+}
+
+#[test]
+fn struct_and_impl_contracts_are_not_filtered_out() {
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/exam_task.rs",
+        "pub struct StreamDecoder",
+    )
+    .with_spec("streaming decoder");
+    let plan = plan_task(&task, "");
+    let source = "pub struct StreamDecoder {\n    count: usize,\n}\n\nimpl StreamDecoder {\n    pub fn new() -> Self {\n        Self { count: 0 }\n    }\n    pub fn feed(&mut self, data: &[u8]) -> usize {\n        let mut lines = 0usize;\n        for byte in data {\n            if *byte == b'\\n' {\n                lines += 1;\n                self.count += 1;\n            }\n        }\n        lines\n    }\n}\n";
+    let filtered = select_top(&task, &plan, vec![source.to_owned()], TOP_VERIFY);
+    assert_eq!(filtered.len(), 1);
+    assert!(filtered[0].contains("StreamDecoder"));
+}
+
+#[test]
 fn unbalanced_candidates_can_still_return_empty() {
     let task = AgentTask::new(
         CodeLanguage::Rust,

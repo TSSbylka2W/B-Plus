@@ -35,7 +35,7 @@ fn resonant_memory_becomes_inner_scene_and_respects_cooldown() {
     thought[..4].copy_from_slice(&embedded);
     let neuromod = NeuromodulatorState::new();
     let mut imagination = Imagination::new();
-    let first = imagination.observe(ImaginationInput {
+    let first = imagination.observe(&ImaginationInput {
         root: &root,
         thought: &thought,
         neuromod: &neuromod,
@@ -46,12 +46,12 @@ fn resonant_memory_becomes_inner_scene_and_respects_cooldown() {
     });
     assert!(first.is_some(), "resonant memory should surface as a scene");
     if let Some(scene) = first {
-        assert!(!scene.narrative.is_empty());
+        assert_ne!(scene.narrative, "");
         assert_eq!(scene.memory_id, node.id);
         assert!(scene.coherence_milli >= 420);
         assert_eq!(imagination.scenes(), 1);
     }
-    let during_cooldown = imagination.observe(ImaginationInput {
+    let during_cooldown = imagination.observe(&ImaginationInput {
         root: &root,
         thought: &thought,
         neuromod: &neuromod,
@@ -70,7 +70,7 @@ fn empty_vault_and_flat_thought_produce_no_imagination() {
     let neuromod = NeuromodulatorState::new();
     let mut imagination = Imagination::new();
     let thought = [0.0_f32; THOUGHT_DIM];
-    let empty = imagination.observe(ImaginationInput {
+    let empty = imagination.observe(&ImaginationInput {
         root: &root,
         thought: &thought,
         neuromod: &neuromod,
@@ -84,7 +84,7 @@ fn empty_vault_and_flat_thought_produce_no_imagination() {
         &root,
         &bpc_vault::LifeEpisode::new(1_700_000_000_000, 0.2, 0.3, "life", "обычный день"),
     );
-    let flat = imagination.observe(ImaginationInput {
+    let flat = imagination.observe(&ImaginationInput {
         root: &root,
         thought: &thought,
         neuromod: &neuromod,

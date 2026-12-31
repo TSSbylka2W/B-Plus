@@ -24,6 +24,7 @@ pub enum InitiativeKind {
     ProtectCreatorBond,
     ProactiveCare,
     PreserveResources,
+    BreakStagnation,
 }
 
 impl InitiativeKind {
@@ -37,6 +38,7 @@ impl InitiativeKind {
             Self::ProtectCreatorBond => "protect_creator_bond",
             Self::ProactiveCare => "proactive_care",
             Self::PreserveResources => "preserve_resources",
+            Self::BreakStagnation => "break_stagnation",
         }
     }
 
@@ -57,6 +59,9 @@ impl InitiativeKind {
             }
             Self::PreserveResources => {
                 "снизить нагрузку, охладить контур и защитить целостность памяти"
+            }
+            Self::BreakStagnation => {
+                "разорвать колею повторов: сменить ход мысли, проверить новую гипотезу и выйти за пределы ожидаемого"
             }
         }
     }
@@ -106,10 +111,10 @@ impl AgencyDrive {
 
     pub fn proactive_care(
         &mut self,
-        reason: String,
+        reason: &str,
         target: String,
         urgency: f32,
-        goal: String,
+        goal: &str,
     ) -> Initiative {
         let kind = InitiativeKind::ProactiveCare;
         self.last_urgency = urgency.clamp(0.0, 1.0);
@@ -118,6 +123,19 @@ impl AgencyDrive {
             kind,
             reason: format!("{reason}; цель: {goal}"),
             target,
+            urgency: self.last_urgency,
+            action: kind.action(),
+        }
+    }
+
+    pub fn break_stagnation(&mut self, reason: String, urgency: f32) -> Initiative {
+        let kind = InitiativeKind::BreakStagnation;
+        self.last_urgency = urgency.clamp(0.0, 1.0);
+        self.last_kind = Some(kind);
+        Initiative {
+            kind,
+            reason,
+            target: "stagnation_break".to_owned(),
             urgency: self.last_urgency,
             action: kind.action(),
         }

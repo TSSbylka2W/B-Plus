@@ -1,5 +1,5 @@
 use crate::life_graph::{
-    LIFE_PREFIX, load_or_build, parse_metric, parse_valence, replace_metric, save_vault,
+    LIFE_PREFIX, load_shared, parse_metric, parse_valence, replace_metric, save_vault,
 };
 use crate::model::{Node, Vault};
 use std::path::Path;
@@ -78,7 +78,7 @@ pub fn recall_life(root: &Path, query: &str, limit: usize) -> Vec<Node> {
     if limit == 0 {
         return Vec::new();
     }
-    let vault = load_or_build(root);
+    let vault = load_shared(root);
     rank_nodes(&vault, query, 0.0, limit)
         .into_iter()
         .map(|(_, node)| node)
@@ -109,7 +109,7 @@ pub fn recall_life_for_state(
     if limit == 0 {
         return Vec::new();
     }
-    let mut vault = load_or_build(root);
+    let mut vault = load_shared(root);
     let ranked = rank_nodes(&vault, query, valence, limit);
     let mut recalled = Vec::with_capacity(ranked.len());
     let mut changed = false;
@@ -119,7 +119,8 @@ pub fn recall_life_for_state(
         let old_hits = node.hits;
         reconsolidate(&mut node, valence, crate::query::unix_now().saturating_mul(1000));
         if node.body != old_body || node.stamp != old_stamp || node.hits != old_hits {
-            let _ = vault.update_node(index, node.clone());
+            let owned = std::sync::Arc::make_mut(&mut vault);
+            let _ = owned.update_node(index, node.clone());
             changed = true;
         }
         recalled.push(node);
@@ -131,11 +132,12 @@ pub fn recall_life_for_state(
 }
 
 pub fn timeline(root: &Path, limit: usize) -> Vec<Node> {
-    let vault = load_or_build(root);
+    let vault = load_shared(root);
     let mut nodes: Vec<Node> = vault
         .nodes
-        .into_iter()
+        .iter()
         .filter(|node| node.id.starts_with(LIFE_PREFIX))
+        .cloned()
         .collect();
     nodes.sort_by(|left, right| {
         right

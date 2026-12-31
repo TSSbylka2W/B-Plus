@@ -8,19 +8,19 @@ use crate::u32_to_usize;
 const MAX_PROMPT_TOKENS: usize = 192;
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
-pub(crate) struct EvalStats {
-    pub(crate) targets: usize,
-    pub(crate) correct: usize,
-    pub(crate) loss_milli: i64,
+pub struct EvalStats {
+    pub targets: usize,
+    pub correct: usize,
+    pub loss_milli: i64,
 }
 
-pub(crate) enum LogitSource<'a> {
+pub enum LogitSource<'a> {
     Gpu(GpuTokenLogits),
     Cpu(&'a BrainModel),
 }
 
 impl<'a> LogitSource<'a> {
-    pub(crate) fn new(model: &'a BrainModel, vocab: usize) -> Self {
+    pub fn new(model: &'a BrainModel, vocab: usize) -> Self {
         let neurons = model.shape.neurons;
         if neurons == vocab && neurons > 0 {
             let layer_ids = model.response_layers();
@@ -35,7 +35,7 @@ impl<'a> LogitSource<'a> {
         Self::Cpu(model)
     }
 
-    pub(crate) fn base(&self, tokens: &[u32], vocab: usize) -> Vec<i64> {
+    pub fn base(&self, tokens: &[u32], vocab: usize) -> Vec<i64> {
         match self {
             Self::Gpu(gpu) => gpu
                 .logits(tokens)
@@ -44,12 +44,40 @@ impl<'a> LogitSource<'a> {
         }
     }
 
-    pub(crate) fn row(&self, token: u32, position: usize, vocab: usize) -> Vec<i64> {
+    pub fn row(&self, token: u32, position: usize, vocab: usize) -> Vec<i64> {
         match self {
             Self::Gpu(gpu) => gpu
                 .token_logits(token, position)
                 .unwrap_or_else(|_| vec![0_i64; vocab]),
             Self::Cpu(model) => cpu_row(model, token, position, vocab),
+        }
+    }
+
+    pub fn rows_for(
+        &self,
+        tokens: &[u32],
+        start_position: usize,
+        vocab: usize,
+    ) -> Vec<Vec<i64>> {
+        if tokens.is_empty() {
+            return Vec::new();
+        }
+        match self {
+            Self::Gpu(gpu) => gpu.token_rows_batch(tokens, start_position).unwrap_or_else(|_| {
+                tokens.iter().map(|_| vec![0_i64; vocab]).collect()
+            }),
+            Self::Cpu(model) => tokens
+                .iter()
+                .enumerate()
+                .map(|(offset, &token)| {
+                    cpu_row(
+                        model,
+                        token,
+                        start_position.saturating_add(offset),
+                        vocab,
+                    )
+                })
+                .collect(),
         }
     }
 }
@@ -76,7 +104,7 @@ fn cpu_row(model: &BrainModel, token: u32, position: usize, vocab: usize) -> Vec
     out
 }
 
-pub(crate) fn best_other(logits: &[i64], target: u32) -> (usize, i64) {
+pub fn best_other(logits: &[i64], target: u32) -> (usize, i64) {
     let target_index = u32_to_usize(target);
     let mut best = 0_usize;
     let mut best_value = i64::MIN;
@@ -92,17 +120,17 @@ pub(crate) fn best_other(logits: &[i64], target: u32) -> (usize, i64) {
     (best, best_value)
 }
 
-pub(crate) fn advance(logits: &mut [i64], row: Vec<i64>) {
+pub fn advance(logits: &mut [i64], row: Vec<i64>) {
     for (slot, delta) in logits.iter_mut().zip(row) {
         *slot = slot.saturating_add(delta);
     }
 }
 
-pub(crate) fn pre_key(token: u32, position: usize, neurons: usize) -> usize {
+pub fn pre_key(token: u32, position: usize, neurons: usize) -> usize {
     u32_to_usize(token).wrapping_add(position) % neurons
 }
 
-pub(crate) fn prepare_examples(
+pub fn prepare_examples(
     examples: &[DistillExample],
     vocab: usize,
 ) -> Vec<DistillExample> {
@@ -163,7 +191,8 @@ fn evaluate_example(
     if logits.len() != vocab {
         return;
     }
-    for (index, &target) in example.response.iter().enumerate() {
+    let rows = source.rows_for(&example.response, example.prompt.len(), vocab);
+    for (&target, row) in example.response.iter().zip(rows) {
         let target_index = u32_to_usize(target);
         let Some(&target_logit) = logits.get(target_index) else {
             break;
@@ -184,13 +213,11 @@ fn evaluate_example(
         let gap = target_logit.saturating_sub(other_logit);
         let deficit = margin.saturating_sub(gap).max(0);
         stats.loss_milli = stats.loss_milli.saturating_add(deficit);
-        let position = example.prompt.len().saturating_add(index);
-        let row = source.row(target, position, vocab);
         advance(&mut logits, row);
     }
 }
 
-pub(crate) fn evaluate(
+pub fn evaluate(
     model: &BrainModel,
     vocab: usize,
     examples: &[DistillExample],

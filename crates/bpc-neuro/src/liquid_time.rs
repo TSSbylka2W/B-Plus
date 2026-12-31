@@ -94,7 +94,7 @@ impl LiquidNeuron {
         let decay = (-dt / self.tau_millis.max(1.0)).exp();
         let before = self.potential;
         let target = self.rest + drive;
-        let next = target + (before - target) * decay;
+        let next = (before - target).mul_add(decay, target);
         self.velocity = if dt > 0.001 {
             (next - before) / dt
         } else {
@@ -175,8 +175,8 @@ impl LiquidMind {
         let emotion_drive = impulse * dt * 0.0024;
         self.emotion_velocity = (self.emotion_velocity + emotion_drive) * decay;
         self.emotion = (self.emotion + self.emotion_velocity * dt / 1000.0).clamp(0.0, 1.5);
-        let target = (0.18 + impulse * 0.22).min(1.0);
-        self.arousal = (self.arousal * decay + target * (1.0 - decay)).clamp(0.0, 1.0);
+        let target = impulse.mul_add(0.22, 0.18).min(1.0);
+        self.arousal = target.mul_add(1.0 - decay, self.arousal * decay).clamp(0.0, 1.0);
         LiquidSnapshot {
             dt_millis: dt,
             phase_milli: f32_to_milli_unit(self.phase),

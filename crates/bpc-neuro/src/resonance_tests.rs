@@ -1,4 +1,4 @@
-use super::{RESONANCE_THRESHOLD_MILLI, apply_to_policy, bind};
+use super::{ExternalResonance, RESONANCE_THRESHOLD_MILLI, apply_to_policy, bind};
 use crate::mind_systems::parliament::Faction;
 use crate::social_note::SocialNote;
 use crate::somatic::ImpulseKind;
@@ -26,8 +26,10 @@ fn external_synchrony_binds_impulse_when_threshold_reached() {
         None,
         SocialNote::DeepBondingOpenness,
         0.8,
-        0,
-        0,
+        ExternalResonance {
+            resonance_milli: 0,
+            synchrony_milli: 0,
+        },
     );
     assert!(!calm.synchronized);
     assert!(calm.impulse.is_none());
@@ -38,8 +40,10 @@ fn external_synchrony_binds_impulse_when_threshold_reached() {
         None,
         SocialNote::DeepBondingOpenness,
         0.8,
-        800,
-        900,
+        ExternalResonance {
+            resonance_milli: 800,
+            synchrony_milli: 900,
+        },
     );
     assert!(bound.synchronized);
     assert!(bound.coherence_milli >= RESONANCE_THRESHOLD_MILLI);
@@ -61,8 +65,10 @@ fn resonance_applies_to_speech_policy_impulse_and_directive() {
         report.geodesic.as_ref(),
         SocialNote::DeepBondingOpenness,
         0.85,
-        850,
-        950,
+        ExternalResonance {
+            resonance_milli: 850,
+            synchrony_milli: 950,
+        },
     );
     let mut policy = SpeechPolicy::from_report(&report);
     assert_eq!(policy.impulse, ImpulseKind::GentleSupport);
@@ -77,16 +83,18 @@ fn geodesic_step_participates_in_resonance_binding() {
     let mut workspace = GlobalWorkspace::new();
     let root = temp_root("geodesic");
     let report = workspace.step(&root, "расскажи, что ты чувствуешь");
-    if let Some(step) = report.geodesic.clone() {
+    if let Some(step) = report.geodesic.as_ref() {
         let bound = bind(
             0x999_u64,
             Some(ImpulseKind::GentleSupport),
             Faction::Social,
-            Some(&step),
+            Some(step),
             SocialNote::EmpathyForgiveness,
             0.75,
-            750,
-            820,
+            ExternalResonance {
+                resonance_milli: 750,
+                synchrony_milli: 820,
+            },
         );
         assert!(bound.synchronized);
         assert!(bound.contributors >= 4);

@@ -1,5 +1,6 @@
 use super::RepoConfig;
 use crate::verify_pool_types::CodeLanguage;
+use std::fmt::Write as _;
 
 const SIX_MODULE_PROMPT: &str = "\
 module base_ops: add(a: i64, b: i64) -> i64: return a + b, inc(a: i64) -> i64: return a + 1
@@ -76,20 +77,22 @@ fn rejects_dependency_cycles_and_excess_modules() {
 fn workspace_prompt(crates: usize, files_per_crate: usize, linked: bool) -> String {
     let mut prompt = String::new();
     for crate_index in 0..crates {
-        prompt.push_str(&format!("crate c{crate_index}_ops:\n"));
+        let _ = writeln!(prompt, "crate c{crate_index}_ops:");
         for file_index in 0..files_per_crate {
             let crate_prefix = format!("c{crate_index}");
             let module = format!("{crate_prefix}_m{file_index}");
             let function = format!("f_{crate_index}_{file_index}");
             if linked && crate_index == 1 && file_index == 0 {
-                prompt.push_str(&format!(
-                    "module {module}: {function}(x: i64) -> i64: return f_0_0(x) depends on c0_m0\n"
-                ));
+                let _ = writeln!(
+                    prompt,
+                    "module {module}: {function}(x: i64) -> i64: return f_0_0(x) depends on c0_m0"
+                );
             } else {
-                prompt.push_str(&format!(
-                    "module {module}: {function}(x: i64) -> i64: return x + {}\n",
+                let _ = writeln!(
+                    prompt,
+                    "module {module}: {function}(x: i64) -> i64: return x + {}",
                     file_index + 1
-                ));
+                );
             }
         }
     }

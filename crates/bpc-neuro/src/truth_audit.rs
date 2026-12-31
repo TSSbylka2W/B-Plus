@@ -117,10 +117,7 @@ impl DeceptionConflict {
 }
 
 fn normalize(text: &str) -> String {
-    text.split_whitespace()
-        .collect::<Vec<&str>>()
-        .join(" ")
-        .to_lowercase()
+    text.split_whitespace().collect::<Vec<&str>>().join(" ").to_lowercase()
 }
 
 fn contains_any(text: &str, markers: &[&str]) -> bool {
@@ -163,12 +160,8 @@ pub fn audit_provenance(claim: &str, provenance: AnswerProvenance) -> Option<Dec
     if provenance.trusted() {
         return None;
     }
-    Some(DeceptionConflict::new(
-        "провенанс ответа",
-        claim,
-        &format!("ответ не порождён 7D-декодером: {}", provenance.label()),
-        SEVERITY_UNTRUSTED_PROVENANCE_MILLI,
-    ))
+    let reality = format!("ответ не порождён 7D-декодером: {}", provenance.label());
+    Some(DeceptionConflict::new("провенанс ответа", claim, &reality, SEVERITY_UNTRUSTED_PROVENANCE_MILLI))
 }
 
 pub fn audit_reality(claim: &str, feedback: &RealityFeedback) -> Option<DeceptionConflict> {
@@ -247,6 +240,7 @@ fn audit_existing_distortion(claim: &str, report: &WorkspaceReport) -> Option<De
 
 pub fn audit_state(claim: &str, report: &WorkspaceReport) -> Option<DeceptionConflict> {
     audit_existing_distortion(claim, report)
+        .or_else(|| crate::digital_identity::audit_identity(claim, report))
         .or_else(|| audit_contradiction(claim, report))
         .or_else(|| audit_internal_state(claim, report))
 }
@@ -298,10 +292,6 @@ pub fn audit_action(
     let conflict = reality
         .and_then(|feedback| audit_reality(action, feedback))
         .or_else(|| audit_state(action, report))?;
-    Some(DeceptionConflict::new(
-        &format!("действие: {}", conflict.source),
-        &conflict.claim,
-        &conflict.reality,
-        conflict.severity_milli,
-    ))
+    let source = format!("действие: {}", conflict.source);
+    Some(DeceptionConflict::new(&source, &conflict.claim, &conflict.reality, conflict.severity_milli))
 }

@@ -26,7 +26,6 @@ fn accumulate_example(
         return;
     }
     let layers = model.response_layers();
-    let cells = n.saturating_mul(n);
     let mut logits = source.base(&example.prompt, vocab);
     if logits.len() != vocab {
         return;
@@ -36,7 +35,8 @@ fn accumulate_example(
         pre_keys.insert(pre_key(token, position, n));
     }
     let magnitude = config.learning_rate.clamp(1, config.max_delta.max(1));
-    for (index, &target) in example.response.iter().enumerate() {
+    let rows = source.rows_for(&example.response, example.prompt.len(), vocab);
+    for (index, (&target, row)) in example.response.iter().zip(rows).enumerate() {
         let target_index = u32_to_usize(target);
         let Some(&target_logit) = logits.get(target_index) else {
             break;
@@ -48,16 +48,13 @@ fn accumulate_example(
             let competitor_post = competitor % n;
             for &pre in &pre_keys {
                 for &layer in &layers {
-                    let row = layer
-                        .saturating_mul(cells)
-                        .saturating_add(pre.saturating_mul(n));
+                    let row = pre.saturating_mul(n);
                     deposit(ops, (layer, row.saturating_add(target_post)), magnitude);
                     deposit(ops, (layer, row.saturating_add(competitor_post)), -magnitude);
                 }
             }
         }
         let position = example.prompt.len().saturating_add(index);
-        let row = source.row(target, position, vocab);
         advance(&mut logits, row);
         pre_keys.insert(pre_key(target, position, n));
     }
@@ -77,7 +74,7 @@ fn into_brain_ops(ops: BTreeMap<(usize, usize), i32>, limit: i32) -> Vec<BrainOp
         .collect()
 }
 
-pub(crate) fn collect_epoch_ops(
+pub fn collect_epoch_ops(
     model: &BrainModel,
     vocab: usize,
     examples: &[DistillExample],

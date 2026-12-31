@@ -107,18 +107,6 @@ impl Vault {
         true
     }
 
-    pub(crate) fn insert_copy(&mut self, node: Node) {
-        let index = self.nodes.len();
-        if let Some(slot) = layer_slot(node.layer) {
-            self.layer_index[slot].insert(index);
-        }
-        for token in node_tokens(&node) {
-            self.token_index.entry(token).or_default().insert(index);
-        }
-        self.ids.insert(node.id.clone());
-        self.nodes.push(node);
-    }
-
     pub fn rebuild_index(&mut self) {
         self.token_index.clear();
         self.layer_index = std::array::from_fn(|_| BitPlane::empty());
@@ -132,12 +120,7 @@ impl Vault {
         if self.nodes.get(index).is_some_and(is_protected_node) || is_protected_node(&node) {
             return false;
         }
-        let Some(slot) = self.nodes.get_mut(index) else {
-            return false;
-        };
-        *slot = node;
-        self.rebuild_index();
-        true
+        self.replace_node(index, node)
     }
 
     pub fn remove_node(&mut self, index: usize) -> Option<Node> {

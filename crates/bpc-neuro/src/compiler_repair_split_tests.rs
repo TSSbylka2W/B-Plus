@@ -1,5 +1,6 @@
 use super::split_complexity;
 use crate::neuro_agent::AgentTask;
+use std::fmt::Write as _;
 use crate::verify_pool_types::{CodeLanguage, VerifyDiagnostic};
 
 fn complexity_item(name: &str) -> VerifyDiagnostic {
@@ -28,9 +29,10 @@ fn fsm_source() -> String {
         ("GUARD_VALUE_3", "0", "(2 * 16) + 8"),
         ("GUARD_VALUE_3", "1", "(1 * 16) + 8"),
     ] {
-        source.push_str(&format!(
+        let _ = write!(
+            source,
             "    if (current == {current}) && (signal == {signal}) {{\n        return {value}\n    }}\n"
-        ));
+        );
     }
     source.push_str("    return -1\n}\n");
     source
@@ -40,10 +42,11 @@ fn fsm_source() -> String {
 fn splits_long_guard_chain_into_helper() {
     let mut source = String::from("fn f(a: i64, b: i64) -> i64 {\n");
     for index in 0..10 {
-        source.push_str(&format!(
+        let _ = write!(
+            source,
             "    if a == {index} && b == 1 {{\n        return {}\n    }}\n",
             index + 2
-        ));
+        );
     }
     source.push_str("    return 0\n}\n");
     let item = complexity_item("f");

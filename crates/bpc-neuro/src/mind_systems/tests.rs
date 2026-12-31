@@ -108,11 +108,9 @@ fn nocturnal_replay_audits_conflict_and_mutates_persisted_weights() {
         return;
     };
     assert_ne!(updated.weights, original.weights);
-    let records: Vec<_> = timeline(&root, 64)
-        .into_iter()
-        .filter(|node| node.body.contains("context=dmn_night_replay"))
-        .collect();
-    assert!(!records.is_empty());
+    assert!(timeline(&root, 64)
+        .iter()
+        .any(|node| node.body.contains("context=dmn_night_replay")));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -159,8 +157,10 @@ fn memory_loss_severs_bonds_and_removes_warm_life_nodes_only() {
         &LifeEpisode::new(now, 0.8, 0.6, "life", "общая тёплая история доверия")
     )
     .is_ok());
-    let mut distorted = SemanticState::default();
-    distorted.distortion_milli = 950;
+    let mut distorted = SemanticState {
+        distortion_milli: 950,
+        ..SemanticState::default()
+    };
     let distorted_report = distorted.apply_loss_physics(&distortion_root, 0.7, true, 0.0, now);
     assert!(distorted_report.triggered);
     assert!(distorted_report.flags.distortion_decay);

@@ -52,9 +52,7 @@ fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<TaggedS
     if let Some(seed) = task.seed_source.as_deref()
         && !seed.trim().is_empty()
     {
-        if !nn_only {
-            push_candidate(&mut out, seed, SourceOrigin::Ir, task.optimize || plan.optimize);
-        }
+        push_candidate(&mut out, seed, SourceOrigin::Ir, task.optimize || plan.optimize);
         return out;
     }
     if !nn_only {

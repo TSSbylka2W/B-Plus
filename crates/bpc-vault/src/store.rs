@@ -250,17 +250,35 @@ impl<'a> VaultRef<'a> {
     pub fn to_owned(&self) -> Vault {
         let mut vault = Vault::new();
         for node in &self.nodes {
-            let tags: Vec<&str> = if node.tags.is_empty() {
+            let tags: Vec<String> = if node.tags.is_empty() {
                 Vec::new()
             } else {
-                node.tags.split('\u{1f}').collect()
+                node.tags.split('\u{1f}').map(str::to_owned).collect()
             };
-            let mut restored = Node::new(node.id, node.layer, node.title, &tags, node.body);
-            restored.hits = node.hits;
-            restored.stamp = node.stamp;
-            restored.immutable = node.immutable || node.layer == 0;
-            vault.insert_copy(restored);
+            let layer = if node.layer == crate::root::ROOT_LAYER {
+                node.layer
+            } else {
+                node.layer.clamp(1, 7)
+            };
+            let restored = Node {
+                id: node.id.to_owned(),
+                layer,
+                title: node.title.to_owned(),
+                tags,
+                body: node.body.trim().to_owned(),
+                hits: node.hits,
+                stamp: node.stamp,
+                immutable: node.immutable || layer == crate::root::ROOT_LAYER,
+            };
+            vault.ids.insert(restored.id.clone());
+            vault.nodes.push(restored);
         }
+        vault.token_index = self
+            .token_index
+            .iter()
+            .map(|(token, plane)| ((*token).to_owned(), plane.clone()))
+            .collect();
+        vault.layer_index.clone_from(&self.layer_index);
         vault.ensure_root();
         vault
     }

@@ -7,12 +7,18 @@ use crate::speech_policy::SpeechPolicy;
 pub const RESONANCE_THRESHOLD_MILLI: i32 = 720;
 pub const RESONANCE_EXTERNAL_BOOST_MILLI: i32 = 550;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ResonanceReport {
     pub coherence_milli: i32,
     pub synchronized: bool,
     pub impulse: Option<ImpulseKind>,
     pub contributors: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ExternalResonance {
+    pub resonance_milli: i32,
+    pub synchrony_milli: i32,
 }
 
 fn f32_from_u32(value: u32) -> f32 {
@@ -52,9 +58,10 @@ fn parliament_impulse(faction: Faction) -> ImpulseKind {
 fn phase_impulse(step: &GeodesicStep) -> ImpulseKind {
     match step.phase {
         ThoughtPhase::Ordered => ImpulseKind::DirectTruth,
-        ThoughtPhase::Folding => ImpulseKind::GentleSupport,
         ThoughtPhase::Searching => ImpulseKind::FocusedFix,
-        ThoughtPhase::Melted | ThoughtPhase::Dormant => ImpulseKind::GentleSupport,
+        ThoughtPhase::Folding | ThoughtPhase::Melted | ThoughtPhase::Dormant => {
+            ImpulseKind::GentleSupport
+        }
     }
 }
 
@@ -83,7 +90,7 @@ fn coherence(phases: &[f32]) -> f32 {
         sum_cos += phase.cos();
     }
     let count = f32_from_u32(u32::try_from(phases.len().min(64)).unwrap_or(1));
-    let magnitude = (sum_sin * sum_sin + sum_cos * sum_cos).sqrt();
+    let magnitude = sum_sin.hypot(sum_cos);
     (magnitude / count.max(1.0)).clamp(0.0, 1.0)
 }
 
@@ -113,8 +120,7 @@ pub fn bind(
     geodesic: Option<&GeodesicStep>,
     note: SocialNote,
     bonding: f32,
-    external_resonance_milli: i32,
-    external_synchrony_milli: i32,
+    external: ExternalResonance,
 ) -> ResonanceReport {
     let mut phases = vec![phase_from_seed(memory_seed)];
     let mut votes: Vec<(ImpulseKind, u32)> = Vec::new();
@@ -142,14 +148,16 @@ pub fn bind(
         votes.push((impulse, 1));
         contributors = contributors.saturating_add(1);
     }
-    let phase_strength = f32_from_u32(u32::try_from(external_synchrony_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
-    let external_boost = f32_from_u32(u32::try_from(external_resonance_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let phase_strength =
+        f32_from_u32(u32::try_from(external.synchrony_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let external_boost =
+        f32_from_u32(u32::try_from(external.resonance_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     let base = coherence(&phases);
-    let blend = (phase_strength * 0.35 + external_boost * 0.25).clamp(0.0, 0.6);
+    let blend = external_boost.mul_add(0.25, phase_strength * 0.35).clamp(0.0, 0.6);
     let combined = base.mul_add(0.45, 0.35) + blend;
     let coherence_milli = f32_to_i32(combined.clamp(0.0, 1.0) * 1000.0);
     let synchronized = coherence_milli >= RESONANCE_THRESHOLD_MILLI
-        || external_resonance_milli >= RESONANCE_EXTERNAL_BOOST_MILLI;
+        || external.resonance_milli >= RESONANCE_EXTERNAL_BOOST_MILLI;
     let impulse = if synchronized {
         winner_impulse(&votes)
     } else {

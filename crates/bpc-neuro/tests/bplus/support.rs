@@ -1,4 +1,4 @@
-use bpc_neuro::neuro_agent::{AgentTask, run_agent_task};
+use bpc_neuro::neuro_agent::AgentTask;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -28,7 +28,7 @@ pub fn check_seed_source(task: &AgentTask, source: &str, label: &str) -> bool {
         seed_source: Some(source.to_owned()),
         ..task.clone()
     };
-    let outcome = run_agent_task(&root, &agent_task);
+    let outcome = crate::bench_brain::run_benchmark_task(&root, &agent_task);
     let _ = fs::remove_dir_all(&root);
     match outcome {
         Ok(outcome) if outcome.success => true,
@@ -76,7 +76,7 @@ pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> String {
         seed,
         ..task.clone()
     };
-    let outcome = run_agent_task(&root, &agent_task);
+    let outcome = crate::bench_brain::run_benchmark_task(&root, &agent_task);
     let _ = fs::remove_dir_all(&root);
     match outcome {
         Ok(outcome) if outcome.success => {

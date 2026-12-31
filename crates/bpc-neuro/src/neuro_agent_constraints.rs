@@ -300,8 +300,8 @@ mod tests {
         let plan = plan_task(&task, "");
         let sources = super::constraint_candidates(&task, &plan, task.task.as_deref().unwrap_or(""));
         assert!(sources.iter().any(|item| item.contains("while lo < hi")), "{sources:?}");
-        let guessed = sources.first().map(String::as_str).unwrap_or("");
-        let guarded = empty_guarded(&task, &guessed).unwrap_or_default();
+        let guessed = sources.first().map_or("", String::as_str);
+        let guarded = empty_guarded(&task, guessed).unwrap_or_default();
         assert!(guarded.contains("values.is_empty()"), "{guarded}");
     }
 

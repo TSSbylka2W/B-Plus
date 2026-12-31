@@ -20,6 +20,10 @@ pub struct NightReplayReport {
     pub habit_boosts: usize,
     pub intuition_bias: i32,
     pub belief_revisions: usize,
+    pub engineering_verified: usize,
+    pub engineering_rejected: usize,
+    pub dialogue_episodes: usize,
+    pub cross_lobe_sync: bool,
 }
 
 fn story_of(body: &str) -> &str {
@@ -34,6 +38,24 @@ fn valence_of(body: &str) -> f32 {
         .and_then(|value| value.parse::<f32>().ok())
         .unwrap_or(0.0)
         .clamp(-1.0, 1.0)
+}
+
+fn has_tag(node: &bpc_vault::Node, tag: &str) -> bool {
+    node.tags.iter().any(|item| item == tag)
+}
+
+fn count_lobes(nodes: &[bpc_vault::Node], report: &mut NightReplayReport) {
+    for node in nodes {
+        if has_tag(node, "engineering_lobe") {
+            if has_tag(node, "verified") {
+                report.engineering_verified = report.engineering_verified.saturating_add(1);
+            } else if has_tag(node, "rejected") {
+                report.engineering_rejected = report.engineering_rejected.saturating_add(1);
+            }
+        } else if !has_tag(node, "anastasia_state") {
+            report.dialogue_episodes = report.dialogue_episodes.saturating_add(1);
+        }
+    }
 }
 
 fn failed_text(text: &str) -> bool {
@@ -121,6 +143,7 @@ pub fn replay_night(
         .filter(|node| !node.body.contains("context=dmn_night_replay"))
         .collect();
     report.episodes = nodes.len();
+    count_lobes(&nodes, &mut report);
     let error_evidence: String = nodes
         .iter()
         .map(|node| story_of(&node.body))
@@ -152,12 +175,14 @@ pub fn replay_night(
             record_belief_revision(root, &conflict);
         }
     }
+    report.cross_lobe_sync = report.weight_updates > 0
+        && (report.engineering_verified > 0 || report.dialogue_episodes > 0);
     report
 }
 
 fn record_report(root: &Path, report: &NightReplayReport, now_millis: u64) {
     let summary = format!(
-        "episodes={} replayed={} conflicts={} positive={} negative={} updates={} vocab={} habits={} intuition={} revisions={}",
+        "episodes={} replayed={} conflicts={} positive={} negative={} updates={} vocab={} habits={} intuition={} revisions={} engineering_verified={} engineering_rejected={} dialogue={} synced={}",
         report.episodes,
         report.replayed,
         report.conflicts,
@@ -167,7 +192,11 @@ fn record_report(root: &Path, report: &NightReplayReport, now_millis: u64) {
         report.vocabulary_tokens,
         report.habit_boosts,
         report.intuition_bias,
-        report.belief_revisions
+        report.belief_revisions,
+        report.engineering_verified,
+        report.engineering_rejected,
+        report.dialogue_episodes,
+        report.cross_lobe_sync
     );
     let valence = if report.conflicts > 0 { -0.25 } else { 0.35 };
     let mut episode = LifeEpisode::new(now_millis, valence, 0.35, "dmn_night_replay", summary);

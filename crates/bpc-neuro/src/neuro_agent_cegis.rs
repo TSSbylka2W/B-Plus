@@ -239,7 +239,7 @@ mod tests {
         let feedback = "E-ORACLE-TEST: rust tests failed: 0/1 passed; failed=t; assertion failed: bpc_call=mix(7, 2) | left: 9 | right: 14";
         let sources = pbe_candidates(&task, feedback, &[]);
         assert!(!sources.is_empty(), "{sources:?}");
-        assert!(sources.iter().any(|item| item.contains("a") && item.contains("b")), "{sources:?}");
+        assert!(sources.iter().any(|item| item.contains('a') && item.contains('b')), "{sources:?}");
     }
 
     #[test]
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(cases.len(), 1);
         assert_eq!(cases[0].args.len(), 0);
         let ring_task = task("pub struct SpscRing");
-        assert!(pbe_candidates(&ring_task, feedback, &cases).is_empty());
+        assert_eq!(pbe_candidates(&ring_task, feedback, &cases).len(), 0);
     }
 
     #[test]

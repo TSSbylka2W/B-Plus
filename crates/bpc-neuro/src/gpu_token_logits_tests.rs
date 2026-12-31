@@ -6,7 +6,7 @@ fn gpu_logits_match_weight_sums_when_available() {
     let vocab = 16_usize;
     let mut weights = vec![0_i8; neurons * vocab];
     for (index, slot) in weights.iter_mut().enumerate() {
-        *slot = i8::try_from((index % 11) as i32 - 5).unwrap_or(0);
+        *slot = i8::try_from(i32::try_from(index % 11).unwrap_or(0) - 5).unwrap_or(0);
     }
     let Ok(gpu) = GpuTokenLogits::new(neurons, vocab, &weights) else {
         return;
@@ -25,12 +25,35 @@ fn gpu_logits_match_weight_sums_when_available() {
 }
 
 #[test]
+fn batch_rows_match_single_token_rows_when_available() {
+    let neurons = 8_usize;
+    let vocab = 16_usize;
+    let mut weights = vec![0_i8; neurons * vocab];
+    for (index, slot) in weights.iter_mut().enumerate() {
+        *slot = i8::try_from(i32::try_from(index % 11).unwrap_or(0) - 5).unwrap_or(0);
+    }
+    let Ok(gpu) = GpuTokenLogits::new(neurons, vocab, &weights) else {
+        return;
+    };
+    let tokens: Vec<u32> = (0..32_u32).map(|item| (item * 7) % 13).collect();
+    let start = 5_usize;
+    let batch = gpu.token_rows_batch(&tokens, start).expect("batch rows");
+    assert_eq!(batch.len(), tokens.len());
+    for (offset, &token) in tokens.iter().enumerate() {
+        let single = gpu
+            .token_logits(token, start.saturating_add(offset))
+            .expect("single row");
+        assert_eq!(batch[offset], single);
+    }
+}
+
+#[test]
 fn incremental_token_logits_match_windowed_prefix() {
     let neurons = 8_usize;
     let vocab = 16_usize;
     let mut weights = vec![0_i8; neurons * vocab];
     for (index, slot) in weights.iter_mut().enumerate() {
-        *slot = i8::try_from((index % 13) as i32 - 6).unwrap_or(0);
+        *slot = i8::try_from(i32::try_from(index % 13).unwrap_or(0) - 6).unwrap_or(0);
     }
     let Ok(gpu) = GpuTokenLogits::new(neurons, vocab, &weights) else {
         return;

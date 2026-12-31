@@ -35,7 +35,7 @@ impl SelfShift {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SelfObservation {
     pub at_millis: u64,
     pub shift: SelfShift,
@@ -43,7 +43,7 @@ pub struct SelfObservation {
     pub note: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SelfChapter {
     pub at_millis: u64,
     pub title: String,
@@ -53,7 +53,7 @@ pub struct SelfChapter {
     pub observations: u32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AutobiographicalSelf {
     pub identity_thread: u64,
     pub chapters: Vec<SelfChapter>,

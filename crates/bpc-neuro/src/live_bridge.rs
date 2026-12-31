@@ -4,7 +4,7 @@ use crate::spike_runtime::SpikeRuntime;
 use crate::workspace::{GlobalWorkspace, WorkspaceReport};
 use std::path::Path;
 
-pub(crate) fn sync_spike(
+pub fn sync_spike(
     spike: &SpikeRuntime,
     workspace: &mut GlobalWorkspace,
     report: &mut LiveReport,
@@ -20,7 +20,7 @@ pub(crate) fn sync_spike(
     }
 }
 
-pub(crate) fn speak_query(
+pub fn speak_query(
     spike: &SpikeRuntime,
     root: &Path,
     query: &str,
@@ -33,7 +33,7 @@ pub(crate) fn speak_query(
     }
 }
 
-pub(crate) fn speak_initiative(root: &Path, report: &WorkspaceReport, live: &mut LiveReport) {
+pub fn speak_initiative(root: &Path, report: &WorkspaceReport, live: &mut LiveReport) {
     if !live.initiative_message.is_empty() || report.initiative.is_none() {
         return;
     }

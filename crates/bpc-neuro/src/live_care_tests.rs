@@ -22,8 +22,10 @@ fn live_care_surfaces_proactive_initiative_under_overload() {
     let mut workspace = GlobalWorkspace::new();
     let mut cognitive = workspace.step(&root, "собери проект");
     cognitive.initiative = None;
-    let mut report = LiveReport::default();
-    report.last_goal = "repair_compiler_bottleneck".to_owned();
+    let mut report = LiveReport {
+        last_goal: "repair_compiler_bottleneck".to_owned(),
+        ..LiveReport::default()
+    };
     let sample = ThermalSample {
         gpu_temp_c: Some(88.0),
         cpu_load_percent: 96.0,

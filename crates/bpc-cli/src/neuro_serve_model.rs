@@ -1,14 +1,47 @@
 use crate::error::CliError;
 use bpc_neuro::brain_ask::BrainModel as AskBrain;
 use bpc_neuro::brain_model::BrainModel as SpikeBrain;
-use bpc_neuro::code_tokenizer::CodeTokenizer;
-use bpc_neuro::neuro_agent_snn::{DecodeRequest, decode_batch};
-use bpc_neuro::spiking_attention::SpikingAttention;
-use bpc_neuro::verify_pool::CodeLanguage;
-use std::path::Path;
+use bpc_neuro::lobe_engineering;
+use bpc_neuro::lobes::activation_from_query;
+use bpc_neuro::trajectory::load_workspace;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+pub struct UnifiedMind {
+    ask: AskBrain,
+    spike_path: PathBuf,
+    spike: OnceLock<Result<SpikeBrain, String>>,
+}
+
+impl UnifiedMind {
+    fn new(ask: AskBrain, spike_path: PathBuf) -> Self {
+        Self {
+            ask,
+            spike_path,
+            spike: OnceLock::new(),
+        }
+    }
+
+    fn spike(&self) -> Result<&SpikeBrain, String> {
+        self.spike
+            .get_or_init(|| {
+                SpikeBrain::load_path(&self.spike_path).map_err(|error| error.to_string())
+            })
+            .as_ref()
+            .map_err(|error| error.clone())
+    }
+
+    fn run_engineering(&self, root: &Path, query: &str) -> Result<(), String> {
+        let brain = self.spike()?;
+        let state = load_workspace(root).last_tensor;
+        let _outcome = lobe_engineering::run(root, query, brain, &state);
+        Ok(())
+    }
+}
 
 pub enum ServeModel {
     Ask(AskBrain),
+    Unified(UnifiedMind),
     Spike(SpikeBrain),
 }
 
@@ -16,7 +49,7 @@ impl ServeModel {
     pub fn save_path(&self, path: &Path) -> Result<(), String> {
         match self {
             Self::Spike(brain) => brain.save_path(path).map_err(|error| error.to_string()),
-            Self::Ask(_) => Ok(()),
+            Self::Ask(_) | Self::Unified(_) => Ok(()),
         }
     }
 }
@@ -27,103 +60,62 @@ pub struct Completion {
     pub generated_tokens: usize,
 }
 
-fn is_ident_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
+fn ask_completion(
+    ask: &AskBrain,
+    root: &Path,
+    query: &str,
+    max_new: usize,
+) -> Result<Completion, String> {
+    let result = ask
+        .complete(root, query, max_new)
+        .map_err(|error| error.to_string())?;
+    Ok(Completion {
+        content: result.answer.trim().to_owned(),
+        prompt_tokens: result.prompt_tokens.len(),
+        generated_tokens: result.generated.len().max(1),
+    })
 }
 
-pub fn detect_language(query: &str) -> CodeLanguage {
-    let lower = query.to_ascii_lowercase();
-    if lower.contains("pub fn") || lower.contains("rust") {
-        CodeLanguage::Rust
-    } else {
-        CodeLanguage::BPlus
-    }
-}
-
-fn type_byte(byte: u8) -> bool {
-    is_ident_byte(byte) || byte == b':' || byte == b'<'
-}
-
-pub fn extract_signature(query: &str, language: CodeLanguage) -> String {
-    let bytes = query.as_bytes();
-    let mut search = 0_usize;
-    while let Some(relative) = query.get(search..).and_then(|text| text.find("fn ")) {
-        let fn_pos = search.saturating_add(relative);
-        let start = if query.get(..fn_pos).is_some_and(|text| text.ends_with("pub ")) {
-            fn_pos.saturating_sub(4)
-        } else {
-            fn_pos
-        };
-        let mut index = fn_pos.saturating_add(3);
-        while bytes.get(index).is_some_and(u8::is_ascii_whitespace) {
-            index = index.saturating_add(1);
-        }
-        while bytes.get(index).is_some_and(|byte| is_ident_byte(*byte)) {
-            index = index.saturating_add(1);
-        }
-        while bytes.get(index).is_some_and(u8::is_ascii_whitespace) {
-            index = index.saturating_add(1);
-        }
-        if bytes.get(index) == Some(&b'(') {
-            let mut depth = 0_i32;
-            let mut end = index;
-            while end < bytes.len() {
-                match bytes[end] {
-                    b'(' => depth = depth.saturating_add(1),
-                    b')' => {
-                        depth = depth.saturating_sub(1);
-                        if depth == 0 {
-                            end = end.saturating_add(1);
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-                end = end.saturating_add(1);
+pub fn complete_model(
+    model: &ServeModel,
+    root: &Path,
+    query: &str,
+    max_new: usize,
+) -> Result<Completion, String> {
+    match model {
+        ServeModel::Ask(ask) => ask_completion(ask, root, query, max_new),
+        ServeModel::Unified(mind) => {
+            let intent = activation_from_query(query);
+            if intent.engineering_requested() {
+                mind.run_engineering(root, query)?;
             }
-            if depth == 0 && end > index {
-                let mut signature = query.get(start..end).unwrap_or("").to_owned();
-                let mut cursor = end;
-                while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-                    cursor = cursor.saturating_add(1);
-                }
-                if bytes.get(cursor..cursor.saturating_add(2)) == Some(b"->") {
-                    cursor = cursor.saturating_add(2);
-                    while bytes.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-                        cursor = cursor.saturating_add(1);
-                    }
-                    let type_start = cursor;
-                    while bytes.get(cursor).is_some_and(|byte| type_byte(*byte)) {
-                        cursor = cursor.saturating_add(1);
-                    }
-                    if cursor > type_start {
-                        signature.push_str(query.get(end..cursor).unwrap_or(""));
-                    }
-                }
-                return signature.trim().to_owned();
-            }
+            ask_completion(&mind.ask, root, query, max_new)
         }
-        search = fn_pos.saturating_add(3);
-    }
-    match language {
-        CodeLanguage::Rust => "pub fn generated() -> i64".to_owned(),
-        CodeLanguage::BPlus => "fn generated() -> i64".to_owned(),
+        ServeModel::Spike(brain) => crate::neuro_chat::run_prompt(root, query)
+            .map_or_else(|_| Ok(free_completion(brain, query)), Ok),
     }
 }
 
 fn free_completion(brain: &SpikeBrain, query: &str) -> Completion {
-    let language = detect_language(query);
-    let signature = extract_signature(query, language);
-    let tokenizer = CodeTokenizer::seeded();
-    let request = DecodeRequest {
+    let language = lobe_engineering::detect_language(query);
+    let signature = lobe_engineering::extract_signature(query, language);
+    let tokenizer = bpc_neuro::code_tokenizer::CodeTokenizer::seeded();
+    let request = bpc_neuro::neuro_agent_snn::DecodeRequest {
         language,
         signature: &signature,
         task: query,
         feedback: "",
         vault_context: "",
     };
-    let attention = SpikingAttention::new().ok();
-    let (_, sources) = decode_batch(attention.as_ref(), brain, &tokenizer, &request, 8, 0);
+    let attention = bpc_neuro::spiking_attention::SpikingAttention::new().ok();
+    let (_, sources) = bpc_neuro::neuro_agent_snn::decode_batch(
+        attention.as_ref(),
+        brain,
+        &tokenizer,
+        &request,
+        8,
+        0,
+    );
     let mut content = sources
         .into_iter()
         .filter(|source| !source.trim().is_empty())
@@ -141,26 +133,14 @@ fn free_completion(brain: &SpikeBrain, query: &str) -> Completion {
     }
 }
 
-pub fn complete_model(
-    model: &ServeModel,
-    root: &Path,
-    query: &str,
-    max_new: usize,
-) -> Result<Completion, String> {
-    match model {
-        ServeModel::Ask(ask) => {
-            let result = ask
-                .complete(root, query, max_new)
-                .map_err(|error| error.to_string())?;
-            Ok(Completion {
-                content: result.answer.trim().to_owned(),
-                prompt_tokens: result.prompt_tokens.len(),
-                generated_tokens: result.generated.len().max(1),
-            })
-        }
-        ServeModel::Spike(brain) => crate::neuro_chat::run_prompt(root, query)
-            .map_or_else(|_| Ok(free_completion(brain, query)), Ok),
+fn spike_path_for(root_path: &Path, brain_path: &Path) -> PathBuf {
+    let default = root_path.join(".bpc").join("neuro_gpu_snn.bin");
+    if default.exists() {
+        return default;
     }
+    brain_path
+        .parent()
+        .map_or_else(|| default.clone(), |parent| parent.join("neuro_gpu_snn.bin"))
 }
 
 pub fn load_serve_model(
@@ -168,7 +148,18 @@ pub fn load_serve_model(
     brain_path: &Path,
 ) -> Result<(Option<ServeModel>, String), CliError> {
     let ask_error = match AskBrain::load(brain_path) {
-        Ok(model) => return Ok((Some(ServeModel::Ask(model)), "7d".to_owned())),
+        Ok(model) => {
+            let spike_path = spike_path_for(root_path, brain_path);
+            let backend = if spike_path.exists() {
+                "7d+spike-lazy".to_owned()
+            } else {
+                "7d".to_owned()
+            };
+            return Ok((
+                Some(ServeModel::Unified(UnifiedMind::new(model, spike_path))),
+                backend,
+            ));
+        }
         Err(error) => error,
     };
     match SpikeBrain::load_path(brain_path) {
@@ -186,7 +177,11 @@ pub fn load_serve_model(
             if brain_path != fallback.as_path()
                 && let Ok(model) = AskBrain::load(&fallback)
             {
-                return Ok((Some(ServeModel::Ask(model)), "7d-fallback".to_owned()));
+                let spike_path = spike_path_for(root_path, &fallback);
+                return Ok((
+                    Some(ServeModel::Unified(UnifiedMind::new(model, spike_path))),
+                    "7d-fallback".to_owned(),
+                ));
             }
             Err(CliError::Runtime(format!(
                 "cannot load brain {}: ask={ask_error} snn={spike_error}",

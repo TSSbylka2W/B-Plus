@@ -51,6 +51,7 @@ enum Phase {
 
 struct Beam {
     tokens: Vec<u32>,
+    prefix_len: usize,
     text: String,
     used: Vec<bool>,
     phase: Phase,
@@ -78,8 +79,10 @@ struct DecodeContext<'a> {
 
 impl Beam {
     fn new(tokens: Vec<u32>, text: String, contract: &Contract, kv: AttentionState) -> Self {
+        let prefix_len = tokens.len();
         Self {
             tokens,
+            prefix_len,
             text,
             used: vec![false; contract.params.len()],
             phase: Phase::Header,
@@ -89,6 +92,10 @@ impl Beam {
             logits: None,
             cached_tokens: 0,
         }
+    }
+
+    fn generated(&self) -> &[u32] {
+        self.tokens.get(self.prefix_len..).unwrap_or(&[])
     }
 }
 

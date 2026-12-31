@@ -1,4 +1,4 @@
-use crate::resonance::{ResonanceReport, bind};
+use crate::resonance::{ExternalResonance, ResonanceReport, bind};
 use crate::senses::{SensoryEvent, unix_millis};
 use crate::workspace::{PlanCandidate, ReportOutcome, ReportSocial, WorkspaceReport};
 use crate::workspace_loop::GlobalWorkspace;
@@ -19,31 +19,16 @@ impl GlobalWorkspace {
         events: &[SensoryEvent],
         plans: &[PlanCandidate],
     ) -> WorkspaceReport {
-        let TickStage {
-            frame, prediction_error, geodesic, thinking, distortion, cycle, somatic,
-            executed, spontaneous, liquid, primed, imagined,
-        } = stage;
+        let TickStage { frame, prediction_error, geodesic, thinking, distortion, cycle, somatic, executed, spontaneous, liquid, primed, imagined, phenomenal, world_model } = stage;
         let mut admissibility = resolve_admissibility(&AdmissibilityContext {
-            dialogue: frame.dialogue,
-            text: &frame.text,
-            intent: frame.intent,
-            scores: &frame.scores,
-            plans,
-            distortion: distortion.as_ref(),
-            somatic: somatic.as_ref(),
-            geodesic: &geodesic,
+            dialogue: frame.dialogue, text: &frame.text, intent: frame.intent,
+            scores: &frame.scores, plans, distortion: distortion.as_ref(),
+            somatic: somatic.as_ref(), geodesic: &geodesic,
             creator_threat_milli: cycle.creator_threat_milli,
         });
-        apply_relational_admissibility(
-            &mut admissibility,
-            &frame.relational,
-            self.identity_guard,
-            plans,
-        );
+        apply_relational_admissibility(&mut admissibility, &frame.relational, self.identity_guard, plans);
         Self::apply_mind_admissibility(&mut admissibility, &cycle, frame.dialogue);
-        let _absorbed = self
-            .runtime
-            .absorb_admissibility(&admissibility, geodesic.isomer_tag);
+        let _absorbed = self.runtime.absorb_admissibility(&admissibility, geodesic.isomer_tag);
         let initiative = self.agency.tick(
             &geodesic,
             spontaneous.as_ref(),
@@ -54,14 +39,9 @@ impl GlobalWorkspace {
         let initiative = self.mind_initiative(initiative, &cycle);
         let (history_hash, _, _, losses) = self.runtime.semantic_identity();
         let contract = build_tick_contract(TickContract {
-            contract: build_contract(events, &frame.recalled),
-            somatic: somatic.as_ref(),
-            geodesic: &geodesic,
-            intent: frame.intent,
-            losses,
-            history_hash,
-            distortion: distortion.as_ref(),
-            semantic: self.runtime.semantic_state(),
+            contract: build_contract(events, &frame.recalled), somatic: somatic.as_ref(),
+            geodesic: &geodesic, intent: frame.intent, losses, history_hash,
+            distortion: distortion.as_ref(), semantic: self.runtime.semantic_state(),
             deception_pain: self.neuromod.deception_pain,
         });
         let reality = reality_from_events(events);
@@ -72,11 +52,14 @@ impl GlobalWorkspace {
             Some(&geodesic),
             frame.relational.note,
             self.neuromod.bonding,
-            self.external_resonance_milli,
-            self.external_synchrony_milli,
+            ExternalResonance {
+                resonance_milli: self.external_resonance_milli,
+                synchrony_milli: self.external_synchrony_milli,
+            },
         );
         self.thought = frame.tensor.thought;
         self.last_tensor = frame.tensor.clone();
+        let digital_identity = crate::digital_identity::DigitalIdentity::observe(&self.neuromod, &cycle.body, &cycle.presence, &self.runtime.semantic_state());
         let mut report = WorkspaceReport {
             identity: self.identity.clone(),
             mode: frame.mode,
@@ -123,25 +106,31 @@ impl GlobalWorkspace {
             resonance,
             autobiography: self.meta_observer.self_model.summary(),
             meta_note: String::new(),
+            body: cycle.body,
+            phenomenal,
+            digital_identity,
+            stagnation: cycle.stagnation,
+            world_model,
         };
-        let primed_note = report
-            .primed
-            .as_ref()
-            .map(|item| {
-                format!(
-                    "непроизвольно вспомнилось: «{}» — {}",
-                    item.title, item.snippet
-                )
-            })
-            .unwrap_or_default();
+        self.attach_meta(&mut report, root);
+        report
+    }
+
+    fn attach_meta(&mut self, report: &mut WorkspaceReport, root: &Path) {
+        let primed = report.primed.as_ref().map_or_default(|item| {
+            format!(
+                "непроизвольно вспомнилось: «{}» — {}",
+                item.title, item.snippet
+            )
+        });
         if let Some(chapter) = self
             .meta_observer
-            .observe_and_compress(&report, unix_millis(), Some(root))
+            .observe_and_compress(report, unix_millis(), Some(root))
         {
             report.meta_note = format!("{}: {}", chapter.title, chapter.summary);
         }
         if report.meta_note.is_empty() {
-            report.meta_note = primed_note;
+            report.meta_note = primed;
         }
         if report.meta_note.is_empty()
             && let Some(scene) = &report.imagined
@@ -149,6 +138,5 @@ impl GlobalWorkspace {
             report.meta_note = format!("воображение: {}", scene.narrative);
         }
         report.autobiography = self.meta_observer.self_model.summary();
-        report
     }
 }

@@ -14,6 +14,20 @@ pub const MAX_LOGICAL_THREADS: usize = 44;
 pub const SYNAPTIC_TAU_MILLIS: f32 = 90.0;
 pub const GAMMA_WINDOW_MICROS: u64 = 45_000;
 
+pub fn planned_worker_count(logical_cpus: usize) -> usize {
+    logical_cpus.clamp(CIRCUIT_COUNT, MAX_LOGICAL_THREADS)
+}
+
+pub(crate) fn circuit_lanes(circuit_index: usize, total: usize) -> (usize, usize) {
+    let total = total.clamp(CIRCUIT_COUNT, MAX_LOGICAL_THREADS);
+    let base = total / CIRCUIT_COUNT;
+    let extra = total % CIRCUIT_COUNT;
+    let index = circuit_index.min(CIRCUIT_COUNT.saturating_sub(1));
+    let lanes = base + usize::from(index < extra);
+    let offset = index.saturating_mul(base).saturating_add(index.min(extra));
+    (offset, lanes)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Circuit {
     Sensors,
@@ -26,14 +40,14 @@ pub enum Circuit {
 }
 
 impl Circuit {
-    pub const ALL: [Circuit; CIRCUIT_COUNT] = [
-        Circuit::Sensors,
-        Circuit::Dmn,
-        Circuit::Parliament,
-        Circuit::Geodesic,
-        Circuit::Predictor,
-        Circuit::Homeostasis,
-        Circuit::Meta,
+    pub const ALL: [Self; CIRCUIT_COUNT] = [
+        Self::Sensors,
+        Self::Dmn,
+        Self::Parliament,
+        Self::Geodesic,
+        Self::Predictor,
+        Self::Homeostasis,
+        Self::Meta,
     ];
 
     pub const fn index(self) -> usize {
@@ -136,11 +150,12 @@ pub struct SpikeRuntime {
 
 impl SpikeRuntime {
     pub fn start(config: SpikeRuntimeConfig) -> Result<Self, String> {
-        let shared = new_shared(config);
-        let handles = spawn_workers(&shared)?;
         let logical_cpu_width = std::thread::available_parallelism()
             .map_or(1, |value| value.get())
             .min(MAX_LOGICAL_THREADS);
+        let worker_count = planned_worker_count(logical_cpu_width);
+        let shared = new_shared(config, worker_count);
+        let handles = spawn_workers(&shared)?;
         Ok(Self {
             shared,
             handles,
@@ -177,8 +192,27 @@ impl SpikeRuntime {
     }
 
     pub fn snapshot(&self) -> SpikeRuntimeSnapshot {
-        let potentials = std::array::from_fn(|index| load_f32(&self.shared.potentials[index]));
-        let velocities = std::array::from_fn(|index| load_f32(&self.shared.velocities[index]));
+        let worker_count = self.shared.worker_count;
+        let potentials = std::array::from_fn(|index| {
+            let (offset, lanes) = circuit_lanes(index, worker_count);
+            let mut sum = 0.0_f32;
+            for lane in offset..offset.saturating_add(lanes) {
+                if let Some(slot) = self.shared.lane_potentials.get(lane) {
+                    sum += load_f32(slot);
+                }
+            }
+            sum / f32::from(u16::try_from(lanes.max(1)).unwrap_or(1))
+        });
+        let velocities = std::array::from_fn(|index| {
+            let (offset, lanes) = circuit_lanes(index, worker_count);
+            let mut sum = 0.0_f32;
+            for lane in offset..offset.saturating_add(lanes) {
+                if let Some(slot) = self.shared.lane_velocities.get(lane) {
+                    sum += load_f32(slot);
+                }
+            }
+            sum / f32::from(u16::try_from(lanes.max(1)).unwrap_or(1))
+        });
         let last_spike_micros =
             std::array::from_fn(|index| self.shared.last_spike_micros[index].load(Ordering::Acquire));
         let total = self.shared.spikes_total.load(Ordering::Relaxed);
@@ -186,7 +220,7 @@ impl SpikeRuntime {
         let delta = u32::try_from(total.saturating_sub(previous).min(64)).unwrap_or(64);
         let resonance = load_f32(&self.shared.resonance_milli).clamp(0.0, 1000.0);
         let sync = load_f32(&self.shared.synchrony_milli).clamp(0.0, 1000.0);
-        let input = (resonance / 500.0 + u32_to_f32(delta) * 0.25).min(4.0);
+        let input = u32_to_f32(delta).mul_add(0.25, resonance / 500.0).min(4.0);
         let liquid_snapshot = match self.liquid.lock() {
             Ok(mut mind) => mind.advance(Instant::now(), input),
             Err(poison) => poison.into_inner().advance(Instant::now(), input),

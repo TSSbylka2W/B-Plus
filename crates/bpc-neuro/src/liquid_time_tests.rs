@@ -14,7 +14,7 @@ fn lif_decays_toward_rest_and_fires_above_threshold() {
     let mut heavy = LiquidNeuron::with_params(80.0, 0.1, 1.0);
     let mut spike = None;
     for _ in 0..20 {
-        spike = spike.or(heavy.integrate(10.0, 3.0));
+        spike = spike.or_else(|| heavy.integrate(10.0, 3.0));
     }
     assert!(spike.is_some());
     assert!(heavy.spikes >= 1);

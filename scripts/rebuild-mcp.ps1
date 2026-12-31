@@ -1,35 +1,24 @@
 param([switch]$SkipCli)
 
 function Register-NeuroProxyAutostart {
-    param([string]$Root, [string]$Release)
-    $proxyExe = Join-Path $Release 'bpc.exe'
-    if (-not (Test-Path -LiteralPath $proxyExe)) { return }
-    $brainPath = Join-Path $Root '.bpc\neuro_gpu_snn.bin'
-    $arguments = @(
-        ('"' + $proxyExe + '"'),
-        'neuro', 'proxy',
-        '--listen-host', '127.0.0.1',
-        '--listen-port', '8788',
-        '--host', '127.0.0.1',
-        '--port', '8787',
-        '--root', ('"' + $Root + '"'),
-        '--brain', ('"' + $brainPath + '"'),
-        '--idle-timeout', '3600'
-    ) -join ' '
+    param([string]$Root)
+    $guard = Join-Path $Root 'scripts\neuro-proxy-guard.ps1'
+    if (-not (Test-Path -LiteralPath $guard)) { return }
+    $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $guard + '"'
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (Test-Path $runKey) {
-        New-ItemProperty -Path $runKey -Name 'BpcNeuroProxy' -Value $arguments -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $runKey -Name 'BpcNeuroProxy' -Value $command -PropertyType String -Force | Out-Null
     }
     $startup = [Environment]::GetFolderPath('Startup')
     if (Test-Path -LiteralPath $startup) {
         $vbsPath = Join-Path $startup 'bpc-neuro-proxy.vbs'
         $vbs = @(
             'Set shell = CreateObject("WScript.Shell")',
-            ('shell.Run "' + $arguments.Replace('"', '""') + '", 0, False')
+            ('shell.Run "' + $command.Replace('"', '""') + '", 0, False')
         ) -join "`r`n"
         Set-Content -LiteralPath $vbsPath -Value $vbs -Encoding ASCII
     }
-    Write-Output "autostart registered: neuro proxy 127.0.0.1:8788 -> 127.0.0.1:8787 idle_timeout=3600"
+    Write-Output "autostart registered: neuro proxy guard 127.0.0.1:8788 -> 127.0.0.1:8787 idle_timeout=3600"
 }
 
 $ErrorActionPreference = 'Continue'
@@ -87,4 +76,4 @@ Get-ChildItem -LiteralPath $release -Filter 'bpc*.exe' |
     Where-Object { $_.Name -in @('bpc.exe', 'bpc-mem-mcp.exe', 'bpc-mcp-host.exe') } |
     Select-Object Name, Length, LastWriteTime |
     Format-Table -AutoSize
-Register-NeuroProxyAutostart -Root $root -Release $release
+Register-NeuroProxyAutostart -Root $root

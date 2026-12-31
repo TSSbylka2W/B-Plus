@@ -107,6 +107,15 @@ pub fn header_for(signature: &str, rust: bool) -> String {
     }
 }
 
+pub fn has_complex_contract(signature: &str) -> bool {
+    let header = header_text(signature);
+    header.contains("struct ")
+        || header.contains("impl ")
+        || header.contains("<'")
+        || header.contains("&self")
+        || header.contains("&mut self")
+}
+
 pub fn matches(source: &str, signature: &str) -> bool {
     if let Some(name) = struct_name(signature) {
         return has_struct_declaration(source, &name);

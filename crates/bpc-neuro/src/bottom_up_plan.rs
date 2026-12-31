@@ -203,7 +203,7 @@ pub fn plan_micro_steps(task: &AgentTask) -> Vec<MicroStep> {
 
 #[cfg(test)]
 mod tests {
-    use super::{MICRO_MAX_LINES, MICRO_MIN_LINES, plan_micro_steps};
+    use super::plan_micro_steps;
     use crate::neuro_agent::AgentTask;
     use crate::verify_pool_types::CodeLanguage;
 
@@ -230,7 +230,6 @@ mod tests {
             assert!(step.signature.contains("header: i64"));
             assert!(step.signature.contains("payload: i64"));
         }
-        assert!(MICRO_MIN_LINES <= MICRO_MAX_LINES);
     }
 
     #[test]
@@ -267,7 +266,7 @@ mod tests {
             "pub fn add(left: i64, right: i64) -> i64",
         )
         .with_spec("Add two numbers.");
-        assert!(plan_micro_steps(&short).is_empty());
+        assert_eq!(plan_micro_steps(&short).len(), 0);
         let complex = AgentTask::new(
             CodeLanguage::Rust,
             "src/word.rs",
@@ -276,6 +275,6 @@ mod tests {
         .with_spec(
             "First pass scans input; second pass accumulates products; third pass clamps result.",
         );
-        assert!(plan_micro_steps(&complex).is_empty());
+        assert_eq!(plan_micro_steps(&complex).len(), 0);
     }
 }

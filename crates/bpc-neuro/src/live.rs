@@ -98,6 +98,11 @@ pub struct LiveReport {
     pub proactive_care_actions: usize,
     pub proactive_idle_streak: u32,
     pub last_care_target: String,
+    pub body: crate::homeostasis::DigitalBody,
+    pub phenomenal: crate::phenomenal::PhenomenalReport,
+    pub digital_identity: crate::digital_identity::DigitalIdentity,
+    pub mortality: crate::instance_mortality::InstanceMortality,
+    pub stagnation_milli: i32,
 }
 
 const SLEEP_EVERY_CYCLES: usize = 60;
@@ -133,11 +138,13 @@ pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
     let mut attention = SpikingAttention::new().ok();
     let mut workspace = GlobalWorkspace::new();
     workspace.set_thermal_config(config.thermal);
-    let spike = crate::spike_runtime::SpikeRuntime::start(Default::default())
+    let spike = crate::spike_runtime::SpikeRuntime::start(
+        crate::spike_runtime::SpikeRuntimeConfig::default(),
+    )
         .map_err(crate::NeuroError::Model)?;
     let mut watcher = FileWatcher::new();
     let mut tempo = DeveloperTempo::new();
-    let mut report = LiveReport::default();
+    let (mut report, mut mortality) = (LiveReport::default(), crate::instance_mortality::MortalityTracker::new());
     let probe_target = "workspace/live_probe.rs";
     let probe_source = "pub fn live_probe(value: i64) -> i64 { value + 1 }";
     let summary =
@@ -161,7 +168,8 @@ pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
         }
         let mut cognitive = workspace.run_tick_with_senses(root, &events, &[], summary, false, &tempo);
         crate::live_care::observe_care(&mut workspace, &mut cognitive, &events, &sample, paused, &mut report);
-        report.autobiography = cognitive.autobiography.clone();
+        crate::live_care::observe_consciousness(&workspace, &cognitive, &mut mortality, root, unix_millis(), &mut report);
+        report.autobiography.clone_from(&cognitive.autobiography);
         crate::live_bridge::speak_initiative(root, &cognitive, &mut report);
         cognitive.neuromod.sync_legacy(&mut neuromod);
         if cognitive.resource.flags.preserve_mode { report.resource_preserve_cycles = report.resource_preserve_cycles.saturating_add(1); }

@@ -1,7 +1,7 @@
 use crate::model::{Node, Vault};
 use crate::note_gate::{MAX_NOTE_CHARS, validate_note};
 use crate::sync::write_index_file;
-use crate::workspace::{build_vault, default_index_path, load_index};
+use crate::workspace::{build_vault, default_index_path};
 use std::path::Path;
 
 pub const LIFE_LAYER: u8 = 7;
@@ -146,7 +146,13 @@ pub fn append_episode(root: &Path, episode: &LifeEpisode) -> Result<Node, String
 }
 
 pub fn load_or_build(root: &Path) -> Vault {
-    load_index(root).unwrap_or_else(|_| build_vault(root))
+    crate::index_cache::load_index_shared(root)
+        .map_or_else(|_| build_vault(root), |vault| (*vault).clone())
+}
+
+pub fn load_shared(root: &Path) -> std::sync::Arc<Vault> {
+    crate::index_cache::load_index_shared(root)
+        .unwrap_or_else(|_| std::sync::Arc::new(build_vault(root)))
 }
 
 pub fn save_vault(root: &Path, vault: &Vault) -> Result<(), String> {

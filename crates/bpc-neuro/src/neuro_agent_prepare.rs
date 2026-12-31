@@ -246,8 +246,10 @@ pub fn prepare_sources(
             sources.len()
         ));
     }
+    let complex = crate::neuro_agent_signature::has_complex_contract(&generation.task.signature);
     sources.retain(|item| {
-        crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
+        complex
+            || crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
     });
     meta.trace.push(format!(
         "CodeGen iteration={} backend={} nn_only={} generated={} candidates={} repaired_prev={} query_chars={}",

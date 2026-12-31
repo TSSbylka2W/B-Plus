@@ -29,7 +29,7 @@ impl SceneKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImaginedScene {
     pub kind: SceneKind,
     pub title: String,
@@ -177,7 +177,7 @@ impl Imagination {
         self.scenes
     }
 
-    pub fn observe(&mut self, input: ImaginationInput<'_>) -> Option<ImaginedScene> {
+    pub fn observe(&mut self, input: &ImaginationInput<'_>) -> Option<ImaginedScene> {
         let now_millis = input.now_millis;
         if self.last_surfaced_millis != 0
             && now_millis.saturating_sub(self.last_surfaced_millis)
@@ -203,7 +203,7 @@ impl Imagination {
         } else {
             0.0
         };
-        let drive = anchor_score + idle_bonus + emotion.abs() * 0.08;
+        let drive = emotion.abs().mul_add(0.08, anchor_score + idle_bonus);
         if drive < IMAGINATION_THRESHOLD {
             return None;
         }
@@ -238,7 +238,7 @@ impl Imagination {
             at_millis: now_millis,
         };
         self.last_surfaced_millis = now_millis;
-        self.last_memory = anchor.id.clone();
+        self.last_memory.clone_from(&anchor.id);
         self.scenes = self.scenes.saturating_add(1);
         Some(scene)
     }

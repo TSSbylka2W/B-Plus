@@ -231,10 +231,11 @@ pub fn select_top(
     limit: usize,
 ) -> Vec<String> {
     let contract = parse_contract(&task.signature);
+    let complex = crate::neuro_agent_signature::has_complex_contract(&task.signature);
     let candidates: Vec<Candidate> = sources
         .into_iter()
         .enumerate()
-        .filter(|(_, source)| !source.trim().is_empty() && delimiter_ok(source))
+        .filter(|(_, source)| !source.trim().is_empty() && (complex || delimiter_ok(source)))
         .map(|(index, source)| make_candidate(task, plan, &contract.name, index, source))
         .collect();
     let mut preferred: Vec<&Candidate> = candidates
@@ -264,7 +265,7 @@ pub fn select_top(
     if selected.is_empty() {
         let mut rescue: Vec<&Candidate> = candidates
             .iter()
-            .filter(|item| item.delimiters != 0)
+            .filter(|item| complex || item.delimiters != 0)
             .collect();
         rescue.sort_by(|left, right| {
             right

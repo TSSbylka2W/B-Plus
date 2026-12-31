@@ -26,9 +26,7 @@ pub fn pack_spike(spike: Spike) -> u64 {
 
 pub fn unpack_spike(bits: u64) -> Spike {
     let kind = u16::try_from((bits >> 32) & u64::from(u16::MAX)).unwrap_or(0);
-    let magnitude = u32::try_from(bits & u64::from(u32::MAX))
-        .map(f32::from_bits)
-        .unwrap_or(0.0);
+    let magnitude = u32::try_from(bits & u64::from(u32::MAX)).map_or(0.0, f32::from_bits);
     Spike { kind, magnitude }
 }
 
@@ -90,6 +88,10 @@ impl SpscRing {
         let write = self.write.load(Ordering::Acquire);
         let read = self.read.load(Ordering::Acquire);
         write.wrapping_sub(read).min(RING_CAPACITY)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }
 

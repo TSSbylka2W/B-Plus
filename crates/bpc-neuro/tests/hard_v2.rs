@@ -1,3 +1,4 @@
+mod bench_brain;
 mod v2;
 
 use bpc_neuro::neuro_agent::AgentTask;

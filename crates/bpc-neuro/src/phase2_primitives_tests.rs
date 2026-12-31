@@ -7,6 +7,12 @@ fn primitive_tasks_cover_lifetime_atomic_and_streaming() {
     assert_eq!(tasks.len(), 9);
     assert!(tasks.iter().all(|task| task.language == CodeLanguage::Rust));
     assert!(tasks.iter().any(|task| task.signature.contains("<'a>")));
+    assert!(tasks
+        .iter()
+        .any(|task| task.signature.contains("&'a mut [u8]")));
+    assert!(tasks
+        .iter()
+        .any(|task| task.signature.starts_with("pub struct ")));
     assert!(tasks.iter().any(|task| task.signature.contains("Atomic")
         || task.task.as_deref().is_some_and(|spec| spec.contains("AtomicUsize"))));
     assert!(tasks
@@ -15,7 +21,7 @@ fn primitive_tasks_cover_lifetime_atomic_and_streaming() {
     assert!(tasks.iter().all(|task| task.test.is_some()));
     assert!(tasks
         .iter()
-        .all(|task| task.target_file.ends_with(".rs")));
+        .all(|task| task.target_file.to_ascii_lowercase().ends_with(".rs")));
 }
 
 #[test]

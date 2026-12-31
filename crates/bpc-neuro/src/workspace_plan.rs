@@ -1,11 +1,11 @@
 use crate::neuromod::NeuromodulatorState;
 use crate::safety_guard::{guard_write, resolve_target, validate_patch};
 use crate::workspace::{PlanCandidate, PlanScore, SafetyVerdict, WorkspaceConfig};
-use bpc_vault::{QueryOptions, load_index, query};
+use bpc_vault::{QueryOptions, load_index_shared, query};
 use std::path::{Path, PathBuf};
 
 pub fn recall(root: &Path, query_text: &str, config: WorkspaceConfig) -> Vec<String> {
-    let vault = load_index(root).unwrap_or_else(|_| bpc_vault::builtin_vault());
+    let vault = load_index_shared(root).unwrap_or_else(|_| bpc_vault::builtin_vault_shared());
     let trimmed = query_text.trim();
     let text = if trimmed.is_empty() {
         "anastasia identity safety"

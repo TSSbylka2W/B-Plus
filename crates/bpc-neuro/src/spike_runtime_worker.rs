@@ -1,14 +1,15 @@
 use crate::liquid_time::{LiquidClock, LiquidNeuron, finite_f32, u32_to_f32};
-use crate::spike_runtime::{CIRCUIT_COUNT, Circuit, SYNAPTIC_TAU_MILLIS, SpikeRuntimeConfig};
-use crate::spike_bus::{
-    KIND_RESONANCE, Spike, SpikeBus,
+use crate::spike_runtime::{
+    CIRCUIT_COUNT, Circuit, MAX_LOGICAL_THREADS, SYNAPTIC_TAU_MILLIS, SpikeRuntimeConfig,
+    circuit_lanes,
 };
+use crate::spike_bus::{KIND_RESONANCE, Spike, SpikeBus};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-pub(crate) struct Shared {
+pub struct Shared {
     pub bus: SpikeBus,
     pub stop: AtomicBool,
     pub epoch: Mutex<u64>,
@@ -23,10 +24,16 @@ pub(crate) struct Shared {
     pub synchrony_milli: AtomicU32,
     pub resonance_milli: AtomicU32,
     pub dt_millis_bits: AtomicU32,
+    pub drive_charge: [AtomicU32; CIRCUIT_COUNT],
+    pub drive_epoch: [AtomicU64; CIRCUIT_COUNT],
+    pub fire_pending: [AtomicU32; CIRCUIT_COUNT],
+    pub lane_potentials: [AtomicU32; MAX_LOGICAL_THREADS],
+    pub lane_velocities: [AtomicU32; MAX_LOGICAL_THREADS],
+    pub worker_count: usize,
     pub config: SpikeRuntimeConfig,
 }
 
-pub(crate) fn new_shared(config: SpikeRuntimeConfig) -> Arc<Shared> {
+pub fn new_shared(config: SpikeRuntimeConfig, worker_count: usize) -> Arc<Shared> {
     Arc::new(Shared {
         bus: SpikeBus::new(CIRCUIT_COUNT),
         stop: AtomicBool::new(false),
@@ -42,6 +49,12 @@ pub(crate) fn new_shared(config: SpikeRuntimeConfig) -> Arc<Shared> {
         synchrony_milli: AtomicU32::new(0),
         resonance_milli: AtomicU32::new(0),
         dt_millis_bits: AtomicU32::new(0),
+        drive_charge: std::array::from_fn(|_| AtomicU32::new(0)),
+        drive_epoch: std::array::from_fn(|_| AtomicU64::new(0)),
+        fire_pending: std::array::from_fn(|_| AtomicU32::new(0)),
+        lane_potentials: std::array::from_fn(|_| AtomicU32::new(0)),
+        lane_velocities: std::array::from_fn(|_| AtomicU32::new(0)),
+        worker_count: worker_count.clamp(CIRCUIT_COUNT, MAX_LOGICAL_THREADS),
         config,
     })
 }
@@ -53,9 +66,10 @@ fn lock_epoch(shared: &Shared) -> MutexGuard<'_, u64> {
     }
 }
 
-pub(crate) fn wake_all(shared: &Shared) {
+pub fn wake_all(shared: &Shared) {
     let mut epoch = lock_epoch(shared);
     *epoch = epoch.wrapping_add(1);
+    drop(epoch);
     shared.wake.notify_all();
 }
 
@@ -69,11 +83,11 @@ fn micros_since(now: Instant, origin: Instant) -> u64 {
     u64::try_from(micros.min(u128::from(u64::MAX))).unwrap_or(u64::MAX)
 }
 
-pub(crate) fn store_f32(slot: &AtomicU32, value: f32) {
+pub fn store_f32(slot: &AtomicU32, value: f32) {
     slot.store(finite_f32(value).to_bits(), Ordering::Relaxed);
 }
 
-pub(crate) fn load_f32(slot: &AtomicU32) -> f32 {
+pub fn load_f32(slot: &AtomicU32) -> f32 {
     finite_f32(f32::from_bits(slot.load(Ordering::Relaxed)))
 }
 
@@ -112,64 +126,146 @@ fn decay_resonance(shared: &Shared, dt_millis: f32, now_micros: u64) {
     store_f32(&shared.synchrony_milli, sync * decay);
 }
 
-fn run_circuit(shared: Arc<Shared>, circuit: Circuit) {
-    let mut neuron = LiquidNeuron::with_params(circuit.tau_millis(), 0.08, 0.55);
+fn leader_exchange(shared: &Shared, idx: usize) -> f32 {
+    let mut charge = 0.0_f32;
+    for spike in shared.bus.drain(idx) {
+        let gain = if spike.kind == KIND_RESONANCE { 0.25 } else { 0.22 };
+        charge = finite_f32(spike.magnitude).mul_add(gain, charge);
+    }
+    let pending_bits = shared.pending_input[idx].swap(0, Ordering::AcqRel);
+    charge += finite_f32(f32::from_bits(pending_bits));
+    if charge > 0.0 {
+        store_f32(&shared.drive_charge[idx], charge.min(4.0));
+        let epoch = shared.drive_epoch[idx].load(Ordering::Acquire);
+        shared.drive_epoch[idx].store(epoch.wrapping_add(1), Ordering::Release);
+    }
+    charge.min(4.0)
+}
+
+fn publish_fire(shared: &Shared, circuit: Circuit, idx: usize, magnitude: f32, now_micros: u64) {
+    let bits = magnitude.to_bits();
+    let _ = shared.fire_pending[idx].try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+        if magnitude > f32::from_bits(old) {
+            Some(bits)
+        } else {
+            None
+        }
+    });
+    let pending = shared.fire_pending[idx].swap(0, Ordering::AcqRel);
+    if pending != 0 {
+        let spike = Spike {
+            kind: circuit.spike_kind(),
+            magnitude: finite_f32(f32::from_bits(pending)).clamp(0.15, 2.0),
+        };
+        let _ = shared.bus.broadcast(idx, spike);
+        update_resonance(shared, now_micros, shared.config.gamma_window_micros);
+    }
+}
+
+fn lane_profile(circuit: Circuit, lane: usize, lanes: usize) -> (f32, f32) {
+    if lanes <= 1 {
+        return (circuit.tau_millis(), 1.0);
+    }
+    let lane_index = u32::try_from(lane).unwrap_or(0);
+    let lane_total = u32::try_from(lanes).unwrap_or(1);
+    let ratio = u32_to_f32(lane_index) / u32_to_f32(lane_total.saturating_sub(1).max(1));
+    let tau = circuit.tau_millis() * ratio.mul_add(0.36, 0.82);
+    let gain = ratio.mul_add(0.20, 0.90);
+    (tau, gain)
+}
+
+fn run_lane(shared: &Shared, circuit: Circuit, lane: usize, lanes: usize, global_index: usize) {
+    let (tau, gain) = lane_profile(circuit, lane, lanes);
+    let mut neuron = LiquidNeuron::with_params(tau, 0.08, 0.55);
     let mut synaptic = 0.0_f32;
+    let mut seen_epoch = shared.drive_epoch[circuit.index()].load(Ordering::Acquire);
     let mut clock = LiquidClock::new();
     let idx = circuit.index();
     while !shared.stop.load(Ordering::Acquire) {
         let now = Instant::now();
         let dt = clock.advance(now);
         let mut activated = false;
-        for spike in shared.bus.drain(idx) {
-            let gain = if spike.kind == KIND_RESONANCE { 0.25 } else { 0.22 };
-            synaptic = (synaptic + finite_f32(spike.magnitude) * gain).min(4.0);
-            activated = true;
-        }
-        let pending_bits = shared.pending_input[idx].swap(0, Ordering::AcqRel);
-        let pending = finite_f32(f32::from_bits(pending_bits));
-        if pending > 0.0 {
-            synaptic = (synaptic + pending).min(4.0);
-            activated = true;
+        if lane == 0 {
+            let charge = leader_exchange(shared, idx);
+            if charge > 0.0 {
+                synaptic = (synaptic + charge).min(4.0);
+                activated = true;
+            }
+            seen_epoch = shared.drive_epoch[idx].load(Ordering::Acquire);
+        } else {
+            let epoch = shared.drive_epoch[idx].load(Ordering::Acquire);
+            if epoch != seen_epoch {
+                seen_epoch = epoch;
+                let charge = load_f32(&shared.drive_charge[idx]);
+                synaptic = (synaptic + charge).min(4.0);
+                activated = true;
+            }
         }
         synaptic *= (-dt / SYNAPTIC_TAU_MILLIS).exp();
-        let drive = circuit.base_drive() + synaptic;
+        let drive = synaptic.mul_add(gain, circuit.base_drive());
         let fired = neuron.integrate(dt, drive);
-        store_f32(&shared.potentials[idx], neuron.potential);
-        store_f32(&shared.velocities[idx], neuron.velocity);
-        store_f32(&shared.dt_millis_bits, dt);
+        store_f32(&shared.lane_potentials[global_index], neuron.potential);
+        store_f32(&shared.lane_velocities[global_index], neuron.velocity);
+        if lane == 0 {
+            store_f32(&shared.dt_millis_bits, dt);
+        }
         let now_micros = micros_since(now, shared.origin);
         if let Some(amplitude) = fired {
             synaptic *= 0.25;
             shared.last_spike_micros[idx].store(now_micros.max(1), Ordering::Release);
             shared.spikes_total.fetch_add(1, Ordering::Relaxed);
             shared.spikes_per_circuit[idx].fetch_add(1, Ordering::Relaxed);
-            let magnitude = finite_f32(amplitude).clamp(0.15, 2.0);
-            let spike = Spike { kind: circuit.spike_kind(), magnitude };
-            let _ = shared.bus.broadcast(idx, spike);
-            update_resonance(&shared, now_micros, shared.config.gamma_window_micros);
             activated = true;
+            if lane == 0 {
+                publish_fire(
+                    shared,
+                    circuit,
+                    idx,
+                    finite_f32(amplitude).clamp(0.15, 2.0),
+                    now_micros,
+                );
+            } else {
+                let bits = finite_f32(amplitude).clamp(0.15, 2.0).to_bits();
+                let _ = shared.fire_pending[idx].try_update(
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                    |old| {
+                        if f32::from_bits(bits) > f32::from_bits(old) {
+                            Some(bits)
+                        } else {
+                            None
+                        }
+                    },
+                );
+            }
         }
-        decay_resonance(&shared, dt, now_micros);
+        if lane == 0 {
+            publish_fire(shared, circuit, idx, 0.0, now_micros);
+            decay_resonance(shared, dt, now_micros);
+        }
         let wait_ms = if activated {
             shared.config.active_sleep_millis
         } else {
             shared.config.idle_sleep_millis
         };
-        wait_or_sleep(&shared, Duration::from_millis(wait_ms.max(1)));
+        wait_or_sleep(shared, Duration::from_millis(wait_ms.max(1)));
     }
 }
 
-pub(crate) fn spawn_workers(shared: &Arc<Shared>) -> Result<Vec<JoinHandle<()>>, String> {
-    let mut handles = Vec::with_capacity(CIRCUIT_COUNT);
+pub fn spawn_workers(shared: &Arc<Shared>) -> Result<Vec<JoinHandle<()>>, String> {
+    let total = shared.worker_count;
+    let mut handles = Vec::with_capacity(total);
     for circuit in Circuit::ALL {
-        let worker = Arc::clone(shared);
-        let name = format!("bpc-spike-{}", circuit.label());
-        let handle = thread::Builder::new()
-            .name(name)
-            .spawn(move || run_circuit(worker, circuit))
-            .map_err(|error| error.to_string())?;
-        handles.push(handle);
+        let (offset, lanes) = circuit_lanes(circuit.index(), total);
+        for lane in 0..lanes {
+            let worker = Arc::clone(shared);
+            let name = format!("bpc-spike-{}-{lane}", circuit.label());
+            let handle = thread::Builder::new()
+                .name(name)
+                .spawn(move || run_lane(&worker, circuit, lane, lanes, offset + lane))
+                .map_err(|error| error.to_string())?;
+            handles.push(handle);
+        }
     }
     Ok(handles)
 }

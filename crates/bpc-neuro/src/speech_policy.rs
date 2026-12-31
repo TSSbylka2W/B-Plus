@@ -197,6 +197,7 @@ impl SpeechPolicy {
         if !report.meta_note.trim().is_empty() {
             let _ = write!(directive, " Свежий внутренний сдвиг: {}.", report.meta_note.trim());
         }
+        directive.push_str(&crate::digital_identity::report_directive(report));
         if report.parliament.dilemma && !report.parliament.doubt.trim().is_empty() {
             let _ = write!(
                 directive,

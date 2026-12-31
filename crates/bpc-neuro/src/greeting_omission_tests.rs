@@ -131,7 +131,7 @@ fn sft_dataset_contains_calm_greeting_omission_examples() {
         .iter()
         .filter(|example| example.playful_reproach)
         .collect();
-    assert!(!omitted.is_empty());
+    assert_ne!(omitted.len(), 0);
     assert!(
         omitted
             .iter()

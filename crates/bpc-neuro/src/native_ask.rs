@@ -3,8 +3,8 @@ use crate::brain_ask::{AskResult, GeneratedToken};
 use crate::brain_ask_ops::chatml_prompt_with_system;
 use crate::dispatch::{backend_label, plan};
 use crate::native_ask_generate::generate_reply;
+use crate::lobes::{LobeKind, lobe_control};
 use crate::native_model::NativeModel;
-use crate::state_conditioning::state_prefix;
 use crate::truth_audit::AnswerProvenance;
 use crate::{NeuroError, Result};
 use std::path::Path;
@@ -25,7 +25,7 @@ pub fn native_complete(
     if prompt_tokens.is_empty() {
         return Err(NeuroError::Model("query produced no tokens".to_owned()));
     }
-    let control = state_prefix(&prepared.report.state_tensor);
+    let control = lobe_control(&prepared.report.state_tensor, LobeKind::Speech);
     let decoder_base = model.sft_decoder.as_ref().map(|_| {
         crate::sft_decoder::features(
             &prepared.system_prompt,

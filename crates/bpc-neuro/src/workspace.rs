@@ -161,4 +161,9 @@ pub struct WorkspaceReport {
     pub resonance: ResonanceReport,
     pub autobiography: String,
     pub meta_note: String,
+    pub body: crate::homeostasis::DigitalBody,
+    pub phenomenal: crate::phenomenal::PhenomenalReport,
+    pub digital_identity: crate::digital_identity::DigitalIdentity,
+    pub stagnation: crate::teleology::StagnationAlert,
+    pub world_model: Option<crate::world_model::WorldSimulation>,
 }

@@ -29,7 +29,7 @@ fn bus_delivers_broadcast_without_echoing_to_sender() {
     let bus = SpikeBus::new(4);
     let spike = Spike { kind: KIND_GEODESIC, magnitude: 1.25 };
     assert_eq!(bus.broadcast(1, spike), 3);
-    assert!(bus.drain(1).is_empty());
+    assert_eq!(bus.drain(1).len(), 0);
     for dest in [0_usize, 2, 3] {
         let drained = bus.drain(dest);
         assert_eq!(drained.len(), 1);

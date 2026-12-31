@@ -56,7 +56,7 @@ fn training_tasks_are_seeded_and_bounded() {
         assert_eq!(left.test, right.test);
     }
     assert_ne!(first[0].test, other[0].test);
-    assert!(training_tasks_for("unknown", 3, 0).is_empty());
+    assert_eq!(training_tasks_for("unknown", 3, 0).len(), 0);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn automatic_cycle_stops_when_no_weak_class_remains() {
     assert!(report.is_ok());
     if let Ok(value) = report {
         assert_eq!(value.rounds, 0);
-        assert!(value.weak_classes.is_empty());
+        assert_eq!(value.weak_classes.len(), 0);
         assert_eq!(value.training_tasks, 0);
     }
     let _ = std::fs::remove_dir_all(&root);

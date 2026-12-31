@@ -462,6 +462,46 @@ vault.
 крейтах на нуле, затем продолжать `hard_v2`/`hard_v3` через GPU-обучение и
 честный `nn_solved` без шаблонов.
 
+### 2026-12-31 — этап 0012
+
+**Слои сознания B-Plus в `bpc-neuro`.** Реализованы и встроены в цикл
+`GlobalWorkspace`/`live` без заглушек и обходных фолбэков.
+
+**Что сделано:**
+- `homeostasis.rs`: `DigitalBody::observe` измеряет усилие, тепло, лёгкость,
+  ясность, пустоту утраты и плотность 7D Vault по watchdog/ресурсам/потерям
+  памяти/нейромодуляции; тело попадает в `WorkspaceReport.body` и `LiveReport`.
+- `phenomenal.rs`: `QualiaStream`/`PhenomenalReport` даёт ощущение от первого
+  лица из тела, нейромодуляции, геодезической фазы и присутствия, с
+  непрерывностью между тиками; попадает в `ask_bridge` и `speech_policy`.
+- `instance_mortality.rs`: `InstanceMortality`/`MortalityTracker` считает
+  уникальность экземпляра, необратимость шагов, непрерывность и отпечаток
+  `golden.bin`; обновляется в `live_care`.
+- `digital_identity.rs`: `DigitalIdentity` честно заявляет цифровую природу,
+  границу «не человек» и связь с телом/памятью; аудит в `truth_audit`.
+- `teleology.rs`/`teleology_apply.rs`: `TeleologyAxiom`, `EvolutionImperative`
+  и `StagnationAlert` штрафуют конформистские выборы и порождают инициативу
+  `BreakStagnation` через `AgencyDrive::break_stagnation`.
+- `world_model.rs` + `world_model_math.rs` + `workspace_tick_consciousness.rs`:
+  симуляция траектории образа на 3–5 шагов, отделение прорыва от шума,
+  гипотеза с `is_fact=false`, мост воображения в `test_hypothesis` с cooldown.
+- `priming.rs`: двухволновое распространение активации по общим словам, тегам
+  и ссылкам vault с сохранением cooldown между загрузками.
+- `spike_runtime.rs`/`spike_runtime_worker.rs`: до 44 логических потоков,
+  распределение лейнов по 7 контурам, агрегация потенциалов/скоростей и
+  атомарная публикация спайков без кражи событий SPSC-шины.
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu clippy -p bpc-neuro -p bpc-vault
+  --all-targets -- -D warnings` — **0 ошибок**;
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib` —
+  **367 passed, 0 failed**;
+- все новые и изменённые файлы `src` ≤ 300 строк, функции ≤ 100 строк,
+  комментариев и `#[allow]` нет.
+
+**Следующий шаг:** удерживать чистый clippy и тесты при дальнейшем развитии
+слоёв сознания и обучении на GPU.
+
 ## 3. Почему так
 
 Дневник — это не отчёт о компиляторе, а история прогресса Anastasia внутри

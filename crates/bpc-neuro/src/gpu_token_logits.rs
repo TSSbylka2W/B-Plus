@@ -6,11 +6,14 @@ use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::{NeuroError, Result, usize_to_u32};
 
 const LOGITS_SHADER: &str = include_str!("snn_logits.wgsl");
+const BATCH_SHADER: &str = include_str!("snn_logits_batch.wgsl");
 
 pub struct GpuTokenLogits {
     context: GpuContext,
     pipeline: wgpu::ComputePipeline,
     layout: wgpu::BindGroupLayout,
+    batch_pipeline: wgpu::ComputePipeline,
+    batch_layout: wgpu::BindGroupLayout,
     weights: wgpu::Buffer,
     neurons: usize,
     vocab: usize,
@@ -78,11 +81,15 @@ impl GpuTokenLogits {
         }
         let context = GpuContext::new()?;
         let (pipeline, layout) = make_pipeline(&context.device, "snn_logits", LOGITS_SHADER);
+        let (batch_pipeline, batch_layout) =
+            make_pipeline(&context.device, "snn_logits_batch", BATCH_SHADER);
         let weight_buffer = storage_buffer(&context.device, "logits-weights", &bytes);
         Ok(Self {
             context,
             pipeline,
             layout,
+            batch_pipeline,
+            batch_layout,
             weights: weight_buffer,
             neurons,
             vocab,
@@ -109,6 +116,74 @@ impl GpuTokenLogits {
             .wrapping_add(usize_to_u32(position))
             .wrapping_rem(neurons_u32.max(1));
         self.rows_logits(&[index])
+    }
+
+    pub fn token_rows_batch(
+        &self,
+        tokens: &[u32],
+        start_position: usize,
+    ) -> Result<Vec<Vec<i64>>> {
+        let count = tokens.len();
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        let neurons_u32 = usize_to_u32(self.neurons).max(1);
+        let rows: Vec<u32> = tokens
+            .iter()
+            .enumerate()
+            .map(|(offset, &token)| {
+                let position = start_position.saturating_add(offset);
+                token
+                    .wrapping_add(usize_to_u32(position))
+                    .wrapping_rem(neurons_u32)
+            })
+            .collect();
+        let device = &self.context.device;
+        let queue = &self.context.queue;
+        let config = uniform_buffer(device, "logits-batch-config", 16);
+        let row_buffer = storage_buffer(device, "logits-batch-context", &u32_bytes(&rows));
+        let total = count.saturating_mul(self.vocab);
+        let output_size = usize_to_u32(total);
+        let output = storage_buffer(device, "logits-batch-output", &u32_bytes(&vec![0_u32; total]));
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("logits-batch-bind"),
+            layout: &self.batch_layout,
+            entries: &[
+                bind_entry(0, &config),
+                bind_entry(1, &self.weights),
+                bind_entry(2, &row_buffer),
+                bind_entry(3, &output),
+            ],
+        });
+        queue.write_buffer(
+            &config,
+            0,
+            &config_bytes(count, self.neurons, self.vocab, self.layers),
+        );
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("logits-batch-encoder"),
+        });
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("logits-batch-pass"),
+                timestamp_writes: None,
+            });
+            pass.set_pipeline(&self.batch_pipeline);
+            pass.set_bind_group(0, &bind, &[]);
+            pass.dispatch_workgroups(
+                usize_to_u32(self.vocab.div_ceil(64)).max(1),
+                usize_to_u32(count).max(1),
+                1,
+            );
+        }
+        queue.submit(Some(encoder.finish()));
+        let size = u64::from(output_size).saturating_mul(4);
+        let bytes = read_buffer(device, queue, &output, size)?;
+        let values = bytes_to_i32(&bytes);
+        Ok(values
+            .chunks(self.vocab)
+            .map(|chunk| chunk.iter().map(|&value| i64::from(value)).collect())
+            .collect())
     }
 
     fn rows_logits(&self, rows: &[u32]) -> Result<Vec<i64>> {

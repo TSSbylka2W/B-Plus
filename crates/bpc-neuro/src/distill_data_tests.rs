@@ -1,5 +1,6 @@
 use super::{
-    build_examples, phase2_distill_tasks, prompt_text, run_distill, teacher_source,
+    build_examples, collect_distill_tasks, phase2_distill_tasks, prompt_text, run_distill,
+    teacher_source,
 };
 
 #[test]
@@ -25,6 +26,26 @@ fn prompt_text_matches_decoder_prefix_shape() {
     let prompt = prompt_text(&task);
     assert!(prompt.ends_with("  "));
     assert!(prompt.contains("fn "));
+}
+
+#[test]
+fn collect_distill_tasks_expands_beyond_one_seed() {
+    let single = phase2_distill_tasks(7).len();
+    let expanded = collect_distill_tasks(7, 200).len();
+    assert!(expanded > single);
+}
+
+#[test]
+fn primitive_task_families_have_verified_teacher_sources() {
+    let tasks = crate::phase2_primitives::primitive_training_tasks(7, 5);
+    let sources = tasks.iter().filter_map(teacher_source).count();
+    assert_eq!(sources, 5);
+    assert!(tasks
+        .iter()
+        .any(|task| task.signature.contains("&'a mut [u8]")));
+    assert!(tasks
+        .iter()
+        .any(|task| task.signature.starts_with("pub struct ")));
 }
 
 #[test]

@@ -7,6 +7,7 @@ use crate::neuro_agent_codegen_bplus;
 use crate::neuro_agent_codegen_rust;
 use crate::neuro_agent_plan::{TaskPlan, plan_task};
 use crate::verify_pool_types::CodeLanguage;
+use std::collections::BTreeSet;
 
 fn push_unique(out: &mut Vec<String>, source: String) {
     if source.trim().is_empty() || out.iter().any(|item| item == &source) {
@@ -125,14 +126,51 @@ pub fn phase2_distill_tasks(seed: u64) -> Vec<AgentTask> {
     tasks
 }
 
+fn task_identity(task: &AgentTask) -> String {
+    format!(
+        "{}|{}|{}",
+        task.target_file,
+        task.signature,
+        task.task.as_deref().unwrap_or("")
+    )
+}
+
+fn push_task(seen: &mut BTreeSet<String>, tasks: &mut Vec<AgentTask>, task: AgentTask) {
+    if seen.insert(task_identity(&task)) {
+        tasks.push(task);
+    }
+}
+
+pub fn collect_distill_tasks(seed: u64, limit: usize) -> Vec<AgentTask> {
+    let rounds = limit.saturating_div(4).clamp(4, 256);
+    let primitive_rounds = limit.saturating_div(18).clamp(4, 32);
+    let mut visited = BTreeSet::new();
+    let mut tasks = Vec::new();
+    for round in 0_u64..u64::try_from(primitive_rounds).unwrap_or(4) {
+        let local_seed = seed.wrapping_add(round.wrapping_mul(0x517c_c1b7_2722_0a95));
+        for task in crate::phase2_primitives::primitive_training_tasks(local_seed, 10) {
+            push_task(&mut visited, &mut tasks, task);
+        }
+    }
+    for round in 0_u64..u64::try_from(rounds).unwrap_or(4) {
+        let local_seed = seed.wrapping_add(round.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        for task in hard_distill_tasks(local_seed)
+            .into_iter()
+            .chain(phase2_distill_tasks(local_seed))
+        {
+            push_task(&mut visited, &mut tasks, task);
+        }
+    }
+    tasks
+}
+
 pub fn run_distill(
     root: &std::path::Path,
     epochs: usize,
     limit: usize,
     seed: u64,
 ) -> crate::Result<crate::brain_distill::DistillReport> {
-    let mut tasks = phase2_distill_tasks(seed);
-    tasks.extend(hard_distill_tasks(seed));
+    let tasks = collect_distill_tasks(seed, limit.max(1));
     let examples = build_examples(&tasks, limit);
     let tokenizer = CodeTokenizer::seeded();
     let mut brain = crate::brain_model::BrainModel::load_for_root(root)?;

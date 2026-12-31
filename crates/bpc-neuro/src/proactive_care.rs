@@ -42,7 +42,7 @@ fn unit(value: f32) -> f32 {
 }
 
 fn capped(value: usize, cap: u16) -> f32 {
-    let min = value.min(usize::try_from(cap).unwrap_or(usize::MAX));
+    let min = value.min(usize::from(cap));
     let small = u16::try_from(min).unwrap_or(cap);
     f32::from(small) / f32::from(cap.max(1))
 }

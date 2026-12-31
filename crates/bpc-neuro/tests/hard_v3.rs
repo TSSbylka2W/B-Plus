@@ -1,4 +1,6 @@
-use bpc_neuro::neuro_agent::{AgentTask, QualityPolicy, run_agent_task};
+mod bench_brain;
+
+use bpc_neuro::neuro_agent::{AgentTask, QualityPolicy};
 use bpc_neuro::verify_pool::CodeLanguage;
 use std::fs;
 use std::path::PathBuf;
@@ -66,7 +68,7 @@ fn check_seed_source(task: &AgentTask, source: &str, label: &str) -> bool {
         seed_source: Some(source.to_owned()),
         ..task.clone()
     };
-    let outcome = run_agent_task(&root, &agent_task);
+    let outcome = bench_brain::run_benchmark_task(&root, &agent_task);
     let _ = fs::remove_dir_all(&root);
     match outcome {
         Ok(outcome) => outcome.success,
@@ -86,7 +88,7 @@ fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> String {
         seed,
         ..task.clone()
     };
-    let outcome = run_agent_task(&root, &agent_task);
+    let outcome = bench_brain::run_benchmark_task(&root, &agent_task);
     let _ = fs::remove_dir_all(&root);
     match outcome {
         Ok(outcome) if outcome.success => {

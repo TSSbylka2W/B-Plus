@@ -21,7 +21,7 @@ fn meta_observer_detects_inner_shifts_and_compresses_autobiography() {
     let mut workspace = GlobalWorkspace::new();
     let first = workspace.step(&root, "привет");
     let mut observer = MetaObserver::new();
-    assert!(observer.observe(&first, 1_000).is_empty());
+    assert_eq!(observer.observe(&first, 1_000).len(), 0);
     let mut second = first.clone();
     second.neuromod.norepinephrine = (first.neuromod.norepinephrine + 0.7).min(1.0);
     second.neuromod.guardedness = 0.92;
@@ -68,6 +68,6 @@ fn observe_and_compress_persists_when_pending_reaches_threshold() {
     second.parliament.tension = 0.8;
     let chapter = observer.observe_and_compress(&second, 1_500, Some(&root));
     assert!(chapter.is_some());
-    assert!(!recall_autobiography(&root, 2).is_empty());
+    assert_ne!(recall_autobiography(&root, 2).len(), 0);
     let _ = fs::remove_dir_all(&root);
 }

@@ -31,19 +31,20 @@ fn i32_to_f32(value: i32) -> f32 {
 
 fn anxiety_unit(report: &WorkspaceReport) -> f32 {
     let neuro = &report.neuromod;
-    (neuro.norepinephrine * 0.45
-        + neuro.guardedness * 0.25
-        + report.latent.hidden_pain * 0.20
-        + i32_to_f32(report.semantic.distortion_milli.max(0)) * 0.0003)
+    let distortion = i32_to_f32(report.semantic.distortion_milli.max(0)) * 0.0003;
+    let social = neuro.guardedness.mul_add(0.25, distortion);
+    neuro
+        .norepinephrine
+        .mul_add(0.45, report.latent.hidden_pain.mul_add(0.20, social))
         .clamp(0.0, 1.0)
 }
 
 fn warmth_unit(report: &WorkspaceReport) -> f32 {
     let neuro = &report.neuromod;
-    (neuro.bonding * 0.45
-        + neuro.genuine_care * 0.25
-        + neuro.endorphin_base * 0.20
-        + neuro.serotonin * 0.10)
+    let social = neuro.genuine_care.mul_add(0.25, neuro.serotonin * 0.10);
+    neuro
+        .bonding
+        .mul_add(0.45, neuro.endorphin_base.mul_add(0.20, social))
         .clamp(0.0, 1.0)
 }
 
@@ -264,7 +265,7 @@ impl MetaObserver {
         if self.self_model.pending.len() < COMPRESS_EVERY {
             return None;
         }
-        let pending: Vec<SelfObservation> = self.self_model.pending.drain(..).collect();
+        let pending: Vec<SelfObservation> = std::mem::take(&mut self.self_model.pending);
         let mut valence = 0_i32;
         let mut notes = Vec::with_capacity(pending.len());
         let mut dominant = SelfShift::Ease;

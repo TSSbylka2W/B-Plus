@@ -147,7 +147,7 @@ mod tests {
         assert!(tags.iter().any(|tag| tag == "modinv"));
         assert!(tags.iter().any(|tag| tag == "frame"));
         assert!(tags.iter().any(|tag| tag == "conv5d"));
-        assert!(semantic_tags("plain addition").is_empty());
+        assert_eq!(semantic_tags("plain addition").len(), 0);
     }
 
     #[test]

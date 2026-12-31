@@ -1,6 +1,7 @@
 use super::full::{
     advance_state, complete_source, pick_result, token_noise, usable_piece, FullDecode, GenState,
 };
+use super::step::{repetition_penalty, triple_repeat};
 use crate::decoder_guard::prefix_accepts;
 use crate::usize_to_u32;
 
@@ -10,10 +11,11 @@ pub(super) fn candidate_tokens(
     temperature: i64,
     want: usize,
 ) -> Vec<(u32, String, i64)> {
+    let recent = state.generated();
     let mut ranked: Vec<(i64, u32)> = Vec::with_capacity(ctx.view.vocab);
     for id in 0..ctx.view.vocab {
         let token = usize_to_u32(id);
-        if usable_piece(ctx.tokenizer, token).is_none() {
+        if usable_piece(ctx.tokenizer, token).is_none() || triple_repeat(recent, token) {
             continue;
         }
         let raw = state
@@ -22,7 +24,8 @@ pub(super) fn candidate_tokens(
             .copied()
             .unwrap_or(0)
             .saturating_mul(4);
-        let noisy = raw.saturating_add(token_noise(ctx.seed, state.steps, token, temperature));
+        let adjusted = repetition_penalty(raw, recent, token);
+        let noisy = adjusted.saturating_add(token_noise(ctx.seed, state.steps, token, temperature));
         ranked.push((noisy, token));
     }
     ranked.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));

@@ -1,4 +1,6 @@
-use bpc_neuro::neuro_agent::{AgentTask, run_agent_task};
+mod bench_brain;
+
+use bpc_neuro::neuro_agent::AgentTask;
 use bpc_neuro::verify_pool::CodeLanguage;
 use std::fs;
 use std::path::PathBuf;
@@ -82,7 +84,7 @@ fn run_case(case: &Case, sample: usize) -> String {
         task: Some(case.task.to_owned()),
         ..AgentTask::new(CodeLanguage::Rust, "src/bench.rs", case.signature)
     };
-    let outcome = match run_agent_task(&root, &task) {
+    let outcome = match bench_brain::run_benchmark_task(&root, &task) {
         Ok(outcome) => outcome,
         Err(error) => {
             eprintln!("{} sample {sample}: agent error {error}", case.name);

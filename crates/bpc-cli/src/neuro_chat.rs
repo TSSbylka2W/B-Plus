@@ -1,5 +1,6 @@
-use crate::neuro_serve_model::{Completion, detect_language, extract_signature};
+use crate::neuro_serve_model::Completion;
 use bpc_neuro::code_tokenizer::CodeTokenizer;
+use bpc_neuro::lobe_engineering::{detect_language, extract_signature};
 use bpc_neuro::neuro_agent::{AgentTask, run_agent_task};
 use bpc_neuro::verify_pool::CodeLanguage;
 use std::path::Path;

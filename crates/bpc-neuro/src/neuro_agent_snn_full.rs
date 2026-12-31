@@ -81,6 +81,11 @@ impl GenState {
             steps: 0,
         }
     }
+
+    pub(super) fn generated(&self) -> &[u32] {
+        let start = self.context.len().saturating_sub(self.steps);
+        self.context.get(start..).unwrap_or(&[])
+    }
 }
 
 pub(super) struct FullDecode<'a> {

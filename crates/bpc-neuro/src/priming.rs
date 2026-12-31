@@ -9,8 +9,10 @@ pub const PRIMING_SPREAD: f32 = 0.50;
 pub const PRIMING_DECAY_PER_SECOND: f32 = 0.06;
 pub const PRIMING_COOLDOWN_MILLIS: u64 = 20_000;
 pub const PRIMING_MAX_NODES: usize = 32;
+pub const PRIMING_WAVES: usize = 2;
+pub const PRIMING_SECOND_WAVE: f32 = 0.35;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct PrimedMemory {
     pub node_id: String,
     pub title: String,
@@ -76,21 +78,27 @@ impl SubconsciousPrimer {
     }
 
     fn load_nodes(&mut self, memories: &[(String, String, String)]) {
-        let previous: BTreeMap<String, f32> = self
+        let previous: BTreeMap<String, (f32, u64)> = self
             .nodes
             .iter()
-            .map(|node| (node.id.clone(), node.activation))
+            .map(|node| {
+                (
+                    node.id.clone(),
+                    (node.activation, node.last_surfaced_millis),
+                )
+            })
             .collect();
         let mut next = Vec::new();
         for (id, title, text) in memories.iter().take(PRIMING_MAX_NODES) {
-            let activation = previous.get(id).copied().unwrap_or(0.0);
+            let (activation, last_surfaced_millis) =
+                previous.get(id).copied().unwrap_or((0.0, 0));
             next.push(PrimedNode {
                 id: id.clone(),
                 title: title.clone(),
                 snippet: snippet_of(text),
                 words: words_of(&format!("{title} {text}")),
                 activation,
-                last_surfaced_millis: 0,
+                last_surfaced_millis,
             });
         }
         self.nodes = next;
@@ -126,35 +134,45 @@ impl SubconsciousPrimer {
                 .count();
             if hits > 0 {
                 let capped = u16::try_from(hits.min(4)).unwrap_or(4);
-                node.activation = (node.activation + PRIMING_SEED * f32::from(capped) * 0.5).min(1.2);
+                node.activation = (PRIMING_SEED * f32::from(capped))
+                    .mul_add(0.5, node.activation)
+                    .min(1.2);
             }
         }
-        let snapshot: Vec<f32> = self.nodes.iter().map(|node| node.activation).collect();
-        let gains: Vec<f32> = self
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(index, node)| {
-                let mut gain = 0.0_f32;
-                for (other_index, other) in self.nodes.iter().enumerate() {
-                    if other_index == index || snapshot[other_index] < 0.05 {
-                        continue;
+        for wave in 0..PRIMING_WAVES {
+            let wave_spread = if wave == 0 {
+                PRIMING_SPREAD
+            } else {
+                PRIMING_SPREAD * PRIMING_SECOND_WAVE
+            };
+            let snapshot: Vec<f32> = self.nodes.iter().map(|node| node.activation).collect();
+            let gains: Vec<f32> = self
+                .nodes
+                .iter()
+                .enumerate()
+                .map(|(index, node)| {
+                    let mut gain = 0.0_f32;
+                    for (other_index, other) in self.nodes.iter().enumerate() {
+                        if other_index == index || snapshot[other_index] < 0.05 {
+                            continue;
+                        }
+                        let shared = node
+                            .words
+                            .iter()
+                            .filter(|word| other.words.iter().any(|item| item == *word))
+                            .count();
+                        if shared > 0 {
+                            let capped = u16::try_from(shared.min(3)).unwrap_or(3);
+                            gain = (snapshot[other_index] * wave_spread * f32::from(capped))
+                                .mul_add(0.5, gain);
+                        }
                     }
-                    let shared = node
-                        .words
-                        .iter()
-                        .filter(|word| other.words.iter().any(|item| item == *word))
-                        .count();
-                    if shared > 0 {
-                        let capped = u16::try_from(shared.min(3)).unwrap_or(3);
-                        gain += snapshot[other_index] * PRIMING_SPREAD * f32::from(capped) * 0.5;
-                    }
-                }
-                gain
-            })
-            .collect();
-        for (node, gain) in self.nodes.iter_mut().zip(gains) {
-            node.activation = (node.activation + gain).min(1.2);
+                    gain
+                })
+                .collect();
+            for (node, gain) in self.nodes.iter_mut().zip(gains) {
+                node.activation = (node.activation + gain).min(1.2);
+            }
         }
         let mut chosen: Option<usize> = None;
         for (index, node) in self.nodes.iter().enumerate() {
@@ -169,7 +187,7 @@ impl SubconsciousPrimer {
             if node.id == self.last_surfaced {
                 continue;
             }
-            let better = chosen.map_or(true, |best| {
+            let better = chosen.is_none_or(|best| {
                 self.nodes
                     .get(best)
                     .is_none_or(|current| node.activation > current.activation)
@@ -195,13 +213,20 @@ impl SubconsciousPrimer {
     }
 }
 
+fn graph_text(node: &Node) -> String {
+    let story = story_of(node);
+    let tags = node.tags.join(" ");
+    let links = bpc_vault::extract_links(&node.body).join(" ");
+    format!("{story} {tags} {links}")
+}
+
 pub fn vault_memories(root: &Path) -> Vec<(String, String, String)> {
     bpc_vault::timeline(root, 48)
         .into_iter()
         .filter(|node| !node.body.contains("context=autobiography"))
         .filter(|node| !node.body.contains("context=belief_revision"))
         .filter(|node| !node.body.contains("context=identity_trace"))
-        .map(|node| (node.id.clone(), node.title.clone(), story_of(&node)))
+        .map(|node| (node.id.clone(), node.title.clone(), graph_text(&node)))
         .collect()
 }
 

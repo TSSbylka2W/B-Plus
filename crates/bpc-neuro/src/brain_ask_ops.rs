@@ -97,8 +97,8 @@ pub fn tokenize(bytes: &[u8], lookup: &[Vec<(Vec<u8>, u32)>], limit: usize) -> V
 }
 
 pub fn vault_context(root: &Path, query: &str) -> (usize, String) {
-    let vault =
-        bpc_vault::load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let vault = bpc_vault::load_index_shared(root)
+        .unwrap_or_else(|_| std::sync::Arc::new(bpc_vault::build_vault(root)));
     let slice = bpc_vault::query(
         &vault,
         query,

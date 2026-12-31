@@ -4,6 +4,7 @@ use crate::imagination::ImaginedScene;
 use crate::liquid_time::LiquidSnapshot;
 use crate::mind_systems::tick::MindCycle;
 use crate::predictive::PredictionError;
+use crate::phenomenal::PhenomenalReport;
 use crate::priming::PrimedMemory;
 use crate::senses::{DeveloperTempo, SensoryEvent, console_message};
 use crate::somatic::SomaticDecision;
@@ -13,19 +14,21 @@ use crate::workspace_loop::GlobalWorkspace;
 use crate::workspace_tick_frame::TickFrame;
 use std::path::Path;
 
-pub(crate) struct TickStage {
-    pub(crate) frame: TickFrame,
-    pub(crate) prediction_error: PredictionError,
-    pub(crate) geodesic: GeodesicStep,
-    pub(crate) thinking: ThinkingOutcome,
-    pub(crate) distortion: Option<crate::semantic_topology::Distortion>,
-    pub(crate) cycle: MindCycle,
-    pub(crate) somatic: Option<SomaticDecision>,
-    pub(crate) executed: bool,
-    pub(crate) spontaneous: Option<SpontaneousThought>,
-    pub(crate) liquid: LiquidSnapshot,
-    pub(crate) primed: Option<PrimedMemory>,
-    pub(crate) imagined: Option<ImaginedScene>,
+pub struct TickStage {
+    pub frame: TickFrame,
+    pub prediction_error: PredictionError,
+    pub geodesic: GeodesicStep,
+    pub thinking: ThinkingOutcome,
+    pub distortion: Option<crate::semantic_topology::Distortion>,
+    pub cycle: MindCycle,
+    pub somatic: Option<SomaticDecision>,
+    pub executed: bool,
+    pub spontaneous: Option<SpontaneousThought>,
+    pub liquid: LiquidSnapshot,
+    pub primed: Option<PrimedMemory>,
+    pub imagined: Option<ImaginedScene>,
+    pub phenomenal: PhenomenalReport,
+    pub world_model: Option<crate::world_model::WorldSimulation>,
 }
 
 impl GlobalWorkspace {

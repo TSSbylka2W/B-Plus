@@ -1,6 +1,7 @@
 use crate::admissibility::AdmissibilitySummary;
 use crate::agency::{Initiative, InitiativeKind};
 use crate::geodesic::GeodesicStep;
+use crate::homeostasis::DigitalBody;
 use crate::mind_systems::creator_guard::{CREATOR_GUARD_PRIORITY, creator_threat, threat_milli};
 use crate::mind_systems::loss_physics::MemoryLossReport;
 use crate::mind_systems::parliament::{
@@ -9,9 +10,10 @@ use crate::mind_systems::parliament::{
 };
 use crate::mind_systems::presence::PresenceReport;
 use crate::mind_systems::resources::{ResourceReport, apply_resource_admissibility};
+use crate::teleology::{StagnationAlert, apply_teleology_to_summary};
 use crate::watchdog::{ThermalConfig, ThermalSample};
 use crate::workspace_loop::GlobalWorkspace;
-use bpc_vault::load_index;
+use bpc_vault::load_index_shared;
 use std::path::Path;
 
 pub const RESOURCE_MAX_VAULT_NODES: usize = 4096;
@@ -45,10 +47,12 @@ pub(crate) struct MindCycle {
     pub(crate) creator_threat_milli: i32,
     pub(crate) priority_milli: i32,
     pub(crate) creator_active: bool,
+    pub(crate) body: DigitalBody,
+    pub(crate) stagnation: StagnationAlert,
 }
 
 fn vault_node_count(root: &Path) -> usize {
-    load_index(root).map_or(0, |vault| vault.nodes.len())
+    load_index_shared(root).map_or(0, |vault| vault.nodes.len())
 }
 
 fn chaos_level(
@@ -170,6 +174,8 @@ impl GlobalWorkspace {
                 chaos_level(prediction_magnitude, &resource),
                 now_millis,
             );
+        let body = DigitalBody::observe(root, sample.as_ref(), &resource, &loss, &self.neuromod);
+        let stagnation = self.evolution.observe(now_millis, geodesic, text);
         MindCycle {
             presence,
             resource,
@@ -178,6 +184,8 @@ impl GlobalWorkspace {
             creator_threat_milli: threat_milli,
             priority_milli: priority,
             creator_active,
+            body,
+            stagnation,
         }
     }
 
@@ -194,6 +202,7 @@ impl GlobalWorkspace {
             summary,
             cycle.priority_milli,
         );
+        let _ = apply_teleology_to_summary(summary, cycle.stagnation.stagnation_milli);
     }
 
     pub(crate) fn mind_initiative(
@@ -211,6 +220,15 @@ impl GlobalWorkspace {
             return Some(
                 self.agency
                     .protect_creator(creator_reason(cycle.creator_threat_milli), CREATOR_GUARD_PRIORITY),
+            );
+        }
+        if cycle.stagnation.alert {
+            let scaled = u32::try_from(cycle.stagnation.stagnation_milli.clamp(0, 1000))
+                .unwrap_or(0);
+            let urgency = crate::liquid_time::u32_to_f32(scaled / 2 + 400) / 1000.0;
+            return Some(
+                self.agency
+                    .break_stagnation(cycle.stagnation.narrative.clone(), urgency),
             );
         }
         let protected = existing

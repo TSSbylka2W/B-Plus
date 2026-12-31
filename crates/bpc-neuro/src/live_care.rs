@@ -1,8 +1,10 @@
+use crate::instance_mortality::MortalityTracker;
 use crate::live::LiveReport;
 use crate::proactive_care::CareSignals;
 use crate::senses::{SensoryEvent, SensoryKind};
 use crate::watchdog::ThermalSample;
 use crate::workspace::{GlobalWorkspace, WorkspaceReport};
+use std::path::Path;
 
 fn is_work_event(event: &SensoryEvent) -> bool {
     matches!(
@@ -14,7 +16,7 @@ fn is_work_event(event: &SensoryEvent) -> bool {
     )
 }
 
-pub(crate) fn observe_care(
+pub fn observe_care(
     workspace: &mut GlobalWorkspace,
     cognitive: &mut WorkspaceReport,
     events: &[SensoryEvent],
@@ -50,6 +52,23 @@ pub(crate) fn observe_care(
             cognitive.initiative = Some(care);
         }
     }
+}
+
+pub fn observe_consciousness(
+    workspace: &GlobalWorkspace,
+    cognitive: &WorkspaceReport,
+    tracker: &mut MortalityTracker,
+    root: &Path,
+    now_millis: u64,
+    report: &mut LiveReport,
+) {
+    report.body = cognitive.body.clone();
+    report.phenomenal = cognitive.phenomenal.clone();
+    report.digital_identity = cognitive.digital_identity.clone();
+    report.stagnation_milli = cognitive.stagnation.stagnation_milli;
+    let (history_hash, _, _, _) = workspace.semantic_identity();
+    let steps = workspace.geodesic_steps();
+    report.mortality = tracker.observe(root, history_hash, steps, now_millis);
 }
 
 #[cfg(test)]

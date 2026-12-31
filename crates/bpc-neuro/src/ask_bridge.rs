@@ -87,6 +87,10 @@ fn append_state(grounding: &mut String, report: &WorkspaceReport) {
         report.neuromod.ignore_ticks,
         report.neuromod.interruption_streak
     );
+    append_dynamics(grounding, report);
+}
+
+fn append_dynamics(grounding: &mut String, report: &WorkspaceReport) {
     if let Some(thought) = &report.spontaneous {
         let _ = writeln!(
             grounding,
@@ -167,6 +171,44 @@ fn append_state(grounding: &mut String, report: &WorkspaceReport) {
     if !report.meta_note.trim().is_empty() {
         let _ = writeln!(grounding, "inner_shift: {}", report.meta_note.trim());
     }
+    append_consciousness(grounding, report);
+}
+
+fn append_consciousness(grounding: &mut String, report: &WorkspaceReport) {
+    let _ = writeln!(
+        grounding,
+        "digital_identity: {} | {}",
+        report.digital_identity.boundary, report.digital_identity.narrative
+    );
+    let _ = writeln!(
+        grounding,
+        "phenomenal: {} | valence_milli={} arousal_milli={} clarity_milli={} continuity_milli={}",
+        report.phenomenal.felt,
+        report.phenomenal.valence_milli,
+        report.phenomenal.arousal_milli,
+        report.phenomenal.clarity_milli,
+        report.phenomenal.continuity_milli
+    );
+    let _ = writeln!(grounding, "digital_body: {}", report.body.summary());
+    if report.stagnation.stagnation_milli > 0 {
+        let _ = writeln!(
+            grounding,
+            "teleology: stagnation_milli={} imperative_milli={} alert={}",
+            report.stagnation.stagnation_milli,
+            report.stagnation.axiom.imperative_milli,
+            report.stagnation.alert
+        );
+    }
+    if let Some(simulation) = &report.world_model {
+        let _ = writeln!(
+            grounding,
+            "world_model_hypothesis(not_fact): bridged={} confidence_milli={} | {} | reality={}",
+            simulation.bridged,
+            simulation.hypothesis.confidence_milli,
+            simulation.hypothesis.statement,
+            simulation.reality_summary
+        );
+    }
 }
 
 pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
@@ -183,6 +225,8 @@ pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
     for node in &life_nodes {
         grounding.push_str(&node_line(node));
     }
+    let lobe_line = crate::lobes::activation(query, &report).grounding_line();
+    let _ = writeln!(grounding, "{lobe_line}");
     append_state(&mut grounding, &report);
     let vault_nodes = vault_count.saturating_add(life_nodes.len());
     let policy = SpeechPolicy::from_report(&report);

@@ -11,6 +11,36 @@ use crate::verify_pool_types::CodeLanguage;
 #[path = "neuro_agent_snn_contract.rs"]
 mod contract;
 
+pub(super) const REPETITION_WINDOW: usize = 16;
+const REPETITION_FACTOR_MILLI: i64 = 400;
+const REPETITION_EXTRA_PENALTY: i64 = 96;
+
+pub(super) fn triple_repeat(tokens: &[u32], candidate: u32) -> bool {
+    let len = tokens.len();
+    len >= 2
+        && tokens.get(len - 1) == Some(&candidate)
+        && tokens.get(len - 2) == Some(&candidate)
+}
+
+pub(super) fn repetition_penalty(score: i64, tokens: &[u32], candidate: u32) -> i64 {
+    let start = tokens.len().saturating_sub(REPETITION_WINDOW);
+    let Some(window) = tokens.get(start..) else {
+        return score;
+    };
+    let count = window.iter().filter(|&&token| token == candidate).count();
+    if count == 0 {
+        return score;
+    }
+    let occurrences = i64::try_from(count).unwrap_or(1);
+    let factor = 1000_i64.saturating_add(REPETITION_FACTOR_MILLI.saturating_mul(occurrences));
+    let scaled = if score > 0 {
+        score.saturating_mul(1000) / factor
+    } else {
+        score.saturating_mul(factor) / 1000
+    };
+    scaled.saturating_sub(REPETITION_EXTRA_PENALTY.saturating_mul(occurrences))
+}
+
 fn score_piece(context: &DecodeContext<'_>, beam: &Beam, piece: &str) -> i64 {
     contract::score_piece(context, beam, piece)
 }
@@ -28,6 +58,7 @@ fn score_token(
         .copied()
         .unwrap_or(0)
         .saturating_mul(4);
+    let base = repetition_penalty(base, beam.generated(), candidate.id);
     let axis = axis_of(piece);
     let attention = i64::from(beam.kv.readout(0, axis, candidate.id))
         / i64::from(KV_QUANTUM.saturating_mul(2));
@@ -110,6 +141,9 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
     let logits = token_logits(context, beam);
     let mut options: Vec<(i64, AllowedToken, String)> = Vec::new();
     for candidate in allowed {
+        if triple_repeat(beam.generated(), candidate.id) {
+            continue;
+        }
         let Some(piece) = context.tokenizer.token_str(candidate.id) else {
             continue;
         };

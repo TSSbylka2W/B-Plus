@@ -18,6 +18,11 @@ fn nested_byte_slices(ty: &str) -> bool {
     trimmed.starts_with('&') && trimmed.contains("[&[u8]]")
 }
 
+fn mutable_u8_slice(ty: &str) -> bool {
+    let trimmed = ty.trim();
+    trimmed.starts_with('&') && trimmed.contains("mut") && trimmed.contains("[u8]")
+}
+
 fn slice_count_candidate(task: &AgentTask, contract: &Contract, lower: &str) -> Option<String> {
     if contract.return_type.trim() != "usize" {
         return None;
@@ -81,6 +86,29 @@ fn stream_candidate(task: &AgentTask, contract: &Contract, lower: &str) -> Optio
     Some(function_source(task, &body))
 }
 
+fn mutable_slice_candidate(task: &AgentTask, contract: &Contract, lower: &str) -> Option<String> {
+    if contract.return_type.trim() != "usize" {
+        return None;
+    }
+    let data = contract
+        .params
+        .iter()
+        .find(|(_, ty)| mutable_u8_slice(ty))
+        .map(|(name, _)| name.as_str())?;
+    let key = contract
+        .params
+        .iter()
+        .find(|(_, ty)| ty.trim() == "u8")
+        .map(|(name, _)| name.as_str())?;
+    if !lower.contains("xor") || !lower.contains("zero") {
+        return None;
+    }
+    let body = format!(
+        "    let mut count: usize = 0;\n    for byte in {data}.iter_mut() {{\n        *byte ^= {key};\n        if *byte == 0 {{\n            count += 1;\n        }}\n    }}\n    count\n"
+    );
+    Some(function_source(task, &body))
+}
+
 pub fn primitive_candidates(task: &AgentTask, contract: &Contract, text: &str) -> Vec<String> {
     if task.language != CodeLanguage::Rust {
         return Vec::new();
@@ -94,6 +122,9 @@ pub fn primitive_candidates(task: &AgentTask, contract: &Contract, text: &str) -
         out.push(source);
     }
     if let Some(source) = stream_candidate(task, contract, &lower) {
+        out.push(source);
+    }
+    if let Some(source) = mutable_slice_candidate(task, contract, &lower) {
         out.push(source);
     }
     out

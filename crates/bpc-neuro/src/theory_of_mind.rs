@@ -34,7 +34,7 @@ impl SubtextKind {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SubtextReport {
     pub kind: SubtextKind,
     pub confidence_milli: i32,
@@ -113,11 +113,11 @@ fn report(
 
 #[derive(Clone, Debug, Default)]
 pub struct TheoryOfMind {
-    last_millis: u64,
-    last_len: usize,
-    last_hard: bool,
-    last_words: Vec<String>,
-    last_report: SubtextReport,
+    millis: u64,
+    len: usize,
+    hard: bool,
+    words: Vec<String>,
+    report: SubtextReport,
 }
 
 impl TheoryOfMind {
@@ -126,25 +126,25 @@ impl TheoryOfMind {
     }
 
     pub fn last_report(&self) -> SubtextReport {
-        self.last_report.clone()
+        self.report.clone()
     }
 
     pub fn observe(&mut self, now_millis: u64, text: &str) -> SubtextReport {
         let trimmed = text.trim();
         let chars = trimmed.chars().count();
         let words = tokenize(trimmed);
-        if self.last_len == 0 || trimmed.is_empty() {
-            self.last_millis = now_millis;
-            self.last_len = chars;
-            self.last_hard = hard_message(trimmed);
-            self.last_words = words;
-            self.last_report = SubtextReport::default();
-            return self.last_report.clone();
+        if self.len == 0 || trimmed.is_empty() {
+            self.millis = now_millis;
+            self.len = chars;
+            self.hard = hard_message(trimmed);
+            self.words = words;
+            self.report = SubtextReport::default();
+            return self.report.clone();
         }
-        let gap_millis = now_millis.saturating_sub(self.last_millis);
-        let previous_len = self.last_len;
-        let previous_hard = self.last_hard;
-        let previous_words = self.last_words.clone();
+        let gap_millis = now_millis.saturating_sub(self.millis);
+        let previous_len = self.len;
+        let previous_hard = self.hard;
+        let previous_words = self.words.clone();
         let brevity_milli = if chars <= 24 && previous_len >= 40 {
             let ratio = (previous_len.saturating_sub(chars) * 1000) / previous_len.max(1);
             i32::try_from(ratio.clamp(0, 1000)).unwrap_or(1000)
@@ -158,7 +158,7 @@ impl TheoryOfMind {
             && overlap_ratio(&previous_words, &words) == 0
             && chars > 12;
         let hard_dismiss = previous_hard && dismissive(trimmed) && (brevity_milli >= 300 || chars <= 12);
-        let result = if gap_millis >= DEEP_SILENCE_MILLIS
+        let next = if gap_millis >= DEEP_SILENCE_MILLIS
             || (gap_millis >= SILENCE_GAP_MILLIS && previous_hard)
         {
             let gap_boost = i32::try_from((gap_millis / 1000).min(300)).unwrap_or(0);
@@ -196,12 +196,12 @@ impl TheoryOfMind {
         } else {
             report(SubtextKind::None, 0, brevity_milli, gap_millis, topic_shift)
         };
-        self.last_millis = now_millis;
-        self.last_len = chars;
-        self.last_hard = hard_message(trimmed);
-        self.last_words = words;
-        self.last_report = result.clone();
-        result
+        self.millis = now_millis;
+        self.len = chars;
+        self.hard = hard_message(trimmed);
+        self.words = words;
+        self.report.clone_from(&next);
+        next
     }
 }
 
