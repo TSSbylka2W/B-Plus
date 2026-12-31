@@ -376,7 +376,7 @@ cases.txt: name|source|expected[|stdin[|expected-exit[|targets[|mode]]]]
 | Роль | Remote | URL | Локальная ветка | Автор и коммиттер |
 |------|--------|-----|-----------------|-------------------|
 | GitHub | `github` | `https://github.com/TSSbylka2W/B-Plus.git` | `main` | `TSSbylka2W <TSSbylka2W@users.noreply.github.com>` |
-| GitLab | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` | `gitlab-main` → `origin/main` | `bylka2W <bylka2W@users.noreply.gitlab.com>` |
+| GitLab | `origin` | `https://gitlab.com/bylka2W/B-Plus.git` | `gitlab-main` → `origin/main` | `bylka2W <30765759-bylka2W@users.noreply.gitlab.com>` |
 
 - Ветки `main` и `gitlab-main` — зеркала по дереву
   (`main^{tree} == gitlab-main^{tree}`), но с независимыми историями: на
