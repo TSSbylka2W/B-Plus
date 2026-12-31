@@ -75,6 +75,27 @@ pub fn run_function_with_services(
     Ok(VmOutput { stdout: vm.output })
 }
 
+pub fn run_function_capture(
+    program: &MirProgram,
+    name: &str,
+    args: &[u64],
+    input: &[u8],
+    services: crate::services::VmServices,
+) -> (Result<(), VmError>, Vec<u8>) {
+    let mut vm = Vm::new(program, input, services);
+    vm.setup_globals();
+    let Some(entry) = program
+        .functions
+        .iter()
+        .find(|function| function.name == name)
+    else {
+        let error = VmError::new(format!("program has no function `{name}`"));
+        return (Err(error), vm.output);
+    };
+    let result = vm.call(entry.id, args, None).map(|_| ());
+    (result, vm.output)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum KernelArgument {
     Scalar(u64),

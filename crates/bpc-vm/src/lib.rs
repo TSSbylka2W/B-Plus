@@ -33,8 +33,9 @@ pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     system::is_system_builtin(kind)
 }
 pub use exec::{
-    KernelArgument, KernelOutcome, VmOutput, run_function_with_services, run_kernel_reference,
-    run_program, run_program_with_input, run_program_with_services, uses_stdin,
+    KernelArgument, KernelOutcome, VmOutput, run_function_capture, run_function_with_services,
+    run_kernel_reference, run_program, run_program_with_input, run_program_with_services,
+    uses_stdin,
 };
 pub use services::VmServices;
 

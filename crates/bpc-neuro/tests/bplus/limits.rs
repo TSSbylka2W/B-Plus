@@ -43,7 +43,7 @@ fn __FN__(base: i64, factor: i64, limit: i64) -> i64 {
     return limits_clamp(value: bumped, limit: limit)
 }";
 
-const SPEC: &str = "Bounded saturating arithmetic on i64 with limit L. sat_mul(a,b,L) = 0 when L <= 0 or a <= 0 or b <= 0, otherwise min(L, a * b). sat_add(x,y,L) = 0 when L <= 0 or x < 0 or y < 0, otherwise min(L, x + y). Result is clamp(sat_add(sat_mul(base, factor, limit), base, limit), 0, limit) with limit <= 0 yielding 0. All results lie in 0..limit.";
+const SPEC: &str = "Bounded saturating arithmetic on i64. If limit <= 0 result is 0. Let scaled = base * factor when base > 0 and factor > 0, otherwise scaled = 0. Let capped = scaled when scaled <= limit, otherwise capped = limit. Let bumped = capped + base. Result is bumped when bumped <= limit, otherwise result is limit. All results lie in 0..limit.";
 
 const TESTS: &str = r#"test "limits_property" {
     var tick: i64 = 0

@@ -51,6 +51,9 @@ pub fn pass_at_k(n: usize, c: usize, k: usize) -> f64 {
     if n == 0 || k == 0 {
         return 0.0;
     }
+    if k >= n {
+        return if c == 0 { 0.0 } else { 1.0 };
+    }
     if n.saturating_sub(c) < k {
         return 1.0;
     }

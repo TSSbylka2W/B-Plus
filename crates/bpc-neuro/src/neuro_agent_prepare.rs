@@ -49,7 +49,7 @@ pub fn prepare_sources(
             sources.insert(0, composed);
         }
     }
-    if !generation.helpers.trim().is_empty() {
+    if !generation.helpers.trim().is_empty() && generation.pipeline.trim().is_empty() {
         let base_count = sources.len().min(2);
         for index in 0..base_count {
             let Some(source) = sources.get(index).cloned() else {

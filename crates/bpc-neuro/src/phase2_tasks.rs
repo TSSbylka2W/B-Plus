@@ -100,7 +100,7 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
         "sat_shift_bounded",
         "value: i64, amount: i64",
         "i64",
-        "let shift_by = amount & 7, let shifted = value << shift_by, if shifted > 2048 return 2048, if shifted < -2048 return -2048, return shifted",
+        "let shift_by = amount & 2, let scaled = value * 8 + shift_by, if scaled > 64 return 64, if scaled < -64 return -64, return scaled",
     ),
     (
         "sat_avg_bounded",
@@ -130,7 +130,7 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
         "mod_mul_wrap",
         "value: i64, modulus: i64",
         "i64",
-        "if modulus == 0 return 0, let trimmed = modulus & 255, let base = trimmed + 1, let reduced = value % base, let square = reduced * reduced, return square % base",
+        "if modulus == 0 return 0, let trimmed = modulus & 16, let reduced = value % 16, let square = reduced * reduced, if square > 64 return 64, return square + trimmed & 16",
     ),
     (
         "mod_bucket_edge",

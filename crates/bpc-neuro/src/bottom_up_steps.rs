@@ -1,5 +1,5 @@
 use crate::batch_width;
-use crate::bottom_up_micro::{MicroCycle, run_micro_cycle};
+use crate::bottom_up_micro::{MicroCycle, body_hash, run_micro_cycle};
 pub use crate::bottom_up_micro::MicroResult;
 use crate::bottom_up_plan::plan_micro_steps;
 use crate::brain_model::BrainModel;
@@ -63,7 +63,7 @@ fn run_steps(
         let mut handles = Vec::with_capacity(steps.len());
         for (index, step) in steps.iter().enumerate() {
             handles.push(scope.spawn(move || {
-                (index, run_micro_cycle(cycle, task, step, index))
+                (index, run_micro_cycle(cycle, task, step, index, &[], ""))
             }));
         }
         for handle in handles {
@@ -75,6 +75,69 @@ fn run_steps(
         }
     });
     results
+}
+
+fn failure_text(result: &MicroResult) -> String {
+    let text = result.diagnostics.trim();
+    if text.is_empty() {
+        format!("{} failed verification", result.signature)
+    } else {
+        text.chars().take(400).collect()
+    }
+}
+
+fn duplicate_body(result: &MicroResult, accepted: &[u64]) -> bool {
+    result.verified
+        && body_hash(&result.source).is_some_and(|hash| accepted.contains(&hash))
+}
+
+fn resolve_results(
+    cycle: &MicroCycle<'_>,
+    task: &AgentTask,
+    steps: &[crate::bottom_up_plan::MicroStep],
+    slots: Vec<Option<MicroResult>>,
+) -> Vec<MicroResult> {
+    let mut accepted: Vec<u64> = Vec::new();
+    let mut context = String::new();
+    let mut out = Vec::with_capacity(steps.len());
+    for (index, slot) in slots.into_iter().enumerate() {
+        let Some(step) = steps.get(index) else {
+            continue;
+        };
+        let mut result = slot.unwrap_or_else(|| MicroResult {
+            signature: step.signature.clone(),
+            ..MicroResult::default()
+        });
+        if duplicate_body(&result, &accepted) {
+            result = run_micro_cycle(cycle, task, step, index, &accepted, &context);
+            if duplicate_body(&result, &accepted)
+                || (!result.verified && result.diagnostics.trim().is_empty())
+            {
+                result.verified = false;
+                result.diagnostics = "E0531: duplicate function body rejected".to_owned();
+            }
+        }
+        if !result.verified && !context.is_empty() {
+            let retry = run_micro_cycle(cycle, task, step, index, &accepted, &context);
+            let retry_duplicate = duplicate_body(&retry, &accepted);
+            if retry.verified && !retry_duplicate {
+                result = retry;
+            }
+        }
+        if result.verified {
+            if let Some(hash) = body_hash(&result.source) {
+                accepted.push(hash);
+            }
+        } else {
+            if !context.is_empty() {
+                context.push('\n');
+            }
+            let addition = format!("{}: {}", result.signature, failure_text(&result));
+            context.extend(addition.chars().take(600));
+        }
+        out.push(result);
+    }
+    out
 }
 
 pub fn synthesize_bottom_up(
@@ -115,10 +178,15 @@ pub fn synthesize_bottom_up(
         gpu,
         verify_workers
     ));
-    for (index, slot) in results.into_iter().enumerate() {
-        let Some(result) = slot else {
-            continue;
-        };
+    let results = resolve_results(&cycle, task, &steps, results);
+    for (index, result) in results.into_iter().enumerate() {
+        if !result.verified && !result.diagnostics.trim().is_empty() {
+            outcome.context.push_str(&format!(
+                "\nbottom_up_step_error: {} {}\n",
+                result.signature,
+                failure_text(&result)
+            ));
+        }
         store_and_context(root, task, &mut outcome, &result, index);
         meta.trace.push(format!(
             "BottomUp step={} name={} verified={} band={} lines={} progress={}",
@@ -137,6 +205,8 @@ pub fn synthesize_bottom_up(
             pipeline.len()
         ));
         outcome.pipeline = pipeline;
+    } else {
+        outcome.helper_source.clear();
     }
     outcome
 }
@@ -202,5 +272,20 @@ mod tests {
             meta.trace
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn normalized_body_hash_ignores_layout_and_comments() {
+        let first = "fn step(prev: i64) -> i64 {\n    let total: i64 = prev + 1\n    return total\n}\n";
+        let second = "fn other(prev: i64) -> i64 { /* same */\n let total:i64=prev+1\n return total // tail\n}";
+        let third = "fn other(prev: i64) -> i64 {\n    return prev + 2\n}\n";
+        assert_eq!(
+            crate::bottom_up_micro::body_hash(first),
+            crate::bottom_up_micro::body_hash(second)
+        );
+        assert_ne!(
+            crate::bottom_up_micro::body_hash(first),
+            crate::bottom_up_micro::body_hash(third)
+        );
     }
 }

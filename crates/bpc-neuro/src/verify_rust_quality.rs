@@ -28,6 +28,9 @@ fn quality_dir() -> Option<PathBuf> {
             return Some(dir);
         }
     }
+    if let Some(dir) = crate::sandbox_tmp::sandbox_subdir("bpc-neuro-quality") {
+        return Some(dir);
+    }
     let target = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("target")
@@ -245,7 +248,7 @@ fn compile_asm(source: &str, entry: &str, dir: &Path, stem: &str)
     result
 }
 
-pub(crate) fn source_asm_metrics(source: &str, entry: &str) -> Option<AsmMetrics> {
+pub fn source_asm_metrics(source: &str, entry: &str) -> Option<AsmMetrics> {
     let dir = quality_dir()?;
     let id = QUALITY_ID.fetch_add(1, Ordering::Relaxed);
     let stem = format!("asm_{}_{id}", std::process::id());

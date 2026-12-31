@@ -94,6 +94,12 @@ mod text;
 mod uring_io;
 mod uring_runtime;
 mod verify_clobber;
+mod verify_x64;
+mod verify_x64_decode;
+mod verify_x64_exec;
+mod verify_x64_flags;
+mod verify_x64_opcodes;
+mod verify_x64_ops;
 mod win_assert;
 mod win_atomics;
 mod win_console;
@@ -126,6 +132,9 @@ pub use verify_clobber::{
     ClobberAbi, ClobberFinding, ClobberMask, ClobberReport, MASK_WORDS, register_name,
     verify_function_clobbers, verify_program_clobbers,
 };
+pub use verify_x64::{Inst as X64Inst, UnaryOp as X64UnaryOp, Width as X64Width, X64Error};
+pub use verify_x64_decode::decode as decode_x64;
+pub use verify_x64_exec::{Machine as X64Machine, run as run_x64};
 
 pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     matches!(
@@ -153,3 +162,5 @@ mod freestanding_tests;
 mod regalloc_guard_tests;
 #[cfg(test)]
 mod verify_clobber_tests;
+#[cfg(test)]
+mod verify_x64_tests;

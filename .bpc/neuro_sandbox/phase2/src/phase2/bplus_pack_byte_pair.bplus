@@ -1,0 +1,3 @@
+fn pack_byte_pair(high_value: i64, low_value: i64) -> i64 {
+    return high_value + low_value
+}

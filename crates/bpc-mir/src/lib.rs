@@ -212,6 +212,17 @@ mod opt_whole_clone;
 mod opt_whole_consts;
 mod opt_whole_program;
 mod opt_whole_sites;
+mod proof_cert;
+mod proof_check;
+mod smt_bv;
+mod smt_bv_arith;
+mod smt_bv_bits;
+mod smt_bv_div;
+mod smt_bv_mulhigh;
+mod smt_bv_shift;
+mod smt_cnf;
+mod smt_sat;
+mod smt_sat_learn;
 mod verify;
 mod verify_cfg;
 mod verify_checks;
@@ -222,6 +233,8 @@ mod verify_memory;
 mod verify_memory_geom;
 mod verify_resources;
 mod verify_system;
+mod verify_symbolic;
+mod verify_symbolic_exec;
 mod verify_taint;
 mod verify_tv;
 mod verify_xray;
@@ -237,9 +250,12 @@ pub use ir::{
 pub use lower::lower_program;
 pub use opt::{optimize_program, optimize_program_with_granlund};
 pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund};
+pub use opt_bce::eliminate_bounds_checks_proved;
 pub use opt_range::{
     CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,
 };
+pub use proof_cert::{BoundsProof, DisjointProof, ProofCertificate};
+pub use proof_check::{ProofError, check_bounds, check_disjoint};
 pub use opt_report::{InstrFacts, range_facts, range_facts_with};
 pub use opt_roofline::{
     BoundVerdict, RooflineModel, RooflinePoint, RooflineReport, analyze_roofline, evaluate_roofline,
@@ -258,7 +274,11 @@ pub use verify_resources::{
 };
 pub use verify_system::{Axis, AxisFinding, AxisReport, SystemReport, verify_program_axes};
 pub use verify_taint::Mask256;
+pub use verify_symbolic::{SymbolicOutcome, prove_bv_equal, prove_equivalent};
 pub use verify_tv::{TranslationReport, TvMismatch, validate_translation};
+pub mod symbolic {
+    pub use crate::smt_bv::{Arena, Bv, Lit};
+}
 
 #[cfg(test)]
 mod test_modules;

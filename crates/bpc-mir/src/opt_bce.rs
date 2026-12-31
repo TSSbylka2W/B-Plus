@@ -2,11 +2,17 @@ mod opt_bce_scan;
 mod opt_bce_states;
 
 use crate::ir::{MirFunction, MirInstr};
-use crate::opt_range::{CallContext, Range, transfer_instr};
+use crate::opt_range::{CallContext, Range, get, transfer_instr};
 use crate::opt_slot_range::SlotRanges;
+use crate::proof_cert::{BoundsProof, ProofCertificate};
 use opt_bce_scan::proven;
 
 pub fn eliminate_bounds_checks(function: &mut MirFunction) {
+    let _ = eliminate_bounds_checks_proved(function);
+}
+
+pub fn eliminate_bounds_checks_proved(function: &mut MirFunction) -> Vec<ProofCertificate> {
+    let mut certificates = Vec::new();
     let blocks = function.blocks.len();
     let states = range_states(function);
     for block_index in 0..blocks {
@@ -18,10 +24,21 @@ pub fn eliminate_bounds_checks(function: &mut MirFunction) {
         };
         let mut kept = Vec::with_capacity(block.instrs.len());
         for instr in block.instrs.drain(..) {
-            let remove = match &instr {
-                MirInstr::BoundsCheck { index, length } => proven(&state, *index, *length),
-                _ => false,
-            };
+            let mut remove = false;
+            if let MirInstr::BoundsCheck { index, length } = &instr
+                && proven(&state, *index, *length)
+            {
+                let proof = BoundsProof::new(
+                    *index,
+                    *length,
+                    get(&state, *index),
+                    get(&state, *length),
+                );
+                if let Some(certificate) = ProofCertificate::bounds(proof) {
+                    certificates.push(certificate);
+                    remove = true;
+                }
+            }
             if !remove {
                 transfer_instr(&instr, &mut state);
                 kept.push(instr);
@@ -29,6 +46,7 @@ pub fn eliminate_bounds_checks(function: &mut MirFunction) {
         }
         block.instrs = kept;
     }
+    certificates
 }
 
 pub fn range_states(function: &MirFunction) -> Vec<Option<Vec<Range>>> {

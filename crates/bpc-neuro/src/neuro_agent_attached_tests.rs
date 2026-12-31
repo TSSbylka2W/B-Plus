@@ -69,7 +69,7 @@ fn semantic_gate_rejects_forbidden_structure_only() {
         "Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned(),
     );
     let plan = plan_task(&task, "");
-    let source = "fn classify(input: i64) -> i64 {\n    return input + input + input\n}\n";
+    let source = "fn classify(input: i64) -> i64 {\n    if input < 0 { return -1 }\n    if input == 0 { return 0 }\n    if input < 10 { return 1 }\n    return 2\n}\n";
     assert_eq!(semantic_check(&plan, source), Vec::new());
     assert!(semantic_gate(&plan, source, &Reward::passed()).passed);
     let commented = "fn classify(input: i64) -> i64 {\n    // comment\n    return input\n}\n";

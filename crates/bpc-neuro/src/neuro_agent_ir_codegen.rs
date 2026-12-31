@@ -6,6 +6,31 @@ use crate::neuro_agent_ir::{FlowIr, IrExpr, IrLoop, IrStmt};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::verify_pool_types::CodeLanguage;
 
+fn eq_terms(expr: &IrExpr, out: &mut Vec<String>) -> bool {
+    match expr {
+        IrExpr::Binary(op, left, right) if op == "&&" => {
+            eq_terms(left, out) && eq_terms(right, out)
+        }
+        IrExpr::Binary(op, left, right) if op == "==" => {
+            out.push(format!(
+                "({} ^ {})",
+                render_expr(left, false),
+                render_expr(right, false)
+            ));
+            true
+        }
+        _ => false,
+    }
+}
+
+fn render_cond(expr: &IrExpr) -> String {
+    let mut terms = Vec::new();
+    if eq_terms(expr, &mut terms) && terms.len() >= 2 {
+        return format!("({}) == 0", terms.join(" | "));
+    }
+    render_expr(expr, true)
+}
+
 pub fn render_expr(expr: &IrExpr, top: bool) -> String {
     match expr {
         IrExpr::Int(value) => value.to_string(),
@@ -168,7 +193,7 @@ impl Renderer {
                 ));
             }
             IrStmt::Guard { cond, ret } => {
-                out.push(format!("if {} {{", render_expr(cond, true)));
+                out.push(format!("if {} {{", render_cond(cond)));
                 out.push(format!(
                     "    return {}{semi}",
                     render_expr(ret, true)

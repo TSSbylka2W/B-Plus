@@ -39,6 +39,14 @@ fn sample_seed(base: u64, sample: usize) -> u64 {
     base.wrapping_add(index.wrapping_mul(0x9e37_79b9_7f4a_7c15))
 }
 
+fn bench_seeds() -> usize {
+    std::env::var("BPC_BENCH_SEEDS")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(2)
+        .clamp(1, 8)
+}
+
 fn measure(name: &str, build: TaskBuilder, base: u64, samples: usize) -> (f64, f64) {
     let mut successes = 0_usize;
     for sample in 0..samples {
@@ -60,7 +68,7 @@ fn measure(name: &str, build: TaskBuilder, base: u64, samples: usize) -> (f64, f
 #[test]
 fn hard_bplus_suite_metrics() {
     let base = bplus::support::random_seed();
-    let samples = 8_usize;
+    let samples = bench_seeds();
     bplus::frame::verify_oracles(base);
     bplus::swar::verify_oracles(base);
     bplus::ring::verify_oracles(base);

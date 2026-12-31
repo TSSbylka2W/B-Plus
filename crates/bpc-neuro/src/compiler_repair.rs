@@ -2,6 +2,8 @@ use crate::verify_pool_types::VerifyDiagnostic;
 
 #[path = "compiler_repair_synth.rs"]
 mod synth;
+#[path = "compiler_repair_split.rs"]
+mod split;
 
 pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
     if message.contains("cannot find type") || message.contains("unresolved type") {
@@ -14,6 +16,7 @@ pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
         "E0382" => "use_after_move",
         "E0599" => "missing_method",
         "E0412" => "unresolved_type",
+        "E0535" => "complexity",
         "E0425" => "unresolved_value",
         "E-ORACLE-TEST" => {
             if message.contains("assert") || message.contains("panicked") {
@@ -280,6 +283,7 @@ pub fn repair_with_diagnostics(source: &str, diagnostics: &[VerifyDiagnostic]) -
             "type_mismatch" => fix_cast(&out, item),
             "delimiter_error" => fix_unclosed_delimiters(&out),
             "quality_panic" => fix_quality_panic(&out),
+            "complexity" => split::split_complexity(&out, item),
             _ => None,
         };
         if let Some(next) = next {

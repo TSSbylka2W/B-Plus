@@ -67,10 +67,8 @@ fn parse_cargo_json(stdout: &str) -> Vec<VerifyDiagnostic> {
         };
         let raw = field_message(line);
         let message = if raw == "mismatched types" {
-            match crate::rust_oracle_json::unexpected_types(line) {
-                Some(label) => format!("mismatched types: {label}"),
-                None => raw,
-            }
+            crate::rust_oracle_json::unexpected_types(line)
+                .map_or(raw, |label| format!("mismatched types: {label}"))
         } else {
             raw
         };
@@ -84,7 +82,8 @@ fn parse_cargo_json(stdout: &str) -> Vec<VerifyDiagnostic> {
 
 fn temp_project(source: &str) -> Option<PathBuf> {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("bpc-neuro-verify-{}-{id}", std::process::id()));
+    let dir = crate::sandbox_tmp::sandbox_root()
+        .join(format!("bpc-neuro-verify-{}-{id}", std::process::id()));
     fs::create_dir_all(dir.join("src")).ok()?;
     fs::write(
         dir.join("Cargo.toml"),
@@ -104,14 +103,18 @@ fn run_manifest_cargo(
     let Some(dir) = temp_project(source) else {
         return Err("cannot create rust verify project".to_owned());
     };
-    let output = Command::new("cargo")
+    let mut command = Command::new("cargo");
+    command
         .arg(tool)
         .arg("--quiet")
         .arg("--message-format=json")
         .arg("--offline")
         .args(extra_args)
-        .current_dir(&dir)
-        .output();
+        .current_dir(&dir);
+    if let Some(target) = crate::sandbox_tmp::cargo_target_dir() {
+        command.env("CARGO_TARGET_DIR", target);
+    }
+    let output = command.output();
     let _ = fs::remove_dir_all(&dir);
     match output {
         Ok(result) => {

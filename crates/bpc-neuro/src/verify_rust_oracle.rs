@@ -34,6 +34,9 @@ fn oracle_dir() -> Option<PathBuf> {
             return Some(dir);
         }
     }
+    if let Some(dir) = crate::sandbox_tmp::sandbox_subdir("bpc-neuro-oracle") {
+        return Some(dir);
+    }
     let target = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("target")

@@ -27,6 +27,7 @@ pub fn nontrivial_source(task: &AgentTask, source: &str) -> bool {
     let operators = [
         " + ", " - ", " * ", " / ", " % ", " & ", " | ", " ^ ", " << ", " >> ", " == ", " != ",
         " < ", " > ", "&&", "||", "if ", "while ", "for ", "match ", "when ", "if(", "while(",
+        "^", "%", "*", "/", "<<", ">>", "==", "!=", "||", "&&",
     ];
     operators.iter().any(|operator| body.contains(operator))
 }

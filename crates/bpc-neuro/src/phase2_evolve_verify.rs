@@ -51,7 +51,11 @@ pub fn verify_seed_candidates(
     }
     let task = formula_task(seed);
     let rewards = verify_task_batch(&task, candidates, workers.clamp(1, 8));
-    let base = baseline_asm(seed);
+    let base = if rewards.iter().any(|reward| reward.passed) {
+        baseline_asm(seed)
+    } else {
+        None
+    };
     candidates
         .iter()
         .enumerate()

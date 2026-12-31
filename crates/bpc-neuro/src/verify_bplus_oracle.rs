@@ -129,6 +129,58 @@ fn run_test(
     }
 }
 
+fn assertion_pair(
+    source: &str,
+    path: &str,
+    index: usize,
+    instrumented: &str,
+    plan: &ProviderPlan,
+) -> Option<(i64, i64)> {
+    let combined = format!("{source}\n{instrumented}\n");
+    let program = bpc_parser::load_program_with_tests(&combined, path).ok()?;
+    let test = program.tests().get(index)?;
+    let mir = build_test_program(&program, path, index, test, plan).ok()?;
+    let services = VmServices::from_plan(plan);
+    let name = format!("__bplus_test_{index}");
+    let (result, stdout) = bpc_vm::run_function_capture(&mir, &name, &[], &[], services);
+    if result.is_err() {
+        crate::oracle_bplus_assert::last_i64_pair(&stdout)
+    } else {
+        None
+    }
+}
+
+fn enrich_assertion(
+    source: &str,
+    path: &str,
+    index: usize,
+    instrumented: Option<&str>,
+    plan: &ProviderPlan,
+    message: &str,
+) -> String {
+    let Some(block) = instrumented else {
+        return message.to_owned();
+    };
+    let Some((left, right)) = assertion_pair(source, path, index, block, plan) else {
+        return message.to_owned();
+    };
+    format!("{message}; left: {left} right: {right}")
+}
+
+fn assert_hints(tests: &str) -> String {
+    let mut hints: Vec<String> = Vec::new();
+    for line in tests.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("assert(") && !hints.iter().any(|item| item == trimmed) {
+            hints.push(trimmed.chars().take(80).collect());
+        }
+        if hints.len() >= 2 {
+            break;
+        }
+    }
+    hints.join("; ")
+}
+
 pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
     let base = crate::verify_bplus::verify_bplus(&task.target_file, source);
     if !base.is_empty() {
@@ -144,6 +196,8 @@ pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnost
             false,
         )];
     };
+    let hints = assert_hints(&tests);
+    let instrumented = crate::oracle_bplus_assert::instrument_assertions(&tests);
     let combined = format!("{source}\n{tests}\n");
     let path = task.target_file.as_str();
     let program = match bpc_parser::load_program_with_tests(&combined, path) {
@@ -184,7 +238,21 @@ pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnost
         };
         match run_test(&program, path, index, test, &plan) {
             Ok(()) => passed = passed.saturating_add(1),
-            Err(message) => failures.push((test.name.clone(), message)),
+            Err(message) => {
+                let detail = if message.contains("assertion failed") {
+                    enrich_assertion(
+                        source,
+                        path,
+                        index,
+                        instrumented.as_deref(),
+                        &plan,
+                        &message,
+                    )
+                } else {
+                    message
+                };
+                failures.push((test.name.clone(), detail));
+            }
         }
     }
     if !failures.is_empty() {
@@ -193,9 +261,16 @@ pub fn verify_bplus_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnost
         let progress = partial_progress_milli(true, passed_u32, total_u32, false);
         for (name, message) in failures.iter().take(4) {
             let detail: String = message.chars().take(180).collect();
+            let expected = if hints.is_empty() {
+                String::new()
+            } else {
+                format!("; asserts: {hints}")
+            };
             out.push(diagnostic_progress(
                 "E-ORACLE-TEST",
-                &format!("bplus test `{name}` failed: {detail} ({passed}/{total} passed)"),
+                &format!(
+                    "bplus test `{name}` failed: {detail} ({passed}/{total} passed){expected}"
+                ),
                 0,
                 1,
                 false,

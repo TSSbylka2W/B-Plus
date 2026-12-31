@@ -1,0 +1,1 @@
+fn sat_add_bounded(value: i64, delta: i64) -> i64 {return value&delta}

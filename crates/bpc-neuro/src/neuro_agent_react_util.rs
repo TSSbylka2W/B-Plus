@@ -19,24 +19,33 @@ pub fn dedup_sources(sources: Vec<String>) -> Vec<String> {
     out
 }
 
+fn feedback_priority(code: &str) -> u8 {
+    if code.starts_with("E0") { 0 } else { 1 }
+}
+
 fn feedback_from(
     rewards: &[Reward],
     sources: &[String],
     limit: usize,
 ) -> (Vec<VerifyDiagnostic>, String) {
-    let mut diagnostics = Vec::new();
-    let mut text = String::new();
+    let mut entries: Vec<(u8, VerifyDiagnostic, String)> = Vec::new();
     for index in worst_ranked(rewards, limit) {
         let Some(reward) = rewards.get(index) else {
             continue;
         };
-        let source = sources.get(index).map_or("", String::as_str);
-        text.push_str(&diagnostic_text(&reward.diagnostics, source));
+        let source = sources.get(index).map_or("", String::as_str).to_owned();
         for item in &reward.diagnostics {
-            if diagnostics.len() < 32 {
-                diagnostics.push(item.clone());
+            if entries.len() < 32 {
+                entries.push((feedback_priority(&item.code), item.clone(), source.clone()));
             }
         }
+    }
+    entries.sort_by_key(|entry| entry.0);
+    let mut diagnostics = Vec::with_capacity(entries.len());
+    let mut text = String::new();
+    for (_, item, source) in entries {
+        text.push_str(&diagnostic_text(std::slice::from_ref(&item), &source));
+        diagnostics.push(item);
     }
     (diagnostics, text)
 }

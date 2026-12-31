@@ -20,6 +20,7 @@ pub struct MicroResult {
     pub in_band: bool,
     pub lines: usize,
     pub progress_milli: i32,
+    pub diagnostics: String,
 }
 
 pub struct MicroCycle<'a> {
@@ -31,10 +32,15 @@ pub struct MicroCycle<'a> {
     pub verify_workers: usize,
 }
 
-fn micro_task(parent: &AgentTask, step: &MicroStep, gpu: bool) -> AgentTask {
+fn micro_task(parent: &AgentTask, step: &MicroStep, gpu: bool, context: &str) -> AgentTask {
+    let mut spec = step.spec.clone();
+    if !context.trim().is_empty() {
+        spec.push_str("\nPrevious step diagnostics:\n");
+        spec.push_str(context);
+    }
     let mut task = AgentTask::new(parent.language, &parent.target_file, &step.signature)
         .with_quality(parent.quality)
-        .with_spec(&step.spec);
+        .with_spec(&spec);
     task.batch = if gpu {
         batch_width::MICRO_GPU_BATCH
     } else {
@@ -94,6 +100,52 @@ fn verify_sources(task: &AgentTask, sources: &[String], workers: usize) -> Vec<R
     })
 }
 
+fn normalized_body(source: &str) -> Option<String> {
+    let start = source.find('{')?;
+    let end = source.rfind('}')?;
+    if end <= start {
+        return None;
+    }
+    let body = source.get(start.saturating_add(1)..end)?;
+    let mut out = String::with_capacity(body.len());
+    let mut chars = body.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '/' && chars.peek() == Some(&'/') {
+            for item in chars.by_ref() {
+                if item == '\n' {
+                    break;
+                }
+            }
+            continue;
+        }
+        if ch == '/' && chars.peek() == Some(&'*') {
+            let _ = chars.next();
+            let mut previous = '\0';
+            for item in chars.by_ref() {
+                if previous == '*' && item == '/' {
+                    break;
+                }
+                previous = item;
+            }
+            continue;
+        }
+        if !ch.is_ascii_whitespace() {
+            out.push(ch);
+        }
+    }
+    Some(out)
+}
+
+pub fn body_hash(source: &str) -> Option<u64> {
+    let body = normalized_body(source)?;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in body.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
+    }
+    Some(hash)
+}
+
 fn micro_iteration(
     cycle: &MicroCycle<'_>,
     task: &AgentTask,
@@ -101,6 +153,7 @@ fn micro_iteration(
     feedback_text: &str,
     feedback: &[VerifyDiagnostic],
     previous: Option<&str>,
+    forbidden: &[u64],
 ) -> (Reward, String) {
     let plan = plan_task(task, cycle.vault);
     let request = CodeGenRequest {
@@ -116,17 +169,20 @@ fn micro_iteration(
         micro: true,
     };
     let (_, generated) = generate_sources(&request);
+    let allowed = |source: &str| {
+        body_hash(source).is_none_or(|hash| !forbidden.contains(&hash))
+    };
     let mut sources: Vec<String> = Vec::new();
     for source in generated {
         let repaired = repair_source(&source, feedback, &task.signature);
-        if !sources.iter().any(|item| item == &repaired) {
+        if allowed(&repaired) && !sources.iter().any(|item| item == &repaired) {
             sources.push(repaired);
         }
     }
     if let Some(base) = previous {
         for candidate in refine_candidates(base, feedback_text) {
             let repaired = repair_source(&candidate, feedback, &task.signature);
-            if !sources.iter().any(|item| item == &repaired) {
+            if allowed(&repaired) && !sources.iter().any(|item| item == &repaired) {
                 sources.push(repaired);
             }
         }
@@ -157,12 +213,15 @@ pub fn run_micro_cycle(
     parent: &AgentTask,
     step: &MicroStep,
     index: usize,
+    forbidden: &[u64],
+    context: &str,
 ) -> MicroResult {
-    let task = micro_task(parent, step, cycle.gpu);
+    let task = micro_task(parent, step, cycle.gpu, context);
     let mut result = MicroResult {
         signature: step.signature.clone(),
         ..MicroResult::default()
     };
+    let mut best = Reward::default();
     let mut feedback_text = String::new();
     let mut feedback = Vec::new();
     let mut previous = String::new();
@@ -177,17 +236,23 @@ pub fn run_micro_cycle(
             &feedback_text,
             &feedback,
             (!previous.is_empty()).then_some(previous.as_str()),
+            forbidden,
         );
         if source.is_empty() {
             break;
         }
-        result.lines = source.lines().count();
-        result.in_band = (MICRO_MIN_LINES..=MICRO_MAX_LINES).contains(&result.lines);
-        result.progress_milli = reward.progress_milli.max(result.progress_milli);
-        result.source.clone_from(&source);
-        if reward.passed && result.lines >= 1 && result.lines <= MICRO_MAX_LINES {
-            result.verified = true;
-            break;
+        let lines = source.lines().count();
+        if result.source.is_empty() || better(&reward, &best) {
+            best = reward.clone();
+            result.lines = lines;
+            result.in_band = (MICRO_MIN_LINES..=MICRO_MAX_LINES).contains(&lines);
+            result.progress_milli = reward.progress_milli.max(result.progress_milli);
+            result.diagnostics = diagnostic_text(&reward.diagnostics, &source);
+            result.source.clone_from(&source);
+            if reward.passed && lines >= 1 && lines <= MICRO_MAX_LINES {
+                result.verified = true;
+                break;
+            }
         }
         feedback = reward.diagnostics.clone();
         let text = diagnostic_text(&reward.diagnostics, &source);

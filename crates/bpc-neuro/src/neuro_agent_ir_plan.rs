@@ -151,6 +151,9 @@ pub fn build_ir(
     ir.params = params.to_vec();
     return_type.clone_into(&mut ir.return_type);
     let mut rules = parse_rules(description);
+    if !rules.has_explicit() {
+        rules = crate::neuro_agent_ir_synth::synth_rules(description, params);
+    }
     if rules.has_explicit() && validate_rules(&mut rules, params, vault_context) {
         let complete = rules.fallback.is_some()
             || return_type.trim().is_empty()

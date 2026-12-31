@@ -73,17 +73,19 @@ fn apply_optimization_meta(
 fn record_failure(
     best_source: &str,
     text: &str,
+    fallback: &str,
     diagnostics: Vec<VerifyDiagnostic>,
     feedback: &mut Vec<VerifyDiagnostic>,
     feedback_text: &mut String,
     last_code: &mut String,
     last_diag: &mut String,
 ) -> bool {
-    let repeated = *last_code == best_source && *last_diag == text;
+    let chosen = if text.trim().is_empty() { fallback } else { text };
+    let repeated = *last_code == best_source && *last_diag == chosen;
     *feedback = diagnostics;
-    *feedback_text = crate::neuro_agent_refine::feedback_context(text, best_source);
+    *feedback_text = crate::neuro_agent_refine::feedback_context(chosen, best_source);
     best_source.clone_into(last_code);
-    text.clone_into(last_diag);
+    chosen.clone_into(last_diag);
     repeated
 }
 
@@ -159,6 +161,10 @@ pub fn run_react(
         meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
         meta.trace.push(format!("VerifyPool candidates={}", sources.len()));
         let Some(best) = best_index(&checked) else {
+            if last_diag.trim().is_empty() {
+                last_diag = "E-FILTER: no candidates passed static contract/semantic filter"
+                    .to_owned();
+            }
             break;
         };
         let best_reward = checked.get(best).cloned().unwrap_or_default();
@@ -196,7 +202,7 @@ pub fn run_react(
             iteration.saturating_add(1), one_line(&first_diag, 240)
         ));
         let repeated = record_failure(
-            &best_source, &text, diagnostics,
+            &best_source, &text, &first_diag, diagnostics,
             &mut feedback, &mut feedback_text, &mut last_code, &mut last_diag,
         );
         if repeated {
