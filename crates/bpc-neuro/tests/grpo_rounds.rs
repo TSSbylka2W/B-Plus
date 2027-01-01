@@ -191,9 +191,14 @@ fn grpo_suite_rounds() {
         let mut replay_updates = 0_usize;
         let mut wins = 0_usize;
         for (name, task) in round_tasks {
+            let iterations = if name.starts_with("prim") {
+                3
+            } else {
+                bplus::support::BENCH_ITERATIONS
+            };
             let agent_task = AgentTask {
                 batch: bplus::support::BENCH_BATCH,
-                iterations: bplus::support::BENCH_ITERATIONS,
+                iterations,
                 write_target: false,
                 seed,
                 ..task

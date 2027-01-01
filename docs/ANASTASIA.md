@@ -689,3 +689,8 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - Проверки: cargo check -p bpc-mir -p bpc-neuro -p bpc-cli --lib --bins — чисто;
   bpc build --profile + запуск создаёт .bpc/profile.bin (502 байта); bpc build --release + запуск — ok;
   neuro duel-daemon --iterations 1: ok=5 fail=0 duel_runs=1 duel_losses=1 hard_cases=1 curriculum=1.
+
+## Этап: документация полушарий Anastasia (2027-01-01)
+- docs/ANASTASIA_HEMISPHERES.md: левое полушарие (семантика, интервалы + KnownBits, e-graph/CEGIS, полиэдральность), правое (7D, SNN, тропика/GF(256)/dual, STDP), мозолистое тело callosum 7x7 (KNOB_COUNT=10, FLAT_LEN=634 f32).
+- Индексы: docs/README.md, AGENTS/README.md, README.md.
+- Пуш: main -> github (TSSbylka2W) d49e796, gitlab-main -> origin (bylka2W) 03c74ef.
