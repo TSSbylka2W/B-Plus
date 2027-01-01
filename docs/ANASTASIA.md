@@ -665,3 +665,12 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - Правило Debug->PE / Release->LLVM и llvm.loop.vectorize.disable/unroll.disable закреплено
   в docs/ANASTASIA.md, AGENTS.md, CLAUDE.md, .cursorrules.
 - Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W), коммит 1d0d822.
+## Этап: opt_twist cycle/graph/hemisphere/synth + GRPO/FIM + MIR pack_scalars/speculate (2027-01-01)
+- bpc-neuro: opt_twist_cycle/cycle_ext, opt_twist_graph/graph_ops, opt_twist_hemisphere/opt_twist_hemisphere_ext,
+  opt_twist_synth/arch, opt_twist_cache, opt_twist_curriculum, opt_twist_llvm, opt_twist_replay,
+  gpu_candidate_score + snn_candidate_score.wgsl, gpu_resident, neuro_agent_snn_batch, grpo, fim_data,
+  verify_rust_oracle_gate, examples fim_grpo_train/jit_probe.
+- bpc-mir: opt_pack_scalars, opt_speculate; opt_options/opt_part1/opt_select_apply/opt_select_view обновлены.
+- bpc-cli: pipeline_policy.rs, hybrid/neuro_opt_twist/pipeline/main обновлены; bpc-llvm context/lib,
+  bpc-backend codegen_pe/codegen_pe_bench/imports/lib обновлены.
+- Пуш: main -> github (TSSbylka2W) dfb4dca, gitlab-main -> origin (bylka2W) c3e3c6c (деревья совпадают).
