@@ -100,12 +100,7 @@ fn reconsolidate(node: &mut Node, current_valence: f32, now_millis: u64) {
     node.stamp = now_millis / 1000;
 }
 
-pub fn recall_life_for_state(
-    root: &Path,
-    query: &str,
-    valence: f32,
-    limit: usize,
-) -> Vec<Node> {
+pub fn recall_life_for_state(root: &Path, query: &str, valence: f32, limit: usize) -> Vec<Node> {
     if limit == 0 {
         return Vec::new();
     }
@@ -117,7 +112,11 @@ pub fn recall_life_for_state(
         let old_body = node.body.clone();
         let old_stamp = node.stamp;
         let old_hits = node.hits;
-        reconsolidate(&mut node, valence, crate::query::unix_now().saturating_mul(1000));
+        reconsolidate(
+            &mut node,
+            valence,
+            crate::query::unix_now().saturating_mul(1000),
+        );
         if node.body != old_body || node.stamp != old_stamp || node.hits != old_hits {
             let owned = std::sync::Arc::make_mut(&mut vault);
             let _ = owned.update_node(index, node.clone());

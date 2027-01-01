@@ -107,7 +107,10 @@ pub fn vault_context(root: &Path, query: &str) -> (usize, String) {
             budget: 1200,
         },
     );
-    let count = slice.selected.len().max(usize::from(!slice.text.trim().is_empty()));
+    let count = slice
+        .selected
+        .len()
+        .max(usize::from(!slice.text.trim().is_empty()));
     (count, slice.text)
 }
 

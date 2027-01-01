@@ -1,4 +1,4 @@
-﻿use crate::error::MirError;
+use crate::error::MirError;
 use crate::ids::{MirBlockId, MirVReg};
 use crate::ir::{MirBlock, MirFunction, MirInstr, MirProgram, MirTerminator};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
@@ -19,7 +19,11 @@ struct Linear<'a> {
     errors: Vec<Diagnostic>,
 }
 pub fn verify_linear(program: &MirProgram, file: &str) -> Result<(), MirError> {
-    let mut checker = Linear { program, file, errors: Vec::new() };
+    let mut checker = Linear {
+        program,
+        file,
+        errors: Vec::new(),
+    };
     checker.check_program();
     if checker.errors.is_empty() {
         Ok(())
@@ -54,7 +58,9 @@ impl Linear<'_> {
                 self.error("E0710", message);
             }
         }
-        for function in &self.program.functions { self.check_function(function); }
+        for function in &self.program.functions {
+            self.check_function(function);
+        }
     }
     fn check_function(&mut self, function: &MirFunction) {
         let name = function.name.clone();
@@ -73,11 +79,15 @@ impl Linear<'_> {
                 self.error("E0712", format!("function `{name}` has invalid param"));
             }
         }
-        for block in &function.blocks { self.check_block(function, block); }
+        for block in &function.blocks {
+            self.check_block(function, block);
+        }
     }
     fn check_block(&mut self, function: &MirFunction, block: &MirBlock) {
         let mut addresses = HashMap::new();
-        for instr in &block.instrs { self.check_instr(function, instr, &mut addresses); }
+        for instr in &block.instrs {
+            self.check_instr(function, instr, &mut addresses);
+        }
         let name = function.name.clone();
         let Some(terminator) = &block.terminator else {
             self.error("E0711", format!("function `{name}` misses terminator"));
@@ -157,7 +167,11 @@ impl Linear<'_> {
                 return;
             }
             MirInstr::GlobalAddr { global, .. } => {
-                let found = self.program.globals.iter().position(|entry| entry.id == *global);
+                let found = self
+                    .program
+                    .globals
+                    .iter()
+                    .position(|entry| entry.id == *global);
                 if let Some(index) = found {
                     addresses.insert(
                         dest,
@@ -256,7 +270,10 @@ impl Linear<'_> {
             return;
         }
         if aligned && width >= 32 && (align < 64 || offset.cast_unsigned() % width != 0) {
-            self.error("E0714", format!("function `{name}` has unaligned cache access"));
+            self.error(
+                "E0714",
+                format!("function `{name}` has unaligned cache access"),
+            );
         }
     }
     fn check_overlap(

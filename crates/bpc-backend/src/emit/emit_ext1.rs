@@ -1,4 +1,7 @@
-use super::{Emitter, Assembler, Layout, MirFunction, Abi, FunctionId, BuiltinFunction, BackendError, MirVReg, Ty, Reg, AluOp, MirInstr, MirConst};
+use super::{
+    Abi, AluOp, Assembler, BackendError, BuiltinFunction, Emitter, FunctionId, Layout, MirConst,
+    MirFunction, MirInstr, MirVReg, Reg, Ty,
+};
 impl<'a> Emitter<'a> {
     pub fn new(
         asm: &'a mut Assembler,

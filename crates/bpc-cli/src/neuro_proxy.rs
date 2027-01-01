@@ -19,8 +19,7 @@ struct Config {
 }
 
 fn connect_upstream(config: &Config) -> Option<TcpStream> {
-    if let Ok(stream) = neuro_wake::connect(&config.host, config.port, Duration::from_millis(300))
-    {
+    if let Ok(stream) = neuro_wake::connect(&config.host, config.port, Duration::from_millis(300)) {
         return Some(stream);
     }
     if neuro_wake::ensure_serve_ready(
@@ -35,11 +34,7 @@ fn connect_upstream(config: &Config) -> Option<TcpStream> {
     None
 }
 
-fn forward(
-    client: &mut TcpStream,
-    request: &Request,
-    config: &Config,
-) -> io::Result<()> {
+fn forward(client: &mut TcpStream, request: &Request, config: &Config) -> io::Result<()> {
     let Some(mut upstream) = connect_upstream(config) else {
         return respond_json(
             client,
@@ -76,8 +71,15 @@ fn handle_connection(mut client: TcpStream, config: &Config) {
         return;
     };
     if let Err(error) = forward(&mut client, &request, config) {
-        eprintln!("neuro proxy error {} {}: {error}", request.method, request.path);
-        let _ = respond_json(&mut client, 502, "{\"error\":\"neuro proxy upstream error\"}");
+        eprintln!(
+            "neuro proxy error {} {}: {error}",
+            request.method, request.path
+        );
+        let _ = respond_json(
+            &mut client,
+            502,
+            "{\"error\":\"neuro proxy upstream error\"}",
+        );
     }
 }
 

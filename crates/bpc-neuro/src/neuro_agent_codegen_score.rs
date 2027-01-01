@@ -3,9 +3,7 @@ use crate::code_tokenizer::CodeTokenizer;
 use crate::compiler_axes::{AXIS_CONTRACT, AXIS_VAULT, CompilerAxes, hash_text};
 use crate::neuro_agent_codegen::CodeGenRequest;
 use crate::neuro_agent_semantic::semantic_check;
-use crate::spiking_attention::{
-    AttentionConfig, AttentionState, KV_DIM, hash_word, pack_event,
-};
+use crate::spiking_attention::{AttentionConfig, AttentionState, KV_DIM, hash_word, pack_event};
 use crate::spiking_attention_cpu::run_cpu_reference;
 use crate::usize_to_u32;
 
@@ -35,10 +33,7 @@ fn event_tokens(tokenizer: &CodeTokenizer, request: &CodeGenRequest<'_>) -> Vec<
     events
 }
 
-pub fn attention_seed(
-    request: &CodeGenRequest<'_>,
-    batch: usize,
-) -> (String, AttentionState) {
+pub fn attention_seed(request: &CodeGenRequest<'_>, batch: usize) -> (String, AttentionState) {
     let events = event_tokens(request.tokenizer, request);
     if events.is_empty() {
         return (
@@ -171,11 +166,6 @@ pub fn rank_candidates(
             )
         })
         .collect();
-    scored.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.cmp(&right.1))
-    });
+    scored.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
     scored.into_iter().map(|(_, _, source)| source).collect()
 }

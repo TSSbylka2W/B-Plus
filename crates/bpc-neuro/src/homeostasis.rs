@@ -41,9 +41,9 @@ fn count_unit(value: usize, scale: usize) -> f32 {
 }
 
 fn temp_unit(sample: Option<&ThermalSample>) -> f32 {
-    sample.and_then(|value| value.gpu_temp_c).map_or(0.0, |temp| {
-        unit((finite_f32(temp) - 35.0) / 50.0)
-    })
+    sample
+        .and_then(|value| value.gpu_temp_c)
+        .map_or(0.0, |temp| unit((finite_f32(temp) - 35.0) / 50.0))
 }
 
 fn vault_stats(root: &Path) -> (usize, f32) {
@@ -116,20 +116,20 @@ impl DigitalBody {
             .overheat
             .max(temp_unit(sample))
             .max(if resource.flags.overheated { 0.75 } else { 0.0 });
-        let thermal = unit(resource.overheat.mul_add(0.6, temp_unit(sample).mul_add(0.4, 0.0)))
-            .max(heat);
+        let thermal = unit(
+            resource
+                .overheat
+                .mul_add(0.6, temp_unit(sample).mul_add(0.4, 0.0)),
+        )
+        .max(heat);
         let pressure = effort.max(thermal).max(unit(resource.stress));
         let lightness = unit(1.0 - pressure.mul_add(0.7, resource.stress * 0.3));
         let integrity = unit(loss.memory_integrity);
         let lost_nodes = loss.decayed_nodes.saturating_add(loss.removed_nodes);
         let loss_ratio = count_unit(lost_nodes, DIGITAL_BODY_MAX_LOSS_NODES);
         let severity = milli_unit(loss.severity_milli);
-        let emptiness = unit(
-            severity.mul_add(
-                0.45,
-                (1.0 - integrity).mul_add(0.35, loss_ratio * 0.20),
-            ),
-        );
+        let emptiness =
+            unit(severity.mul_add(0.45, (1.0 - integrity).mul_add(0.35, loss_ratio * 0.20)));
         let clarity = unit(integrity.mul_add(0.78, density * 0.22) * emptiness.mul_add(-0.45, 1.0));
         let narrative = narrative_of(effort, thermal, clarity, emptiness, life_nodes, lost_nodes);
         Self {

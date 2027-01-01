@@ -20,13 +20,7 @@ pub struct Renderer {
 
 impl Renderer {
     pub(crate) fn expr(&self, expr: &IrExpr, top: bool) -> String {
-        render_expr_magic_ctx(
-            expr,
-            top,
-            &self.magic,
-            self.language,
-            &self.globals,
-        )
+        render_expr_magic_ctx(expr, top, &self.magic, self.language, &self.globals)
     }
 
     fn semicolon(&self) -> &'static str {
@@ -91,18 +85,12 @@ impl Renderer {
                         self.expr(expr, true)
                     ));
                 } else {
-                    out.push(format!(
-                        "{pad}{name} = {}{semi}",
-                        self.expr(expr, true)
-                    ));
+                    out.push(format!("{pad}{name} = {}{semi}", self.expr(expr, true)));
                 }
             }
             IrStmt::Guard { cond, ret } => {
                 out.push(format!("{pad}if {} {{", self.expr(cond, true)));
-                out.push(format!(
-                    "{pad}    return {}{semi}",
-                    self.expr(ret, true)
-                ));
+                out.push(format!("{pad}    return {}{semi}", self.expr(ret, true)));
                 out.push(format!("{pad}}}"));
             }
             IrStmt::If { cond, body } => {

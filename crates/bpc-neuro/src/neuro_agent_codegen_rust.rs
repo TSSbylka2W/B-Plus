@@ -1,18 +1,20 @@
-﻿use crate::neuro_agent::AgentTask;
+use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_codegen_common::{
     classify_arms, compare_op, const_value, constant_parts, default_literal_rust, numeric_type,
     scalar_params, task_lower,
 };
 use crate::neuro_agent_plan::{TaskIntent, TaskPlan};
 fn const_type(plan: &TaskPlan, name: &str) -> String {
-    if name.starts_with("LENGTH") { "usize".to_owned() } else { numeric_type(plan) }
+    if name.starts_with("LENGTH") {
+        "usize".to_owned()
+    } else {
+        numeric_type(plan)
+    }
 }
 fn top_consts(plan: &TaskPlan) -> Vec<String> {
     constant_parts(plan)
         .into_iter()
-        .map(|(name, value)| {
-            format!("const {name}: {} = {value};", const_type(plan, &name))
-        })
+        .map(|(name, value)| format!("const {name}: {} = {value};", const_type(plan, &name)))
         .collect()
 }
 fn linear_operands<'a>(plan: &'a TaskPlan, names: &[&'a str]) -> Vec<String> {

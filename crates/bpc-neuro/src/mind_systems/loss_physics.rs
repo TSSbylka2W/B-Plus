@@ -1,6 +1,4 @@
-use crate::semantic_topology::{
-    LossRecord, SemanticState, TOPOLOGY_SEED, hash_text, mix64,
-};
+use crate::semantic_topology::{LossRecord, SemanticState, TOPOLOGY_SEED, hash_text, mix64};
 use bpc_vault::{DecayOutcome, decay_life_memories};
 use std::path::Path;
 

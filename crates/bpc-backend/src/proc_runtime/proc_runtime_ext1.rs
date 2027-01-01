@@ -1,4 +1,8 @@
-use super::{Assembler, emit_deadline_check, Reg, Mem, F_PID, F_STATUS, SYS_WAIT4, AluOp, EINTR_NEG, Cond, decode_status, now_ms, F_DEADLINE, SYS_POLL, emit_close, F_PIPE_R, F_TIMEDOUT, F_EXIT, emit_kill, emit_reap};
+use super::{
+    AluOp, Assembler, Cond, EINTR_NEG, F_DEADLINE, F_EXIT, F_PID, F_PIPE_R, F_STATUS, F_TIMEDOUT,
+    Mem, Reg, SYS_POLL, SYS_WAIT4, decode_status, emit_close, emit_deadline_check, emit_kill,
+    emit_reap, now_ms,
+};
 pub fn emit_wait(asm: &mut Assembler, timeout_path: usize, cap_path: usize, wait_loop: usize) {
     let wait_retry = asm.label();
     let wait_done = asm.label();

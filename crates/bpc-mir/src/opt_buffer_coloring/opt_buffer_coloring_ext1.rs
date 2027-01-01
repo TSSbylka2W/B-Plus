@@ -1,4 +1,7 @@
-use super::{MirFunction, HashMap, FunctionId, BuiltinFunction, resolve_functions, defs_and_consts, collect_allocs, alias_roots, free_targets, last_uses, MirInstr};
+use super::{
+    BuiltinFunction, FunctionId, HashMap, MirFunction, MirInstr, alias_roots, collect_allocs,
+    defs_and_consts, free_targets, last_uses, resolve_functions,
+};
 pub fn color_buffers(
     function: &mut MirFunction,
     builtins: &HashMap<FunctionId, BuiltinFunction>,

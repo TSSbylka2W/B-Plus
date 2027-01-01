@@ -1,4 +1,4 @@
-use super::{Parser, ParseResult, Expr, TokenKind, ExprKind};
+use super::{Expr, ExprKind, ParseResult, Parser, TokenKind};
 impl Parser {
     pub(crate) fn parse_postfix(&mut self) -> ParseResult<Expr> {
         let start = self.peek().start();

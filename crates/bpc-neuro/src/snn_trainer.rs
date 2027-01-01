@@ -18,7 +18,9 @@ pub struct SnnTrainer {
 impl SnnTrainer {
     pub fn new(neurons: usize) -> Result<Self> {
         if neurons == 0 {
-            return Err(NeuroError::Model("trainer neurons must be positive".to_owned()));
+            return Err(NeuroError::Model(
+                "trainer neurons must be positive".to_owned(),
+            ));
         }
         let count = neurons
             .checked_mul(neurons)
@@ -118,7 +120,12 @@ impl SnnTrainer {
             let delta = if reward > 0 { magnitude } else { -magnitude };
             let post = crate::u32_to_usize(token) % n;
             let context = context_tokens
-                .get(context_tokens.len().saturating_sub(1).saturating_sub(position % 4))
+                .get(
+                    context_tokens
+                        .len()
+                        .saturating_sub(1)
+                        .saturating_sub(position % 4),
+                )
                 .copied()
                 .unwrap_or(token);
             let pre = (crate::u32_to_usize(context).wrapping_add(position)) % n;

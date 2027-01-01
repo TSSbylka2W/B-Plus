@@ -58,10 +58,14 @@ pub(super) fn add_results(out: &mut Vec<(String, String)>) {
             "unwrap_or" => format!(
                 "pub fn result_step(value: Result<i64, i64>) -> i64 {{\n    value.unwrap_or({delta})\n}}\n"
             ),
-            "ok" => "pub fn result_step(value: Result<i64, i64>) -> Option<i64> {\n    value.ok()\n}\n"
-                .to_owned(),
-            _ => "pub fn result_step(value: Result<i64, i64>) -> Option<i64> {\n    value.err()\n}\n"
-                .to_owned(),
+            "ok" => {
+                "pub fn result_step(value: Result<i64, i64>) -> Option<i64> {\n    value.ok()\n}\n"
+                    .to_owned()
+            }
+            _ => {
+                "pub fn result_step(value: Result<i64, i64>) -> Option<i64> {\n    value.err()\n}\n"
+                    .to_owned()
+            }
         };
         let sig = match op {
             "unwrap_or" => "pub fn result_step(value: Result<i64, i64>) -> i64",

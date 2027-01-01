@@ -1,4 +1,7 @@
-use super::{Parser, ParseResult, Item, TokenKind, TypeExpr, FunctionItem, Attribute, ItemKind, Param, Block, HashMap, Stmt, Expr, ExprKind, StmtKind, Write, Literal, BinaryOp};
+use super::{
+    Attribute, BinaryOp, Block, Expr, ExprKind, FunctionItem, HashMap, Item, ItemKind, Literal,
+    Param, ParseResult, Parser, Stmt, StmtKind, TokenKind, TypeExpr, Write,
+};
 impl Parser {
     pub(crate) fn parse_soma(&mut self) -> ParseResult<Item> {
         let start = self.peek().start();

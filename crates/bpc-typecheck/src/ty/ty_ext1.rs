@@ -1,4 +1,4 @@
-use super::{Ty, Resolution};
+use super::{Resolution, Ty};
 pub fn ty_display(ty: &Ty, resolution: &Resolution) -> String {
     match ty {
         Ty::Int(kind) => kind.name().to_owned(),

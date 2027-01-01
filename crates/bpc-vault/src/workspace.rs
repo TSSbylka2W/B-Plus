@@ -98,9 +98,7 @@ pub fn excluded_dir(path: &Path) -> bool {
 }
 
 fn sandbox_path(path: &str) -> bool {
-    path.starts_with("examples/")
-        || path.starts_with("benchmarks/")
-        || path.starts_with("demo/")
+    path.starts_with("examples/") || path.starts_with("benchmarks/") || path.starts_with("demo/")
 }
 
 fn scan_dir(root: &Path, directory: &Path, depth: usize, items: &mut Vec<ScanItem>, limit: usize) {

@@ -56,7 +56,11 @@ fn append_state(grounding: &mut String, report: &WorkspaceReport) {
         report.semantic.total_losses,
         report.semantic.generation
     );
-    let _ = writeln!(grounding, "{}", state_line(&report.state_tensor, &report.neuromod));
+    let _ = writeln!(
+        grounding,
+        "{}",
+        state_line(&report.state_tensor, &report.neuromod)
+    );
     let _ = writeln!(
         grounding,
         "playful_reproach={} social_note={} inbound={} interrupted={} identity_guard={} deep_bonding={}",
@@ -95,12 +99,7 @@ fn append_state(grounding: &mut String, report: &WorkspaceReport) {
 
 fn append_dynamics(grounding: &mut String, report: &WorkspaceReport) {
     if let Some(thought) = &report.spontaneous {
-        let _ = writeln!(
-            grounding,
-            "dmn[{}]: {}",
-            thought.kind.label(),
-            thought.text
-        );
+        let _ = writeln!(grounding, "dmn[{}]: {}", thought.kind.label(), thought.text);
     }
     if let Some(initiative) = &report.initiative {
         let _ = writeln!(
@@ -142,7 +141,11 @@ fn append_dynamics(grounding: &mut String, report: &WorkspaceReport) {
         report.resource.stress
     );
     if report.thinking.ambivalent {
-        let _ = writeln!(grounding, "thinking_doubt: {}", report.thinking.doubt.trim());
+        let _ = writeln!(
+            grounding,
+            "thinking_doubt: {}",
+            report.thinking.doubt.trim()
+        );
     }
     if report.subtext.detected() {
         let _ = writeln!(
@@ -169,7 +172,11 @@ fn append_dynamics(grounding: &mut String, report: &WorkspaceReport) {
         report.liquid.emotion_milli
     );
     if !report.autobiography.trim().is_empty() {
-        let _ = writeln!(grounding, "autobiographical_self: {}", report.autobiography.trim());
+        let _ = writeln!(
+            grounding,
+            "autobiographical_self: {}",
+            report.autobiography.trim()
+        );
     }
     if !report.meta_note.trim().is_empty() {
         let _ = writeln!(grounding, "inner_shift: {}", report.meta_note.trim());
@@ -222,7 +229,11 @@ pub fn prepare_with_workspace(
 ) -> PreparedAsk {
     let report = workspace.step(root, query);
     let code_talk = is_code_talk(&report);
-    let (vault_count, vault_text) = if code_talk { vault_context(root, query) } else { (0, String::new()) };
+    let (vault_count, vault_text) = if code_talk {
+        vault_context(root, query)
+    } else {
+        (0, String::new())
+    };
     let life_nodes: Vec<Node> = bpc_vault::recall_life(root, query, 6)
         .into_iter()
         .filter(|node| code_talk || !is_technical_node(node))
@@ -233,7 +244,9 @@ pub fn prepare_with_workspace(
         grounding.push_str(vault_text.trim());
         grounding.push('\n');
     }
-    for node in &life_nodes { grounding.push_str(&node_line(node)); }
+    for node in &life_nodes {
+        grounding.push_str(&node_line(node));
+    }
     let _ = writeln!(grounding, "{}", crate::daypart::grounding_line());
     if !recent_context.trim().is_empty() {
         grounding.push_str(recent_context.trim());
@@ -245,7 +258,13 @@ pub fn prepare_with_workspace(
     let vault_nodes = vault_count.saturating_add(life_nodes.len());
     let policy = SpeechPolicy::from_report(&report);
     let system_prompt = policy.system_prompt(&grounding);
-    PreparedAsk { report, policy, system_prompt, grounding, vault_nodes }
+    PreparedAsk {
+        report,
+        policy,
+        system_prompt,
+        grounding,
+        vault_nodes,
+    }
 }
 
 pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
@@ -269,9 +288,7 @@ pub fn audit_with_workspace(
         workspace.apply_deception_conflict(record, creator_bonded);
         return conflict;
     }
-    if workspace.deception_distortion().is_some()
-        && !workspace.confess_distortion(draft)
-    {
+    if workspace.deception_distortion().is_some() && !workspace.confess_distortion(draft) {
         workspace.neuromod.escalate_deception_pain();
     }
     conflict

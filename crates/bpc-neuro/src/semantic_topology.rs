@@ -118,10 +118,7 @@ impl SemanticState {
             added = added.saturating_add(1);
         }
         self.history_hash = mix64(
-            self.history_hash
-                ^ summary.history_hash
-                ^ summary.future_signature
-                ^ self.generation,
+            self.history_hash ^ summary.history_hash ^ summary.future_signature ^ self.generation,
         );
         added
     }
@@ -167,9 +164,8 @@ impl SemanticState {
         if self.distortion_milli > 0 {
             apply_distortion_to_step(self.distortion_milli, step);
         }
-        step.isomer_tag = mix64(
-            step.isomer_tag ^ self.topology_hash ^ self.identity_trace ^ self.generation,
-        );
+        step.isomer_tag =
+            mix64(step.isomer_tag ^ self.topology_hash ^ self.identity_trace ^ self.generation);
     }
 }
 
@@ -184,6 +180,9 @@ fn apply_distortion_to_step(distortion_milli: i32, step: &mut GeodesicStep) {
     let sync = step.point.synchronization().min(ceiling);
     step.synchronization = sync;
     step.phase = phase_from_sync(sync);
-    step.unresolved = step.unresolved.max(fault.mul_add(0.40, 0.55)).clamp(0.0, 1.0);
+    step.unresolved = step
+        .unresolved
+        .max(fault.mul_add(0.40, 0.55))
+        .clamp(0.0, 1.0);
     step.energy = step.energy.max(fault.mul_add(0.5, 1.0)).min(2.0);
 }

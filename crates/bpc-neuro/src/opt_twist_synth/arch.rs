@@ -137,13 +137,13 @@ pub(super) fn matrix(difficulty: usize, bits: u64) -> ArchBody {
     let side = pick(&MATRIX_SIDES, difficulty);
     let side_i64 = i64::try_from(side).unwrap_or(4);
     let cells = side.saturating_mul(side);
-    let bias = i64::try_from(bits % 3).unwrap_or(0);
+    let offset = i64::try_from(bits % 3).unwrap_or(0);
     let mut values = Vec::with_capacity(cells);
     for index in 0..cells {
         let row = index / side.max(1);
         let col = index % side.max(1);
         let value = i64::try_from(row + col).unwrap_or(0);
-        values.push(value.saturating_add(1).saturating_add(bias));
+        values.push(value.saturating_add(1).saturating_add(offset));
     }
     let joined = join_values(&values);
     let mut bplus_decls = String::new();

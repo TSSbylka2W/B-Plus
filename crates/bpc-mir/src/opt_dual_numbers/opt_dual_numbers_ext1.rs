@@ -1,4 +1,4 @@
-use super::{MirFunction, Plan, HashSet};
+use super::{HashSet, MirFunction, Plan};
 pub fn apply_plan(function: &mut MirFunction, plan: Plan) -> bool {
     let Some(block) = function.blocks.get_mut(plan.block) else {
         return false;

@@ -1,12 +1,15 @@
-﻿use crate::neuro_agent::AgentTask;
+use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_codegen_common::{
-    array_length, assemble, classify_arms, compare_op, const_value, constant_parts,
-    numeric_type, scalar_params, task_lower,
+    array_length, assemble, classify_arms, compare_op, const_value, constant_parts, numeric_type,
+    scalar_params, task_lower,
 };
 use crate::neuro_agent_plan::{TaskIntent, TaskPlan};
 fn top_consts(plan: &TaskPlan) -> Vec<String> {
     let ty = numeric_type(plan);
-    constant_parts(plan).into_iter().map(|(name, value)| format!("const {name}: {ty} = {value}")).collect()
+    constant_parts(plan)
+        .into_iter()
+        .map(|(name, value)| format!("const {name}: {ty} = {value}"))
+        .collect()
 }
 fn linear_operands<'a>(plan: &'a TaskPlan, names: &[&'a str]) -> Vec<String> {
     let mut operands: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();

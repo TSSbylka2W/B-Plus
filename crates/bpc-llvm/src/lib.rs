@@ -16,7 +16,6 @@ mod emit_instr;
 mod emit_mem;
 mod emit_module;
 mod emit_mulhigh;
-mod profile_emit;
 mod emit_ops;
 mod emit_proof;
 mod emit_rotate;
@@ -32,6 +31,7 @@ mod emit_vector_simd_lanes;
 mod emit_vector_simd_sat;
 mod error;
 mod fast_functions;
+mod profile_emit;
 mod release_runtime;
 mod runtime;
 mod runtime_alloc;
@@ -56,9 +56,9 @@ pub use context::{
     LOOP_PROTECT_UNROLL, LOOP_PROTECT_VECTORIZE, loop_protection, set_loop_protection,
     set_profile_instrument,
 };
-pub use profile_emit::set_profile_hits;
 pub use driver::{clang_available, clang_program, compile_ir, compile_ir_release};
 pub use error::LlvmError;
+pub use profile_emit::set_profile_hits;
 
 pub fn emit(program: &bpc_mir::MirProgram) -> Result<String, LlvmError> {
     emit_module::emit(program, default_triple(), false)

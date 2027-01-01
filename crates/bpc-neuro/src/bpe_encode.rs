@@ -107,7 +107,13 @@ impl BpeTokenizer {
             .map(|index| if index == 0 { NO_NODE } else { index - 1 })
             .collect();
         let mut next: Vec<usize> = (0..count)
-            .map(|index| if index + 1 == count { NO_NODE } else { index + 1 })
+            .map(|index| {
+                if index + 1 == count {
+                    NO_NODE
+                } else {
+                    index + 1
+                }
+            })
             .collect();
         let mut alive = vec![true; count];
         let mut heap: BinaryHeap<Reverse<(usize, usize)>> = BinaryHeap::new();
@@ -139,8 +145,7 @@ impl BpeTokenizer {
             }
             let before = prev[left];
             if before != NO_NODE
-                && let Some((before_rank, _)) =
-                    self.pairs.get(&(tokens[before], tokens[left]))
+                && let Some((before_rank, _)) = self.pairs.get(&(tokens[before], tokens[left]))
             {
                 heap.push(Reverse((*before_rank, before)));
             }

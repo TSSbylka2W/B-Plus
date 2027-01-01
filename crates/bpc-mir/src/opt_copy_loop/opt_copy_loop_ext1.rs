@@ -1,4 +1,7 @@
-use super::{MirInstr, MirVReg, BodyScan, HashMap, Ty, IntKind, instr_uses, MirFunction, CopyLoop, MirTerminator, MirBlockId};
+use super::{
+    BodyScan, CopyLoop, HashMap, IntKind, MirBlockId, MirFunction, MirInstr, MirTerminator,
+    MirVReg, Ty, instr_uses,
+};
 pub fn scan_body(instrs: &[MirInstr], index: MirVReg) -> Option<BodyScan> {
     let mut load: Option<(MirVReg, MirVReg)> = None;
     let mut store: Option<(MirVReg, MirVReg)> = None;

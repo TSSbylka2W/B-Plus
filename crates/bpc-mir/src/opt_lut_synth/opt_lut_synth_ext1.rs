@@ -1,4 +1,4 @@
-use super::{MirVReg, BlockDefs, HashMap, BinaryOp};
+use super::{BinaryOp, BlockDefs, HashMap, MirVReg};
 pub fn masked_source(
     reg: MirVReg,
     limit: usize,

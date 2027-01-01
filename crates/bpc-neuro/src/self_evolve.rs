@@ -55,7 +55,14 @@ pub fn run_clippy_warnings(dir: &Path) -> usize {
     let (ok, output) = run_tool(
         dir,
         "cargo",
-        &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
+        &[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings",
+        ],
     );
     if ok {
         return 0;
@@ -99,11 +106,7 @@ pub fn create_workspace_copy(root: &Path) -> Result<PathBuf, String> {
     Ok(sandbox)
 }
 
-pub fn experiment_in_sandbox(
-    root: &Path,
-    relative: &str,
-    source: &str,
-) -> Result<PathBuf, String> {
+pub fn experiment_in_sandbox(root: &Path, relative: &str, source: &str) -> Result<PathBuf, String> {
     let sandbox = create_workspace_copy(root)?;
     let target = sandbox.join(relative);
     crate::safety_guard::guard_write(&sandbox, &target, source)?;
@@ -129,8 +132,12 @@ pub fn promote_patch(
         return Err(format!("unsafe promotion path `{relative}`"));
     }
     let source_path = sandbox.join(relative);
-    let text = fs::read_to_string(&source_path)
-        .map_err(|error| format!("cannot read sandbox file `{}`: {error}", source_path.display()))?;
+    let text = fs::read_to_string(&source_path).map_err(|error| {
+        format!(
+            "cannot read sandbox file `{}`: {error}",
+            source_path.display()
+        )
+    })?;
     let target = root.join(relative);
     crate::safety_guard::guard_write(root, &target, &text)?;
     Ok(true)

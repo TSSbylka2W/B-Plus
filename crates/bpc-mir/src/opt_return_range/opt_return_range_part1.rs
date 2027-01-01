@@ -1,4 +1,7 @@
-use super::{MirProgram, HashMap, MirVReg, FunctionId, MirInstr, MirTerminator, get, MIN_VALUE, MAX_VALUE, FlowContext, FunctionAnalysis, CallContext, Range, transfer_instr_with, MirBlock};
+use super::{
+    CallContext, FlowContext, FunctionAnalysis, FunctionId, HashMap, MAX_VALUE, MIN_VALUE,
+    MirBlock, MirInstr, MirProgram, MirTerminator, MirVReg, Range, get, transfer_instr_with,
+};
 pub fn function_has_target(
     program: &MirProgram,
     index: usize,

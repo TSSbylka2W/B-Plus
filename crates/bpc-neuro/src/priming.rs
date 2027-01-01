@@ -49,7 +49,11 @@ fn words_of(text: &str) -> Vec<String> {
 }
 
 fn story_of(node: &Node) -> String {
-    let body = node.body.split("story=").nth(1).unwrap_or(node.body.as_str());
+    let body = node
+        .body
+        .split("story=")
+        .nth(1)
+        .unwrap_or(node.body.as_str());
     body.replace('\n', " ").trim().chars().take(140).collect()
 }
 
@@ -90,8 +94,7 @@ impl SubconsciousPrimer {
             .collect();
         let mut next = Vec::new();
         for (id, title, text) in memories.iter().take(PRIMING_MAX_NODES) {
-            let (activation, last_surfaced_millis) =
-                previous.get(id).copied().unwrap_or((0.0, 0));
+            let (activation, last_surfaced_millis) = previous.get(id).copied().unwrap_or((0.0, 0));
             next.push(PrimedNode {
                 id: id.clone(),
                 title: title.clone(),

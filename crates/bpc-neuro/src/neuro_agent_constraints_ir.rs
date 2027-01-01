@@ -43,7 +43,11 @@ pub fn byte_at(source: &str, index: &str) -> IrExpr {
 }
 
 pub fn digit_expr(byte: &str) -> IrExpr {
-    bin("&&", bin(">=", var(byte), int(48)), bin("<=", var(byte), int(57)))
+    bin(
+        "&&",
+        bin(">=", var(byte), int(48)),
+        bin("<=", var(byte), int(57)),
+    )
 }
 
 pub fn space_expr(byte: &str) -> IrExpr {
@@ -99,7 +103,11 @@ fn text_sum_program(param: &str) -> Vec<IrStmt> {
     let flush = vec![
         assign(
             "sum_total",
-            bin("+", var("sum_total"), bin("*", var("sum_sign"), var("sum_current"))),
+            bin(
+                "+",
+                var("sum_total"),
+                bin("*", var("sum_sign"), var("sum_current")),
+            ),
         ),
         assign("sum_current", int(0)),
         assign("sum_active", int(0)),
@@ -130,7 +138,10 @@ fn text_sum_program(param: &str) -> Vec<IrStmt> {
             vec![
                 if_stmt(bin(">", var("sum_active"), int(0)), flush),
                 if_stmt(eq(byte, 45), vec![assign("sum_sign", int(-1))]),
-                if_stmt(bin("!=", var(byte), int(45)), vec![assign("sum_sign", int(1))]),
+                if_stmt(
+                    bin("!=", var(byte), int(45)),
+                    vec![assign("sum_sign", int(1))],
+                ),
             ],
         ),
     ];
@@ -149,7 +160,11 @@ fn text_sum_program(param: &str) -> Vec<IrStmt> {
             bin(">", var("sum_active"), int(0)),
             vec![assign(
                 "sum_total",
-                bin("+", var("sum_total"), bin("*", var("sum_sign"), var("sum_current"))),
+                bin(
+                    "+",
+                    var("sum_total"),
+                    bin("*", var("sum_sign"), var("sum_current")),
+                ),
             )],
         ),
         IrStmt::Return(var("sum_total")),
@@ -168,7 +183,14 @@ fn text_sum_candidate(
         && contract.return_type.trim() == "i64"
         && has_any(
             &lower,
-            &["key=value", "csv", "structured", "integer values", "signed integer", "numeric values"],
+            &[
+                "key=value",
+                "csv",
+                "structured",
+                "integer values",
+                "signed integer",
+                "numeric values",
+            ],
         );
     wanted.then(|| render(task, text_sum_program(param)))
 }
@@ -270,17 +292,21 @@ pub fn semantic_candidates(
     if let Some(source) = crate::neuro_agent_constraints_dp::dp_candidate(task, contract, text) {
         out.push(source);
     }
-    out.extend(crate::neuro_agent_constraints_graph::graph_candidates(task, contract, text));
-    out.extend(crate::neuro_agent_constraints_struct::struct_candidates(task, text));
-    out.extend(crate::neuro_agent_constraints_primitives::primitive_candidates(
+    out.extend(crate::neuro_agent_constraints_graph::graph_candidates(
         task, contract, text,
     ));
+    out.extend(crate::neuro_agent_constraints_struct::struct_candidates(
+        task, text,
+    ));
+    out.extend(
+        crate::neuro_agent_constraints_primitives::primitive_candidates(task, contract, text),
+    );
     if let Some(source) = text_sum_candidate(task, contract, hints, text) {
         out.push(source);
     }
-    if let Some(source) = crate::neuro_agent_constraints_parse::parse_int_candidate(
-        task, contract, text,
-    ) {
+    if let Some(source) =
+        crate::neuro_agent_constraints_parse::parse_int_candidate(task, contract, text)
+    {
         out.push(source);
     }
     if let Some(source) = merge_candidate(task, contract, text) {

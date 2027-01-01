@@ -7,21 +7,8 @@ fn delimiter_ok(source: &str) -> bool {
 fn rust_item_start(source: &str) -> bool {
     let trimmed = source.trim_start();
     [
-        "pub ",
-        "fn ",
-        "struct ",
-        "impl ",
-        "enum ",
-        "trait ",
-        "mod ",
-        "const ",
-        "static ",
-        "use ",
-        "type ",
-        "unsafe ",
-        "extern ",
-        "#[",
-        "//",
+        "pub ", "fn ", "struct ", "impl ", "enum ", "trait ", "mod ", "const ", "static ", "use ",
+        "type ", "unsafe ", "extern ", "#[", "//",
     ]
     .iter()
     .any(|prefix| trimmed.starts_with(prefix))
@@ -41,8 +28,7 @@ pub fn trivial_expression(expression: &str) -> bool {
     }
     matches!(
         collapsed.as_str(),
-        "()"
-            | "vec![]"
+        "()" | "vec![]"
             | "Vec::new()"
             | "String::new()"
             | "Default::default()"
@@ -55,25 +41,8 @@ pub fn trivial_expression(expression: &str) -> bool {
 fn bplus_item_start(source: &str) -> bool {
     let trimmed = source.trim_start();
     [
-        "pub ",
-        "fn ",
-        "pure ",
-        "struct ",
-        "impl ",
-        "enum ",
-        "trait ",
-        "mod ",
-        "const ",
-        "static ",
-        "var ",
-        "let ",
-        "use ",
-        "import ",
-        "type ",
-        "view ",
-        "unsafe ",
-        "extern ",
-        "#[",
+        "pub ", "fn ", "pure ", "struct ", "impl ", "enum ", "trait ", "mod ", "const ", "static ",
+        "var ", "let ", "use ", "import ", "type ", "view ", "unsafe ", "extern ", "#[",
     ]
     .iter()
     .any(|prefix| trimmed.starts_with(prefix))
@@ -109,9 +78,7 @@ pub fn function_position(source: &str, name: &str) -> Option<usize> {
             .sum();
         let candidate = tail.get(..length)?;
         let next = tail.get(length..).and_then(|rest| rest.chars().next());
-        if previous_ok
-            && candidate == name
-            && next.is_none_or(|ch| ch == '(' || ch.is_whitespace())
+        if previous_ok && candidate == name && next.is_none_or(|ch| ch == '(' || ch.is_whitespace())
         {
             return Some(position);
         }

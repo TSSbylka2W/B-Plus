@@ -1,6 +1,4 @@
-use crate::opt_twist_features::{
-    FEATURE_DIM, extract, reachability, scaled, successors, to_f32,
-};
+use crate::opt_twist_features::{FEATURE_DIM, extract, reachability, scaled, successors, to_f32};
 use bpc_mir::{MirBlock, MirInstr, MirProgram, MirTerminator};
 use bpc_parser::ast::BinaryOp;
 use graph_ops::{def_of, is_memory, is_vector, uses_of};
@@ -109,7 +107,10 @@ fn block_features(block: &MirBlock, depth: u32, back_edges: usize) -> GraphNode 
         scaled(refs, 64),
         scaled(succ, 2),
     ];
-    let hot = 1.0 + depth_f * 4.0 + scaled(total, 64) * 2.0 + scaled(vectors, 16) * 3.0;
+    let hot = scaled(vectors, 16).mul_add(
+        3.0,
+        scaled(total, 64).mul_add(2.0, depth_f.mul_add(4.0, 1.0)),
+    );
     GraphNode { features, hot }
 }
 

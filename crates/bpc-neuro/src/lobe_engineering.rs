@@ -73,7 +73,10 @@ pub fn extract_signature(query: &str, language: CodeLanguage) -> String {
     let mut search = 0_usize;
     while let Some(relative) = query.get(search..).and_then(|text| text.find("fn ")) {
         let fn_pos = search.saturating_add(relative);
-        let start = if query.get(..fn_pos).is_some_and(|text| text.ends_with("pub ")) {
+        let start = if query
+            .get(..fn_pos)
+            .is_some_and(|text| text.ends_with("pub "))
+        {
             fn_pos.saturating_sub(4)
         } else {
             fn_pos
@@ -141,7 +144,10 @@ fn pick_code(sources: Vec<String>) -> Option<String> {
         if source.trim().is_empty() {
             continue;
         }
-        if best.as_ref().is_none_or(|current| source.len() > current.len()) {
+        if best
+            .as_ref()
+            .is_none_or(|current| source.len() > current.len())
+        {
             best = Some(source);
         }
     }
@@ -153,13 +159,12 @@ fn pick_code(sources: Vec<String>) -> Option<String> {
     })
 }
 
-fn record_episode(
-    root: &Path,
-    query: &str,
-    outcome: &EngineeringOutcome,
-    summary: &str,
-) {
-    let verdict = if outcome.accepted { "verified" } else { "rejected" };
+fn record_episode(root: &Path, query: &str, outcome: &EngineeringOutcome, summary: &str) {
+    let verdict = if outcome.accepted {
+        "verified"
+    } else {
+        "rejected"
+    };
     let body = format!(
         "engineering {verdict} query={} code={} reality={}",
         clip(query, 90),
@@ -167,13 +172,7 @@ fn record_episode(
         clip(summary, 90)
     );
     let valence = if outcome.accepted { 0.62 } else { -0.35 };
-    let mut episode = LifeEpisode::new(
-        unix_millis(),
-        valence,
-        0.55,
-        "engineering_lobe",
-        body,
-    );
+    let mut episode = LifeEpisode::new(unix_millis(), valence, 0.55, "engineering_lobe", body);
     episode.tags.push("engineering_lobe".to_owned());
     episode.tags.push(verdict.to_owned());
     episode

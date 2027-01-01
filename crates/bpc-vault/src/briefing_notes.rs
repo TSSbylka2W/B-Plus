@@ -63,9 +63,7 @@ pub fn recent_lines(vault: &Vault, max: usize) -> Vec<String> {
         .nodes
         .iter()
         .filter(|node| {
-            node.stamp > 0
-                && node.id.starts_with("mem-")
-                && !node.id.starts_with("mem-anchor-")
+            node.stamp > 0 && node.id.starts_with("mem-") && !node.id.starts_with("mem-anchor-")
         })
         .collect();
     recent.sort_by(|left, right| {

@@ -40,12 +40,16 @@ fn primitive_task_families_have_verified_teacher_sources() {
     let tasks = crate::phase2_primitives::primitive_training_tasks(7, 5);
     let sources = tasks.iter().filter_map(teacher_source).count();
     assert_eq!(sources, 5);
-    assert!(tasks
-        .iter()
-        .any(|task| task.signature.contains("&'a mut [u8]")));
-    assert!(tasks
-        .iter()
-        .any(|task| task.signature.starts_with("pub struct ")));
+    assert!(
+        tasks
+            .iter()
+            .any(|task| task.signature.contains("&'a mut [u8]"))
+    );
+    assert!(
+        tasks
+            .iter()
+            .any(|task| task.signature.starts_with("pub struct "))
+    );
 }
 
 #[test]
@@ -73,9 +77,9 @@ fn run_distill_updates_saved_brain_weights() {
 
 #[test]
 fn procedural_task_has_verified_teacher_source() {
-    let task = phase2_distill_tasks(5)
-        .into_iter()
-        .find(|item| item.task.is_some() && item.language == crate::verify_pool_types::CodeLanguage::Rust);
+    let task = phase2_distill_tasks(5).into_iter().find(|item| {
+        item.task.is_some() && item.language == crate::verify_pool_types::CodeLanguage::Rust
+    });
     assert!(task.is_some());
     let Some(task) = task else {
         return;

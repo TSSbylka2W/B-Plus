@@ -131,10 +131,7 @@ fn run_manifest_cargo(
     }
 }
 
-pub fn cargo_check(
-    source: &str,
-    extra_flags: &[&str],
-) -> Result<Vec<VerifyDiagnostic>, String> {
+pub fn cargo_check(source: &str, extra_flags: &[&str]) -> Result<Vec<VerifyDiagnostic>, String> {
     run_manifest_cargo(source, "check", extra_flags)
 }
 

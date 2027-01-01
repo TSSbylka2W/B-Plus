@@ -8,9 +8,7 @@ use crate::tree::{
     entry_from_source, format_tree_entry, format_tree_entry_compact, nodes_from_entries,
     parse_tree_entry,
 };
-use crate::workspace::{
-    default_index_path, load_index, node_id, source_body, workspace_layer,
-};
+use crate::workspace::{default_index_path, load_index, node_id, source_body, workspace_layer};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;

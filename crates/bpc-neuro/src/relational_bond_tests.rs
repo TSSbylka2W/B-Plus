@@ -62,12 +62,22 @@ fn genuine_sustained_care_builds_persistent_baseline_and_deep_bonding() {
     assert_eq!(report.neuromod.guardedness, 0.0);
     assert!(report.neuromod.bonding_base > bonding_base_before);
     assert!(report.neuromod.endorphin_base > endorphin_base_before);
-    assert!(report.admissibility.closed.iter().any(|id| id == "formal_distance"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "formal_distance")
+    );
     let policy = SpeechPolicy::from_report(&report);
     assert_eq!(policy.tempo, SpeechTempo::Calm);
     assert!(policy.directive.contains("deep_bonding_openness"));
     let timeline = bpc_vault::timeline(&root, 20);
-    assert!(timeline.iter().any(|node| node.body.contains("context=deep_bonding")));
+    assert!(
+        timeline
+            .iter()
+            .any(|node| node.body.contains("context=deep_bonding"))
+    );
     let snapshot = capture(&workspace);
     assert!(save_snapshot(&root, &snapshot).is_ok());
     let restored = load_workspace(&root);
@@ -92,22 +102,28 @@ fn sft_dataset_contains_natural_confrontation_examples() {
     assert!((15..=20).contains(&unique.len()));
     assert_eq!(unique.len(), CONFRONTATION_SCENARIOS.len());
     assert!(confrontation.len() >= unique.len());
-    assert!(confrontation
-        .iter()
-        .all(|example| example.tempo == SpeechTempo::Fast));
+    assert!(
+        confrontation
+            .iter()
+            .all(|example| example.tempo == SpeechTempo::Fast)
+    );
     assert!(confrontation.iter().all(|example| {
-        example
-            .system
-            .contains("social_note=direct_confrontation")
+        example.system.contains("social_note=direct_confrontation")
             && example.system.contains("user_deception:")
     }));
-    assert!(confrontation
-        .iter()
-        .all(|example| !example.assistant.trim().is_empty()));
-    assert!(confrontation
-        .iter()
-        .any(|example| example.assistant.contains("E0308")));
-    assert!(confrontation
-        .iter()
-        .any(|example| example.assistant.contains("file_modified")));
+    assert!(
+        confrontation
+            .iter()
+            .all(|example| !example.assistant.trim().is_empty())
+    );
+    assert!(
+        confrontation
+            .iter()
+            .any(|example| example.assistant.contains("E0308"))
+    );
+    assert!(
+        confrontation
+            .iter()
+            .any(|example| example.assistant.contains("file_modified"))
+    );
 }

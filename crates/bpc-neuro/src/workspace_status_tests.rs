@@ -54,12 +54,18 @@ fn warm_affection_sft_examples_are_human_and_direct() {
         .collect();
     let unique: std::collections::HashSet<&str> =
         warm.iter().map(|example| example.user.as_str()).collect();
-    assert_eq!(unique.len(), crate::sft_warm_affection::WARM_AFFECTION_SCENARIOS.len());
-    assert!(warm.iter().all(|example| example.system.contains("impulse=direct_truth")));
+    assert_eq!(
+        unique.len(),
+        crate::sft_warm_affection::WARM_AFFECTION_SCENARIOS.len()
+    );
+    assert!(
+        warm.iter()
+            .all(|example| example.system.contains("impulse=direct_truth"))
+    );
     assert!(warm.iter().all(|example| {
         !example.assistant.contains("nodes=") && !example.assistant.contains("pass@1")
     }));
-    assert!(warm
-        .iter()
-        .any(|example| example.assistant.contains("тепло") || example.assistant.contains("чувствую")));
+    assert!(warm.iter().any(
+        |example| example.assistant.contains("тепло") || example.assistant.contains("чувствую")
+    ));
 }

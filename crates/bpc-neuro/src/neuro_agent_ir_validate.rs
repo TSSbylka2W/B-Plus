@@ -2,8 +2,21 @@ use crate::neuro_agent_ir::IrExpr;
 use crate::neuro_agent_ir_rules::{ParsedRules, RuleStep};
 
 const BUILTINS: [&str; 15] = [
-    "abs", "min", "max", "len", "clamp", "push", "pop", "get", "is_empty", "iter", "Some", "Ok",
-    "Err", "unwrap_or", "cloned",
+    "abs",
+    "min",
+    "max",
+    "len",
+    "clamp",
+    "push",
+    "pop",
+    "get",
+    "is_empty",
+    "iter",
+    "Some",
+    "Ok",
+    "Err",
+    "unwrap_or",
+    "cloned",
 ];
 
 fn collect_vars(expr: &IrExpr, out: &mut Vec<String>) {
@@ -88,11 +101,7 @@ fn expr_valid(expr: &IrExpr, known: &[String], calls: &[String]) -> bool {
         .all(|name| BUILTINS.contains(&name.as_str()) || calls.iter().any(|item| item == name))
 }
 
-pub fn validate_rules(
-    rules: &mut ParsedRules,
-    params: &[(String, String)],
-    vault: &str,
-) -> bool {
+pub fn validate_rules(rules: &mut ParsedRules, params: &[(String, String)], vault: &str) -> bool {
     let calls = vault_functions(vault);
     let mut known: Vec<String> = vec!["None".to_owned()];
     known.extend(params.iter().map(|(name, _)| name.clone()));

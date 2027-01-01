@@ -194,17 +194,13 @@ impl Vault {
         if self.nodes.get(index).is_some_and(is_protected_node) {
             return false;
         }
-        if self.ids.contains(&node.id)
-            && self.nodes.get(index).is_some_and(|old| old.id != node.id)
+        if self.ids.contains(&node.id) && self.nodes.get(index).is_some_and(|old| old.id != node.id)
         {
             return false;
         }
         self.unindex_single(index);
-        self.ids.remove(
-            self.nodes
-                .get(index)
-                .map_or("", |old| old.id.as_str()),
-        );
+        self.ids
+            .remove(self.nodes.get(index).map_or("", |old| old.id.as_str()));
         self.ids.insert(node.id.clone());
         if let Some(slot) = self.nodes.get_mut(index) {
             *slot = node;
@@ -213,5 +209,4 @@ impl Vault {
         self.token_index.retain(|_, plane| plane.count() > 0);
         true
     }
-
 }

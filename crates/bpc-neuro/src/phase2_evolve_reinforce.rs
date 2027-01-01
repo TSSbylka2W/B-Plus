@@ -1,8 +1,8 @@
+use crate::Result;
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::phase2_evolve_seeds::FormulaSeed;
 use crate::verify_pool_types::{REWARD_FLOOR_MILLI, REWARD_SUCCESS_MILLI, Reward};
-use crate::Result;
 use std::path::Path;
 
 pub fn reinforce_partial(
@@ -12,10 +12,7 @@ pub fn reinforce_partial(
     reward_milli: i32,
 ) -> usize {
     let reward = Reward {
-        value_milli: reward_milli.clamp(
-            REWARD_FLOOR_MILLI,
-            REWARD_SUCCESS_MILLI.saturating_sub(1),
-        ),
+        value_milli: reward_milli.clamp(REWARD_FLOOR_MILLI, REWARD_SUCCESS_MILLI.saturating_sub(1)),
         passed: false,
         ..Reward::default()
     };
@@ -39,12 +36,6 @@ pub fn strengthen(
     };
     let (tokens, rewards) = crate::verify_pool::dense_reward_vectors(tokenizer, source, &reward);
     let updates = crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &rewards);
-    let _ = crate::vault_bridge_opt::record_formula(
-        root,
-        seed.name,
-        seed.source,
-        source,
-        boosted,
-    )?;
+    let _ = crate::vault_bridge_opt::record_formula(root, seed.name, seed.source, source, boosted)?;
     Ok((boosted, updates))
 }

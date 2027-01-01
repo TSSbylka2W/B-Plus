@@ -74,7 +74,10 @@ fn somatic_components(tensor: &StateTensor, neuromod: &NeuromodulatorState) -> (
         .clamp(0.0, 1.0);
     let safety = tensor
         .bonding
-        .mul_add(0.4, tensor.serotonin.mul_add(0.4, tensor.human_context * 0.2))
+        .mul_add(
+            0.4,
+            tensor.serotonin.mul_add(0.4, tensor.human_context * 0.2),
+        )
         .clamp(0.0, 1.0);
     (threat, reward, safety)
 }
@@ -96,7 +99,9 @@ fn gentle_score(tensor: &StateTensor, threat: f32, reward: f32) -> f32 {
             .serotonin
             .mul_add(0.25, tensor.human_context.mul_add(0.15, calm * 0.20)),
     );
-    reward.mul_add(-0.05, threat.mul_add(0.15, base)).clamp(0.0, 1.0)
+    reward
+        .mul_add(-0.05, threat.mul_add(0.15, base))
+        .clamp(0.0, 1.0)
 }
 
 fn redirect_score(tensor: &StateTensor, threat: f32, safety: f32) -> f32 {
@@ -135,9 +140,10 @@ fn celebrate_score(tensor: &StateTensor, neuromod: &NeuromodulatorState) -> f32 
             0.90,
             tensor.endorphin.mul_add(
                 0.20,
-                tensor
-                    .dopamine
-                    .mul_add(0.15, tensor.human_context.mul_add(0.10, tensor.arousal * 0.10)),
+                tensor.dopamine.mul_add(
+                    0.15,
+                    tensor.human_context.mul_add(0.10, tensor.arousal * 0.10),
+                ),
             ),
         )
         .clamp(0.0, 1.0)
@@ -204,9 +210,5 @@ pub fn resonance_match(
     kind: ImpulseKind,
 ) -> f32 {
     let decision = choose_impulse(tensor, neuromod);
-    decision
-        .scores
-        .get(kind.index())
-        .copied()
-        .unwrap_or(0.0)
+    decision.scores.get(kind.index()).copied().unwrap_or(0.0)
 }

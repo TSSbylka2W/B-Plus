@@ -1,8 +1,6 @@
 use crate::gpu_opt_dispatch::{estimate_loop_work, select_loop_device};
 use crate::gpu_opt_harness::{cpu_reference, kernel_source, run_verified, verify_output};
-use crate::gpu_opt_hemisphere::{
-    GPU_FLAT_LEN, GPU_KNOB_COUNT, GpuKnobs, GpuOptHemisphere,
-};
+use crate::gpu_opt_hemisphere::{GPU_FLAT_LEN, GPU_KNOB_COUNT, GpuKnobs, GpuOptHemisphere};
 use crate::gpu_opt_train::TrainTarget;
 use crate::gpu_opt_weights::{embedded, embedded_bytes, gpu_weights_path, load_or_seed, save};
 use bpc_mir::{
@@ -141,7 +139,10 @@ fn dispatch_routes_cold_loop_to_cpu_and_hot_to_gpu() {
     let (work, bytes) = estimate_loop_work(&function, &item, None);
     assert_eq!(work, 512);
     assert_eq!(bytes, 64);
-    assert_eq!(select_loop_device(&function, &item, None), TargetDevice::Cpu);
+    assert_eq!(
+        select_loop_device(&function, &item, None),
+        TargetDevice::Cpu
+    );
     let hot = [5_000_000_u64, 0];
     assert_eq!(
         select_loop_device(&function, &item, Some(&hot)),

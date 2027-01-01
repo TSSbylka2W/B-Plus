@@ -1,15 +1,13 @@
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::neuro_agent_react::run_react;
-use crate::verify_pool_types::CodeLanguage;
 use crate::vault_bridge::VaultUpdate;
+use crate::verify_pool_types::CodeLanguage;
 use crate::{NeuroError, Result};
 use std::path::Path;
-
 pub const DEFAULT_AGENT_BATCH: usize = 128;
 pub const DEFAULT_AGENT_ITERATIONS: usize = 8;
 pub const TOP_FEEDBACK: usize = 8;
 const AGENT_NEURONS: usize = 64;
-
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum EditMode {
     #[default]
@@ -210,6 +208,7 @@ pub struct AgentOutcome {
     pub verify_ms: u64,
     pub token_count: usize,
     pub tok_s: u64,
+    pub prompt_tokens: Vec<u32>,
     pub bottom_up_functions: usize,
     pub bottom_up_verified: usize,
     pub bottom_up_stored: usize,
@@ -234,6 +233,7 @@ pub(crate) struct AgentMeta {
     pub gpu_ms: u64,
     pub verify_ms: u64,
     pub token_count: usize,
+    pub prompt_tokens: Vec<u32>,
     pub cases: Vec<crate::neuro_agent_cegis_expr::Case>,
 }
 
@@ -282,7 +282,11 @@ pub fn run_agent_task_on_brain(
     Ok(outcome)
 }
 
-pub fn run_agent_task_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Result<AgentOutcome> {
+pub fn run_agent_task_react(
+    root: &Path,
+    task: &AgentTask,
+    brain: &mut BrainModel,
+) -> Result<AgentOutcome> {
     task.validate()?;
     run_react(root, task, brain)
 }

@@ -122,7 +122,13 @@ impl MetaObserver {
             } else {
                 "тепло и привязанность окрепли"
             };
-            push_shift(out, now_millis, SelfShift::BondWarmth, warmth_delta.max(80), note);
+            push_shift(
+                out,
+                now_millis,
+                SelfShift::BondWarmth,
+                warmth_delta.max(80),
+                note,
+            );
         }
         let distortion = report.semantic.distortion_milli.max(0);
         if distortion > self.prev_distortion_milli && distortion > 0 {
@@ -197,7 +203,10 @@ impl MetaObserver {
                 now_millis,
                 SelfShift::Initiative,
                 400,
-                &format!("родилось собственное побуждение: {}", initiative.kind.label()),
+                &format!(
+                    "родилось собственное побуждение: {}",
+                    initiative.kind.label()
+                ),
             );
         }
         if report.memory_loss.triggered {

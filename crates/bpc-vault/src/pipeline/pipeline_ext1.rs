@@ -1,4 +1,4 @@
-use super::{Path, Node, definition_variants, scan_mentions, trace_line, emit_nodes, DEFS};
+use super::{DEFS, Node, Path, definition_variants, emit_nodes, scan_mentions, trace_line};
 pub fn pipeline_nodes_for(root: &Path, defs: &[(&str, &str)]) -> Vec<Node> {
     let variants: Vec<Vec<(String, usize)>> = defs
         .iter()

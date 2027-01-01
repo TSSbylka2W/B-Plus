@@ -51,9 +51,9 @@ fn top_level_comparison(expr: &str) -> Option<(&str, &str)> {
             continue;
         }
         if width == 1 {
-            let doubled = expr.get(index..).is_some_and(|rest| {
-                rest.starts_with("<<") || rest.starts_with(">>")
-            });
+            let doubled = expr
+                .get(index..)
+                .is_some_and(|rest| rest.starts_with("<<") || rest.starts_with(">>"));
             if doubled || (ch == b'>' && index > 0 && bytes[index - 1] == b'-') {
                 index = index.saturating_add(1);
                 continue;

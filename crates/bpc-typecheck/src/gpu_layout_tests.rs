@@ -102,7 +102,9 @@ fn gpu_layout_attribute_validates_struct_definition() {
     assert_eq!(codes, vec!["E0327".to_owned()]);
     let codes = check_error_codes("#[gpu_layout]\nstruct S { x: f32, y: f32, z: f32, w: f32 }");
     assert_eq!(codes, vec!["E0327".to_owned()]);
-    let codes = check_error_codes("#[gpu_layout(1)]\n#[repr(C)]\nstruct S { x: f32, y: f32, z: f32, w: f32 }");
+    let codes = check_error_codes(
+        "#[gpu_layout(1)]\n#[repr(C)]\nstruct S { x: f32, y: f32, z: f32, w: f32 }",
+    );
     assert!(codes.contains(&"E0320".to_owned()));
     let codes = check_error_codes("#[gpu_layout]\n#[repr(C)]\nstruct S { x: be_u32, y: [2]u64 }");
     assert_eq!(codes, vec!["E0326".to_owned()]);

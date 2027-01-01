@@ -41,7 +41,8 @@ impl SftDecoder {
                 if let Some(source) = self
                     .output_proj
                     .get(old_start..old_start.saturating_add(old_vocab))
-                    && let Some(target) = proj.get_mut(new_start..new_start.saturating_add(old_vocab))
+                    && let Some(target) =
+                        proj.get_mut(new_start..new_start.saturating_add(old_vocab))
                 {
                     target.copy_from_slice(source);
                 }

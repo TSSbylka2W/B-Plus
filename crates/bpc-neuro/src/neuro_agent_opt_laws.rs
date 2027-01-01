@@ -1,16 +1,6 @@
 use bpc_vault::OPTIMIZATION_FORMULAS;
 
-pub const BOUNDARY_VALUES: [i64; 9] = [
-    0,
-    -1,
-    1,
-    i64::MIN,
-    i64::MAX,
-    2,
-    4,
-    63,
-    1_i64 << 40,
-];
+pub const BOUNDARY_VALUES: [i64; 9] = [0, -1, 1, i64::MIN, i64::MAX, 2, 4, 63, 1_i64 << 40];
 
 pub fn formula_line(id: &str) -> String {
     OPTIMIZATION_FORMULAS

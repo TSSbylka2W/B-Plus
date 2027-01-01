@@ -16,17 +16,29 @@ fn neighbor_score(node: &Node, parent: &str, stem: &str, target: &str) -> usize 
     if title == target {
         return 0;
     }
-    let haystack = format!("{} {} {} {}", node.id, node.title, node.body, node.tags.join(" "))
-        .to_ascii_lowercase();
+    let haystack = format!(
+        "{} {} {} {}",
+        node.id,
+        node.title,
+        node.body,
+        node.tags.join(" ")
+    )
+    .to_ascii_lowercase();
     let mut score = 0_usize;
     if !parent.is_empty() && haystack.contains(&parent.to_ascii_lowercase()) {
         score = score.saturating_add(4);
     }
-    if !stem.is_empty() && title.to_ascii_lowercase().contains(&stem.to_ascii_lowercase()) {
+    if !stem.is_empty()
+        && title
+            .to_ascii_lowercase()
+            .contains(&stem.to_ascii_lowercase())
+    {
         score = score.saturating_add(2);
     }
     let extension = Path::new(&title).extension();
-    if extension.is_some_and(|ext| ext.eq_ignore_ascii_case("bplus") || ext.eq_ignore_ascii_case("rs")) {
+    if extension
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("bplus") || ext.eq_ignore_ascii_case("rs"))
+    {
         score = score.saturating_add(1);
     }
     score
@@ -80,7 +92,10 @@ pub fn typed_examples(vault: &Vault, signature: &str, limit: usize) -> Vec<Strin
         .enumerate()
         .filter_map(|(index, node)| {
             let body = node.body.to_ascii_lowercase();
-            let matches = tokens.iter().filter(|token| body.contains(token.as_str())).count();
+            let matches = tokens
+                .iter()
+                .filter(|token| body.contains(token.as_str()))
+                .count();
             if matches == 0 {
                 return None;
             }
@@ -90,12 +105,7 @@ pub fn typed_examples(vault: &Vault, signature: &str, limit: usize) -> Vec<Strin
             Some((score, index, example))
         })
         .collect();
-    ranked.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.cmp(&right.1))
-    });
+    ranked.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
     ranked
         .into_iter()
         .take(limit)
@@ -123,12 +133,7 @@ pub fn neighbor_lines(vault: &Vault, target: &str, limit: usize) -> Vec<String> 
             Some((score, index, line))
         })
         .collect();
-    ranked.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.cmp(&right.1))
-    });
+    ranked.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
     ranked
         .into_iter()
         .take(limit)

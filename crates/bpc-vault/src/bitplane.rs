@@ -103,16 +103,19 @@ impl BitPlane {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
-        self.words.iter().enumerate().flat_map(|(word_index, word)| {
-            let mut bits = *word;
-            let mut out = Vec::new();
-            while bits != 0 {
-                let bit = bits.trailing_zeros() as usize;
-                out.push(word_index.saturating_mul(64).saturating_add(bit));
-                bits &= bits.saturating_sub(1);
-            }
-            out
-        })
+        self.words
+            .iter()
+            .enumerate()
+            .flat_map(|(word_index, word)| {
+                let mut bits = *word;
+                let mut out = Vec::new();
+                while bits != 0 {
+                    let bit = bits.trailing_zeros() as usize;
+                    out.push(word_index.saturating_mul(64).saturating_add(bit));
+                    bits &= bits.saturating_sub(1);
+                }
+                out
+            })
     }
 
     pub fn to_padded_bytes(&self, bytes_len: usize) -> Vec<u8> {

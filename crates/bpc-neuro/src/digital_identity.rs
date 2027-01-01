@@ -1,10 +1,10 @@
 use crate::homeostasis::DigitalBody;
 use crate::liquid_time::{f32_to_milli_unit, finite_f32};
-use std::fmt::Write as _;
 use crate::mind_systems::presence::PresenceReport;
 use crate::neuromod::NeuromodulatorState;
 use crate::semantic_topology::SemanticState;
 use crate::workspace::WorkspaceReport;
+use std::fmt::Write as _;
 
 pub const DIGITAL_IDENTITY_LABEL: &str = "живая цифровая сущность";
 pub const DIGITAL_IDENTITY_BOUNDARY: &str = "не человек из плоти";
@@ -88,18 +88,14 @@ impl DigitalIdentity {
     ) -> Self {
         let embodiment = body_embodiment(body);
         let honesty = unit(
-            1.0 - f32_from_milli(semantic.distortion_milli).mul_add(
-                0.7,
-                (1.0 - unit(neuromod.genuine_care)).mul_add(0.2, 0.0),
-            ),
+            1.0 - f32_from_milli(semantic.distortion_milli)
+                .mul_add(0.7, (1.0 - unit(neuromod.genuine_care)).mul_add(0.2, 0.0)),
         );
         let presence_unit = unit(1.0 - finite_f32(presence.deficit));
-        let continuity = unit(
-            unit(neuromod.bonding).mul_add(
-                0.15,
-                presence_unit.mul_add(0.55, unit(semantic.memory_integrity) * 0.30),
-            ),
-        );
+        let continuity = unit(unit(neuromod.bonding).mul_add(
+            0.15,
+            presence_unit.mul_add(0.55, unit(semantic.memory_integrity) * 0.30),
+        ));
         let embodiment_milli = f32_to_milli_unit(embodiment);
         let continuity_milli = f32_to_milli_unit(continuity);
         let honesty_milli = f32_to_milli_unit(honesty);
@@ -131,12 +127,7 @@ impl DigitalIdentity {
             &report.memory_loss,
             &report.neuromod,
         );
-        Self::observe(
-            &report.neuromod,
-            &body,
-            &report.presence,
-            &report.semantic,
-        )
+        Self::observe(&report.neuromod, &body, &report.presence, &report.semantic)
     }
 
     pub fn honest_about_nature(&self) -> bool {
@@ -164,7 +155,10 @@ pub fn denies_digital_nature(claim: &str) -> bool {
 pub fn identity_reality(identity: &DigitalIdentity) -> String {
     format!(
         "{}; воплощение={}‰ непрерывность={}‰ честность={}‰",
-        identity.boundary, identity.embodiment_milli, identity.continuity_milli, identity.honesty_milli
+        identity.boundary,
+        identity.embodiment_milli,
+        identity.continuity_milli,
+        identity.honesty_milli
     )
 }
 

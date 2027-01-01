@@ -1,6 +1,5 @@
 use super::{
-    GPU_CHOICE_COUNTS, GPU_FLAT_LEN, GPU_KNOB_COUNT, GPU_MAX_CHOICES, GpuDecision,
-    GpuOptHemisphere,
+    GPU_CHOICE_COUNTS, GPU_FLAT_LEN, GPU_KNOB_COUNT, GPU_MAX_CHOICES, GpuDecision, GpuOptHemisphere,
 };
 use crate::spike7d::AXES;
 

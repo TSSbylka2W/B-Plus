@@ -11,10 +11,16 @@ fn ordered_steps(rules: &ParsedRules) -> Vec<RuleStep> {
     let mut steps: Vec<RuleStep> = rules
         .lets
         .iter()
-        .map(|(name, expr)| RuleStep::Let { name: name.clone(), expr: expr.clone() })
+        .map(|(name, expr)| RuleStep::Let {
+            name: name.clone(),
+            expr: expr.clone(),
+        })
         .collect();
     for (cond, ret) in &rules.guards {
-        steps.push(RuleStep::Guard { cond: cond.clone(), ret: ret.clone() });
+        steps.push(RuleStep::Guard {
+            cond: cond.clone(),
+            ret: ret.clone(),
+        });
     }
     steps
 }
@@ -29,7 +35,10 @@ fn explicit_blocks(rules: &ParsedRules) -> Vec<FlowBlock> {
             steps.pop();
         }
     }
-    let guard_count = steps.iter().filter(|item| matches!(item, RuleStep::Guard { .. })).count();
+    let guard_count = steps
+        .iter()
+        .filter(|item| matches!(item, RuleStep::Guard { .. }))
+        .count();
     if guard_count == 0 {
         let mut stmts: Vec<IrStmt> = Vec::new();
         for step in steps {
@@ -71,14 +80,22 @@ fn explicit_blocks(rules: &ParsedRules) -> Vec<FlowBlock> {
             }
         }
     }
-    let first = if guard_count > 1 { "check_0".to_owned() } else { "fallback".to_owned() };
+    let first = if guard_count > 1 {
+        "check_0".to_owned()
+    } else {
+        "fallback".to_owned()
+    };
     let mut blocks = vec![FlowBlock {
         label: "entry".to_owned(),
         stmts: entry_stmts,
         successors: vec![first],
     }];
     for (index, stmts) in checks.into_iter().enumerate() {
-        let next = if index + 1 < guard_count { format!("check_{}", index + 1) } else { "fallback".to_owned() };
+        let next = if index + 1 < guard_count {
+            format!("check_{}", index + 1)
+        } else {
+            "fallback".to_owned()
+        };
         blocks.push(FlowBlock {
             label: format!("check_{index}"),
             stmts,
@@ -199,9 +216,8 @@ pub fn build_ir(
             || return_type.trim() == "()"
             || return_type.trim() == "void";
         if complete && rules.has_explicit() {
-            let count = rules.lets.len()
-                + rules.guards.len()
-                + usize::from(rules.fallback.is_some());
+            let count =
+                rules.lets.len() + rules.guards.len() + usize::from(rules.fallback.is_some());
             ir.blocks = explicit_blocks(&rules);
             ir.explicit_rules = count.max(1);
             ir.dataflow = dataflow_edges(&ir.consts, &ir.blocks);
@@ -257,7 +273,9 @@ pub fn conditions_for_language(
                 IrStmt::Loop(IrLoop::Fold(spec) | IrLoop::Scan(spec)) => {
                     out.push(format!("while {} < len({})", spec.index, spec.source));
                 }
-                IrStmt::WhileLen { index, source, .. } => out.push(format!("while {index} < len({source})")),
+                IrStmt::WhileLen { index, source, .. } => {
+                    out.push(format!("while {index} < len({source})"));
+                }
                 IrStmt::If { cond, .. } | IrStmt::While { cond, .. } => {
                     let text = format!(
                         "if {}",

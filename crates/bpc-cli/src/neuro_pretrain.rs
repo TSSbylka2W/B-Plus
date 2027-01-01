@@ -5,12 +5,7 @@ use bpc_neuro::pretrain::pretrain_file;
 use std::fmt::Write as _;
 use std::path::Path;
 
-pub fn run(
-    corpus: &str,
-    max_bytes: usize,
-    steps: usize,
-    vocab: usize,
-) -> Result<u8, CliError> {
+pub fn run(corpus: &str, max_bytes: usize, steps: usize, vocab: usize) -> Result<u8, CliError> {
     let root = workspace_root()?;
     let brain_path = root.join(".bpc/neuro_7d_brain.bin");
     let corpus_path = Path::new(corpus);

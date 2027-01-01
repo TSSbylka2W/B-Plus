@@ -1,4 +1,4 @@
-use super::{MirFunction, MirVReg, HashMap, MirInstr};
+use super::{HashMap, MirFunction, MirInstr, MirVReg};
 pub fn param_copies(
     target: &MirFunction,
     args: &[MirVReg],

@@ -3,7 +3,13 @@ use super::push;
 pub(super) fn add_atomics(out: &mut Vec<(String, String)>) {
     let types = ["usize", "u64", "u32", "u8"];
     let atoms = ["AtomicUsize", "AtomicU64", "AtomicU32", "AtomicU8"];
-    let ops = ["fetch_add", "fetch_sub", "fetch_or", "fetch_and", "fetch_xor"];
+    let ops = [
+        "fetch_add",
+        "fetch_sub",
+        "fetch_or",
+        "fetch_and",
+        "fetch_xor",
+    ];
     let orders = ["Relaxed", "Acquire", "Release", "AcqRel", "SeqCst"];
     for index in 0..30_usize {
         let kind = index % 4;

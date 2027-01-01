@@ -1,4 +1,7 @@
-use super::{MirProgram, MirFunction, ProgramFacts, compute_callees, Ctx, pointer_type, PtrState, propagate_instr, MirTerminator, mark};
+use super::{
+    Ctx, MirFunction, MirProgram, MirTerminator, ProgramFacts, PtrState, compute_callees, mark,
+    pointer_type, propagate_instr,
+};
 pub fn infer_pointer_flags(program: &MirProgram, function: &MirFunction) -> Vec<bool> {
     let facts = ProgramFacts::new(program);
     let callee = compute_callees(function);

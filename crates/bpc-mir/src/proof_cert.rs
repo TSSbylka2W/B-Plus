@@ -34,12 +34,7 @@ pub struct DisjointProof {
 }
 
 impl DisjointProof {
-    pub const fn new(
-        first_lo: i64,
-        first_len: i64,
-        second_lo: i64,
-        second_len: i64,
-    ) -> Self {
+    pub const fn new(first_lo: i64, first_len: i64, second_lo: i64, second_len: i64) -> Self {
         Self {
             first_lo,
             first_hi: first_lo.saturating_add(first_len).saturating_sub(1),
@@ -48,14 +43,8 @@ impl DisjointProof {
         }
     }
 
-    pub fn checked(
-        first_lo: i64,
-        first_len: i64,
-        second_lo: i64,
-        second_len: i64,
-    ) -> Option<Self> {
-        let (first_lo, first_hi) =
-            crate::proof_check::checked_span(first_lo, first_len).ok()?;
+    pub fn checked(first_lo: i64, first_len: i64, second_lo: i64, second_len: i64) -> Option<Self> {
+        let (first_lo, first_hi) = crate::proof_check::checked_span(first_lo, first_len).ok()?;
         let (second_lo, second_hi) =
             crate::proof_check::checked_span(second_lo, second_len).ok()?;
         let proof = Self {

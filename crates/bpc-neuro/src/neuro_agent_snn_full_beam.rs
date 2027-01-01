@@ -1,5 +1,5 @@
 use super::full::{
-    advance_state, complete_source, pick_result, token_noise, usable_piece, FullDecode, GenState,
+    FullDecode, GenState, advance_state, complete_source, pick_result, token_noise, usable_piece,
 };
 use super::step::{repetition_penalty, triple_repeat};
 use crate::decoder_guard::prefix_accepts;
@@ -18,12 +18,7 @@ pub(super) fn candidate_tokens(
         if usable_piece(ctx.tokenizer, token).is_none() || triple_repeat(recent, token) {
             continue;
         }
-        let raw = state
-            .logits
-            .get(id)
-            .copied()
-            .unwrap_or(0)
-            .saturating_mul(4);
+        let raw = state.logits.get(id).copied().unwrap_or(0).saturating_mul(4);
         let adjusted = repetition_penalty(raw, recent, token);
         let noisy = adjusted.saturating_add(token_noise(ctx.seed, state.steps, token, temperature));
         ranked.push((noisy, token));
@@ -37,6 +32,18 @@ pub(super) fn candidate_tokens(
         let Some(piece) = usable_piece(ctx.tokenizer, token) else {
             continue;
         };
+        if !state.text.contains('{') {
+            let trimmed = piece.trim_start();
+            let Some(open) = trimmed.find('{') else {
+                continue;
+            };
+            if !trimmed.get(..open).unwrap_or("").trim().is_empty() {
+                continue;
+            }
+        }
+        if !state.text.starts_with(ctx.header) {
+            continue;
+        }
         let proposed = format!("{}{}", state.text, piece);
         if !prefix_accepts(ctx.language, &proposed) {
             continue;

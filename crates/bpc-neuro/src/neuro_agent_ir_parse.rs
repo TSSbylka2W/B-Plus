@@ -1,6 +1,5 @@
 use super::neuro_agent_ir::IrExpr;
 
-
 fn is_ident_start(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
@@ -41,10 +40,7 @@ fn tokenize(text: &str) -> Vec<String> {
         }
         let pair = text.get(index..index.saturating_add(2));
         if let Some(op) = pair
-            && matches!(
-                op,
-                "<=" | ">=" | "==" | "!=" | "&&" | "||" | "<<" | ">>"
-            )
+            && matches!(op, "<=" | ">=" | "==" | "!=" | "&&" | "||" | "<<" | ">>")
         {
             out.push(op.to_owned());
             index = index.saturating_add(2);

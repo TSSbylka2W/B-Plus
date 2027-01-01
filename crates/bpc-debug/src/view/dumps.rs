@@ -106,11 +106,7 @@ pub fn bir(program: &BirProgram) -> String {
     out
 }
 
-pub fn mir_lines(
-    program: &MirProgram,
-    map: &MirDebugMap,
-    index: &LineIndex,
-) -> Vec<(u32, String)> {
+pub fn mir_lines(program: &MirProgram, map: &MirDebugMap, index: &LineIndex) -> Vec<(u32, String)> {
     let mut lines = Vec::new();
     for global in &program.globals {
         let suffix = if global.mutable { " mut" } else { "" };

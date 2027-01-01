@@ -80,7 +80,9 @@ fn detect_classify(lower_name: &str, lower: &str, bool_return: bool) -> Option<T
     if words
         || has_any(
             lower_name,
-            &["classify", "bucket", "grade", "label", "rank", "sign", "tier"],
+            &[
+                "classify", "bucket", "grade", "label", "rank", "sign", "tier",
+            ],
         )
     {
         Some(TaskIntent::Classify)
@@ -153,13 +155,31 @@ fn detect_binary(lower_name: &str, lower: &str, bool_return: bool) -> TaskIntent
     if let Some(intent) = detect_loop(lower_name, lower) {
         return intent;
     }
-    if has_any(lower, &["maximum", " max ", "larger", "max of", "больше из", "максим"])
-        || has_any(lower_name, &["max", "largest", "bigger"])
+    if has_any(
+        lower,
+        &[
+            "maximum",
+            " max ",
+            "larger",
+            "max of",
+            "больше из",
+            "максим",
+        ],
+    ) || has_any(lower_name, &["max", "largest", "bigger"])
     {
         return TaskIntent::Max;
     }
-    if has_any(lower, &["minimum", " min ", "smaller", "min of", "меньше из", "минимум"])
-        || has_any(lower_name, &["min", "smallest", "lower"])
+    if has_any(
+        lower,
+        &[
+            "minimum",
+            " min ",
+            "smaller",
+            "min of",
+            "меньше из",
+            "минимум",
+        ],
+    ) || has_any(lower_name, &["min", "smallest", "lower"])
     {
         return TaskIntent::Min;
     }
@@ -167,8 +187,18 @@ fn detect_binary(lower_name: &str, lower: &str, bool_return: bool) -> TaskIntent
         if has_any(
             lower,
             &[
-                "order", "greater", "larger", "bigger", "less", "smaller", "above", "below",
-                " > ", " < ", "больше", "меньше",
+                "order",
+                "greater",
+                "larger",
+                "bigger",
+                "less",
+                "smaller",
+                "above",
+                "below",
+                " > ",
+                " < ",
+                "больше",
+                "меньше",
             ],
         ) {
             return TaskIntent::CompareOrder;
@@ -183,14 +213,18 @@ fn detect_binary(lower_name: &str, lower: &str, bool_return: bool) -> TaskIntent
     if is_subtract {
         return TaskIntent::Subtract;
     }
-    if has_any(lower, &["multiply", "product", "times", "умнож", "произвед"])
-        || has_any(lower_name, &["multiply", "product", "scale"])
+    if has_any(
+        lower,
+        &["multiply", "product", "times", "умнож", "произвед"],
+    ) || has_any(lower_name, &["multiply", "product", "scale"])
     {
         return TaskIntent::Multiply;
     }
     if has_any(
         lower,
-        &["add", "sum", "combine", "merge", "mix", "plus", "fold", "слож", "сумм"],
+        &[
+            "add", "sum", "combine", "merge", "mix", "plus", "fold", "слож", "сумм",
+        ],
     ) || has_any(
         lower_name,
         &[
@@ -203,12 +237,7 @@ fn detect_binary(lower_name: &str, lower: &str, bool_return: bool) -> TaskIntent
     TaskIntent::Generic
 }
 
-pub fn detect_intent(
-    name: &str,
-    text: &str,
-    return_type: &str,
-    has_params: bool,
-) -> TaskIntent {
+pub fn detect_intent(name: &str, text: &str, return_type: &str, has_params: bool) -> TaskIntent {
     let lower_name = name.to_lowercase();
     let lower = text.to_lowercase();
     if let Some(intent) = detect_special(&lower_name, &lower, return_type, has_params) {

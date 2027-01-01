@@ -56,7 +56,10 @@ fn entry_count(function: &MirFunction, target: usize) -> usize {
     count
 }
 
-fn header_bounds(function: &MirFunction, header: usize) -> Option<(MirVReg, MirVReg, usize, usize)> {
+fn header_bounds(
+    function: &MirFunction,
+    header: usize,
+) -> Option<(MirVReg, MirVReg, usize, usize)> {
     let block = function.blocks.get(header)?;
     let Some(MirTerminator::Branch {
         condition,
@@ -79,14 +82,14 @@ fn header_bounds(function: &MirFunction, header: usize) -> Option<(MirVReg, MirV
 }
 
 fn inc_ok(function: &MirFunction, body: usize, inc: usize, header: usize) -> bool {
-    match function.blocks.get(inc) {
-        Some(block) => {
-            block.terminator == Some(MirTerminator::Goto(MirBlockId::new(header)))
-                && function.blocks.get(body).and_then(|item| item.terminator.as_ref())
-                    == Some(&MirTerminator::Goto(MirBlockId::new(inc)))
-        }
-        None => false,
-    }
+    function.blocks.get(inc).is_some_and(|block| {
+        block.terminator == Some(MirTerminator::Goto(MirBlockId::new(header)))
+            && function
+                .blocks
+                .get(body)
+                .and_then(|item| item.terminator.as_ref())
+                == Some(&MirTerminator::Goto(MirBlockId::new(inc)))
+    })
 }
 
 fn init_position(
@@ -128,7 +131,9 @@ pub fn loop_shape(
     if !nodes.contains(&body) || nodes.contains(&exit) || entry_count(function, exit) != 1 {
         return None;
     }
-    let inc = *nodes.iter().find(|index| **index != header && **index != body)?;
+    let inc = *nodes
+        .iter()
+        .find(|index| **index != header && **index != body)?;
     if !inc_ok(function, body, inc, header) {
         return None;
     }

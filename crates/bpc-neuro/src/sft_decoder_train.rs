@@ -96,7 +96,9 @@ pub fn loss_and_grad(cache: &SeqCache, ids: &[usize], stats: &mut FitStats) -> V
 
 fn initial_decoder(model: &NativeModel, tokens: &[u32]) -> SftDecoder {
     if let Some(existing) = model.sft_decoder.as_ref()
-        && tokens.iter().all(|token| existing.local_of(*token).is_some())
+        && tokens
+            .iter()
+            .all(|token| existing.local_of(*token).is_some())
     {
         return existing.clone();
     }
@@ -153,12 +155,7 @@ pub fn fit_decoder(
             let cache = crate::sft_decoder_seq::forward(&decoder, &base, &ids);
             let dlogits = loss_and_grad(&cache, &ids, &mut stats);
             crate::sft_decoder_seq_bwd::backward(
-                &decoder,
-                &cache,
-                &ids,
-                &base,
-                &dlogits,
-                &mut grads,
+                &decoder, &cache, &ids, &base, &dlogits, &mut grads,
             );
             optimizer.update(&mut decoder, &grads);
             grads.clear();

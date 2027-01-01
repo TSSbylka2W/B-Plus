@@ -1,8 +1,22 @@
-﻿use crate::project_dag::{FunctionNode, ProjectDag};
+use crate::project_dag::{FunctionNode, ProjectDag};
 use std::collections::BTreeMap;
 const IGNORED_CALLS: [&str; 16] = [
-    "Box", "Err", "None", "Ok", "Option", "Result", "Some", "String", "Vec", "assert", "assert_eq",
-    "if", "len", "loop", "match", "while",
+    "Box",
+    "Err",
+    "None",
+    "Ok",
+    "Option",
+    "Result",
+    "Some",
+    "String",
+    "Vec",
+    "assert",
+    "assert_eq",
+    "if",
+    "len",
+    "loop",
+    "match",
+    "while",
 ];
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CallRequirement {
@@ -251,11 +265,8 @@ pub fn analyze(dag: &ProjectDag) -> SheafPlan {
             module_functions.insert(function.name.clone(), function.clone());
         }
         functions.insert(node.name.clone(), module_functions);
-        let requirements: Vec<CallRequirement> = node
-            .functions
-            .iter()
-            .flat_map(call_requirements)
-            .collect();
+        let requirements: Vec<CallRequirement> =
+            node.functions.iter().flat_map(call_requirements).collect();
         plan.sections.push(SheafSection {
             module: node.name.clone(),
             exports: node.functions.clone(),

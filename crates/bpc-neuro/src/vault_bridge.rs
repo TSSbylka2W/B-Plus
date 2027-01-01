@@ -82,12 +82,7 @@ fn layer_lines(vault: &Vault, axis: usize, query: &str, target: &str, limit: usi
             (score, index, line)
         })
         .collect();
-    ranked.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.cmp(&right.1))
-    });
+    ranked.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
     ranked
         .into_iter()
         .take(limit)
@@ -118,7 +113,10 @@ fn compose_context(slice: &VaultSlice) -> String {
     let mut text = String::new();
     for line in lines {
         let clipped = clip(&line, 120);
-        if text.chars().count().saturating_add(clipped.chars().count() + 1)
+        if text
+            .chars()
+            .count()
+            .saturating_add(clipped.chars().count() + 1)
             > SLICE_CHAR_LIMIT
         {
             break;
@@ -204,9 +202,8 @@ fn sanitize_id(text: &str) -> String {
 fn save_vault(root: &Path, vault: &Vault) -> Result<String> {
     let path = default_index_path(root);
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            NeuroError::Io(format!("cannot create vault dir: {error}"))
-        })?;
+        fs::create_dir_all(parent)
+            .map_err(|error| NeuroError::Io(format!("cannot create vault dir: {error}")))?;
     }
     fs::write(&path, vault.to_bytes())
         .map_err(|error| NeuroError::Io(format!("cannot write vault index: {error}")))?;
@@ -228,7 +225,9 @@ pub fn update_after_reward(
     let language_tag = language.label();
     let signatures = extract_lines(
         source,
-        &["fn ", "struct ", "enum ", "trait ", "type ", "const ", "pub "],
+        &[
+            "fn ", "struct ", "enum ", "trait ", "type ", "const ", "pub ",
+        ],
         8,
     );
     let imports = extract_lines(source, &["use ", "mod ", "import ", "extern "], 8);

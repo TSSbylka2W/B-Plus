@@ -139,11 +139,7 @@ fn check_corpus(old: &MirFunction, new: &MirFunction, report: &mut TranslationRe
 }
 
 fn instruction_count(function: &MirFunction) -> usize {
-    function
-        .blocks
-        .iter()
-        .map(|block| block.instrs.len())
-        .sum()
+    function.blocks.iter().map(|block| block.instrs.len()).sum()
 }
 
 fn eligible(function: &MirFunction) -> bool {

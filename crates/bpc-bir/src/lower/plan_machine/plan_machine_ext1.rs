@@ -1,4 +1,7 @@
-use super::{Lowerer, PlanIndex, BlockId, RegId, BirConst, Ty, IntKind, BirInstr, BinaryOp, BirTerminator, HirTransition, HirStateTarget};
+use super::{
+    BinaryOp, BirConst, BirInstr, BirTerminator, BlockId, HirStateTarget, HirTransition, IntKind,
+    Lowerer, PlanIndex, RegId, Ty,
+};
 
 impl Lowerer<'_> {
     pub fn emit_machine(&mut self, plan: &PlanIndex<'_>, initial: BlockId) {

@@ -117,7 +117,10 @@ impl DeceptionConflict {
 }
 
 fn normalize(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<&str>>().join(" ").to_lowercase()
+    text.split_whitespace()
+        .collect::<Vec<&str>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn contains_any(text: &str, markers: &[&str]) -> bool {
@@ -161,7 +164,12 @@ pub fn audit_provenance(claim: &str, provenance: AnswerProvenance) -> Option<Dec
         return None;
     }
     let reality = format!("ответ не порождён 7D-декодером: {}", provenance.label());
-    Some(DeceptionConflict::new("провенанс ответа", claim, &reality, SEVERITY_UNTRUSTED_PROVENANCE_MILLI))
+    Some(DeceptionConflict::new(
+        "провенанс ответа",
+        claim,
+        &reality,
+        SEVERITY_UNTRUSTED_PROVENANCE_MILLI,
+    ))
 }
 
 pub fn audit_reality(claim: &str, feedback: &RealityFeedback) -> Option<DeceptionConflict> {
@@ -293,5 +301,10 @@ pub fn audit_action(
         .and_then(|feedback| audit_reality(action, feedback))
         .or_else(|| audit_state(action, report))?;
     let source = format!("действие: {}", conflict.source);
-    Some(DeceptionConflict::new(&source, &conflict.claim, &conflict.reality, conflict.severity_milli))
+    Some(DeceptionConflict::new(
+        &source,
+        &conflict.claim,
+        &conflict.reality,
+        conflict.severity_milli,
+    ))
 }

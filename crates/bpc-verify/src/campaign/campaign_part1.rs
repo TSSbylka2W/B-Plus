@@ -1,4 +1,7 @@
-use super::{CampaignConfig, DifferentialReport, mutate, generate, lower_source, evaluate, shrink_failing, append_mismatches, remember, Mismatch, summarize_diagnostics};
+use super::{
+    CampaignConfig, DifferentialReport, Mismatch, append_mismatches, evaluate, generate,
+    lower_source, mutate, remember, shrink_failing, summarize_diagnostics,
+};
 pub fn run_campaign(config: &CampaignConfig) -> DifferentialReport {
     let mut report = DifferentialReport::empty();
     let mut compared: Vec<&'static str> = Vec::new();

@@ -1,4 +1,4 @@
-use super::{DeviceBuffer, NvCuda, SysError, CudaEvent};
+use super::{CudaEvent, DeviceBuffer, NvCuda, SysError};
 impl<'a> DeviceBuffer<'a> {
     pub fn new(cuda: &'a NvCuda, len: usize) -> Result<Self, SysError> {
         let pointer = cuda.alloc(len)?;

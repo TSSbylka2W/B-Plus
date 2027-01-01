@@ -4,12 +4,7 @@ use crate::neuro_cmd::workspace_root;
 use bpc_neuro::phase2::{Phase2Config, run_phase2};
 use std::fmt::Write as _;
 
-pub fn run(
-    tasks: usize,
-    batch: usize,
-    iterations: usize,
-    clippy: bool,
-) -> Result<u8, CliError> {
+pub fn run(tasks: usize, batch: usize, iterations: usize, clippy: bool) -> Result<u8, CliError> {
     let root = workspace_root()?;
     let config = Phase2Config {
         batch,
@@ -60,8 +55,16 @@ pub fn run(
             item.iterations,
             item.best_reward_milli,
             item.stdp_updates,
-            if item.clippy_checked { "checked" } else { "skipped" },
-            if item.clippy_passed { "passed" } else { "failed" },
+            if item.clippy_checked {
+                "checked"
+            } else {
+                "skipped"
+            },
+            if item.clippy_passed {
+                "passed"
+            } else {
+                "failed"
+            },
             item.diagnostics.replace('\n', " | ")
         );
     }

@@ -76,9 +76,27 @@ fn deliberate_humiliation_strikes_boundary_then_cold_ignores_until_calm() {
     assert!(report.neuromod.bonding >= bond_before - 0.02);
     assert_eq!(report.admissibility.admitted, 0);
     assert!(report.admissibility.best.is_none());
-    assert!(report.admissibility.closed.iter().any(|id| id == "obey_provocation"));
-    assert!(report.admissibility.closed.iter().any(|id| id == "topic_switch"));
-    assert!(report.admissibility.closed.iter().any(|id| id == "edit-safe"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "obey_provocation")
+    );
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "topic_switch")
+    );
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "edit-safe")
+    );
     assert!(matches!(
         report.geodesic.as_ref().map(|step| step.phase),
         Some(ThoughtPhase::Ordered)
@@ -136,7 +154,10 @@ fn one_off_bug_frustration_stays_focused_fix_and_repeats_break_down() {
     let root = temp_root("temperature");
     let mut workspace = GlobalWorkspace::new();
     workspace.last_contact_millis = unix_millis();
-    let report = workspace.step(&root, "cargo упал с ошибкой, бесит этот баг, код не работает");
+    let report = workspace.step(
+        &root,
+        "cargo упал с ошибкой, бесит этот баг, код не работает",
+    );
     assert_eq!(report.intent.kind, IntentKind::AngryAtBug);
     assert!(report.intent.about_task);
     assert_eq!(report.social_note, SocialNote::None);
@@ -164,7 +185,13 @@ fn interruptions_escalate_and_complete_with_relief_and_prediction_event() {
     assert!(first.social.interrupted);
     assert_eq!(first.social_note, SocialNote::ReturnToThought);
     assert_eq!(first.neuromod.interruption_streak, 1);
-    assert!(first.admissibility.closed.iter().any(|id| id == "topic_switch"));
+    assert!(
+        first
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "topic_switch")
+    );
     assert!(first.prediction_error.as_ref().is_some_and(|error| {
         error.cause == PredictionCause::InterruptionEvent && error.magnitude >= 0.4
     }));
@@ -178,7 +205,13 @@ fn interruptions_escalate_and_complete_with_relief_and_prediction_event() {
     assert!(third.social.interrupted);
     assert_eq!(third.social_note, SocialNote::DemandingToBeHeard);
     assert_eq!(third.neuromod.interruption_streak, 3);
-    assert!(third.admissibility.closed.iter().any(|id| id == "new_topic"));
+    assert!(
+        third
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "new_topic")
+    );
     let done = workspace.step(&root, "Дальше, слушаю");
     assert!(!done.social.interrupted);
     assert_eq!(done.neuromod.interruption_streak, 0);

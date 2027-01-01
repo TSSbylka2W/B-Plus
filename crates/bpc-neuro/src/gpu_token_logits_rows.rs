@@ -1,9 +1,9 @@
 use super::{GpuTokenLogits, config_bytes};
-use crate::gpu_snn_io::{bind_entry, read_buffer, storage_buffer, uniform_buffer, u32_bytes};
+use crate::gpu_snn_io::{bind_entry, read_buffer, storage_buffer, u32_bytes, uniform_buffer};
 use crate::{NeuroError, Result, usize_to_u32};
 use std::sync::mpsc;
 
-pub(crate) struct RowScratch {
+pub struct RowScratch {
     pub(super) rows: wgpu::Buffer,
     pub(super) config: wgpu::Buffer,
     pub(super) output: wgpu::Buffer,
@@ -63,11 +63,7 @@ fn write_row_bytes(rows: &[u32]) -> Vec<u8> {
 }
 
 impl GpuTokenLogits {
-    pub fn token_rows_batch(
-        &self,
-        tokens: &[u32],
-        start_position: usize,
-    ) -> Result<Vec<Vec<i64>>> {
+    pub fn token_rows_batch(&self, tokens: &[u32], start_position: usize) -> Result<Vec<Vec<i64>>> {
         if tokens.is_empty() {
             return Ok(Vec::new());
         }
@@ -94,15 +90,15 @@ impl GpuTokenLogits {
             .scratch
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let too_small = guard
-            .as_ref()
-            .is_none_or(|item| item.capacity < count);
+        let too_small = guard.as_ref().is_none_or(|item| item.capacity < count);
         if too_small {
             let capacity = count.next_power_of_two().max(512);
             *guard = Some(RowScratch::new(self, capacity));
         }
         let Some(scratch) = guard.as_mut() else {
-            return Err(NeuroError::Model("logits batch scratch unavailable".to_owned()));
+            return Err(NeuroError::Model(
+                "logits batch scratch unavailable".to_owned(),
+            ));
         };
         let device = &self.context.device;
         let queue = &self.context.queue;
@@ -152,11 +148,14 @@ impl GpuTokenLogits {
             .get_mapped_range()
             .map_err(|error| NeuroError::Model(format!("wgpu mapped range failed: {error}")))?;
         let values: Vec<i64> = view
-            .chunks_exact(4)
-            .map(|chunk| i64::from(i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|chunk| i64::from(i32::from_le_bytes(*chunk)))
             .collect();
         drop(view);
         scratch.staging.unmap();
+        drop(guard);
         Ok(values)
     }
 
@@ -180,8 +179,11 @@ impl GpuTokenLogits {
         let queue = &self.context.queue;
         let config = uniform_buffer(device, "logits-config", 16);
         let row_buffer = storage_buffer(device, "logits-context", &u32_bytes(rows));
-        let output =
-            storage_buffer(device, "logits-output", &u32_bytes(&vec![0_u32; self.vocab]));
+        let output = storage_buffer(
+            device,
+            "logits-output",
+            &u32_bytes(&vec![0_u32; self.vocab]),
+        );
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("logits-bind"),
             layout: &self.layout,

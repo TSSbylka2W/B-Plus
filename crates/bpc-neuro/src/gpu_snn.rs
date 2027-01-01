@@ -65,8 +65,7 @@ pub struct GpuSnn {
 impl GpuSnn {
     pub fn new() -> Result<Self> {
         let context = GpuContext::new()?;
-        let (step_pipeline, step_layout) =
-            make_pipeline(&context.device, "snn_step", STEP_SHADER);
+        let (step_pipeline, step_layout) = make_pipeline(&context.device, "snn_step", STEP_SHADER);
         let (home_pipeline, home_layout) =
             make_pipeline(&context.device, "snn_homeostasis", HOMEOSTASIS_SHADER);
         Ok(Self {
@@ -135,36 +134,48 @@ impl GpuSnn {
         let stats_zero = vec![0_u32; config.ticks.saturating_add(2)];
         let stats_buf = storage_buffer(device, "snn-stats", &u32_bytes(&stats_zero));
         let config_buf = uniform_buffer(device, "snn-config", 32);
-        let step_a = self.step_bind(device, &StepBuffers {
-            config: &config_buf,
-            input: &state_a,
-            output: &state_b,
-            weights: &weight_buf,
-            drive: &drive_buf,
-            thresholds: &threshold_buf,
-            stats: &stats_buf,
-        });
-        let step_b = self.step_bind(device, &StepBuffers {
-            config: &config_buf,
-            input: &state_b,
-            output: &state_a,
-            weights: &weight_buf,
-            drive: &drive_buf,
-            thresholds: &threshold_buf,
-            stats: &stats_buf,
-        });
-        let home_a = self.home_bind(device, &HomeBuffers {
-            config: &config_buf,
-            state: &state_a,
-            thresholds: &threshold_buf,
-            stats: &stats_buf,
-        });
-        let home_b = self.home_bind(device, &HomeBuffers {
-            config: &config_buf,
-            state: &state_b,
-            thresholds: &threshold_buf,
-            stats: &stats_buf,
-        });
+        let step_a = self.step_bind(
+            device,
+            &StepBuffers {
+                config: &config_buf,
+                input: &state_a,
+                output: &state_b,
+                weights: &weight_buf,
+                drive: &drive_buf,
+                thresholds: &threshold_buf,
+                stats: &stats_buf,
+            },
+        );
+        let step_b = self.step_bind(
+            device,
+            &StepBuffers {
+                config: &config_buf,
+                input: &state_b,
+                output: &state_a,
+                weights: &weight_buf,
+                drive: &drive_buf,
+                thresholds: &threshold_buf,
+                stats: &stats_buf,
+            },
+        );
+        let home_a = self.home_bind(
+            device,
+            &HomeBuffers {
+                config: &config_buf,
+                state: &state_a,
+                thresholds: &threshold_buf,
+                stats: &stats_buf,
+            },
+        );
+        let home_b = self.home_bind(
+            device,
+            &HomeBuffers {
+                config: &config_buf,
+                state: &state_b,
+                thresholds: &threshold_buf,
+                stats: &stats_buf,
+            },
+        );
         let groups = config.batch.saturating_mul(config.neurons);
         let workgroups = usize_to_u32(groups.div_ceil(64)).max(1);
         for tick in 0_usize..config.ticks {
@@ -197,29 +208,15 @@ impl GpuSnn {
             }
             queue.submit(Some(encoder.finish()));
         }
-        let final_state = if config.ticks.is_multiple_of(2) { &state_a } else { &state_b };
-        let state_bytes = read_buffer(device, queue, final_state, u64::try_from(state_size).unwrap_or(0))?;
-        let threshold_size = u64::try_from(config.neurons.saturating_mul(4)).unwrap_or(0);
-        let threshold_bytes = read_buffer(device, queue, &threshold_buf, threshold_size)?;
-        let metrics_size = u64::try_from(config.ticks.saturating_add(2).saturating_mul(4)).unwrap_or(0);
-        let metrics_bytes = read_buffer(device, queue, &stats_buf, metrics_size)?;
-        let state = bytes_to_u32(&state_bytes);
-        let final_thresholds = bytes_to_i32(&threshold_bytes);
-        let tick_record = bytes_to_u32(&metrics_bytes);
-        let tick_spikes: Vec<u32> = tick_record.iter().skip(1).take(config.ticks).copied().collect();
-        let active_ratios_ppm = tick_spikes
-            .iter()
-            .map(|spikes| active_ratio_ppm(*spikes, groups))
-            .collect();
-        Ok(GpuSnnOutput {
-            backend: SnnBackend::GpuWgpu,
-            spikes: extract_spikes(&state, config),
-            potentials: extract_potentials(&state, config),
-            thresholds: final_thresholds,
-            state,
-            tick_spikes,
-            active_ratios_ppm,
-        })
+        collect_output(
+            config,
+            device,
+            queue,
+            &state_a,
+            &state_b,
+            &threshold_buf,
+            &stats_buf,
+        )
     }
 
     fn step_bind(&self, device: &wgpu::Device, buffers: &StepBuffers<'_>) -> wgpu::BindGroup {
@@ -250,6 +247,56 @@ impl GpuSnn {
             ],
         })
     }
+}
+
+fn collect_output(
+    config: &GpuSnnConfig,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    state_a: &wgpu::Buffer,
+    state_b: &wgpu::Buffer,
+    threshold_buf: &wgpu::Buffer,
+    stats_buf: &wgpu::Buffer,
+) -> Result<GpuSnnOutput> {
+    let state_size = config.state_len()?;
+    let groups = config.batch.saturating_mul(config.neurons);
+    let final_state = if config.ticks.is_multiple_of(2) {
+        state_a
+    } else {
+        state_b
+    };
+    let state_bytes = read_buffer(
+        device,
+        queue,
+        final_state,
+        u64::try_from(state_size).unwrap_or(0),
+    )?;
+    let threshold_size = u64::try_from(config.neurons.saturating_mul(4)).unwrap_or(0);
+    let threshold_bytes = read_buffer(device, queue, threshold_buf, threshold_size)?;
+    let metrics_size = u64::try_from(config.ticks.saturating_add(2).saturating_mul(4)).unwrap_or(0);
+    let metrics_bytes = read_buffer(device, queue, stats_buf, metrics_size)?;
+    let state = bytes_to_u32(&state_bytes);
+    let final_thresholds = bytes_to_i32(&threshold_bytes);
+    let tick_record = bytes_to_u32(&metrics_bytes);
+    let tick_spikes: Vec<u32> = tick_record
+        .iter()
+        .skip(1)
+        .take(config.ticks)
+        .copied()
+        .collect();
+    let active_ratios_ppm = tick_spikes
+        .iter()
+        .map(|spikes| active_ratio_ppm(*spikes, groups))
+        .collect();
+    Ok(GpuSnnOutput {
+        backend: SnnBackend::GpuWgpu,
+        spikes: extract_spikes(&state, config),
+        potentials: extract_potentials(&state, config),
+        thresholds: final_thresholds,
+        state,
+        tick_spikes,
+        active_ratios_ppm,
+    })
 }
 
 #[cfg(test)]

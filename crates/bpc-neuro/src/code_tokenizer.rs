@@ -64,9 +64,16 @@ fn build_by_first(bytes: &[Vec<u8>], atomic: &[bool]) -> BTreeMap<u8, Vec<u32>> 
     }
     for list in by_first.values_mut() {
         list.sort_by(|left, right| {
-            let left_bytes = bytes.get(u32_to_usize(*left)).map_or(&[][..], Vec::as_slice);
-            let right_bytes = bytes.get(u32_to_usize(*right)).map_or(&[][..], Vec::as_slice);
-            right_bytes.len().cmp(&left_bytes.len()).then_with(|| left.cmp(right))
+            let left_bytes = bytes
+                .get(u32_to_usize(*left))
+                .map_or(&[][..], Vec::as_slice);
+            let right_bytes = bytes
+                .get(u32_to_usize(*right))
+                .map_or(&[][..], Vec::as_slice);
+            right_bytes
+                .len()
+                .cmp(&left_bytes.len())
+                .then_with(|| left.cmp(right))
         });
     }
     by_first

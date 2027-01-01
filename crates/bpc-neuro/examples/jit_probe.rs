@@ -9,7 +9,8 @@ fn diagnostics_text(items: &[Diagnostic]) -> String {
 }
 
 fn lower(source: &str, file: &str) -> Result<MirProgram, String> {
-    let parsed = bpc_parser::load_program(source, file).map_err(|items| diagnostics_text(&items))?;
+    let parsed =
+        bpc_parser::load_program(source, file).map_err(|items| diagnostics_text(&items))?;
     let resolution = bpc_resolver::resolve_program(&parsed, file)
         .map_err(|error| diagnostics_text(&error.into_diagnostics()))?;
     let checked = bpc_typecheck::check_program(&parsed, &resolution, file)
@@ -44,10 +45,20 @@ fn main() {
     };
     bpc_mir::optimize_program_with_options(&mut program, &options);
     if let Err(error) = bpc_mir::verify_program(&program, "probe.bplus") {
-        eprintln!("verify_fail: {:?}", error.diagnostics().first().map_or_default(|d| d.message().to_owned()));
+        eprintln!(
+            "verify_fail: {:?}",
+            error
+                .diagnostics()
+                .first()
+                .map_or_default(|d| d.message().to_owned())
+        );
     }
     for function in &program.functions {
-        eprintln!("=== fn {} blocks={} ===", function.name, function.blocks.len());
+        eprintln!(
+            "=== fn {} blocks={} ===",
+            function.name,
+            function.blocks.len()
+        );
         for (index, block) in function.blocks.iter().enumerate() {
             eprintln!("b{index} term={:?}", block.terminator);
             for instr in &block.instrs {
@@ -62,23 +73,56 @@ fn short(instr: &bpc_mir::MirInstr) -> String {
     match instr {
         I::Const { dest, value } => format!("Const r{} = {:?}", dest.index(), value),
         I::Copy { dest, source } => format!("Copy r{} = r{}", dest.index(), source.index()),
-        I::Binary { dest, op, left, right } => {
-            format!("Binary r{} = r{} {:?} r{}", dest.index(), left.index(), op, right.index())
+        I::Binary {
+            dest,
+            op,
+            left,
+            right,
+        } => {
+            format!(
+                "Binary r{} = r{} {:?} r{}",
+                dest.index(),
+                left.index(),
+                op,
+                right.index()
+            )
         }
-        I::Select { dest, condition, then_value, else_value } => format!(
+        I::Select {
+            dest,
+            condition,
+            then_value,
+            else_value,
+        } => format!(
             "Select r{} = r{} ? r{} : r{}",
             dest.index(),
             condition.index(),
             then_value.index(),
             else_value.index()
         ),
-        I::Load { dest, address, ty } => format!("Load r{} = [{:?}] r{}", dest.index(), ty, address.index()),
-        I::Store { address, value, ty } => format!("Store [{:?}] r{} = r{}", ty, address.index(), value.index()),
-        I::SlotAddr { dest, slot } => format!("SlotAddr r{} = slot{}", dest.index(), slot.index()),
-        I::Index { dest, base, index, scale } => {
-            format!("Index r{} = r{}[r{}*{}]", dest.index(), base.index(), index.index(), scale)
+        I::Load { dest, address, ty } => {
+            format!("Load r{} = [{:?}] r{}", dest.index(), ty, address.index())
         }
-        I::Offset { dest, base, bytes } => format!("Offset r{} = r{}+{}", dest.index(), base.index(), bytes),
+        I::Store { address, value, ty } => {
+            format!("Store [{:?}] r{} = r{}", ty, address.index(), value.index())
+        }
+        I::SlotAddr { dest, slot } => format!("SlotAddr r{} = slot{}", dest.index(), slot.index()),
+        I::Index {
+            dest,
+            base,
+            index,
+            scale,
+        } => {
+            format!(
+                "Index r{} = r{}[r{}*{}]",
+                dest.index(),
+                base.index(),
+                index.index(),
+                scale
+            )
+        }
+        I::Offset { dest, base, bytes } => {
+            format!("Offset r{} = r{}+{}", dest.index(), base.index(), bytes)
+        }
         other => format!("{:?}", std::mem::discriminant(other)),
     }
 }

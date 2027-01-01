@@ -59,8 +59,7 @@ pub struct RepoReport {
 }
 
 fn write_file(root: &Path, path: &str, source: &str) -> Result<()> {
-    crate::safety_guard::guard_write(root, &root.join(path), source)
-        .map_err(NeuroError::Model)
+    crate::safety_guard::guard_write(root, &root.join(path), source).map_err(NeuroError::Model)
 }
 
 fn load_brain(root: &Path) -> Result<BrainModel> {
@@ -252,7 +251,9 @@ pub fn run_repo_synth(root: &Path, prompt: &str, config: &RepoConfig) -> Result<
     }
     let sheaf = crate::sheaf_plan::analyze(&dag);
     if let Some(first) = sheaf.errors.first() {
-        return Err(NeuroError::Model(format!("repo sheaf inconsistent: {first}")));
+        return Err(NeuroError::Model(format!(
+            "repo sheaf inconsistent: {first}"
+        )));
     }
     let scaffold_root = if dag.workspace {
         root.join("crates")
@@ -265,8 +266,7 @@ pub fn run_repo_synth(root: &Path, prompt: &str, config: &RepoConfig) -> Result<
         dag.write_files(root).map_err(NeuroError::Model)?;
     }
     if dag.language == CodeLanguage::Rust {
-        crate::repo_workspace::write_manifests(root, &dag)
-            .map_err(NeuroError::Model)?;
+        crate::repo_workspace::write_manifests(root, &dag).map_err(NeuroError::Model)?;
     }
     let contracts = crate::repo_workspace::index_contracts(root, &dag);
     let _ = bpc_vault::sync_workspace(root);

@@ -1,8 +1,6 @@
-use super::{SampleOutcome, TwistRuntime, SAMPLED_PER_SAMPLE, cycle_seed};
+use super::{SAMPLED_PER_SAMPLE, SampleOutcome, TwistRuntime, cycle_seed};
 use crate::opt_twist::OptTwistRun;
-use crate::opt_twist_eval::{
-    evaluate_duel, lower_failure, lower_unoptimized, reference_failure,
-};
+use crate::opt_twist_eval::{evaluate_duel, lower_failure, lower_unoptimized, reference_failure};
 use crate::opt_twist_graph::GraphFeatures;
 use crate::opt_twist_hemisphere::{KNOB_COUNT, Lcg, OptHemisphere};
 use crate::opt_twist_log::{account, append_log};
@@ -31,9 +29,7 @@ pub(super) fn build_actions(
     let heat = bucket_temperature(hemisphere, graph, cycle);
     for index in 0..SAMPLED_PER_SAMPLE {
         let prefix = format!("policy_{cycle}_{index}");
-        actions.push(sampled_action(
-            hemisphere, graph, heat, &mut rng, &prefix,
-        ));
+        actions.push(sampled_action(hemisphere, graph, heat, &mut rng, &prefix));
     }
     actions
 }

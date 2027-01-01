@@ -82,7 +82,9 @@ fn main() -> Result<(), String> {
         report.backend,
         train_started.elapsed().as_millis()
     );
-    brain.save_for_root(root).map_err(|error| error.to_string())?;
+    brain
+        .save_for_root(root)
+        .map_err(|error| error.to_string())?;
     println!("saved=weights_file_written");
     Ok(())
 }

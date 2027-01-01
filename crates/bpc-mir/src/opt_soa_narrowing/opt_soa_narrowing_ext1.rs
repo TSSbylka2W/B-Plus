@@ -1,4 +1,4 @@
-use super::{MirFunction, def_counts, hot_blocks, MirSlotId, build_plan, apply_plan};
+use super::{MirFunction, MirSlotId, apply_plan, build_plan, def_counts, hot_blocks};
 pub fn narrow_slots(function: &mut MirFunction) -> bool {
     if function.slots.is_empty() {
         return false;

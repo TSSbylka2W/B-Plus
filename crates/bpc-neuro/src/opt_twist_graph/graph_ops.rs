@@ -36,8 +36,12 @@ pub(super) fn def_of(instr: &MirInstr) -> Option<MirVReg> {
 
 pub(super) fn uses_of(instr: &MirInstr, out: &mut Vec<MirVReg>) {
     match instr {
-        MirInstr::Const { .. } | MirInstr::FuncAddr { .. } | MirInstr::SlotAddr { .. } => {}
-        MirInstr::GlobalAddr { .. } | MirInstr::Opaque { .. } | MirInstr::ReadEvent { .. } => {}
+        MirInstr::Const { .. }
+        | MirInstr::FuncAddr { .. }
+        | MirInstr::SlotAddr { .. }
+        | MirInstr::GlobalAddr { .. }
+        | MirInstr::Opaque { .. }
+        | MirInstr::ReadEvent { .. } => {}
         MirInstr::Copy { source, .. } => out.push(*source),
         MirInstr::Binary { left, right, .. }
         | MirInstr::MulHigh { left, right, .. }
@@ -74,7 +78,8 @@ pub(super) fn uses_of(instr: &MirInstr, out: &mut Vec<MirVReg>) {
         }
         MirInstr::Load { address, .. }
         | MirInstr::LoadBe { address, .. }
-        | MirInstr::Prefetch { address, .. } => out.push(*address),
+        | MirInstr::Prefetch { address, .. }
+        | MirInstr::Zero { address, .. } => out.push(*address),
         MirInstr::Store { address, value, .. } | MirInstr::StoreBe { address, value, .. } => {
             out.push(*address);
             out.push(*value);
@@ -83,7 +88,6 @@ pub(super) fn uses_of(instr: &MirInstr, out: &mut Vec<MirVReg>) {
             out.push(*dest);
             out.push(*source);
         }
-        MirInstr::Zero { address, .. } => out.push(*address),
         MirInstr::BoundsCheck { index, length } => {
             out.push(*index);
             out.push(*length);

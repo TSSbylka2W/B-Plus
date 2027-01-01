@@ -11,7 +11,9 @@ fn technical_text_is_detected() {
     assert!(is_technical_text("context=anastasia_state"));
     assert!(is_technical_text("снимок состояния памяти"));
     assert!(is_technical_text("ошибка E0308 в строке 42"));
-    assert!(!is_technical_text("сегодня была гроза, и я долго читал книгу"));
+    assert!(!is_technical_text(
+        "сегодня была гроза, и я долго читал книгу"
+    ));
     assert!(!is_technical_text("мне спокойно и тепло на душе"));
 }
 

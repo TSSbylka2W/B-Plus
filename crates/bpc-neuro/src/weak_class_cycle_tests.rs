@@ -28,8 +28,14 @@ fn selects_only_zero_nn_solved_classes() {
             compiled: 0,
         },
     ];
-    assert_eq!(failed_classes(&outcomes), vec!["zero_copy_parser".to_owned()]);
-    assert_eq!(frontier_classes(&outcomes), vec!["zero_copy_parser".to_owned()]);
+    assert_eq!(
+        failed_classes(&outcomes),
+        vec!["zero_copy_parser".to_owned()]
+    );
+    assert_eq!(
+        frontier_classes(&outcomes),
+        vec!["zero_copy_parser".to_owned()]
+    );
     let blank = vec![WeakClass {
         name: "hard_v3:lcs".to_owned(),
         nn_solved: 0,
@@ -49,15 +55,19 @@ fn focuses_training_tasks_on_requested_weak_pattern() {
 
     let atomic = training_tasks_for("atomic_spsc_ring", 7, WEAK_CLASS_TRAINING_TASKS);
     assert_eq!(atomic.len(), WEAK_CLASS_TRAINING_TASKS);
-    assert!(atomic
-        .iter()
-        .all(|task| task.task.as_deref().is_some_and(|spec| spec.contains("AtomicUsize"))));
+    assert!(atomic.iter().all(|task| {
+        task.task
+            .as_deref()
+            .is_some_and(|spec| spec.contains("AtomicUsize"))
+    }));
 
     let stream = training_tasks_for("streaming_decoder", 7, WEAK_CLASS_TRAINING_TASKS);
     assert_eq!(stream.len(), WEAK_CLASS_TRAINING_TASKS);
-    assert!(stream
-        .iter()
-        .all(|task| task.signature.contains("chunks: &[&[u8]]")));
+    assert!(
+        stream
+            .iter()
+            .all(|task| task.signature.contains("chunks: &[&[u8]]"))
+    );
 }
 
 #[test]

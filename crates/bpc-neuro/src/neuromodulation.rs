@@ -38,7 +38,9 @@ impl NeuromodState {
     }
 
     pub fn observe_reward(&mut self, expected_milli: i32, actual_milli: i32) -> f32 {
-        let delta_milli = actual_milli.saturating_sub(expected_milli).clamp(-1000, 1000);
+        let delta_milli = actual_milli
+            .saturating_sub(expected_milli)
+            .clamp(-1000, 1000);
         let delta = f32::from(i16::try_from(delta_milli).unwrap_or(0)) / 1000.0;
         let clipped = delta.clamp(-1.0, 1.0);
         self.rpe = clipped.mul_add(0.5, self.rpe * 0.5);
@@ -64,11 +66,17 @@ impl NeuromodState {
 }
 
 pub fn reward_prediction_error(expected_milli: i32, actual_milli: i32) -> f32 {
-    let delta_milli = actual_milli.saturating_sub(expected_milli).clamp(-1000, 1000);
+    let delta_milli = actual_milli
+        .saturating_sub(expected_milli)
+        .clamp(-1000, 1000);
     (f32::from(i16::try_from(delta_milli).unwrap_or(0)) / 1000.0).clamp(-1.0, 1.0)
 }
 
 pub fn information_gain(familiarity: f32, plateau: bool) -> f32 {
     let base = (1.0 - familiarity.clamp(0.0, 1.0)).clamp(0.0, 1.0);
-    if plateau { (base + 0.25).min(1.0) } else { base }
+    if plateau {
+        (base + 0.25).min(1.0)
+    } else {
+        base
+    }
 }

@@ -1,11 +1,11 @@
 use super::super::extended::walk;
-use super::{Context, each_function, push};
-use bpc_diagnostics::{ByteSpan, Diagnostic};
-use bpc_parser::ast::{Block, Expr, ExprKind, Stmt, StmtKind};
 use super::loop_invariant_invariant::{
     collect_decls_block, collect_decls_stmt, collect_mutations_expr, invariant_expr,
     invariant_flag_call,
 };
+use super::{Context, each_function, push};
+use bpc_diagnostics::{ByteSpan, Diagnostic};
+use bpc_parser::ast::{Block, Expr, ExprKind, Stmt, StmtKind};
 use std::collections::BTreeSet;
 fn report(
     ctx: &Context<'_>,

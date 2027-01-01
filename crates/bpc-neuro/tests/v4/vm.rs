@@ -1,4 +1,4 @@
-﻿use super::support::{check_baseline, check_seed_source, random_seed};
+use super::support::{check_baseline, check_seed_source, random_seed};
 use bpc_neuro::neuro_agent::{AgentTask, QualityPolicy};
 use bpc_neuro::verify_pool::CodeLanguage;
 
@@ -159,7 +159,10 @@ pub fn verify_oracles(seed: u64) {
         check_seed_source(&task, &source, "v4-vm-reference"),
         "reference randomized Mealy oracle rejected"
     );
-    let broken = source.replace("let symbol = (raw & 3) as usize;", "let symbol = (raw & 1) as usize;");
+    let broken = source.replace(
+        "let symbol = (raw & 3) as usize;",
+        "let symbol = (raw & 1) as usize;",
+    );
     assert!(
         !check_seed_source(&task, &broken, "v4-vm-broken"),
         "broken Mealy oracle must fail"

@@ -3,7 +3,6 @@ pub(super) use super::duplicate_branch_same::{same_block, same_stmt};
 use bpc_diagnostics::{ByteSpan, Diagnostic, Severity, Stage};
 use bpc_parser::ast::{Block, ExprKind, ItemKind, Program, Stmt, StmtKind};
 
-
 fn report(out: &mut Vec<Diagnostic>, file: &str, span: ByteSpan, message: &str) {
     if let Ok(diagnostic) = Diagnostic::try_new(
         "E0558",

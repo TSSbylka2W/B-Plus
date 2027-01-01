@@ -26,49 +26,44 @@ struct Request<'a> {
     freestanding: Option<&'a FreeOptions>,
 }
 
-pub fn run(
-    path: &str,
-    target: Option<Target>,
-    output: Option<&str>,
-    backend: Option<Backend>,
-    release: bool,
-    profile: bool,
-    freestanding: Option<&FreeOptions>,
-    opt_report: bool,
-) -> Result<u8, CliError> {
-    crate::pipeline_policy::set_compile_mode(profile, release);
-    let program = pipeline::lower_file(path)?;
-    emit_opt_report(opt_report)?;
-    execute(Request {
-        program: &program,
-        source: path,
-        mode: Mode::Run,
+#[derive(Clone, Copy)]
+pub struct CompileOptions<'a> {
+    pub path: &'a str,
+    pub target: Option<Target>,
+    pub output: Option<&'a str>,
+    pub backend: Option<Backend>,
+    pub release: bool,
+    pub profile: bool,
+    pub freestanding: Option<&'a FreeOptions>,
+    pub opt_report: bool,
+}
+
+pub fn run(options: CompileOptions<'_>) -> Result<u8, CliError> {
+    compile_with(options, Mode::Run)
+}
+
+pub fn build(options: CompileOptions<'_>) -> Result<u8, CliError> {
+    compile_with(options, Mode::Build)
+}
+
+fn compile_with(options: CompileOptions<'_>, mode: Mode) -> Result<u8, CliError> {
+    let CompileOptions {
+        path,
         target,
         output,
         backend,
         release,
         profile,
         freestanding,
-    })
-}
-
-pub fn build(
-    path: &str,
-    target: Option<Target>,
-    output: Option<&str>,
-    backend: Option<Backend>,
-    release: bool,
-    profile: bool,
-    freestanding: Option<&FreeOptions>,
-    opt_report: bool,
-) -> Result<u8, CliError> {
+        opt_report,
+    } = options;
     crate::pipeline_policy::set_compile_mode(profile, release);
     let program = pipeline::lower_file(path)?;
     emit_opt_report(opt_report)?;
     execute(Request {
         program: &program,
         source: path,
-        mode: Mode::Build,
+        mode,
         target,
         output,
         backend,

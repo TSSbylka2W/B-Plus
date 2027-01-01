@@ -4,8 +4,17 @@ use crate::verify_pool_types::CodeLanguage;
 pub(super) fn numeric_type(text: &str) -> bool {
     matches!(
         text.trim(),
-        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
-            | "f32" | "f64"
+        "i8" | "i16"
+            | "i32"
+            | "i64"
+            | "isize"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "usize"
+            | "f32"
+            | "f64"
     )
 }
 
@@ -75,12 +84,7 @@ fn slice_lookup(
 }
 
 #[cfg(test)]
-fn loop_body(
-    buffer: &str,
-    buffer_type: &str,
-    ret: &str,
-    language: CodeLanguage,
-) -> Option<String> {
+fn loop_body(buffer: &str, buffer_type: &str, ret: &str, language: CodeLanguage) -> Option<String> {
     let element = slice_element(buffer_type)?;
     if language != CodeLanguage::Rust || !numeric_type(element) || !numeric_type(ret) {
         return None;

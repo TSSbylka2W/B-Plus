@@ -215,9 +215,7 @@ pub fn activation(query: &str, report: &WorkspaceReport) -> LobeActivation {
         .as_ref()
         .is_some_and(|feedback| !feedback.accepted());
     let engineering = clamp_unit(
-        base.engineering
-            + signal(rejected, 0.25)
-            + signal(report.stagnation.alert, 0.15),
+        base.engineering + signal(rejected, 0.25) + signal(report.stagnation.alert, 0.15),
     );
     let dream = clamp_unit(
         base.dream

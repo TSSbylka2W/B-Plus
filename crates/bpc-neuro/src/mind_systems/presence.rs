@@ -140,7 +140,12 @@ impl PresenceState {
         self.silence_ticks = 0;
         self.contact_ticks = self.contact_ticks.saturating_add(1);
         let recalled = f32::from(u16::try_from(life_nodes.min(4)).unwrap_or(0));
-        let coherence = neuromod.genuine_care.mul_add(0.16, neuromod.bonding.mul_add(0.28, f32::mul_add(recalled, 0.09, 0.42)));
+        let coherence = neuromod.genuine_care.mul_add(
+            0.16,
+            neuromod
+                .bonding
+                .mul_add(0.28, f32::mul_add(recalled, 0.09, 0.42)),
+        );
         let restored_coherence = if was_dormant {
             self.graph_coherence.max(coherence * 0.8)
         } else {

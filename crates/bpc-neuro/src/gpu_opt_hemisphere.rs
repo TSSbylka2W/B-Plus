@@ -10,10 +10,8 @@ pub const GPU_CHOICE_COUNTS: [usize; GPU_KNOB_COUNT] = [4, 2, 2, 3];
 pub const GPU_DEFAULT_CHOICES: [usize; GPU_KNOB_COUNT] = [0, 0, 0, 0];
 pub const WORKGROUP_SIZES: [u32; 4] = [64, 128, 256, 512];
 pub const GPU_UNROLLS: [u32; 3] = [1, 2, 4];
-pub const GPU_FLAT_LEN: usize = GPU_KNOB_COUNT * GPU_MAX_CHOICES * AXES
-    + GPU_KNOB_COUNT * GPU_MAX_CHOICES * 2
-    + AXES
-    + 1;
+pub const GPU_FLAT_LEN: usize =
+    GPU_KNOB_COUNT * GPU_MAX_CHOICES * AXES + GPU_KNOB_COUNT * GPU_MAX_CHOICES * 2 + AXES + 1;
 
 const GPU_SEED: u64 = 0x4750_5548_4500_0001;
 const BASIS_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
@@ -79,11 +77,7 @@ fn noise(seed: u64, k: usize, c: usize, a: usize) -> f32 {
     f32::from(top) / 65536.0
 }
 
-fn softmax(
-    row: &[f32; GPU_MAX_CHOICES],
-    count: usize,
-    temperature: f32,
-) -> [f32; GPU_MAX_CHOICES] {
+fn softmax(row: &[f32; GPU_MAX_CHOICES], count: usize, temperature: f32) -> [f32; GPU_MAX_CHOICES] {
     let temp = temperature.max(0.05);
     let limit = count.min(GPU_MAX_CHOICES);
     let top = row

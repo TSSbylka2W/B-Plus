@@ -41,9 +41,7 @@ fn call_on_line(line: &str) -> Option<String> {
         let start = head
             .char_indices()
             .rev()
-            .take_while(|(_, ch)| {
-                ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | ':')
-            })
+            .take_while(|(_, ch)| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | ':'))
             .last()
             .map(|(index, _)| index);
         if let Some(start) = start {

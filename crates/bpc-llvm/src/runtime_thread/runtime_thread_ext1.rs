@@ -1,4 +1,7 @@
-use super::{Module, FREE_DECL, lines_of, WAIT_OBJECT_DECL, CLOSE_HANDLE_DECL, PTHREAD_JOIN_DECL, finish, BuiltinFunction};
+use super::{
+    BuiltinFunction, CLOSE_HANDLE_DECL, FREE_DECL, Module, PTHREAD_JOIN_DECL, WAIT_OBJECT_DECL,
+    finish, lines_of,
+};
 pub fn thread_join(module: &mut Module, windows: bool) -> String {
     module.require_extern("bpc_c_free", FREE_DECL);
     let mut lines = lines_of(&[

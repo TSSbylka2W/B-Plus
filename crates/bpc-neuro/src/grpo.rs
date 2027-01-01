@@ -49,19 +49,35 @@ pub fn dense_reward_milli(stub: bool, compile_clean: bool, passed_ratio_milli: i
     i32::try_from(value).unwrap_or(TESTS_REWARD_MILLI)
 }
 
+#[derive(Clone, Copy)]
+pub enum RewardMode {
+    Stub,
+    Normal,
+}
+
+#[derive(Clone, Copy)]
+pub struct RewardSignals {
+    pub mode: RewardMode,
+    pub syntax_clean: bool,
+    pub typecheck_clean: bool,
+    pub solved: bool,
+}
+
 pub fn granular_reward_milli(
-    stub: bool,
-    syntax_clean: bool,
-    typecheck_clean: bool,
-    solved: bool,
+    signals: RewardSignals,
     passed_ratio_milli: i32,
     params_used: usize,
     structure_hits: usize,
 ) -> i32 {
-    let base = if stub {
-        STUB_REWARD_MILLI
-    } else {
-        -COMPILE_CLEAN_REWARD_MILLI
+    let RewardSignals {
+        mode,
+        syntax_clean,
+        typecheck_clean,
+        solved,
+    } = signals;
+    let base = match mode {
+        RewardMode::Stub => STUB_REWARD_MILLI,
+        RewardMode::Normal => -COMPILE_CLEAN_REWARD_MILLI,
     };
     let used = i32::try_from(params_used).unwrap_or(0).clamp(0, 16) * 40;
     let hits = i32::try_from(structure_hits).unwrap_or(0).clamp(0, 16) * 25;
@@ -142,7 +158,11 @@ fn accumulate_tokens(
             for &pre in &pre_keys {
                 for &layer in layers {
                     let row_index = pre.saturating_mul(n);
-                    deposit(map, (layer, row_index.saturating_add(target_post)), magnitude);
+                    deposit(
+                        map,
+                        (layer, row_index.saturating_add(target_post)),
+                        magnitude,
+                    );
                     deposit(
                         map,
                         (layer, row_index.saturating_add(competitor_post)),
@@ -198,11 +218,7 @@ pub fn grpo_update(
     let mut advantage_sum = 0_i64;
     {
         let logits_source = LogitSource::new(model, vocab);
-        for (sample, advantage) in samples
-            .iter()
-            .take(group)
-            .zip(advantages.iter().copied())
-        {
+        for (sample, advantage) in samples.iter().take(group).zip(advantages.iter().copied()) {
             advantage_sum = advantage_sum.saturating_add(i64::from(advantage));
             let tokens = source_tokens(tokenizer, &sample.source);
             accumulate_tokens(

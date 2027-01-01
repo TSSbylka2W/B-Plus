@@ -1,9 +1,9 @@
+use crate::Result;
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::neuromodulation::NeuromodState;
 use crate::watchdog::ThermalSample;
-use crate::Result;
-use bpc_vault::{Node, default_index_path, load_index, build_vault, write_index_file};
+use bpc_vault::{Node, build_vault, default_index_path, load_index, write_index_file};
 use std::path::Path;
 
 #[derive(Clone, Debug, Default)]
@@ -123,9 +123,8 @@ pub fn generate_goal(report: &HomeostasisReport, neuromod: &NeuromodState) -> De
         return DeliberationGoal {
             kind: GoalKind::FixUnresolved,
             description: format!("resolve {} unresolved tasks", report.unresolved_tasks),
-            priority: 100_i32.saturating_add(
-                i32::try_from(report.unresolved_tasks.min(99)).unwrap_or(0),
-            ),
+            priority: 100_i32
+                .saturating_add(i32::try_from(report.unresolved_tasks.min(99)).unwrap_or(0)),
             target: "crates/bpc-neuro/src".to_owned(),
             expected_reward_milli: 2000,
         };
@@ -182,7 +181,10 @@ fn predict_modules(target: &str) -> Vec<String> {
     if let Some(file) = parts.last() {
         modules.push(format!(
             "{}::{}",
-            modules.first().cloned().unwrap_or_else(|| "workspace".to_owned()),
+            modules
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "workspace".to_owned()),
             file.trim_end_matches(".rs").trim_end_matches(".bplus")
         ));
     }

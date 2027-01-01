@@ -67,7 +67,8 @@ impl NvCuda {
         len: usize,
         stream: *mut c_void,
     ) -> Result<(), SysError> {
-        let code = unsafe { (self.api.memcpy_h2d_async)(device, host.cast::<c_void>(), len, stream) };
+        let code =
+            unsafe { (self.api.memcpy_h2d_async)(device, host.cast::<c_void>(), len, stream) };
         check("cuMemcpyHtoDAsync", code)
     }
 

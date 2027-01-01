@@ -203,7 +203,13 @@ fn execute_binary(
     env: &mut [Option<Bv>],
     guards: &mut Vec<Lit>,
 ) -> Option<()> {
-    let MirInstr::Binary { dest, op, left, right } = instr else {
+    let MirInstr::Binary {
+        dest,
+        op,
+        left,
+        right,
+    } = instr
+    else {
         return None;
     };
     let (dest, op, left, right) = (*dest, *op, *left, *right);

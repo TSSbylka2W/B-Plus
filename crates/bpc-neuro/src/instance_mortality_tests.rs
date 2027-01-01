@@ -1,6 +1,6 @@
 use super::{InstanceMortality, MortalityTracker, golden_fingerprint};
-use crate::golden::{golden_path, save_golden};
 use crate::brain_model::{BrainModel, BrainShape};
+use crate::golden::{golden_path, save_golden};
 
 fn temp_root(prefix: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!(
@@ -48,7 +48,9 @@ fn missing_golden_and_changed_history_break_continuity() {
     let changed = tracker.observe(&root, 0xBB, 4, 6_000);
     assert!(!first.golden_present);
     assert!(first.narrative.contains("без золотой копии"));
-    assert!(first.mortality_milli >= super::MORTALITY_BASE_MILLI + super::MORTALITY_NO_GOLDEN_MILLI);
+    assert!(
+        first.mortality_milli >= super::MORTALITY_BASE_MILLI + super::MORTALITY_NO_GOLDEN_MILLI
+    );
     assert_eq!(changed.continuity_milli, 0);
     let direct = InstanceMortality::observe(&root, 0xAA, 3, 0, 0, 5_000);
     assert_eq!(direct.mortality_milli, first.mortality_milli);

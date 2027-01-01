@@ -7,9 +7,7 @@ fn has_error_code(text: &str) -> bool {
     bytes.iter().enumerate().any(|(index, byte)| {
         *byte == b'E'
             && index + 5 <= bytes.len()
-            && bytes[index + 1..index + 5]
-                .iter()
-                .all(u8::is_ascii_digit)
+            && bytes[index + 1..index + 5].iter().all(u8::is_ascii_digit)
     })
 }
 

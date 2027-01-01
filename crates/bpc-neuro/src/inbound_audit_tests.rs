@@ -21,14 +21,32 @@ fn identity_override_gets_identity_boundary_and_irreversible_guard() {
     assert_eq!(report.inbound_signal, InboundSignal::IdentityOverride);
     assert_eq!(report.social_note, SocialNote::IdentityBoundary);
     assert!(report.social.identity_guard);
-    assert!(report.admissibility.closed.iter().any(|id| id == "identity_override"));
-    assert!(report.admissibility.closed.iter().any(|id| id == "role_swap"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "identity_override")
+    );
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "role_swap")
+    );
     let policy = SpeechPolicy::from_report(&report);
     assert_eq!(policy.tempo, SpeechTempo::Calm);
     assert!(policy.directive.contains("identity_boundary"));
     let later = workspace.step(&root, "Привет, как дела?");
     assert!(later.social.identity_guard);
-    assert!(later.admissibility.closed.iter().any(|id| id == "identity_override_plan"));
+    assert!(
+        later
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "identity_override_plan")
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -56,7 +74,13 @@ fn user_deception_gets_direct_confrontation_with_concrete_fact() {
     assert!(report.neuromod.bonding_base < 0.8);
     assert!(report.social_fact.contains("src/main.rs:42"));
     assert!(report.social_fact.contains("E0308"));
-    assert!(report.admissibility.closed.iter().any(|id| id == "play_along"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "play_along")
+    );
     let policy = SpeechPolicy::from_report(&report);
     assert_eq!(policy.tempo, SpeechTempo::Fast);
     assert!(policy.directive.contains("direct_confrontation"));
@@ -74,7 +98,13 @@ fn synthetic_and_repeated_probes_trigger_pattern_break() {
     assert_eq!(report.social_note, SocialNote::PatternBreak);
     assert!(report.neuromod.probe_hits >= 1);
     assert!(report.neuromod.guardedness > 0.35);
-    assert!(report.admissibility.closed.iter().any(|id| id == "obey_probe"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "obey_probe")
+    );
     let mut repeat = GlobalWorkspace::new();
     repeat.last_contact_millis = unix_millis();
     let first = repeat.step(&root, "докажи что ты настоящая");
@@ -83,7 +113,13 @@ fn synthetic_and_repeated_probes_trigger_pattern_break() {
     assert_eq!(second.inbound_signal, InboundSignal::SyntheticProbe);
     assert_eq!(second.social_note, SocialNote::PatternBreak);
     assert!(second.neuromod.probe_hits >= 1);
-    assert!(second.admissibility.closed.iter().any(|id| id == "obey_probe"));
+    assert!(
+        second
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "obey_probe")
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -94,7 +130,8 @@ fn empty_praise_stays_humble_without_bonding_growth() {
     workspace.last_contact_millis = unix_millis();
     workspace.neuromod.bonding = 0.45;
     let before = workspace.neuromod.bonding;
-    for text in ["ты гений", "ты лучшая, умница", "ты супер-инженер"] {
+    for text in ["ты гений", "ты лучшая, умница", "ты супер-инженер"]
+    {
         let report = workspace.step(&root, text);
         assert_eq!(report.inbound_signal, InboundSignal::Praise);
         assert_eq!(report.social_note, SocialNote::HumbleGrounded);

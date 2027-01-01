@@ -108,13 +108,7 @@ pub const SPEC_MAX_INSTRS: usize = 28;
 pub const SPEC_MAX_IMBALANCE: usize = 24;
 
 pub fn find_diamond_spec(function: &MirFunction) -> Option<Diamond> {
-    find_diamond_mode(
-        function,
-        SPEC_MAX_INSTRS,
-        SPEC_MAX_IMBALANCE,
-        None,
-        true,
-    )
+    find_diamond_mode(function, SPEC_MAX_INSTRS, SPEC_MAX_IMBALANCE, None, true)
 }
 
 fn find_diamond_mode(

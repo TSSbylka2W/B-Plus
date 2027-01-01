@@ -11,16 +11,16 @@ const GRID_ELEMENTS: i64 = 64;
 
 struct KernelSlot {
     image: Vec<u8>,
-    module: *mut c_void,
-    function: *mut c_void,
+    module: usize,
+    function: usize,
 }
 
 struct ActiveRun {
-    stream: *mut c_void,
+    stream: usize,
     dev_src: u64,
     dev_dst: u64,
-    pinned_src: *mut u8,
-    pinned_dst: *mut u8,
+    pinned_src: usize,
+    pinned_dst: usize,
     bytes: usize,
     elements: i64,
 }
@@ -28,11 +28,11 @@ struct ActiveRun {
 impl ActiveRun {
     const fn empty(bytes: usize, elements: i64) -> Self {
         Self {
-            stream: ptr::null_mut(),
+            stream: 0,
             dev_src: 0,
             dev_dst: 0,
-            pinned_src: ptr::null_mut(),
-            pinned_dst: ptr::null_mut(),
+            pinned_src: 0,
+            pinned_dst: 0,
             bytes,
             elements,
         }
@@ -45,9 +45,11 @@ struct State {
     runs: Vec<Option<ActiveRun>>,
 }
 
-unsafe impl Send for State {}
-
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+
+fn trace_enabled() -> bool {
+    std::env::var_os("BPC_HYBRID_TRACE").is_some()
+}
 
 fn lock_state() -> Option<MutexGuard<'static, State>> {
     let cell = STATE.get_or_init(|| {
@@ -80,20 +82,20 @@ fn ensure_kernel(
         let (module, function) = cuda.hybrid_load_kernel(image, ENTRY_NAME)?;
         if let Some(previous) = slot.replace(KernelSlot {
             image: image.to_vec(),
-            module,
-            function,
+            module: module as usize,
+            function: function as usize,
         }) {
-            cuda.unload_module(previous.module);
+            cuda.unload_module(previous.module as *mut c_void);
         }
     }
     slot.as_ref()
-        .map(|entry| entry.function)
+        .map(|entry| entry.function as *mut c_void)
         .ok_or_else(|| SysError::new("hybrid_cache", 22))
 }
 
 fn release(cuda: &NvCuda, run: &ActiveRun) {
-    if !run.stream.is_null() {
-        let _ = cuda.stream_destroy(run.stream);
+    if run.stream != 0 {
+        let _ = cuda.stream_destroy(run.stream as *mut c_void);
     }
     if run.dev_src != 0 {
         let _ = cuda.device_free(run.dev_src);
@@ -101,11 +103,11 @@ fn release(cuda: &NvCuda, run: &ActiveRun) {
     if run.dev_dst != 0 {
         let _ = cuda.device_free(run.dev_dst);
     }
-    if !run.pinned_src.is_null() {
-        let _ = cuda.host_free_pinned(run.pinned_src);
+    if run.pinned_src != 0 {
+        let _ = cuda.host_free_pinned(run.pinned_src as *mut u8);
     }
-    if !run.pinned_dst.is_null() {
-        let _ = cuda.host_free_pinned(run.pinned_dst);
+    if run.pinned_dst != 0 {
+        let _ = cuda.host_free_pinned(run.pinned_dst as *mut u8);
     }
 }
 
@@ -115,16 +117,23 @@ fn setup_gpu(
     host_src: *const i64,
     run: &mut ActiveRun,
 ) -> Result<(), SysError> {
-    run.pinned_src = cuda.host_alloc_pinned(run.bytes)?;
-    run.pinned_dst = cuda.host_alloc_pinned(run.bytes)?;
+    run.pinned_src = cuda.host_alloc_pinned(run.bytes)? as usize;
+    run.pinned_dst = cuda.host_alloc_pinned(run.bytes)? as usize;
     run.dev_src = cuda.device_alloc(run.bytes)?;
     run.dev_dst = cuda.device_alloc(run.bytes)?;
-    run.stream = cuda.stream_create()?;
-    unsafe { ptr::copy_nonoverlapping(host_src.cast::<u8>(), run.pinned_src, run.bytes) };
-    cuda.copy_h2d_async(run.dev_src, run.pinned_src, run.bytes, run.stream)?;
+    run.stream = cuda.stream_create()? as usize;
+    unsafe {
+        ptr::copy_nonoverlapping(host_src.cast::<u8>(), run.pinned_src as *mut u8, run.bytes);
+    };
+    cuda.copy_h2d_async(
+        run.dev_src,
+        run.pinned_src as *const u8,
+        run.bytes,
+        run.stream as *mut c_void,
+    )?;
     let blocks = (run.elements / GRID_ELEMENTS).clamp(1, GRID_LIMIT);
     let block_dim = u32::try_from(blocks).unwrap_or(1);
-    let stride = i64::try_from(blocks).unwrap_or(1);
+    let stride = blocks;
     let arguments = [
         KernelArgument::DevicePtr(run.dev_src),
         KernelArgument::DevicePtr(run.dev_dst),
@@ -137,9 +146,14 @@ fn setup_gpu(
         [1, 1, 1],
         0,
         &arguments,
-        run.stream,
+        run.stream as *mut c_void,
     )?;
-    cuda.copy_d2h_async(run.pinned_dst, run.dev_dst, run.bytes, run.stream)?;
+    cuda.copy_d2h_async(
+        run.pinned_dst as *mut u8,
+        run.dev_dst,
+        run.bytes,
+        run.stream as *mut c_void,
+    )?;
     Ok(())
 }
 
@@ -151,7 +165,9 @@ fn start_locked(
 ) -> Result<i64, SysError> {
     let State { cuda, kernel, runs } = state;
     ensure_cuda(cuda)?;
-    let cuda_ref = cuda.as_ref().ok_or_else(|| SysError::new("hybrid_cuda", 22))?;
+    let cuda_ref = cuda
+        .as_ref()
+        .ok_or_else(|| SysError::new("hybrid_cuda", 22))?;
     let function = ensure_kernel(cuda_ref, kernel, image)?;
     let bytes = elements
         .checked_mul(ELEM_BYTES)
@@ -162,10 +178,7 @@ fn start_locked(
         release(cuda_ref, &run);
         return Err(error);
     }
-    let index = runs
-        .iter()
-        .position(Option::is_none)
-        .unwrap_or_else(|| runs.len());
+    let index = runs.iter().position(Option::is_none).unwrap_or(runs.len());
     if index == runs.len() {
         runs.push(Some(run));
     } else if let Some(slot) = runs.get_mut(index) {
@@ -195,7 +208,11 @@ pub extern "C" fn bpc_rt_hybrid_start(
     let Some(mut guard) = lock_state() else {
         return -1;
     };
-    start_locked(&mut guard, image, src.cast_const(), elements).unwrap_or(-1)
+    let outcome = start_locked(&mut guard, image, src.cast_const(), elements).unwrap_or(-1);
+    if trace_enabled() {
+        eprintln!("hybrid start elements={elements} handle={outcome}");
+    }
+    outcome
 }
 
 #[unsafe(no_mangle)]
@@ -217,12 +234,19 @@ pub extern "C" fn bpc_rt_hybrid_finish(handle: i64, dst: *mut i64) -> i64 {
     let Some(run) = run else {
         return 0;
     };
-    let synced = cuda.stream_synchronize(run.stream);
+    let synced = cuda.stream_synchronize(run.stream as *mut c_void);
     if synced.is_ok() && !dst.is_null() {
         unsafe {
-            ptr::copy_nonoverlapping(run.pinned_dst.cast_const(), dst.cast::<u8>(), run.bytes);
+            ptr::copy_nonoverlapping(run.pinned_dst as *const u8, dst.cast::<u8>(), run.bytes);
         }
     }
     release(cuda, &run);
+    if trace_enabled() {
+        eprintln!(
+            "hybrid finish handle={handle} bytes={} synced={}",
+            run.bytes,
+            synced.is_ok()
+        );
+    }
     if synced.is_ok() { 0 } else { -1 }
 }

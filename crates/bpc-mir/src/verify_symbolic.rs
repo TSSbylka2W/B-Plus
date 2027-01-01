@@ -51,9 +51,7 @@ fn prove_with(
 ) -> Option<SymbolicOutcome> {
     let mut arena = Arena::for_width(width);
     arena.set_abstract_mul(abstract_mul);
-    let params: Vec<Bv> = (0..before.params.len())
-        .map(|_| arena.bv_var())
-        .collect();
+    let params: Vec<Bv> = (0..before.params.len()).map(|_| arena.bv_var()).collect();
     let mut guards = Vec::new();
     let before_value = execute(before, &mut arena, &params, &mut guards)?;
     let after_value = execute(after, &mut arena, &params, &mut guards)?;

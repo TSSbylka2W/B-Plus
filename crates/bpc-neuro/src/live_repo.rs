@@ -138,11 +138,7 @@ pub fn run_repo_cycle(root: &Path, config: &LiveConfig, report: &mut LiveReport)
                     .filter(|item| !item.success)
                     .map(|item| format!("{}: {}", item.module, item.diagnostics))
                     .collect();
-                report.repo_error = diagnostics
-                    .join(" | ")
-                    .chars()
-                    .take(400)
-                    .collect();
+                report.repo_error = diagnostics.join(" | ").chars().take(400).collect();
                 rollback_sandbox(&sandbox, &backup);
                 report.repo_rollbacks = report.repo_rollbacks.saturating_add(1);
             }

@@ -53,7 +53,9 @@ pub(super) fn add_slices(out: &mut Vec<(String, String)>) {
         push(
             out,
             "pub fn find_sorted(data: &[i64], needle: i64) -> Option<usize>",
-            &format!("binary_search sorted slice for needle variant {index} with lower bound {target}"),
+            &format!(
+                "binary_search sorted slice for needle variant {index} with lower bound {target}"
+            ),
             code,
         );
     }

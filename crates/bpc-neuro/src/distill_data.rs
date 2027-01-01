@@ -181,12 +181,8 @@ pub fn run_distill(
         epochs,
         ..crate::brain_distill::DistillConfig::default()
     };
-    let mut report = crate::brain_distill::train_teacher_forced(
-        &mut brain,
-        &tokenizer,
-        &examples,
-        &config,
-    );
+    let mut report =
+        crate::brain_distill::train_teacher_forced(&mut brain, &tokenizer, &examples, &config);
     let improved = report.correct_after > report.correct_before
         || report.loss_after_milli < report.loss_before_milli;
     brain.save_for_root(root)?;

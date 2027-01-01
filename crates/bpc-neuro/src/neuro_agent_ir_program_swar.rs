@@ -21,7 +21,9 @@ fn first_word(text: &str) -> &str {
 
 fn ident_after<'a>(text: &'a str, marker: &str) -> Option<&'a str> {
     let position = find_ci(text, marker)?;
-    let rest = text.get(position.saturating_add(marker.len())..)?.trim_start();
+    let rest = text
+        .get(position.saturating_add(marker.len())..)?
+        .trim_start();
     let word = first_word(rest);
     is_ident_word(word).then_some(word)
 }
@@ -35,23 +37,19 @@ fn last_word_before(text: &str, marker: &str, prefix: &str) -> Option<String> {
     (!word.is_empty()).then(|| word.to_owned())
 }
 
-fn parse_invalid_guard(
-    segment: &str,
-    known: &[String],
-) -> Option<IrStmt> {
+fn parse_invalid_guard(segment: &str, known: &[String]) -> Option<IrStmt> {
     let rest = strip_ci(segment, "invalid ")?;
     let position = find_ci(rest, " yields ")?;
     let cond_text = rest.get(..position).unwrap_or("");
-    let value_text = rest.get(position.saturating_add(" yields ".len())..).unwrap_or("");
+    let value_text = rest
+        .get(position.saturating_add(" yields ".len())..)
+        .unwrap_or("");
     let cond = parse_expr_prose(cond_text, known)?;
     let value = parse_expr_prose(value_text, known)?;
     Some(guard(cond, value))
 }
 
-fn parse_let_sentence(
-    segment: &str,
-    known: &mut Vec<String>,
-) -> Option<Vec<IrStmt>> {
+fn parse_let_sentence(segment: &str, known: &mut Vec<String>) -> Option<Vec<IrStmt>> {
     let body = strip_ci(segment, "let ")?;
     let mut out = Vec::new();
     for part in split_top(body, &[',']) {
@@ -67,10 +65,7 @@ fn parse_let_sentence(
     Some(out)
 }
 
-fn parse_select_case_value(
-    value_text: &str,
-    known: &[String],
-) -> Option<(IrExpr, Option<String>)> {
+fn parse_select_case_value(value_text: &str, known: &[String]) -> Option<(IrExpr, Option<String>)> {
     let lower = value_text.to_ascii_lowercase();
     if lower.contains("index of the ") && lower.contains(" set bit of ") {
         let operand = ident_after(value_text, "set bit of ")?;
@@ -106,7 +101,9 @@ fn parse_case_sentence(
 ) -> Option<IrStmt> {
     let position = find_ci(segment, " yields ")?;
     let left = segment.get(..position).unwrap_or("").trim();
-    let value_text = segment.get(position.saturating_add(" yields ".len())..).unwrap_or("");
+    let value_text = segment
+        .get(position.saturating_add(" yields ".len())..)
+        .unwrap_or("");
     let mut parts = left.split_whitespace();
     let name = parts.next()?;
     if name != selector {
@@ -124,17 +121,16 @@ fn parse_case_sentence(
     Some(guard(cond, expr))
 }
 
-pub fn synth_swar(
-    text: &str,
-    params: &[(String, String)],
-) -> Option<ProgramParts> {
+pub fn synth_swar(text: &str, params: &[(String, String)]) -> Option<ProgramParts> {
     let lower = text.to_ascii_lowercase();
     if !lower.contains("popcount") || !lower.contains("selector") {
         return None;
     }
     let selector = params
         .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("selector") || name.to_ascii_lowercase().contains("select"))
+        .find(|(name, _)| {
+            name.eq_ignore_ascii_case("selector") || name.to_ascii_lowercase().contains("select")
+        })
         .map(|(name, _)| name.clone())?;
     let segments = split_periods(text);
     let mut known: Vec<String> = params.iter().map(|(name, _)| name.clone()).collect();

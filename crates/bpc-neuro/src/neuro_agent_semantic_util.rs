@@ -95,7 +95,8 @@ mod tests {
         )
         .with_spec("Return the absolute value and keep extra.");
         let plan = plan_task(&task, "");
-        let bad_abs = "fn abs_value(value: i64, extra: i64) -> i64 {\n    return value + extra\n}\n";
+        let bad_abs =
+            "fn abs_value(value: i64, extra: i64) -> i64 {\n    return value + extra\n}\n";
         assert_ne!(semantic_check(&plan, bad_abs).len(), 0);
         let add_task = AgentTask::new(
             CodeLanguage::BPlus,
@@ -114,8 +115,7 @@ mod tests {
         )
         .with_spec("Clamp value into range between low and high.");
         let clamp_plan = plan_task(&clamp_task, "");
-        let bad_clamp =
-            "fn clamp_range(value: i64, low: i64, high: i64) -> i64 {\n    return value + low + high\n}\n";
+        let bad_clamp = "fn clamp_range(value: i64, low: i64, high: i64) -> i64 {\n    return value + low + high\n}\n";
         assert_ne!(semantic_check(&clamp_plan, bad_clamp).len(), 0);
         let good_clamp = "fn clamp_range(value: i64, low: i64, high: i64) -> i64 {\n    if value < low { return low }\n    if value > high { return high }\n    return value\n}\n";
         assert_eq!(semantic_check(&clamp_plan, good_clamp).len(), 0);

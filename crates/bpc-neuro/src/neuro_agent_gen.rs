@@ -45,7 +45,12 @@ pub fn candidate_source(task: &AgentTask, seed: u32, variant: usize) -> String {
         vault_context: "",
     };
     let salt = usize::try_from(seed).unwrap_or(0).wrapping_add(variant);
-    let source = decode_single(&brain, &tokenizer, &request, u32::try_from(salt).unwrap_or(0));
+    let source = decode_single(
+        &brain,
+        &tokenizer,
+        &request,
+        u32::try_from(salt).unwrap_or(0),
+    );
     if source.trim().is_empty() {
         format!("{} {{}}\n", build_header(task))
     } else {
@@ -62,15 +67,12 @@ fn replace_ident(source: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(source.len());
     let mut index = 0_usize;
     while index < bytes.len() {
-        let boundary_before = index == 0
-            || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
+        let boundary_before =
+            index == 0 || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
         let end = index.saturating_add(from_bytes.len());
-        if boundary_before
-            && end <= bytes.len()
-            && bytes.get(index..end) == Some(from_bytes)
-        {
-            let boundary_after = end == bytes.len()
-                || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
+        if boundary_before && end <= bytes.len() && bytes.get(index..end) == Some(from_bytes) {
+            let boundary_after =
+                end == bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
             if boundary_after {
                 out.push_str(to);
                 index = end;
@@ -136,9 +138,8 @@ pub fn repair_source(source: &str, diagnostics: &[VerifyDiagnostic], signature: 
     }
     let out = crate::compiler_repair::repair_with_diagnostics(&out, diagnostics);
     let out = crate::compiler_repair::add_contract_structs(&out, signature);
-    let rust = signature.trim_start().starts_with("pub ")
-        || out.contains("pub fn ")
-        || out.contains(';');
+    let rust =
+        signature.trim_start().starts_with("pub ") || out.contains("pub fn ") || out.contains(';');
     crate::neuro_agent_signature::restore(&out, signature, rust)
 }
 
@@ -146,7 +147,10 @@ pub fn diagnostic_text(diagnostics: &[VerifyDiagnostic], source: &str) -> String
     let mut out = String::new();
     for item in diagnostics.iter().take(8) {
         let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
-        let end = usize::try_from(item.end).unwrap_or(start).max(start).min(source.len());
+        let end = usize::try_from(item.end)
+            .unwrap_or(start)
+            .max(start)
+            .min(source.len());
         let snippet = source.get(start..end).unwrap_or("");
         let _ = writeln!(
             out,
@@ -168,7 +172,10 @@ pub struct GenerationInput<'a> {
     pub salt: usize,
 }
 
-pub fn build_requests(task: &AgentTask, input: &GenerationInput<'_>) -> (String, Vec<VerifyRequest>) {
+pub fn build_requests(
+    task: &AgentTask,
+    input: &GenerationInput<'_>,
+) -> (String, Vec<VerifyRequest>) {
     let request = DecodeRequest {
         language: task.language,
         signature: &task.signature,

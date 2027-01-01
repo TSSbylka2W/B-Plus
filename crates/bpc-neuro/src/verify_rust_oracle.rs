@@ -120,8 +120,7 @@ pub fn verify_rust_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnosti
     let (mut diagnostics, compiled) =
         io::compile_rust(source.len(), &stem, &rs_path, &exe_path, &dir);
     let mut failed = !compiled;
-    if !failed
-        && let Some(diag) = io::execute_rust(&exe_path, &rs_path, &dir, &stem, source.len())
+    if !failed && let Some(diag) = io::execute_rust(&exe_path, &rs_path, &dir, &stem, source.len())
     {
         failed = true;
         diagnostics.push(diag);

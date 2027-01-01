@@ -28,12 +28,8 @@ pub fn eliminate_bounds_checks_proved(function: &mut MirFunction) -> Vec<ProofCe
             if let MirInstr::BoundsCheck { index, length } = &instr
                 && proven(&state, *index, *length)
             {
-                let proof = BoundsProof::new(
-                    *index,
-                    *length,
-                    get(&state, *index),
-                    get(&state, *length),
-                );
+                let proof =
+                    BoundsProof::new(*index, *length, get(&state, *index), get(&state, *length));
                 if let Some(certificate) = ProofCertificate::bounds(proof) {
                     certificates.push(certificate);
                     remove = true;

@@ -63,10 +63,7 @@ pub fn project_vector(values: &[f32], seed: u64) -> SpikeState7D {
     if values.is_empty() {
         return state;
     }
-    let size = values
-        .len()
-        .next_power_of_two()
-        .clamp(256, MAX_FOLD);
+    let size = values.len().next_power_of_two().clamp(256, MAX_FOLD);
     let mut buffer = vec![0.0_f32; size];
     for (index, &value) in values.iter().enumerate() {
         if !value.is_finite() {
@@ -166,8 +163,8 @@ fn encode_state(out: &mut Vec<u8>, state: &SpikeState7D) {
 pub fn encode_lsh_payload(planes: &[SpikeState7D], cols: usize) -> Result<Vec<u8>> {
     let vocab = u32::try_from(planes.len())
         .map_err(|_| NeuroError::Format("lsh vocab overflow".to_owned()))?;
-    let columns = u32::try_from(cols)
-        .map_err(|_| NeuroError::Format("lsh cols overflow".to_owned()))?;
+    let columns =
+        u32::try_from(cols).map_err(|_| NeuroError::Format("lsh cols overflow".to_owned()))?;
     let mut out = Vec::with_capacity(LSH_HEADER + planes.len().saturating_mul(STATE_BYTES));
     out.extend_from_slice(&LSH_MAGIC);
     out.extend_from_slice(&vocab.to_le_bytes());

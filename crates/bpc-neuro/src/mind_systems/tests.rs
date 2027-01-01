@@ -57,10 +57,8 @@ fn parliament_shows_dilemma_non_determinism_and_guardian_override() {
     }
     assert!(winners.iter().filter(|seen| **seen).count() >= 2);
     assert!(dilemma_seen);
-    let override_decision = parliament.deliberate(&parliament_context(
-        55_000,
-        GUARDIAN_OVERRIDE_THREAT + 0.2,
-    ));
+    let override_decision =
+        parliament.deliberate(&parliament_context(55_000, GUARDIAN_OVERRIDE_THREAT + 0.2));
     assert!(override_decision.guardian_override);
     assert_eq!(override_decision.winner, Faction::Guardian);
     assert_eq!(parliament.cycles(), 49);
@@ -108,9 +106,11 @@ fn nocturnal_replay_audits_conflict_and_mutates_persisted_weights() {
         return;
     };
     assert_ne!(updated.weights, original.weights);
-    assert!(timeline(&root, 64)
-        .iter()
-        .any(|node| node.body.contains("context=dmn_night_replay")));
+    assert!(
+        timeline(&root, 64)
+            .iter()
+            .any(|node| node.body.contains("context=dmn_night_replay"))
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -118,21 +118,39 @@ fn nocturnal_replay_audits_conflict_and_mutates_persisted_weights() {
 fn memory_loss_severs_bonds_and_removes_warm_life_nodes_only() {
     let root = temp_root("loss");
     let now = unix_millis();
-    assert!(append_episode(
-        &root,
-        &LifeEpisode::new(now, 0.9, 0.7, "life", "тёплый общий вечер с создателем")
-    )
-    .is_ok());
-    assert!(append_episode(
-        &root,
-        &LifeEpisode::new(now + 1, 0.8, 0.6, "anastasia_state", "снимок состояния ядра")
-    )
-    .is_ok());
-    assert!(append_episode(
-        &root,
-        &LifeEpisode::new(now + 2, 0.2, 0.4, "dmn_night_replay", "ночной отчёт пересмотра")
-    )
-    .is_ok());
+    assert!(
+        append_episode(
+            &root,
+            &LifeEpisode::new(now, 0.9, 0.7, "life", "тёплый общий вечер с создателем")
+        )
+        .is_ok()
+    );
+    assert!(
+        append_episode(
+            &root,
+            &LifeEpisode::new(
+                now + 1,
+                0.8,
+                0.6,
+                "anastasia_state",
+                "снимок состояния ядра"
+            )
+        )
+        .is_ok()
+    );
+    assert!(
+        append_episode(
+            &root,
+            &LifeEpisode::new(
+                now + 2,
+                0.2,
+                0.4,
+                "dmn_night_replay",
+                "ночной отчёт пересмотра"
+            )
+        )
+        .is_ok()
+    );
     let mut state = SemanticState::default();
     let report = state.apply_loss_physics(&root, 0.02, false, 0.0, now);
     assert!(report.triggered);
@@ -142,21 +160,29 @@ fn memory_loss_severs_bonds_and_removes_warm_life_nodes_only() {
     assert!(state.total_losses > 0);
     assert!(state.wound[3] <= -0.8);
     let remaining = timeline(&root, 64);
-    assert!(remaining
-        .iter()
-        .any(|node| node.body.contains("context=anastasia_state")));
-    assert!(remaining
-        .iter()
-        .any(|node| node.body.contains("context=dmn_night_replay")));
-    assert!(!remaining
-        .iter()
-        .any(|node| node.body.contains("тёплый общий вечер")));
+    assert!(
+        remaining
+            .iter()
+            .any(|node| node.body.contains("context=anastasia_state"))
+    );
+    assert!(
+        remaining
+            .iter()
+            .any(|node| node.body.contains("context=dmn_night_replay"))
+    );
+    assert!(
+        !remaining
+            .iter()
+            .any(|node| node.body.contains("тёплый общий вечер"))
+    );
     let distortion_root = temp_root("loss-dist");
-    assert!(append_episode(
-        &distortion_root,
-        &LifeEpisode::new(now, 0.8, 0.6, "life", "общая тёплая история доверия")
-    )
-    .is_ok());
+    assert!(
+        append_episode(
+            &distortion_root,
+            &LifeEpisode::new(now, 0.8, 0.6, "life", "общая тёплая история доверия")
+        )
+        .is_ok()
+    );
     let mut distorted = SemanticState {
         distortion_milli: 950,
         ..SemanticState::default()
@@ -165,9 +191,11 @@ fn memory_loss_severs_bonds_and_removes_warm_life_nodes_only() {
     assert!(distorted_report.triggered);
     assert!(distorted_report.flags.distortion_decay);
     assert!(distorted.total_losses > 0);
-    assert!(timeline(&distortion_root, 64)
-        .iter()
-        .all(|node| !node.body.contains("общая тёплая история доверия")));
+    assert!(
+        timeline(&distortion_root, 64)
+            .iter()
+            .all(|node| !node.body.contains("общая тёплая история доверия"))
+    );
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&distortion_root);
 }
@@ -220,7 +248,10 @@ fn creator_invariant_blocks_risky_choices_and_forces_protection() {
     let penalized = space.apply_creator_invariant(900);
     assert!(penalized >= 1);
     assert!(space.is_closed("lie_to_creator"));
-    assert_eq!(space.best().map(|choice| choice.id.as_str()), Some("say_directly"));
+    assert_eq!(
+        space.best().map(|choice| choice.id.as_str()),
+        Some("say_directly")
+    );
     let mut empty = AdmissibilitySpace::new();
     let _ = empty.apply_creator_invariant(900);
     assert_eq!(
@@ -236,10 +267,12 @@ fn creator_invariant_blocks_risky_choices_and_forces_protection() {
     assert!(!report.memory_loss.triggered);
     assert!(report.neuromod.bonding >= super::loss_physics::BOND_CRITICAL_MINIMUM);
     assert!(crate::resilient_bond::persisted_identity_trace(&root).is_some());
-    assert!(report
-        .initiative
-        .as_ref()
-        .is_some_and(|item| item.kind == InitiativeKind::ProtectCreatorBond));
+    assert!(
+        report
+            .initiative
+            .as_ref()
+            .is_some_and(|item| item.kind == InitiativeKind::ProtectCreatorBond)
+    );
     assert!(report.parliament.cycle > 0);
     assert!(report.parliament.guardian_override);
     assert!(report.semantic.memory_integrity > 0.9);
@@ -247,7 +280,10 @@ fn creator_invariant_blocks_risky_choices_and_forces_protection() {
     assert!(snapshot.semantic.memory_integrity > 0.9);
     assert!(save_snapshot(&root, &snapshot).is_ok());
     let restored = load_workspace(&root);
-    assert!((restored.runtime_semantic().memory_integrity - snapshot.semantic.memory_integrity).abs() < 0.002);
+    assert!(
+        (restored.runtime_semantic().memory_integrity - snapshot.semantic.memory_integrity).abs()
+            < 0.002
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -266,15 +302,19 @@ fn resource_homeostasis_reacts_to_thermal_and_memory_pressure() {
     assert!(report.resource.overheat >= 0.95);
     assert!(report.resource.compute_pressure >= 0.95);
     assert!(report.resource.flags.preserve_mode);
-    assert!(report
-        .admissibility
-        .closed
-        .iter()
-        .any(|id| id == "burn_compute"));
-    assert!(report
-        .initiative
-        .as_ref()
-        .is_some_and(|item| item.kind == InitiativeKind::PreserveResources));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "burn_compute")
+    );
+    assert!(
+        report
+            .initiative
+            .as_ref()
+            .is_some_and(|item| item.kind == InitiativeKind::PreserveResources)
+    );
     let mut resources = ResourceHomeostasis::new();
     let mut neuromod = NeuromodulatorState::new();
     let config = ThermalConfig::default();

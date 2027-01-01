@@ -46,11 +46,7 @@ pub struct AdmissibilityContext<'a> {
 
 pub fn resolve_admissibility(context: &AdmissibilityContext<'_>) -> AdmissibilitySummary {
     if let Some(record) = context.distortion {
-        let plan_names: Vec<String> = context
-            .plans
-            .iter()
-            .map(|plan| plan.name.clone())
-            .collect();
+        let plan_names: Vec<String> = context.plans.iter().map(|plan| plan.name.clone()).collect();
         return crate::dialogue_plans::assess_deception_with_threat(
             context.text,
             record,

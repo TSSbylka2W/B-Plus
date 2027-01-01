@@ -32,15 +32,28 @@ fn live_care_surfaces_proactive_initiative_under_overload() {
         fullscreen_3d: false,
     };
     let events = vec![
-        SensoryEvent::new(SensoryKind::CompilerError, "", "error[E0308]: mismatched types"),
+        SensoryEvent::new(
+            SensoryKind::CompilerError,
+            "",
+            "error[E0308]: mismatched types",
+        ),
         SensoryEvent::new(SensoryKind::FileModified, "crates/demo.rs", "save"),
     ];
-    observe_care(&mut workspace, &mut cognitive, &events, &sample, 2, &mut report);
+    observe_care(
+        &mut workspace,
+        &mut cognitive,
+        &events,
+        &sample,
+        2,
+        &mut report,
+    );
     assert_eq!(report.proactive_care_actions, 1);
     assert_eq!(report.last_care_target, "compiler_bottleneck");
-    assert!(cognitive
-        .initiative
-        .as_ref()
-        .is_some_and(|item| item.kind == crate::agency::InitiativeKind::ProactiveCare));
+    assert!(
+        cognitive
+            .initiative
+            .as_ref()
+            .is_some_and(|item| item.kind == crate::agency::InitiativeKind::ProactiveCare)
+    );
     let _ = fs::remove_dir_all(&root);
 }

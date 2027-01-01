@@ -9,8 +9,8 @@ fn attention_backward(
     shape: (usize, usize, usize, usize),
 ) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
     let (rows, dim, heads, head_dim) = shape;
-    let norm = 1.0
-        / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
+    let norm =
+        1.0 / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
     let mut grad_query = vec![0.0_f32; rows * dim];
     let mut grad_key = vec![0.0_f32; rows * dim];
     let mut grad_value = vec![0.0_f32; rows * dim];
@@ -39,8 +39,7 @@ fn attention_backward(
                 let prob = cache.probs[(head * rows + row) * rows + source];
                 let dscore = prob * (*value - weighted) * norm;
                 let key_row = &cache.k[source * dim + base..source * dim + base + head_dim];
-                let grad_query_row =
-                    &mut grad_query[row * dim + base..row * dim + base + head_dim];
+                let grad_query_row = &mut grad_query[row * dim + base..row * dim + base + head_dim];
                 let grad_key_row =
                     &mut grad_key[source * dim + base..source * dim + base + head_dim];
                 for slot in 0..head_dim {

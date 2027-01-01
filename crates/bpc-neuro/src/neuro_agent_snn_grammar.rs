@@ -17,15 +17,19 @@ pub(super) struct AllowedToken {
 
 fn token_for_text(tokenizer: &CodeTokenizer, text: &str) -> Option<u32> {
     if let Some(id) = tokenizer.token_id(text)
-        && tokenizer.token_str(id).is_some_and(|piece| !piece.is_empty())
+        && tokenizer
+            .token_str(id)
+            .is_some_and(|piece| !piece.is_empty())
     {
         return Some(id);
     }
     let ids = tokenizer.encode(text);
     if ids.len() == 1 {
-        ids.first()
-            .copied()
-            .filter(|id| tokenizer.token_str(*id).is_some_and(|piece| !piece.is_empty()))
+        ids.first().copied().filter(|id| {
+            tokenizer
+                .token_str(*id)
+                .is_some_and(|piece| !piece.is_empty())
+        })
     } else {
         None
     }
@@ -222,10 +226,7 @@ fn completion_tokens(context: &DecodeContext<'_>, beam: &Beam) -> Vec<AllowedTok
     out
 }
 
-pub(super) fn allowed_tokens(
-    context: &DecodeContext<'_>,
-    beam: &Beam,
-) -> Vec<AllowedToken> {
+pub(super) fn allowed_tokens(context: &DecodeContext<'_>, beam: &Beam) -> Vec<AllowedToken> {
     match beam.phase {
         Phase::Header => {
             let mut out = Vec::new();

@@ -23,14 +23,13 @@ fn item_expr(renderer: &Renderer, base: String, extra: &[IrExpr]) -> String {
     parts.join(" + ")
 }
 
-pub fn render_loop(
-    loop_node: &IrLoop,
-    renderer: &Renderer,
-    indent: usize,
-    out: &mut Vec<String>,
-) {
+pub fn render_loop(loop_node: &IrLoop, renderer: &Renderer, indent: usize, out: &mut Vec<String>) {
     let pad = "    ".repeat(indent);
-    let semi = if renderer.language == CodeLanguage::Rust { ";" } else { "" };
+    let semi = if renderer.language == CodeLanguage::Rust {
+        ";"
+    } else {
+        ""
+    };
     match loop_node {
         IrLoop::Range {
             var,
@@ -40,7 +39,11 @@ pub fn render_loop(
             ty,
             item,
         } => {
-            let init_ty = if ty.trim().is_empty() { renderer.ty.clone() } else { ty.clone() };
+            let init_ty = if ty.trim().is_empty() {
+                renderer.ty.clone()
+            } else {
+                ty.clone()
+            };
             let init_prefix = match renderer.language {
                 CodeLanguage::BPlus => format!("{pad}var {acc}: {init_ty} = 0"),
                 CodeLanguage::Rust => format!("{pad}let mut {acc}: {init_ty} = 0;"),
@@ -63,7 +66,11 @@ pub fn render_loop(
             extra,
             bound,
         } => {
-            let init_ty = if ty.trim().is_empty() { renderer.ty.clone() } else { ty.clone() };
+            let init_ty = if ty.trim().is_empty() {
+                renderer.ty.clone()
+            } else {
+                ty.clone()
+            };
             let init_prefix = match renderer.language {
                 CodeLanguage::BPlus => format!("{pad}var {acc}: {init_ty} = 0"),
                 CodeLanguage::Rust => format!("{pad}let mut {acc}: {init_ty} = 0;"),
@@ -106,7 +113,13 @@ fn index_step(index: &str, language: CodeLanguage, pad: &str) -> String {
     }
 }
 
-fn item_access(source: &str, index: &str, ty: &str, string_source: bool, language: CodeLanguage) -> String {
+fn item_access(
+    source: &str,
+    index: &str,
+    ty: &str,
+    string_source: bool,
+    language: CodeLanguage,
+) -> String {
     match language {
         CodeLanguage::Rust if string_source => {
             format!("({source}).as_bytes()[{index}] as {ty}")
@@ -151,7 +164,11 @@ pub fn render_collection(
         spec.string_source,
         renderer.language,
     );
-    let semi = if renderer.language == CodeLanguage::Rust { ";" } else { "" };
+    let semi = if renderer.language == CodeLanguage::Rust {
+        ";"
+    } else {
+        ""
+    };
     out.push(format!("{pad}    let {}: {ty} = {item}{semi}", spec.item));
     let body = renderer.expr(&spec.body, true);
     let update = format!("{} = {} {} {body}", spec.acc, spec.acc, spec.op);
@@ -164,7 +181,10 @@ pub fn render_collection(
         out.push(format!("{pad}    {update}{semi}"));
     }
     if scan && let Some(target) = &spec.target {
-        out.push(format!("{pad}    {target}[{}] = {}{semi}", spec.index, spec.acc));
+        out.push(format!(
+            "{pad}    {target}[{}] = {}{semi}",
+            spec.index, spec.acc
+        ));
     }
     if rust {
         out.push(index_step(&spec.index, renderer.language, &pad));

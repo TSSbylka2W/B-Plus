@@ -23,6 +23,7 @@ pub fn compile_pe_bench(
     compile_pe_inner(program, StartMode::Bench(&spec))
 }
 
+#[derive(Clone, Copy)]
 pub enum StartMode<'a> {
     Program,
     Bench(&'a crate::codegen_pe_bench::BenchSpec<'a>),
@@ -62,20 +63,10 @@ pub fn assemble(program: &MirProgram, mode: StartMode<'_>) -> Result<Assembled, 
     match &mode {
         StartMode::Program => emit_start(&mut asm, &layout, program, &imports, network)?,
         StartMode::Bench(spec) => crate::codegen_pe_bench::emit_start_bench(
-            &mut asm,
-            &layout,
-            program,
-            &imports,
-            network,
-            spec,
+            &mut asm, &layout, program, &imports, network, spec,
         )?,
         StartMode::JitBench(spec) => crate::codegen_pe_bench::emit_start_bench_jit(
-            &mut asm,
-            &layout,
-            program,
-            &imports,
-            network,
-            spec,
+            &mut asm, &layout, program, &imports, network, spec,
         )?,
     }
     for function in &program.functions {

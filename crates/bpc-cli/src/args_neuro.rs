@@ -231,7 +231,10 @@ where
         } else if let Some(value) = flag_value(&arg, "--iterations") {
             iterations = Some(parse_usize(&value, "--iterations")?);
         } else if arg == "--iterations" {
-            iterations = Some(parse_usize(&next_value(iter, "--iterations")?, "--iterations")?);
+            iterations = Some(parse_usize(
+                &next_value(iter, "--iterations")?,
+                "--iterations",
+            )?);
         } else if arg.starts_with('-') {
             return Err(format!("unknown option `{arg}`"));
         } else {
@@ -239,7 +242,11 @@ where
         }
     }
     if let Some(task) = task {
-        if std_only || language.is_some() || target.is_some() || signature.is_some() || test.is_some()
+        if std_only
+            || language.is_some()
+            || target.is_some()
+            || signature.is_some()
+            || test.is_some()
         {
             return Err("`--task` cannot be combined with `--std` or inline task flags".to_owned());
         }
@@ -356,9 +363,9 @@ where
     Ok(Command::NeuroMigrate { root, iterations })
 }
 
+mod args_neuro_part1;
 #[cfg(test)]
 mod tests;
-mod args_neuro_part1;
 pub use self::args_neuro_part1::*;
 mod args_neuro_part2;
 pub use self::args_neuro_part2::*;

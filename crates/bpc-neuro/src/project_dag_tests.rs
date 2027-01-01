@@ -10,7 +10,10 @@ fn decomposes_generic_explicit_modules_into_dependency_dag() {
     assert_eq!(module_count(&dag), 2);
     assert_eq!(dag.modules[0].path, "src/parser_tokens.rs");
     assert!(!dag.workspace);
-    assert_eq!(dag.modules[1].dependencies, vec!["parser_tokens".to_owned()]);
+    assert_eq!(
+        dag.modules[1].dependencies,
+        vec!["parser_tokens".to_owned()]
+    );
     assert!(dag.validate().is_empty(), "{:?}", dag.validate());
     assert_eq!(
         dag.topological_order(),

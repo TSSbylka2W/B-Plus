@@ -31,10 +31,11 @@ struct MigrateStats {
 }
 
 fn strict_errors(source: &str, file: &str) -> Vec<String> {
-    let outcome = crate::pipeline::frontend(source, file).and_then(|(program, resolution, checked)| {
-        bpc_strict::check_strict(&program, &resolution, &checked, file)
-            .map_err(|error| error.into_diagnostics())
-    });
+    let outcome =
+        crate::pipeline::frontend(source, file).and_then(|(program, resolution, checked)| {
+            bpc_strict::check_strict(&program, &resolution, &checked, file)
+                .map_err(|error| error.into_diagnostics())
+        });
     match outcome {
         Ok(()) => Vec::new(),
         Err(items) => items
@@ -49,7 +50,10 @@ fn collect_files(directory: &Path, root: &Path, out: &mut Vec<SourceFile>) -> Re
         .map_err(|error| CliError::io(format!("cannot read {}: {error}", directory.display())))?;
     for entry in entries.flatten() {
         let path = entry.path();
-        let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+        let name = path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
         if path.is_dir() {
             if name.starts_with('.') || name == "target" || name == "node_modules" {
                 continue;
@@ -125,8 +129,12 @@ fn run_file(
     if let Ok(result) = outcome.as_ref() {
         stats.iterations = stats.iterations.saturating_add(result.iterations);
         stats.stdp_updates = stats.stdp_updates.saturating_add(result.stdp_updates);
-        stats.formulas_found = stats.formulas_found.saturating_add(result.optimization_formulas.len());
-        stats.optimizations = stats.optimizations.saturating_add(result.optimizations_applied.len());
+        stats.formulas_found = stats
+            .formulas_found
+            .saturating_add(result.optimization_formulas.len());
+        stats.optimizations = stats
+            .optimizations
+            .saturating_add(result.optimizations_applied.len());
         if result.success && strict_errors(&result.code, &file_text).is_empty() {
             final_source = Some(result.code.clone());
         }
@@ -143,12 +151,11 @@ fn run_file(
         final_source = Some(candidate);
     }
     let Some(code) = final_source else {
-        let outcome = outcome.map_err(|error| {
-            bpc_neuro::NeuroError::Model(error.to_string())
-        });
-        let diagnostics = outcome
-            .as_ref()
-            .map_or_else(|error| error.to_string(), |result| result.diagnostics.clone());
+        let outcome = outcome.map_err(|error| bpc_neuro::NeuroError::Model(error.to_string()));
+        let diagnostics = outcome.as_ref().map_or_else(
+            |error| error.to_string(),
+            |result| result.diagnostics.clone(),
+        );
         let errors = if fixed_errors.is_empty() {
             strict_errors(&fixed, &file_text)
         } else {
@@ -172,22 +179,35 @@ fn run_file(
     if let Err(error) = bpc_neuro::safety_guard::guard_write(root, &file.path, &code) {
         stats.hard = stats.hard.saturating_add(1);
         let detail = format!("cannot write migrated source: {error}");
-        let _ = writeln!(log, "HARD {} detail={}", file.relative, compact(&detail, 240));
+        let _ = writeln!(
+            log,
+            "HARD {} detail={}",
+            file.relative,
+            compact(&detail, 240)
+        );
         return Some(format!("{}\n{}\n", file.relative, detail));
     }
     let tokens_before = tokenizer.encode(&file.source).len();
     let tokens_after = tokenizer.encode(&code).len();
-    stats.tokens_saved = stats.tokens_saved.saturating_add(tokens_before.saturating_sub(tokens_after));
+    stats.tokens_saved = stats
+        .tokens_saved
+        .saturating_add(tokens_before.saturating_sub(tokens_after));
     let hits = outcome
         .as_ref()
         .map_or_default(|result| result.optimizations_applied.clone());
-    let reward = outcome.as_ref().map_or(1000, |result| result.best_reward_milli);
+    let reward = outcome
+        .as_ref()
+        .map_or(1000, |result| result.best_reward_milli);
     let _ = writeln!(
         log,
         "OK {} reward={} optimizations={} tokens_saved={}",
         file.relative,
         reward,
-        if hits.is_empty() { "none".to_owned() } else { hits.join(",") },
+        if hits.is_empty() {
+            "none".to_owned()
+        } else {
+            hits.join(",")
+        },
         tokens_before.saturating_sub(tokens_after)
     );
     stats.closed = stats.closed.saturating_add(1);
@@ -240,13 +260,7 @@ pub fn run(root: &str, iterations: usize) -> Result<u8, CliError> {
     let mut log = String::new();
     for file in &files {
         if let Some(entry) = run_file(
-            root_path,
-            &mut brain,
-            &tokenizer,
-            file,
-            iterations,
-            &mut stats,
-            &mut log,
+            root_path, &mut brain, &tokenizer, file, iterations, &mut stats, &mut log,
         ) {
             hard_entries.push_str(&entry);
         }

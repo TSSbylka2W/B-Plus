@@ -96,7 +96,10 @@ impl Arena {
             let signed_right = as_signed(right, width);
             let quotient = signed_left.wrapping_div(signed_right).cast_unsigned();
             let remainder = signed_left.wrapping_rem(signed_right).cast_unsigned();
-            return (self.bv_const_width(quotient), self.bv_const_width(remainder));
+            return (
+                self.bv_const_width(quotient),
+                self.bv_const_width(remainder),
+            );
         }
         if let Some(divisor) = Self::is_const(b)
             && self.width() == 64

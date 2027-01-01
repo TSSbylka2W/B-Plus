@@ -169,7 +169,12 @@ pub fn respond(
 }
 
 pub fn respond_json(stream: &mut TcpStream, status: u16, body: &str) -> io::Result<()> {
-    respond(stream, status, "application/json; charset=utf-8", body.as_bytes())
+    respond(
+        stream,
+        status,
+        "application/json; charset=utf-8",
+        body.as_bytes(),
+    )
 }
 
 pub fn start_sse(stream: &mut TcpStream) -> io::Result<()> {

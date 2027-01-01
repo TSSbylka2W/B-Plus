@@ -129,7 +129,10 @@ impl Default for ExamConfig {
 }
 
 pub fn all_cases() -> Vec<&'static BenchCase> {
-    HARD_BENCHMARK_CASES.iter().chain(HARD_V3_CASES.iter()).collect()
+    HARD_BENCHMARK_CASES
+        .iter()
+        .chain(HARD_V3_CASES.iter())
+        .collect()
 }
 
 pub fn task_for(case: &BenchCase, seed: u64, batch: usize, iterations: usize) -> AgentTask {
@@ -159,7 +162,11 @@ fn exam_root(case: &BenchCase, sample: usize) -> PathBuf {
 }
 
 fn case_seed(base: u64, sample: usize) -> u64 {
-    base.wrapping_add(u64::try_from(sample).unwrap_or(0).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+    base.wrapping_add(
+        u64::try_from(sample)
+            .unwrap_or(0)
+            .wrapping_mul(0x9e37_79b9_7f4a_7c15),
+    )
 }
 
 fn exam_brain(root: &Path) -> BrainModel {

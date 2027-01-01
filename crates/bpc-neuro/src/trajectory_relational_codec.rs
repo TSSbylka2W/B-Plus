@@ -81,7 +81,11 @@ fn fmt_f32(value: f32) -> String {
 }
 
 fn fmt_list(values: &[f32]) -> String {
-    values.iter().map(|value| fmt_f32(*value)).collect::<Vec<String>>().join(",")
+    values
+        .iter()
+        .map(|value| fmt_f32(*value))
+        .collect::<Vec<String>>()
+        .join(",")
 }
 
 fn note_from_index(index: usize) -> SocialNote {
@@ -134,8 +138,16 @@ pub fn encode_extra(snapshot: &TrajectorySnapshot) -> String {
         n.endorphin_base,
     ];
     let state = [
-        if snapshot.identity_guard { 1.0_f32 } else { 0.0_f32 },
-        if snapshot.deep_bond_committed { 1.0_f32 } else { 0.0_f32 },
+        if snapshot.identity_guard {
+            1.0_f32
+        } else {
+            0.0_f32
+        },
+        if snapshot.deep_bond_committed {
+            1.0_f32
+        } else {
+            0.0_f32
+        },
         snapshot.last_unresolved,
     ];
     let mut out = format!(

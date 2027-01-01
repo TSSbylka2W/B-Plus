@@ -53,7 +53,11 @@ fn write_weights(out: &mut impl Write, weights: &[i8]) -> Result<()> {
     let mut buffer = Vec::with_capacity(WRITE_CHUNK);
     for chunk in weights.chunks(WRITE_CHUNK) {
         buffer.clear();
-        buffer.extend(chunk.iter().map(|value| u8::from_ne_bytes(value.to_ne_bytes())));
+        buffer.extend(
+            chunk
+                .iter()
+                .map(|value| u8::from_ne_bytes(value.to_ne_bytes())),
+        );
         out.write_all(&buffer)
             .map_err(|error| NeuroError::Io(format!("cannot write brain payload: {error}")))?;
     }
@@ -66,12 +70,16 @@ fn read_weights(file: &mut impl Read, count: usize) -> Result<Vec<i8>> {
     let mut remaining = count;
     while remaining > 0 {
         let take = remaining.min(buffer.len());
-        let target = buffer.get_mut(..take).ok_or_else(|| {
-            NeuroError::Format("brain read buffer mismatch".to_owned())
-        })?;
+        let target = buffer
+            .get_mut(..take)
+            .ok_or_else(|| NeuroError::Format("brain read buffer mismatch".to_owned()))?;
         file.read_exact(target)
             .map_err(|error| NeuroError::Io(format!("cannot read brain payload: {error}")))?;
-        weights.extend(target.iter().map(|value| i8::from_ne_bytes(value.to_ne_bytes())));
+        weights.extend(
+            target
+                .iter()
+                .map(|value| i8::from_ne_bytes(value.to_ne_bytes())),
+        );
         remaining = remaining.saturating_sub(take);
     }
     Ok(weights)
@@ -80,7 +88,9 @@ fn read_weights(file: &mut impl Read, count: usize) -> Result<Vec<i8>> {
 impl BrainModel {
     pub fn save_path(&self, path: &Path) -> Result<()> {
         if self.weights.len() != self.shape.params() {
-            return Err(NeuroError::Format("brain weights length mismatch".to_owned()));
+            return Err(NeuroError::Format(
+                "brain weights length mismatch".to_owned(),
+            ));
         }
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)
@@ -121,7 +131,8 @@ impl BrainModel {
                 return Err(NeuroError::Format("brain header too short".to_owned()));
             };
             let copy_len = prefix.len().min(12);
-            if let (Some(dst), Some(src)) = (head.get_mut(..copy_len), prefix.get(4..4 + copy_len)) {
+            if let (Some(dst), Some(src)) = (head.get_mut(..copy_len), prefix.get(4..4 + copy_len))
+            {
                 dst.copy_from_slice(src);
             }
             let mut tail = [0_u8; 4];

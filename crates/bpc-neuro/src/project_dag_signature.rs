@@ -117,7 +117,10 @@ fn parse_item(segment: &str) -> Option<FunctionNode> {
         let close = matching_close(tail, open, '(', ')')?;
         let inner = tail.get(open.saturating_add(1)..close).unwrap_or("");
         params = parse_params(inner);
-        tail = tail.get(close.saturating_add(1)..).unwrap_or("").trim_start();
+        tail = tail
+            .get(close.saturating_add(1)..)
+            .unwrap_or("")
+            .trim_start();
     }
     if let Some(after_arrow) = tail.strip_prefix("->") {
         let text = after_arrow.trim();
@@ -156,7 +159,9 @@ pub fn parse_functions(text: &str) -> Vec<FunctionNode> {
         let pieces: Vec<&str> = if strong {
             vec![raw]
         } else {
-            raw.split(" and ").flat_map(|item| item.split(" и ")).collect()
+            raw.split(" and ")
+                .flat_map(|item| item.split(" и "))
+                .collect()
         };
         for piece in pieces {
             let Some(node) = parse_item(piece) else {

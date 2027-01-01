@@ -273,8 +273,8 @@ pub fn type_compatible(param_type: &str, return_type: &str) -> bool {
 pub fn operator_for(return_type: &str) -> &'static str {
     match return_type.trim() {
         "bool" => " == ",
-        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
-        | "f32" | "f64" => " + ",
+        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize" | "f32"
+        | "f64" => " + ",
         _ => "",
     }
 }
@@ -283,8 +283,8 @@ pub fn literal_candidates(return_type: &str) -> &'static [&'static str] {
     match return_type.trim() {
         "bool" => &["true", "false"],
         "string" | "&str" => &["\"\""],
-        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize"
-        | "f32" | "f64" => &["0", "1"],
+        "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize" | "f32"
+        | "f64" => &["0", "1"],
         _ => &[],
     }
 }

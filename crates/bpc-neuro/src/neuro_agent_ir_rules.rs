@@ -103,9 +103,7 @@ fn parse_guard_segment(segment: &str, rules: &mut ParsedRules) {
     let (ret_part, fallback_part) = split_fallback_marker(strip_return_word(ret_text));
     let ret_clean = trim_clause(ret_part);
     let cond = trim_clause(cond_text);
-    if let (Some(condition), Some(value)) =
-        (parse_expr_text(cond), parse_expr_text(ret_clean))
-    {
+    if let (Some(condition), Some(value)) = (parse_expr_text(cond), parse_expr_text(ret_clean)) {
         rules.guards.push((condition.clone(), value.clone()));
         rules.steps.push(RuleStep::Guard {
             cond: condition,

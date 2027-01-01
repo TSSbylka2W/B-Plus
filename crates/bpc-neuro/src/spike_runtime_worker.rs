@@ -1,9 +1,9 @@
 use crate::liquid_time::{LiquidClock, LiquidNeuron, finite_f32, u32_to_f32};
+use crate::spike_bus::{KIND_RESONANCE, Spike, SpikeBus};
 use crate::spike_runtime::{
     CIRCUIT_COUNT, Circuit, MAX_LOGICAL_THREADS, SYNAPTIC_TAU_MILLIS, SpikeRuntimeConfig,
     circuit_lanes,
 };
-use crate::spike_bus::{KIND_RESONANCE, Spike, SpikeBus};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
@@ -129,7 +129,11 @@ fn decay_resonance(shared: &Shared, dt_millis: f32, now_micros: u64) {
 fn leader_exchange(shared: &Shared, idx: usize) -> f32 {
     let mut charge = 0.0_f32;
     for spike in shared.bus.drain(idx) {
-        let gain = if spike.kind == KIND_RESONANCE { 0.25 } else { 0.22 };
+        let gain = if spike.kind == KIND_RESONANCE {
+            0.25
+        } else {
+            0.22
+        };
         charge = finite_f32(spike.magnitude).mul_add(gain, charge);
     }
     let pending_bits = shared.pending_input[idx].swap(0, Ordering::AcqRel);

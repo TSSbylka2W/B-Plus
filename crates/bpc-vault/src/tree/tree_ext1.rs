@@ -1,4 +1,7 @@
-use super::{Path, Node, RawEntry, source_files, fs, raw_entry_with_path, FileCalls, called_by, format_calls, format_tree_entry, TreeEntry, emit_chunks};
+use super::{
+    FileCalls, Node, Path, RawEntry, TreeEntry, called_by, emit_chunks, format_calls,
+    format_tree_entry, fs, raw_entry_with_path, source_files,
+};
 pub fn tree_nodes(root: &Path) -> Vec<Node> {
     let raw: Vec<RawEntry> = source_files(root)
         .iter()

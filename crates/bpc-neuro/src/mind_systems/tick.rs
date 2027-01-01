@@ -55,17 +55,20 @@ fn vault_node_count(root: &Path) -> usize {
     load_index_shared(root).map_or(0, |vault| vault.nodes.len())
 }
 
-fn chaos_level(
-    prediction_magnitude: f32,
-    resource: &ResourceReport,
-) -> f32 {
+fn chaos_level(prediction_magnitude: f32, resource: &ResourceReport) -> f32 {
     let prediction = if prediction_magnitude.is_finite() {
         prediction_magnitude.clamp(0.0, 2.0)
     } else {
         2.0
     };
     let gross = if prediction >= GROSS_ERROR_THRESHOLD {
-        resource.stress.mul_add(0.25, (prediction - GROSS_ERROR_THRESHOLD).mul_add(0.6, 0.45)).min(1.0)
+        resource
+            .stress
+            .mul_add(
+                0.25,
+                (prediction - GROSS_ERROR_THRESHOLD).mul_add(0.6, 0.45),
+            )
+            .min(1.0)
     } else {
         0.0
     };
@@ -79,9 +82,7 @@ fn chaos_level(
 }
 
 fn creator_reason(threat_milli: i32) -> String {
-    format!(
-        "угроза доверию и общей памяти с создателем: threat_milli={threat_milli}"
-    )
+    format!("угроза доверию и общей памяти с создателем: threat_milli={threat_milli}")
 }
 
 fn resource_reason(report: &ResourceReport) -> String {
@@ -104,10 +105,15 @@ impl GlobalWorkspace {
             prediction_magnitude,
             life_nodes,
         } = input;
-        let presence = self
+        let presence = self.presence.tick(
+            now_millis,
+            input_presence.contact,
+            life_nodes,
+            &mut self.neuromod,
+        );
+        let _ = self
             .presence
-            .tick(now_millis, input_presence.contact, life_nodes, &mut self.neuromod);
-        let _ = self.presence.apply_to_geodesic(geodesic, &mut self.neuromod);
+            .apply_to_geodesic(geodesic, &mut self.neuromod);
         let raw_bonding = self.neuromod.bonding;
         let _ = crate::resilient_bond::stabilize_bond(
             root,
@@ -156,24 +162,19 @@ impl GlobalWorkspace {
         });
         apply_parliament_bias(&decision, &mut self.neuromod);
         let priority = if input_presence.dialogue {
-            crate::admissibility_priority::unconditional_priority_milli(
-                &decision,
-                &self.neuromod,
-            )
+            crate::admissibility_priority::unconditional_priority_milli(&decision, &self.neuromod)
         } else {
             0
         };
         let threat_milli = base_threat_milli;
         let creator_active = self.creator_guard.observe(threat_milli);
-        let loss = self
-            .runtime
-            .apply_loss_physics(
-                root,
-                self.neuromod.bonding,
-                distortion_active,
-                chaos_level(prediction_magnitude, &resource),
-                now_millis,
-            );
+        let loss = self.runtime.apply_loss_physics(
+            root,
+            self.neuromod.bonding,
+            distortion_active,
+            chaos_level(prediction_magnitude, &resource),
+            now_millis,
+        );
         let body = DigitalBody::observe(root, sample.as_ref(), &resource, &loss, &self.neuromod);
         let stagnation = self.evolution.observe(now_millis, geodesic, text);
         MindCycle {
@@ -217,14 +218,14 @@ impl GlobalWorkspace {
             return existing;
         }
         if cycle.creator_active {
-            return Some(
-                self.agency
-                    .protect_creator(creator_reason(cycle.creator_threat_milli), CREATOR_GUARD_PRIORITY),
-            );
+            return Some(self.agency.protect_creator(
+                creator_reason(cycle.creator_threat_milli),
+                CREATOR_GUARD_PRIORITY,
+            ));
         }
         if cycle.stagnation.alert {
-            let scaled = u32::try_from(cycle.stagnation.stagnation_milli.clamp(0, 1000))
-                .unwrap_or(0);
+            let scaled =
+                u32::try_from(cycle.stagnation.stagnation_milli.clamp(0, 1000)).unwrap_or(0);
             let urgency = crate::liquid_time::u32_to_f32(scaled / 2 + 400) / 1000.0;
             return Some(
                 self.agency
@@ -236,7 +237,10 @@ impl GlobalWorkspace {
             .is_some_and(|item| item.kind == InitiativeKind::ProtectCreatorBond);
         if cycle.resource.flags.preserve_mode && !protected {
             let urgency = cycle.resource.stress.max(0.5);
-            return Some(self.agency.preserve(urgency, resource_reason(&cycle.resource)));
+            return Some(
+                self.agency
+                    .preserve(urgency, resource_reason(&cycle.resource)),
+            );
         }
         existing
     }

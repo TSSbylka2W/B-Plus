@@ -1,4 +1,8 @@
-use super::{MirFunction, HashMap, FunctionId, BuiltinFunction, verify_after_pass, instr_count, MAX_HEAVY_INSTRS, optimize_function_core, optimize_function_before_polyhedral, profile_pass, MirInstr, MirVReg};
+use super::{
+    BuiltinFunction, FunctionId, HashMap, MAX_HEAVY_INSTRS, MirFunction, MirInstr, MirVReg,
+    instr_count, optimize_function_before_polyhedral, optimize_function_core, profile_pass,
+    verify_after_pass,
+};
 pub fn vectorize_and_split(
     function: &mut MirFunction,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
@@ -59,12 +63,7 @@ fn tv_snapshot(_: &MirFunction) -> Option<MirFunction> {
 }
 
 #[cfg(not(debug_assertions))]
-fn tv_check(
-    _: Option<MirFunction>,
-    _: &MirFunction,
-    _: &HashMap<FunctionId, BuiltinFunction>,
-) {
-}
+fn tv_check(_: Option<MirFunction>, _: &MirFunction, _: &HashMap<FunctionId, BuiltinFunction>) {}
 
 pub fn optimize_function(
     function: &mut MirFunction,

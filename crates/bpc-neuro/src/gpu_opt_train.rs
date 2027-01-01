@@ -54,9 +54,7 @@ struct MeasureError {
 fn input_word(index: usize, cycle: usize) -> u32 {
     let i = u32::try_from(index).unwrap_or(u32::MAX);
     let c = u32::try_from(cycle).unwrap_or(0);
-    i.wrapping_mul(1_664_525)
-        .wrapping_add(1_013_904_223)
-        ^ c.wrapping_mul(2_654_435_761)
+    i.wrapping_mul(1_664_525).wrapping_add(1_013_904_223) ^ c.wrapping_mul(2_654_435_761)
 }
 
 fn make_input(size: usize, cycle: usize) -> Vec<u32> {
@@ -125,7 +123,11 @@ fn reward_delta(candidate_ms: f64, reference_ms: f64) -> i64 {
     format!("{scaled:.0}").parse::<i64>().unwrap_or(0)
 }
 
-fn measure(input: &[u32], knobs: GpuKnobs, report: &mut OptTwistReport) -> Result<f64, MeasureError> {
+fn measure(
+    input: &[u32],
+    knobs: GpuKnobs,
+    report: &mut OptTwistReport,
+) -> Result<f64, MeasureError> {
     report.gpu_runs = report.gpu_runs.saturating_add(1);
     match run_verified(input, knobs) {
         Ok(result) => {
@@ -186,7 +188,7 @@ fn fail_trial(
     cycle: usize,
     trial: &Trial,
     knobs: GpuKnobs,
-    error: MeasureError,
+    error: &MeasureError,
 ) {
     if error.unavailable {
         report.gpu_unavailable = true;
@@ -214,7 +216,7 @@ fn run_trial(
     let candidate_ms = match measure(&input, knobs, report) {
         Ok(value) => value,
         Err(error) => {
-            fail_trial(report, log_path, cycle, trial, knobs, error);
+            fail_trial(report, log_path, cycle, trial, knobs, &error);
             return;
         }
     };

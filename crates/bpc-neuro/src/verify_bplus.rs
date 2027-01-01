@@ -26,8 +26,7 @@ fn strict_diagnostics(
     if let Err(error) = bpc_strict::check_strict(program, resolution, checked, file) {
         return convert(error.into_diagnostics(), len, false);
     }
-    let hard =
-        bpc_strict::check_hard_style_with_source(program, resolution, checked, file, source);
+    let hard = bpc_strict::check_hard_style_with_source(program, resolution, checked, file, source);
     convert(hard, len, false)
 }
 

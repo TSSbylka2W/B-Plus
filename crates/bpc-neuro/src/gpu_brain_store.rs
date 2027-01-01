@@ -1,8 +1,8 @@
 use crate::brain_model::BrainModel;
 use crate::gpu_brain::{BrainOp, BrainTrainReport, GPU_LAYERS};
 use crate::gpu_snn_io::{
-    GpuContext, bind_entry, bytes_to_u32, i32_bytes, make_pipeline, read_buffer,
-    storage_buffer, uniform_buffer, u32_bytes, weight_bytes,
+    GpuContext, bind_entry, bytes_to_u32, i32_bytes, make_pipeline, read_buffer, storage_buffer,
+    u32_bytes, uniform_buffer, weight_bytes,
 };
 use crate::snn_trainer_types::{WEIGHT_MAX, WEIGHT_MIN};
 use crate::{NeuroError, Result, usize_to_u32};
@@ -127,7 +127,11 @@ fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize
         };
         let delta = i32::from(now) - i32::from(old);
         if delta != 0 {
-            delta_ops.push(BrainOp { layer, index, delta });
+            delta_ops.push(BrainOp {
+                layer,
+                index,
+                delta,
+            });
             updates = updates.saturating_add(1);
         }
     }
@@ -218,7 +222,7 @@ impl BrainGpu {
     }
 
     fn dispatch_batch(
-        &mut self,
+        &self,
         model: &BrainModel,
         batch: &[usize],
         packed: &[u32],
@@ -229,11 +233,7 @@ impl BrainGpu {
         let ops_buffer = storage_buffer(device, "brain-ops", &u32_bytes(packed));
         let stats_buffer = storage_buffer(device, "brain-stats", &u32_bytes(&[0_u32; 2]));
         let config_buffer = uniform_buffer(device, "brain-config", 16);
-        queue.write_buffer(
-            &config_buffer,
-            0,
-            &config_bytes(model.shape.neurons, count),
-        );
+        queue.write_buffer(&config_buffer, 0, &config_bytes(model.shape.neurons, count));
         let bind_group = {
             let buffers: Vec<&wgpu::Buffer> = batch
                 .iter()

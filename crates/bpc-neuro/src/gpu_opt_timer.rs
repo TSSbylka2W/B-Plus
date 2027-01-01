@@ -59,7 +59,9 @@ fn f64_from_u64(value: u64) -> f64 {
 
 pub fn run_kernel(input: &[u32], knobs: &GpuKnobs) -> Result<(Vec<u32>, f64)> {
     if input.is_empty() {
-        return Err(NeuroError::Model("gpu opt harness needs non-empty input".to_owned()));
+        return Err(NeuroError::Model(
+            "gpu opt harness needs non-empty input".to_owned(),
+        ));
     }
     let (device, queue) = timestamp_device()?;
     let source = kernel_source(knobs);
@@ -75,10 +77,7 @@ pub fn run_kernel(input: &[u32], knobs: &GpuKnobs) -> Result<(Vec<u32>, f64)> {
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("gpu-opt-bind"),
         layout: &layout,
-        entries: &[
-            bind_entry(0, &input_buffer),
-            bind_entry(1, &output_buffer),
-        ],
+        entries: &[bind_entry(0, &input_buffer), bind_entry(1, &output_buffer)],
     });
     let query_set = device.create_query_set(&wgpu::QuerySetDescriptor {
         label: Some("gpu-opt-timestamps"),

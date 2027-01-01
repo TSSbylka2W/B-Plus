@@ -5,10 +5,7 @@ use crate::verify_pool::CodeLanguage;
 use std::fs;
 
 fn temp_root(label: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "bpc-neuro-extra-{label}-{}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("bpc-neuro-extra-{label}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let _ = fs::create_dir_all(root.join(".bpc"));
     root
@@ -27,7 +24,11 @@ fn plan_sum_to_emits_boundary_guard_and_loop() {
     assert!(plan.requires.require_loop);
     assert!(plan.requires.require_branch);
     assert!(plan.conditions.iter().any(|item| item == "if n <= 0"));
-    assert!(plan.conditions.iter().any(|item| item == "for index in 0..n"));
+    assert!(
+        plan.conditions
+            .iter()
+            .any(|item| item == "for index in 0..n")
+    );
 }
 
 #[test]
@@ -135,8 +136,7 @@ fn plan_builds_generic_ir_from_arbitrary_expression_and_rules() {
         "pub fn weighted(a: i64, b: i64) -> i64",
     );
     task.task = Some(
-        "let product = a * b; if a > b return product + a; otherwise return product - b"
-            .to_owned(),
+        "let product = a * b; if a > b return product + a; otherwise return product - b".to_owned(),
     );
     let plan = plan_task(&task, "");
     assert!(plan.ir.explicit_rules > 0);
@@ -163,9 +163,7 @@ fn plan_builds_ir_handler_syntax_variants() {
         "src/dispatch.rs",
         "pub fn dispatch(mode: i64, a: i64, b: i64) -> i64",
     );
-    dispatch.task = Some(
-        "match mode: 0 => a + b, 1 => a - b, otherwise => 0".to_owned(),
-    );
+    dispatch.task = Some("match mode: 0 => a + b, 1 => a - b, otherwise => 0".to_owned());
     let plan = plan_task(&dispatch, "");
     assert!(plan.ir.explicit_rules > 0);
     assert!(plan.ir.blocks.len() >= 3);
@@ -260,7 +258,11 @@ fn agent_inserts_function_and_preserves_existing_bytes() {
     let mut task = AgentTask {
         batch: 4,
         iterations: 2,
-        ..AgentTask::new(CodeLanguage::Rust, file, "pub fn add(a: i64, b: i64) -> i64")
+        ..AgentTask::new(
+            CodeLanguage::Rust,
+            file,
+            "pub fn add(a: i64, b: i64) -> i64",
+        )
     };
     task.task = Some("return a + b".to_owned());
     task.edit_mode = EditMode::InsertFn;

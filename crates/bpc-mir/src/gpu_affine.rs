@@ -50,11 +50,7 @@ impl Affine {
     fn subtract(&self, other: &Self) -> Option<Self> {
         let mut terms = self.terms.clone();
         for (key, value) in &other.terms {
-            let difference = terms
-                .get(key)
-                .copied()
-                .unwrap_or(0)
-                .checked_sub(*value)?;
+            let difference = terms.get(key).copied().unwrap_or(0).checked_sub(*value)?;
             if difference == 0 {
                 terms.remove(key);
             } else {
@@ -152,13 +148,12 @@ pub fn transfer_instr(instr: &MirInstr, state: &mut State, calls: &GpuCalls<'_>)
 
 fn shared_result(instr: &MirInstr, state: &State, calls: &GpuCalls<'_>) -> bool {
     match instr {
-        MirInstr::Copy { source, .. } | MirInstr::Cast { operand: source, .. } => {
-            state.shared.contains(source)
-        }
+        MirInstr::Copy { source, .. }
+        | MirInstr::Cast {
+            operand: source, ..
+        } => state.shared.contains(source),
         MirInstr::Offset { base, .. } | MirInstr::Index { base, .. } => state.shared.contains(base),
-        MirInstr::Call { callee, .. } => {
-            calls.at(*callee) == Some(BuiltinFunction::GpuSharedBase)
-        }
+        MirInstr::Call { callee, .. } => calls.at(*callee) == Some(BuiltinFunction::GpuSharedBase),
         _ => false,
     }
 }
@@ -169,15 +164,13 @@ fn value_result(instr: &MirInstr, state: &State, calls: &GpuCalls<'_>) -> Option
             value: MirConst::Int(bits),
             ..
         } => Some(Affine::constant((*bits).cast_signed())),
-        MirInstr::Copy { source, .. } | MirInstr::Cast { operand: source, .. } => {
-            state.values.get(source).cloned()
-        }
+        MirInstr::Copy { source, .. }
+        | MirInstr::Cast {
+            operand: source, ..
+        } => state.values.get(source).cloned(),
         MirInstr::Offset { base, bytes, .. } => state.values.get(base)?.offset(*bytes),
         MirInstr::Index {
-            base,
-            index,
-            scale,
-            ..
+            base, index, scale, ..
         } => {
             let base = state.values.get(base)?;
             let index = state.values.get(index)?;
@@ -189,10 +182,7 @@ fn value_result(instr: &MirInstr, state: &State, calls: &GpuCalls<'_>) -> Option
             ..
         } => state.values.get(operand)?.scale(-1),
         MirInstr::Binary {
-            op,
-            left,
-            right,
-            ..
+            op, left, right, ..
         } => binary_value(*op, state.values.get(left)?, state.values.get(right)?),
         MirInstr::Call { callee, .. } => call_value(calls.at(*callee)?),
         MirInstr::SlotAddr { .. } | MirInstr::GlobalAddr { .. } | MirInstr::FuncAddr { .. } => {

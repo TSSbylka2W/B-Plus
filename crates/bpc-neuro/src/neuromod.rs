@@ -156,7 +156,9 @@ impl NeuromodulatorState {
     }
 
     pub fn oxytocin_bias(&self) -> f32 {
-        self.bonding.mul_add(0.6, self.serotonin * 0.4).clamp(0.0, 1.0)
+        self.bonding
+            .mul_add(0.6, self.serotonin * 0.4)
+            .clamp(0.0, 1.0)
     }
 
     pub fn mirror_creator(&mut self, valence: f32, energy: f32) -> bool {
@@ -288,5 +290,4 @@ impl NeuromodulatorState {
             self.plasticity_boost = 1.0;
         }
     }
-
 }

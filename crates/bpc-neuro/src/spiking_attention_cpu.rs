@@ -5,14 +5,13 @@ use crate::spiking_attention::{
 };
 use crate::{NeuroError, Result, usize_to_u32};
 
-pub fn run_cpu_reference(
-    config: &AttentionConfig,
-    events: &[u32],
-) -> Result<AttentionState> {
+pub fn run_cpu_reference(config: &AttentionConfig, events: &[u32]) -> Result<AttentionState> {
     config.validate()?;
     let expected = config.batch.saturating_mul(config.steps);
     if events.len() != expected {
-        return Err(NeuroError::Model("attention events length mismatch".to_owned()));
+        return Err(NeuroError::Model(
+            "attention events length mismatch".to_owned(),
+        ));
     }
     let mut state = AttentionState::zero(config.batch, config.dim);
     for batch_index in 0..config.batch {

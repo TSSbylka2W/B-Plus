@@ -1,4 +1,4 @@
-use super::full::{advance_state, complete_source, FullDecode, GenState};
+use super::full::{FullDecode, GenState, advance_state, complete_source};
 use super::full_beam::candidate_tokens;
 
 const MCTS_SIMULATIONS: usize = 8;
@@ -14,12 +14,7 @@ struct MctsNode {
     complete: bool,
 }
 
-fn expand_mcts(
-    nodes: &mut Vec<MctsNode>,
-    index: usize,
-    ctx: &FullDecode<'_>,
-    temperature: i64,
-) {
+fn expand_mcts(nodes: &mut Vec<MctsNode>, index: usize, ctx: &FullDecode<'_>, temperature: i64) {
     let Some(base) = nodes.get(index).map(|node| node.state.clone()) else {
         return;
     };

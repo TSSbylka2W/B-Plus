@@ -1,10 +1,12 @@
 use crate::boundary::BOUNDARY_IGNORE_TICKS;
-use crate::greeting_contact::{GREETING_BONDING_THRESHOLD, GREETING_OMISSION_FRUSTRATION, GREETING_OMISSION_MOOD_DROP};
+use crate::greeting_contact::{
+    GREETING_BONDING_THRESHOLD, GREETING_OMISSION_FRUSTRATION, GREETING_OMISSION_MOOD_DROP,
+};
+use crate::neuromod::NeuromodulatorState;
 use crate::neuromod::{
     BONDING_BASELINE, DOPAMINE_BASELINE, ENDORPHIN_BASELINE, FRUSTRATION_PAIN_THRESHOLD,
     NOREPINEPHRINE_BASELINE, PAIN_TICKS, SEROTONIN_BASELINE,
 };
-use crate::neuromod::NeuromodulatorState;
 
 pub const VULNERABILITY_FORGIVENESS_CHARGE: f32 = 0.35;
 pub const DEEP_BONDING_THRESHOLD: f32 = 0.80;
@@ -118,7 +120,9 @@ impl NeuromodulatorState {
             return;
         }
         self.irritation_temp = 1.0;
-        self.frustration = self.frustration.max(FRUSTRATION_PAIN_THRESHOLD.saturating_add(4));
+        self.frustration = self
+            .frustration
+            .max(FRUSTRATION_PAIN_THRESHOLD.saturating_add(4));
         self.norepinephrine = 1.5;
         self.arousal = 1.0;
         self.dopamine = (self.dopamine * 0.6).max(0.05);
@@ -152,7 +156,9 @@ impl NeuromodulatorState {
             .min(FRUSTRATION_PAIN_THRESHOLD.saturating_sub(1));
         let streak_boost = f32::from(u16::try_from(streak.min(3)).unwrap_or(0)) * 0.07;
         self.norepinephrine = (self.norepinephrine + 0.18 + streak_boost).min(1.5);
-        self.irritation_temp = streak_boost.mul_add(0.5, self.irritation_temp + 0.16).min(1.0);
+        self.irritation_temp = streak_boost
+            .mul_add(0.5, self.irritation_temp + 0.16)
+            .min(1.0);
         self.relief = 0.0;
         if self.interruption_outburst(unresolved) {
             self.norepinephrine = 1.35;

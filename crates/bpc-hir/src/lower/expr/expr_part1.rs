@@ -1,4 +1,7 @@
-use super::{Lowerer, Expr, HirExpr, HirExprKind, ExprKind, Ty, BinaryOp, ByteSpan, BuiltinFunction, HirLiteral, HirFunctionKind, SizeofOperand, Binding, UnaryOp};
+use super::{
+    BinaryOp, Binding, BuiltinFunction, ByteSpan, Expr, ExprKind, HirExpr, HirExprKind,
+    HirFunctionKind, HirLiteral, Lowerer, SizeofOperand, Ty, UnaryOp,
+};
 impl Lowerer<'_> {
     pub fn lower_expr(&mut self, expr: &Expr) -> HirExpr {
         let ty = self.ty_of_expr(expr);
@@ -268,6 +271,5 @@ impl Lowerer<'_> {
             .and_then(|id| self.functions.get(id.index()))
             .is_some_and(|function| function.kind == HirFunctionKind::Builtin(BuiltinFunction::Len))
     }
-
 }
 mod expr_part1_impl2;

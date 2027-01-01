@@ -20,8 +20,9 @@ const TUNE_SEED: u64 = 0x4155_544f_5455_4e01;
 fn total_hits(profile: Option<&Profile>, name: &str) -> u64 {
     profile
         .and_then(|value| value.hits(name))
-        .map(|hits| hits.iter().copied().fold(0_u64, u64::saturating_add))
-        .unwrap_or(0)
+        .map_or(0, |hits| {
+            hits.iter().copied().fold(0_u64, u64::saturating_add)
+        })
 }
 
 fn scalar_param(info: Option<&MirVRegInfo>) -> bool {

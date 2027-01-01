@@ -248,12 +248,16 @@ fn generate_tokens(
             reply: &reply,
             blocked: &blocked,
         };
-        let Some(choice) = pick_step(&request) else { break };
+        let Some(choice) = pick_step(&request) else {
+            break;
+        };
         if Some(choice.id) == model.im_end_id || Some(choice.id) == model.eos_id {
             break;
         }
         let index = usize::try_from(choice.id).unwrap_or(usize::MAX);
-        let Some(planes) = model.embed_planes.get(index) else { break };
+        let Some(planes) = model.embed_planes.get(index) else {
+            break;
+        };
         let op = i8::try_from((step % 4).wrapping_add(1)).unwrap_or(1);
         if step % 2 == 0 {
             layer.fire(choice.id, op, planes);

@@ -55,10 +55,7 @@ fn embed_rows(
         }
     }
     for position in 0..rows {
-        if let Some(position_row) = decoder
-            .pos_embed
-            .get(position * dim..(position + 1) * dim)
-        {
+        if let Some(position_row) = decoder.pos_embed.get(position * dim..(position + 1) * dim) {
             add_into(
                 &mut embedded[position * dim..(position + 1) * dim],
                 position_row,
@@ -76,8 +73,8 @@ fn attention_forward(
 ) -> (Vec<f32>, Vec<f32>) {
     let (rows, dim, heads) = shape;
     let head_dim = (dim / heads.max(1)).max(1);
-    let norm = 1.0
-        / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
+    let norm =
+        1.0 / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
     let mut probs = vec![0.0_f32; heads * rows * rows];
     let mut attn = vec![0.0_f32; rows * dim];
     for head in 0..heads {

@@ -118,10 +118,7 @@ pub fn maybe_consolidate(vault: &mut Vault, layer: u8, topic: &str) -> bool {
 }
 
 fn eviction_tier(node: &Node) -> Option<u8> {
-    if is_anchor(node)
-        || node.id.starts_with("tree-project-")
-        || node.id.starts_with("pipeline-")
-    {
+    if is_anchor(node) || node.id.starts_with("tree-project-") || node.id.starts_with("pipeline-") {
         return None;
     }
     if node.id.starts_with("src-") {
@@ -274,7 +271,10 @@ mod tests {
         assert!(merged);
         assert_eq!(vault.nodes.len(), 2);
         assert!(vault.nodes.iter().any(|node| node.id == "mem-keep"));
-        let anchor = vault.nodes.iter().find(|node| node.id == "mem-anchor-l7-patterns");
+        let anchor = vault
+            .nodes
+            .iter()
+            .find(|node| node.id == "mem-anchor-l7-patterns");
         for index in 0..8_u32 {
             let marker = format!("fact body {index}");
             assert!(anchor.is_some_and(|node| node.body.contains(&marker)));

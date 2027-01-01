@@ -143,7 +143,10 @@ impl WorldModelSimulator {
 
     pub fn observe(&mut self, input: &WorldModelInput<'_>) -> WorldSimulation {
         self.simulations = self.simulations.saturating_add(1);
-        let title_hash = hash_text(0x51ed_270b, input.scene_title.trim().to_lowercase().as_str());
+        let title_hash = hash_text(
+            0x51ed_270b,
+            input.scene_title.trim().to_lowercase().as_str(),
+        );
         let body_hash = hash_text(
             0x9e37_79b9,
             input.scene_narrative.trim().to_lowercase().as_str(),
@@ -155,16 +158,13 @@ impl WorldModelSimulator {
         let base_novelty = unit(
             f32::from(i16::try_from(input.novelty_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0,
         );
-        let affect = f32::from(i16::try_from(input.valence_milli.clamp(-1000, 1000)).unwrap_or(0))
-            / 1000.0;
+        let affect =
+            f32::from(i16::try_from(input.valence_milli.clamp(-1000, 1000)).unwrap_or(0)) / 1000.0;
         let pondered = rms(input.thought);
         let arousal = unit(input.neuromod.arousal * 0.04);
         let steps = step_count(input.novelty_milli, input.coherence_milli);
         let mut state = EvolveState {
-            activation: unit(arousal.mul_add(
-                0.10,
-                pondered.mul_add(0.45, base_coherence * 0.45),
-            )),
+            activation: unit(arousal.mul_add(0.10, pondered.mul_add(0.45, base_coherence * 0.45))),
             coherence: base_coherence,
             novelty: base_novelty,
             risk: unit((1.0 - base_coherence).mul_add(0.35, affect.min(0.0).abs() * 0.5)),
@@ -173,14 +173,8 @@ impl WorldModelSimulator {
         let mut peak_breakthrough = 0.0_f32;
         let mut trajectory = Vec::with_capacity(steps);
         for index in 0..steps {
-            let (next, breakthrough) = evolve(
-                seed,
-                index,
-                input.thought,
-                base_coherence,
-                affect,
-                &state,
-            );
+            let (next, breakthrough) =
+                evolve(seed, index, input.thought, base_coherence, affect, &state);
             state = next;
             peak_breakthrough = peak_breakthrough.max(breakthrough);
             noise_sum += unit(state.risk.mul_add(
@@ -200,9 +194,8 @@ impl WorldModelSimulator {
             trajectory.push(step);
         }
         let breakthrough_milli = f32_to_milli_unit(peak_breakthrough);
-        let noise_milli = f32_to_milli_unit(
-            noise_sum / f32::from(u8::try_from(steps.max(1)).unwrap_or(1)),
-        );
+        let noise_milli =
+            f32_to_milli_unit(noise_sum / f32::from(u8::try_from(steps.max(1)).unwrap_or(1)));
         let strong = breakthrough_milli
             >= WORLD_MODEL_BRIDGE_MILLI
                 .saturating_add(noise_milli.saturating_sub(250))
@@ -233,7 +226,12 @@ impl WorldModelSimulator {
         simulation
     }
 
-    pub fn mark_bridged(&mut self, simulation: &mut WorldSimulation, accepted: bool, summary: &str) {
+    pub fn mark_bridged(
+        &mut self,
+        simulation: &mut WorldSimulation,
+        accepted: bool,
+        summary: &str,
+    ) {
         simulation.bridged = true;
         summary.clone_into(&mut simulation.reality_summary);
         let confidence = if accepted {

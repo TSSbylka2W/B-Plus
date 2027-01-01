@@ -36,12 +36,10 @@ pub fn probe(language: CodeLanguage, file: &str, source: &str) -> RealityFeedbac
     } else {
         RealityVerdict::Rejected
     };
-    let first = reward
-        .diagnostics
-        .first()
-        .map_or_else(|| "ok".to_owned(), |item| {
-            format!("{}: {}", item.code, clip(&item.message, 120))
-        });
+    let first = reward.diagnostics.first().map_or_else(
+        || "ok".to_owned(),
+        |item| format!("{}: {}", item.code, clip(&item.message, 120)),
+    );
     let pain = if reward.passed {
         0.0
     } else {

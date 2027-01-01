@@ -34,8 +34,7 @@ fn case_target(case: &Case) -> Option<i64> {
     match &case.expected {
         Expected::Plain(Atom::Int(value))
         | Expected::Opt(Some(Atom::Int(value)))
-        | Expected::Res(Ok(Atom::Int(value)))
-        | Expected::Res(Err(Atom::Int(value))) => Some(*value),
+        | Expected::Res(Ok(Atom::Int(value)) | Err(Atom::Int(value))) => Some(*value),
         _ => None,
     }
 }
@@ -153,12 +152,11 @@ pub fn collect_if_matches(cases: &[Case]) -> Vec<E> {
         let mut flags = Vec::with_capacity(cases.len());
         let mut valid = true;
         for case in cases {
-            match eval_bool(&cond, &case.args) {
-                Some(flag) => flags.push(flag),
-                None => {
-                    valid = false;
-                    break;
-                }
+            if let Some(flag) = eval_bool(&cond, &case.args) {
+                flags.push(flag);
+            } else {
+                valid = false;
+                break;
             }
         }
         if !valid || !flags.iter().any(|flag| *flag) || flags.iter().all(|flag| *flag) {

@@ -1,12 +1,12 @@
-pub use crate::phase1_types::{
-    DEFAULT_CONTEXT_TOKENS, DEFAULT_MAX_DOCS, DEFAULT_MAX_SAMPLES, DEFAULT_NEURONS,
-    DEFAULT_TICKS, Phase1Config, Phase1Report, SAMPLE_DRIVE, TARGET_SPIKES, load_weights,
-    save_weights, shape_for_neurons, weights_path,
-};
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::code_tokenizer::CodeTokenizer;
 use crate::corpus_code::{CodeCorpus, load_code_corpus_with_extra};
 use crate::gpu_brain::{BrainOp, train_brain};
+pub use crate::phase1_types::{
+    DEFAULT_CONTEXT_TOKENS, DEFAULT_MAX_DOCS, DEFAULT_MAX_SAMPLES, DEFAULT_NEURONS, DEFAULT_TICKS,
+    Phase1Config, Phase1Report, SAMPLE_DRIVE, TARGET_SPIKES, load_weights, save_weights,
+    shape_for_neurons, weights_path,
+};
 use crate::snn_trainer::SnnTrainer;
 use crate::verify_pool_types::CodeLanguage;
 use crate::{NeuroError, Result, u32_to_usize};
@@ -96,12 +96,7 @@ fn build_ops(samples: &[Sample], shape: &BrainShape) -> Vec<BrainOp> {
     let neurons = shape.neurons;
     let cells = shape.layer_len();
     let delta = (PHASE1_LR_MILLI / 100).clamp(1, 8);
-    let mut ops = Vec::with_capacity(
-        samples
-            .len()
-            .saturating_mul(shape.layers)
-            .saturating_mul(8),
-    );
+    let mut ops = Vec::with_capacity(samples.len().saturating_mul(shape.layers).saturating_mul(8));
     for sample in samples {
         let post = u32_to_usize(sample.target) % neurons;
         for layer in 0..shape.layers {
@@ -109,7 +104,11 @@ fn build_ops(samples: &[Sample], shape: &BrainShape) -> Vec<BrainOp> {
                 let pre = (u32_to_usize(token).wrapping_add(position)) % neurons;
                 let index = pre.saturating_mul(neurons).saturating_add(post);
                 if index < cells {
-                    ops.push(BrainOp { layer, index, delta });
+                    ops.push(BrainOp {
+                        layer,
+                        index,
+                        delta,
+                    });
                 }
             }
         }
@@ -118,10 +117,7 @@ fn build_ops(samples: &[Sample], shape: &BrainShape) -> Vec<BrainOp> {
 }
 
 fn active_ratio(spikes: u32, samples: usize, neurons: usize, ticks: usize) -> u32 {
-    let denominator = samples
-        .saturating_mul(neurons)
-        .saturating_mul(ticks)
-        .max(1);
+    let denominator = samples.saturating_mul(neurons).saturating_mul(ticks).max(1);
     let scaled = u64::from(spikes).saturating_mul(1_000_000);
     u32::try_from(scaled / u64::try_from(denominator).unwrap_or(1)).unwrap_or(u32::MAX)
 }
@@ -149,12 +145,7 @@ pub fn train_phase1_with_extra(
     let ops = build_ops(&samples, &shape);
     let trained = train_brain(&mut model, &ops);
     let saved_weights = model.save_for_root(root)?;
-    let active_ppm = active_ratio(
-        trained.spikes,
-        samples.len(),
-        shape.neurons,
-        config.ticks,
-    );
+    let active_ppm = active_ratio(trained.spikes, samples.len(), shape.neurons, config.ticks);
     let eligibility_peak = i32::try_from(trained.ops.min(i32::MAX as usize)).unwrap_or(i32::MAX);
     Ok(Phase1Report {
         docs: summary.docs,

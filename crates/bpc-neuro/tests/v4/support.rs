@@ -85,7 +85,8 @@ pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> String {
     let _ = fs::remove_dir_all(&root);
     match outcome {
         Ok(outcome) if outcome.success => {
-            let recheck = check_seed_source(&agent_task, &outcome.code, &format!("{label}-recheck"));
+            let recheck =
+                check_seed_source(&agent_task, &outcome.code, &format!("{label}-recheck"));
             assert!(recheck, "{label} false success");
             eprintln!(
                 "{label} SOLVED seed={seed} origin={} ({})",

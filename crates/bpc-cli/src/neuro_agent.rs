@@ -151,12 +151,8 @@ impl Agent {
                 self.verified += 1;
                 let applied_note = if apply {
                     let target = self.root.join(relative);
-                    bpc_neuro::safety_guard::guard_write(
-                        &self.root,
-                        &target,
-                        &attempt.candidate,
-                    )
-                    .map_err(CliError::io)?;
+                    bpc_neuro::safety_guard::guard_write(&self.root, &target, &attempt.candidate)
+                        .map_err(CliError::io)?;
                     self.applied += 1;
                     "yes"
                 } else {

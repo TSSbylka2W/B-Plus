@@ -1,5 +1,5 @@
-use super::{Context, each_function, push};
 use super::hygiene_constants_usage::count_block;
+use super::{Context, each_function, push};
 use bpc_diagnostics::{ByteSpan, Diagnostic};
 use bpc_parser::ast::{Block, Expr, ExprKind, ItemKind, LetKeyword, LetStmt, Stmt, StmtKind};
 
@@ -27,7 +27,6 @@ fn check_unit_name(ctx: &Context<'_>, out: &mut Vec<Diagnostic>, name: &str, spa
         "end the constant name with _MS, _US, _SEC, _BYTES, _KB, _MB, or _ITEMS so the unit is unambiguous",
     );
 }
-
 
 fn collect_local_consts(block: &Block, constants: &mut Vec<(String, ByteSpan)>) {
     for statement in &block.statements {

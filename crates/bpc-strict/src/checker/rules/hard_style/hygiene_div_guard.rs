@@ -131,7 +131,11 @@ pub(super) fn guards_for(expr: &Expr, truth: bool) -> BTreeSet<String> {
     }
 }
 
-pub(super) fn safe_denominator(expr: &Expr, safe: &BTreeSet<String>, constants: &BTreeSet<String>) -> bool {
+pub(super) fn safe_denominator(
+    expr: &Expr,
+    safe: &BTreeSet<String>,
+    constants: &BTreeSet<String>,
+) -> bool {
     if let Some(value) = integer_value(expr) {
         return value != 0;
     }

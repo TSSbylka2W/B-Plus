@@ -49,7 +49,11 @@ fn self_stimulus(base: &StateTensor, step: &GeodesicStep, pass: usize) -> StateT
         .reflection
         .mul_add(0.2, base.human_context * 0.8)
         .clamp(0.0, 1.0);
-    next.serotonin = step.point.entropy_suppression.mul_add(0.1, base.serotonin).min(1.0);
+    next.serotonin = step
+        .point
+        .entropy_suppression
+        .mul_add(0.1, base.serotonin)
+        .min(1.0);
     next.bonding = step.bond.reflective.mul_add(0.1, base.bonding).min(1.0);
     next
 }

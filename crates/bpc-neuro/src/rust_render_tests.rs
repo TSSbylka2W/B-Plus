@@ -102,14 +102,15 @@ fn filter_blocks_none_stub_and_allows_helper_delegation() {
         "parse input in a loop",
     );
     let plan = plan_task(&task, "");
-    let stubs = vec![
-        "pub fn parse_flag(input: &str) -> Option<i64> {\n    None\n}\n".to_owned(),
-    ];
+    let stubs = vec!["pub fn parse_flag(input: &str) -> Option<i64> {\n    None\n}\n".to_owned()];
     let fallback = select_top(&task, &plan, stubs, 16);
     assert_eq!(fallback.len(), 1);
     assert!(fallback[0].contains("None"));
     let delegated = "pub fn parse_flag(input: &str) -> Option<i64> {\n    helper(input)\n}\n\nfn helper(input: &str) -> Option<i64> {\n    if input.is_empty() {\n        return None;\n    }\n    Some(1)\n}\n";
-    assert_eq!(select_top(&task, &plan, vec![delegated.to_owned()], 16).len(), 1);
+    assert_eq!(
+        select_top(&task, &plan, vec![delegated.to_owned()], 16).len(),
+        1
+    );
 }
 
 #[test]
@@ -135,7 +136,11 @@ fn rust_default_literals_and_header_cover_public_syntax() {
     );
     assert_eq!(default_literal_rust("[i64; 4]"), "[0; 4]");
     assert_eq!(default_literal_rust("i64"), "0");
-    let task = AgentTask::new(CodeLanguage::Rust, "src/probe.rs", "fn plain(value: i64) -> i64");
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/probe.rs",
+        "fn plain(value: i64) -> i64",
+    );
     assert_eq!(header_line(&task), "pub fn plain(value: i64) -> i64");
 }
 
@@ -153,7 +158,8 @@ fn parses_rust_slice_method_cast_and_option_expressions() {
     for (input, expected) in cases {
         let expr = crate::neuro_agent_ir_parse::parse_expr_text(input)
             .unwrap_or_else(|| IrExpr::Var(String::new()));
-        let rendered = crate::neuro_agent_ir_codegen::render_expr_for(&expr, true, CodeLanguage::Rust);
+        let rendered =
+            crate::neuro_agent_ir_codegen::render_expr_for(&expr, true, CodeLanguage::Rust);
         assert_eq!(rendered, expected, "{input}");
     }
 }

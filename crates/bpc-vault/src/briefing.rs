@@ -1,8 +1,8 @@
 use crate::briefing_notes::{relevant_knowledge, relevant_postmortems};
-use crate::briefing_sections::{append_line, append_postmortems, append_recent, append_tail};
 use crate::briefing_rank::{
     definition_boost, ecode_paths, extract_paths, path_boost, render_file, task_tokens,
 };
+use crate::briefing_sections::{append_line, append_postmortems, append_recent, append_tail};
 use crate::corpus::{CORE_LAYERS, effective_layers};
 use crate::ident::query_identifiers;
 use crate::model::Vault;

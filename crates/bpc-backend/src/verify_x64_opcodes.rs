@@ -48,11 +48,7 @@ fn decode_group3(
     })
 }
 
-fn decode_two_byte(
-    cur: &mut Cursor<'_>,
-    rex: &Rex,
-    prefix66: bool,
-) -> Result<Inst, X64Error> {
+fn decode_two_byte(cur: &mut Cursor<'_>, rex: &Rex, prefix66: bool) -> Result<Inst, X64Error> {
     let second = cur.byte()?;
     if (0x40..=0x4F).contains(&second) {
         let (reg, rm) = decode_modrm(cur, rex)?;

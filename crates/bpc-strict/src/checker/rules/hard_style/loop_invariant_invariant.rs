@@ -60,7 +60,11 @@ pub(super) fn collect_decls_block(block: &Block, out: &mut BTreeSet<String>) {
         collect_decls_stmt(statement, out);
     }
 }
-pub(super) fn invariant_expr(expr: &Expr, mutated: &BTreeSet<String>, local: &BTreeSet<String>) -> bool {
+pub(super) fn invariant_expr(
+    expr: &Expr,
+    mutated: &BTreeSet<String>,
+    local: &BTreeSet<String>,
+) -> bool {
     match &expr.kind {
         ExprKind::Literal(_) | ExprKind::Sizeof(_) | ExprKind::Alignof(_) => true,
         ExprKind::Identifier(name) => !mutated.contains(name) && !local.contains(name),

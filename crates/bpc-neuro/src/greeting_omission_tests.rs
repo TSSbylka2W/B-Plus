@@ -30,31 +30,52 @@ fn bonded_neuro() -> NeuromodulatorState {
     state
 }
 
+fn contact(
+    now: u64,
+    prior: u64,
+    text: &str,
+    intent: crate::intent::IntentPrediction,
+    neuro: &NeuromodulatorState,
+) -> crate::greeting_contact::ContactOutcome {
+    evaluate(now, prior, false, text, intent, neuro, false)
+}
+
 #[test]
 fn greeting_omission_triggers_only_for_quiet_first_contact_with_high_bond() {
     let now = 1_000_000_000_u64;
     let prior = now - SESSION_PAUSE_MILLIS - 1;
     let neuro = bonded_neuro();
-    let calm = predict_intent("почему проверка памяти не сошлась с логом?", &[], &neuro);
+    let question = "почему проверка памяти не сошлась с логом?";
+    let calm = predict_intent(question, &[], &neuro);
     assert_eq!(calm.kind, IntentKind::Question);
-    let hit = evaluate(now, prior, false, "почему проверка памяти не сошлась с логом?", calm, &neuro, false);
+    let hit = contact(now, prior, question, calm, &neuro);
     assert!(hit.greeting_omission);
     assert!(hit.new_session);
     assert!(!hit.repaired);
-    let greeted = predict_intent("Привет! Почему проверка памяти не сошлась с логом?", &[], &neuro);
-    assert!(!evaluate(now, prior, false, "Привет! Почему проверка памяти не сошлась с логом?", greeted, &neuro, false).greeting_omission);
-    assert!(!evaluate(now, now - 5_000, false, "почему проверка памяти не сошлась с логом?", calm, &neuro, false).greeting_omission);
+    let greeted_text = "Привет! Почему проверка памяти не сошлась с логом?";
+    let greeted = predict_intent(greeted_text, &[], &neuro);
+    assert!(!contact(now, prior, greeted_text, greeted, &neuro).greeting_omission);
+    assert!(!contact(now, now - 5_000, question, calm, &neuro).greeting_omission);
     let mut low_bond = neuro;
     low_bond.bonding = 0.3;
-    assert!(!evaluate(now, prior, false, "почему проверка памяти не сошлась с логом?", calm, &low_bond, false).greeting_omission);
-    let angry = predict_intent("меня бесит этот баг, cargo опять падает с ошибкой", &[], &neuro);
+    assert!(!contact(now, prior, question, calm, &low_bond).greeting_omission);
+    let angry_text = "меня бесит этот баг, cargo опять падает с ошибкой";
+    let angry = predict_intent(angry_text, &[], &neuro);
     assert_eq!(angry.kind, IntentKind::AngryAtBug);
-    assert!(!evaluate(now, prior, false, "меня бесит этот баг, cargo опять падает с ошибкой", angry, &neuro, false).greeting_omission);
-    assert!(!evaluate(now, prior, false, "почему проверка памяти не сошлась с логом?", calm, &neuro, true).greeting_omission);
+    assert!(!contact(now, prior, angry_text, angry, &neuro).greeting_omission);
+    assert!(!evaluate(now, prior, false, question, calm, &neuro, true).greeting_omission);
     let mut urgent = neuro;
     urgent.norepinephrine = 0.8;
-    assert!(!evaluate(now, prior, false, "почему проверка памяти не сошлась с логом?", calm, &urgent, false).greeting_omission);
-    let repaired = evaluate(now, now - 5_000, true, "продолжаю, что там по логу?", calm, &neuro, false);
+    assert!(!contact(now, prior, question, calm, &urgent).greeting_omission);
+    let repaired = evaluate(
+        now,
+        now - 5_000,
+        true,
+        "продолжаю, что там по логу?",
+        calm,
+        &neuro,
+        false,
+    );
     assert!(repaired.repaired);
     assert!(!repaired.greeting_omission);
     let mut mood = bonded_neuro();
@@ -77,13 +98,21 @@ fn greeting_omission_adjusts_mood_repairs_and_persists_flag() {
     workspace.neuromod.dopamine = 0.55;
     workspace.neuromod.serotonin = 0.62;
     workspace.neuromod.endorphin = 0.35;
-    let report = workspace.step(&root, "почему вчерашняя проверка памяти не сошлась с логом?");
+    let report = workspace.step(
+        &root,
+        "почему вчерашняя проверка памяти не сошлась с логом?",
+    );
     assert!(report.social.greeting_omission);
     assert_eq!(
         report.prediction_error.as_ref().map(|error| error.cause),
         Some(PredictionCause::GreetingOmission)
     );
-    assert!(report.prediction_error.as_ref().is_some_and(|error| !error.attention_capture));
+    assert!(
+        report
+            .prediction_error
+            .as_ref()
+            .is_some_and(|error| !error.attention_capture)
+    );
     assert!(report.neuromod.frustration >= GREETING_OMISSION_FRUSTRATION);
     assert!(!report.outcome.pain);
     let policy = SpeechPolicy::from_report(&report);

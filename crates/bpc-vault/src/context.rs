@@ -1,6 +1,4 @@
-use crate::context_links::{
-    append_alternatives, append_callees, append_callers, append_neighbors,
-};
+use crate::context_links::{append_alternatives, append_callees, append_callers, append_neighbors};
 use crate::corpus::{CORE_LAYERS, allows, effective_layers};
 use crate::ctxcode::{
     append_line, append_line_target, append_primary, read_source_lines, signature_symbol,
@@ -194,12 +192,7 @@ pub fn context_in_root(root: &Path, vault: &Vault, target: &str, limit_chars: us
     context_impl(vault, target, limit_chars, Some(root))
 }
 
-fn context_impl(
-    vault: &Vault,
-    target: &str,
-    limit_chars: usize,
-    root: Option<&Path>,
-) -> String {
+fn context_impl(vault: &Vault, target: &str, limit_chars: usize, root: Option<&Path>) -> String {
     let limit = limit_chars.clamp(600, 8000);
     let raw = target.trim();
     if raw.is_empty() {
@@ -214,9 +207,8 @@ fn context_impl(
     if let Some(index) = primary_entry(&all, trimmed) {
         if let Some(entry) = all.get(index) {
             let source = root.map_or_else(Vec::new, |dir| read_source_lines(dir, &entry.path));
-            let lined = target_line.is_some_and(|line| {
-                append_line_target(&mut out, entry, line, &source, limit)
-            });
+            let lined = target_line
+                .is_some_and(|line| append_line_target(&mut out, entry, line, &source, limit));
             if !lined {
                 append_primary(&mut out, entry, &effective, limit, &source);
             }

@@ -29,7 +29,9 @@ fn decay_one(node: &mut Node, severity: f32) -> bool {
     let warmth = valence.max(0.0);
     let drop = (severity * warmth.mul_add(0.5, 0.5)).clamp(0.05, 0.95);
     let next_salience = (salience - drop).max(0.0);
-    let next_valence = severity.mul_add(-valence.mul_add(0.5, 0.75), valence).clamp(-1.0, 1.0);
+    let next_valence = severity
+        .mul_add(-valence.mul_add(0.5, 0.75), valence)
+        .clamp(-1.0, 1.0);
     if (next_salience - salience).abs() < 0.005 && (next_valence - valence).abs() < 0.005 {
         return false;
     }

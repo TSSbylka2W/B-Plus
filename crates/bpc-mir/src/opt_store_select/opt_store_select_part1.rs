@@ -1,4 +1,7 @@
-use super::{MirFunction, Plan, Ty, collect_outside_mentions, HashSet, MirVReg, MirInstr, written_dest, def_counts, HashMap, MirTerminator, MirVRegInfo};
+use super::{
+    HashMap, HashSet, MirFunction, MirInstr, MirTerminator, MirVReg, MirVRegInfo, Plan, Ty,
+    collect_outside_mentions, def_counts, written_dest,
+};
 pub fn apply(function: &mut MirFunction, plan: Plan) {
     let condition_ty = function
         .vregs

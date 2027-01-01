@@ -123,12 +123,7 @@ pub(super) fn simulate(program: &MirProgram, function: &MirFunction) -> Option<G
             for thread_y in 0..BLOCK_Y {
                 for thread_x in 0..BLOCK_X {
                     threads.push(new_thread(
-                        function,
-                        &inits,
-                        &slots,
-                        thread_x,
-                        thread_y,
-                        thread_z,
+                        function, &inits, &slots, thread_x, thread_y, thread_z,
                     )?);
                 }
             }
@@ -284,7 +279,10 @@ fn run_block(machine: &mut Machine<'_>, threads: &mut [ThreadState], block_x: u6
                 }
             }
         }
-        if threads.iter().any(|thread| !thread.done && !thread.at_barrier) {
+        if threads
+            .iter()
+            .any(|thread| !thread.done && !thread.at_barrier)
+        {
             return None;
         }
         if waiting > 0 {

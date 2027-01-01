@@ -1,21 +1,17 @@
-mod calls_abort;
-mod capabilities_kind;
-mod cond_guard;
-mod expr_identifier;
-#[cfg(test)]
-mod float_domain_tests;
-mod plan_helpers;
 mod arena;
 mod bit_interval;
 mod calls;
+mod calls_abort;
 mod calls_meta;
 mod calls_values;
 mod capabilities;
 mod capabilities_calls;
 mod capabilities_effects;
+mod capabilities_kind;
 mod capabilities_needs;
 mod capabilities_walk;
 mod cond;
+mod cond_guard;
 mod cond_refine;
 mod cond_util;
 mod domain;
@@ -23,11 +19,14 @@ mod domain_types;
 mod expr;
 mod expr_cast;
 mod expr_control;
+mod expr_identifier;
 mod expr_ops;
 mod expr_ops_values;
 mod expr_support;
 mod extended;
 mod float_domain;
+#[cfg(test)]
+mod float_domain_tests;
 mod float_ops;
 mod float_parse;
 mod float_rules;
@@ -40,6 +39,7 @@ mod hard_style;
 mod heap_budget;
 mod helpers;
 mod hot_path;
+mod plan_helpers;
 pub use hard_style::{
     check_hard_style, check_hard_style_syntax, check_hard_style_syntax_with_source,
     check_hard_style_with_source,

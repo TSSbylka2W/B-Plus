@@ -117,7 +117,6 @@ impl Rules<'_> {
         result
     }
 
-
     fn eval_builtin(
         &mut self,
         expr: &Expr,

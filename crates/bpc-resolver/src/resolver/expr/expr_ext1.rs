@@ -1,4 +1,7 @@
-use super::{Resolver, Expr, ExprKind, SizeofOperand, ByteSpan, ScopeKind, DefKind, DefId, FieldInit, BTreeSet, Pattern, TypeExpr, BUILTIN_TYPES, is_builtin_type_name};
+use super::{
+    BTreeSet, BUILTIN_TYPES, ByteSpan, DefId, DefKind, Expr, ExprKind, FieldInit, Pattern,
+    Resolver, ScopeKind, SizeofOperand, TypeExpr, is_builtin_type_name,
+};
 impl Resolver<'_> {
     pub(crate) fn resolve_expr(&mut self, expr: &Expr) {
         match &expr.kind {

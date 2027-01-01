@@ -51,9 +51,7 @@ impl AttentionConfig {
     }
 
     pub fn kv_len(&self) -> usize {
-        self.batch
-            .saturating_mul(AXES)
-            .saturating_mul(self.dim)
+        self.batch.saturating_mul(AXES).saturating_mul(self.dim)
     }
 }
 
@@ -210,8 +208,7 @@ fn pack_attention_config(config: &AttentionConfig) -> [u8; 32] {
 impl SpikingAttention {
     pub fn new() -> Result<Self> {
         let context = GpuContext::new()?;
-        let (pipeline, layout) =
-            make_pipeline(&context.device, "snn_attention", ATTN_SHADER);
+        let (pipeline, layout) = make_pipeline(&context.device, "snn_attention", ATTN_SHADER);
         Ok(Self {
             context,
             pipeline,
@@ -223,7 +220,9 @@ impl SpikingAttention {
         config.validate()?;
         let expected = config.batch.saturating_mul(config.steps);
         if events.len() != expected {
-            return Err(NeuroError::Model("attention events length mismatch".to_owned()));
+            return Err(NeuroError::Model(
+                "attention events length mismatch".to_owned(),
+            ));
         }
         let device = &self.context.device;
         let queue = &self.context.queue;

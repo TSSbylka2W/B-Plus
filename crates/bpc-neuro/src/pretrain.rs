@@ -214,10 +214,7 @@ pub fn pretrain_loaded(
 ) -> PretrainReport {
     configure_compute_threads();
     let mut vocab_tokens = sft_tokens(model);
-    let encoded: Vec<Vec<u32>> = texts
-        .iter()
-        .map(|text| model.encode_text(text))
-        .collect();
+    let encoded: Vec<Vec<u32>> = texts.iter().map(|text| model.encode_text(text)).collect();
     let corpus_tokens: usize = encoded.iter().map(Vec::len).sum();
     for id in frequent_tokens(&encoded, vocab_limit) {
         push_unique(&mut vocab_tokens, id);

@@ -1,10 +1,10 @@
 use crate::decoder_guard::Contract;
 use crate::neuro_agent::AgentTask;
+use crate::neuro_agent_opt::{bottlenecks, planned_formulas};
 use crate::neuro_agent_plan_intent::has_any;
 use crate::neuro_agent_plan_outputs;
 use crate::neuro_agent_plan_text::{array_fixed_length, build_vault_query, find_rounds};
 use crate::neuro_agent_plan_types::{PlanRequirements, TaskIntent, TaskPlan};
-use crate::neuro_agent_opt::{bottlenecks, planned_formulas};
 
 pub struct Analysis<'a> {
     pub task: &'a AgentTask,
@@ -54,8 +54,8 @@ impl Analysis<'_> {
             }
             _ => false,
         };
-        let clamp_params = self.intent == TaskIntent::Clamp
-            && clamp_bounds(&self.contract.params).is_some();
+        let clamp_params =
+            self.intent == TaskIntent::Clamp && clamp_bounds(&self.contract.params).is_some();
         let require_const = ((matches!(self.intent, TaskIntent::Classify)
             && threshold_parameter.is_none())
             || (self.intent == TaskIntent::Clamp && !clamp_params)
@@ -66,11 +66,18 @@ impl Analysis<'_> {
             || self.array.is_some()
             || has_any(
                 lower,
-                &["loop", "for ", "while", "iterate", "array", "slice", "С†РёРєР»", "РјР°СЃСЃРёРІ"],
+                &[
+                    "loop",
+                    "for ",
+                    "while",
+                    "iterate",
+                    "array",
+                    "slice",
+                    "С†РёРєР»",
+                    "РјР°СЃСЃРёРІ",
+                ],
             );
-        let progression = self.intent == TaskIntent::SumLoop
-            && self.array.is_none()
-            && !loop_const;
+        let progression = self.intent == TaskIntent::SumLoop && self.array.is_none() && !loop_const;
         let require_branch = branch_required(self.intent)
             || progression
             || (has_any(
@@ -118,19 +125,18 @@ impl Analysis<'_> {
             .params
             .first()
             .map_or("value_0", |(name, _)| name.as_str());
-        let bound_fallback = if self.intent == TaskIntent::CompareOrder
-            && self.contract.params.len() >= 2
-        {
-            second.to_owned()
-        } else if flags.require_const
-            && matches!(self.intent, TaskIntent::Classify | TaskIntent::Clamp)
-        {
-            "THRESHOLD_0".to_owned()
-        } else {
-            self.threshold.to_string()
-        };
-        let bound_expr = threshold_parameter
-            .map_or_else(|| bound_fallback, |parameter| parameter.to_owned());
+        let bound_fallback =
+            if self.intent == TaskIntent::CompareOrder && self.contract.params.len() >= 2 {
+                second.to_owned()
+            } else if flags.require_const
+                && matches!(self.intent, TaskIntent::Classify | TaskIntent::Clamp)
+            {
+                "THRESHOLD_0".to_owned()
+            } else {
+                self.threshold.to_string()
+            };
+        let bound_expr =
+            threshold_parameter.map_or_else(|| bound_fallback, |parameter| parameter.to_owned());
         let clamp_pair = if self.intent == TaskIntent::Clamp {
             clamp_bounds(&self.contract.params)
         } else {
@@ -144,8 +150,8 @@ impl Analysis<'_> {
             None => (self.low.to_string(), self.high.to_string()),
         };
         let array_fixed = self.array.and_then(|(_, ty)| array_fixed_length(ty));
-        let loop_const_value = array_fixed
-            .unwrap_or_else(|| find_rounds(self.description).unwrap_or(4).max(1));
+        let loop_const_value =
+            array_fixed.unwrap_or_else(|| find_rounds(self.description).unwrap_or(4).max(1));
         let loop_const = flags.require_const && self.intent == TaskIntent::SumLoop;
         let loop_bound = if !flags.require_loop {
             String::new()
@@ -173,6 +179,38 @@ impl Analysis<'_> {
         }
     }
 
+    fn optimization_parts(&self) -> (bool, Vec<String>, Vec<String>) {
+        let opt_source = self
+            .task
+            .seed_source
+            .as_deref()
+            .filter(|text| !text.trim().is_empty())
+            .unwrap_or(self.task.signature.as_str());
+        let source_bottlenecks = if self.task.optimize || self.task.seed_source.is_some() {
+            bottlenecks(opt_source)
+        } else {
+            Vec::new()
+        };
+        let optimize_hint = self.task.optimize
+            || has_any(
+                self.combined_lower,
+                &[
+                    "optimize",
+                    "optimiz",
+                    "swar",
+                    "bit mask",
+                    "tiling",
+                    "РѕРїС‚РёРјРёР·",
+                ],
+            );
+        let optimization_formulas = if optimize_hint || self.task.seed_source.is_some() {
+            planned_formulas(opt_source, self.vault_context)
+        } else {
+            Vec::new()
+        };
+        (optimize_hint, source_bottlenecks, optimization_formulas)
+    }
+
     pub fn build(&self) -> TaskPlan {
         let threshold_parameter = threshold_param(&self.contract.params);
         let flags = self.flags(threshold_parameter.as_deref());
@@ -194,15 +232,12 @@ impl Analysis<'_> {
             &bounds.loop_bound,
         );
         let (require_branch, require_loop, require_const) = if ir.explicit_rules > 0 {
-            conditions = crate::neuro_agent_ir_plan::conditions_for_language(
-                &ir,
-                self.task.language,
-            );
+            conditions =
+                crate::neuro_agent_ir_plan::conditions_for_language(&ir, self.task.language);
             constants.retain(|item| {
-                item.split_once('=')
-                    .is_some_and(|(name, _)| {
-                        crate::neuro_agent_ir_plan::constant_used(&ir, name.trim())
-                    })
+                item.split_once('=').is_some_and(|(name, _)| {
+                    crate::neuro_agent_ir_plan::constant_used(&ir, name.trim())
+                })
             });
             (
                 conditions.iter().any(|item| item.starts_with("if ")),
@@ -210,31 +245,15 @@ impl Analysis<'_> {
                 !constants.is_empty(),
             )
         } else {
-            (flags.require_branch, flags.require_loop, flags.require_const)
+            (
+                flags.require_branch,
+                flags.require_loop,
+                flags.require_const,
+            )
         };
         let entities = neuro_agent_plan_outputs::entities(self);
         let edge_cases = neuro_agent_plan_outputs::edge_cases(self, &flags);
-        let opt_source = self
-            .task
-            .seed_source
-            .as_deref()
-            .filter(|text| !text.trim().is_empty())
-            .unwrap_or(self.task.signature.as_str());
-        let source_bottlenecks = if self.task.optimize || self.task.seed_source.is_some() {
-            bottlenecks(opt_source)
-        } else {
-            Vec::new()
-        };
-        let optimize_hint = self.task.optimize
-            || has_any(
-                self.combined_lower,
-                &["optimize", "optimiz", "swar", "bit mask", "tiling", "РѕРїС‚РёРјРёР·"],
-            );
-        let optimization_formulas = if optimize_hint || self.task.seed_source.is_some() {
-            planned_formulas(opt_source, self.vault_context)
-        } else {
-            Vec::new()
-        };
+        let (optimize_hint, source_bottlenecks, optimization_formulas) = self.optimization_parts();
         let effective_intent = if ir.explicit_rules > 0 {
             TaskIntent::Generic
         } else {

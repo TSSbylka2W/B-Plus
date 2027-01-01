@@ -1,7 +1,6 @@
 use super::{GpuTokenLogits, config_bytes};
 use crate::gpu_snn_io::{
-    bind_entry, bytes_to_i32, make_pipeline, read_buffer, storage_buffer, u32_bytes,
-    uniform_buffer,
+    bind_entry, bytes_to_i32, make_pipeline, read_buffer, storage_buffer, u32_bytes, uniform_buffer,
 };
 use crate::{Result, usize_to_u32};
 

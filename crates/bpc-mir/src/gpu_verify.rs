@@ -8,8 +8,8 @@ pub fn verify_gpu_program(program: &MirProgram) -> Vec<(String, String)> {
     let mut errors = Vec::new();
     for function in &program.functions {
         let refs = function_refs(function);
-        let is_gpu = function.neuro_flags.gpu()
-            || gpu_uniform::has_gpu_builtin(function, &refs, &builtins);
+        let is_gpu =
+            function.neuro_flags.gpu() || gpu_uniform::has_gpu_builtin(function, &refs, &builtins);
         if !is_gpu {
             continue;
         }

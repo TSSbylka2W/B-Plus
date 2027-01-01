@@ -59,7 +59,10 @@ fn capture_value(line: &str, bytes: &[u8], start: usize) -> Option<String> {
     }
     let mut end = start;
     while end < bytes.len()
-        && !matches!(bytes[end], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n')
+        && !matches!(
+            bytes[end],
+            b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n'
+        )
     {
         end += 1;
     }
@@ -87,13 +90,22 @@ mod tests {
 
     #[test]
     fn extracts_top_level_ids_only() {
-        assert_eq!(extract_id(r#"{"jsonrpc":"2.0","id":7,"method":"x"}"#), Some("7".to_owned()));
+        assert_eq!(
+            extract_id(r#"{"jsonrpc":"2.0","id":7,"method":"x"}"#),
+            Some("7".to_owned())
+        );
         assert_eq!(
             extract_id(r#"{"id":"abc","params":{"id":42}}"#),
             Some("\"abc\"".to_owned())
         );
-        assert_eq!(extract_id(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), None);
-        assert_eq!(extract_id(r#"{"params":{"id":5},"id":9}"#), Some("9".to_owned()));
+        assert_eq!(
+            extract_id(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#),
+            None
+        );
+        assert_eq!(
+            extract_id(r#"{"params":{"id":5},"id":9}"#),
+            Some("9".to_owned())
+        );
     }
 
     #[test]

@@ -114,8 +114,7 @@ pub fn append_alternatives(
             continue;
         }
         let hit = entry.signatures.iter().find(|signature| {
-            fn_name_from_signature(signature)
-                .is_some_and(|name| name.eq_ignore_ascii_case(symbol))
+            fn_name_from_signature(signature).is_some_and(|name| name.eq_ignore_ascii_case(symbol))
         });
         if let Some(signature) = hit {
             append_line(

@@ -25,8 +25,13 @@ pub fn compile_bench_jit(
             .ok_or_else(|| BackendError::new(format!("missing export {module}!{symbol}")))?;
         slots.push((offset, address));
     }
-    ExecutablePage::from_code_reloc(&assembled.code.bytes, &pointers, &slots, assembled.data_offset)
-        .map_err(|error| BackendError::new(format!("jit_alloc: {error}")))
+    ExecutablePage::from_code_reloc(
+        &assembled.code.bytes,
+        &pointers,
+        &slots,
+        assembled.data_offset,
+    )
+    .map_err(|error| BackendError::new(format!("jit_alloc: {error}")))
 }
 
 pub fn bench_median_tsc(

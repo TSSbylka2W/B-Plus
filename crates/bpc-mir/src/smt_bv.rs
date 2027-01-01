@@ -19,7 +19,6 @@ impl Lit {
     pub const fn inverted(self) -> bool {
         self.0 & 1 != 0
     }
-
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -215,7 +214,4 @@ impl Arena {
         }
         self.intern_gate(Gate::Ite(cond, then_lit, else_lit))
     }
-
 }
-
-

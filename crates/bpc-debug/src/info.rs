@@ -54,9 +54,7 @@ impl DebugInfo {
     }
 
     pub fn function_index(&self, id: FunctionId) -> Option<usize> {
-        self.functions
-            .iter()
-            .position(|function| function.id == id)
+        self.functions.iter().position(|function| function.id == id)
     }
 
     pub fn line_at(&self, id: FunctionId, block: usize, instr: usize) -> u32 {

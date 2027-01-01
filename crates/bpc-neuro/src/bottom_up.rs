@@ -30,7 +30,10 @@ pub fn verify_units(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
         }
         let verify_task = AgentTask::new(task.language, &task.target_file, &unit.signature)
             .with_quality(task.quality);
-        for item in verify_task_diagnostics(&verify_task, source).into_iter().take(2) {
+        for item in verify_task_diagnostics(&verify_task, source)
+            .into_iter()
+            .take(2)
+        {
             out.push(diagnostic_progress(
                 &item.code,
                 &format!("unit `{}`: {}", unit.name, item.message),
@@ -47,11 +50,7 @@ pub fn verify_units(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
     out
 }
 
-pub fn process_success(
-    root: &Path,
-    task: &AgentTask,
-    source: &str,
-) -> BottomUpReport {
+pub fn process_success(root: &Path, task: &AgentTask, source: &str) -> BottomUpReport {
     let units = extract_functions(source);
     if !needs_decomposition(source, &units) {
         return BottomUpReport::default();

@@ -1,4 +1,4 @@
-use super::{BuiltinFunction, Range, MirVReg, get};
+use super::{BuiltinFunction, MirVReg, Range, get};
 pub fn builtin_result_range(kind: BuiltinFunction, state: &[Range], args: &[MirVReg]) -> Range {
     match kind {
         BuiltinFunction::MemReadU8 => {

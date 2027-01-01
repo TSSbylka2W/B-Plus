@@ -1,4 +1,6 @@
-use super::{Mono, TypeExpr, Subst, ByteSpan, MResult, split_generic, is_builtin_generic_type, RangeBound};
+use super::{
+    ByteSpan, MResult, Mono, RangeBound, Subst, TypeExpr, is_builtin_generic_type, split_generic,
+};
 impl Mono<'_> {
     pub(crate) fn rewrite_type(
         &mut self,

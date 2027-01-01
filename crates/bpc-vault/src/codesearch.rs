@@ -65,10 +65,7 @@ fn walk(directory: &Path, root: &Path, depth: usize, out: &mut Vec<String>) {
 
 fn scope_filter(scope: Option<&str>) -> Option<String> {
     let raw = scope?.trim().replace('\\', "/");
-    let cleaned = raw
-        .trim_start_matches("./")
-        .trim_matches('/')
-        .to_owned();
+    let cleaned = raw.trim_start_matches("./").trim_matches('/').to_owned();
     if cleaned.is_empty() {
         None
     } else {
@@ -237,17 +234,26 @@ mod tests {
         let text = search_code(&root, "beta", Some("crates/demo"), Some(5), false);
         assert!(text.contains("SEARCH `beta`"), "{text}");
         assert!(text.contains("crates/demo/src/lib.rs:3:"), "{text}");
-        assert!(text.contains('L') || text.contains("> crates/demo/src/lib.rs:3:"), "{text}");
+        assert!(
+            text.contains('L') || text.contains("> crates/demo/src/lib.rs:3:"),
+            "{text}"
+        );
         assert!(text.contains("crates/demo/src/lib.rs:2:"), "{text}");
         assert!(!text.contains("other.rs"), "{text}");
         let all = search_code(&root, "alpha", None, None, false);
-        assert!(all.contains("crates/demo/src/lib.rs") && all.contains("pub fn alpha"), "{all}");
+        assert!(
+            all.contains("crates/demo/src/lib.rs") && all.contains("pub fn alpha"),
+            "{all}"
+        );
         let insensitive = search_code(&root, "ALPHA", None, None, true);
         assert!(insensitive.contains("pub fn alpha"), "{insensitive}");
         let none = search_code(&root, "missing_symbol_xyz", None, None, false);
         assert_eq!(none, "no matches for `missing_symbol_xyz`");
         let listed = list_files(&root, Some("crates"), Some("*.rs"), Some(10));
-        assert!(listed.contains("crates/demo/src/lib.rs [lines=4]"), "{listed}");
+        assert!(
+            listed.contains("crates/demo/src/lib.rs [lines=4]"),
+            "{listed}"
+        );
         assert!(!listed.contains("other.rs"), "{listed}");
         let _ = fs::remove_dir_all(&root);
     }

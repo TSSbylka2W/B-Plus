@@ -31,9 +31,17 @@ fn meta_observer_detects_inner_shifts_and_compresses_autobiography() {
     second.parliament.winner = Faction::Guardian;
     second.parliament.tension = 0.66;
     let observations = observer.observe(&second, 2_000);
-    assert!(observations.iter().any(|item| item.shift.label() == "anxiety_rise"));
+    assert!(
+        observations
+            .iter()
+            .any(|item| item.shift.label() == "anxiety_rise")
+    );
     assert!(observations.iter().any(|item| item.shift.label() == "pain"));
-    assert!(observations.iter().any(|item| item.shift.label() == "dilemma"));
+    assert!(
+        observations
+            .iter()
+            .any(|item| item.shift.label() == "dilemma")
+    );
     assert!(observer.self_model.observations >= 3);
     let chapter = observer.compress(3_000);
     assert!(chapter.is_some(), "autobiography chapter expected");

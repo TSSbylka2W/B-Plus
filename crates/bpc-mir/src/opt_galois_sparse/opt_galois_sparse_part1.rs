@@ -1,5 +1,13 @@
-use super::{MirFunction, LiveInfo, Ty, Fact, Scratch, MAX_NARROW_ROUNDS, transfer_instr, MirTerminator, narrow_fact};
-pub fn narrow(function: &MirFunction, live: &LiveInfo, types: &[Ty], states: &mut [Option<Vec<Fact>>]) {
+use super::{
+    Fact, LiveInfo, MAX_NARROW_ROUNDS, MirFunction, MirTerminator, Scratch, Ty, narrow_fact,
+    transfer_instr,
+};
+pub fn narrow(
+    function: &MirFunction,
+    live: &LiveInfo,
+    types: &[Ty],
+    states: &mut [Option<Vec<Fact>>],
+) {
     let blocks = function.blocks.len();
     let mut scratch = Scratch::new(function.vregs.len());
     for _ in 0..MAX_NARROW_ROUNDS {
@@ -59,7 +67,12 @@ pub fn narrow(function: &MirFunction, live: &LiveInfo, types: &[Ty], states: &mu
     }
 }
 
-pub fn add_incoming(next: &mut [Option<Vec<Fact>>], live: &LiveInfo, target: usize, scratch: &Scratch) {
+pub fn add_incoming(
+    next: &mut [Option<Vec<Fact>>],
+    live: &LiveInfo,
+    target: usize,
+    scratch: &Scratch,
+) {
     let Some(slot) = next.get_mut(target) else {
         return;
     };

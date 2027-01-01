@@ -13,8 +13,8 @@ struct CacheEntry {
 }
 
 fn file_stamp(path: &Path) -> Result<(u128, u64), String> {
-    let metadata = fs::metadata(path)
-        .map_err(|error| format!("cannot read `{}`: {error}", path.display()))?;
+    let metadata =
+        fs::metadata(path).map_err(|error| format!("cannot read `{}`: {error}", path.display()))?;
     let mtime = metadata
         .modified()
         .ok()
@@ -50,8 +50,8 @@ pub fn load_index_shared(root: &Path) -> Result<Arc<Vault>, String> {
     {
         return Ok(Arc::clone(&entry.vault));
     }
-    let bytes = fs::read(&path)
-        .map_err(|error| format!("cannot read `{}`: {error}", path.display()))?;
+    let bytes =
+        fs::read(&path).map_err(|error| format!("cannot read `{}`: {error}", path.display()))?;
     let vault = Arc::new(Vault::from_bytes(&bytes)?);
     if let Ok(mut guard) = cache().lock() {
         guard.retain(|entry| entry.path != path);

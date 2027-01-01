@@ -20,7 +20,7 @@ pub fn ir_text(program: &MirProgram, release: bool) -> Result<String, CliError> 
     } else {
         bpc_llvm::emit(program)
     };
-    bpc_llvm::set_profile_hits(None);
+    bpc_llvm::set_profile_hits::<std::collections::hash_map::RandomState>(None);
     bpc_llvm::set_profile_instrument(false);
     if release {
         bpc_llvm::set_loop_protection(0);

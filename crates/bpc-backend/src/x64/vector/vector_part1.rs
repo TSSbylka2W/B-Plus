@@ -1,4 +1,4 @@
-use super::{Assembler, VectorOp, Xmm, Mem, Reg};
+use super::{Assembler, Mem, Reg, VectorOp, Xmm};
 impl Assembler {
     pub fn vector_sse_mem(&mut self, op: VectorOp, element_bytes: u8, dest: Xmm, mem: Mem) {
         if op.sse_prefix_66(element_bytes) {

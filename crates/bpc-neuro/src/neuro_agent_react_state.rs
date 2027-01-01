@@ -1,9 +1,9 @@
+use crate::Result;
 use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
 use crate::neuro_agent_finish::{FailureDraft, SuccessInput, complete_success};
 use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::neuro_agent_react_util::{cargo_failure, next_feedback, one_line};
 use crate::verify_pool_types::{Reward, VerifyDiagnostic};
-use crate::Result;
 use std::path::Path;
 use std::time::Instant;
 
@@ -57,7 +57,11 @@ fn record_failure(
     diagnostics: Vec<VerifyDiagnostic>,
     buffers: &mut ReactBuffers,
 ) -> bool {
-    let chosen = if text.trim().is_empty() { fallback } else { text };
+    let chosen = if text.trim().is_empty() {
+        fallback
+    } else {
+        text
+    };
     let signature = diagnostics_signature(&diagnostics);
     let same_signature = !signature.is_empty() && buffers.last_diag_sig == signature;
     let repeated =

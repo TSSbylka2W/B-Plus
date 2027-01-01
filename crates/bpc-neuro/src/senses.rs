@@ -145,8 +145,19 @@ const ENGINEERING_MARKERS: &[&str] = &[
 ];
 
 const HEAVY_MARKERS: &[&str] = &[
-    "устал", "выгор", "тяжело", "плохо", "поруга", "груст", "болит", "пережив", "тревог",
-    "страх", "tired", "sad", "burnout",
+    "устал",
+    "выгор",
+    "тяжело",
+    "плохо",
+    "поруга",
+    "груст",
+    "болит",
+    "пережив",
+    "тревог",
+    "страх",
+    "tired",
+    "sad",
+    "burnout",
 ];
 
 const JOY_MARKERS: &[&str] = &[
@@ -164,7 +175,15 @@ const JOY_MARKERS: &[&str] = &[
     "great",
 ];
 
-const FAST_MARKERS: &[&str] = &["срочно", "быстро", "горим", "давай", "скорей", "now", "asap"];
+const FAST_MARKERS: &[&str] = &[
+    "срочно",
+    "быстро",
+    "горим",
+    "давай",
+    "скорей",
+    "now",
+    "asap",
+];
 
 fn denominator(count: usize) -> f32 {
     let clamped = count.clamp(1, 16);
@@ -187,7 +206,10 @@ pub fn detect_human_context(events: &[SensoryEvent], tempo_state: TempoState) ->
             SensoryKind::DirectMessage => {
                 direct = direct.saturating_add(1);
                 let lower = event.detail.to_lowercase();
-                if ENGINEERING_MARKERS.iter().any(|marker| lower.contains(marker)) {
+                if ENGINEERING_MARKERS
+                    .iter()
+                    .any(|marker| lower.contains(marker))
+                {
                     engineering_hits = engineering_hits.saturating_add(1);
                 }
                 if HEAVY_MARKERS.iter().any(|marker| lower.contains(marker))
@@ -218,11 +240,17 @@ pub fn detect_human_context(events: &[SensoryEvent], tempo_state: TempoState) ->
     if code_events > 2 {
         score -= 0.15;
     }
-    if matches!(tempo_state, TempoState::IntenseDebug | TempoState::Refactoring) && code_events > 0 {
+    if matches!(
+        tempo_state,
+        TempoState::IntenseDebug | TempoState::Refactoring
+    ) && code_events > 0
+    {
         score -= 0.2;
     }
-    if matches!(tempo_state, TempoState::Calm | TempoState::Paused | TempoState::Idle)
-        && code_events == 0
+    if matches!(
+        tempo_state,
+        TempoState::Calm | TempoState::Paused | TempoState::Idle
+    ) && code_events == 0
         && direct > 0
     {
         score += 0.15;
@@ -264,7 +292,10 @@ pub fn affect_from_events(events: &[SensoryEvent]) -> (f32, f32) {
     let mut valence = 0.0_f32;
     let mut energy = 0.35_f32;
     let mut count = 0_usize;
-    for event in events.iter().filter(|event| event.kind == SensoryKind::DirectMessage) {
+    for event in events
+        .iter()
+        .filter(|event| event.kind == SensoryKind::DirectMessage)
+    {
         let (text_valence, text_energy) = affect_from_text(&event.detail);
         valence += text_valence;
         energy += text_energy;
@@ -274,5 +305,8 @@ pub fn affect_from_events(events: &[SensoryEvent]) -> (f32, f32) {
         return (0.0, 0.35);
     }
     let divisor = denominator(count);
-    ((valence / divisor).clamp(-1.0, 1.0), (energy / divisor).clamp(0.0, 1.0))
+    (
+        (valence / divisor).clamp(-1.0, 1.0),
+        (energy / divisor).clamp(0.0, 1.0),
+    )
 }

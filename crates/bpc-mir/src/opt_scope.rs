@@ -116,7 +116,9 @@ pub fn block_speculate(block: usize) -> bool {
     let fallback = options.speculate_branches();
     let name = current_function();
     with_scope(fallback, |policy| {
-        policy.block_policy(&name, block).map(|value| value.speculate)
+        policy
+            .block_policy(&name, block)
+            .map(|value| value.speculate)
     })
 }
 

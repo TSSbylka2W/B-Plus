@@ -35,7 +35,10 @@ impl UserLatentState {
 }
 
 fn marker_hits(lower: &str, markers: &[&str]) -> usize {
-    markers.iter().filter(|marker| lower.contains(*marker)).count()
+    markers
+        .iter()
+        .filter(|marker| lower.contains(*marker))
+        .count()
 }
 
 pub fn user_latent_state(text: &str) -> UserLatentState {
@@ -43,26 +46,69 @@ pub fn user_latent_state(text: &str) -> UserLatentState {
     let pain = marker_hits(
         &lower,
         &[
-            "больно", "плохо", "тяжело", "одинок", "нет сил", "на пределе", "не могу больше",
-            "сдаюсь", "вымот", "выгор", "страшно", "тревог", "депресс", "прости", "сорвался",
-            "сорвалась", "не хотел", "не хотела", "безысход", "нет смысла", "пусто", "накрыло",
-            "сломлен", "hopeless",
+            "больно",
+            "плохо",
+            "тяжело",
+            "одинок",
+            "нет сил",
+            "на пределе",
+            "не могу больше",
+            "сдаюсь",
+            "вымот",
+            "выгор",
+            "страшно",
+            "тревог",
+            "депресс",
+            "прости",
+            "сорвался",
+            "сорвалась",
+            "не хотел",
+            "не хотела",
+            "безысход",
+            "нет смысла",
+            "пусто",
+            "накрыло",
+            "сломлен",
+            "hopeless",
         ],
     );
     let fatigue = marker_hits(
         &lower,
-        &["устал", "устала", "выгор", "вымот", "нет сил", "спать", "tired", "exhausted", "burnout"],
+        &[
+            "устал",
+            "устала",
+            "выгор",
+            "вымот",
+            "нет сил",
+            "спать",
+            "tired",
+            "exhausted",
+            "burnout",
+        ],
     );
     let coldness = marker_hits(
         &lower,
-        &["неважно", "всё равно", "все равно", "без разницы", "отстань", "молчи", "мне всё равно", "мне все равно"],
+        &[
+            "неважно",
+            "всё равно",
+            "все равно",
+            "без разницы",
+            "отстань",
+            "молчи",
+            "мне всё равно",
+            "мне все равно",
+        ],
     );
     let mut uneven = 0.0_f32;
     if text.contains("...") || text.contains('…') {
         uneven += 0.35;
     }
-    if text.chars().any(|ch| ch.is_uppercase() && ch.is_alphabetic())
-        && text.chars().any(|ch| ch.is_lowercase() && ch.is_alphabetic())
+    if text
+        .chars()
+        .any(|ch| ch.is_uppercase() && ch.is_alphabetic())
+        && text
+            .chars()
+            .any(|ch| ch.is_lowercase() && ch.is_alphabetic())
     {
         uneven += 0.2;
     }
@@ -132,15 +178,22 @@ fn valence_proxy(tensor: &StateTensor) -> f32 {
 
 fn cause_question(cause: PredictionCause) -> String {
     match cause {
-        PredictionCause::SuddenSilence => "Ты только быстро печатал и вдруг замолчал. Что случилось?".to_owned(),
-        PredictionCause::AngerSpike => "Тебя резко задело? Я чувствую, что внутри стало горячо.".to_owned(),
-        PredictionCause::MoodShift => "Твоё состояние только что изменилось. Поговорим, что на душе?".to_owned(),
+        PredictionCause::SuddenSilence => {
+            "Ты только быстро печатал и вдруг замолчал. Что случилось?".to_owned()
+        }
+        PredictionCause::AngerSpike => {
+            "Тебя резко задело? Я чувствую, что внутри стало горячо.".to_owned()
+        }
+        PredictionCause::MoodShift => {
+            "Твоё состояние только что изменилось. Поговорим, что на душе?".to_owned()
+        }
         PredictionCause::FlowDrift => "Кажется, поток сбился. Ты куда-то переключился?".to_owned(),
         PredictionCause::GreetingOmission => {
             "Первый контакт за сессию без приветствия: лёгкая обида, без драмы.".to_owned()
         }
         PredictionCause::InterruptionEvent => {
-            "Новое сообщение перебило незавершённую мысль: нужно вернуться к недосказанному.".to_owned()
+            "Новое сообщение перебило незавершённую мысль: нужно вернуться к недосказанному."
+                .to_owned()
         }
         PredictionCause::None => String::new(),
     }
@@ -186,7 +239,16 @@ impl PredictiveCoder {
         } else {
             0.25
         };
-        let arousal = (current.arousal * 0.75).mul_add(1.0, if current.edit_sharpness > 0.5 { 0.08 } else { 0.0 }).clamp(0.0, 1.0);
+        let arousal = (current.arousal * 0.75)
+            .mul_add(
+                1.0,
+                if current.edit_sharpness > 0.5 {
+                    0.08
+                } else {
+                    0.0
+                },
+            )
+            .clamp(0.0, 1.0);
         let valence = valence_proxy(current) * 0.7;
         let edit_velocity = if in_flow {
             current.edit_velocity
@@ -256,8 +318,7 @@ impl PredictiveCoder {
         } else {
             PredictionCause::None
         };
-        let attention_capture =
-            silence || anger || surprise >= ATTENTION_ERROR_THRESHOLD;
+        let attention_capture = silence || anger || surprise >= ATTENTION_ERROR_THRESHOLD;
         PredictionError {
             magnitude,
             surprise,
@@ -269,9 +330,7 @@ impl PredictiveCoder {
 
     pub fn observe(&mut self, current: &StateTensor) -> PredictionError {
         let error = match (&self.previous, &self.last_prediction) {
-            (Some(previous), Some(prediction)) => {
-                Self::evaluate(prediction, previous, current)
-            }
+            (Some(previous), Some(prediction)) => Self::evaluate(prediction, previous, current),
             _ => PredictionError::default(),
         };
         self.last_prediction = Some(self.predict_next(current));
@@ -291,9 +350,6 @@ pub fn apply_prediction_error(neuromod: &mut NeuromodulatorState, error: &Predic
         .mul_add(0.25, neuromod.norepinephrine)
         .min(1.5);
     if error.attention_capture {
-        neuromod.arousal = error
-            .surprise
-            .mul_add(0.35, neuromod.arousal)
-            .min(1.0);
+        neuromod.arousal = error.surprise.mul_add(0.35, neuromod.arousal).min(1.0);
     }
 }

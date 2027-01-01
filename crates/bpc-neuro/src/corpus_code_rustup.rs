@@ -12,7 +12,11 @@ fn rustup_library() -> Option<PathBuf> {
                 .ok()
                 .map(|value| PathBuf::from(value).join(".rustup"))
         })
-        .or_else(|| std::env::var("HOME").ok().map(|value| PathBuf::from(value).join(".rustup")))?;
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|value| PathBuf::from(value).join(".rustup"))
+        })?;
     let toolchains = home.join("toolchains");
     let mut entries: Vec<PathBuf> = fs::read_dir(&toolchains)
         .ok()?
@@ -43,8 +47,8 @@ fn keyword_fn_offset(line: &str) -> Option<usize> {
             index += 1;
             continue;
         }
-        let before_ok = index == 0
-            || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
+        let before_ok =
+            index == 0 || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
         let after_ok = bytes
             .get(index + 2)
             .is_some_and(|byte| byte.is_ascii_whitespace());
@@ -109,7 +113,10 @@ fn matching_end(source: &str, start: usize) -> Option<usize> {
 fn test_ranges(source: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut offset = 0_usize;
-    while let Some(relative) = source.get(offset..).and_then(|tail| tail.find("#[cfg(test)]")) {
+    while let Some(relative) = source
+        .get(offset..)
+        .and_then(|tail| tail.find("#[cfg(test)]"))
+    {
         let start = offset.saturating_add(relative);
         let after = start.saturating_add("#[cfg(test)]".len());
         let tail = source.get(after..).unwrap_or("");
@@ -148,13 +155,13 @@ fn extract_functions(source: &str) -> Vec<String> {
             }
             if let Some(end) = matching_end(source, start)
                 && let Some(snippet) = source.get(start..end)
-                    && !snippet.contains("unsafe")
-                        && !snippet.contains("macro_rules!")
-                        && !snippet.contains("#[test]")
-                        && snippet.len() <= usize::try_from(MAX_CODE_FILE_BYTES).unwrap_or(0)
-                    {
-                        out.push(snippet.to_owned());
-                    }
+                && !snippet.contains("unsafe")
+                && !snippet.contains("macro_rules!")
+                && !snippet.contains("#[test]")
+                && snippet.len() <= usize::try_from(MAX_CODE_FILE_BYTES).unwrap_or(0)
+            {
+                out.push(snippet.to_owned());
+            }
         }
         offset = offset.saturating_add(line.len());
     }

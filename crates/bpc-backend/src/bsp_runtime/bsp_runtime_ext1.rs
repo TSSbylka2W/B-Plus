@@ -1,4 +1,7 @@
-use super::{BspScheduler, SOMA_THREADS, BITPLANE_WORDS, AtomicU64, BitPlane256, BitmaskRing, SpinBarrier, Ordering, thread};
+use super::{
+    AtomicU64, BITPLANE_WORDS, BitPlane256, BitmaskRing, BspScheduler, Ordering, SOMA_THREADS,
+    SpinBarrier, thread,
+};
 impl BspScheduler {
     pub fn new() -> Self {
         Self::with_workers(SOMA_THREADS)

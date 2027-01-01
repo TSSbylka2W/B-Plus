@@ -211,10 +211,7 @@ impl Solver {
     }
 
     fn model(&self) -> Vec<bool> {
-        self.assigns
-            .iter()
-            .map(|assigned| *assigned == 1)
-            .collect()
+        self.assigns.iter().map(|assigned| *assigned == 1).collect()
     }
 
     fn solve(mut self) -> SatResult {

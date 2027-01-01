@@ -52,7 +52,11 @@ fn latest_log_metric(root: &Path, needle: &str) -> Option<String> {
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        if let Some(value) = text.lines().rev().find_map(|line| pass_at_one(line, needle)) {
+        if let Some(value) = text
+            .lines()
+            .rev()
+            .find_map(|line| pass_at_one(line, needle))
+        {
             return Some(value);
         }
     }
@@ -165,7 +169,15 @@ pub fn is_status_query(query: &str) -> bool {
     }
     let lower = trimmed.to_lowercase();
     let tokens = normalized_tokens(trimmed);
-    let greetings = ["привет", "здравствуй", "здравствуйте", "хай", "hello", "hi", "hey"];
+    let greetings = [
+        "привет",
+        "здравствуй",
+        "здравствуйте",
+        "хай",
+        "hello",
+        "hi",
+        "hey",
+    ];
     let status_phrases = [
         "как ты",
         "как дела",
@@ -179,7 +191,9 @@ pub fn is_status_query(query: &str) -> bool {
         "report",
         "wellbeing",
     ];
-    let has_greeting = tokens.iter().any(|token| greetings.contains(&token.as_str()));
+    let has_greeting = tokens
+        .iter()
+        .any(|token| greetings.contains(&token.as_str()));
     let has_status = status_phrases.iter().any(|phrase| lower.contains(phrase));
     has_greeting || has_status
 }

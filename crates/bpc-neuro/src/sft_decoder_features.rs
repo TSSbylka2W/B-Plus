@@ -23,8 +23,7 @@ fn text_buckets(text: &str, weight: f32, out: &mut [f32]) {
         }
         let lowered: String = word.chars().flat_map(char::to_lowercase).collect();
         let hash = fnv(0x51f2_7a19_u64, lowered.as_bytes());
-        let bucket = usize::try_from(hash % u64::try_from(TEXT_BUCKETS).unwrap_or(1))
-            .unwrap_or(0);
+        let bucket = usize::try_from(hash % u64::try_from(TEXT_BUCKETS).unwrap_or(1)).unwrap_or(0);
         let sign: f32 = if hash & (1_u64 << 63) == 0 { 1.0 } else { -1.0 };
         if let Some(slot) = out.get_mut(bucket) {
             *slot = sign.mul_add(weight, *slot);
@@ -62,9 +61,7 @@ pub fn features(
         *slot = 1.0;
     }
     let contact_slot = TENSOR_DIM + TEMPO_INPUT;
-    if playful_reproach
-        && let Some(slot) = out.get_mut(contact_slot)
-    {
+    if playful_reproach && let Some(slot) = out.get_mut(contact_slot) {
         *slot = 1.0;
     }
     let mut buckets = vec![0.0_f32; TEXT_BUCKETS];

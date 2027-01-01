@@ -10,9 +10,27 @@ fn is_ident_char(byte: u8) -> bool {
 fn keyword(word: &str) -> bool {
     matches!(
         word,
-        "and" | "or" | "when" | "otherwise" | "must" | "result" | "is" | "else" | "yields"
-            | "invalid" | "for" | "with" | "where" | "then" | "of" | "in" | "to" | "by"
-            | "let" | "var" | "return"
+        "and"
+            | "or"
+            | "when"
+            | "otherwise"
+            | "must"
+            | "result"
+            | "is"
+            | "else"
+            | "yields"
+            | "invalid"
+            | "for"
+            | "with"
+            | "where"
+            | "then"
+            | "of"
+            | "in"
+            | "to"
+            | "by"
+            | "let"
+            | "var"
+            | "return"
     )
 }
 
@@ -103,8 +121,7 @@ fn parse_cond_value(text: &str, known: &[String]) -> Option<IrExpr> {
 }
 
 fn parse_alt_after_eq(alt_raw: &str, known: &[String]) -> Option<IrExpr> {
-    let trimmed =
-        strip_prefix_ci(alt_raw.trim(), "result is ").unwrap_or_else(|| alt_raw.trim());
+    let trimmed = strip_prefix_ci(alt_raw.trim(), "result is ").unwrap_or_else(|| alt_raw.trim());
     let value = trimmed
         .split_once('=')
         .map_or(trimmed, |(_, right)| right.trim());
@@ -169,12 +186,14 @@ fn parse_if_result(segment: &str, known: &[String], rules: &mut ParsedRules) {
         4
     };
     let cond_text = rest.get(..position).unwrap_or("");
-    let value_text = rest.get(position.saturating_add(marker_len)..).unwrap_or("");
+    let value_text = rest
+        .get(position.saturating_add(marker_len)..)
+        .unwrap_or("");
     let Some(cond) = parse_piece(&normalize_logic(trim_clause(cond_text)), known) else {
         return;
     };
-    let Some(value) = parse_cond_value(value_text, known)
-        .or_else(|| parse_piece(value_text, known))
+    let Some(value) =
+        parse_cond_value(value_text, known).or_else(|| parse_piece(value_text, known))
     else {
         return;
     };
@@ -195,11 +214,7 @@ fn parse_result_fallback(segment: &str, known: &[String], rules: &mut ParsedRule
     }
 }
 
-pub fn synth_piece_rules(
-    text: &str,
-    params: &[(String, String)],
-    rules: &mut ParsedRules,
-) {
+pub fn synth_piece_rules(text: &str, params: &[(String, String)], rules: &mut ParsedRules) {
     let mut known: Vec<String> = params.iter().map(|(name, _)| name.clone()).collect();
     let paragraphs = segments(text);
     for segment in &paragraphs {

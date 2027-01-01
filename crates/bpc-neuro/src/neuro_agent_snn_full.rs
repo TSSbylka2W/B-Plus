@@ -2,6 +2,7 @@ use crate::brain_model::BrainModel;
 use crate::brain_model_logits::full_token_logits;
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::code_tokenizer::CodeTokenizer;
+use crate::decoder_guard::header_text;
 use crate::gpu_token_logits::GpuTokenLogits;
 use crate::neuro_agent_signature::{matches, struct_name};
 use crate::spiking_attention::hash_word;
@@ -100,6 +101,7 @@ pub(super) struct FullDecode<'a> {
     pub(super) signature: &'a str,
     pub(super) language: CodeLanguage,
     pub(super) seed: u32,
+    pub(super) header: &'a str,
 }
 
 pub(super) struct FullRequest<'a> {
@@ -145,13 +147,10 @@ pub(super) fn token_noise(seed: u32, step: usize, token: u32, temperature: i64) 
     if temperature <= 0 {
         return 0;
     }
-    let mixed = seed
-        ^ token.wrapping_mul(2_654_435_761)
-        ^ usize_to_u32(step).wrapping_mul(0x9e37_79b9);
+    let mixed =
+        seed ^ token.wrapping_mul(2_654_435_761) ^ usize_to_u32(step).wrapping_mul(0x9e37_79b9);
     let unit = i64::from(hash_word(mixed) & 0xFFFF);
-    unit.saturating_sub(32_768)
-        .saturating_mul(temperature)
-        / 32_768
+    unit.saturating_sub(32_768).saturating_mul(temperature) / 32_768
 }
 
 pub(super) fn usable_piece(tokenizer: &CodeTokenizer, id: u32) -> Option<&str> {
@@ -212,13 +211,16 @@ pub(super) fn decode_full(request: &FullRequest<'_>, variant: usize, seed: u32) 
         Some(values) if values.len() == vocab => values.to_vec(),
         _ => view.base(request.prompt_tokens),
     };
-    let initial = GenState::new(request.prompt_tokens, base);
+    let header = header_text(request.signature);
+    let mut initial = GenState::new(request.prompt_tokens, base);
+    initial.text = format!("{header} ");
     let ctx = FullDecode {
         view,
         tokenizer: request.tokenizer,
         signature: request.signature,
         language: request.language,
         seed,
+        header: &header,
     };
     let text = match variant % 4 {
         0 => beam_decode(&ctx, initial, 1, MAX_FULL_TOKENS, 0),

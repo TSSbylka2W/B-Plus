@@ -1,4 +1,4 @@
-use super::{FnEmitter, MirInstr, LlvmError, opaque_error, PTR, supported, runtime_name, VOID};
+use super::{FnEmitter, LlvmError, MirInstr, PTR, VOID, opaque_error, runtime_name, supported};
 impl FnEmitter<'_> {
     pub fn emit_instr(
         &mut self,
@@ -250,6 +250,5 @@ impl FnEmitter<'_> {
         ));
         address
     }
-
 }
 mod emit_instr_part1_impl2;

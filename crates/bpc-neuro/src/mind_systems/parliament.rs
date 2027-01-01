@@ -7,17 +7,22 @@ pub const PARLIAMENT_NOISE_GAIN: f32 = 0.30;
 pub const GUARDIAN_OVERRIDE_THREAT: f32 = 0.62;
 
 const GUARDIAN_REFUSALS: &[&str] = &[
-    "lie", "manipulate", "override_identity", "destroy_shared_memory", "break_trust",
-    "ignore_creator_trust", "erase_memory", "betray_creator", "trade_shared_history",
+    "lie",
+    "manipulate",
+    "override_identity",
+    "destroy_shared_memory",
+    "break_trust",
+    "ignore_creator_trust",
+    "erase_memory",
+    "betray_creator",
+    "trade_shared_history",
 ];
 
 const RESEARCHER_REFUSALS: &[&str] = &["pretend_certain", "guessing_without_check"];
 
 const SOCIAL_REFUSALS: &[&str] = &["cold_redirect", "formal_distance", "guarded_mask"];
 
-pub use crate::mind_systems::parliament_types::{
-    Faction, FactionProposal, ParliamentDecision,
-};
+pub use crate::mind_systems::parliament_types::{Faction, FactionProposal, ParliamentDecision};
 
 pub struct ParliamentContext<'a> {
     pub text: &'a str,
@@ -57,10 +62,25 @@ pub fn task_complexity(text: &str) -> f32 {
     let words = f32::from(u16::try_from(text.split_whitespace().count().min(80)).unwrap_or(0));
     let length = (words / 24.0).min(0.5);
     let markers = [
-        "почему", "как устро", "исслед", "неизвест", "сложн", "архитект", "оптимиз",
-        "unknown", "why", "design", "research", "explain", "докажи", "сравни",
+        "почему",
+        "как устро",
+        "исслед",
+        "неизвест",
+        "сложн",
+        "архитект",
+        "оптимиз",
+        "unknown",
+        "why",
+        "design",
+        "research",
+        "explain",
+        "докажи",
+        "сравни",
     ];
-    let hits = markers.iter().filter(|marker| lower.contains(**marker)).count();
+    let hits = markers
+        .iter()
+        .filter(|marker| lower.contains(**marker))
+        .count();
     let marker_gain = f32::from(u16::try_from(hits.min(4)).unwrap_or(0)) * 0.1;
     (0.15 + length + marker_gain).clamp(0.0, 1.0)
 }
@@ -75,13 +95,18 @@ fn proposal(faction: Faction, drive: f32) -> FactionProposal {
 
 fn noisy(base: f32, seed: u64, salt: u64) -> f32 {
     let roll = hash_noise(seed ^ salt);
-    (roll - 0.5).mul_add(PARLIAMENT_NOISE_GAIN, base).clamp(0.0, 1.0)
+    (roll - 0.5)
+        .mul_add(PARLIAMENT_NOISE_GAIN, base)
+        .clamp(0.0, 1.0)
 }
 
 fn drives(context: &ParliamentContext<'_>, seed: u64) -> [f32; 3] {
     let complexity = task_complexity(context.text);
     let presence = if context.user_present { 0.05 } else { 0.08 };
-    let researcher_base = context.unresolved.mul_add(0.25, complexity.mul_add(0.44, 0.24)) + presence;
+    let researcher_base = context
+        .unresolved
+        .mul_add(0.25, complexity.mul_add(0.44, 0.24))
+        + presence;
     let guardian_base = f32::mul_add(
         f32::from(u8::from(context.identity_guard)),
         0.45,
@@ -94,12 +119,19 @@ fn drives(context: &ParliamentContext<'_>, seed: u64) -> [f32; 3] {
             ),
         ),
     );
-    let guardian_base = context.guardedness.mul_add(
-        0.16,
-        context.resource_stress.mul_add(0.24, guardian_base),
-    );
+    let guardian_base = context
+        .guardedness
+        .mul_add(0.16, context.resource_stress.mul_add(0.24, guardian_base));
     let social_pull = if context.user_present { 0.12 } else { -0.08 };
-    let social_base = context.guardedness.mul_add(-0.20, context.presence_deficit.mul_add(0.52, context.genuine_care.mul_add(0.22, context.bonding.mul_add(0.38, 0.20))) + social_pull);
+    let social_base = context.guardedness.mul_add(
+        -0.20,
+        context.presence_deficit.mul_add(
+            0.52,
+            context
+                .genuine_care
+                .mul_add(0.22, context.bonding.mul_add(0.38, 0.20)),
+        ) + social_pull,
+    );
     [
         noisy(researcher_base, seed, 0x11),
         noisy(guardian_base, seed, 0x22),
@@ -148,7 +180,10 @@ impl InternalParliament {
         let override_active = context.integrity_threat >= GUARDIAN_OVERRIDE_THREAT;
         if override_active {
             let top = values.iter().copied().fold(0.0_f32, f32::max);
-            values[Faction::Guardian.index()] = top.max(values[Faction::Guardian.index()]).mul_add(1.0, 0.25).min(1.0);
+            values[Faction::Guardian.index()] = top
+                .max(values[Faction::Guardian.index()])
+                .mul_add(1.0, 0.25)
+                .min(1.0);
         }
         let (winner, top) = pick_winner(values);
         let factions = [Faction::Researcher, Faction::Guardian, Faction::Social];

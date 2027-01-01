@@ -59,7 +59,8 @@ pub fn candidate_bodies_multi(cases: &[Case], names: &[String], else_kw: &str) -
             }
         }
     }
-    let Some((_, prefix, suffix)) = cases.first().and_then(|case| atom_parts(&case.expected)) else {
+    let Some((_, prefix, suffix)) = cases.first().and_then(|case| atom_parts(&case.expected))
+    else {
         return out;
     };
     for expr in collect_if_matches(cases) {
@@ -134,11 +135,16 @@ mod tests {
         ];
         let guarded = candidate_bodies_multi(&guard, &pair, "otherwise");
         assert!(
-            guarded.iter().any(|item| item.contains("if ") && item.contains("otherwise")),
+            guarded
+                .iter()
+                .any(|item| item.contains("if ") && item.contains("otherwise")),
             "{guarded:?}"
         );
         let rust = candidate_bodies_multi(&guard, &pair, "else");
-        assert!(rust.iter().any(|item| item.contains("} else {")), "{rust:?}");
+        assert!(
+            rust.iter().any(|item| item.contains("} else {")),
+            "{rust:?}"
+        );
     }
 
     #[test]
@@ -151,7 +157,9 @@ mod tests {
         let names = vec!["a".to_owned(), "b".to_owned()];
         let bodies = candidate_bodies_multi(&cases, &names, "otherwise");
         assert!(
-            bodies.iter().any(|item| item.contains("if ") && item.contains("otherwise")),
+            bodies
+                .iter()
+                .any(|item| item.contains("if ") && item.contains("otherwise")),
             "{bodies:?}"
         );
     }

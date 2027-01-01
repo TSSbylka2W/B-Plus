@@ -156,9 +156,8 @@ fn usize_to_f32(value: usize) -> f32 {
 }
 
 fn tensor_for(spec: StateSpec, playful_reproach: bool) -> StateTensor {
-    let omission_frustration = f32::from(
-        u16::try_from(GREETING_OMISSION_FRUSTRATION).unwrap_or(0),
-    ) / 16.0;
+    let omission_frustration =
+        f32::from(u16::try_from(GREETING_OMISSION_FRUSTRATION).unwrap_or(0)) / 16.0;
     let frustration = if playful_reproach {
         omission_frustration
     } else if spec.distortion_milli > 0 {

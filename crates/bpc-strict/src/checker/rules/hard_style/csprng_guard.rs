@@ -1,10 +1,9 @@
-use super::{Context, each_function};
 use super::csprng_guard_helpers::{
     check_guard, check_nested, csprng_call, guard_follows, has_csprng_call, report,
 };
+use super::{Context, each_function};
 use bpc_diagnostics::Diagnostic;
 use bpc_parser::ast::{Block, Expr, ExprKind, Stmt, StmtKind};
-
 
 fn check_block(ctx: &Context<'_>, block: &Block, out: &mut Vec<Diagnostic>) {
     for (index, statement) in block.statements.iter().enumerate() {

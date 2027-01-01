@@ -22,8 +22,12 @@ pub fn loop_protection() -> u8 {
     LOOP_PROTECT.with(|cell| cell.get())
 }
 
-pub fn set_profile_instrument(enabled: bool) { PROFILE_INSTRUMENT.with(|cell| cell.set(enabled)); }
-pub fn profile_instrument() -> bool { PROFILE_INSTRUMENT.with(|cell| cell.get()) }
+pub fn set_profile_instrument(enabled: bool) {
+    PROFILE_INSTRUMENT.with(|cell| cell.set(enabled));
+}
+pub fn profile_instrument() -> bool {
+    PROFILE_INSTRUMENT.with(|cell| cell.get())
+}
 
 #[derive(Clone, Debug)]
 pub struct FuncSig {

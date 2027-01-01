@@ -1,4 +1,4 @@
-﻿use crate::neuro_agent::AgentTask;
+use crate::neuro_agent::AgentTask;
 use crate::verify_pool::CodeLanguage;
 
 const STAGES: [&[&str]; 6] = [
@@ -141,10 +141,30 @@ const PROCEDURAL: [(&str, &str, &str, &str); 20] = [
 ];
 
 const RUST_PROCEDURAL: [(&str, &str, &str, &str); 4] = [
-    ("slice_mix_bytes", "data: &[u8], index: usize", "i64", "let raw = data.get(index).cloned().unwrap_or(0) as i64, let low = raw & 255, let shifted = low << 2, return shifted ^ raw"),
-    ("slice_shift_word", "data: &[u8], index: usize", "u32", "let low = data.get(index).cloned().unwrap_or(0) as u32, let next = data.get(index + 1).cloned().unwrap_or(0) as u32, return low | next << 8"),
-    ("option_pick_byte", "data: &[u8], index: usize", "Option<i64>", "let raw = data.get(index).cloned().unwrap_or(0) as i64, if raw == 0 return None, return Some(raw & 255)"),
-    ("result_clamp_step", "value: i64, limit: i64", "Result<i64, i64>", "if value > limit return Err(value), let space = limit - value, return Ok(space & 255)"),
+    (
+        "slice_mix_bytes",
+        "data: &[u8], index: usize",
+        "i64",
+        "let raw = data.get(index).cloned().unwrap_or(0) as i64, let low = raw & 255, let shifted = low << 2, return shifted ^ raw",
+    ),
+    (
+        "slice_shift_word",
+        "data: &[u8], index: usize",
+        "u32",
+        "let low = data.get(index).cloned().unwrap_or(0) as u32, let next = data.get(index + 1).cloned().unwrap_or(0) as u32, return low | next << 8",
+    ),
+    (
+        "option_pick_byte",
+        "data: &[u8], index: usize",
+        "Option<i64>",
+        "let raw = data.get(index).cloned().unwrap_or(0) as i64, if raw == 0 return None, return Some(raw & 255)",
+    ),
+    (
+        "result_clamp_step",
+        "value: i64, limit: i64",
+        "Result<i64, i64>",
+        "if value > limit return Err(value), let space = limit - value, return Ok(space & 255)",
+    ),
 ];
 
 fn params_for(name: &str) -> &'static str {
@@ -191,13 +211,7 @@ fn build_task(
 }
 
 fn make_task(language: CodeLanguage, name: &str) -> AgentTask {
-    build_task(
-        language,
-        name,
-        params_for(name),
-        return_for(name),
-        None,
-    )
+    build_task(language, name, params_for(name), return_for(name), None)
 }
 
 pub fn phase2_tasks() -> Vec<AgentTask> {
@@ -251,12 +265,17 @@ mod tests {
             .filter(|task| task.language == crate::verify_pool::CodeLanguage::Rust)
             .count();
         assert_eq!(rust, 44);
-        assert!(tasks.first().is_some_and(|task| task.signature.contains("()")));
-        assert!(tasks.get(38).is_some_and(|task| task.signature.contains("-> bool")));
-        let names: HashSet<&str> = tasks
-            .iter()
-            .map(|task| task.signature.as_str())
-            .collect();
+        assert!(
+            tasks
+                .first()
+                .is_some_and(|task| task.signature.contains("()"))
+        );
+        assert!(
+            tasks
+                .get(38)
+                .is_some_and(|task| task.signature.contains("-> bool"))
+        );
+        let names: HashSet<&str> = tasks.iter().map(|task| task.signature.as_str()).collect();
         assert_eq!(names.len(), 84);
     }
 
@@ -267,9 +286,8 @@ mod tests {
         assert_eq!(procedural.len(), 44);
         for task in procedural {
             let plan = plan_task(task, "");
-            let parsed = crate::neuro_agent_ir_rules::parse_rules(
-                task.task.as_deref().unwrap_or(""),
-            );
+            let parsed =
+                crate::neuro_agent_ir_rules::parse_rules(task.task.as_deref().unwrap_or(""));
             assert!(
                 plan.ir.explicit_rules > 0,
                 "{} lets={} guards={} fallback={} conds={:?}",

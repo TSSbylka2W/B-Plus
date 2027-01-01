@@ -1,6 +1,6 @@
-mod contracts_walker;
 mod contracts;
 mod contracts_walk;
+mod contracts_walker;
 mod decreases;
 mod decreases_infer;
 mod decreases_linear;

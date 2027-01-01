@@ -1,10 +1,10 @@
 use crate::code_tokenizer::CodeTokenizer;
 use crate::neuro_agent::{AgentMeta, AgentTask};
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::spiking_attention::SpikingAttention;
 use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -117,6 +117,44 @@ pub fn cached_events(key_text: &str, limit: usize, build: impl FnOnce() -> Vec<u
         guard.insert(key, events.clone());
     }
     events
+}
+
+type DecodedCache = Mutex<HashMap<u64, (String, Vec<String>)>>;
+
+fn decoded_cache() -> &'static DecodedCache {
+    static CACHE: OnceLock<DecodedCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn decode_key(
+    request: &crate::neuro_agent_snn::DecodeRequest<'_>,
+    batch: usize,
+    salt: usize,
+) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    request.language.label().hash(&mut hasher);
+    request.signature.hash(&mut hasher);
+    request.task.hash(&mut hasher);
+    request.feedback.hash(&mut hasher);
+    request.vault_context.hash(&mut hasher);
+    batch.hash(&mut hasher);
+    salt.hash(&mut hasher);
+    hasher.finish()
+}
+
+pub fn take_decoded(key: u64) -> Option<(String, Vec<String>)> {
+    let mut guard = decoded_cache().lock().ok()?;
+    guard.remove(&key)
+}
+
+pub fn store_decoded(key: u64, value: (String, Vec<String>)) {
+    let Ok(mut guard) = decoded_cache().lock() else {
+        return;
+    };
+    if guard.len() >= 512 {
+        guard.clear();
+    }
+    guard.insert(key, value);
 }
 
 pub fn assemble(

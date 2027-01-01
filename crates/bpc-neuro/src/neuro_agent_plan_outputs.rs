@@ -47,10 +47,7 @@ pub fn conditions(analysis: &Analysis<'_>, flags: &Flags, bounds: &Bounds) -> Ve
             &mut conditions,
             format!("if {} > {}", bounds.low_expr, bounds.high_expr),
         );
-        push_condition(
-            &mut conditions,
-            format!("if {first} < {}", bounds.low_expr),
-        );
+        push_condition(&mut conditions, format!("if {first} < {}", bounds.low_expr));
         push_condition(
             &mut conditions,
             format!("if {first} > {}", bounds.high_expr),
@@ -67,9 +64,8 @@ pub fn conditions(analysis: &Analysis<'_>, flags: &Flags, bounds: &Bounds) -> Ve
     if flags.require_loop && bounds.loop_bound.is_empty() {
         conditions.push("for index in 0..4".to_owned());
     }
-    let progression = analysis.intent == TaskIntent::SumLoop
-        && analysis.array.is_none()
-        && !flags.require_const;
+    let progression =
+        analysis.intent == TaskIntent::SumLoop && analysis.array.is_none() && !flags.require_const;
     if progression {
         let mut guarded = Vec::new();
         push_condition(&mut guarded, format!("if {first} <= 0"));

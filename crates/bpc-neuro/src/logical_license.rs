@@ -1,4 +1,4 @@
-﻿use crate::decoder_guard::{header_text, parse_contract};
+use crate::decoder_guard::{header_text, parse_contract};
 const KEYWORDS: [&str; 36] = [
     "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
     "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
@@ -57,7 +57,16 @@ fn return_kind(ty: &str) -> u8 {
     let trimmed = ty.trim();
     if matches!(
         trimmed,
-        "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64" | "u128"
+        "i8" | "i16"
+            | "i32"
+            | "i64"
+            | "i128"
+            | "isize"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "u128"
             | "usize"
     ) {
         1
@@ -122,11 +131,7 @@ fn parse_type_prefix(text: &str) -> String {
             _ => end = offset.saturating_add(ch.len_utf8()),
         }
     }
-    trimmed
-        .get(..end)
-        .unwrap_or(trimmed)
-        .trim()
-        .to_owned()
+    trimmed.get(..end).unwrap_or(trimmed).trim().to_owned()
 }
 fn scan_locals(prefix: &str) -> Vec<LocalBinding> {
     let bytes = prefix.as_bytes();
@@ -156,7 +161,11 @@ fn scan_locals(prefix: &str) -> Vec<LocalBinding> {
             _ => {}
         }
         let boundary = index == 0 || !ident_char(char::from(bytes[index - 1]));
-        if boundary && prefix.get(index..).is_some_and(|tail| tail.starts_with("let")) {
+        if boundary
+            && prefix
+                .get(index..)
+                .is_some_and(|tail| tail.starts_with("let"))
+        {
             let after_keyword = index.saturating_add(3);
             let after_boundary = bytes
                 .get(after_keyword)
@@ -170,7 +179,11 @@ fn scan_locals(prefix: &str) -> Vec<LocalBinding> {
                     let ty = tail
                         .strip_prefix(':')
                         .map_or_else(|| "i64".to_owned(), parse_type_prefix);
-                    out.push(LocalBinding { name, ty, depth: depth.max(0) });
+                    out.push(LocalBinding {
+                        name,
+                        ty,
+                        depth: depth.max(0),
+                    });
                 }
             }
         }

@@ -79,17 +79,11 @@ fn incremental_adds_and_removes_source_files_and_reports_changes() {
     let src = root.join("crates").join("demo").join("src");
     let _ = fs::create_dir_all(&src);
     let _ = fs::write(src.join("lib.rs"), "pub fn alpha() -> i64 {\n    1\n}\n");
-    let _ = fs::write(
-        src.join("old.rs"),
-        "pub fn old_fn() -> i64 {\n    2\n}\n",
-    );
+    let _ = fs::write(src.join("old.rs"), "pub fn old_fn() -> i64 {\n    2\n}\n");
     assert!(sync_workspace(&root).is_ok());
     std::thread::sleep(Duration::from_millis(20));
     let _ = fs::remove_file(src.join("old.rs"));
-    let _ = fs::write(
-        src.join("new.rs"),
-        "pub fn fresh() -> i64 {\n    3\n}\n",
-    );
+    let _ = fs::write(src.join("new.rs"), "pub fn fresh() -> i64 {\n    3\n}\n");
     let changes = changed_files(&root);
     assert!(
         changes.iter().any(|item| item == "+crates/demo/src/new.rs"),
@@ -122,7 +116,10 @@ fn incremental_adds_and_removes_source_files_and_reports_changes() {
             1500,
             &["+crates/demo/src/new.rs".to_owned()],
         );
-        assert!(shown.contains("CHANGED (1): +crates/demo/src/new.rs"), "{shown}");
+        assert!(
+            shown.contains("CHANGED (1): +crates/demo/src/new.rs"),
+            "{shown}"
+        );
     }
     let _ = fs::remove_dir_all(&root);
 }

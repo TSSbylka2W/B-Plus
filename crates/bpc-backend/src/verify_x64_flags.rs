@@ -117,12 +117,7 @@ pub fn set_sub_flags(
     apply_result_flags(arena, flags, &r, width);
 }
 
-pub fn set_logic_flags(
-    arena: &mut Arena,
-    flags: &mut Flags,
-    result: &Bv,
-    width: Width,
-) {
+pub fn set_logic_flags(arena: &mut Arena, flags: &mut Flags, result: &Bv, width: Width) {
     let r = truncate(arena, result, width);
     flags.cf = Lit::FALSE;
     flags.of = Lit::FALSE;

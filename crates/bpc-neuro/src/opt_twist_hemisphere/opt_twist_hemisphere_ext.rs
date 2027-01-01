@@ -85,7 +85,7 @@ impl OptHemisphere {
             energies.push(Self::energy(&opt_node_state(&node.features)));
         }
         let attn_ctx = self.attention_pool(graph, &energies, node_count);
-        let energy = std::array::from_fn(|axis| (global_energy[axis] + attn_ctx[axis]) * 0.5);
+        let energy = std::array::from_fn(|axis| global_energy[axis].midpoint(attn_ctx[axis]));
         let callosum = std::array::from_fn(|row| {
             (0..AXES)
                 .map(|col| self.callosum[row][col] * energy[col])
@@ -120,7 +120,7 @@ impl OptHemisphere {
             let score = self.edge_score(kind, from, to, edge.weight);
             if let Some(slot) = ctx.get_mut(edge.from) {
                 for axis in 0..AXES {
-                    slot[axis] += score * to[axis];
+                    slot[axis] = score.mul_add(to[axis], slot[axis]);
                 }
             }
             if let Some(cell) = mass.get_mut(edge.from) {
@@ -128,7 +128,7 @@ impl OptHemisphere {
             }
             if let Some(slot) = ctx.get_mut(edge.to) {
                 for axis in 0..AXES {
-                    slot[axis] += score * from[axis];
+                    slot[axis] = score.mul_add(from[axis], slot[axis]);
                 }
             }
             if let Some(cell) = mass.get_mut(edge.to) {
@@ -136,15 +136,17 @@ impl OptHemisphere {
             }
         }
         let mut total = 0.0_f32;
-        for index in 0..node_count {
+        for (index, ctx_row) in ctx.iter().enumerate().take(node_count) {
             let Some(node) = graph.nodes.get(index) else {
                 continue;
             };
             let hot = node.hot.clamp(0.0, 8.0) + 1.0;
             let denom = (0.8 + mass.get(index).copied().unwrap_or(0.0)).max(0.01);
             let self_part = energies.get(index).copied().unwrap_or([0.0; AXES]);
+            let scale = hot / denom;
             for axis in 0..AXES {
-                pooled[axis] += hot * (self_part[axis] * 0.8 + ctx[index][axis]) / denom;
+                let inner = self_part[axis].mul_add(0.8, ctx_row[axis]);
+                pooled[axis] = scale.mul_add(inner, pooled[axis]);
             }
             total += hot;
         }
@@ -163,6 +165,7 @@ impl OptHemisphere {
         let dot = (0..AXES)
             .map(|axis| row[axis] * (from[axis] * to[axis]))
             .sum::<f32>();
-        (prior + dot * 2.0 + (weight - 1.0) * 0.5).clamp(-4.0, 4.0).exp()
+        let bias = (weight - 1.0).mul_add(0.5, prior);
+        dot.mul_add(2.0, bias).clamp(-4.0, 4.0).exp()
     }
 }

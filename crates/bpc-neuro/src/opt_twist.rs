@@ -2,13 +2,10 @@ pub(crate) mod autotune;
 pub(crate) mod harvest;
 
 pub use crate::gpu_opt_train::TrainTarget;
-pub use crate::opt_twist_daemon::{run_duel_daemon, run_duel_daemon_target};
-pub use crate::opt_twist_scope::{select_program_policy, select_program_policy_with_source};
-pub use autotune::auto_tune_program;
-pub use harvest::{auto_inject_assets, set_enabled as set_harvest_enabled};
 use crate::opt_twist_cache::{PolicyCache, feature_hash};
 use crate::opt_twist_curriculum::Curriculum;
 use crate::opt_twist_cycle::{TwistRuntime, run_cycle};
+pub use crate::opt_twist_daemon::{run_duel_daemon, run_duel_daemon_target};
 use crate::opt_twist_graph::extract_graph;
 use crate::opt_twist_hemisphere::Lcg;
 use crate::opt_twist_llvm::LlvmOracle;
@@ -16,8 +13,11 @@ use crate::opt_twist_log::log_path_for;
 use crate::opt_twist_native::NativeCache;
 use crate::opt_twist_policy::{best_value_decision, options_for};
 use crate::opt_twist_replay::ReplayBuffer;
+pub use crate::opt_twist_scope::{select_program_policy, select_program_policy_with_source};
 use crate::opt_twist_weights::{load_or_seed, save};
+pub use autotune::auto_tune_program;
 use bpc_mir::{MirProgram, OptimizeOptions};
+pub use harvest::{auto_inject_assets, set_enabled as set_harvest_enabled};
 use std::path::Path;
 
 #[derive(Clone, Debug, Default)]

@@ -31,12 +31,7 @@ pub fn assess(
             reward_milli: 0,
         };
     }
-    let reward = clamp_milli(partial_progress_milli(
-        compiled,
-        passed,
-        total,
-        quality_ok,
-    ));
+    let reward = clamp_milli(partial_progress_milli(compiled, passed, total, quality_ok));
     let risk = clamp_milli(1000 - reward);
     RiskDecision {
         admitted: passed > 0 && risk <= SELECTIVE_RISK_MAX_MILLI,

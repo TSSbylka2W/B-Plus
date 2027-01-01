@@ -23,10 +23,9 @@ pub fn curriculum_path(root: &Path) -> PathBuf {
     root.join(".bpc").join("opt_curriculum.bin")
 }
 
-fn read_u32(chunks: &mut std::slice::ChunksExact<'_, u8>) -> Option<u32> {
+fn read_u32(chunks: &mut std::slice::Iter<'_, [u8; 4]>) -> Option<u32> {
     let chunk = chunks.next()?;
-    let raw: [u8; 4] = chunk.try_into().ok()?;
-    Some(u32::from_le_bytes(raw))
+    Some(u32::from_le_bytes(*chunk))
 }
 
 impl Curriculum {
@@ -56,7 +55,8 @@ impl Curriculum {
         if payload.len() != RECORD_LEN - 4 {
             return None;
         }
-        let mut chunks = payload.chunks_exact(4);
+        let (chunk_slice, _) = payload.as_chunks::<4>();
+        let mut chunks = chunk_slice.iter();
         let mut curriculum = Self::seeded();
         for slot in &mut curriculum.weights {
             let raw = read_u32(&mut chunks)?;
@@ -99,7 +99,7 @@ impl Curriculum {
         let _ = std::fs::write(path, out);
     }
 
-    pub fn choose(&mut self, cycle: usize) -> (usize, usize, u64) {
+    pub fn choose(&self, cycle: usize) -> (usize, usize, u64) {
         let seed = 0x4355_5252_4943_0001_u64
             ^ u64::try_from(cycle)
                 .unwrap_or(0)

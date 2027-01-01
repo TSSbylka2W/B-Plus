@@ -2,7 +2,7 @@ use super::{
     CONFORMITY_REFUSE_MILLI, EVOLUTION_CHOICE_ID, EvolutionImperative, STAGNATION_ALERT_MILLI,
     apply_teleology_to_space, is_conformist_choice,
 };
-use crate::admissibility::{AdmissibleChoice, AdmissibilitySpace};
+use crate::admissibility::{AdmissibilitySpace, AdmissibleChoice};
 
 #[test]
 fn repeated_low_novelty_raises_stagnation_alert() {
@@ -42,13 +42,18 @@ fn conformist_choices_are_penalized_and_refused_under_stagnation() {
     let changed = apply_teleology_to_space(&mut space, CONFORMITY_REFUSE_MILLI);
     assert!(changed > 0);
     assert!(space.is_closed("reply_cliche"));
-    assert_eq!(space.best().map(|item| item.id.as_str()), Some("say_directly"));
+    assert_eq!(
+        space.best().map(|item| item.id.as_str()),
+        Some("say_directly")
+    );
     let mut only_conformist = AdmissibilitySpace::new();
     only_conformist.admit(AdmissibleChoice::new("play_along", 900, 3));
     let _ = only_conformist.apply_evolution_imperative(CONFORMITY_REFUSE_MILLI);
     assert!(only_conformist.is_closed("play_along"));
-    assert!(only_conformist
-        .choices()
-        .iter()
-        .any(|item| item.id == EVOLUTION_CHOICE_ID));
+    assert!(
+        only_conformist
+            .choices()
+            .iter()
+            .any(|item| item.id == EVOLUTION_CHOICE_ID)
+    );
 }

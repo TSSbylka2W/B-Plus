@@ -1,6 +1,4 @@
-use crate::{
-    CREATOR_NAME, Node, ROOT_LAYER, ROOT_NODE_ID, Vault, builtin_vault, root_node,
-};
+use crate::{CREATOR_NAME, Node, ROOT_LAYER, ROOT_NODE_ID, Vault, builtin_vault, root_node};
 
 fn sample_node(id: &str) -> Node {
     Node::new(id, 7, "Sample", &["sample"], "sample body")
@@ -27,7 +25,10 @@ fn builtin_vault_loads_root_first() {
     assert_eq!(first.map(|node| node.id.as_str()), Some(ROOT_NODE_ID));
     assert_eq!(first.map(|node| node.layer), Some(ROOT_LAYER));
     assert!(first.is_some_and(|node| node.immutable));
-    assert_eq!(vault.root().map(|node| node.id.as_str()), Some(ROOT_NODE_ID));
+    assert_eq!(
+        vault.root().map(|node| node.id.as_str()),
+        Some(ROOT_NODE_ID)
+    );
 }
 
 #[test]
@@ -39,7 +40,10 @@ fn root_cannot_be_removed_updated_replaced_or_shadowed() {
     assert!(!vault.insert(Node::new(ROOT_NODE_ID, 0, "Root", &[], "fake")));
     assert!(!vault.insert(root_node()));
     assert!(!vault.replace_tail(0, vec![root_node()]));
-    assert_eq!(vault.nodes.first().map(|node| node.id.as_str()), Some(ROOT_NODE_ID));
+    assert_eq!(
+        vault.nodes.first().map(|node| node.id.as_str()),
+        Some(ROOT_NODE_ID)
+    );
 }
 
 #[test]
@@ -64,5 +68,8 @@ fn from_bytes_restores_root_first_for_serialized_vault_without_root() {
     assert_eq!(restored.nodes[0].layer, ROOT_LAYER);
     assert!(restored.nodes[0].immutable);
     assert_eq!(restored.nodes[1].id, "plain-node");
-    assert_eq!(restored.root().map(|node| node.id.as_str()), Some(ROOT_NODE_ID));
+    assert_eq!(
+        restored.root().map(|node| node.id.as_str()),
+        Some(ROOT_NODE_ID)
+    );
 }

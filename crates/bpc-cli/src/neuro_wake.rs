@@ -42,9 +42,8 @@ pub fn health_ok(host: &str, port: u16) -> bool {
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
-    let request = format!(
-        "GET /health HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n"
-    );
+    let request =
+        format!("GET /health HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n");
     if stream.write_all(request.as_bytes()).is_err() {
         return false;
     }
@@ -79,13 +78,7 @@ fn spawn_hidden(command: &mut Command) -> bool {
     command.spawn().is_ok()
 }
 
-pub fn spawn_serve(
-    host: &str,
-    port: u16,
-    root: &Path,
-    brain: &Path,
-    idle_timeout: u64,
-) -> bool {
+pub fn spawn_serve(host: &str, port: u16, root: &Path, brain: &Path, idle_timeout: u64) -> bool {
     let mut command = Command::new(executable());
     command
         .arg("neuro")

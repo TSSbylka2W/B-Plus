@@ -1,9 +1,7 @@
 use crate::neuro_agent_plan::{TaskIntent, TaskPlan};
 
 fn params_failure(body: &str, names: &[String]) -> Option<String> {
-    if !names.is_empty()
-        && !crate::neuro_agent_semantic_util::all_params_used_in(body, names)
-    {
+    if !names.is_empty() && !crate::neuro_agent_semantic_util::all_params_used_in(body, names) {
         Some("all parameters must participate in the result".to_owned())
     } else {
         None
@@ -28,11 +26,7 @@ fn has_comparison(body: &str) -> bool {
     body.contains('<') || body.contains('>')
 }
 
-pub fn intent_failure(
-    plan: &TaskPlan,
-    body: &str,
-    names: &[String],
-) -> Option<String> {
+pub fn intent_failure(plan: &TaskPlan, body: &str, names: &[String]) -> Option<String> {
     match plan.intent {
         TaskIntent::Add => linear_failure(
             plan,

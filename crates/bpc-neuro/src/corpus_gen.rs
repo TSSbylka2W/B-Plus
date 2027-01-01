@@ -62,9 +62,7 @@ fn remove_stale(dir: &Path, count: usize) {
         {
             continue;
         }
-        let digits = text
-            .trim_start_matches("gen_")
-            .trim_end_matches(".bplus");
+        let digits = text.trim_start_matches("gen_").trim_end_matches(".bplus");
         if let Ok(index) = digits.parse::<usize>()
             && index >= count
         {
@@ -75,7 +73,9 @@ fn remove_stale(dir: &Path, count: usize) {
 
 pub fn generate_bplus_corpus(dir: &Path, count: usize) -> Result<CorpusGenReport> {
     if count == 0 {
-        return Err(NeuroError::Model("corpus count must be positive".to_owned()));
+        return Err(NeuroError::Model(
+            "corpus count must be positive".to_owned(),
+        ));
     }
     fs::create_dir_all(dir)
         .map_err(|error| NeuroError::Io(format!("cannot create corpus dir: {error}")))?;

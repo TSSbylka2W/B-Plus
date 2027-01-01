@@ -21,7 +21,11 @@ fn request(language: CodeLanguage, source: &str) -> VerifyRequest {
 fn valid_bplus_receives_full_reward() {
     let source = "fn add(left: i64, right: i64) -> i64 { return left + right }\n";
     let reward = verify_one(&request(CodeLanguage::BPlus, source));
-    assert_eq!(reward.value_milli, REWARD_SUCCESS_MILLI, "{:?}", reward.diagnostics);
+    assert_eq!(
+        reward.value_milli, REWARD_SUCCESS_MILLI,
+        "{:?}",
+        reward.diagnostics
+    );
     assert!(reward.passed);
     assert_eq!(reward.diagnostics.len(), 0);
 }
@@ -37,7 +41,10 @@ fn syntax_error_receives_syntax_penalty_with_span() {
 
 #[test]
 fn rust_candidates_check_syntax_and_pool_batches() {
-    let good = request(CodeLanguage::Rust, "pub fn add(a: i64, b: i64) -> i64 { a + b }\n");
+    let good = request(
+        CodeLanguage::Rust,
+        "pub fn add(a: i64, b: i64) -> i64 { a + b }\n",
+    );
     let bad = request(CodeLanguage::Rust, "pub fn add(a: i64 { a }\n");
     assert!(verify_one(&good).passed);
     let bad_reward = verify_one(&bad);

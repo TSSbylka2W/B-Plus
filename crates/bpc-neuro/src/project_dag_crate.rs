@@ -57,6 +57,8 @@ pub fn parse_crate_prefix(text: &str) -> (Option<String>, &str) {
         return (None, text);
     }
     let tail = rest.get(end..).unwrap_or("").trim_start();
-    let tail = tail.strip_prefix(':').map_or(tail, |value| value.trim_start());
+    let tail = tail
+        .strip_prefix(':')
+        .map_or(tail, |value| value.trim_start());
     (Some(sanitize_name(raw)), tail.trim())
 }

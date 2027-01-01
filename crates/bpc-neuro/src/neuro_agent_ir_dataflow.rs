@@ -30,9 +30,7 @@ pub fn dataflow_edges(consts: &[(String, i64)], blocks: &[FlowBlock]) -> Vec<(St
             {
                 producers.push(name.clone());
             }
-            if let IrStmt::Loop(
-                IrLoop::Range { acc, .. } | IrLoop::Array { acc, .. },
-            ) = stmt
+            if let IrStmt::Loop(IrLoop::Range { acc, .. } | IrLoop::Array { acc, .. }) = stmt
                 && !producers.iter().any(|item| item == acc)
             {
                 producers.push(acc.clone());

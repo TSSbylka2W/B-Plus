@@ -1,11 +1,9 @@
-use crate::sft_decoder::{
-    INPUT_DIM, LayerWeights, SFT_MAGIC, SftDecoder, format_mismatch,
-};
 use crate::Result;
+use crate::sft_decoder::{INPUT_DIM, LayerWeights, SFT_MAGIC, SftDecoder, format_mismatch};
 
 fn push_u32(out: &mut Vec<u8>, value: usize) -> Result<()> {
-    let small = u32::try_from(value)
-        .map_err(|_| format_mismatch("sft decoder dimension overflow"))?;
+    let small =
+        u32::try_from(value).map_err(|_| format_mismatch("sft decoder dimension overflow"))?;
     out.extend_from_slice(&small.to_le_bytes());
     Ok(())
 }
@@ -139,10 +137,7 @@ pub fn decode(bytes: &[u8]) -> Result<SftDecoder> {
     if bytes.get(..4) != Some(SFT_MAGIC.as_slice()) {
         return Err(format_mismatch("not an SFT2 payload"));
     }
-    let mut cursor = Cursor {
-        bytes,
-        position: 4,
-    };
+    let mut cursor = Cursor { bytes, position: 4 };
     let d_model = cursor.dim(8192)?;
     let n_heads = cursor.dim(512)?;
     let n_layers = cursor.dim(128)?;

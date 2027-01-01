@@ -1,8 +1,6 @@
 use crate::ask_bridge::{PreparedAsk, audit_with_workspace, prepare_with_workspace};
 use crate::senses::unix_millis;
-use crate::trajectory::{
-    load_workspace, load_workspace_session, save_workspace_session,
-};
+use crate::trajectory::{load_workspace, load_workspace_session, save_workspace_session};
 use crate::truth_audit::{AnswerProvenance, DeceptionConflict};
 use crate::workspace::WorkspaceReport;
 use crate::workspace_loop::GlobalWorkspace;
@@ -75,9 +73,9 @@ impl AskSession {
         answer: &str,
         provenance: AnswerProvenance,
     ) -> Option<DeceptionConflict> {
-        let conflict =
-            audit_with_workspace(&mut self.workspace, query, report, answer, provenance);
-        self.history.push_back((query.to_owned(), answer.to_owned()));
+        let conflict = audit_with_workspace(&mut self.workspace, query, report, answer, provenance);
+        self.history
+            .push_back((query.to_owned(), answer.to_owned()));
         while self.history.len() > HISTORY_TURNS {
             self.history.pop_front();
         }

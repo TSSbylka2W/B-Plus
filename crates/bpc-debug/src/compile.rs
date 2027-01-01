@@ -19,13 +19,7 @@ pub struct Compiled {
 
 pub fn compile_debug(source: &str, file: &str) -> Result<DebugProgram, Vec<Diagnostic>> {
     let compiled = compile_frontend(source, file)?;
-    let info = build_info(
-        &compiled.mir,
-        &compiled.map,
-        &compiled.hir,
-        source,
-        file,
-    );
+    let info = build_info(&compiled.mir, &compiled.map, &compiled.hir, source, file);
     Ok(DebugProgram {
         mir: compiled.mir,
         info,
@@ -47,7 +41,8 @@ pub fn compile_frontend(source: &str, file: &str) -> Result<Compiled, Vec<Diagno
     )
     .map_err(|error| error.into_diagnostics())?
     .analysis;
-    let hard = bpc_strict::check_hard_style_with_source(&parsed, &resolution, &checked, file, source);
+    let hard =
+        bpc_strict::check_hard_style_with_source(&parsed, &resolution, &checked, file, source);
     if !hard.is_empty() {
         return Err(hard);
     }
@@ -75,8 +70,9 @@ fn typecheck_source(
         Ok(checked) => Ok(checked),
         Err(error) => {
             let mut diagnostics = error.into_diagnostics();
-            diagnostics
-                .extend(bpc_strict::check_hard_style_syntax_with_source(parsed, file, source));
+            diagnostics.extend(bpc_strict::check_hard_style_syntax_with_source(
+                parsed, file, source,
+            ));
             Err(diagnostics)
         }
     }
@@ -148,7 +144,10 @@ fn function_info(
     }
 }
 
-fn source_map(spans: &[Vec<bpc_diagnostics::ByteSpan>], index: &LineIndex) -> (Vec<Vec<u32>>, Vec<Vec<u32>>) {
+fn source_map(
+    spans: &[Vec<bpc_diagnostics::ByteSpan>],
+    index: &LineIndex,
+) -> (Vec<Vec<u32>>, Vec<Vec<u32>>) {
     let mut lines = Vec::with_capacity(spans.len());
     let mut columns = Vec::with_capacity(spans.len());
     for row in spans {

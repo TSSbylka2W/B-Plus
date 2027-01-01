@@ -1,4 +1,4 @@
-use super::{Expr, Stmt, StmtKind, LetStmt, LetKeyword};
+use super::{Expr, LetKeyword, LetStmt, Stmt, StmtKind};
 pub fn make_let(name: &str, init: Expr, span: bpc_diagnostics::ByteSpan) -> Stmt {
     Stmt::new(
         StmtKind::Let(LetStmt {

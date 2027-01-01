@@ -37,7 +37,10 @@ fn rejected_promotion_skips_rebuild_and_keeps_original() {
     );
     assert_eq!(result, Ok(false));
     assert_eq!(calls.get(), 0);
-    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap_or_default(), original);
+    assert_eq!(
+        fs::read_to_string(root.join("src/lib.rs")).unwrap_or_default(),
+        original
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&sandbox);
 }
@@ -70,7 +73,10 @@ fn proven_metric_growth_promotes_then_rebuilds() {
     );
     assert_eq!(result, Ok(true));
     assert_eq!(calls.get(), 1);
-    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap_or_default(), changed);
+    assert_eq!(
+        fs::read_to_string(root.join("src/lib.rs")).unwrap_or_default(),
+        changed
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&sandbox);
 }

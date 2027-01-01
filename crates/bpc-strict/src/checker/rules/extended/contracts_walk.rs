@@ -64,4 +64,3 @@ pub(super) fn check_program(ctx: &Context<'_>, out: &mut Vec<bpc_diagnostics::Di
         }
     }
 }
-

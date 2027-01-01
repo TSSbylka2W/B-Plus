@@ -141,7 +141,12 @@ pub fn refine_candidates(previous: &str, feedback: &str) -> Vec<String> {
 
 pub fn feedback_context(diagnostics: &str, previous_code: &str) -> String {
     let code: String = previous_code.chars().take(900).collect();
-    let mut text = String::with_capacity(diagnostics.len().saturating_add(code.len()).saturating_add(32));
+    let mut text = String::with_capacity(
+        diagnostics
+            .len()
+            .saturating_add(code.len())
+            .saturating_add(32),
+    );
     text.push_str(diagnostics);
     if !code.trim().is_empty() {
         text.push_str("\nprevious_code:\n");
@@ -157,7 +162,8 @@ mod tests {
     #[test]
     fn refines_assertion_literals_and_comparisons() {
         let source = "fn pick(value: i64) -> i64 {\n    if value < 4 {\n        return 4\n    }\n    return 0\n}\n";
-        let feedback = "E-ORACLE-TEST: rust tests failed: 0/1 passed; assertion failed left: 5 right: 4";
+        let feedback =
+            "E-ORACLE-TEST: rust tests failed: 0/1 passed; assertion failed left: 5 right: 4";
         let variants = refine_candidates(source, feedback);
         assert!(variants.len() > 1);
         assert!(variants.iter().any(|item| item.contains("return 5")));

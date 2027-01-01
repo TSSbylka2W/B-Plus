@@ -11,7 +11,6 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use super::capabilities_kind::Capability;
 const MAX_CAPABILITY_ITERATIONS: usize = 32;
 
-
 #[derive(Clone, Debug, Default)]
 pub struct CapabilityInfo {
     required: BTreeMap<DefId, BTreeSet<Capability>>,

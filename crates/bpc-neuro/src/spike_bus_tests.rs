@@ -4,7 +4,10 @@ use super::{
 
 #[test]
 fn packed_spike_round_trips_kind_and_magnitude() {
-    let spike = Spike { kind: KIND_DMN, magnitude: 0.75 };
+    let spike = Spike {
+        kind: KIND_DMN,
+        magnitude: 0.75,
+    };
     let decoded = unpack_spike(pack_spike(spike));
     assert_eq!(decoded.kind, KIND_DMN);
     assert!((decoded.magnitude - 0.75).abs() < 1.0e-5);
@@ -27,7 +30,10 @@ fn ring_is_bounded_and_reports_overflow() {
 #[test]
 fn bus_delivers_broadcast_without_echoing_to_sender() {
     let bus = SpikeBus::new(4);
-    let spike = Spike { kind: KIND_GEODESIC, magnitude: 1.25 };
+    let spike = Spike {
+        kind: KIND_GEODESIC,
+        magnitude: 1.25,
+    };
     assert_eq!(bus.broadcast(1, spike), 3);
     assert_eq!(bus.drain(1).len(), 0);
     for dest in [0_usize, 2, 3] {

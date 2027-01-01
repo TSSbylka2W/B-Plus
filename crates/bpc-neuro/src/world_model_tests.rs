@@ -38,7 +38,12 @@ fn strong_image_simulates_trajectory_and_forms_hypothesis_not_fact() {
     assert!(simulation.strong);
     assert!(!simulation.hypothesis.is_fact);
     assert!(simulation.hypothesis.statement.contains("не факт"));
-    assert!(simulation.hypothesis.bplus_source.contains("fn imagined_hypothesis"));
+    assert!(
+        simulation
+            .hypothesis
+            .bplus_source
+            .contains("fn imagined_hypothesis")
+    );
     assert!(simulation.coherence_milli > 0);
     assert_eq!(simulator.simulations(), 1);
     assert!(simulator.can_bridge(10_000));

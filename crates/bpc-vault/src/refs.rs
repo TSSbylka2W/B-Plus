@@ -24,7 +24,12 @@ fn entries(vault: &Vault) -> Vec<TreeEntry> {
 
 fn clean_symbol(symbol: &str) -> String {
     let trimmed = symbol.trim().trim_end_matches("()");
-    trimmed.rsplit("::").next().unwrap_or(trimmed).trim().to_owned()
+    trimmed
+        .rsplit("::")
+        .next()
+        .unwrap_or(trimmed)
+        .trim()
+        .to_owned()
 }
 
 pub fn refs(vault: &Vault, symbol: &str, limit: usize) -> String {
@@ -97,8 +102,7 @@ mod tests {
 
     #[test]
     fn finds_definitions_and_call_sites() {
-        let source =
-            "pub fn alpha() -> i64 {\n    beta()\n}\npub fn beta() -> i64 {\n    7\n}\n";
+        let source = "pub fn alpha() -> i64 {\n    beta()\n}\npub fn beta() -> i64 {\n    7\n}\n";
         let entry = entry_from_source("crates/demo/src/lib.rs", source);
         let lines = vec![format_tree_entry(&entry)];
         let mut vault = Vault::new();
@@ -107,7 +111,10 @@ mod tests {
         }
         let beta = refs(&vault, "beta", 4000);
         assert!(beta.contains("def: crates/demo/src/lib.rs"), "{beta}");
-        assert!(beta.contains("call: crates/demo/src/lib.rs:2 in alpha"), "{beta}");
+        assert!(
+            beta.contains("call: crates/demo/src/lib.rs:2 in alpha"),
+            "{beta}"
+        );
         let missing = refs(&vault, "gamma", 4000);
         assert!(missing.contains("no references"), "{missing}");
     }

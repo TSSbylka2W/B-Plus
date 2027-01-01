@@ -16,7 +16,10 @@ pub enum SocialNote {
     DeepBondingOpenness,
 }
 
-pub fn resolve(state: &crate::neuromod::NeuromodulatorState, greeting_omission: bool) -> SocialNote {
+pub fn resolve(
+    state: &crate::neuromod::NeuromodulatorState,
+    greeting_omission: bool,
+) -> SocialNote {
     if greeting_omission {
         return SocialNote::PlayfulReproach;
     }

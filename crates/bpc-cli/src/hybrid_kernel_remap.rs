@@ -131,8 +131,8 @@ fn body_allowed(instr: &MirInstr) -> bool {
         | MirInstr::Binary { .. }
         | MirInstr::Unary { .. }
         | MirInstr::Cast { .. }
-        | MirInstr::Select { .. } => true,
-        MirInstr::Index { scale: 8, .. } => true,
+        | MirInstr::Select { .. }
+        | MirInstr::Index { scale: 8, .. } => true,
         MirInstr::Load { ty, .. } | MirInstr::Store { ty, .. } => *ty == i64_ty(),
         _ => false,
     }
@@ -374,11 +374,7 @@ pub fn build_body(
     Some((extra, out))
 }
 
-pub fn limit_param(
-    function: &MirFunction,
-    defs: &HostDefs,
-    limit: MirVReg,
-) -> Option<MirVReg> {
+pub fn limit_param(function: &MirFunction, defs: &HostDefs, limit: MirVReg) -> Option<MirVReg> {
     let root = defs.resolve_root(limit);
     let position = param_position(function, root)?;
     let param = *function.params.get(position)?;

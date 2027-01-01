@@ -24,11 +24,7 @@ impl Rng {
     }
 
     fn below(&mut self, bound: u64) -> u64 {
-        if bound == 0 {
-            0
-        } else {
-            self.next() % bound
-        }
+        if bound == 0 { 0 } else { self.next() % bound }
     }
 }
 
@@ -158,8 +154,7 @@ fn mutable_slice_task(name: &str, rng: &mut Rng) -> AgentTask {
         );
     }
     let signature = format!("pub fn {name}<'a>(data: &'a mut [u8], key: u8) -> usize");
-    let spec =
-        "mutate borrowed slice in place with lifetime 'a by xoring every byte with key and count bytes that become zero";
+    let spec = "mutate borrowed slice in place with lifetime 'a by xoring every byte with key and count bytes that become zero";
     let target = format!("src/phase2/primitive_{name}.rs");
     AgentTask::new(CodeLanguage::Rust, &target, &signature)
         .with_spec(spec)
@@ -186,10 +181,7 @@ fn ring_struct_task(type_name: &str, rng: &mut Rng) -> AgentTask {
     for value in &pushes {
         let _ = writeln!(checks, "        buffer.push({value}i64);");
     }
-    let rendered: Vec<String> = expected
-        .iter()
-        .map(|value| format!("{value}i64"))
-        .collect();
+    let rendered: Vec<String> = expected.iter().map(|value| format!("{value}i64")).collect();
     let _ = writeln!(
         checks,
         "        assert_eq!(buffer.len(), {});\n        assert!(!buffer.is_empty());\n        assert_eq!(buffer.to_vec(), vec![{}]);",
@@ -197,8 +189,7 @@ fn ring_struct_task(type_name: &str, rng: &mut Rng) -> AgentTask {
         rendered.join(", ")
     );
     let signature = format!("pub struct {type_name}");
-    let spec =
-        "fixed capacity ring buffer struct with impl new push evict len is_empty and to_vec methods";
+    let spec = "fixed capacity ring buffer struct with impl new push evict len is_empty and to_vec methods";
     let target = format!("src/phase2/primitive_{type_name}.rs");
     AgentTask::new(CodeLanguage::Rust, &target, &signature)
         .with_spec(spec)

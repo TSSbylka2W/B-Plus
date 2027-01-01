@@ -143,15 +143,21 @@ impl GlobalWorkspace {
         let latent = turn.latent;
         if turn.signals.interrupted {
             let streak = self.neuromod.interruption_streak.saturating_add(1);
-            self.neuromod.apply_interruption(streak, turn.interruption_unresolved);
-            let outburst = self.neuromod.interruption_outburst(turn.interruption_unresolved);
+            self.neuromod
+                .apply_interruption(streak, turn.interruption_unresolved);
+            let outburst = self
+                .neuromod
+                .interruption_outburst(turn.interruption_unresolved);
             turn.note = if outburst {
                 SocialNote::DemandingToBeHeard
             } else {
                 SocialNote::ReturnToThought
             };
             turn.gates.demanding = outburst;
-            turn.fact = format!("недоговорённая мысль: {}", clip_text(&self.pending_thought, 90));
+            turn.fact = format!(
+                "недоговорённая мысль: {}",
+                clip_text(&self.pending_thought, 90)
+            );
             return;
         }
         if signal == InboundSignal::SyntheticProbe {
@@ -162,8 +168,8 @@ impl GlobalWorkspace {
         }
         let harsh = is_harsh(text);
         if harsh || task_anger {
-            let (note, vulnerable, boundary) = self
-                .apply_harsh_unjust(input.distortion_active, task_anger && !harsh);
+            let (note, vulnerable, boundary) =
+                self.apply_harsh_unjust(input.distortion_active, task_anger && !harsh);
             turn.note = note;
             turn.signals.vulnerability = vulnerable;
             turn.signals.boundary_strike = boundary;
@@ -210,22 +216,14 @@ impl GlobalWorkspace {
         }
     }
 
-    pub fn relational_before_think(
-        &mut self,
-        input: &RelationalInputs<'_>,
-    ) -> RelationalTurn {
+    pub fn relational_before_think(&mut self, input: &RelationalInputs<'_>) -> RelationalTurn {
         input.text.clone_into(&mut self.last_query_text);
         let signature = pattern_signature(input.text);
         let repeated = self.recent_signatures.contains(&signature);
         self.remember_signature(signature);
         let facts = collect_facts(input, &self.neuromod);
-        let signal = inbound_audit::detect_with(
-            input.text,
-            &facts,
-            input.events,
-            &self.neuromod,
-            repeated,
-        );
+        let signal =
+            inbound_audit::detect_with(input.text, &facts, input.events, &self.neuromod, repeated);
         let latent = user_latent_state(input.text);
         let interrupted = self.detect_interruption(input.text, input.now_millis);
         let unresolved = self.last_unresolved;

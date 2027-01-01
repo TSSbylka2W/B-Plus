@@ -1,4 +1,8 @@
-use super::{Mono, Item, HashMap, ItemKind, HashSet, VecDeque, TestItem, Subst, MResult, ByteSpan, Diagnostic, Severity, Stage, mangle_named, Job, TypeExpr, split_generic, is_builtin_generic_type, RangeBound};
+use super::{
+    ByteSpan, Diagnostic, HashMap, HashSet, Item, ItemKind, Job, MResult, Mono, RangeBound,
+    Severity, Stage, Subst, TestItem, TypeExpr, VecDeque, is_builtin_generic_type, mangle_named,
+    split_generic,
+};
 impl<'a> Mono<'a> {
     pub(crate) fn new(items: &[Item], file: &'a str, span_base: u32) -> Self {
         let mut templates = HashMap::new();
@@ -218,6 +222,5 @@ impl<'a> Mono<'a> {
         }
         Ok(mangled)
     }
-
 }
 mod mono_part1_impl2;

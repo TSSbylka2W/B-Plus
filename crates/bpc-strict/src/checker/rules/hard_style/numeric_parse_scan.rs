@@ -1,5 +1,5 @@
-use super::numeric_parse::{NINE_DIGIT, ZERO_DIGIT};
 use super::Context;
+use super::numeric_parse::{NINE_DIGIT, ZERO_DIGIT};
 use bpc_parser::ast::{
     BinaryOp, Block, Expr, ExprKind, ItemKind, LetKeyword, Literal, Stmt, StmtKind, UnaryOp,
 };

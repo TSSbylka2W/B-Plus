@@ -18,10 +18,7 @@ fn parse_signed_at(bytes: &[u8], start: usize) -> Option<i64> {
         _ => {}
     }
     let begin = index;
-    while bytes
-        .get(index)
-        .is_some_and(|byte| byte.is_ascii_digit())
-    {
+    while bytes.get(index).is_some_and(|byte| byte.is_ascii_digit()) {
         index = index.saturating_add(1);
     }
     if index == begin {
@@ -53,9 +50,7 @@ fn marker_hits(lower: &str, bytes: &[u8]) -> Vec<(usize, usize, i64)> {
             let position = from.saturating_add(relative);
             let after = position.saturating_add(marker.len());
             if let Some(value) = parse_signed_at(bytes, after)
-                && !hits
-                    .iter()
-                    .any(|(seen, _, _)| *seen == position)
+                && !hits.iter().any(|(seen, _, _)| *seen == position)
             {
                 hits.push((position, 0_usize, value));
             }
@@ -68,7 +63,11 @@ fn marker_hits(lower: &str, bytes: &[u8]) -> Vec<(usize, usize, i64)> {
 fn leading_label_hits(lower: &str, bytes: &[u8]) -> Vec<(usize, usize, i64)> {
     let mut hits = Vec::new();
     let mut start = 0_usize;
-    for (index, byte) in lower.bytes().enumerate().chain(std::iter::once((lower.len(), b'\n'))) {
+    for (index, byte) in lower
+        .bytes()
+        .enumerate()
+        .chain(std::iter::once((lower.len(), b'\n')))
+    {
         if !matches!(byte, b',' | b';' | b'\n') {
             continue;
         }
@@ -83,14 +82,17 @@ fn leading_label_hits(lower: &str, bytes: &[u8]) -> Vec<(usize, usize, i64)> {
             let has_condition = has_any(
                 segment,
                 &[
-                    " if ", " when ", " если ", "->", "=>", " otherwise", " else", " иначе",
+                    " if ",
+                    " when ",
+                    " если ",
+                    "->",
+                    "=>",
+                    " otherwise",
+                    " else",
+                    " иначе",
                 ],
             );
-            if has_condition
-                && !hits
-                    .iter()
-                    .any(|(seen, _, _)| *seen == position)
-            {
+            if has_condition && !hits.iter().any(|(seen, _, _)| *seen == position) {
                 hits.push((position, 1_usize, value));
             }
         }

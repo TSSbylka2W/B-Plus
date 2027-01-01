@@ -61,12 +61,7 @@ impl bpc_vm::DebugProbe for DapServer {
         self.probe_call(function, depth)
     }
 
-    fn on_return(
-        &mut self,
-        function: FunctionId,
-        depth: usize,
-        result: Option<u64>,
-    ) -> StepAction {
+    fn on_return(&mut self, function: FunctionId, depth: usize, result: Option<u64>) -> StepAction {
         self.probe_return(function, depth, result)
     }
 
@@ -131,10 +126,7 @@ impl DapServer {
         if let Some(frame) = self.frames.last_mut() {
             frame.line = line;
         }
-        if self.started
-            && matches!(self.mode, StepMode::Continue)
-            && self.breakpoints.is_empty()
-        {
+        if self.started && matches!(self.mode, StepMode::Continue) && self.breakpoints.is_empty() {
             return self.resume_action();
         }
         if !self.started {

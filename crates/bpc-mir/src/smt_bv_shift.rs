@@ -20,7 +20,8 @@ impl Arena {
 
     pub fn bv_lshr(&mut self, value: &Bv, amount: &Bv) -> Bv {
         if let Some(shift) = Self::is_const(amount) {
-            return self.bv_lshr_const(value, u32::try_from(shift & self.shift_mask()).unwrap_or(0));
+            return self
+                .bv_lshr_const(value, u32::try_from(shift & self.shift_mask()).unwrap_or(0));
         }
         let mut current = value.clone();
         for (stage, &cond) in amount.bits.iter().enumerate().take(6) {
@@ -33,7 +34,8 @@ impl Arena {
 
     pub fn bv_ashr(&mut self, value: &Bv, amount: &Bv) -> Bv {
         if let Some(shift) = Self::is_const(amount) {
-            return self.bv_ashr_const(value, u32::try_from(shift & self.shift_mask()).unwrap_or(0));
+            return self
+                .bv_ashr_const(value, u32::try_from(shift & self.shift_mask()).unwrap_or(0));
         }
         let sign = value.bits[self.width().saturating_sub(1)];
         let mut current = value.clone();

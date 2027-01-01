@@ -1,10 +1,10 @@
+use crate::verify_pool_types::VerifyRequest as Request;
 pub use crate::verify_pool_types::{
     CodeLanguage, REWARD_FLOOR_MILLI, REWARD_STYLE_MILLI, REWARD_SUCCESS_MILLI,
     REWARD_SYNTAX_MILLI, Reward, VerifyDiagnostic, VerifyRequest, diagnostic_item,
 };
-pub use crate::verify_rust_cargo::cargo_check_calls;
-use crate::verify_pool_types::VerifyRequest as Request;
 use crate::verify_rust::check_rust_syntax;
+pub use crate::verify_rust_cargo::cargo_check_calls;
 use crate::verify_rust_cargo::{cargo_check, cargo_clippy};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,9 +19,10 @@ pub fn default_workers() -> usize {
 
 pub fn verify_one(request: &Request) -> Reward {
     let reward = match request.language {
-        CodeLanguage::BPlus => {
-            Reward::from_diagnostics(crate::verify_bplus::verify_bplus(&request.file, &request.source))
-        }
+        CodeLanguage::BPlus => Reward::from_diagnostics(crate::verify_bplus::verify_bplus(
+            &request.file,
+            &request.source,
+        )),
         CodeLanguage::Rust => {
             let syntax = check_rust_syntax(&request.source);
             if syntax.is_empty() {
@@ -134,7 +135,10 @@ pub fn worst_ranked(rewards: &[Reward], limit: usize) -> Vec<usize> {
     indices
 }
 
-pub fn token_spans(tokenizer: &crate::code_tokenizer::CodeTokenizer, source: &str) -> Vec<(u32, u32)> {
+pub fn token_spans(
+    tokenizer: &crate::code_tokenizer::CodeTokenizer,
+    source: &str,
+) -> Vec<(u32, u32)> {
     let ids = tokenizer.encode(source);
     let bytes = source.as_bytes();
     let mut spans = Vec::with_capacity(ids.len());

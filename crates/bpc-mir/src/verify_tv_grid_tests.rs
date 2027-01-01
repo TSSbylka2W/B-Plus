@@ -57,8 +57,10 @@ fn grid_translation_models_barrier_visibility() {
     assert!(same.checked >= 1);
     let report = validate_translation(&before, &after);
     assert!(!report.passed(), "{report:?}");
-    assert!(report
-        .mismatches
-        .iter()
-        .any(|mismatch| mismatch.function == "exchange"));
+    assert!(
+        report
+            .mismatches
+            .iter()
+            .any(|mismatch| mismatch.function == "exchange")
+    );
 }

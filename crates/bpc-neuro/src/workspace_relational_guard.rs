@@ -19,7 +19,10 @@ impl GlobalWorkspace {
     pub(crate) fn detect_interruption(&self, text: &str, now_millis: u64) -> bool {
         if self.pending_thought.trim().is_empty()
             || self.last_unresolved <= INTERRUPTION_UNRESOLVED
-            || !matches!(self.last_phase, ThoughtPhase::Folding | ThoughtPhase::Searching)
+            || !matches!(
+                self.last_phase,
+                ThoughtPhase::Folding | ThoughtPhase::Searching
+            )
         {
             return false;
         }

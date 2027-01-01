@@ -2,8 +2,8 @@ use crate::imports::Imports;
 use crate::layout::Layout;
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg, Shift};
 mod win_batch;
-use win_batch::win_batch;
 use bpc_hir::BuiltinFunction;
+use win_batch::win_batch;
 
 const FRAME_SYS: i32 = 144;
 const FRAME_PAR: i32 = 96;

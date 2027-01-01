@@ -1,4 +1,4 @@
-use super::{Vm, VmError, port, signed, TcpStream, Handle};
+use super::{Handle, TcpStream, Vm, VmError, port, signed};
 pub fn tcp_connect_timeout(vm: &mut Vm<'_>, args: &[u64]) -> Result<i64, VmError> {
     let Some(port) = port(args, 0)? else {
         return Ok(-1);

@@ -208,7 +208,11 @@ fn raw_protect_parts(ptr: *mut u8, len: usize, data_offset: usize) -> Result<(),
     let data_start = data_offset.min(len);
     raw_protect(ptr, data_start, PAGE_EXECUTE_READ)?;
     if len > data_start {
-        raw_protect(unsafe { ptr.add(data_start) }, len - data_start, PAGE_READWRITE_PROTECT)?;
+        raw_protect(
+            unsafe { ptr.add(data_start) },
+            len - data_start,
+            PAGE_READWRITE_PROTECT,
+        )?;
     }
     Ok(())
 }
@@ -223,7 +227,13 @@ fn raw_protect_parts(ptr: *mut u8, len: usize, data_offset: usize) -> Result<(),
         }
     }
     if len > data_start {
-        let data = unsafe { mprotect(ptr.add(data_start), len - data_start, PROT_READ | PROT_WRITE) };
+        let data = unsafe {
+            mprotect(
+                ptr.add(data_start),
+                len - data_start,
+                PROT_READ | PROT_WRITE,
+            )
+        };
         if data != 0 {
             return Err(SysError::new("mprotect", 1));
         }

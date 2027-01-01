@@ -110,14 +110,70 @@ fn adam_layer(
     step: (f32, f32, f32),
 ) {
     let (lr, bc1, bc2) = step;
-    adam_tensor(&mut layer.attn_norm, &mut m.attn_norm, &mut v.attn_norm, &grad.attn_norm, lr, (bc1, bc2));
-    adam_tensor(&mut layer.mlp_norm, &mut m.mlp_norm, &mut v.mlp_norm, &grad.mlp_norm, lr, (bc1, bc2));
-    adam_tensor(&mut layer.wq, &mut m.wq, &mut v.wq, &grad.wq, lr, (bc1, bc2));
-    adam_tensor(&mut layer.wk, &mut m.wk, &mut v.wk, &grad.wk, lr, (bc1, bc2));
-    adam_tensor(&mut layer.wv, &mut m.wv, &mut v.wv, &grad.wv, lr, (bc1, bc2));
-    adam_tensor(&mut layer.wo, &mut m.wo, &mut v.wo, &grad.wo, lr, (bc1, bc2));
-    adam_tensor(&mut layer.w1, &mut m.w1, &mut v.w1, &grad.w1, lr, (bc1, bc2));
-    adam_tensor(&mut layer.w2, &mut m.w2, &mut v.w2, &grad.w2, lr, (bc1, bc2));
+    adam_tensor(
+        &mut layer.attn_norm,
+        &mut m.attn_norm,
+        &mut v.attn_norm,
+        &grad.attn_norm,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.mlp_norm,
+        &mut m.mlp_norm,
+        &mut v.mlp_norm,
+        &grad.mlp_norm,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.wq,
+        &mut m.wq,
+        &mut v.wq,
+        &grad.wq,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.wk,
+        &mut m.wk,
+        &mut v.wk,
+        &grad.wk,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.wv,
+        &mut m.wv,
+        &mut v.wv,
+        &grad.wv,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.wo,
+        &mut m.wo,
+        &mut v.wo,
+        &grad.wo,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.w1,
+        &mut m.w1,
+        &mut v.w1,
+        &grad.w1,
+        lr,
+        (bc1, bc2),
+    );
+    adam_tensor(
+        &mut layer.w2,
+        &mut m.w2,
+        &mut v.w2,
+        &grad.w2,
+        lr,
+        (bc1, bc2),
+    );
 }
 
 pub struct Optimizer {

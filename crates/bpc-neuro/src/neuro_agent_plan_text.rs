@@ -100,29 +100,31 @@ fn push_range_conditions(
     second: &str,
 ) {
     let lower = input.lower;
-    let threshold_mentioned = has_any(
-        lower,
-        &[
-            "threshold",
-            "порог",
-            "less than",
-            "below",
-            "under",
-            "smaller than",
-            "меньше",
-            "ниже",
-        ],
-    ) || (input.threshold_explicit && input.threshold != 0 && lower.contains('<'));
+    let threshold_mentioned =
+        has_any(
+            lower,
+            &[
+                "threshold",
+                "порог",
+                "less than",
+                "below",
+                "under",
+                "smaller than",
+                "меньше",
+                "ниже",
+            ],
+        ) || (input.threshold_explicit && input.threshold != 0 && lower.contains('<'));
     if threshold_mentioned {
         let condition = format!("if {primary} < {}", input.bound_expr);
         if input.bound_expr != "0" {
             push_unique(out, condition);
         }
     }
-    let greater_mentioned = has_any(
-        lower,
-        &["greater than", "larger than", "above", "больше", "выше"],
-    ) || (input.threshold_explicit && input.threshold != 0 && lower.contains('>'));
+    let greater_mentioned =
+        has_any(
+            lower,
+            &["greater than", "larger than", "above", "больше", "выше"],
+        ) || (input.threshold_explicit && input.threshold != 0 && lower.contains('>'));
     if greater_mentioned {
         let condition = format!("if {primary} > {}", input.bound_expr);
         if input.bound_expr != "0" {

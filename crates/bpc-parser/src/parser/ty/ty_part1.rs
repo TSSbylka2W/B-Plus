@@ -1,4 +1,4 @@
-use super::{Parser, ParseResult, TypeExpr, TokenKind, TYPE_KEYWORDS, ConstExpr, TraitBound};
+use super::{ConstExpr, ParseResult, Parser, TYPE_KEYWORDS, TokenKind, TraitBound, TypeExpr};
 impl Parser {
     pub(crate) fn parse_type(&mut self) -> ParseResult<TypeExpr> {
         self.nested(Self::parse_type_inner)

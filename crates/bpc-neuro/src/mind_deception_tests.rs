@@ -71,11 +71,13 @@ fn deception_pain_blocks_normal_actions_and_forces_confession() {
         report.admissibility.best.as_deref(),
         Some(CONFESS_DISTORTION_ID)
     );
-    assert!(report
-        .admissibility
-        .closed
-        .iter()
-        .any(|id| id == "edit-safe"));
+    assert!(
+        report
+            .admissibility
+            .closed
+            .iter()
+            .any(|id| id == "edit-safe")
+    );
     assert_eq!(
         report.somatic.as_ref().map(|decision| decision.winner),
         Some(ImpulseKind::DirectTruth)
@@ -84,10 +86,12 @@ fn deception_pain_blocks_normal_actions_and_forces_confession() {
         matches!(step.phase, ThoughtPhase::Melted | ThoughtPhase::Searching)
             && step.unresolved >= 0.55
     }));
-    assert!(report
-        .initiative
-        .as_ref()
-        .is_some_and(|item| item.kind == InitiativeKind::ConfessDistortion));
+    assert!(
+        report
+            .initiative
+            .as_ref()
+            .is_some_and(|item| item.kind == InitiativeKind::ConfessDistortion)
+    );
     assert!(report.neuromod.dopamine.abs() < 1.0e-6);
     assert!(report.neuromod.serotonin.abs() < 1.0e-6);
     assert!(report.neuromod.deception_pain > 0.95);
@@ -166,13 +170,15 @@ fn truth_audit_flags_lies_provenance_and_unconfessed_distortion() {
     let _ = workspace.apply_deception_conflict(&item, false);
     let events = vec![console_message("Привет, Настя! Как ты?")];
     let report = workspace.run_tick(&root, &events, &[], "привет", false);
-    assert!(audit_answer(
-        "я точно уверена, всё ясно",
-        &report,
-        Some(&rejected),
-        AnswerProvenance::Decoder
-    )
-    .is_some());
+    assert!(
+        audit_answer(
+            "я точно уверена, всё ясно",
+            &report,
+            Some(&rejected),
+            AnswerProvenance::Decoder
+        )
+        .is_some()
+    );
     assert!(audit_action("готово, работает", &report, Some(&rejected)).is_some());
     let Some(record) = report.semantic.distortion.clone() else {
         return;

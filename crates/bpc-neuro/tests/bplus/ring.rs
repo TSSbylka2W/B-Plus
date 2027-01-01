@@ -52,8 +52,7 @@ const TESTS: &str = r#"test "ring_state_sequence" {
 
 pub fn task(seed: u64) -> (AgentTask, String) {
     let fn_name = format!("ring_state_{seed:016x}");
-    let signature =
-        format!("fn {fn_name}(cap: Global, capacity: i64, op: i64, value: i64) -> i64");
+    let signature = format!("fn {fn_name}(cap: Global, capacity: i64, op: i64, value: i64) -> i64");
     let source = REFERENCE.replace("__FN__", &fn_name);
     let tests = TESTS.replace("__FN__", &fn_name);
     let target = format!("src/hb_ring_{seed:016x}.bplus");
@@ -70,10 +69,7 @@ pub fn verify_oracles(seed: u64) {
         check_seed_source(&task, &source, "hb-ring-reference"),
         "reference ring state rejected"
     );
-    let broken = source.replace(
-        "RING_HASH * (32 + 1)",
-        "RING_HASH * 32",
-    );
+    let broken = source.replace("RING_HASH * (32 + 1)", "RING_HASH * 32");
     assert!(
         !check_seed_source(&task, &broken, "hb-ring-broken"),
         "broken ring state must fail oracle"

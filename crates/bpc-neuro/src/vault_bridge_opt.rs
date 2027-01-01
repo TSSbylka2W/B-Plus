@@ -96,9 +96,8 @@ pub fn record_optimization(
     }
     let path = default_index_path(root);
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            NeuroError::Io(format!("cannot create vault dir: {error}"))
-        })?;
+        fs::create_dir_all(parent)
+            .map_err(|error| NeuroError::Io(format!("cannot create vault dir: {error}")))?;
     }
     let bytes = vault.to_bytes();
     write_index_file(&path, &bytes).map_err(NeuroError::Io)?;
@@ -110,12 +109,15 @@ pub fn record_optimization(
     })
 }
 
-fn save_updated(root: &std::path::Path, vault: &bpc_vault::Vault, inserted: usize) -> Result<VaultUpdate> {
+fn save_updated(
+    root: &std::path::Path,
+    vault: &bpc_vault::Vault,
+    inserted: usize,
+) -> Result<VaultUpdate> {
     let path = default_index_path(root);
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            NeuroError::Io(format!("cannot create vault dir: {error}"))
-        })?;
+        fs::create_dir_all(parent)
+            .map_err(|error| NeuroError::Io(format!("cannot create vault dir: {error}")))?;
     }
     write_index_file(&path, &vault.to_bytes()).map_err(NeuroError::Io)?;
     Ok(VaultUpdate {
@@ -171,7 +173,14 @@ pub fn record_formula(
         &id,
         6,
         &title,
-        &["optimization", "formula", "evolution", "neuro", "l6", "higher-math"],
+        &[
+            "optimization",
+            "formula",
+            "evolution",
+            "neuro",
+            "l6",
+            "higher-math",
+        ],
         &body,
     )));
     save_updated(root, &vault, inserted)

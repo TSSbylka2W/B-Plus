@@ -30,14 +30,19 @@ fn collect_paths(root: &Path, out: &mut Vec<PathBuf>, cap: usize) {
         let Ok(entries) = fs::read_dir(&current) else {
             continue;
         };
-        let mut paths: Vec<PathBuf> = entries.filter_map(|item| item.ok().map(|e| e.path())).collect();
+        let mut paths: Vec<PathBuf> = entries
+            .filter_map(|item| item.ok().map(|e| e.path()))
+            .collect();
         paths.sort();
         for path in paths {
             if out.len() >= cap {
                 break;
             }
             if path.is_dir() {
-                let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+                let name = path
+                    .file_name()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("");
                 if matches!(name, "target" | ".git" | "tests") {
                     continue;
                 }
@@ -194,7 +199,9 @@ fn error_fix_pair(block: &[String], mode: usize) -> Option<FimPair> {
                 .iter()
                 .enumerate()
                 .skip(1)
-                .find(|(_, line)| line.trim_start().starts_with("return ") && line.trim_end().ends_with(';'))?
+                .find(|(_, line)| {
+                    line.trim_start().starts_with("return ") && line.trim_end().ends_with(';')
+                })?
                 .0;
             "    return \"bpc_e0308_type\";".clone_into(&mut broken[position]);
             "error[E0308]: mismatched types: expected integer, found &str".to_owned()
@@ -236,7 +243,9 @@ fn error_fix_pair(block: &[String], mode: usize) -> Option<FimPair> {
 pub fn collect_fim_pairs(limit: usize) -> Vec<FimPair> {
     let roots = [
         PathBuf::from("C:/B-Plus/.bpc/corpus_senior/7_hyalite_main"),
-        PathBuf::from("C:/B-Plus/.bpc/corpus_senior/2_own_crates/bpc-vault/assets/rust_stdlib_full_map.txt"),
+        PathBuf::from(
+            "C:/B-Plus/.bpc/corpus_senior/2_own_crates/bpc-vault/assets/rust_stdlib_full_map.txt",
+        ),
         PathBuf::from("C:/B-Plus/.bpc/corpus_senior/5_rust_std"),
     ];
     let mut files = Vec::new();
@@ -294,19 +303,15 @@ pub fn collect_fim_pairs(limit: usize) -> Vec<FimPair> {
     let mut fix_iter = repair_pairs.into_iter();
     let mut fim_iter = masked_pairs.into_iter();
     loop {
-        let take_fim = if let Some(pair) = fim_iter.next() {
+        let took_masked = fim_iter.next().is_some_and(|pair| {
             pairs.push(pair);
             true
-        } else {
-            false
-        };
-        let take_fix = if let Some(pair) = fix_iter.next() {
+        });
+        let took_repair = fix_iter.next().is_some_and(|pair| {
             pairs.push(pair);
             true
-        } else {
-            false
-        };
-        if !take_fim && !take_fix {
+        });
+        if !took_masked && !took_repair {
             break;
         }
     }

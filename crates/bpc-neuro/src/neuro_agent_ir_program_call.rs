@@ -4,8 +4,20 @@ use crate::neuro_agent_ir_program_util::{
 };
 
 const BUILTINS: [&str; 14] = [
-    "abs", "min", "max", "len", "clamp", "Some", "Ok", "Err", "unwrap_or", "push", "pop", "get",
-    "is_empty", "clone",
+    "abs",
+    "min",
+    "max",
+    "len",
+    "clamp",
+    "Some",
+    "Ok",
+    "Err",
+    "unwrap_or",
+    "push",
+    "pop",
+    "get",
+    "is_empty",
+    "clone",
 ];
 
 fn known_names(params: &[(String, String)]) -> Vec<String> {
@@ -39,9 +51,7 @@ fn call_uses_param(expr: &IrExpr, known: &[String]) -> bool {
         IrExpr::Binary(_, left, right) => {
             call_uses_param(left, known) || call_uses_param(right, known)
         }
-        IrExpr::Index(base, index) => {
-            call_uses_param(base, known) || call_uses_param(index, known)
-        }
+        IrExpr::Index(base, index) => call_uses_param(base, known) || call_uses_param(index, known),
         IrExpr::Method(base, _, args) => {
             call_uses_param(base, known) || args.iter().any(|arg| call_uses_param(arg, known))
         }
@@ -66,10 +76,7 @@ pub fn synth_call(description: &str, params: &[(String, String)]) -> Option<Prog
         let IrExpr::Call(name, args) = &expr else {
             continue;
         };
-        if args.is_empty()
-            || BUILTINS.contains(&name.as_str())
-            || !call_uses_param(&expr, &known)
-        {
+        if args.is_empty() || BUILTINS.contains(&name.as_str()) || !call_uses_param(&expr, &known) {
             continue;
         }
         return Some(ProgramParts {

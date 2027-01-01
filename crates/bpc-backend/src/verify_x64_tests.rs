@@ -15,10 +15,7 @@ fn machine_with(arena: &Arena, values: &[(usize, Bv)]) -> X64Machine {
 }
 
 fn assert_proved(arena: &mut Arena, left: &Bv, right: &Bv) {
-    assert_eq!(
-        prove_bv_equal(arena, left, right),
-        SymbolicOutcome::Proved
-    );
+    assert_eq!(prove_bv_equal(arena, left, right), SymbolicOutcome::Proved);
 }
 
 #[test]
@@ -130,11 +127,7 @@ fn x64_cmp_cmov_setcc_model_flags() {
     let third = arena.bv_var();
     let mut machine = machine_with(
         &arena,
-        &[
-            (0, left.clone()),
-            (1, right.clone()),
-            (2, third.clone()),
-        ],
+        &[(0, left.clone()), (1, right.clone()), (2, third.clone())],
     );
     assert!(run_x64(&mut arena, &mut machine, &code.bytes).is_ok());
     let less = arena.bv_slt(&left, &right);
@@ -161,9 +154,7 @@ fn x64_idiv_with_sign_extended_rdx_matches_debug_semantics() {
     let mut arena = Arena::new();
     let dividend = arena.bv_var();
     let sign = dividend.bits[63];
-    let high = Bv {
-        bits: [sign; 64],
-    };
+    let high = Bv { bits: [sign; 64] };
     let divisor = arena.bv_const_width(2);
     let mut machine = machine_with(
         &arena,
@@ -189,6 +180,8 @@ fn x64_sign_extension_helpers_are_exact() {
     for (index, bit) in expected_bits.iter_mut().enumerate() {
         *bit = if index < 32 { source.bits[index] } else { sign };
     }
-    let expected = Bv { bits: expected_bits };
+    let expected = Bv {
+        bits: expected_bits,
+    };
     assert_proved(&mut arena, &machine.regs[0], &expected);
 }

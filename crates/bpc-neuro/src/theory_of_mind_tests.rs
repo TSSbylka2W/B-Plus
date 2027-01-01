@@ -18,14 +18,23 @@ fn short_ok_after_hard_question_reads_hidden_worry() {
 #[test]
 fn deep_silence_and_topic_shift_are_noticed() {
     let mut tom = TheoryOfMind::new();
-    let _ = tom.observe(1_000, "Почему эта ошибка снова возвращается в сложном тесте?");
+    let _ = tom.observe(
+        1_000,
+        "Почему эта ошибка снова возвращается в сложном тесте?",
+    );
     let silence = tom.observe(300_000, "ладно");
     assert_eq!(silence.kind, SubtextKind::SilencePressure);
     assert!(silence.gap_millis >= 240_000);
     assert!(silence.detected());
     let mut evasion = TheoryOfMind::new();
-    let _ = evasion.observe(1_000, "Почему сборка падает и как исправить эту сложную ошибку?");
-    let shifted = evasion.observe(5_000, "Кстати вчера была отличная солнечная погода на прогулке");
+    let _ = evasion.observe(
+        1_000,
+        "Почему сборка падает и как исправить эту сложную ошибку?",
+    );
+    let shifted = evasion.observe(
+        5_000,
+        "Кстати вчера была отличная солнечная погода на прогулке",
+    );
     assert_eq!(shifted.kind, SubtextKind::TopicEvasion);
     assert!(shifted.topic_shift);
 }

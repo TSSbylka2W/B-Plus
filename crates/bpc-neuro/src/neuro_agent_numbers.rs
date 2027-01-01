@@ -16,10 +16,7 @@ fn parse_signed_at(bytes: &[u8], start: usize) -> Option<i64> {
         _ => {}
     }
     let begin = index;
-    while bytes
-        .get(index)
-        .is_some_and(|byte| byte.is_ascii_digit())
-    {
+    while bytes.get(index).is_some_and(|byte| byte.is_ascii_digit()) {
         index = index.saturating_add(1);
     }
     if index == begin {
@@ -100,7 +97,14 @@ pub fn find_threshold(text: &str) -> Option<i64> {
         text,
         &[
             &["threshold", "порог", "limit", "лимит"],
-            &["less than", "below", "under", "smaller than", "меньше", "ниже"],
+            &[
+                "less than",
+                "below",
+                "under",
+                "smaller than",
+                "меньше",
+                "ниже",
+            ],
             &["<", ">"],
         ],
     )

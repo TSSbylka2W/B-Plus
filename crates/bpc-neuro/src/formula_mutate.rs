@@ -1,11 +1,15 @@
 const ATOMIC_TOKENS: [&str; 18] = [
-    "0", "1", "2", "4", "8", "16", "32", "63", "64", "true", "false", "+", "-", "*", "&", "|",
-    "^", "<<",
+    "0", "1", "2", "4", "8", "16", "32", "63", "64", "true", "false", "+", "-", "*", "&", "|", "^",
+    "<<",
 ];
 
 fn mix(seed: u32, index: usize) -> u32 {
     let mut value = seed
-        .wrapping_add(u32::try_from(index).unwrap_or(u32::MAX).wrapping_mul(2_654_435_761))
+        .wrapping_add(
+            u32::try_from(index)
+                .unwrap_or(u32::MAX)
+                .wrapping_mul(2_654_435_761),
+        )
         .wrapping_add(0x9E37_79B9);
     value ^= value >> 16;
     value = value.wrapping_mul(0x85EB_CA6B);
@@ -25,7 +29,11 @@ fn strip_suffixes(source: &str) -> String {
 
 fn apply_rules(source: &str, choice: u32) -> String {
     let (optimized, _) = crate::neuro_agent_opt::optimize_source(source);
-    let out = if choice & 1 == 0 { optimized } else { source.to_owned() };
+    let out = if choice & 1 == 0 {
+        optimized
+    } else {
+        source.to_owned()
+    };
     if choice & 2 != 0 {
         strip_suffixes(&out)
     } else {

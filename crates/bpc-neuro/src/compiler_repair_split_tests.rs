@@ -1,7 +1,7 @@
 use super::split_complexity;
 use crate::neuro_agent::AgentTask;
-use std::fmt::Write as _;
 use crate::verify_pool_types::{CodeLanguage, VerifyDiagnostic};
+use std::fmt::Write as _;
 
 fn complexity_item(name: &str) -> VerifyDiagnostic {
     VerifyDiagnostic {
@@ -68,11 +68,8 @@ fn splits_fsm_guard_chain() {
 fn repaired_split_passes_bplus_strict() {
     let source = fsm_source();
     let fixed = super::super::repair_with_diagnostics(&source, &[complexity_item("fsm_step")]);
-    let request = crate::verify_pool_types::VerifyRequest::new(
-        CodeLanguage::BPlus,
-        "src/fsm.bplus",
-        &fixed,
-    );
+    let request =
+        crate::verify_pool_types::VerifyRequest::new(CodeLanguage::BPlus, "src/fsm.bplus", &fixed);
     let reward = crate::verify_pool::verify_one(&request);
     assert!(reward.passed, "{:?}\n{fixed}", reward.diagnostics);
 }

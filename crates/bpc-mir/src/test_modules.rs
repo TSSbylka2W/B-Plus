@@ -1,3 +1,5 @@
+#[path = "gpu_verify_tests.rs"]
+pub mod gpu_verify_tests;
 #[path = "mir_tests.rs"]
 pub mod mir_tests;
 #[path = "opt_algebra_simd_tests.rs"]
@@ -14,8 +16,6 @@ pub mod opt_contraction_tests;
 pub mod opt_copy_loop_tests;
 #[path = "opt_ctfe_tests.rs"]
 pub mod opt_ctfe_tests;
-#[path = "opt_unroll_tests.rs"]
-pub mod opt_unroll_tests;
 #[path = "opt_egraph_global_tests.rs"]
 pub mod opt_egraph_global_tests;
 #[path = "opt_experimental_support.rs"]
@@ -110,6 +110,8 @@ pub mod opt_tiling_tests;
 pub mod opt_tropical_conv_dual_tests;
 #[path = "opt_tropical_select_tests.rs"]
 pub mod opt_tropical_select_tests;
+#[path = "opt_unroll_tests.rs"]
+pub mod opt_unroll_tests;
 #[path = "opt_vectorize_tests.rs"]
 pub mod opt_vectorize_tests;
 #[path = "opt_whole_program_tests.rs"]
@@ -118,8 +120,6 @@ pub mod opt_whole_program_tests;
 pub mod proof_cert_tests;
 #[path = "verify_symbolic_tests.rs"]
 pub mod verify_symbolic_tests;
-#[path = "gpu_verify_tests.rs"]
-pub mod gpu_verify_tests;
 #[path = "verify_tv_grid_tests.rs"]
 pub mod verify_tv_grid_tests;
 #[path = "verify_tv_tests.rs"]

@@ -21,7 +21,9 @@ impl Session {
                     if self.info.has_line(line) {
                         self.say(&format!("breakpoint at line {line}"));
                     } else {
-                        self.say(&format!("breakpoint at line {line} (no instruction maps here)"));
+                        self.say(&format!(
+                            "breakpoint at line {line} (no instruction maps here)"
+                        ));
                     }
                 }
                 _ => self.say(&format!("invalid line `{arg}`")),
@@ -60,7 +62,10 @@ impl Session {
     }
 
     pub(super) fn list_source(&mut self, args: &[&str]) {
-        let current = self.snapshot.as_ref().map_or(1, |snapshot| snapshot.line.max(1));
+        let current = self
+            .snapshot
+            .as_ref()
+            .map_or(1, |snapshot| snapshot.line.max(1));
         let center = args
             .first()
             .and_then(|arg| arg.parse::<u32>().ok())
@@ -76,7 +81,11 @@ impl Session {
             let Some(source) = self.info.source_line(line) else {
                 continue;
             };
-            let mark = if self.breakpoints.contains(&line) { "B" } else { " " };
+            let mark = if self.breakpoints.contains(&line) {
+                "B"
+            } else {
+                " "
+            };
             let arrow = if Some(line) == current_line { ">" } else { " " };
             let _ = writeln!(text, "{arrow}{mark}{line:>4}: {source}");
         }
@@ -171,12 +180,12 @@ impl Session {
             return Some(format!("$v{vreg} = {value} (0x{value:x})"));
         }
         let function = self.info.function(snapshot.function)?;
-        let param = function
-            .params
-            .iter()
-            .find(|param| param.name == target)?;
+        let param = function.params.iter().find(|param| param.name == target)?;
         let value = *snapshot.regs.get(param.vreg)?;
-        Some(format!("{} {} = {value} (0x{value:x})", param.ty, param.name))
+        Some(format!(
+            "{} {} = {value} (0x{value:x})",
+            param.ty, param.name
+        ))
     }
 
     pub(super) fn disassemble(&mut self, args: &[&str], step: &DebugStep<'_>) {

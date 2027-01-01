@@ -1,7 +1,5 @@
 use crate::sft_decoder::SftDecoder;
-use crate::sft_decoder_math::{
-    add_into, dot, linear_rows, rmsnorm_rows, softmax_in_place,
-};
+use crate::sft_decoder_math::{add_into, dot, linear_rows, rmsnorm_rows, softmax_in_place};
 
 pub struct StepCache {
     pub keys: Vec<Vec<f32>>,
@@ -70,8 +68,8 @@ fn attention_step(query: &[f32], context: &LayerContext<'_>) -> Vec<f32> {
     let head_dim = (dim / heads).max(1);
     let mut output = vec![0.0_f32; dim];
     let positions = context.position + 1;
-    let norm = 1.0
-        / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
+    let norm =
+        1.0 / f32::from(u16::try_from(head_dim.min(usize::from(u16::MAX))).unwrap_or(1)).sqrt();
     for head in 0..heads {
         let start = head * head_dim;
         let end = (start + head_dim).min(dim);

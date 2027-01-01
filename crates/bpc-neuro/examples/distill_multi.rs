@@ -3,7 +3,7 @@ use bpc_neuro::brain_distill::{
 };
 use bpc_neuro::brain_model::BrainModel;
 use bpc_neuro::code_tokenizer::CodeTokenizer;
-use bpc_neuro::distill_data::{collect_distill_tasks, prompt_for, prompt_text, teacher_source};
+use bpc_neuro::distill_data::{collect_distill_tasks, prompt_text, teacher_source};
 use bpc_neuro::neuro_agent::AgentTask;
 use std::path::Path;
 use std::time::Instant;
@@ -102,7 +102,9 @@ fn main() -> Result<(), String> {
         report.backend,
         train_started.elapsed().as_millis()
     );
-    brain.save_for_root(root).map_err(|error| error.to_string())?;
+    brain
+        .save_for_root(root)
+        .map_err(|error| error.to_string())?;
     println!(
         "saved={}",
         root.join(".bpc").join("neuro_gpu_snn.bin").display()

@@ -8,9 +8,7 @@ use crate::sft_dataset::{DEFAULT_SFT_COUNT, generate, to_jsonl};
 use crate::somatic::{ImpulseKind, choose_impulse};
 use crate::speech_policy::SpeechPolicy;
 use crate::state_tensor::{MEMORY_DIM, MEMORY_SLOTS, StateTensor, THOUGHT_DIM};
-use crate::trajectory::{
-    capture, load_workspace, restore, save_snapshot,
-};
+use crate::trajectory::{capture, load_workspace, restore, save_snapshot};
 use crate::workspace::GlobalWorkspace;
 
 fn temp_root(prefix: &str) -> std::path::PathBuf {
@@ -73,8 +71,7 @@ fn long_struggle_builds_inertia_and_releases_relief() {
     assert!(state.relief_charge() > 0.25);
     let after = choose_impulse(&stable_tensor(), &state);
     assert!(
-        after.scores[ImpulseKind::Celebrate.index()]
-            > fresh.scores[ImpulseKind::Celebrate.index()]
+        after.scores[ImpulseKind::Celebrate.index()] > fresh.scores[ImpulseKind::Celebrate.index()]
     );
     assert_eq!(after.winner, ImpulseKind::Celebrate);
     state.tick();
@@ -141,11 +138,13 @@ fn trajectory_snapshot_restores_state_and_identity() {
         restored_workspace.semantic_identity(),
         workspace.semantic_identity()
     );
-    assert!(restored_workspace
-        .thought
-        .iter()
-        .zip(workspace.thought.iter())
-        .all(|(left, right)| (left - right).abs() < 1.0e-3));
+    assert!(
+        restored_workspace
+            .thought
+            .iter()
+            .zip(workspace.thought.iter())
+            .all(|(left, right)| (left - right).abs() < 1.0e-3)
+    );
     let restored = load_workspace(&root);
     let mut copy = GlobalWorkspace::new();
     restore(&mut copy, &capture(&restored));
@@ -195,7 +194,9 @@ fn prepared_ask_grounds_memory_and_penalizes_cliches() {
     assert!(episode.is_ok());
     let prepared = prepare(&root, "Привет, Настя! Как ты?");
     assert!(prepared.vault_nodes > 0);
-    assert!(prepared.system_prompt.contains("импульс") || prepared.system_prompt.contains("Отвечай"));
+    assert!(
+        prepared.system_prompt.contains("импульс") || prepared.system_prompt.contains("Отвечай")
+    );
     assert!(prepared.grounding.contains("identity:"));
     assert!(prepared.report.admissibility.admitted > 0);
     let policy = SpeechPolicy::from_report(&prepared.report);
@@ -216,9 +217,11 @@ fn sft_dataset_is_bounded_and_cliche_free() {
         assert!(example.system.contains("memory="));
         assert!(example.system.contains("impulse="));
         let lower = example.assistant.to_lowercase();
-        assert!(!crate::decoder_style::ROBOT_CLICHES
-            .iter()
-            .any(|cliche| lower.contains(cliche)));
+        assert!(
+            !crate::decoder_style::ROBOT_CLICHES
+                .iter()
+                .any(|cliche| lower.contains(cliche))
+        );
     }
     assert_eq!(to_jsonl(5).lines().count(), 5);
 }

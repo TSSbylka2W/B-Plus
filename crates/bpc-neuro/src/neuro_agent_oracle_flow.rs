@@ -131,8 +131,7 @@ pub fn repair_and_verify(
         .map(|index| {
             let source = sources
                 .get(index)
-                .map(|item| item.source.clone())
-                .unwrap_or_default();
+                .map_or_default(|item| item.source.clone());
             evaluate_source(task, plan, source, Vec::new())
         })
         .collect();

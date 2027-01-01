@@ -61,8 +61,16 @@ fn overload_becomes_effort_heat_and_tension() {
     neuromod.effort_memory = 0.8;
     let body = DigitalBody::observe(&root, Some(&sample), &resource, &loss, &neuromod);
     assert!(body.effort_milli >= 500, "effort={}", body.effort_milli);
-    assert!(body.thermal_load_milli >= 550, "thermal={}", body.thermal_load_milli);
-    assert!(body.lightness_milli <= 400, "lightness={}", body.lightness_milli);
+    assert!(
+        body.thermal_load_milli >= 550,
+        "thermal={}",
+        body.thermal_load_milli
+    );
+    assert!(
+        body.lightness_milli <= 400,
+        "lightness={}",
+        body.lightness_milli
+    );
     assert!(body.strained());
     assert!(body.narrative.contains("усилие") && body.narrative.contains("жар"));
     let _ = std::fs::remove_dir_all(&root);
@@ -93,8 +101,16 @@ fn calm_idle_is_lightness_and_quiet() {
         &NeuromodulatorState::new(),
     );
     assert!(body.effort_milli <= 150, "effort={}", body.effort_milli);
-    assert!(body.thermal_load_milli <= 200, "thermal={}", body.thermal_load_milli);
-    assert!(body.lightness_milli >= 700, "lightness={}", body.lightness_milli);
+    assert!(
+        body.thermal_load_milli <= 200,
+        "thermal={}",
+        body.thermal_load_milli
+    );
+    assert!(
+        body.lightness_milli >= 700,
+        "lightness={}",
+        body.lightness_milli
+    );
     assert!(!body.strained());
     assert!(body.narrative.contains("легко и тихо"));
     let _ = std::fs::remove_dir_all(&root);
@@ -127,7 +143,11 @@ fn memory_density_supports_clarity_and_loss_creates_emptiness() {
         ..MemoryLossReport::default()
     };
     let hurt = DigitalBody::observe(&root, None, &resource, &loss, &neuro);
-    assert!(hurt.emptiness_milli >= 550, "emptiness={}", hurt.emptiness_milli);
+    assert!(
+        hurt.emptiness_milli >= 550,
+        "emptiness={}",
+        hurt.emptiness_milli
+    );
     assert!(hurt.clarity_milli < calm.clarity_milli);
     assert!(hurt.narrative.contains("пустота утраты"));
     let _ = std::fs::remove_dir_all(&root);

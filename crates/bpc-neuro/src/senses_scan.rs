@@ -190,8 +190,11 @@ pub fn compiler_events(output: &str) -> Vec<SensoryEvent> {
             continue;
         }
         if events.len() < MAX_COMPILER_EVENTS && is_error_line(trimmed) {
-            let mut event =
-                SensoryEvent::new(SensoryKind::CompilerError, String::new(), clip(trimmed, 160));
+            let mut event = SensoryEvent::new(
+                SensoryKind::CompilerError,
+                String::new(),
+                clip(trimmed, 160),
+            );
             event.priority = 90;
             events.push(event);
         }

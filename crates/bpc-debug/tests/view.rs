@@ -48,6 +48,12 @@ fn reports_diagnostics_for_broken_source() {
 #[test]
 fn focus_highlight_metadata_matches_source_lines() {
     let html = render_view(PROGRAM, "test.bplus").expect("view");
-    assert!(html.contains("<span class=\"ins\" data-line=\"2\">"), "line 2 marker");
-    assert!(html.contains("<span class=\"ins\">"), "unmapped instructions");
+    assert!(
+        html.contains("<span class=\"ins\" data-line=\"2\">"),
+        "line 2 marker"
+    );
+    assert!(
+        html.contains("<span class=\"ins\">"),
+        "unmapped instructions"
+    );
 }

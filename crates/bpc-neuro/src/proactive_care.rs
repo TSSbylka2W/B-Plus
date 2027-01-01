@@ -78,14 +78,12 @@ impl ProactiveCareMonitor {
         let cpu = ratio(signals.cpu_load_percent) * 0.55;
         let edits = capped(signals.file_changes, PROACTIVE_FILE_BURST_CAP) * 0.35;
         let effort = unit(signals.effort) * 0.50;
-        let frustration =
-            capped_u32(signals.frustration, PROACTIVE_FRUSTRATION_CAP) * 0.45;
+        let frustration = capped_u32(signals.frustration, PROACTIVE_FRUSTRATION_CAP) * 0.45;
         let errors = capped(signals.compiler_errors, PROACTIVE_ERROR_CAP) * 0.40;
         let resource = unit(signals.resource_stress) * 0.40;
         let thermal = if signals.thermal_pause { 0.60 } else { 0.0 };
         let idle = if signals.idle_cycles >= 30 { 0.20 } else { 0.0 };
-        (cpu + edits + effort + frustration + errors + resource + thermal + idle)
-            .clamp(0.0, 1.0)
+        (cpu + edits + effort + frustration + errors + resource + thermal + idle).clamp(0.0, 1.0)
     }
 
     fn target(signals: CareSignals) -> &'static str {
@@ -110,8 +108,7 @@ impl ProactiveCareMonitor {
             return None;
         }
         if self.last_care_cycle != 0
-            && self.cycles.saturating_sub(self.last_care_cycle)
-                < PROACTIVE_CARE_COOLDOWN_CYCLES
+            && self.cycles.saturating_sub(self.last_care_cycle) < PROACTIVE_CARE_COOLDOWN_CYCLES
         {
             return None;
         }

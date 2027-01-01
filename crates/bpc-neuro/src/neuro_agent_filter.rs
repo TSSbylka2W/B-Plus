@@ -2,7 +2,8 @@ use crate::decoder_guard::{delimiter_balance, parse_contract};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::TaskPlan;
 
-#[path = "neuro_agent_filter_syntax.rs"] mod syntax;
+#[path = "neuro_agent_filter_syntax.rs"]
+mod syntax;
 
 pub const TOP_VERIFY: usize = 32;
 const FALLBACK_VERIFY: usize = 4;
@@ -13,13 +14,13 @@ fn delimiter_ok(source: &str) -> bool {
 
 fn plan_fit(plan: &TaskPlan, source: &str) -> bool {
     if plan.requires.require_branch
-        && !["if ", "match ", "when "].iter().any(|item| source.contains(item))
+        && !["if ", "match ", "when "]
+            .iter()
+            .any(|item| source.contains(item))
     {
         return false;
     }
-    if plan.requires.require_loop
-        && !["while ", "for "].iter().any(|item| source.contains(item))
-    {
+    if plan.requires.require_loop && !["while ", "for "].iter().any(|item| source.contains(item)) {
         return false;
     }
     plan.constants.iter().all(|constant| {
@@ -66,9 +67,7 @@ fn contract_ok(task: &AgentTask, source: &str) -> bool {
         .params
         .iter()
         .zip(parsed.params.iter())
-        .all(|((name, ty), (other, other_ty))| {
-            other == name && other_ty.trim() == ty.trim()
-        });
+        .all(|((name, ty), (other, other_ty))| other == name && other_ty.trim() == ty.trim());
     if !params_match {
         return false;
     }
@@ -151,8 +150,7 @@ fn make_candidate(
         syntax::function_position(&source, name).is_some()
     });
     let fit = u8::from(plan_fit(plan, &source));
-    let semantic =
-        u8::from(crate::neuro_agent_semantic::semantic_check(plan, &source).is_empty());
+    let semantic = u8::from(crate::neuro_agent_semantic::semantic_check(plan, &source).is_empty());
     let cost = crate::neuro_agent_opt::estimate_cost(&source);
     let len = source.len();
     Candidate {

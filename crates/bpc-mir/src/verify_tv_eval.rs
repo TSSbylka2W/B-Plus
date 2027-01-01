@@ -43,9 +43,7 @@ pub(super) fn instruction_supported(function: &MirFunction, instr: &MirInstr) ->
         } => !vreg_ty(function, *operand).is_float() && !target.is_float(),
         MirInstr::SlotAddr { slot, .. } => slot.index() < function.slots.len(),
         MirInstr::Zero { bytes, .. } | MirInstr::MemCopy { bytes, .. } => *bytes <= MAX_MEM_OP,
-        MirInstr::Load { ty, .. } | MirInstr::Store { ty, .. } => {
-            ty.is_scalar() && !ty.is_float()
-        }
+        MirInstr::Load { ty, .. } | MirInstr::Store { ty, .. } => ty.is_scalar() && !ty.is_float(),
         _ => false,
     }
 }
@@ -121,23 +119,14 @@ fn set_address(state: &mut State, dest: MirVReg, address: Addr) -> Option<()> {
     Some(())
 }
 
-fn execute_instr(
-    function: &MirFunction,
-    instr: &MirInstr,
-    state: &mut State,
-) -> Option<()> {
+fn execute_instr(function: &MirFunction, instr: &MirInstr, state: &mut State) -> Option<()> {
     match instr {
         MirInstr::Const {
             dest,
             value: MirConst::Int(bits),
         } => set_value(state, *dest, *bits)?,
         MirInstr::Copy { dest, source } => {
-            if let Some(address) = state
-                .addresses
-                .get(source.index())
-                .copied()
-                .flatten()
-            {
+            if let Some(address) = state.addresses.get(source.index()).copied().flatten() {
                 set_address(state, *dest, address)?;
             } else {
                 let value = *state.regs.get(source.index())?;
@@ -187,12 +176,7 @@ fn execute_instr(
         } => {
             let flag = *state.regs.get(condition.index())?;
             let chosen = if flag == 0 { *else_value } else { *then_value };
-            if let Some(address) = state
-                .addresses
-                .get(chosen.index())
-                .copied()
-                .flatten()
-            {
+            if let Some(address) = state.addresses.get(chosen.index()).copied().flatten() {
                 set_address(state, *dest, address)?;
             } else {
                 let value = *state.regs.get(chosen.index())?;

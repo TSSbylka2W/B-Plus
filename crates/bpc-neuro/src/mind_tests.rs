@@ -61,7 +61,10 @@ fn senses_turn_creator_text_and_errors_into_events() {
     assert_eq!(voice.priority, 100);
     let errors = compiler_events("error[E0308]: mismatched types\n --> src/main.rs:4:1\n");
     assert_eq!(errors.len(), 1);
-    assert_eq!(errors.first().map(|event| event.path.as_str()), Some("src/main.rs:4:1"));
+    assert_eq!(
+        errors.first().map(|event| event.path.as_str()),
+        Some("src/main.rs:4:1")
+    );
 }
 
 #[test]
@@ -149,12 +152,7 @@ fn human_context_switches_dialogue_mode() {
 fn state_tensor_is_raw_numeric_snapshot() {
     let base = 2_000_000_u64;
     let first = SensoryEvent::at(SensoryKind::FileModified, "src/lib.rs", "save", base);
-    let second = SensoryEvent::at(
-        SensoryKind::FileModified,
-        "src/lib.rs",
-        "save",
-        base + 300,
-    );
+    let second = SensoryEvent::at(SensoryKind::FileModified, "src/lib.rs", "save", base + 300);
     let events = vec![first, second];
     let mut tempo = DeveloperTempo::new();
     tempo.observe_all(&events);
@@ -257,30 +255,47 @@ fn workspace_dialogue_mode_skips_plans_and_records_tensor() {
     assert!(report.chosen.is_none());
     assert!(!report.outcome.executed);
     assert!(report.state_tensor.human_context >= 0.5);
-    assert!(workspace.remember_episode(&root, "устал вечером", "dialogue").is_ok());
+    assert!(
+        workspace
+            .remember_episode(&root, "устал вечером", "dialogue")
+            .is_ok()
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn greeting_omission_sets_playful_reproach_in_calm_new_session() {
-    let root = std::env::temp_dir().join(format!("bpc-neuro-greeting-{}-{}", std::process::id(), unix_millis()));
+    let root = std::env::temp_dir().join(format!(
+        "bpc-neuro-greeting-{}-{}",
+        std::process::id(),
+        unix_millis()
+    ));
     let mut workspace = GlobalWorkspace::new();
-    workspace.last_contact_millis = unix_millis().saturating_sub(crate::greeting_contact::SESSION_PAUSE_MILLIS + 5_000);
+    workspace.last_contact_millis =
+        unix_millis().saturating_sub(crate::greeting_contact::SESSION_PAUSE_MILLIS + 5_000);
     workspace.neuromod.bonding = 0.8;
     let report = workspace.step(&root, "почему проверка памяти не сошлась с логом?");
     assert!(report.social.greeting_omission);
     assert!(!report.outcome.pain);
     assert!(report.admissibility.best.is_some());
     let policy = crate::speech_policy::SpeechPolicy::from_report(&report);
-    assert_eq!(policy.social_note, crate::speech_policy::SocialNote::PlayfulReproach);
+    assert_eq!(
+        policy.social_note,
+        crate::speech_policy::SocialNote::PlayfulReproach
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn greeting_omission_is_silent_for_urgent_cargo_failure() {
-    let root = std::env::temp_dir().join(format!("bpc-neuro-urgent-{}-{}", std::process::id(), unix_millis()));
+    let root = std::env::temp_dir().join(format!(
+        "bpc-neuro-urgent-{}-{}",
+        std::process::id(),
+        unix_millis()
+    ));
     let mut workspace = GlobalWorkspace::new();
-    workspace.last_contact_millis = unix_millis().saturating_sub(crate::greeting_contact::SESSION_PAUSE_MILLIS + 5_000);
+    workspace.last_contact_millis =
+        unix_millis().saturating_sub(crate::greeting_contact::SESSION_PAUSE_MILLIS + 5_000);
     workspace.neuromod.bonding = 0.8;
     let report = workspace.step(&root, "cargo упал с ошибкой, срочно почини сборку");
     assert!(!report.social.greeting_omission);

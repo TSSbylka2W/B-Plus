@@ -9,9 +9,9 @@ use crate::mind_systems::resources::ResourceHomeostasis;
 use crate::neuromod::NeuromodulatorState;
 use crate::priming::SubconsciousPrimer;
 use crate::senses::{SensoryEvent, SensoryKind, unix_millis};
-use crate::theory_of_mind::TheoryOfMind;
 use crate::social_note::SocialNote;
 use crate::state_tensor::{StateTensor, THOUGHT_DIM};
+use crate::theory_of_mind::TheoryOfMind;
 use crate::watchdog::{ThermalConfig, ThermalSample};
 use crate::workspace::{IdentityCore, WorkspaceConfig};
 use crate::workspace_cognition::CognitiveRuntime;
@@ -229,10 +229,7 @@ impl GlobalWorkspace {
 
     pub(crate) fn runtime_geodesic_tail(
         &self,
-    ) -> (
-        Option<crate::geodesic::GeodesicPoint>,
-        Option<u64>,
-    ) {
+    ) -> (Option<crate::geodesic::GeodesicPoint>, Option<u64>) {
         self.runtime.geodesic_tail()
     }
 
@@ -256,15 +253,10 @@ impl GlobalWorkspace {
     where
         F: FnMut(&Path) -> Vec<crate::weak_class_cycle::WeakClass>,
     {
-        let sandbox = crate::safety_guard::create_sandbox("weak-class")
-            .map_err(crate::NeuroError::Io)?;
+        let sandbox =
+            crate::safety_guard::create_sandbox("weak-class").map_err(crate::NeuroError::Io)?;
         let report = crate::weak_class_cycle::run_automatic_cycle(
-            root,
-            &sandbox,
-            config,
-            seed,
-            max_rounds,
-            exam,
+            root, &sandbox, config, seed, max_rounds, exam,
         );
         let _ = crate::safety_guard::safe_remove_dir_all(&sandbox);
         report

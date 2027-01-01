@@ -76,7 +76,14 @@ pub fn extract(text: &str) -> Constraints {
         Constraints::SORTED,
         has_any(
             &lower,
-            &["sorted", "order", "binary search", "lower bound", "upper bound", "отсортир"],
+            &[
+                "sorted",
+                "order",
+                "binary search",
+                "lower bound",
+                "upper bound",
+                "отсортир",
+            ],
         ),
     );
     constraints.set(Constraints::EMPTY, has_any(&lower, &["empty", "пуст"]));
@@ -84,11 +91,23 @@ pub fn extract(text: &str) -> Constraints {
         Constraints::INVALID,
         has_any(
             &lower,
-            &["invalid", "overflow", "out of bounds", "некоррект", "переполн"],
+            &[
+                "invalid",
+                "overflow",
+                "out of bounds",
+                "некоррект",
+                "переполн",
+            ],
         ),
     );
-    constraints.set(Constraints::SUM, has_any(&lower, &["sum", "total", "сумм", "накоп"]));
-    constraints.set(Constraints::COUNT, has_any(&lower, &["count", "число", "количеств"]));
+    constraints.set(
+        Constraints::SUM,
+        has_any(&lower, &["sum", "total", "сумм", "накоп"]),
+    );
+    constraints.set(
+        Constraints::COUNT,
+        has_any(&lower, &["count", "число", "количеств"]),
+    );
     constraints.set(
         Constraints::MAX,
         has_token_prefix(&lower, &["max", "greatest", "largest", "наибольш"]),
@@ -181,9 +200,8 @@ pub fn constraint_candidates(task: &AgentTask, _plan: &TaskPlan, text: &str) -> 
     }
     let hints = extract(text);
     let contract = parse_contract(&task.signature);
-    let mut sources = crate::neuro_agent_constraints_ir::semantic_candidates(
-        task, &contract, hints, text,
-    );
+    let mut sources =
+        crate::neuro_agent_constraints_ir::semantic_candidates(task, &contract, hints, text);
     if !hints.sorted() && !hints.sum() && !hints.count() && !hints.max() && !hints.min() {
         return sources;
     }
@@ -204,16 +222,13 @@ pub fn constraint_candidates(task: &AgentTask, _plan: &TaskPlan, text: &str) -> 
     if hints.min() && numeric(return_type) && scalar_target(&contract, param).is_none() {
         bodies.push(extremum_body(param, return_type, false));
     }
-    if hints.sorted() && numeric(return_type)
+    if hints.sorted()
+        && numeric(return_type)
         && let Some(target) = scalar_target(&contract, param)
     {
         bodies.push(sorted_body(param, target, return_type));
     }
-    sources.extend(
-        bodies
-            .into_iter()
-            .map(|body| function_source(task, &body)),
-    );
+    sources.extend(bodies.into_iter().map(|body| function_source(task, &body)));
     sources
 }
 
@@ -298,8 +313,12 @@ mod tests {
         )
         .with_spec("sorted values binary search, empty input returns 0");
         let plan = plan_task(&task, "");
-        let sources = super::constraint_candidates(&task, &plan, task.task.as_deref().unwrap_or(""));
-        assert!(sources.iter().any(|item| item.contains("while lo < hi")), "{sources:?}");
+        let sources =
+            super::constraint_candidates(&task, &plan, task.task.as_deref().unwrap_or(""));
+        assert!(
+            sources.iter().any(|item| item.contains("while lo < hi")),
+            "{sources:?}"
+        );
         let guessed = sources.first().map_or("", String::as_str);
         let guarded = empty_guarded(&task, guessed).unwrap_or_default();
         assert!(guarded.contains("values.is_empty()"), "{guarded}");

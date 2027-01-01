@@ -1,8 +1,6 @@
 use crate::decoder_guard::parse_contract;
 use crate::neuro_agent::AgentTask;
-use crate::neuro_agent_cegis_expr::{
-    Atom, Case, Expected, parse_atom, parse_expected,
-};
+use crate::neuro_agent_cegis_expr::{Atom, Case, Expected, parse_atom, parse_expected};
 use crate::neuro_agent_cegis_verify::candidate_bodies_multi;
 use crate::neuro_agent_codegen_common::header_line;
 use crate::verify_pool_types::CodeLanguage;
@@ -62,9 +60,7 @@ fn call_text(tail: &str) -> Option<String> {
             ')' => {
                 depth = depth.saturating_sub(1);
                 if depth == 0 {
-                    return tail
-                        .get(..index.saturating_add(1))
-                        .map(str::to_owned);
+                    return tail.get(..index.saturating_add(1)).map(str::to_owned);
                 }
             }
             _ => {}
@@ -150,8 +146,11 @@ pub fn parse_counterexamples(feedback: &str) -> Vec<Counterexample> {
         if !line.contains("bpc_call=") {
             continue;
         }
-        let call = call_text(line.get(line.find("bpc_call=").unwrap_or(0).saturating_add(9)..).unwrap_or(""))
-            .unwrap_or_default();
+        let call = call_text(
+            line.get(line.find("bpc_call=").unwrap_or(0).saturating_add(9)..)
+                .unwrap_or(""),
+        )
+        .unwrap_or_default();
         if call.is_empty() {
             continue;
         }
@@ -211,7 +210,11 @@ pub fn pbe_candidates(task: &AgentTask, feedback: &str, history: &[Case]) -> Vec
     if cases.is_empty() {
         return Vec::new();
     }
-    let names: Vec<String> = contract.params.iter().map(|(name, _)| name.clone()).collect();
+    let names: Vec<String> = contract
+        .params
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
     let header = header_line(task);
     let mut out = Vec::new();
     for body in candidate_bodies_multi(&cases, &names, "else") {
@@ -239,7 +242,12 @@ mod tests {
         let feedback = "E-ORACLE-TEST: rust tests failed: 0/1 passed; failed=t; assertion failed: bpc_call=mix(7, 2) | left: 9 | right: 14";
         let sources = pbe_candidates(&task, feedback, &[]);
         assert!(!sources.is_empty(), "{sources:?}");
-        assert!(sources.iter().any(|item| item.contains('a') && item.contains('b')), "{sources:?}");
+        assert!(
+            sources
+                .iter()
+                .any(|item| item.contains('a') && item.contains('b')),
+            "{sources:?}"
+        );
     }
 
     #[test]
@@ -247,11 +255,18 @@ mod tests {
         let opt_task = task("pub fn pick(a: i64) -> Option<i64>");
         let feedback = "E-ORACLE-TEST: failed: bpc_call=pick(3) | left: None | right: Some(6)";
         let sources = pbe_candidates(&opt_task, feedback, &[]);
-        assert!(sources.iter().any(|item| item.contains("Some(")), "{sources:?}");
+        assert!(
+            sources.iter().any(|item| item.contains("Some(")),
+            "{sources:?}"
+        );
         let result_task = task("pub fn step(a: i64) -> Result<i64, i64>");
-        let result_feedback = "E-ORACLE-TEST: failed: bpc_call=step(3) | left: Ok(0) | right: Ok(7)";
+        let result_feedback =
+            "E-ORACLE-TEST: failed: bpc_call=step(3) | left: Ok(0) | right: Ok(7)";
         let result_sources = pbe_candidates(&result_task, result_feedback, &[]);
-        assert!(result_sources.iter().any(|item| item.contains("Ok(")), "{result_sources:?}");
+        assert!(
+            result_sources.iter().any(|item| item.contains("Ok(")),
+            "{result_sources:?}"
+        );
     }
 
     #[test]
@@ -278,15 +293,22 @@ mod tests {
         assert_eq!(history.len(), 1);
         let second = "E-ORACLE-TEST: failed: bpc_call=mix(3, 2) | left: 3 | right: 6";
         let sources = pbe_candidates(&task, second, &history);
-        assert!(sources.iter().any(|item| item.contains(" * 2")), "{sources:?}");
+        assert!(
+            sources.iter().any(|item| item.contains(" * 2")),
+            "{sources:?}"
+        );
         let inconsistent = "E-ORACLE-TEST: failed: bpc_call=mix(3, 2) | left: 3 | right: 7";
         let filtered = pbe_candidates(&task, inconsistent, &history);
-        assert!(!filtered.iter().any(|item| item.contains(" * 2")), "{filtered:?}");
+        assert!(
+            !filtered.iter().any(|item| item.contains(" * 2")),
+            "{filtered:?}"
+        );
     }
 
     #[test]
     fn parses_string_and_collection_arguments_from_oracle_feedback() {
-        let first = "E-ORACLE-TEST: failed: bpc_call=krate::kv_sum(\"a=1,b=2\") | left: 0 | right: 3";
+        let first =
+            "E-ORACLE-TEST: failed: bpc_call=krate::kv_sum(\"a=1,b=2\") | left: 0 | right: 3";
         let cases = parse_cases(first);
         assert_eq!(cases.len(), 1);
         let second = "E-ORACLE-TEST: failed: bpc_call=krate::f(vec![1, 2, 3]) | left: 0 | right: 6";

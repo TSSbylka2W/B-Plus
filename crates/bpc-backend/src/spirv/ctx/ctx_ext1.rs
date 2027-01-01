@@ -1,4 +1,7 @@
-use super::{FuncCtx, Ty, BackendError, Val, OP_LOAD, OP_STORE, Addr, spv_ty, OP_I_ADD, OP_BITCAST, OP_S_CONVERT, OP_U_CONVERT, OP_SHIFT_RIGHT_LOGICAL};
+use super::{
+    Addr, BackendError, FuncCtx, OP_BITCAST, OP_I_ADD, OP_LOAD, OP_S_CONVERT,
+    OP_SHIFT_RIGHT_LOGICAL, OP_STORE, OP_U_CONVERT, Ty, Val, spv_ty,
+};
 impl FuncCtx<'_> {
     pub fn vreg_ty(&self, index: u32) -> Result<Ty, BackendError> {
         let idx = usize::try_from(index).unwrap_or(usize::MAX);

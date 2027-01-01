@@ -37,8 +37,7 @@ fn clip(text: &str, max_chars: usize) -> String {
 fn extract_location(output: &str) -> Option<String> {
     for raw in output.split_whitespace() {
         let token = raw.trim_matches(|ch: char| {
-            !(ch.is_ascii_alphanumeric()
-                || matches!(ch, '/' | '\\' | '_' | '-' | '.' | ':'))
+            !(ch.is_ascii_alphanumeric() || matches!(ch, '/' | '\\' | '_' | '-' | '.' | ':'))
         });
         let found = token
             .find(".rs:")
@@ -49,7 +48,11 @@ fn extract_location(output: &str) -> Option<String> {
         };
         let path = &token[..index + ext_len];
         let rest = &token[index + ext_len + 1..];
-        let Some(line) = rest.split(':').next().and_then(|part| part.parse::<usize>().ok()) else {
+        let Some(line) = rest
+            .split(':')
+            .next()
+            .and_then(|part| part.parse::<usize>().ok())
+        else {
             continue;
         };
         if path.contains('/') || path.contains('\\') {
@@ -96,8 +99,7 @@ fn extract_test_names(output: &str) -> Vec<String> {
 fn looks_like_test_failure(output: &str) -> bool {
     output.contains("panicked at ")
         || output.contains("test result: FAILED")
-        || output.contains("assertion")
-            && (output.contains("failed") || output.contains("FAILED"))
+        || output.contains("assertion") && (output.contains("failed") || output.contains("FAILED"))
 }
 
 fn extract_lint_label(output: &str) -> String {
@@ -106,9 +108,7 @@ fn extract_lint_label(output: &str) -> String {
         if let Some(index) = line.find("clippy::") {
             let rest = &line[index..];
             let end = rest
-                .find(|ch: char| {
-                    !(ch.is_ascii_alphanumeric() || matches!(ch, '_' | ':' | '-'))
-                })
+                .find(|ch: char| !(ch.is_ascii_alphanumeric() || matches!(ch, '_' | ':' | '-')))
                 .unwrap_or(rest.len());
             let label = &rest[..end];
             if label.len() > 8 {
@@ -119,9 +119,7 @@ fn extract_lint_label(output: &str) -> String {
     for raw in output.lines() {
         let line = raw.trim();
         let kind = line.starts_with("error")
-            && (line == "error"
-                || line.starts_with("error:")
-                || line.starts_with("error["));
+            && (line == "error" || line.starts_with("error:") || line.starts_with("error["));
         let warn = line.starts_with("warning");
         if kind || warn {
             return clip(line, 80);
@@ -185,7 +183,11 @@ pub fn ingest_tool(
                 .first()
                 .cloned()
                 .unwrap_or_else(|| "test failure".to_owned());
-            (label, "test panic or assertion failure", "rerun cargo test and sync_tree")
+            (
+                label,
+                "test panic or assertion failure",
+                "rerun cargo test and sync_tree",
+            )
         } else {
             let label = extract_lint_label(output);
             (
@@ -213,9 +215,7 @@ pub fn ingest_tool(
         stored.len(),
         stored.join(", ")
     );
-    if had_codes
-        && let Some(code) = stored.first()
-    {
+    if had_codes && let Some(code) = stored.first() {
         append_context(&mut message, code, 3200);
     }
     if let Some(location) = location {
@@ -240,7 +240,8 @@ mod tests {
 
     #[test]
     fn extracts_first_diagnostic_location() {
-        let text = "error[E0310]: bad type\n --> crates/bpc-typecheck/src/checker/aggregate.rs:45:12\n";
+        let text =
+            "error[E0310]: bad type\n --> crates/bpc-typecheck/src/checker/aggregate.rs:45:12\n";
         assert_eq!(
             extract_location(text),
             Some("crates/bpc-typecheck/src/checker/aggregate.rs:45".to_owned())

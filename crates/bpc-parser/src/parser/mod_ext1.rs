@@ -1,4 +1,7 @@
-use super::{Parser, Token, Lexer, ParseResult, MAX_PARSE_DEPTH, Program, Diagnostic, TokenKind, missing_delimiter_fix, ByteSpan, Fix, Severity, Stage};
+use super::{
+    ByteSpan, Diagnostic, Fix, Lexer, MAX_PARSE_DEPTH, ParseResult, Parser, Program, Severity,
+    Stage, Token, TokenKind, missing_delimiter_fix,
+};
 impl Parser {
     #[must_use]
     pub fn new(source: String, file: String) -> Self {

@@ -41,7 +41,8 @@ fn run_text(program: &str, args: &[&str]) -> Option<String> {
 
 pub fn parse_first_number(text: &str) -> Option<f32> {
     for token in text.split_whitespace() {
-        let cleaned = token.trim_matches(|value: char| !value.is_ascii_digit() && value != '.' && value != '-');
+        let cleaned = token
+            .trim_matches(|value: char| !value.is_ascii_digit() && value != '.' && value != '-');
         if let Ok(value) = cleaned.parse::<f32>() {
             return Some(value);
         }
@@ -52,7 +53,10 @@ pub fn parse_first_number(text: &str) -> Option<f32> {
 pub fn gpu_temperature_c() -> Option<f32> {
     let text = run_text(
         "nvidia-smi",
-        &["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+        &[
+            "--query-gpu=temperature.gpu",
+            "--format=csv,noheader,nounits",
+        ],
     )?;
     parse_first_number(text.lines().next().unwrap_or(&text))
 }
@@ -69,11 +73,17 @@ pub fn cpu_load_percent() -> Option<f32> {
     parse_first_number(&text).map(|value| value.clamp(0.0, 100.0))
 }
 
-pub fn rect_is_fullscreen(window_width: u32, window_height: u32, screen_width: u32, screen_height: u32) -> bool {
+pub fn rect_is_fullscreen(
+    window_width: u32,
+    window_height: u32,
+    screen_width: u32,
+    screen_height: u32,
+) -> bool {
     if screen_width == 0 || screen_height == 0 {
         return false;
     }
-    window_width >= screen_width.saturating_sub(2) && window_height >= screen_height.saturating_sub(2)
+    window_width >= screen_width.saturating_sub(2)
+        && window_height >= screen_height.saturating_sub(2)
 }
 
 pub fn fullscreen_3d_active() -> bool {
@@ -92,7 +102,8 @@ pub fn fullscreen_3d_active() -> bool {
         "$s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;",
         "if($n -ne 'explorer' -and ($r.R-$r.L) -ge ($s.Width-2) -and ($r.B-$r.T) -ge ($s.Height-2)){Write-Output '1'}else{Write-Output '0'}"
     );
-    run_text("powershell", &["-NoProfile", "-Command", script]).is_some_and(|text| text.trim() == "1")
+    run_text("powershell", &["-NoProfile", "-Command", script])
+        .is_some_and(|text| text.trim() == "1")
 }
 
 pub fn sample_now() -> ThermalSample {
@@ -110,7 +121,10 @@ pub fn evaluate(sample: &ThermalSample, config: &ThermalConfig) -> WatchdogDecis
         decision.release_vram = true;
         decision.reason.push_str("fullscreen-3d-detected");
     }
-    if sample.gpu_temp_c.is_some_and(|temp| temp >= config.gpu_pause_c) {
+    if sample
+        .gpu_temp_c
+        .is_some_and(|temp| temp >= config.gpu_pause_c)
+    {
         decision.pause_training = true;
         decision.release_vram = true;
         decision.reason.clear();

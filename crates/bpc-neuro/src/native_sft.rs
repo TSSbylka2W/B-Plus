@@ -133,15 +133,11 @@ fn write_planes(model: &mut NativeModel, counts: &HashMap<u32, Vec<i32>>) -> (us
         for axis in 0..AXES {
             let mut words = [0_u64; PLANE_WORDS];
             for bit in 0..PLANE_BITS {
-                let weight = values
-                    .get(axis * PLANE_BITS + bit)
-                    .copied()
-                    .unwrap_or(0);
+                let weight = values.get(axis * PLANE_BITS + bit).copied().unwrap_or(0);
                 let keep = weight > 0 || (weight == 0 && old.contains(axis, bit));
-                if keep
-                    && let Some(word) = words.get_mut(bit / 64) {
-                        *word |= 1_u64 << (bit % 64);
-                    }
+                if keep && let Some(word) = words.get_mut(bit / 64) {
+                    *word |= 1_u64 << (bit % 64);
+                }
             }
             if let Some(plane) = next.planes.get_mut(axis) {
                 *plane = BitPlane256::from_words(words);
@@ -162,7 +158,8 @@ fn evaluate_resonance(model: &NativeModel, examples: &[SftExample]) -> f32 {
     let mut total = 0.0_f32;
     let mut count = 0_usize;
     for example in examples {
-        let prompt_ids = model.encode_text(&chatml_prompt_with_system(&example.system, &example.user));
+        let prompt_ids =
+            model.encode_text(&chatml_prompt_with_system(&example.system, &example.user));
         let mut response_ids = model.encode_text(&example.assistant);
         if let Some(end) = im_end(model)
             && response_ids.last().copied() != Some(end)
@@ -190,12 +187,17 @@ fn evaluate_resonance(model: &NativeModel, examples: &[SftExample]) -> f32 {
     if count == 0 {
         0.0
     } else {
-        let divisor = f32::from(u16::try_from(count.min(usize::from(u16::MAX))).unwrap_or(u16::MAX));
+        let divisor =
+            f32::from(u16::try_from(count.min(usize::from(u16::MAX))).unwrap_or(u16::MAX));
         total / divisor.max(1.0)
     }
 }
 
-pub fn train_sft(model: &mut NativeModel, examples: &[SftExample], epochs: usize) -> SftTrainReport {
+pub fn train_sft(
+    model: &mut NativeModel,
+    examples: &[SftExample],
+    epochs: usize,
+) -> SftTrainReport {
     let mut report = SftTrainReport {
         examples: examples.len(),
         epochs,

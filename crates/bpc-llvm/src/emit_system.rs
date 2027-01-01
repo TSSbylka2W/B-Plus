@@ -176,12 +176,12 @@ impl FnEmitter<'_> {
         let ptx = self.load_ptr(args[0]);
         let ptx_len = self.load_i64(args[1]);
         let src = self.load_ptr(args[2]);
-        let dst = self.load_ptr(args[3]);
+        let dst_ptr = self.load_ptr(args[3]);
         let gpu_count = self.load_i64(args[4]);
         let name = runtime_name(BuiltinFunction::HybridStart);
         let result = self.fresh();
         self.push(format!(
-            "  {result} = call i64 {name}(ptr {ptx}, i64 {ptx_len}, ptr {src}, ptr {dst}, i64 {gpu_count})"
+            "  {result} = call i64 {name}(ptr {ptx}, i64 {ptx_len}, ptr {src}, ptr {dst_ptr}, i64 {gpu_count})"
         ));
         if let Some(dest) = dest {
             self.store_reg_typed(dest, result, I64);
@@ -196,11 +196,11 @@ impl FnEmitter<'_> {
     ) -> Result<(), LlvmError> {
         Self::system_arity(BuiltinFunction::HybridFinish, args, 2)?;
         let handle = self.load_i64(args[0]);
-        let dst = self.load_ptr(args[1]);
+        let dst_ptr = self.load_ptr(args[1]);
         let name = runtime_name(BuiltinFunction::HybridFinish);
         let result = self.fresh();
         self.push(format!(
-            "  {result} = call i64 {name}(i64 {handle}, ptr {dst})"
+            "  {result} = call i64 {name}(i64 {handle}, ptr {dst_ptr})"
         ));
         if let Some(dest) = dest {
             self.store_reg_typed(dest, result, I64);

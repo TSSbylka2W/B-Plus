@@ -180,10 +180,10 @@ impl DapServer {
             .and_then(Json::as_str)
             .unwrap_or_default();
         let seq = self.next_seq();
-        let body = Json::object(vec![("error", Json::object(vec![
-            ("id", Json::Int(1)),
-            ("format", Json::text(message)),
-        ]))]);
+        let body = Json::object(vec![(
+            "error",
+            Json::object(vec![("id", Json::Int(1)), ("format", Json::text(message))]),
+        )]);
         let payload = Json::object(vec![
             ("seq", Json::Int(seq)),
             ("type", Json::text("response")),

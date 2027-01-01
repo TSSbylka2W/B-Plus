@@ -172,9 +172,17 @@ fn isomer_tag(point: GeodesicPoint, bond: SemanticBond) -> u64 {
 fn step_signature(step: &GeodesicStep) -> [f32; 8] {
     let point = step.point.as_array();
     let bond = step.bond;
-    [point[0], point[1], point[2], point[3], point[4], bond.strong, bond.reflective, bond.weak]
+    [
+        point[0],
+        point[1],
+        point[2],
+        point[3],
+        point[4],
+        bond.strong,
+        bond.reflective,
+        bond.weak,
+    ]
 }
-
 
 pub fn isomer_distance(left: &GeodesicStep, right: &GeodesicStep) -> f32 {
     if left.isomer_tag == right.isomer_tag {
@@ -223,7 +231,12 @@ impl GeodesicMind {
             .or_else(|| self.path.last().copied())
     }
 
-    pub fn seed_trajectory(&mut self, thought: [f32; THOUGHT_DIM], point: GeodesicPoint, isomer: u64) {
+    pub fn seed_trajectory(
+        &mut self,
+        thought: [f32; THOUGHT_DIM],
+        point: GeodesicPoint,
+        isomer: u64,
+    ) {
         self.previous_thought = Some(thought);
         self.previous_point = Some(point);
         if self.path.len() >= MAX_TRAJECTORY {

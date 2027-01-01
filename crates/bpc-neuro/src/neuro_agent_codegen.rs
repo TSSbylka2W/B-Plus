@@ -24,12 +24,7 @@ pub struct CodeGenRequest<'a> {
     pub micro: bool,
 }
 
-fn push_candidate(
-    out: &mut Vec<TaggedSource>,
-    source: &str,
-    origin: SourceOrigin,
-    optimize: bool,
-) {
+fn push_candidate(out: &mut Vec<TaggedSource>, source: &str, origin: SourceOrigin, optimize: bool) {
     if source.trim().is_empty() {
         return;
     }
@@ -52,22 +47,42 @@ fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<TaggedS
     if let Some(seed) = task.seed_source.as_deref()
         && !seed.trim().is_empty()
     {
-        push_candidate(&mut out, seed, SourceOrigin::Ir, task.optimize || plan.optimize);
+        push_candidate(
+            &mut out,
+            seed,
+            SourceOrigin::Ir,
+            task.optimize || plan.optimize,
+        );
         return out;
     }
     if !nn_only {
         for source in crate::typed_synth::candidates(task, request.vault) {
-            push_candidate(&mut out, &source, SourceOrigin::Ir, task.optimize || plan.optimize);
+            push_candidate(
+                &mut out,
+                &source,
+                SourceOrigin::Ir,
+                task.optimize || plan.optimize,
+            );
         }
         for source in crate::neuro_agent_ir_codegen::ir_candidates(task, plan) {
-            push_candidate(&mut out, &source, SourceOrigin::Ir, task.optimize || plan.optimize);
+            push_candidate(
+                &mut out,
+                &source,
+                SourceOrigin::Ir,
+                task.optimize || plan.optimize,
+            );
         }
         let templates = match plan.language {
             CodeLanguage::BPlus => neuro_agent_codegen_bplus::candidates(task, plan),
             CodeLanguage::Rust => neuro_agent_codegen_rust::candidates(task, plan),
         };
         for source in templates {
-            push_candidate(&mut out, &source, SourceOrigin::Ir, task.optimize || plan.optimize);
+            push_candidate(
+                &mut out,
+                &source,
+                SourceOrigin::Ir,
+                task.optimize || plan.optimize,
+            );
         }
     }
     let decode = DecodeRequest {
@@ -92,11 +107,19 @@ fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<TaggedS
             "timing decode_batch width={} ms={} unique={}",
             width,
             decode_start.elapsed().as_millis(),
-            decoded.iter().collect::<std::collections::HashSet<&String>>().len()
+            decoded
+                .iter()
+                .collect::<std::collections::HashSet<&String>>()
+                .len()
         );
     }
     for source in decoded {
-        push_candidate(&mut out, &source, SourceOrigin::Nn, task.optimize || plan.optimize);
+        push_candidate(
+            &mut out,
+            &source,
+            SourceOrigin::Nn,
+            task.optimize || plan.optimize,
+        );
     }
     out
 }
@@ -125,7 +148,8 @@ pub fn generate_sources_tagged(request: &CodeGenRequest<'_>) -> (String, Vec<Tag
     let candidate_count = candidates.len().max(1);
     let trace = crate::neuro_agent_origin::bench_trace();
     let seed_start = std::time::Instant::now();
-    let (backend, state) = crate::neuro_agent_codegen_score::attention_seed(request, candidate_count);
+    let (backend, state) =
+        crate::neuro_agent_codegen_score::attention_seed(request, candidate_count);
     if trace {
         eprintln!(
             "timing attention_seed candidates={} ms={}",
@@ -186,5 +210,8 @@ pub fn generate_sources_tagged(request: &CodeGenRequest<'_>) -> (String, Vec<Tag
 
 pub fn generate_sources(request: &CodeGenRequest<'_>) -> (String, Vec<String>) {
     let (backend, tagged) = generate_sources_tagged(request);
-    (backend, tagged.into_iter().map(|item| item.source).collect())
+    (
+        backend,
+        tagged.into_iter().map(|item| item.source).collect(),
+    )
 }

@@ -47,10 +47,7 @@ fn save_package(root: &Path, prompt: &str, dag: &ProjectDag, files: &[RepoFileRe
     }
     let node = bpc_vault::Node::new(&id, 7, "RepoPackage", &["repo", "package", "synth"], &body);
     let _ = vault.insert(node);
-    let _ = bpc_vault::write_index_file(
-        &bpc_vault::default_index_path(root),
-        &vault.to_bytes(),
-    );
+    let _ = bpc_vault::write_index_file(&bpc_vault::default_index_path(root), &vault.to_bytes());
 }
 
 fn verify_full(root: &Path, dag: &ProjectDag, files: &mut [RepoFileResult]) {

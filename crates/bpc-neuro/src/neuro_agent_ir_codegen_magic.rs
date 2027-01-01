@@ -42,11 +42,7 @@ pub fn render_expr_magic_ctx(
                 render_expr_magic_ctx(left, false, magic, language, globals),
                 render_expr_magic_ctx(right, false, magic, language, globals)
             );
-            if top {
-                text
-            } else {
-                format!("({text})")
-            }
+            if top { text } else { format!("({text})") }
         }
         IrExpr::Call(name, args) => {
             let parts: Vec<String> = args
@@ -193,12 +189,12 @@ pub fn collect_magic(ir: &FlowIr, magic: &mut BTreeMap<i64, String>) {
     }
 }
 
-pub fn magic_lines(
-    magic: &BTreeMap<i64, String>,
-    language: CodeLanguage,
-    ty: &str,
-) -> Vec<String> {
-    let rust_ty = if ty.trim().is_empty() { "i64" } else { ty.trim() };
+pub fn magic_lines(magic: &BTreeMap<i64, String>, language: CodeLanguage, ty: &str) -> Vec<String> {
+    let rust_ty = if ty.trim().is_empty() {
+        "i64"
+    } else {
+        ty.trim()
+    };
     magic
         .iter()
         .map(|(value, name)| match language {

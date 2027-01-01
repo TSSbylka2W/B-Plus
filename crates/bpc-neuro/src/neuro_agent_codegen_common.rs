@@ -18,9 +18,7 @@ pub fn header_line(task: &AgentTask) -> String {
     let signature = task.signature.trim();
     let clean = header_text(signature);
     if clean.contains("fn ") {
-        if task.language == CodeLanguage::Rust
-            && clean.trim_start().starts_with("fn ")
-        {
+        if task.language == CodeLanguage::Rust && clean.trim_start().starts_with("fn ") {
             return format!("pub {clean}");
         }
         return clean;

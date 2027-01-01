@@ -7,7 +7,15 @@ const GROUPS: [(&[&str], &[&str]); 21] = [
     (&["длин", "length", "line", "строк", "размер", "size"], &[]),
     (
         &[
-            "ошиб", "error", "err", "диагностик", "diagnostic", "почин", "исправ", "fix", "bug",
+            "ошиб",
+            "error",
+            "err",
+            "диагностик",
+            "diagnostic",
+            "почин",
+            "исправ",
+            "fix",
+            "bug",
             "баг",
         ],
         &["e0"],
@@ -54,7 +62,16 @@ const GROUPS: [(&[&str], &[&str]); 21] = [
     ),
     (&["коммент", "comment"], &[]),
     (
-        &["индекс", "index", "sync", "синхрон", "обнов", "запис", "write", "vault.idx"],
+        &[
+            "индекс",
+            "index",
+            "sync",
+            "синхрон",
+            "обнов",
+            "запис",
+            "write",
+            "vault.idx",
+        ],
         &[],
     ),
     (
@@ -76,7 +93,15 @@ const GROUPS: [(&[&str], &[&str]); 21] = [
     ),
     (&["список", "list", "glob", "files"], &[]),
     (
-        &["вызов", "caller", "callee", "calls", "ссылки", "refs", "reference"],
+        &[
+            "вызов",
+            "caller",
+            "callee",
+            "calls",
+            "ссылки",
+            "refs",
+            "reference",
+        ],
         &[],
     ),
     (&["синтакс", "syntax", "парсер", "parser"], &[]),

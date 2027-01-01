@@ -109,7 +109,9 @@ pub struct SpikeBus {
 impl SpikeBus {
     pub fn new(circuits: usize) -> Self {
         let count = circuits.max(1);
-        let rings = (0..count.saturating_mul(count)).map(|_| SpscRing::new()).collect();
+        let rings = (0..count.saturating_mul(count))
+            .map(|_| SpscRing::new())
+            .collect();
         Self { count, rings }
     }
 
@@ -117,7 +119,8 @@ impl SpikeBus {
         if source >= self.count || dest >= self.count || source == dest {
             return None;
         }
-        self.rings.get(source.saturating_mul(self.count).saturating_add(dest))
+        self.rings
+            .get(source.saturating_mul(self.count).saturating_add(dest))
     }
 
     pub fn send(&self, source: usize, dest: usize, spike: Spike) -> bool {

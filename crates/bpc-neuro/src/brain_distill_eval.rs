@@ -36,36 +36,24 @@ impl<'a> LogitSource<'a> {
 
     pub fn base(&self, tokens: &[u32], vocab: usize) -> Vec<i64> {
         match self {
-            Self::Gpu(gpu) => gpu
-                .logits(tokens)
-                .unwrap_or_else(|_| vec![0_i64; vocab]),
+            Self::Gpu(gpu) => gpu.logits(tokens).unwrap_or_else(|_| vec![0_i64; vocab]),
             Self::Cpu(model) => full_token_logits(model, tokens, vocab),
         }
     }
 
-    pub fn rows_for(
-        &self,
-        tokens: &[u32],
-        start_position: usize,
-        vocab: usize,
-    ) -> Vec<Vec<i64>> {
+    pub fn rows_for(&self, tokens: &[u32], start_position: usize, vocab: usize) -> Vec<Vec<i64>> {
         if tokens.is_empty() {
             return Vec::new();
         }
         match self {
-            Self::Gpu(gpu) => gpu.token_rows_batch(tokens, start_position).unwrap_or_else(|_| {
-                tokens.iter().map(|_| vec![0_i64; vocab]).collect()
-            }),
+            Self::Gpu(gpu) => gpu
+                .token_rows_batch(tokens, start_position)
+                .unwrap_or_else(|_| tokens.iter().map(|_| vec![0_i64; vocab]).collect()),
             Self::Cpu(model) => tokens
                 .iter()
                 .enumerate()
                 .map(|(offset, &token)| {
-                    cpu_row(
-                        model,
-                        token,
-                        start_position.saturating_add(offset),
-                        vocab,
-                    )
+                    cpu_row(model, token, start_position.saturating_add(offset), vocab)
                 })
                 .collect(),
         }
@@ -202,13 +190,8 @@ pub fn pre_key(token: u32, position: usize, neurons: usize) -> usize {
     u32_to_usize(token).wrapping_add(position) % neurons
 }
 
-pub fn prepare_examples(
-    examples: &[DistillExample],
-    vocab: usize,
-) -> Vec<DistillExample> {
-    let response_limit = CONTEXT_TOKEN_LIMIT
-        .saturating_sub(MAX_PROMPT_TOKENS)
-        .max(1);
+pub fn prepare_examples(examples: &[DistillExample], vocab: usize) -> Vec<DistillExample> {
+    let response_limit = CONTEXT_TOKEN_LIMIT.saturating_sub(MAX_PROMPT_TOKENS).max(1);
     examples
         .iter()
         .filter_map(|example| prepare_example(example, vocab, response_limit))
@@ -246,7 +229,11 @@ fn prepare_example(
     {
         return None;
     }
-    Some(DistillExample { prompt, response })
+    Some(DistillExample {
+        prompt,
+        response,
+        weight: example.weight,
+    })
 }
 
 fn evaluate_with(

@@ -38,11 +38,7 @@ impl Rng {
     }
 
     fn below(&mut self, bound: u64) -> u64 {
-        if bound == 0 {
-            0
-        } else {
-            self.next() % bound
-        }
+        if bound == 0 { 0 } else { self.next() % bound }
     }
 
     fn range(&mut self, low: i64, high: i64) -> i64 {
@@ -158,10 +154,7 @@ fn shift_task(language: CodeLanguage, name: &str, rng: &mut Rng) -> AgentTask {
         let parameter = parameter_for(op, rng);
         ops.push((op, parameter));
     }
-    if !ops
-        .iter()
-        .any(|(op, _)| matches!(op, ShiftOp::VarShl))
-    {
+    if !ops.iter().any(|(op, _)| matches!(op, ShiftOp::VarShl)) {
         let width = u64::try_from(ops.len()).unwrap_or(1);
         let position = usize::try_from(rng.below(width)).unwrap_or(0);
         if let Some(slot) = ops.get_mut(position) {
@@ -172,7 +165,10 @@ fn shift_task(language: CodeLanguage, name: &str, rng: &mut Rng) -> AgentTask {
     let mut prev = String::from("value");
     for (index, (op, parameter)) in ops.iter().enumerate() {
         let next = format!("step_{index}");
-        segments.push(format!("let {next} = {}", step_expr(*op, &prev, *parameter)));
+        segments.push(format!(
+            "let {next} = {}",
+            step_expr(*op, &prev, *parameter)
+        ));
         prev = next;
     }
     segments.push(format!("return {prev}"));
@@ -252,7 +248,11 @@ fn fold_test(name: &str, op: &str, init: i64, mode: u64, rng: &mut Rng) -> Strin
 
 fn fold_task(name: &str, rng: &mut Rng) -> AgentTask {
     let op = pick_fold_op(rng);
-    let init = if op == "*" { rng.range(1, 3) } else { rng.range(0, 3) };
+    let init = if op == "*" {
+        rng.range(1, 3)
+    } else {
+        rng.range(0, 3)
+    };
     let acc = if rng.below(2) == 0 { "total" } else { "acc" };
     let mode = rng.below(4);
     let spec = format!(

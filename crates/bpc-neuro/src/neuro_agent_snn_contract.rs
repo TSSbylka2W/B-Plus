@@ -40,11 +40,7 @@ fn is_slice_or_string_type(ty: &str) -> bool {
     is_slice_type(ty) || is_string_type(ty)
 }
 
-fn param_has_type(
-    context: &DecodeContext<'_>,
-    name: &str,
-    predicate: fn(&str) -> bool,
-) -> bool {
+fn param_has_type(context: &DecodeContext<'_>, name: &str, predicate: fn(&str) -> bool) -> bool {
     context
         .contract
         .params
@@ -104,8 +100,8 @@ fn return_tail(text: &str) -> Option<&str> {
             let before = index == 0
                 || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
             let end = index.saturating_add(6);
-            let after = end >= bytes.len()
-                || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
+            let after =
+                end >= bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
             if before && after {
                 found = Some(end);
             }
@@ -123,9 +119,8 @@ fn wrapped_expr(expr: &str) -> bool {
 }
 
 fn trim_expr_tail(expr: &str) -> &str {
-    expr.trim().trim_end_matches(|ch: char| {
-        matches!(ch, '}' | ';' | ' ' | '\n' | '\r' | '\t')
-    })
+    expr.trim()
+        .trim_end_matches(['}', ';', ' ', '\n', '\r', '\t'])
 }
 
 fn void_return_violation(beam: &Beam, piece: &str) -> bool {

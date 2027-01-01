@@ -177,7 +177,10 @@ pub fn fix_missing_value(source: &str, item: &VerifyDiagnostic) -> Option<String
 
 fn divisor_text(source: &str, item: &VerifyDiagnostic) -> Option<String> {
     let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
-    let end = usize::try_from(item.end).unwrap_or(start).max(start).min(source.len());
+    let end = usize::try_from(item.end)
+        .unwrap_or(start)
+        .max(start)
+        .min(source.len());
     let snippet = if end > start {
         source.get(start..end)?
     } else {
@@ -216,9 +219,7 @@ pub fn fix_zero_divisor(source: &str, item: &VerifyDiagnostic) -> Option<String>
     let indent_len = line.len().saturating_sub(line.trim_start().len());
     let pad = line.get(..indent_len).unwrap_or("");
     let semi = if looks_like_rust(source) { ";" } else { "" };
-    let guard = format!(
-        "{pad}if {divisor} == 0 {{\n{pad}    return 0{semi}\n{pad}}}\n"
-    );
+    let guard = format!("{pad}if {divisor} == 0 {{\n{pad}    return 0{semi}\n{pad}}}\n");
     let mut out = String::with_capacity(source.len().saturating_add(guard.len()));
     out.push_str(source.get(..line_start)?);
     out.push_str(&guard);

@@ -93,12 +93,7 @@ pub fn analyze_asm(asm: &str) -> AsmMetrics {
     metrics
 }
 
-fn push_metric(
-    out: &mut Vec<VerifyDiagnostic>,
-    code: &str,
-    message: &str,
-    end: u32,
-) {
+fn push_metric(out: &mut Vec<VerifyDiagnostic>, code: &str, message: &str, end: u32) {
     out.push(diagnostic_item(code, message, 0, end, false));
 }
 
@@ -187,8 +182,12 @@ fn run_rustc(command: &mut Command, dir: &Path, stem: &str) -> Result<bool, Stri
     Ok(status.success())
 }
 
-fn compile_asm(source: &str, entry: &str, dir: &Path, stem: &str)
-    -> Result<AsmMetrics, VerifyDiagnostic> {
+fn compile_asm(
+    source: &str,
+    entry: &str,
+    dir: &Path,
+    stem: &str,
+) -> Result<AsmMetrics, VerifyDiagnostic> {
     let lib_path = dir.join(format!("{stem}.rs"));
     let asm_path = dir.join(format!("{stem}.s"));
     let end = u32::try_from(source.len().min(1)).unwrap_or(1);
@@ -215,13 +214,15 @@ fn compile_asm(source: &str, entry: &str, dir: &Path, stem: &str)
     let result = match run_rustc(&mut command, dir, &format!("{stem}.asm")) {
         Ok(true) => fs::read_to_string(&asm_path)
             .map(|asm| analyze_asm(&asm))
-            .map_err(|error| diagnostic_item(
-                "E-QUALITY-IO",
-                &format!("cannot read asm output: {error}"),
-                0,
-                end,
-                false,
-            )),
+            .map_err(|error| {
+                diagnostic_item(
+                    "E-QUALITY-IO",
+                    &format!("cannot read asm output: {error}"),
+                    0,
+                    end,
+                    false,
+                )
+            }),
         Ok(false) => Err(diagnostic_item(
             "E-QUALITY-COMPILE",
             "optimized asm build failed",

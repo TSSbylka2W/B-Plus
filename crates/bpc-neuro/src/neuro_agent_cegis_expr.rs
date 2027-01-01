@@ -204,7 +204,11 @@ fn deep_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> Vec
         for leaf in leaves {
             for inner_leaf in &small {
                 for op in ["+", "-", "&", "|", "^"] {
-                    let inner = E::Bin(op.to_owned(), Box::new(leaf.clone()), Box::new(inner_leaf.clone()));
+                    let inner = E::Bin(
+                        op.to_owned(),
+                        Box::new(leaf.clone()),
+                        Box::new(inner_leaf.clone()),
+                    );
                     let outer = E::Bin(op.to_owned(), Box::new(var.clone()), Box::new(inner));
                     if eval_int(&outer, args) == Some(target) && push_match(&mut out, outer) {
                         return out;
@@ -217,15 +221,30 @@ fn deep_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> Vec
 }
 
 fn shift_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> Vec<E> {
-    let small = [E::Const(1), E::Const(2), E::Const(4), E::Const(8), E::Const(16), E::Const(32)];
+    let small = [
+        E::Const(1),
+        E::Const(2),
+        E::Const(4),
+        E::Const(8),
+        E::Const(16),
+        E::Const(32),
+    ];
     let mut out = Vec::new();
     for var in vars {
         for leaf in leaves {
             for shift in &small {
                 for op in ["<<", ">>"] {
-                    let inner = E::Bin(op.to_owned(), Box::new(leaf.clone()), Box::new(shift.clone()));
+                    let inner = E::Bin(
+                        op.to_owned(),
+                        Box::new(leaf.clone()),
+                        Box::new(shift.clone()),
+                    );
                     for outer_op in ["|", "+", "^"] {
-                        let outer = E::Bin(outer_op.to_owned(), Box::new(var.clone()), Box::new(inner.clone()));
+                        let outer = E::Bin(
+                            outer_op.to_owned(),
+                            Box::new(var.clone()),
+                            Box::new(inner.clone()),
+                        );
                         if eval_int(&outer, args) == Some(target) && push_match(&mut out, outer) {
                             return out;
                         }
@@ -239,7 +258,11 @@ fn shift_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> Ve
 
 pub fn collect_int_matches(args: &[Atom], target: i64) -> Vec<E> {
     let leaves = int_leaves(args);
-    let vars: Vec<E> = leaves.iter().filter(|item| matches!(item, E::Var(_))).cloned().collect();
+    let vars: Vec<E> = leaves
+        .iter()
+        .filter(|item| matches!(item, E::Var(_)))
+        .cloned()
+        .collect();
     let mut out = simple_int_matches(&vars, &leaves, args, target);
     if out.len() >= MAX_PBE_CANDIDATES {
         return out;
@@ -268,7 +291,11 @@ pub fn collect_bool_matches(args: &[Atom], target: bool) -> Vec<E> {
     for left in &leaves {
         for right in &leaves {
             for op in ["==", "!=", "<", "<=", ">", ">="] {
-                let expr = E::Bin(op.to_owned(), Box::new(left.clone()), Box::new(right.clone()));
+                let expr = E::Bin(
+                    op.to_owned(),
+                    Box::new(left.clone()),
+                    Box::new(right.clone()),
+                );
                 if eval_bool(&expr, args) == Some(target) && out.len() < MAX_PBE_CANDIDATES {
                     out.push(expr);
                 }
@@ -287,5 +314,3 @@ pub fn atom_parts(expected: &Expected) -> Option<(&Atom, &str, &str)> {
         Expected::Opt(None) => None,
     }
 }
-
-

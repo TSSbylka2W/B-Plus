@@ -1,7 +1,7 @@
-use crate::opt_twist_cache::{PolicyCache, feature_hash};
-use crate::opt_twist_graph::{GraphFeatures, extract_graph};
 use crate::opt_twist::harvest;
 use crate::opt_twist::harvest::HarvestQueue;
+use crate::opt_twist_cache::{PolicyCache, feature_hash};
+use crate::opt_twist_graph::{GraphFeatures, extract_graph};
 use crate::opt_twist_hemisphere::{Lcg, OptHemisphere};
 use crate::opt_twist_policy::{best_value_decision, options_for};
 use crate::opt_twist_weights::load_or_seed;
@@ -224,14 +224,16 @@ pub fn select_program_policy_with_source(
         if harvesting {
             harvest::maybe_push(
                 &mut harvest_queue,
-                &function.name,
-                harvest::KIND_FUNCTION,
-                hits_total(hits),
-                selection.key,
-                selection.hit,
-                selection.value,
-                &graph,
-                &source,
+                &harvest::PushRequest {
+                    name: &function.name,
+                    kind: harvest::KIND_FUNCTION,
+                    hits: hits_total(hits),
+                    key: selection.key,
+                    hit: selection.hit,
+                    value: selection.value,
+                    graph: &graph,
+                    source: &source,
+                },
             );
         }
         for item in bpc_mir::find_loops(function) {
@@ -246,22 +248,20 @@ pub fn select_program_policy_with_source(
                 let loop_name = format!("{}#loop{}", function.name, item.header);
                 harvest::maybe_push(
                     &mut harvest_queue,
-                    &loop_name,
-                    harvest::KIND_LOOP,
-                    loop_hits_total(hits, &item.nodes),
-                    loop_selection.key,
-                    loop_selection.hit,
-                    loop_selection.value,
-                    &loop_graph,
-                    &source,
+                    &harvest::PushRequest {
+                        name: &loop_name,
+                        kind: harvest::KIND_LOOP,
+                        hits: loop_hits_total(hits, &item.nodes),
+                        key: loop_selection.key,
+                        hit: loop_selection.hit,
+                        value: loop_selection.value,
+                        graph: &loop_graph,
+                        source: &source,
+                    },
                 );
             }
-            let adjusted = adjust_loop_profile(
-                loop_selection.options,
-                hits,
-                &item,
-                function.blocks.len(),
-            );
+            let adjusted =
+                adjust_loop_profile(loop_selection.options, hits, &item, function.blocks.len());
             policy
                 .loops
                 .insert((function.name.clone(), item.header), adjusted);
@@ -272,9 +272,7 @@ pub fn select_program_policy_with_source(
         }
         let limit = function.blocks.len().min(RAW_BLOCK_BUDGET);
         for index in 0..limit {
-            if let Some(block) =
-                block_policy_for(&hemisphere, &mut cache, function, index, hits)
-            {
+            if let Some(block) = block_policy_for(&hemisphere, &mut cache, function, index, hits) {
                 policy.blocks.insert((function.name.clone(), index), block);
             }
         }

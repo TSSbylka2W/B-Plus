@@ -1,4 +1,4 @@
-use super::{Lowerer, ByteSpan, HirExprKind, Binding, Expr, ExprKind, Ty, HirExpr, UnaryOp};
+use super::{Binding, ByteSpan, Expr, ExprKind, HirExpr, HirExprKind, Lowerer, Ty, UnaryOp};
 impl Lowerer<'_> {
     pub(crate) fn lower_identifier(&self, name: &str, span: ByteSpan) -> HirExprKind {
         if let Some(binding) = self.lookup_binding(name) {
@@ -37,7 +37,12 @@ impl Lowerer<'_> {
         }
     }
 
-    pub(crate) fn lower_member(&mut self, object: &Expr, name: &str, span: ByteSpan) -> HirExprKind {
+    pub(crate) fn lower_member(
+        &mut self,
+        object: &Expr,
+        name: &str,
+        span: ByteSpan,
+    ) -> HirExprKind {
         if let ExprKind::Identifier(base) = &object.kind
             && let Some(def) = self.resolution.lookup_from_root(base)
             && let Some(enum_id) = self.enum_ids.get(&def).copied()

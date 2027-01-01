@@ -78,7 +78,10 @@ pub fn frontier_variants(class: &str, seed: u64, count: usize) -> Vec<AgentTask>
         .iter()
         .position(|line| line.contains("fn ") && line.trim_end().ends_with('{'))
         .unwrap_or(0);
-    let close = lines.iter().rposition(|line| line.trim() == "}").unwrap_or(0);
+    let close = lines
+        .iter()
+        .rposition(|line| line.trim() == "}")
+        .unwrap_or(0);
     let body = lines
         .get(open.saturating_add(1)..close)
         .map_or_else(String::new, |slice| slice.join("\n"));
@@ -123,7 +126,8 @@ pub fn pass_rate_milli(passed: usize, total: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{
-        FRONTIER_MUTATIONS, find_case, frontier_variants, full_task, pass_rate_milli, simplified_test,
+        FRONTIER_MUTATIONS, find_case, frontier_variants, full_task, pass_rate_milli,
+        simplified_test,
     };
 
     #[test]
@@ -138,7 +142,11 @@ mod tests {
         assert_eq!(variants.len(), FRONTIER_MUTATIONS);
         assert!(variants.iter().all(|task| task.test.is_some()));
         assert!(variants.iter().all(|task| task.signature.contains("lcs")));
-        assert!(variants.iter().any(|task| task.task.as_deref().is_some_and(|text| text.contains("simplified frontier"))));
+        assert!(variants.iter().any(|task| {
+            task.task
+                .as_deref()
+                .is_some_and(|text| text.contains("simplified frontier"))
+        }));
     }
 
     #[test]

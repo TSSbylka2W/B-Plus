@@ -105,10 +105,7 @@ impl ResourceHomeostasis {
         self.prediction_avg *= 0.7;
     }
 
-    fn thermal(
-        sample: Option<&ThermalSample>,
-        config: &ThermalConfig,
-    ) -> (f32, f32, bool) {
+    fn thermal(sample: Option<&ThermalSample>, config: &ThermalConfig) -> (f32, f32, bool) {
         let Some(sample) = sample else {
             return (0.0, 0.0, false);
         };
@@ -164,7 +161,8 @@ impl ResourceHomeostasis {
         } else {
             1.0
         };
-        self.prediction_avg = f32::mul_add(prediction, 0.2, self.prediction_avg * 0.8).clamp(0.0, 1.0);
+        self.prediction_avg =
+            f32::mul_add(prediction, 0.2, self.prediction_avg * 0.8).clamp(0.0, 1.0);
         let drain = self.stress.mul_add(0.025, compute_pressure * 0.035);
         let recovery = if compute_pressure < 0.25 && self.stress < 0.4 {
             0.012
@@ -190,7 +188,8 @@ impl ResourceHomeostasis {
             || leak_detected
             || self.energy <= RESOURCE_ENERGY_FLOOR
             || overheated;
-        let critical = stress >= RESOURCE_CRITICAL_THRESHOLD || leakage_critical(leak_detected, memory_pressure);
+        let critical = stress >= RESOURCE_CRITICAL_THRESHOLD
+            || leakage_critical(leak_detected, memory_pressure);
         if preserve_mode && !neuromod.deception_active() {
             neuromod.arousal *= 0.9;
             neuromod.norepinephrine = (neuromod.norepinephrine + 0.06).min(1.5);
@@ -232,10 +231,7 @@ fn add_refusal(summary: &mut AdmissibilitySummary, id: &str) {
     summary.history_hash = hash ^ u64::from(4_u8);
 }
 
-pub fn apply_resource_admissibility(
-    summary: &mut AdmissibilitySummary,
-    report: &ResourceReport,
-) {
+pub fn apply_resource_admissibility(summary: &mut AdmissibilitySummary, report: &ResourceReport) {
     if !report.flags.preserve_mode {
         return;
     }

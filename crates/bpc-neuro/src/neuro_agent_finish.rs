@@ -1,4 +1,4 @@
-﻿use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
+use crate::neuro_agent::{AgentMeta, AgentOutcome, AgentTask};
 use crate::vault_bridge::{VaultUpdate, update_after_reward};
 use crate::{NeuroError, Result};
 use std::path::Path;
@@ -28,8 +28,12 @@ fn apply_meta(outcome: &mut AgentOutcome, meta: &AgentMeta) {
     outcome.semantic.clone_from(&meta.semantic);
     outcome.semantic_passed = meta.semantic_passed;
     outcome.solved_by.clone_from(&meta.solved_by);
-    outcome.optimization_formulas.clone_from(&meta.optimization_formulas);
-    outcome.optimizations_applied.clone_from(&meta.optimizations_applied);
+    outcome
+        .optimization_formulas
+        .clone_from(&meta.optimization_formulas);
+    outcome
+        .optimizations_applied
+        .clone_from(&meta.optimizations_applied);
     outcome.baseline_cost = meta.baseline_cost;
     outcome.optimized_cost = meta.optimized_cost;
     outcome.elapsed_ms = meta.elapsed_ms;
@@ -37,6 +41,7 @@ fn apply_meta(outcome: &mut AgentOutcome, meta: &AgentMeta) {
     outcome.gpu_ms = meta.gpu_ms;
     outcome.verify_ms = meta.verify_ms;
     outcome.token_count = meta.token_count;
+    outcome.prompt_tokens.clone_from(&meta.prompt_tokens);
     let tokens = u64::try_from(meta.token_count).unwrap_or(u64::MAX);
     outcome.tok_s = tokens
         .saturating_mul(1000)
@@ -44,11 +49,7 @@ fn apply_meta(outcome: &mut AgentOutcome, meta: &AgentMeta) {
         .unwrap_or(0);
 }
 
-pub fn failure_outcome(
-    task: &AgentTask,
-    draft: FailureDraft,
-    meta: &AgentMeta,
-) -> AgentOutcome {
+pub fn failure_outcome(task: &AgentTask, draft: FailureDraft, meta: &AgentMeta) -> AgentOutcome {
     let mut outcome = AgentOutcome {
         success: false,
         iterations: draft.iterations,

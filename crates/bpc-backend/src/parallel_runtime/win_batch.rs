@@ -1,6 +1,6 @@
 use super::{
-    ALIGNED, BASE, COUNT, END, FRAME_PAR, ITEM, SCRATCH, SHARED, STEP, TOTAL, WORKER,
-    WORKERS, clear_scratch, compute_bounds, epilogue, increment, load, prologue, store,
+    ALIGNED, BASE, COUNT, END, FRAME_PAR, ITEM, SCRATCH, SHARED, STEP, TOTAL, WORKER, WORKERS,
+    clear_scratch, compute_bounds, epilogue, increment, load, prologue, store,
 };
 use crate::x64::{AluOp, Assembler, Cond, Mem, Reg};
 

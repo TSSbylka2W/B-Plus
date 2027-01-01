@@ -174,8 +174,18 @@ fn deliberation_forward_model_rejects_protected_paths() {
         "pub fn sample() -> i64 {\n    1\n}",
     );
     assert!(accepted.accepted);
-    assert!(accepted.affected_modules.iter().any(|item| item == "bpc-neuro"));
-    assert!(accepted.affected_tests.iter().any(|item| item == "cargo test --workspace"));
+    assert!(
+        accepted
+            .affected_modules
+            .iter()
+            .any(|item| item == "bpc-neuro")
+    );
+    assert!(
+        accepted
+            .affected_tests
+            .iter()
+            .any(|item| item == "cargo test --workspace")
+    );
 }
 
 #[test]
@@ -240,7 +250,10 @@ fn self_evolve_experiment_stays_in_sandbox_until_verified() {
     assert_ne!(sandbox, root);
     assert_eq!(fs::read_to_string(&target).unwrap_or_default(), original);
     let sandbox_file = sandbox.join(relative);
-    assert_eq!(fs::read_to_string(&sandbox_file).unwrap_or_default(), changed);
+    assert_eq!(
+        fs::read_to_string(&sandbox_file).unwrap_or_default(),
+        changed
+    );
     let rejected = PromotionEvidence {
         workspace_tests_passed: false,
         clippy_warnings: 0,

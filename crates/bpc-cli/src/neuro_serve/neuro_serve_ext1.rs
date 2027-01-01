@@ -1,6 +1,6 @@
 use super::{
-    Arc, AtomicU64, CliError, MODEL_ID, PathBuf, Shared, TcpListener,
-    handle, load_model, resolve_root, thread, unix_seconds,
+    Arc, AtomicU64, CliError, MODEL_ID, PathBuf, Shared, TcpListener, handle, load_model,
+    resolve_root, thread, unix_seconds,
 };
 use std::time::Duration as StdDuration;
 

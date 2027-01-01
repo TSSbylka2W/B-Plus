@@ -3,8 +3,6 @@ mod blocks;
 #[path = "blockwise_compile.rs"]
 mod compile;
 
-use blocks::{BLOCKWISE_MAX_BLOCKS, choose_block, prompt_for, wrap};
-use compile::{check_source, elapsed_ms};
 use crate::active_inference::{
     SurpriseReport, contract_requires_depth, measure_source_surprise, should_deepen, summary,
 };
@@ -13,6 +11,8 @@ use crate::neuro_agent_origin::{SourceOrigin, TaggedSource, flag_value};
 use crate::neuro_agent_prepare::GenerationRequest;
 use crate::neuro_agent_snn::{DecodeRequest, decode_batch};
 use crate::verify_pool_types::CodeLanguage;
+use blocks::{BLOCKWISE_MAX_BLOCKS, choose_block, prompt_for, wrap};
+use compile::{check_source, elapsed_ms};
 
 pub const BLOCKWISE_ATTEMPTS: usize = 2;
 const DEEP_ATTEMPTS: usize = 4;
@@ -143,10 +143,20 @@ fn synthesize_with_depth(
     let mut verified: Vec<String> = Vec::new();
     let mut last_error = String::new();
     let mut checks = 0_usize;
-    let attempts = if deep { DEEP_ATTEMPTS } else { BLOCKWISE_ATTEMPTS };
+    let attempts = if deep {
+        DEEP_ATTEMPTS
+    } else {
+        BLOCKWISE_ATTEMPTS
+    };
     for index in 0..BLOCKWISE_MAX_BLOCKS {
-        let (next, full_ok, full_diag, used) =
-            attempt_block(generation, feedback_text, index, &verified, &last_error, attempts)?;
+        let (next, full_ok, full_diag, used) = attempt_block(
+            generation,
+            feedback_text,
+            index,
+            &verified,
+            &last_error,
+            attempts,
+        )?;
         checks = checks.saturating_add(used);
         verified = next;
         if full_ok {
@@ -177,10 +187,7 @@ fn synthesize_with_depth(
     None
 }
 
-fn route_surprise(
-    generation: &GenerationRequest<'_>,
-    sources: &[TaggedSource],
-) -> SurpriseReport {
+fn route_surprise(generation: &GenerationRequest<'_>, sources: &[TaggedSource]) -> SurpriseReport {
     let signature = generation.task.signature.as_str();
     let task_text = generation.task.task.as_deref().unwrap_or("");
     let sample = sources

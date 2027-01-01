@@ -92,10 +92,8 @@ pub fn training_tasks_for(class: &str, seed: u64, count: usize) -> Vec<AgentTask
         }
         return out;
     }
-    let pool = crate::phase2_primitives::primitive_training_tasks(
-        seed,
-        count.saturating_mul(6).max(18),
-    );
+    let pool =
+        crate::phase2_primitives::primitive_training_tasks(seed, count.saturating_mul(6).max(18));
     let mut tasks: Vec<AgentTask> = pool
         .into_iter()
         .filter(|task| matches_kind(task, kind))
@@ -117,7 +115,14 @@ pub fn train_weak_classes(
     classes: &[String],
     seed: u64,
 ) -> Result<WeakCycleReport> {
-    train_weak_classes_with(root, sandbox, config, classes, seed, WEAK_CLASS_TRAINING_TASKS)
+    train_weak_classes_with(
+        root,
+        sandbox,
+        config,
+        classes,
+        seed,
+        WEAK_CLASS_TRAINING_TASKS,
+    )
 }
 
 pub fn train_weak_classes_with(
@@ -160,17 +165,12 @@ where
             break;
         }
         let frontier = frontier_classes(&outcomes);
-        let per_class = budget
-            .map_or(WEAK_CLASS_TRAINING_TASKS, |value| per_class_budget(value, weak.len()));
+        let per_class = budget.map_or(WEAK_CLASS_TRAINING_TASKS, |value| {
+            per_class_budget(value, weak.len())
+        });
         let round_seed = seed.wrapping_add(u64::try_from(round).unwrap_or(0).wrapping_mul(0x9E37));
         let report = train::train_mixed(
-            root,
-            sandbox,
-            config,
-            &weak,
-            &frontier,
-            round_seed,
-            per_class,
+            root, sandbox, config, &weak, &frontier, round_seed, per_class,
         )?;
         total.rounds = total.rounds.saturating_add(1);
         total.weak_classes.extend(report.weak_classes);

@@ -16,14 +16,8 @@ fn popcount_function() -> IrFunction {
         while_stmt(
             bin(">", var(x), int(0)),
             vec![
-                assign(
-                    count,
-                    bin("+", var(count), bin("&", var(x), int(1))),
-                ),
-                assign(
-                    x,
-                    bin("&", bin(">>", var(x), int(1)), mask_byte()),
-                ),
+                assign(count, bin("+", var(count), bin("&", var(x), int(1)))),
+                assign(x, bin("&", bin(">>", var(x), int(1)), mask_byte())),
             ],
         ),
         return_stmt(var(count)),
@@ -46,17 +40,11 @@ fn select_bit_function() -> IrFunction {
         if_stmt(
             bin(">", var(low), int(0)),
             vec![
-                guard(
-                    bin("==", var(seen), var("nth")),
-                    var(index),
-                ),
+                guard(bin("==", var(seen), var("nth")), var(index)),
                 assign(seen, bin("+", var(seen), int(1))),
             ],
         ),
-        assign(
-            rest,
-            bin("&", bin(">>", var(rest), int(1)), mask_byte()),
-        ),
+        assign(rest, bin("&", bin(">>", var(rest), int(1)), mask_byte())),
         assign(index, bin("+", var(index), int(1))),
     ];
     let stmts = vec![
@@ -136,14 +124,7 @@ fn mod_inverse_function() -> IrFunction {
             loop_body,
         ),
         guard(bin(">", var(current_r), int(0)), int(-1)),
-        guard(
-            bin(
-                "!=",
-                bin("-", var(old_r), int(1)),
-                int(0),
-            ),
-            int(-1),
-        ),
+        guard(bin("!=", bin("-", var(old_r), int(1)), int(0)), int(-1)),
         let_stmt("normalized", bin("%", var(old_s), var("modulus"))),
         guard(
             bin("<", var("normalized"), int(0)),

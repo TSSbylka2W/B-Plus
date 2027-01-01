@@ -64,17 +64,14 @@ pub struct RewardReport {
 
 pub fn surrogate_fast_sigmoid(margin_milli: i32, beta_milli: i32) -> i32 {
     let abs = i64::from(margin_milli.abs());
-    let adjusted = 1_000_i64.saturating_add(
-        i64::from(beta_milli).saturating_mul(abs) / 1_000,
-    );
+    let adjusted = 1_000_i64.saturating_add(i64::from(beta_milli).saturating_mul(abs) / 1_000);
     let squared = adjusted.saturating_mul(adjusted).max(1);
     let derivative = 1_000_000_000_i64 / squared;
     i32::try_from(derivative.clamp(0, 1_000_000)).unwrap_or(0)
 }
 
 fn synapse_hash(index: usize, neurons: usize) -> u32 {
-    let mut value = usize_to_u32(index)
-        .wrapping_mul(2_654_435_761)
+    let mut value = usize_to_u32(index).wrapping_mul(2_654_435_761)
         ^ usize_to_u32(neurons).wrapping_mul(40_503);
     value ^= value >> 16;
     value = value.wrapping_mul(2_147_451_529);

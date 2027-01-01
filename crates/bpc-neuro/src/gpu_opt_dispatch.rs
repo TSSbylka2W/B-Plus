@@ -3,11 +3,7 @@ use bpc_mir::{Loop, MirFunction, TargetDevice};
 const STATIC_ITERATIONS: u64 = 64;
 const BYTES_PER_INSTR: u64 = 8;
 
-pub fn estimate_loop_work(
-    function: &MirFunction,
-    item: &Loop,
-    hits: Option<&[u64]>,
-) -> (u64, u64) {
+pub fn estimate_loop_work(function: &MirFunction, item: &Loop, hits: Option<&[u64]>) -> (u64, u64) {
     let instructions = item
         .nodes
         .iter()

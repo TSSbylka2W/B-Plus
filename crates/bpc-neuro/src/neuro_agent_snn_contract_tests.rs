@@ -45,9 +45,18 @@ fn penalizes_void_return_expression() {
 #[test]
 fn penalizes_bare_option_and_slice_values() {
     let option = "fn f(buf: &mut [u32]) -> Option<i64>";
-    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "0"), -600);
-    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "Some"), 0);
-    assert_eq!(penalty(option, "fn f(buf: &mut [u32]) { return ", "buf"), -600);
+    assert_eq!(
+        penalty(option, "fn f(buf: &mut [u32]) { return ", "0"),
+        -600
+    );
+    assert_eq!(
+        penalty(option, "fn f(buf: &mut [u32]) { return ", "Some"),
+        0
+    );
+    assert_eq!(
+        penalty(option, "fn f(buf: &mut [u32]) { return ", "buf"),
+        -600
+    );
     let int = "fn f(buf: &mut [u32]) -> i64";
     assert_eq!(penalty(int, "fn f(buf: &mut [u32]) { return ", "buf"), -600);
     assert_eq!(penalty(int, "fn f(buf: &mut [u32]) { return ", "1"), 0);
@@ -56,11 +65,23 @@ fn penalizes_bare_option_and_slice_values() {
 #[test]
 fn penalizes_slice_and_string_arithmetic() {
     let slice = "fn f(buf: &mut [u32]) -> i64";
-    assert_eq!(penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "+"), -600);
-    assert_eq!(penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "["), 0);
+    assert_eq!(
+        penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "+"),
+        -600
+    );
+    assert_eq!(
+        penalty(slice, "fn f(buf: &mut [u32]) { return buf ", "["),
+        0
+    );
     let text = "fn f(left: &str, right: &str) -> i64";
-    assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "+"), -600);
-    assert_eq!(penalty(text, "fn f(left: &str, right: &str) { return left ", "."), 0);
+    assert_eq!(
+        penalty(text, "fn f(left: &str, right: &str) { return left ", "+"),
+        -600
+    );
+    assert_eq!(
+        penalty(text, "fn f(left: &str, right: &str) { return left ", "."),
+        0
+    );
 }
 
 #[test]
@@ -80,8 +101,7 @@ fn decode_batch_samples_distinct_seeded_hypotheses() {
         feedback: "",
         vault_context: "",
     };
-    let (_, first) =
-        crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 7);
+    let (_, first) = crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 7);
     let (_, second) =
         crate::neuro_agent_snn::decode_batch(None, &brain, &tokenizer, &request, 8, 7);
     let (_, other) =

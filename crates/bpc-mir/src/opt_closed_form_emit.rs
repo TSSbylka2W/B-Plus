@@ -218,11 +218,7 @@ fn end_available(function: &MirFunction, shape: &Shape) -> bool {
     })
 }
 
-fn header_const(
-    function: &MirFunction,
-    header: MirBlockId,
-    reg: MirVReg,
-) -> Option<MirConst> {
+fn header_const(function: &MirFunction, header: MirBlockId, reg: MirVReg) -> Option<MirConst> {
     function
         .blocks
         .get(header.index())?
@@ -261,13 +257,7 @@ pub fn apply(function: &mut MirFunction, shape: &Shape) -> bool {
         dest
     };
     let one = constant(function, &mut out, 1);
-    let diff = binary(
-        function,
-        &mut out,
-        BinaryOp::Subtract,
-        end,
-        shape.index,
-    );
+    let diff = binary(function, &mut out, BinaryOp::Subtract, end, shape.index);
     let count = if shape.inclusive {
         binary(function, &mut out, BinaryOp::Add, diff, one)
     } else {

@@ -13,10 +13,7 @@ pub struct GpuTimedResult {
 }
 
 fn mix(value: u32, index: u32) -> u32 {
-    value
-        .wrapping_mul(HASH_MUL)
-        .wrapping_add(HASH_ADD)
-        ^ index.wrapping_mul(INDEX_MUL)
+    value.wrapping_mul(HASH_MUL).wrapping_add(HASH_ADD) ^ index.wrapping_mul(INDEX_MUL)
 }
 
 pub fn cpu_reference(input: &[u32]) -> Vec<u32> {
@@ -86,10 +83,7 @@ fn push_shared_pass(source: &mut String, knobs: &GpuKnobs, unroll: usize) {
             source,
             "        let val{k} = (input[idx{k}] * 1664525u + 1013904223u) ^ (idx{k} * 2654435761u);"
         );
-        let _ = writeln!(
-            source,
-            "        tile[lid.x * {unroll}u + {k}u] = val{k};"
-        );
+        let _ = writeln!(source, "        tile[lid.x * {unroll}u + {k}u] = val{k};");
         source.push_str("    }\n");
     }
     source.push_str("    workgroupBarrier();\n");
@@ -171,7 +165,9 @@ mod tests {
     use crate::gpu_opt_hemisphere::GpuOptHemisphere;
 
     fn sample_input() -> Vec<u32> {
-        (0_u32..64).map(|value| value.wrapping_mul(17).wrapping_add(3)).collect()
+        (0_u32..64)
+            .map(|value| value.wrapping_mul(17).wrapping_add(3))
+            .collect()
     }
 
     #[test]

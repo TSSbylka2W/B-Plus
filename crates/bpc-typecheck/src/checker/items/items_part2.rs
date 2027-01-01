@@ -1,4 +1,4 @@
-use super::{Stmt, Expr, StmtKind, ExprKind, AssignOp};
+use super::{AssignOp, Expr, ExprKind, Stmt, StmtKind};
 pub fn pipeline_property_value(statement: &Stmt) -> Option<&Expr> {
     let StmtKind::Expr(expr) = &statement.kind else {
         return None;

@@ -110,7 +110,12 @@ pub fn collect_token_reward_ops(
         let delta = if reward > 0 { magnitude } else { -magnitude };
         let post = crate::u32_to_usize(token) % n;
         let pre_token = context_tokens
-            .get(context_tokens.len().saturating_sub(1).saturating_sub(position % 4))
+            .get(
+                context_tokens
+                    .len()
+                    .saturating_sub(1)
+                    .saturating_sub(position % 4),
+            )
             .copied()
             .unwrap_or_else(|| context_tokens.first().copied().unwrap_or(token));
         let pre = (crate::u32_to_usize(pre_token).wrapping_add(position)) % n;
@@ -130,7 +135,13 @@ pub fn apply_token_rewards(
     rewards_milli: &[i32],
 ) -> usize {
     let mut ops = Vec::with_capacity(chosen_tokens.len());
-    collect_token_reward_ops(model, context_tokens, chosen_tokens, rewards_milli, &mut ops);
+    collect_token_reward_ops(
+        model,
+        context_tokens,
+        chosen_tokens,
+        rewards_milli,
+        &mut ops,
+    );
     if ops.is_empty() {
         return 0;
     }
@@ -148,8 +159,16 @@ mod tests {
         let mut model = BrainModel::new(shape).expect("model");
         let before = model.weights.clone();
         let ops = vec![
-            BrainOp { layer: 0, index: 0, delta: 5 },
-            BrainOp { layer: 1, index: 63, delta: -3 },
+            BrainOp {
+                layer: 0,
+                index: 0,
+                delta: 5,
+            },
+            BrainOp {
+                layer: 1,
+                index: 63,
+                delta: -3,
+            },
         ];
         let report = train_brain(&mut model, &ops);
         assert_eq!(report.updates, 2);
@@ -162,7 +181,11 @@ mod tests {
         let shape = BrainShape::new(256, 2).expect("shape");
         let mut model = BrainModel::new(shape).expect("model");
         let layer0 = model.layer(0).to_vec();
-        let ops = vec![BrainOp { layer: 1, index: 7, delta: 3 }];
+        let ops = vec![BrainOp {
+            layer: 1,
+            index: 7,
+            delta: 3,
+        }];
         let report = train_brain(&mut model, &ops);
         if crate::gpu_snn::GpuSnn::new().is_ok() {
             assert_eq!(report.backend, "gpu-wgpu", "{report:?}");

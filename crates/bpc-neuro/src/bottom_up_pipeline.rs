@@ -85,12 +85,7 @@ pub fn compose_pipeline(task: &AgentTask, results: &[MicroResult]) -> Option<Str
             semicolon
         );
     }
-    let _ = writeln!(
-        out,
-        "    return s{}{}\n}}",
-        verified.len(),
-        semicolon
-    );
+    let _ = writeln!(out, "    return s{}{}\n}}", verified.len(), semicolon);
     Some(out)
 }
 
@@ -162,7 +157,9 @@ mod tests {
             },
         ];
         let source = compose_pipeline(&task, &results).unwrap_or_default();
-        assert!(source.contains("mod_solve_step1(value: value, divisor: divisor, modulus: modulus)"));
+        assert!(
+            source.contains("mod_solve_step1(value: value, divisor: divisor, modulus: modulus)")
+        );
         assert!(!source.contains("mod_solve_step2"));
         assert!(source.contains("return s1"));
     }

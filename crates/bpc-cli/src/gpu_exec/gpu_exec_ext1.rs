@@ -1,4 +1,6 @@
-use super::{SnnCore, Path, GpuBatchReport, Instant, build_synapse_batch, run_gpu, elapsed_ms, cpu_report};
+use super::{
+    GpuBatchReport, Instant, Path, SnnCore, build_synapse_batch, cpu_report, elapsed_ms, run_gpu,
+};
 pub fn run_synapse_batch(core: &SnnCore, root: &Path) -> GpuBatchReport {
     let started = Instant::now();
     let batch = build_synapse_batch(core);

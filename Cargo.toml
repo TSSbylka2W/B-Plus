@@ -48,6 +48,7 @@ module_name_repetitions = "allow"
 multiple_crate_versions = "allow"
 must_use_candidate = "allow"
 missing_const_for_fn = "allow"
+missing_const_for_thread_local = "allow"
 redundant_closure_for_method_calls = "allow"
 
 [profile.dev]

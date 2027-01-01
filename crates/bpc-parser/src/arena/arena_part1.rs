@@ -1,4 +1,7 @@
-use super::{Rewriter, Block, BTreeMap, Arena, Stmt, StmtKind, arena_capacity, OFFSET_PREFIX, LetKeyword, TypeExpr, is_arena_new, LetStmt, rewrite_ty};
+use super::{
+    Arena, BTreeMap, Block, LetKeyword, LetStmt, OFFSET_PREFIX, Rewriter, Stmt, StmtKind, TypeExpr,
+    arena_capacity, is_arena_new, rewrite_ty,
+};
 impl Rewriter {
     pub(crate) fn block(&mut self, block: &Block, env: &BTreeMap<String, Arena>) -> Block {
         Block {
@@ -7,7 +10,11 @@ impl Rewriter {
         }
     }
 
-    pub(crate) fn statements(&mut self, statements: &[Stmt], env: &BTreeMap<String, Arena>) -> Vec<Stmt> {
+    pub(crate) fn statements(
+        &mut self,
+        statements: &[Stmt],
+        env: &BTreeMap<String, Arena>,
+    ) -> Vec<Stmt> {
         let mut env = env.clone();
         let mut output = Vec::new();
         for statement in statements {
@@ -16,7 +23,11 @@ impl Rewriter {
         output
     }
 
-    pub(crate) fn statement(&mut self, statement: &Stmt, env: &mut BTreeMap<String, Arena>) -> Vec<Stmt> {
+    pub(crate) fn statement(
+        &mut self,
+        statement: &Stmt,
+        env: &mut BTreeMap<String, Arena>,
+    ) -> Vec<Stmt> {
         let mut statement = statement.clone();
         match &mut statement.kind {
             StmtKind::Let(let_stmt) => {

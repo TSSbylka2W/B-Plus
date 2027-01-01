@@ -1,4 +1,4 @@
-use super::{Fact, Range, Congruence, KnownBits};
+use super::{Congruence, Fact, KnownBits, Range};
 impl Fact {
     pub const fn top() -> Self {
         Self {

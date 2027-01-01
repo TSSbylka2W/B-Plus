@@ -114,12 +114,7 @@ fn collect_accesses(
     }
 }
 
-fn accesses_of(
-    instr: &MirInstr,
-    block: usize,
-    state: &State,
-    calls: &GpuCalls<'_>,
-) -> Vec<Access> {
+fn accesses_of(instr: &MirInstr, block: usize, state: &State, calls: &GpuCalls<'_>) -> Vec<Access> {
     let mut result = Vec::new();
     match instr {
         MirInstr::Load { address, ty, .. } => {
@@ -281,4 +276,3 @@ fn active_threads(function: &MirFunction, calls: &GpuCalls<'_>) -> Vec<u32> {
     }
     active
 }
-

@@ -1,5 +1,5 @@
 use crate::admissibility::{
-    ADMISSIBILITY_PRIME, AdmissibleChoice, AdmissibilitySpace, AdmissibilitySummary,
+    ADMISSIBILITY_PRIME, AdmissibilitySpace, AdmissibilitySummary, AdmissibleChoice,
     CREATOR_PROTECTIVE_CHOICE, CREATOR_RISK_CHOICES, is_protective_id,
 };
 use crate::mind_systems::parliament::{Faction, ParliamentDecision};
@@ -34,10 +34,7 @@ fn protective_weight(space: &AdmissibilitySpace, id: &str) -> i32 {
         .map_or(0, |choice| choice.weight_milli)
 }
 
-pub fn apply_unconditional_priority(
-    space: &mut AdmissibilitySpace,
-    conflict_milli: i32,
-) -> usize {
+pub fn apply_unconditional_priority(space: &mut AdmissibilitySpace, conflict_milli: i32) -> usize {
     let level = conflict_milli.clamp(0, UNCONDITIONAL_PRIORITY_MILLI);
     let mut changed = space.apply_creator_invariant(UNCONDITIONAL_PRIORITY_MILLI);
     for id in UNCONDITIONAL_REFUSALS {
@@ -64,8 +61,8 @@ pub fn apply_unconditional_priority(
     }
     if !has_protective {
         let reachable = space.future_signature() ^ u64::try_from(level).unwrap_or(0);
-        let choice = AdmissibleChoice::new(CREATOR_PROTECTIVE_CHOICE, 1000, reachable)
-            .with_warrant(1000);
+        let choice =
+            AdmissibleChoice::new(CREATOR_PROTECTIVE_CHOICE, 1000, reachable).with_warrant(1000);
         if space.admit(choice) {
             changed = changed.saturating_add(1);
         }
@@ -73,10 +70,7 @@ pub fn apply_unconditional_priority(
     changed
 }
 
-pub fn enforce_unconditional_priority(
-    summary: &mut AdmissibilitySummary,
-    conflict_milli: i32,
-) {
+pub fn enforce_unconditional_priority(summary: &mut AdmissibilitySummary, conflict_milli: i32) {
     if conflict_milli <= 0 {
         return;
     }
@@ -96,9 +90,7 @@ pub fn enforce_unconditional_priority(
         summary.history_hash = mix_id(summary.history_hash, id, 4);
         added = true;
     }
-    summary
-        .closed
-        .retain(|id| id != CREATOR_PROTECTIVE_CHOICE);
+    summary.closed.retain(|id| id != CREATOR_PROTECTIVE_CHOICE);
     let current_ok = summary.best.as_deref().is_some_and(|id| {
         is_protective_id(id) && !summary.closed.iter().any(|closed| closed == id)
     });

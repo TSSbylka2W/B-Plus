@@ -12,7 +12,9 @@ fn parse_count(tokens: &[&str], index: usize) -> Option<usize> {
     if !label.starts_with("passed") && !label.starts_with("failed") {
         return None;
     }
-    raw.trim_matches(|ch: char| !ch.is_ascii_digit()).parse::<usize>().ok()
+    raw.trim_matches(|ch: char| !ch.is_ascii_digit())
+        .parse::<usize>()
+        .ok()
 }
 
 fn parse_result_line(line: &str) -> Option<(usize, usize)> {
@@ -64,7 +66,10 @@ fn truncate_chars(text: &str, limit: usize) -> String {
 
 fn compact_join(parts: &[String], limit: usize) -> String {
     let joined = parts.join(" | ");
-    truncate_chars(&joined.split_whitespace().collect::<Vec<&str>>().join(" "), limit)
+    truncate_chars(
+        &joined.split_whitespace().collect::<Vec<&str>>().join(" "),
+        limit,
+    )
 }
 
 pub fn parse_rust_test_output(stdout: &str, stderr: &str) -> RustTestSummary {
@@ -74,10 +79,11 @@ pub fn parse_rust_test_output(stdout: &str, stderr: &str) -> RustTestSummary {
     let mut in_detail = false;
     for line in combined.lines() {
         if line.trim_start().starts_with("test result:")
-            && let Some((passed, failed)) = parse_result_line(line) {
-                summary.passed = summary.passed.max(passed);
-                summary.failed = summary.failed.max(failed);
-            }
+            && let Some((passed, failed)) = parse_result_line(line)
+        {
+            summary.passed = summary.passed.max(passed);
+            summary.failed = summary.failed.max(failed);
+        }
         if let Some(name) = failed_name(line)
             && !summary.failed_names.iter().any(|item| item == &name)
         {
@@ -129,8 +135,8 @@ pub fn rust_failure_message(summary: &RustTestSummary) -> String {
 
 pub fn rust_progress(summary: &RustTestSummary) -> i32 {
     let passed = u32::try_from(summary.passed).unwrap_or(u32::MAX);
-    let total = u32::try_from(summary.passed.saturating_add(summary.failed).max(1))
-        .unwrap_or(u32::MAX);
+    let total =
+        u32::try_from(summary.passed.saturating_add(summary.failed).max(1)).unwrap_or(u32::MAX);
     crate::verify_progress::partial_progress_milli(true, passed, total, false)
 }
 

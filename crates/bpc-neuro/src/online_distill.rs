@@ -1,4 +1,6 @@
-use crate::brain_distill::{DistillConfig, encode_example, train_teacher_forced};
+use crate::brain_distill::{
+    DistillConfig, DistillExample, FIRST_TOKEN_BOOST_TOKENS, encode_example, train_teacher_forced,
+};
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::neuro_agent::AgentTask;
@@ -24,63 +26,35 @@ pub fn online_steps_from_env() -> usize {
         .map_or(ONLINE_DISTILL_STEPS, |steps| steps.clamp(3, 5))
 }
 
-pub fn distill_pair(
-    prompt: &str,
-    source: &str,
-    brain: &mut BrainModel,
-    tokenizer: &CodeTokenizer,
-    steps: usize,
-) -> OnlineDistillReport {
-    let steps = steps.clamp(3, 5);
-    let Some(example) = encode_example(tokenizer, prompt, source) else {
-        return OnlineDistillReport::default();
-    };
-    let config = DistillConfig {
-        epochs: steps,
-        ..DistillConfig::default()
-    };
-    let report = train_teacher_forced(brain, tokenizer, std::slice::from_ref(&example), &config);
-    let rewards = vec![1000_i32; example.response.len()];
-    let stdp_updates = crate::gpu_brain::apply_token_rewards(
-        brain,
-        &example.prompt,
-        &example.response,
-        &rewards,
-    );
-    OnlineDistillReport {
-        paired: true,
-        epochs: report.epochs,
-        teacher_updates: report.updates,
-        teacher_ops: report.ops,
-        stdp_updates,
-        backend: report.backend,
-        correct_before: report.correct_before,
-        correct_after: report.correct_after,
-    }
+fn response_rewards(len: usize) -> Vec<i32> {
+    (0..len)
+        .map(|index| {
+            if index < FIRST_TOKEN_BOOST_TOKENS {
+                800
+            } else {
+                200
+            }
+        })
+        .collect()
 }
 
-pub fn distill_batch(
-    pairs: &[(String, String)],
+fn distill_examples(
+    examples: &[DistillExample],
     brain: &mut BrainModel,
     tokenizer: &CodeTokenizer,
     steps: usize,
 ) -> OnlineDistillReport {
-    let steps = steps.clamp(3, 5);
-    let examples: Vec<crate::brain_distill::DistillExample> = pairs
-        .iter()
-        .filter_map(|(prompt, source)| encode_example(tokenizer, prompt, source))
-        .collect();
     if examples.is_empty() {
         return OnlineDistillReport::default();
     }
     let config = DistillConfig {
-        epochs: steps,
+        epochs: steps.clamp(3, 5),
         ..DistillConfig::default()
     };
-    let report = train_teacher_forced(brain, tokenizer, &examples, &config);
+    let report = train_teacher_forced(brain, tokenizer, examples, &config);
     let mut ops = Vec::new();
-    for example in &examples {
-        let rewards = vec![1000_i32; example.response.len()];
+    for example in examples {
+        let rewards = response_rewards(example.response.len());
         crate::gpu_brain::collect_token_reward_ops(
             brain,
             &example.prompt,
@@ -104,6 +78,80 @@ pub fn distill_batch(
         correct_before: report.correct_before,
         correct_after: report.correct_after,
     }
+}
+
+pub fn distill_pair(
+    prompt: &str,
+    source: &str,
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let Some(example) = encode_example(tokenizer, prompt, source) else {
+        return OnlineDistillReport::default();
+    };
+    distill_examples(std::slice::from_ref(&example), brain, tokenizer, steps)
+}
+
+pub fn distill_tokens_pair(
+    prompt_tokens: &[u32],
+    source: &str,
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let Some(example) =
+        crate::brain_distill::encode_example_tokens(tokenizer, prompt_tokens, source)
+    else {
+        return OnlineDistillReport::default();
+    };
+    distill_examples(std::slice::from_ref(&example), brain, tokenizer, steps)
+}
+
+pub fn distill_tokens_batch(
+    pairs: &[(Vec<u32>, String)],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let examples: Vec<DistillExample> = pairs
+        .iter()
+        .filter_map(|(tokens, source)| {
+            crate::brain_distill::encode_example_tokens(tokenizer, tokens, source)
+        })
+        .collect();
+    distill_examples(&examples, brain, tokenizer, steps)
+}
+
+pub fn distill_tokens_batch_weighted(
+    pairs: &[(Vec<u32>, String, i32)],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let examples: Vec<DistillExample> = pairs
+        .iter()
+        .filter_map(|(tokens, source, weight)| {
+            let mut example =
+                crate::brain_distill::encode_example_tokens(tokenizer, tokens, source)?;
+            example.weight = (*weight).clamp(1, 8);
+            Some(example)
+        })
+        .collect();
+    distill_examples(&examples, brain, tokenizer, steps)
+}
+
+pub fn distill_batch(
+    pairs: &[(String, String)],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let examples: Vec<DistillExample> = pairs
+        .iter()
+        .filter_map(|(prompt, source)| encode_example(tokenizer, prompt, source))
+        .collect();
+    distill_examples(&examples, brain, tokenizer, steps)
 }
 
 pub fn distill_task(

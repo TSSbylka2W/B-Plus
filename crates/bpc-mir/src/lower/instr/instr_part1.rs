@@ -1,4 +1,7 @@
-use super::{Lowerer, BirInstr, Storage, RegId, BinaryOp, MirInstr, UnaryOp, Ty, reinterpret_bytes, MirConst, BirConst};
+use super::{
+    BinaryOp, BirConst, BirInstr, Lowerer, MirConst, MirInstr, RegId, Storage, Ty, UnaryOp,
+    reinterpret_bytes,
+};
 impl Lowerer<'_> {
     pub fn lower_instr(&mut self, instr: &BirInstr) {
         match instr {
@@ -244,6 +247,5 @@ impl Lowerer<'_> {
             });
         });
     }
-
 }
 mod instr_part1_impl2;

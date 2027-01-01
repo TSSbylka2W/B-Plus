@@ -107,8 +107,8 @@ fn find_key_end(text: &str, key: &str) -> Option<usize> {
         let offset = lower.get(cursor..)?.find(&needle)?;
         let start = cursor.saturating_add(offset);
         let end = start.saturating_add(needle.len());
-        let before = start == 0
-            || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
+        let before =
+            start == 0 || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
         let after =
             end == bytes.len() || !(bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_');
         if before && after {

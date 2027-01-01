@@ -1,16 +1,16 @@
 use crate::brain_distill::{DistillExample, encode_example};
 use crate::code_tokenizer::CodeTokenizer;
 
+#[path = "std_idiom_atomics.rs"]
+mod atomics;
 #[path = "std_idiom_collections.rs"]
 mod collections;
 #[path = "std_idiom_combinators.rs"]
 mod combinators;
-#[path = "std_idiom_atomics.rs"]
-mod atomics;
-#[path = "std_idiom_text.rs"]
-mod text;
 #[path = "std_idiom_numbers.rs"]
 mod numbers;
+#[path = "std_idiom_text.rs"]
+mod text;
 
 pub const STD_IDIOM_TARGET: usize = 360;
 

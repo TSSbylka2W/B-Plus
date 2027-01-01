@@ -50,10 +50,12 @@ fn synthesizes_linked_six_module_rust_repo() {
     let vault = bpc_vault::load_index(&root);
     assert!(vault.is_ok());
     if let Ok(vault) = vault {
-        assert!(vault
-            .nodes
-            .iter()
-            .any(|node| node.id.starts_with("mem-repo-")));
+        assert!(
+            vault
+                .nodes
+                .iter()
+                .any(|node| node.id.starts_with("mem-repo-"))
+        );
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -101,10 +103,8 @@ fn workspace_prompt(crates: usize, files_per_crate: usize, linked: bool) -> Stri
 
 #[test]
 fn validates_multi_crate_workspace_shape() {
-    let dag = crate::project_dag::decompose_task(
-        &workspace_prompt(4, 4, false),
-        CodeLanguage::Rust,
-    );
+    let dag =
+        crate::project_dag::decompose_task(&workspace_prompt(4, 4, false), CodeLanguage::Rust);
     assert!(dag.workspace);
     assert_eq!(dag.modules.len(), 16);
     assert!(dag.validate().is_empty(), "{:?}", dag.validate());
@@ -130,7 +130,8 @@ fn writes_workspace_manifests_and_indexes_contracts() {
     let root_manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
     assert!(root_manifest.contains("\"crates/c0_ops\""));
     assert!(root_manifest.contains("\"crates/c3_ops\""));
-    let crate_manifest = std::fs::read_to_string(root.join("crates/c1_ops/Cargo.toml")).unwrap_or_default();
+    let crate_manifest =
+        std::fs::read_to_string(root.join("crates/c1_ops/Cargo.toml")).unwrap_or_default();
     assert!(crate_manifest.contains("c0_ops = { path = \"../c0_ops\" }"));
     let vault = bpc_vault::load_index(&root);
     assert!(vault.is_ok());
@@ -171,7 +172,11 @@ fn synthesizes_sixteen_file_four_crate_workspace() {
         .files
         .iter()
         .find(|item| item.module == "c1_m0")
-        .is_some_and(|item| item.references.iter().any(|line| line.contains("c0_ops::c0_m0")));
+        .is_some_and(|item| {
+            item.references
+                .iter()
+                .any(|line| line.contains("c0_ops::c0_m0"))
+        });
     assert!(linked, "{:?}", report.files);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -1,4 +1,6 @@
-use crate::brain_distill::{DistillConfig, DistillExample};
+use crate::brain_distill::{
+    DistillConfig, DistillExample, FIRST_TOKEN_BOOST_FACTOR, FIRST_TOKEN_BOOST_TOKENS,
+};
 use crate::brain_distill_eval::{advance, batch_logits, best_other, pre_key};
 use crate::brain_model::BrainModel;
 use crate::gpu_brain::BrainOp;
@@ -35,7 +37,8 @@ fn accumulate_example(
     for (position, &token) in example.prompt.iter().enumerate() {
         pre_keys.insert(pre_key(token, position, n));
     }
-    let magnitude = config.learning_rate.clamp(1, config.max_delta.max(1));
+    let base = config.learning_rate.clamp(1, config.max_delta.max(1));
+    let weight = example.weight.clamp(1, 8);
     for (index, (&target, row)) in example.response.iter().zip(rows).enumerate() {
         let target_index = u32_to_usize(target);
         let Some(&target_logit) = logits.get(target_index) else {
@@ -44,13 +47,23 @@ fn accumulate_example(
         let (competitor, competitor_logit) = best_other(&logits, target);
         let gap = target_logit.saturating_sub(competitor_logit);
         if gap < config.margin {
+            let boost = if index < FIRST_TOKEN_BOOST_TOKENS {
+                FIRST_TOKEN_BOOST_FACTOR
+            } else {
+                1
+            };
+            let magnitude = base.saturating_mul(weight).saturating_mul(boost);
             let target_post = target_index % n;
             let competitor_post = competitor % n;
             for &pre in &pre_keys {
                 for &layer in &layers {
                     let row = pre.saturating_mul(n);
                     deposit(ops, (layer, row.saturating_add(target_post)), magnitude);
-                    deposit(ops, (layer, row.saturating_add(competitor_post)), -magnitude);
+                    deposit(
+                        ops,
+                        (layer, row.saturating_add(competitor_post)),
+                        -magnitude,
+                    );
                 }
             }
         }
@@ -82,12 +95,18 @@ pub fn collect_epoch_ops(
 ) -> Vec<BrainOp> {
     let batch = batch_logits(model, vocab, examples);
     let mut ops = BTreeMap::new();
-    for ((example, base), rows) in examples
-        .iter()
-        .zip(batch.bases)
-        .zip(batch.rows)
-    {
+    for ((example, base), rows) in examples.iter().zip(batch.bases).zip(batch.rows) {
         accumulate_example(model, vocab, example, base, rows, config, &mut ops);
     }
-    into_brain_ops(ops, config.max_delta)
+    let max_weight = examples
+        .iter()
+        .map(|example| example.weight.clamp(1, 8))
+        .max()
+        .unwrap_or(1);
+    let limit = config
+        .max_delta
+        .max(1)
+        .saturating_mul(max_weight)
+        .saturating_mul(FIRST_TOKEN_BOOST_FACTOR);
+    into_brain_ops(ops, limit)
 }

@@ -112,8 +112,7 @@ struct DriverApi {
     stream_create: unsafe extern "system" fn(*mut *mut c_void, u32) -> c_int,
     stream_destroy: unsafe extern "system" fn(*mut c_void) -> c_int,
     stream_synchronize: unsafe extern "system" fn(*mut c_void) -> c_int,
-    memcpy_h2d_async:
-        unsafe extern "system" fn(u64, *const c_void, usize, *mut c_void) -> c_int,
+    memcpy_h2d_async: unsafe extern "system" fn(u64, *const c_void, usize, *mut c_void) -> c_int,
     memcpy_d2h_async: unsafe extern "system" fn(*mut c_void, u64, usize, *mut c_void) -> c_int,
 }
 
@@ -152,11 +151,7 @@ impl DriverApi {
             ctx_synchronize: symbol(handle, &["cuCtxSynchronize"], "cuCtxSynchronize")?,
             module_load_data: symbol(handle, &["cuModuleLoadData"], "cuModuleLoadData")?,
             module_unload: symbol(handle, &["cuModuleUnload"], "cuModuleUnload")?,
-            module_get_function: symbol(
-                handle,
-                &["cuModuleGetFunction"],
-                "cuModuleGetFunction",
-            )?,
+            module_get_function: symbol(handle, &["cuModuleGetFunction"], "cuModuleGetFunction")?,
             mem_alloc: symbol(handle, &["cuMemAlloc_v2", "cuMemAlloc"], "cuMemAlloc")?,
             mem_free: symbol(handle, &["cuMemFree_v2", "cuMemFree"], "cuMemFree")?,
             memcpy_h2d: symbol(handle, &["cuMemcpyHtoD_v2", "cuMemcpyHtoD"], "cuMemcpyHtoD")?,
@@ -203,9 +198,9 @@ pub struct CudaDeviceInfo {
 }
 
 pub struct NvCuda {
-    library: *mut c_void,
+    library: usize,
     api: DriverApi,
-    context: std::cell::RefCell<Option<(i32, *mut c_void)>>,
+    context: std::cell::RefCell<Option<(i32, usize)>>,
 }
 
 pub struct CudaModule<'a> {
@@ -241,8 +236,8 @@ pub struct CudaEvent<'a> {
     raw: *mut c_void,
 }
 
-#[cfg(test)]
-mod tests;
 mod nvcuda_async;
 mod nvcuda_part1;
 mod nvcuda_part2;
+#[cfg(test)]
+mod tests;

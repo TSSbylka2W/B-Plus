@@ -82,10 +82,7 @@ impl DapServer {
     }
 
     fn on_threads(&mut self, message: &Json) -> Result<Flow, String> {
-        let thread = Json::object(vec![
-            ("id", Json::Int(1)),
-            ("name", Json::text("main")),
-        ]);
+        let thread = Json::object(vec![("id", Json::Int(1)), ("name", Json::text("main"))]);
         let body = Json::object(vec![("threads", Json::Array(vec![thread]))]);
         self.respond(message, Some(body)).map(|()| Flow::Wait)
     }
@@ -187,7 +184,9 @@ impl DapServer {
             .unwrap_or_default()
             .to_owned();
         let Some(snapshot) = self.snapshot.as_ref() else {
-            return self.respond_error(message, "not stopped").map(|()| Flow::Wait);
+            return self
+                .respond_error(message, "not stopped")
+                .map(|()| Flow::Wait);
         };
         let Some(result) = self.evaluate_value(snapshot, &expression) else {
             let text = format!("unknown expression `{expression}`");
@@ -234,9 +233,9 @@ impl DapServer {
 
     fn frame_at(&self, index: i64) -> Option<&Frame> {
         let position = usize::try_from(index).ok()?;
-        self.frames.iter().find(|frame| {
-            usize::try_from(frame.id).is_ok_and(|id| id == position)
-        })
+        self.frames
+            .iter()
+            .find(|frame| usize::try_from(frame.id).is_ok_and(|id| id == position))
     }
 
     fn evaluate_value(&self, snapshot: &Snapshot, target: &str) -> Option<String> {
@@ -260,8 +259,5 @@ impl DapServer {
 }
 
 fn short_name(path: &str) -> String {
-    path.rsplit(['/', '\\'])
-        .next()
-        .unwrap_or(path)
-        .to_owned()
+    path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned()
 }

@@ -50,11 +50,7 @@ fn atomic_candidate(task: &AgentTask, contract: &Contract, lower: &str) -> Optio
     if contract.return_type.trim() != "usize" || contract.params.len() != 2 {
         return None;
     }
-    if !contract
-        .params
-        .iter()
-        .all(|(_, ty)| ty.trim() == "usize")
-    {
+    if !contract.params.iter().all(|(_, ty)| ty.trim() == "usize") {
         return None;
     }
     if !lower.contains("atomicusize") || !lower.contains("fetch_add") {

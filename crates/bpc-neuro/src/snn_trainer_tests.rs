@@ -62,7 +62,9 @@ fn compiler_reward_modulates_weights_by_eligibility() {
 fn gpu_stdp_matches_cpu_reference() {
     let mut trainer = SnnTrainer::new(8).expect("trainer");
     trainer.eligibility = (0..64).map(|index| (index % 11 - 5) * 100).collect();
-    trainer.weights = (0..64).map(|index| i8::try_from(index % 13 - 6).unwrap_or(0)).collect();
+    trainer.weights = (0..64)
+        .map(|index| i8::try_from(index % 13 - 6).unwrap_or(0))
+        .collect();
     let Ok(gpu) = GpuStdp::new() else {
         return;
     };

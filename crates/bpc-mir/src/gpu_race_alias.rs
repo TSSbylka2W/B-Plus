@@ -1,7 +1,11 @@
 use super::Access;
 use crate::gpu_affine::{Affine, GLOBAL_ID};
 
-pub(super) fn conflicts(function: &crate::ir::MirFunction, accesses: &[Access], active: &[u32]) -> Vec<String> {
+pub(super) fn conflicts(
+    function: &crate::ir::MirFunction,
+    accesses: &[Access],
+    active: &[u32],
+) -> Vec<String> {
     let mut messages = Vec::new();
     for first in 0..accesses.len() {
         for second in first..accesses.len() {

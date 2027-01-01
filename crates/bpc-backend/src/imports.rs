@@ -77,7 +77,6 @@ pub struct Imports {
     names: [usize; TOTAL],
 }
 
-
 impl Imports {
     pub fn new(asm: &mut Assembler) -> Self {
         Self {

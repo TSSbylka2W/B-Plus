@@ -3,9 +3,10 @@ use bpc_vault::{LifeEpisode, append_episode, timeline};
 use std::path::Path;
 
 fn narrative(chapter: &SelfChapter) -> String {
-    let valence = f32::from(i16::try_from(chapter.valence_milli.clamp(-1000, 1000)).unwrap_or(0))
-        / 1000.0;
-    let energy = f32::from(u16::try_from(chapter.energy_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let valence =
+        f32::from(i16::try_from(chapter.valence_milli.clamp(-1000, 1000)).unwrap_or(0)) / 1000.0;
+    let energy =
+        f32::from(u16::try_from(chapter.energy_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     format!(
         "Автобиография: {} {} (валентность {:.2}, энергия {:.2})",
         chapter.title, chapter.summary, valence, energy
@@ -14,8 +15,9 @@ fn narrative(chapter: &SelfChapter) -> String {
 
 impl MetaObserver {
     pub fn persist_chapter(&self, root: &Path, chapter: &SelfChapter) -> Result<(), String> {
-        let valence = f32::from(i16::try_from(chapter.valence_milli.clamp(-1000, 1000)).unwrap_or(0))
-            / 1000.0;
+        let valence =
+            f32::from(i16::try_from(chapter.valence_milli.clamp(-1000, 1000)).unwrap_or(0))
+                / 1000.0;
         let energy =
             f32::from(u16::try_from(chapter.energy_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
         let mut episode = LifeEpisode::new(

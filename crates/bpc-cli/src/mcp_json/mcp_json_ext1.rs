@@ -1,4 +1,4 @@
-use super::{Parser, Json};
+use super::{Json, Parser};
 impl Parser<'_> {
     pub(crate) fn skip(&mut self) {
         while self

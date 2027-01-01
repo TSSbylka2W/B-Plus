@@ -50,12 +50,12 @@ fn clamp_milli(value: f32) -> i32 {
 }
 
 fn story_of(node: &Node) -> String {
-    let body = node.body.split("story=").nth(1).unwrap_or(node.body.as_str());
-    body.trim()
-        .replace('\n', " ")
-        .chars()
-        .take(88)
-        .collect()
+    let body = node
+        .body
+        .split("story=")
+        .nth(1)
+        .unwrap_or(node.body.as_str());
+    body.trim().replace('\n', " ").chars().take(88).collect()
 }
 
 fn mood_label(emotion: f32) -> &'static str {
@@ -68,12 +68,7 @@ fn mood_label(emotion: f32) -> &'static str {
     }
 }
 
-fn compose(
-    kind: SceneKind,
-    anchor: &Node,
-    partner: Option<&Node>,
-    emotion: f32,
-) -> String {
+fn compose(kind: SceneKind, anchor: &Node, partner: Option<&Node>, emotion: f32) -> String {
     let first = story_of(anchor);
     match (kind, partner) {
         (SceneKind::Blend, Some(other)) => format!(
@@ -180,8 +175,7 @@ impl Imagination {
     pub fn observe(&mut self, input: &ImaginationInput<'_>) -> Option<ImaginedScene> {
         let now_millis = input.now_millis;
         if self.last_surfaced_millis != 0
-            && now_millis.saturating_sub(self.last_surfaced_millis)
-                < IMAGINATION_COOLDOWN_MILLIS
+            && now_millis.saturating_sub(self.last_surfaced_millis) < IMAGINATION_COOLDOWN_MILLIS
         {
             return None;
         }
@@ -211,8 +205,8 @@ impl Imagination {
         if anchor.id == self.last_memory {
             return None;
         }
-        let partner = partner_index(&nodes, anchor_index, self.tick)
-            .and_then(|index| nodes.get(index));
+        let partner =
+            partner_index(&nodes, anchor_index, self.tick).and_then(|index| nodes.get(index));
         let flagged = input.primed.is_some_and(|item| item.node_id == anchor.id)
             || input
                 .spontaneous

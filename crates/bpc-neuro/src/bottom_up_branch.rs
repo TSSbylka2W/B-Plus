@@ -7,10 +7,7 @@ use crate::neuro_agent_ir_codegen::render_expr_for;
 use crate::neuro_agent_plan::TaskPlan;
 use crate::verify_pool_types::CodeLanguage;
 
-fn guard_rules(
-    plan: &TaskPlan,
-    language: CodeLanguage,
-) -> Option<(Vec<(String, String)>, String)> {
+fn guard_rules(plan: &TaskPlan, language: CodeLanguage) -> Option<(Vec<(String, String)>, String)> {
     let mut guards = Vec::new();
     let mut fallback = None;
     for block in &plan.ir.blocks {
@@ -53,11 +50,7 @@ fn rules_text(rules: &[(String, String)], fallback: &str, prefix: Option<i64>) -
     parts.join("\n")
 }
 
-pub fn branch_steps(
-    task: &AgentTask,
-    contract: &Contract,
-    plan: &TaskPlan,
-) -> Vec<MicroStep> {
+pub fn branch_steps(task: &AgentTask, contract: &Contract, plan: &TaskPlan) -> Vec<MicroStep> {
     if plan.ir.explicit_rules == 0 {
         return Vec::new();
     }

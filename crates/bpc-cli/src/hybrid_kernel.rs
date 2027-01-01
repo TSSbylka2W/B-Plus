@@ -2,13 +2,14 @@ use crate::hybrid_kernel_remap::{
     BodyPlan, HostDefs, RemapBinds, analyze_body, build_body, chain_regs, collect_defs, i64_ty,
     limit_param,
 };
-use bpc_hir::{FunctionId, NeuroFlags};
+use bpc_hir::{FunctionId, GlobalId, NeuroFlags};
 use bpc_mir::{
     MirBlock, MirBlockId, MirFunction, MirInstr, MirProgram, MirTerminator, MirVReg, MirVRegInfo,
 };
 use bpc_parser::ast::BinaryOp;
 use bpc_resolver::DefId;
 use bpc_typecheck::Ty;
+use std::collections::HashMap;
 
 pub const KERNEL_NAME: &str = "bpc_hybrid_kernel";
 
@@ -153,11 +154,16 @@ pub fn build_kernel(
     limit: MirVReg,
     gpu_fn_id: FunctionId,
     kernel_id: FunctionId,
+    consts: &HashMap<GlobalId, u64>,
 ) -> Option<KernelInfo> {
-    let body_instrs = &function.blocks.get(body_index)?.instrs;
-    let defs = collect_defs(function, body_index, iv);
-    let plan = analyze_body(function, &defs, iv, body_instrs)?;
-    let limit_reg = limit_param(function, &defs, limit)?;
+    let original = &function.blocks.get(body_index)?.instrs;
+    let body_instrs = crate::hybrid_consts::fold_body(original, consts)?;
+    let mut folded = function.clone();
+    folded.blocks[body_index].instrs = body_instrs;
+    let defs = collect_defs(&folded, body_index, iv);
+    let body_instrs = &folded.blocks[body_index].instrs;
+    let plan = analyze_body(&folded, &defs, iv, body_instrs)?;
+    let limit_reg = limit_param(&folded, &defs, limit)?;
     let mut vregs = function.vregs.clone();
     let regs = kernel_regs(&mut vregs, plan.src_ty.clone(), plan.dst_ty.clone());
     let binds = binds_for(&defs, iv, regs.idx, &regs, &plan, limit_reg);

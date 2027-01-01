@@ -100,7 +100,11 @@ fn push_step(out: &mut Vec<MicroStep>, signature: Option<String>, spec: String) 
     if name.is_empty() {
         return;
     }
-    out.push(MicroStep { name, signature, spec });
+    out.push(MicroStep {
+        name,
+        signature,
+        spec,
+    });
 }
 
 fn slice_steps(
@@ -109,41 +113,42 @@ fn slice_steps(
     clauses: &[String],
     spec: &str,
 ) -> Vec<MicroStep> {
-    let validate = clauses
-        .first()
-        .cloned()
-        .unwrap_or_else(|| spec.to_owned());
+    let validate = clauses.first().cloned().unwrap_or_else(|| spec.to_owned());
     let core = clauses
         .get(1)
         .or_else(|| clauses.last())
         .cloned()
         .unwrap_or_else(|| spec.to_owned());
-    let finalize = clauses
-        .last()
-        .cloned()
-        .unwrap_or_else(|| spec.to_owned());
+    let finalize = clauses.last().cloned().unwrap_or_else(|| spec.to_owned());
     let ret = contract.return_type.trim();
     let guard_name = format!("{}_step1", contract.name);
     let chain_name = format!("{}_step2", contract.name);
     let pack_name = format!("{}_step3", contract.name);
     let mut steps = Vec::new();
-    let first = helper_signature(&task.signature, &guard_name).map(|base| replace_return(&base, "bool"));
+    let first =
+        helper_signature(&task.signature, &guard_name).map(|base| replace_return(&base, "bool"));
     push_step(
         &mut steps,
         first,
-        format!("{validate}. Validate bounds and lengths before the loop; return true only for valid inputs."),
+        format!(
+            "{validate}. Validate bounds and lengths before the loop; return true only for valid inputs."
+        ),
     );
     let second = chained_signature(&task.signature, contract, &chain_name, Some("bool"), 0, ret);
     push_step(
         &mut steps,
         second,
-        format!("{core}. Consume previous validation result and original parameters; use every parameter."),
+        format!(
+            "{core}. Consume previous validation result and original parameters; use every parameter."
+        ),
     );
     let third = chained_signature(&task.signature, contract, &pack_name, Some(ret), 0, ret);
     push_step(
         &mut steps,
         third,
-        format!("{finalize}. Consume previous result and original parameters; finalize and pack the result."),
+        format!(
+            "{finalize}. Consume previous result and original parameters; finalize and pack the result."
+        ),
     );
     steps
 }
@@ -162,7 +167,9 @@ fn scalar_steps(task: &AgentTask, contract: &Contract, clauses: &[String]) -> Ve
         let spec = if index == 0 {
             clause.clone()
         } else {
-            format!("{clause}. Consume previous result `prev` together with every original parameter.")
+            format!(
+                "{clause}. Consume previous result `prev` together with every original parameter."
+            )
         };
         push_step(&mut steps, signature, spec);
     }

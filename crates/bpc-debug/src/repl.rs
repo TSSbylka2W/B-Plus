@@ -240,10 +240,7 @@ impl Session {
             block: step.block,
             instr: step.instr,
         };
-        if self.started
-            && matches!(self.mode, StepMode::Continue)
-            && self.breakpoints.is_empty()
-        {
+        if self.started && matches!(self.mode, StepMode::Continue) && self.breakpoints.is_empty() {
             return self.resume_action();
         }
         let line = self.info.line_at_slot(slot, step.block, step.instr);

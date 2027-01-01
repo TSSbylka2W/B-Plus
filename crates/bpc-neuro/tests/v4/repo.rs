@@ -1,4 +1,4 @@
-﻿use super::support::benchmark_root;
+use super::support::benchmark_root;
 use bpc_neuro::repo_synth::{RepoConfig, run_repo_synth};
 use bpc_neuro::verify_pool::CodeLanguage;
 use std::fs;
@@ -60,7 +60,6 @@ pub fn run() -> (bool, String) {
                 eprintln!(
                     "v4-repo-six unsolved modules={} passed={} failed={} diagnostics={}",
                     report.modules,
-
                     report.passed,
                     report.failed,
                     first.chars().take(160).collect::<String>()

@@ -1,7 +1,5 @@
 use crate::error::CliError;
-use crate::neuro_http::{
-    Request, read_request, respond, respond_json, sse_event, start_sse,
-};
+use crate::neuro_http::{Request, read_request, respond, respond_json, sse_event, start_sse};
 use crate::neuro_json::{Json, escape, last_user_prompt, parse};
 use crate::neuro_serve_model::{ServeModel, complete_model};
 use std::io;
@@ -61,7 +59,12 @@ fn truncate_query(prompt: &str) -> String {
     prompt.chars().take(MAX_QUERY_CHARS).collect()
 }
 
-fn completion_body(model: &str, content: &str, prompt_tokens: usize, completion_tokens: usize) -> String {
+fn completion_body(
+    model: &str,
+    content: &str,
+    prompt_tokens: usize,
+    completion_tokens: usize,
+) -> String {
     let total = prompt_tokens.saturating_add(completion_tokens);
     format!(
         "{{\"id\":\"chatcmpl-neuro\",\"object\":\"chat.completion\",\"created\":0,\"model\":\"{}\",\"choices\":[{{\"index\":0,\"message\":{{\"role\":\"assistant\",\"content\":\"{}\"}},\"finish_reason\":\"stop\"}}],\"usage\":{{\"prompt_tokens\":{prompt_tokens},\"completion_tokens\":{completion_tokens},\"total_tokens\":{total}}}}}",
@@ -159,13 +162,7 @@ fn chat_completion(stream: &mut TcpStream, body: &[u8], shared: &Shared) -> io::
         return outcome;
     }
     if let Some(blueprint) = crate::neuro_code_agent::extract_blueprint(&prompt) {
-        return agent_chat(
-            stream,
-            blueprint.as_bytes(),
-            shared,
-            model_id,
-            stream_mode,
-        );
+        return agent_chat(stream, blueprint.as_bytes(), shared, model_id, stream_mode);
     }
     let query = truncate_query(&prompt);
     let Some(model) = shared.model.as_ref() else {
@@ -208,7 +205,11 @@ fn agent_task(stream: &mut TcpStream, body: &[u8], shared: &Shared) -> io::Resul
         }
     };
     match crate::neuro_code_agent::execute(&shared.root, &task) {
-        Ok(outcome) => respond_json(stream, 200, &crate::neuro_code_agent::outcome_json(&outcome)),
+        Ok(outcome) => respond_json(
+            stream,
+            200,
+            &crate::neuro_code_agent::outcome_json(&outcome),
+        ),
         Err(error) => {
             let payload = format!("{{\"error\":\"{}\"}}", escape(&format!("{error:?}")));
             respond_json(stream, 500, &payload)

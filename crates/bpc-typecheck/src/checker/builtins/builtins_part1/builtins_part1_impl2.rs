@@ -1,4 +1,4 @@
-use super::{Checker, Ty, IntKind};
+use super::{Checker, IntKind, Ty};
 impl Checker<'_> {
     pub(crate) fn declare_ffi_builtins(&mut self) {
         let i64_ty = Ty::Int(IntKind::I64);

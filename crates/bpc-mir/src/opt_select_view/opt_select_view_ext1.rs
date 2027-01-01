@@ -1,4 +1,7 @@
-use super::{MirFunction, HashMap, MirVReg, BranchView, HashSet, MirTerminator, speculatable, written_dest, MirInstr, MirConst};
+use super::{
+    BranchView, HashMap, HashSet, MirConst, MirFunction, MirInstr, MirTerminator, MirVReg,
+    speculatable, written_dest,
+};
 pub fn branch_view(
     function: &MirFunction,
     start: usize,

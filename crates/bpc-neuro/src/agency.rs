@@ -183,7 +183,8 @@ impl AgencyDrive {
         distortion: Option<&crate::semantic_topology::Distortion>,
     ) -> Option<Initiative> {
         self.cycles = self.cycles.saturating_add(1);
-        if let Some(record) = distortion.filter(|_| neuromod.is_pain() || neuromod.deception_active())
+        if let Some(record) =
+            distortion.filter(|_| neuromod.is_pain() || neuromod.deception_active())
         {
             let kind = InitiativeKind::ConfessDistortion;
             self.last_urgency = 1.0;
@@ -215,7 +216,9 @@ impl AgencyDrive {
             });
         }
         let contradiction = spontaneous.filter(|item| item.kind == SpontaneousKind::Contradiction);
-        let mut urgency = step.unresolved.mul_add(0.55, neuromod.effort_charge() * 0.25);
+        let mut urgency = step
+            .unresolved
+            .mul_add(0.55, neuromod.effort_charge() * 0.25);
         urgency = step.energy.mul_add(0.10, urgency);
         if contradiction.is_some() {
             urgency += 0.40;

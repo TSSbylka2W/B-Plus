@@ -59,12 +59,14 @@ pub fn invalidate_token_logits(layers: &[usize]) {
         STALE.store(true, Ordering::SeqCst);
         return;
     }
-    let mut shared = dirty_slot()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    for &layer in layers {
-        if !shared.contains(&layer) {
-            shared.push(layer);
+    {
+        let mut shared = dirty_slot()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for &layer in layers {
+            if !shared.contains(&layer) {
+                shared.push(layer);
+            }
         }
     }
     STALE.store(true, Ordering::SeqCst);
@@ -77,8 +79,10 @@ fn take_dirty() -> Vec<usize> {
     std::mem::take(&mut *shared)
 }
 
-fn dirty_rows_slot() -> &'static Mutex<Vec<(usize, Vec<usize>)>> {
-    static ROWS: OnceLock<Mutex<Vec<(usize, Vec<usize>)>>> = OnceLock::new();
+type RowsSlot = Mutex<Vec<(usize, Vec<usize>)>>;
+
+fn dirty_rows_slot() -> &'static RowsSlot {
+    static ROWS: OnceLock<RowsSlot> = OnceLock::new();
     ROWS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
@@ -86,14 +90,16 @@ pub fn invalidate_token_logits_rows(layers: &[(usize, Vec<usize>)]) {
     if layers.is_empty() {
         return;
     }
-    let mut guard = dirty_rows_slot()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    for (layer, rows) in layers {
-        if let Some(slot) = guard.iter_mut().find(|item| item.0 == *layer) {
-            slot.1.extend(rows.iter().copied());
-        } else {
-            guard.push((*layer, rows.clone()));
+    {
+        let mut guard = dirty_rows_slot()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (layer, rows) in layers {
+            if let Some(slot) = guard.iter_mut().find(|item| item.0 == *layer) {
+                slot.1.extend(rows.iter().copied());
+            } else {
+                guard.push((*layer, rows.clone()));
+            }
         }
     }
     STALE.store(true, Ordering::SeqCst);

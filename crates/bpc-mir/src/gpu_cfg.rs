@@ -81,10 +81,7 @@ pub fn can_exit(function: &MirFunction) -> Vec<bool> {
             if exits[block] {
                 continue;
             }
-            if successors(function, block)
-                .iter()
-                .any(|next| exits[*next])
-            {
+            if successors(function, block).iter().any(|next| exits[*next]) {
                 exits[block] = true;
                 changed = true;
             }
@@ -131,11 +128,7 @@ pub fn postdominators(function: &MirFunction) -> Vec<Vec<bool>> {
     }
 }
 
-pub fn immediate_postdominator(
-    block: usize,
-    post: &[Vec<bool>],
-    exits: &[bool],
-) -> Option<usize> {
+pub fn immediate_postdominator(block: usize, post: &[Vec<bool>], exits: &[bool]) -> Option<usize> {
     if !exits.get(block).copied().unwrap_or(false) {
         return None;
     }
@@ -152,11 +145,7 @@ pub fn immediate_postdominator(
     best.map(|(candidate, _)| candidate)
 }
 
-pub fn control_dependent(
-    function: &MirFunction,
-    branch: usize,
-    join: Option<usize>,
-) -> Vec<bool> {
+pub fn control_dependent(function: &MirFunction, branch: usize, join: Option<usize>) -> Vec<bool> {
     let count = function.blocks.len();
     let mut marked = vec![false; count];
     let mut stack = successors(function, branch);

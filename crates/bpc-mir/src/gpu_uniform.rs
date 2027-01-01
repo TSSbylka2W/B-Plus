@@ -14,7 +14,10 @@ pub fn analyze(
     builtins: &HashMap<FunctionId, BuiltinFunction>,
 ) -> Uniformity {
     let count = function.blocks.len();
-    let calls = GpuCalls { builtins: builtins.clone(), refs };
+    let calls = GpuCalls {
+        builtins: builtins.clone(),
+        refs,
+    };
     let entries = uniform_entries(function, refs, builtins);
     let exits = crate::gpu_cfg::can_exit(function);
     let post = crate::gpu_cfg::postdominators(function);
@@ -53,9 +56,11 @@ pub fn analyze(
         if !reachable[block] || !divergent[block] {
             continue;
         }
-        if function.blocks[block].instrs.iter().any(|instr| {
-            call_builtin(instr, refs, builtins) == Some(BuiltinFunction::GpuBarrier)
-        }) {
+        if function.blocks[block]
+            .instrs
+            .iter()
+            .any(|instr| call_builtin(instr, refs, builtins) == Some(BuiltinFunction::GpuBarrier))
+        {
             barrier_blocks.push(block);
         }
     }
@@ -81,7 +86,10 @@ fn uniform_entries(
         initial.insert(sret, true);
     }
     entries[entry] = Some(initial);
-    let calls = GpuCalls { builtins: builtins.clone(), refs };
+    let calls = GpuCalls {
+        builtins: builtins.clone(),
+        refs,
+    };
     for _ in 0..128 {
         let mut changed = false;
         for block in 0..count {
@@ -100,7 +108,10 @@ fn uniform_entries(
     entries
 }
 
-fn join_entry(target: &mut Option<HashMap<MirVReg, bool>>, incoming: &HashMap<MirVReg, bool>) -> bool {
+fn join_entry(
+    target: &mut Option<HashMap<MirVReg, bool>>,
+    incoming: &HashMap<MirVReg, bool>,
+) -> bool {
     let Some(target) = target else {
         *target = Some(incoming.clone());
         return true;
@@ -130,11 +141,7 @@ fn transfer_block(
     state
 }
 
-fn uniform_value(
-    instr: &MirInstr,
-    state: &HashMap<MirVReg, bool>,
-    calls: &GpuCalls<'_>,
-) -> bool {
+fn uniform_value(instr: &MirInstr, state: &HashMap<MirVReg, bool>, calls: &GpuCalls<'_>) -> bool {
     match instr {
         MirInstr::Const { .. }
         | MirInstr::FuncAddr { .. }
@@ -235,4 +242,3 @@ pub fn is_gpu_kind(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::GpuDp4a
     )
 }
-

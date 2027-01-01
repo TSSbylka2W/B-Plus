@@ -213,8 +213,9 @@ impl SpikeRuntime {
             }
             sum / f32::from(u16::try_from(lanes.max(1)).unwrap_or(1))
         });
-        let last_spike_micros =
-            std::array::from_fn(|index| self.shared.last_spike_micros[index].load(Ordering::Acquire));
+        let last_spike_micros = std::array::from_fn(|index| {
+            self.shared.last_spike_micros[index].load(Ordering::Acquire)
+        });
         let total = self.shared.spikes_total.load(Ordering::Relaxed);
         let previous = self.seen_spikes.swap(total, Ordering::Relaxed);
         let delta = u32::try_from(total.saturating_sub(previous).min(64)).unwrap_or(64);

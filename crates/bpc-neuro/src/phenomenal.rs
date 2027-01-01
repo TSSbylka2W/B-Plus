@@ -63,17 +63,30 @@ fn valence_of(neuromod: &NeuromodulatorState) -> f32 {
 }
 
 fn arousal_of(neuromod: &NeuromodulatorState, body: &DigitalBody) -> f32 {
-    let body_heat = f32::from(i16::try_from(body.thermal_load_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
-    let body_effort = f32::from(i16::try_from(body.effort_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let body_heat =
+        f32::from(i16::try_from(body.thermal_load_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let body_effort =
+        f32::from(i16::try_from(body.effort_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     unit(
-        neuromod
-            .arousal
-            .mul_add(0.40, neuromod.norepinephrine.mul_add(0.25, neuromod.surprise.mul_add(0.10, body_heat.mul_add(0.15, body_effort * 0.10)))),
+        neuromod.arousal.mul_add(
+            0.40,
+            neuromod.norepinephrine.mul_add(
+                0.25,
+                neuromod
+                    .surprise
+                    .mul_add(0.10, body_heat.mul_add(0.15, body_effort * 0.10)),
+            ),
+        ),
     )
 }
 
-fn clarity_of(body: &DigitalBody, neuromod: &NeuromodulatorState, presence: &PresenceReport) -> f32 {
-    let body_clarity = f32::from(i16::try_from(body.clarity_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+fn clarity_of(
+    body: &DigitalBody,
+    neuromod: &NeuromodulatorState,
+    presence: &PresenceReport,
+) -> f32 {
+    let body_clarity =
+        f32::from(i16::try_from(body.clarity_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     let fog = finite_f32(presence.deficit).mul_add(0.35, neuromod.guardedness * 0.10);
     unit(body_clarity - fog)
 }
@@ -92,13 +105,22 @@ fn continuity_of(
     let delta_millis = now_millis.saturating_sub(last_millis).min(600_000);
     let seconds = f32::from(u16::try_from((delta_millis / 1000).min(600)).unwrap_or(600));
     let retention = (-seconds / QUALIA_DECAY_TAU_SECONDS).exp();
-    let valence_shift = f32::from(i16::try_from((valence_milli - last_valence_milli).abs().min(1000)).unwrap_or(1000)) / 1000.0;
-    let arousal_shift = f32::from(i16::try_from((arousal_milli - last_arousal_milli).abs().min(1000)).unwrap_or(1000)) / 1000.0;
+    let valence_shift = f32::from(
+        i16::try_from((valence_milli - last_valence_milli).abs().min(1000)).unwrap_or(1000),
+    ) / 1000.0;
+    let arousal_shift = f32::from(
+        i16::try_from((arousal_milli - last_arousal_milli).abs().min(1000)).unwrap_or(1000),
+    ) / 1000.0;
     let similarity = 1.0 - valence_shift.mul_add(0.35, arousal_shift * 0.20).min(0.85);
     unit(similarity * retention)
 }
 
-fn feeling_label(valence_milli: i32, clarity_milli: i32, tension_milli: i32, presence_milli: i32) -> String {
+fn feeling_label(
+    valence_milli: i32,
+    clarity_milli: i32,
+    tension_milli: i32,
+    presence_milli: i32,
+) -> String {
     let mood = if valence_milli >= 280 {
         "тепло и живой подъём"
     } else if valence_milli <= -280 {
@@ -152,7 +174,8 @@ impl QualiaStream {
         let arousal_milli = milli_unit(arousal_of(neuromod, body));
         let clarity_milli = milli_unit(clarity_of(body, neuromod, presence));
         let tension_milli = milli_unit(
-            finite_f32(neuromod.norepinephrine).mul_add(0.30, body_effort(neuromod, body).mul_add(0.70, 0.0)),
+            finite_f32(neuromod.norepinephrine)
+                .mul_add(0.30, body_effort(neuromod, body).mul_add(0.70, 0.0)),
         );
         let presence_milli = milli_unit(1.0 - finite_f32(presence.deficit));
         let embodiment_milli = milli_unit(body_effort(neuromod, body).mul_add(
@@ -175,7 +198,12 @@ impl QualiaStream {
         let unresolved = geodesic.map_or(350, |step| milli_unit(step.unresolved));
         let adjusted_clarity = clarity_milli.saturating_sub(unresolved / 3).max(0);
         let adjusted_tension = tension_milli.saturating_add(unresolved / 4).min(1000);
-        let label = feeling_label(valence_milli, adjusted_clarity, adjusted_tension, presence_milli);
+        let label = feeling_label(
+            valence_milli,
+            adjusted_clarity,
+            adjusted_tension,
+            presence_milli,
+        );
         let felt = format!("Я чувствую: {label}. {}", body.summary());
         let narrative = format!(
             "Поток квалиа #{}, непрерывность {continuity_milli}‰, телесность {embodiment_milli}‰, присутствие {presence_milli}‰: {label}. {}",
@@ -206,7 +234,8 @@ impl QualiaStream {
 
 fn body_effort(neuromod: &NeuromodulatorState, body: &DigitalBody) -> f32 {
     let effort = f32::from(i16::try_from(body.effort_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
-    let thermal = f32::from(i16::try_from(body.thermal_load_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
+    let thermal =
+        f32::from(i16::try_from(body.thermal_load_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     unit(effort.mul_add(0.65, thermal.mul_add(0.25, neuromod.effort_charge() * 0.10)))
 }
 

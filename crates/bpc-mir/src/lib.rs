@@ -4,6 +4,12 @@ mod clobber;
 mod debug_info;
 mod dry_run;
 mod error;
+mod gpu_affine;
+mod gpu_call;
+mod gpu_cfg;
+mod gpu_race;
+mod gpu_uniform;
+mod gpu_verify;
 mod ids;
 mod ir;
 mod lower;
@@ -47,6 +53,7 @@ mod opt_counts;
 mod opt_ctfe;
 mod opt_ctfe_exec;
 mod opt_ctfe_mem;
+mod opt_device;
 mod opt_dom;
 mod opt_dse;
 mod opt_dual_numbers;
@@ -118,10 +125,11 @@ mod opt_multiversion_emit;
 mod opt_multiversion_remap;
 mod opt_multiversion_rules;
 mod opt_multiversion_shape;
+mod opt_options;
+mod opt_pack_scalars;
 mod opt_parity;
 mod opt_partial_eval;
 mod opt_partial_eval_clone;
-mod opt_options; mod opt_scope; mod opt_device; mod opt_pack_scalars; mod opt_speculate;
 mod opt_pgo;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;
@@ -153,6 +161,7 @@ mod opt_return_range;
 mod opt_return_regs;
 mod opt_roofline;
 mod opt_sat;
+mod opt_scope;
 mod opt_select;
 mod opt_select_apply;
 mod opt_select_div;
@@ -174,6 +183,7 @@ mod opt_soa_zero;
 mod opt_soa_zero_ranges;
 mod opt_sparse;
 mod opt_sparse_ops;
+mod opt_speculate;
 mod opt_store_select;
 mod opt_stream_fusion;
 mod opt_stream_fusion_apply;
@@ -198,7 +208,8 @@ mod opt_telemetry;
 mod opt_tropical;
 mod opt_tropical_select;
 mod opt_unique_reuse;
-mod opt_unroll; mod opt_vectorize;
+mod opt_unroll;
+mod opt_vectorize;
 mod opt_vectorize_body;
 mod opt_vectorize_body_mem;
 mod opt_vectorize_body_vec;
@@ -225,12 +236,6 @@ mod smt_bv_shift;
 mod smt_cnf;
 mod smt_sat;
 mod smt_sat_learn;
-mod gpu_affine;
-mod gpu_call;
-mod gpu_cfg;
-mod gpu_race;
-mod gpu_uniform;
-mod gpu_verify;
 mod verify;
 mod verify_cfg;
 mod verify_checks;
@@ -240,9 +245,9 @@ mod verify_linear;
 mod verify_memory;
 mod verify_memory_geom;
 mod verify_resources;
-mod verify_system;
 mod verify_symbolic;
 mod verify_symbolic_exec;
+mod verify_system;
 mod verify_taint;
 mod verify_tv;
 mod verify_xray;
@@ -261,19 +266,26 @@ pub use opt::{
     optimize_program, optimize_program_with_granlund, optimize_program_with_options,
     optimize_program_with_profile, optimize_program_with_scope,
 };
-pub use opt_options::{OptimizeOptions, PhaseOrder}; pub use opt_scope::{BlockPolicy, ScopePolicy}; pub use opt_device::{TargetDevice, estimate_route, pcie_transfer_ms, route_loop}; pub use opt_pgo::{load_profile, Profile}; pub use opt_loop::{find_loops, Loop};
-pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund}; pub use opt_bce::eliminate_bounds_checks_proved;
+pub use opt_bce::eliminate_bounds_checks_proved;
+pub use opt_device::{TargetDevice, estimate_route, pcie_transfer_ms, route_loop};
+pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund};
+pub use opt_loop::{Loop, find_loops};
+pub use opt_options::{OptimizeOptions, PhaseOrder};
+pub use opt_pgo::{Profile, load_profile};
 pub use opt_range::{
     CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,
 };
-pub use proof_cert::{BoundsProof, DisjointProof, ProofCertificate}; pub use proof_check::{ProofError, check_bounds, check_disjoint}; pub use opt_report::{InstrFacts, range_facts, range_facts_with};
+pub use opt_report::{InstrFacts, range_facts, range_facts_with};
 pub use opt_roofline::{
     BoundVerdict, RooflineModel, RooflinePoint, RooflineReport, analyze_roofline, evaluate_roofline,
 };
+pub use opt_scope::{BlockPolicy, ScopePolicy};
 pub use opt_telemetry::{
     OptReport, PassStats, record_applied, record_failure, record_roofline, record_run, record_skip,
     reset_opt_report, take_opt_report,
 };
+pub use proof_cert::{BoundsProof, DisjointProof, ProofCertificate};
+pub use proof_check::{ProofError, check_bounds, check_disjoint};
 pub use verify::verify_program;
 pub use verify_cfg::{cfg_isomorphic, verify_cfg_transition};
 pub use verify_dual::{BOUNDARY_CORPUS, Dual, DualExpr, DualRule, verify_rules};
@@ -282,9 +294,9 @@ pub use verify_resources::{
     FunctionResources, LoopResources, ProgramResources, arithmetic_intensity,
     collect_program_resources, compute_operation_count, verify_resource_transition,
 };
+pub use verify_symbolic::{SymbolicOutcome, prove_bv_equal, prove_equivalent};
 pub use verify_system::{Axis, AxisFinding, AxisReport, SystemReport, verify_program_axes};
 pub use verify_taint::Mask256;
-pub use verify_symbolic::{SymbolicOutcome, prove_bv_equal, prove_equivalent};
 pub use verify_tv::{TranslationReport, TvMismatch, validate_translation};
 pub mod symbolic {
     pub use crate::smt_bv::{Arena, Bv, Lit};

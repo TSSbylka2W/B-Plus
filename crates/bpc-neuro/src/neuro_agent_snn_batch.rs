@@ -31,7 +31,7 @@ fn add_row(logits: &mut [i64], row: &[i64], sign: i64) {
     }
 }
 
-fn seed_of(index: usize, salt: usize, header_hash: u32, task_hash: u32) -> u32 {
+pub(super) fn seed_of(index: usize, salt: usize, header_hash: u32, task_hash: u32) -> u32 {
     hash_word(
         usize_to_u32(salt)
             .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
@@ -40,7 +40,7 @@ fn seed_of(index: usize, salt: usize, header_hash: u32, task_hash: u32) -> u32 {
     )
 }
 
-fn finish_text(beam: &Beam, language: CodeLanguage) -> String {
+pub(super) fn finish_text(beam: &Beam, language: CodeLanguage) -> String {
     let mut text = beam.text.clone();
     if language == CodeLanguage::Rust {
         text = text.replace("return ", "    ");
@@ -90,7 +90,7 @@ pub fn bump_exploration_scale(step: i64) {
     set_exploration_scale(current.saturating_add(step));
 }
 
-fn lane_temperature(index: usize, batch: usize) -> i64 {
+pub(super) fn lane_temperature(index: usize, batch: usize) -> i64 {
     let low = (batch / 16).max(1);
     let mid = (batch / 2).max(low);
     let high = (batch * 3 / 4).max(mid);
@@ -106,12 +106,7 @@ fn lane_temperature(index: usize, batch: usize) -> i64 {
     base.saturating_mul(exploration_scale()) / 1000
 }
 
-fn choose_all(
-    input: &BatchInput<'_>,
-    beams: &mut [Beam],
-    seeds: &[u32],
-    step: usize,
-) -> Vec<bool> {
+fn choose_all(input: &BatchInput<'_>, beams: &mut [Beam], seeds: &[u32], step: usize) -> Vec<bool> {
     use rayon::prelude::*;
     let total = beams.len();
     beams
@@ -150,7 +145,7 @@ fn row_index(token: u32, position: usize, neurons: u32) -> u32 {
         .wrapping_rem(neurons.max(1))
 }
 
-fn collect_rows(
+pub(super) fn collect_rows(
     beams: &[Beam],
     advanced: &[bool],
     neurons: u32,
@@ -158,15 +153,16 @@ fn collect_rows(
     let mut rows: Vec<u32> = Vec::new();
     let mut slot_map: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
     let mut ops: Vec<(usize, usize, i8)> = Vec::new();
-    let slot_for = |row: u32, rows: &mut Vec<u32>, slot_map: &mut std::collections::HashMap<u32, usize>| {
-        if let Some(&slot) = slot_map.get(&row) {
-            return slot;
-        }
-        let slot = rows.len();
-        rows.push(row);
-        slot_map.insert(row, slot);
-        slot
-    };
+    let slot_for =
+        |row: u32, rows: &mut Vec<u32>, slot_map: &mut std::collections::HashMap<u32, usize>| {
+            if let Some(&slot) = slot_map.get(&row) {
+                return slot;
+            }
+            let slot = rows.len();
+            rows.push(row);
+            slot_map.insert(row, slot);
+            slot
+        };
     for (index, beam) in beams.iter().enumerate() {
         if advanced.get(index).copied() != Some(true) {
             continue;
@@ -176,7 +172,11 @@ fn collect_rows(
             let Some(&token) = beam.tokens.get(position) else {
                 break;
             };
-            let slot = slot_for(row_index(token, position, neurons), &mut rows, &mut slot_map);
+            let slot = slot_for(
+                row_index(token, position, neurons),
+                &mut rows,
+                &mut slot_map,
+            );
             ops.push((index, slot, 1));
             if position >= CONTEXT_TOKEN_LIMIT {
                 let old_position = position.saturating_sub(CONTEXT_TOKEN_LIMIT);
@@ -194,7 +194,7 @@ fn collect_rows(
     (rows, ops)
 }
 
-fn apply_rows(
+pub(super) fn apply_rows(
     beams: &mut [Beam],
     advanced: &[bool],
     ops: &[(usize, usize, i8)],

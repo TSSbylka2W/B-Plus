@@ -86,11 +86,18 @@ where
         backend,
         release,
         profile,
-        freestanding,
-        opt_report,
+        toggles: CompileToggles {
+            freestanding,
+            opt_report,
+        },
         free,
     };
     finish_compile(spec, build)
+}
+
+struct CompileToggles {
+    freestanding: bool,
+    opt_report: bool,
 }
 
 struct CompileSpec {
@@ -100,8 +107,7 @@ struct CompileSpec {
     backend: Option<Backend>,
     release: bool,
     profile: bool,
-    freestanding: bool,
-    opt_report: bool,
+    toggles: CompileToggles,
     free: crate::args_free::FreeOptions,
 }
 
@@ -113,8 +119,10 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
         backend,
         release,
         profile,
-        freestanding,
-        opt_report,
+        toggles: CompileToggles {
+            freestanding,
+            opt_report,
+        },
         free,
     } = spec;
     let free_flags = free.flat || free.base.is_some() || free.entry.is_some();

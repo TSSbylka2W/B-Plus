@@ -57,11 +57,7 @@ fn signature_for(language: CodeLanguage, function: &FunctionNode) -> String {
         CodeLanguage::Rust => "pub fn ",
         CodeLanguage::BPlus => "fn ",
     };
-    format!(
-        "{prefix}{}({}){arrow}",
-        function.name,
-        params.join(", ")
-    )
+    format!("{prefix}{}({}){arrow}", function.name, params.join(", "))
 }
 
 pub fn build_task(

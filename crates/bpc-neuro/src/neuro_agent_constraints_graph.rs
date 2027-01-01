@@ -17,7 +17,11 @@ fn tuple_inner(ty: &str) -> Option<&str> {
 
 fn edge_types(ty: &str) -> Option<Vec<&str>> {
     let inner = tuple_inner(ty)?;
-    let parts: Vec<&str> = inner.split(',').map(str::trim).filter(|part| !part.is_empty()).collect();
+    let parts: Vec<&str> = inner
+        .split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
     Some(parts)
 }
 
@@ -29,7 +33,9 @@ fn find_count_param<'a>(contract: &'a Contract, text: &str) -> Option<&'a str> {
         .iter()
         .find(|(name, ty)| {
             matches!(ty.trim(), "usize" | "u64" | "u32")
-                && (size_names.iter().any(|item| name.eq_ignore_ascii_case(item))
+                && (size_names
+                    .iter()
+                    .any(|item| name.eq_ignore_ascii_case(item))
                     || lower.contains("vertices")
                     || lower.contains("graph"))
         })
@@ -76,7 +82,10 @@ fn dijkstra_source(task: &AgentTask, contract: &Contract, text: &str) -> Option<
         .strip_prefix("Vec<")
         .and_then(|rest| rest.strip_suffix('>'))?
         .trim();
-    if !matches!(weight_type, "i64" | "i32" | "isize" | "u64" | "u32" | "usize") {
+    if !matches!(
+        weight_type,
+        "i64" | "i32" | "isize" | "u64" | "u32" | "usize"
+    ) {
         return None;
     }
     let n = find_count_param(contract, text)?;
@@ -87,12 +96,9 @@ fn dijkstra_source(task: &AgentTask, contract: &Contract, text: &str) -> Option<
     if parts.get(2).copied() != Some(weight_type) {
         return None;
     }
-    let source_name = contract
-        .params
-        .iter()
-        .find_map(|(name, ty)| {
-            (ty.trim() == "usize" && name != n && (name != edges)).then_some(name.as_str())
-        })?;
+    let source_name = contract.params.iter().find_map(|(name, ty)| {
+        (ty.trim() == "usize" && name != n && (name != edges)).then_some(name.as_str())
+    })?;
     let max_expr = if weight_type.starts_with('u') {
         format!("{weight_type}::MAX")
     } else {

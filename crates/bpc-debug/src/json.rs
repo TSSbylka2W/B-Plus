@@ -201,12 +201,16 @@ impl Parser<'_> {
         self.expect(b'"')?;
         let mut out = String::new();
         loop {
-            let byte = self.peek().ok_or_else(|| "unterminated string".to_owned())?;
+            let byte = self
+                .peek()
+                .ok_or_else(|| "unterminated string".to_owned())?;
             self.pos += 1;
             match byte {
                 b'"' => return Ok(out),
                 b'\\' => {
-                    let escaped = self.peek().ok_or_else(|| "unterminated escape".to_owned())?;
+                    let escaped = self
+                        .peek()
+                        .ok_or_else(|| "unterminated escape".to_owned())?;
                     self.pos += 1;
                     match escaped {
                         b'"' => out.push('"'),

@@ -3,12 +3,8 @@ use std::fmt::Write as _;
 mod arch;
 
 pub const ARCHETYPES: usize = 4;
-pub const ARCHETYPE_NAMES: [&str; ARCHETYPES] = [
-    "reduce_loop",
-    "range_checks",
-    "bit_fields",
-    "matrix_pass",
-];
+pub const ARCHETYPE_NAMES: [&str; ARCHETYPES] =
+    ["reduce_loop", "range_checks", "bit_fields", "matrix_pass"];
 const TARGET_OPS: i64 = 20_000_000;
 
 #[derive(Clone, Debug)]
@@ -57,12 +53,7 @@ fn rust_source(decls: &str, work: &str, repeat: i64) -> String {
     out
 }
 
-pub fn build_task(
-    name: &str,
-    archetype: usize,
-    difficulty: usize,
-    bits: u64,
-) -> SynthTask {
+pub fn build_task(name: &str, archetype: usize, difficulty: usize, bits: u64) -> SynthTask {
     let archetype = archetype % ARCHETYPES;
     let body = build_body(archetype, difficulty, bits);
     let repeat = repeat_count(body.est_ops);

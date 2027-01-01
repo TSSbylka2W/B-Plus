@@ -1,4 +1,7 @@
-use super::{ParamKind, EngineResult, param_kind, pattern_bytes, GPU_BUFFER_BYTES, gpu_scalar, vm_scalar, MirProgram, hash_buffers, temp_path, Command, GPU_UNAVAILABLE};
+use super::{
+    Command, EngineResult, GPU_BUFFER_BYTES, GPU_UNAVAILABLE, MirProgram, ParamKind, gpu_scalar,
+    hash_buffers, param_kind, pattern_bytes, temp_path, vm_scalar,
+};
 use bpc_rt::nvcuda::{CudaModule, DeviceBuffer, KernelArgument};
 
 pub fn cuda_kernel_kinds(kernel: &bpc_mir::MirFunction) -> Result<Vec<ParamKind>, EngineResult> {
@@ -57,7 +60,8 @@ pub fn cuda_call_arguments<'a>(
             next_buffer += 1;
         } else {
             call.gpu.push(gpu_scalar(*kind));
-            call.vm.push(bpc_vm::KernelArgument::Scalar(vm_scalar(*kind)));
+            call.vm
+                .push(bpc_vm::KernelArgument::Scalar(vm_scalar(*kind)));
         }
     }
     Ok(call)
@@ -131,7 +135,11 @@ pub fn verify_cuda_kernel(
     Ok(format!("{}:{:016x}", kernel.name, actual_hash))
 }
 
-pub fn run_cuda_gpu(program: &MirProgram, cuda: &bpc_rt::nvcuda::NvCuda, source: &str) -> EngineResult {
+pub fn run_cuda_gpu(
+    program: &MirProgram,
+    cuda: &bpc_rt::nvcuda::NvCuda,
+    source: &str,
+) -> EngineResult {
     let kernels: Vec<&bpc_mir::MirFunction> = program
         .functions
         .iter()

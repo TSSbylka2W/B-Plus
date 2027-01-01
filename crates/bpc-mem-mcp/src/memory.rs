@@ -93,7 +93,12 @@ pub fn context_tool(target: &str) -> Result<String, String> {
     let root = vault_root();
     let _ = sync_if_stale(&root);
     let vault = open_vault(&root);
-    Ok(context_in_root(&root, &vault, target, default_context_limit()))
+    Ok(context_in_root(
+        &root,
+        &vault,
+        target,
+        default_context_limit(),
+    ))
 }
 
 pub fn file_tool(

@@ -1,10 +1,13 @@
-use super::{NvCuda, SysError, load_library, DriverApi, c_int, CUDA_SUCCESS, CudaDeviceInfo, CStr, c_void, ptr, CudaModule, KernelArgument, CudaFunction, CString};
+use super::{
+    CStr, CString, CUDA_SUCCESS, CudaDeviceInfo, CudaFunction, CudaModule, DriverApi,
+    KernelArgument, NvCuda, SysError, c_int, c_void, load_library, ptr,
+};
 impl NvCuda {
     pub fn load() -> Result<Self, SysError> {
         let library = load_library().ok_or_else(|| SysError::new("nvcuda_load", 2))?;
         let api = DriverApi::load(library)?;
         Ok(Self {
-            library,
+            library: library as usize,
             api,
             context: std::cell::RefCell::new(None),
         })
@@ -42,9 +45,8 @@ impl NvCuda {
             .into_owned();
         let mut major: c_int = 0;
         let mut minor: c_int = 0;
-        let code = unsafe {
-            (self.api.device_compute_capability)(&raw mut major, &raw mut minor, device)
-        };
+        let code =
+            unsafe { (self.api.device_compute_capability)(&raw mut major, &raw mut minor, device) };
         Self::check("cuDeviceComputeCapability", code)?;
         Ok(CudaDeviceInfo {
             index,
@@ -69,7 +71,7 @@ impl NvCuda {
         Self::check("cuDevicePrimaryCtxRetain", code)?;
         let code = unsafe { (self.api.ctx_set_current)(context) };
         Self::check("cuCtxSetCurrent", code)?;
-        let previous = self.context.replace(Some((device, context)));
+        let previous = self.context.replace(Some((device, context as usize)));
         if let Some((old_device, old_context)) = previous {
             let _ = old_context;
             let code = unsafe { (self.api.device_primary_ctx_release)(old_device) };
@@ -206,7 +208,11 @@ impl NvCuda {
         Self::check("cuEventSynchronize", code)
     }
 
-    pub(crate) fn elapsed_time(&self, start: *mut c_void, end: *mut c_void) -> Result<f32, SysError> {
+    pub(crate) fn elapsed_time(
+        &self,
+        start: *mut c_void,
+        end: *mut c_void,
+    ) -> Result<f32, SysError> {
         let mut milliseconds: f32 = 0.0;
         let code = unsafe { (self.api.event_elapsed_time)(&raw mut milliseconds, start, end) };
         Self::check("cuEventElapsedTime", code)?;

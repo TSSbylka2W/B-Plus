@@ -66,7 +66,8 @@ pub fn relevant_template(
         if title_score == 0 {
             continue;
         }
-        let score = title_score * 4 + score_text(terms, &node.tags.join(" ")) * 2
+        let score = title_score * 4
+            + score_text(terms, &node.tags.join(" ")) * 2
             + score_text(terms, &node.body);
         let Some(snippet) = template_line(&node.body) else {
             continue;

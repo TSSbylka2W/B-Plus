@@ -151,7 +151,9 @@ pub fn best_value_decision(
     let mut best_value = hemisphere.value(&best);
     for index in 0..EARLY_EXIT_CANDIDATES {
         let offset = f32::from(u16::try_from(index).unwrap_or(0));
-        let heat = offset.mul_add(-EARLY_EXIT_STEP, EARLY_EXIT_START).max(EARLY_EXIT_FLOOR);
+        let heat = offset
+            .mul_add(-EARLY_EXIT_STEP, EARLY_EXIT_START)
+            .max(EARLY_EXIT_FLOOR);
         let candidate = hemisphere.sample(graph, heat, rng);
         let value = hemisphere.value(&candidate);
         if value > best_value {

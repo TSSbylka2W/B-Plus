@@ -1,6 +1,4 @@
-use super::{
-    CareSignals, PROACTIVE_CARE_COOLDOWN_CYCLES, ProactiveCareMonitor,
-};
+use super::{CareSignals, PROACTIVE_CARE_COOLDOWN_CYCLES, ProactiveCareMonitor};
 
 #[test]
 fn proactive_care_reacts_to_creator_overload_and_respects_cooldown() {

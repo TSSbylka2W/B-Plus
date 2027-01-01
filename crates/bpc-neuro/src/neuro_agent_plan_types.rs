@@ -82,9 +82,7 @@ impl TaskPlan {
     }
 
     pub fn primary_type(&self) -> &str {
-        self.params
-            .first()
-            .map_or("i64", |(_, ty)| ty.as_str())
+        self.params.first().map_or("i64", |(_, ty)| ty.as_str())
     }
 
     pub fn second_param(&self) -> Option<&str> {
@@ -96,9 +94,7 @@ impl TaskPlan {
             .iter()
             .find(|(_, ty)| {
                 let trimmed = ty.trim();
-                trimmed.starts_with('[')
-                    || trimmed.starts_with("&[")
-                    || trimmed.starts_with("Vec<")
+                trimmed.starts_with('[') || trimmed.starts_with("&[") || trimmed.starts_with("Vec<")
             })
             .map(|(name, ty)| (name.as_str(), ty.as_str()))
     }

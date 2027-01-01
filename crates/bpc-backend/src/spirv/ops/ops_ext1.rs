@@ -1,4 +1,10 @@
-use super::{FuncCtx, MirConst, BackendError, Ty, mask, spv_ty, BinaryOp, OP_F_NEGATE, GLSL_FMA, binary_opcode, OP_BITWISE_AND, OP_SHIFT_RIGHT_LOGICAL, OP_I_MUL, OP_I_ADD, UnaryOp, is_float_ty, OP_S_NEGATE, OP_LOGICAL_NOT, OP_NOT, OP_S_CONVERT, OP_U_CONVERT, OP_F_CONVERT, OP_CONVERT_S_TO_F, OP_CONVERT_U_TO_F, OP_CONVERT_F_TO_S, OP_CONVERT_F_TO_U, OP_SELECT, int_width, OP_I_NOT_EQUAL, vector_opcode};
+use super::{
+    BackendError, BinaryOp, FuncCtx, GLSL_FMA, MirConst, OP_BITWISE_AND, OP_CONVERT_F_TO_S,
+    OP_CONVERT_F_TO_U, OP_CONVERT_S_TO_F, OP_CONVERT_U_TO_F, OP_F_CONVERT, OP_F_NEGATE, OP_I_ADD,
+    OP_I_MUL, OP_I_NOT_EQUAL, OP_LOGICAL_NOT, OP_NOT, OP_S_CONVERT, OP_S_NEGATE, OP_SELECT,
+    OP_SHIFT_RIGHT_LOGICAL, OP_U_CONVERT, Ty, UnaryOp, binary_opcode, int_width, is_float_ty, mask,
+    spv_ty, vector_opcode,
+};
 impl FuncCtx<'_> {
     pub fn emit_const(&mut self, dest: u32, value: &MirConst) -> Result<(), BackendError> {
         let ty = self.vreg_ty(dest)?;

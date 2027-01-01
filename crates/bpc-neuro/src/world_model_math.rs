@@ -53,22 +53,23 @@ pub(super) fn evolve(
             base_coherence.mul_add(0.25, state.activation.mul_add(0.55, thought_term)),
         ),
     ));
-    let next_coherence = unit(
-        base_coherence.mul_add(0.06, next_activation.mul_add(0.22, state.coherence * 0.72)),
-    );
-    let next_novelty = unit(noise.mul_add(
-        0.05,
-        state
-            .novelty
-            .mul_add(0.70, (1.0 - base_coherence).mul_add(0.15, 0.10)),
-    ));
-    let next_risk = unit(noise.abs().mul_add(
-        0.05,
-        (1.0 - next_activation).mul_add(
-            0.10,
-            affect.min(0.0).abs().mul_add(0.12, state.risk * 0.75),
+    let next_coherence =
+        unit(base_coherence.mul_add(0.06, next_activation.mul_add(0.22, state.coherence * 0.72)));
+    let next_novelty = unit(
+        noise.mul_add(
+            0.05,
+            state
+                .novelty
+                .mul_add(0.70, (1.0 - base_coherence).mul_add(0.15, 0.10)),
         ),
-    ));
+    );
+    let next_risk = unit(
+        noise.abs().mul_add(
+            0.05,
+            (1.0 - next_activation)
+                .mul_add(0.10, affect.min(0.0).abs().mul_add(0.12, state.risk * 0.75)),
+        ),
+    );
     let blend = next_coherence.mul_add(0.5, next_novelty * 0.5);
     let damping = next_risk.mul_add(-0.5, 1.0);
     let vivid = next_activation.mul_add(0.25, 0.75);

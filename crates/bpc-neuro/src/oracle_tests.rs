@@ -97,6 +97,34 @@ fn rust_mut_slice_value(inner: &str) -> Option<String> {
     }
 }
 
+fn rust_vec_value(inner: &str, variant: usize) -> String {
+    if inner.starts_with('(') && inner.ends_with(')') {
+        return match variant {
+            0 => "Vec::new()".to_owned(),
+            1 => "vec![(0, 0)]".to_owned(),
+            2 => "vec![(1, 4), (2, 3), (5, 6)]".to_owned(),
+            _ => "vec![(-2, 1), (0, 0), (0, 1)]".to_owned(),
+        };
+    }
+    if inner == "i64" || inner == "usize" || inner == "u32" || inner == "i32" {
+        return match variant {
+            0 => "Vec::new()".to_owned(),
+            1 => "vec![0]".to_owned(),
+            2 => "vec![1, 2, 3]".to_owned(),
+            _ => "vec![3, 1, 2, 1]".to_owned(),
+        };
+    }
+    if inner == "String" || inner == "&str" {
+        return match variant {
+            0 => "Vec::new()".to_owned(),
+            1 => "vec![String::from(\"a\")]".to_owned(),
+            2 => "vec![String::from(\"k=v\"), String::from(\"x=y\")]".to_owned(),
+            _ => "vec![String::from(\"a,b\"), String::from(\"c,d\")]".to_owned(),
+        };
+    }
+    "Vec::new()".to_owned()
+}
+
 fn rust_value(ty: &str, variant: usize) -> Option<String> {
     let clean = normalized(ty);
     if INT_TYPES.contains(&clean.as_str()) {
@@ -106,23 +134,29 @@ fn rust_value(ty: &str, variant: usize) -> Option<String> {
         return Some(if variant % 2 == 1 { "true" } else { "false" }.to_owned());
     }
     if FLOAT_TYPES.contains(&clean.as_str()) {
-        return Some(match variant {
-            0 => "0.0",
-            1 => "1.0",
-            2 => "-1.0",
-            _ => "2.5",
-        }.to_owned());
+        return Some(
+            match variant {
+                0 => "0.0",
+                1 => "1.0",
+                2 => "-1.0",
+                _ => "2.5",
+            }
+            .to_owned(),
+        );
     }
     if clean == "char" {
         return Some("'a'".to_owned());
     }
     if clean == "&str" || clean == "str" {
-        return Some(match variant {
-            0 => "\"\"",
-            1 => "\"abc\"",
-            2 => "\" a,b \"",
-            _ => "\"123\"",
-        }.to_owned());
+        return Some(
+            match variant {
+                0 => "\"\"",
+                1 => "\"abc\"",
+                2 => "\" a,b \"",
+                _ => "\"123\"",
+            }
+            .to_owned(),
+        );
     }
     if clean == "String" {
         return Some(match variant {
@@ -133,31 +167,7 @@ fn rust_value(ty: &str, variant: usize) -> Option<String> {
         });
     }
     if let Some(inner) = generic_inner(&clean, "Vec<") {
-        if inner.starts_with('(') && inner.ends_with(')') {
-            return Some(match variant {
-                0 => "Vec::new()".to_owned(),
-                1 => "vec![(0, 0)]".to_owned(),
-                2 => "vec![(1, 4), (2, 3), (5, 6)]".to_owned(),
-                _ => "vec![(-2, 1), (0, 0), (0, 1)]".to_owned(),
-            });
-        }
-        if inner == "i64" || inner == "usize" || inner == "u32" || inner == "i32" {
-            return Some(match variant {
-                0 => "Vec::new()".to_owned(),
-                1 => "vec![0]".to_owned(),
-                2 => "vec![1, 2, 3]".to_owned(),
-                _ => "vec![3, 1, 2, 1]".to_owned(),
-            });
-        }
-        if inner == "String" || inner == "&str" {
-            return Some(match variant {
-                0 => "Vec::new()".to_owned(),
-                1 => "vec![String::from(\"a\")]".to_owned(),
-                2 => "vec![String::from(\"k=v\"), String::from(\"x=y\")]".to_owned(),
-                _ => "vec![String::from(\"a,b\"), String::from(\"c,d\")]".to_owned(),
-            });
-        }
-        return Some("Vec::new()".to_owned());
+        return Some(rust_vec_value(inner, variant));
     }
     if let Some(inner) = generic_inner(&clean, "Option<") {
         let value = rust_value(inner, variant)?;
@@ -167,10 +177,16 @@ fn rust_value(ty: &str, variant: usize) -> Option<String> {
             format!("Some({value})")
         });
     }
-    if let Some(inner) = clean.strip_prefix("&mut [").and_then(|rest| rest.strip_suffix(']')) {
+    if let Some(inner) = clean
+        .strip_prefix("&mut [")
+        .and_then(|rest| rest.strip_suffix(']'))
+    {
         return rust_mut_slice_value(inner);
     }
-    if let Some(inner) = clean.strip_prefix("&[").and_then(|rest| rest.strip_suffix(']')) {
+    if let Some(inner) = clean
+        .strip_prefix("&[")
+        .and_then(|rest| rest.strip_suffix(']'))
+    {
         if inner.contains(';') {
             let array = rust_array_value(inner, variant)?;
             return Some(format!("&{array}"));
@@ -187,10 +203,8 @@ fn rust_value(ty: &str, variant: usize) -> Option<String> {
         if parts.is_empty() {
             return Some("()".to_owned());
         }
-        let values: Option<Vec<String>> = parts
-            .iter()
-            .map(|part| rust_value(part, variant))
-            .collect();
+        let values: Option<Vec<String>> =
+            parts.iter().map(|part| rust_value(part, variant)).collect();
         let values = values?;
         return Some(format!("({})", values.join(", ")));
     }
@@ -235,7 +249,9 @@ fn rust_property_loop(name: &str, contract: &Contract) -> Option<String> {
     }
     let call = format!("{name}({})", args.join(", "));
     let check = if rust_eq_type(&contract.return_type) {
-        format!("            let first = {call};\n            let second = {call};\n            assert_eq!(first, second);")
+        format!(
+            "            let first = {call};\n            let second = {call};\n            assert_eq!(first, second);"
+        )
     } else {
         format!("            let _ = {call};")
     };
@@ -265,12 +281,17 @@ fn auto_rust_tests(task: &AgentTask) -> Option<String> {
         contract.name.as_str()
     };
     let mut body = String::new();
-    let _ = writeln!(body, "#[cfg(test)]\nmod __bpc_oracle_tests {{\n    use super::*;");
+    let _ = writeln!(
+        body,
+        "#[cfg(test)]\nmod __bpc_oracle_tests {{\n    use super::*;"
+    );
     for variant in 0..4_usize {
         let call = rust_call(name, &contract, variant)?;
         let check = if rust_eq_type(&contract.return_type) {
             let call_literal = escape_rust_string(&call);
-            format!("let first = {call};\n        let second = {call};\n        assert_eq!(first, second, \"bpc_call={call_literal}\");")
+            format!(
+                "let first = {call};\n        let second = {call};\n        assert_eq!(first, second, \"bpc_call={call_literal}\");"
+            )
         } else {
             format!("let _ = {call};")
         };
@@ -296,5 +317,3 @@ pub fn rust_test_module(task: &AgentTask) -> Option<String> {
     }
     Some(body)
 }
-
-

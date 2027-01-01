@@ -14,7 +14,9 @@ const MIN_CHUNK_CHARS: usize = 30;
 fn unix_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+        .map_or(0, |duration| {
+            u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+        })
 }
 
 fn char_count(text: &str) -> usize {
@@ -31,7 +33,8 @@ fn split_chunks(text: &str) -> Vec<String> {
         }
         let mut current = String::new();
         for word in cleaned.split(' ') {
-            let projected = char_count(&current) + char_count(word) + usize::from(!current.is_empty());
+            let projected =
+                char_count(&current) + char_count(word) + usize::from(!current.is_empty());
             if projected > MAX_CHUNK_CHARS && !current.is_empty() {
                 if char_count(&current) >= MIN_CHUNK_CHARS {
                     out.push(std::mem::take(&mut current));

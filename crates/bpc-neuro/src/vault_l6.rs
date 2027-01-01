@@ -7,14 +7,29 @@ const MAX_CONTEXT_CHARS: usize = 1800;
 
 const TAG_ALIASES: [(&str, &[&str]); 9] = [
     ("swar", &["swar", "bit_pack", "byte", "mask", "popcount"]),
-    ("modinv", &["modinv", "modular inverse", "inverse", "modulo", "mod"]),
-    ("frame", &["frame", "header", "checksum", "packet", "nibble"]),
+    (
+        "modinv",
+        &["modinv", "modular inverse", "inverse", "modulo", "mod"],
+    ),
+    (
+        "frame",
+        &["frame", "header", "checksum", "packet", "nibble"],
+    ),
     ("ring", &["ring", "circular", "queue", "buffer"]),
     ("fsm", &["fsm", "state machine", "transition", "state"]),
-    ("limits", &["limits", "bounds", "clamp", "saturat", "overflow"]),
-    ("conv5d", &["conv5d", "convolution", "conv", "kernel", "tile"]),
+    (
+        "limits",
+        &["limits", "bounds", "clamp", "saturat", "overflow"],
+    ),
+    (
+        "conv5d",
+        &["conv5d", "convolution", "conv", "kernel", "tile"],
+    ),
     ("csr", &["csr", "graph", "adjacency", "neighbor", "edge"]),
-    ("neuromorphic", &["neuromorphic", "lif", "spike", "neuron", "cacheline"]),
+    (
+        "neuromorphic",
+        &["neuromorphic", "lif", "spike", "neuron", "cacheline"],
+    ),
 ];
 
 pub fn semantic_tags(text: &str) -> Vec<String> {
@@ -45,7 +60,11 @@ fn node_score(node: &bpc_vault::Node, tags: &[String]) -> i64 {
             if title.contains(alias) {
                 score = score.saturating_add(8);
             }
-            if node.tags.iter().any(|item| item.eq_ignore_ascii_case(alias)) {
+            if node
+                .tags
+                .iter()
+                .any(|item| item.eq_ignore_ascii_case(alias))
+            {
                 score = score.saturating_add(6);
             }
             if body.contains(alias) {
@@ -53,7 +72,12 @@ fn node_score(node: &bpc_vault::Node, tags: &[String]) -> i64 {
             }
         }
     }
-    if score > 0 && node.tags.iter().any(|item| item == "formula" || item == "axiom") {
+    if score > 0
+        && node
+            .tags
+            .iter()
+            .any(|item| item == "formula" || item == "axiom")
+    {
         score = score.saturating_add(4);
     }
     score
@@ -72,12 +96,7 @@ fn formula_excerpt(body: &str) -> String {
 
 pub fn inject_context(root: &Path, task: &AgentTask) -> String {
     let spec = task.task.as_deref().unwrap_or("");
-    let haystack = format!(
-        "{} {} {}",
-        task.signature,
-        spec,
-        task.target_file
-    );
+    let haystack = format!("{} {} {}", task.signature, spec, task.target_file);
     let tags = semantic_tags(&haystack);
     if tags.is_empty() {
         return String::new();

@@ -90,13 +90,23 @@ pub fn corpus_primitive_nodes(root: &Path) -> Vec<Node> {
             "math-{}",
             relative
                 .chars()
-                .map(|ch| if ch.is_ascii_alphanumeric() { ch.to_ascii_lowercase() } else { '-' })
+                .map(|ch| if ch.is_ascii_alphanumeric() {
+                    ch.to_ascii_lowercase()
+                } else {
+                    '-'
+                })
                 .collect::<String>()
                 .trim_matches('-')
         );
         let tags = ["primitive", "math", "corpus"];
         let title = format!("Math law {relative}");
-        nodes.push(Node::new(&id, corpus_layer(&relative), &title, &tags, &source));
+        nodes.push(Node::new(
+            &id,
+            corpus_layer(&relative),
+            &title,
+            &tags,
+            &source,
+        ));
     }
     nodes
 }
@@ -112,8 +122,18 @@ mod tests {
         let mut vault = Vault::new();
         add_primitives(&mut vault);
         assert_eq!(vault.nodes.len(), 5);
-        assert!(vault.nodes.iter().any(|node| node.body.contains("buf.get(")));
-        assert!(vault.nodes.iter().any(|node| node.body.contains("Ordering::Acquire")));
+        assert!(
+            vault
+                .nodes
+                .iter()
+                .any(|node| node.body.contains("buf.get("))
+        );
+        assert!(
+            vault
+                .nodes
+                .iter()
+                .any(|node| node.body.contains("Ordering::Acquire"))
+        );
         assert!(vault.nodes.iter().any(|node| node.body.contains("when {")));
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()

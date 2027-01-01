@@ -114,8 +114,11 @@ fn add_constraint_sources(
 ) {
     let text = generation.task.task.as_deref().unwrap_or("");
     let hints = crate::neuro_agent_constraints::extract(text);
-    let constrained =
-        crate::neuro_agent_constraints::constraint_candidates(generation.task, generation.plan, text);
+    let constrained = crate::neuro_agent_constraints::constraint_candidates(
+        generation.task,
+        generation.plan,
+        text,
+    );
     if !constrained.is_empty() {
         let tagged: Vec<TaggedSource> = constrained
             .into_iter()
@@ -176,20 +179,14 @@ fn finalize_sources(
             item.source = repaired;
             repaired_before = repaired_before.saturating_add(1);
         }
-        item.source = crate::neuro_agent_signature::restore(
-            &item.source,
-            &generation.task.signature,
-            rust,
-        );
+        item.source =
+            crate::neuro_agent_signature::restore(&item.source, &generation.task.signature, rust);
     }
     if let Some(base) = generation.edit_base {
         for item in sources.iter_mut() {
             let edited = crate::neuro_agent_edit::apply_edit(base, generation.task, &item.source);
-            item.source = crate::neuro_agent_signature::restore(
-                &edited,
-                &generation.task.signature,
-                rust,
-            );
+            item.source =
+                crate::neuro_agent_signature::restore(&edited, &generation.task.signature, rust);
         }
         meta.trace.push(format!(
             "Edit mode={} base_bytes={} candidates={}",
@@ -207,8 +204,7 @@ fn finalize_sources(
     );
     let complex = crate::neuro_agent_signature::has_complex_contract(&generation.task.signature);
     sources.retain(|item| {
-        complex
-            || crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
+        complex || crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
     });
     repaired_before
 }
@@ -231,9 +227,9 @@ pub fn prepare_sources(
         tokenizer: generation.tokenizer,
         attention: generation.attention,
         batch: generation.task.batch,
-        salt: iteration.saturating_mul(31).wrapping_add(
-            usize::try_from(generation.task.seed).unwrap_or(0),
-        ),
+        salt: iteration
+            .saturating_mul(31)
+            .wrapping_add(usize::try_from(generation.task.seed).unwrap_or(0)),
         micro: false,
     };
     let (backend, generated) = generate_sources_tagged(&request);
@@ -258,13 +254,7 @@ pub fn prepare_sources(
     if !nn_only {
         add_context_sources(&mut sources, generation);
     }
-    add_previous_sources(
-        &mut sources,
-        previous,
-        previous_origin,
-        feedback_text,
-        meta,
-    );
+    add_previous_sources(&mut sources, previous, previous_origin, feedback_text, meta);
     add_pbe_sources(&mut sources, generation, feedback_text, meta);
     if !nn_only {
         add_constraint_sources(&mut sources, generation, meta);

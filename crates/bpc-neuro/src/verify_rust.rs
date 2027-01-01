@@ -2,7 +2,13 @@ use crate::verify_pool_types::{VerifyDiagnostic, diagnostic_item};
 
 fn push_syntax(out: &mut Vec<VerifyDiagnostic>, code: &str, message: &str, at: usize) {
     let pos = u32::try_from(at).unwrap_or(u32::MAX);
-    out.push(diagnostic_item(code, message, pos, pos.saturating_add(1), true));
+    out.push(diagnostic_item(
+        code,
+        message,
+        pos,
+        pos.saturating_add(1),
+        true,
+    ));
 }
 
 fn check_pair(stack: &mut Vec<u8>, close: u8, at: usize, out: &mut Vec<VerifyDiagnostic>) {
@@ -94,7 +100,12 @@ pub fn check_rust_syntax(source: &str) -> Vec<VerifyDiagnostic> {
         index += 1;
     }
     if block_comment_depth > 0 {
-        push_syntax(&mut out, "E-COMMENT", "unterminated block comment", bytes.len());
+        push_syntax(
+            &mut out,
+            "E-COMMENT",
+            "unterminated block comment",
+            bytes.len(),
+        );
     }
     if let Some(open) = stack.pop() {
         let message = match open {

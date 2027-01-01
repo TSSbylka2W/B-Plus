@@ -1,7 +1,5 @@
 use super::{GpuSnn, run_cpu_reference};
-use crate::gpu_snn_types::{
-    AXES, BRAID_BITS, GpuSnnConfig, REFRACTORY_TICKS, STATE_STRIDE,
-};
+use crate::gpu_snn_types::{AXES, BRAID_BITS, GpuSnnConfig, REFRACTORY_TICKS, STATE_STRIDE};
 
 fn patterned_weights(neurons: usize) -> Vec<i8> {
     let count = neurons.saturating_mul(neurons);

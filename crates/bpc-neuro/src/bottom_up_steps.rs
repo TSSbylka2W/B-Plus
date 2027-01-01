@@ -1,8 +1,8 @@
 use std::fmt::Write as _;
 
 use crate::batch_width;
-use crate::bottom_up_micro::{MicroCycle, body_hash, run_micro_cycle};
 pub use crate::bottom_up_micro::MicroResult;
+use crate::bottom_up_micro::{MicroCycle, body_hash, run_micro_cycle};
 use crate::bottom_up_plan::plan_micro_steps;
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
@@ -65,9 +65,9 @@ fn run_steps(
     std::thread::scope(|scope| {
         let mut handles = Vec::with_capacity(steps.len());
         for (index, step) in steps.iter().enumerate() {
-            handles.push(scope.spawn(move || {
-                (index, run_micro_cycle(cycle, task, step, index, &[], ""))
-            }));
+            handles.push(
+                scope.spawn(move || (index, run_micro_cycle(cycle, task, step, index, &[], ""))),
+            );
         }
         for handle in handles {
             if let Ok((index, result)) = handle.join()
@@ -90,8 +90,7 @@ fn failure_text(result: &MicroResult) -> String {
 }
 
 fn duplicate_body(result: &MicroResult, accepted: &[u64]) -> bool {
-    result.verified
-        && body_hash(&result.source).is_some_and(|hash| accepted.contains(&hash))
+    result.verified && body_hash(&result.source).is_some_and(|hash| accepted.contains(&hash))
 }
 
 fn resolve_results(
@@ -117,8 +116,7 @@ fn resolve_results(
                 || (!result.verified && result.diagnostics.trim().is_empty())
             {
                 result.verified = false;
-                "E0531: duplicate function body rejected"
-                    .clone_into(&mut result.diagnostics);
+                "E0531: duplicate function body rejected".clone_into(&mut result.diagnostics);
             }
         }
         if !result.verified && !context.is_empty() {
@@ -249,15 +247,7 @@ mod tests {
             "Magic nibble is header & 15 and must equal 8. Version is header >> 4 and must equal 2. Length is header >> 8 and must be at most 256. Result combines length, flags and checksum.",
         );
         let mut meta = AgentMeta::default();
-        let outcome = synthesize_bottom_up(
-            &root,
-            &task,
-            &brain,
-            &tokenizer,
-            None,
-            "",
-            &mut meta,
-        );
+        let outcome = synthesize_bottom_up(&root, &task, &brain, &tokenizer, None, "", &mut meta);
         assert!(outcome.results.len() >= 2, "{:?}", meta.trace);
         assert_eq!(
             meta.trace
@@ -286,7 +276,8 @@ mod tests {
 
     #[test]
     fn normalized_body_hash_ignores_layout_and_comments() {
-        let first = "fn step(prev: i64) -> i64 {\n    let total: i64 = prev + 1\n    return total\n}\n";
+        let first =
+            "fn step(prev: i64) -> i64 {\n    let total: i64 = prev + 1\n    return total\n}\n";
         let second = "fn other(prev: i64) -> i64 { /* same */\n let total:i64=prev+1\n return total // tail\n}";
         let third = "fn other(prev: i64) -> i64 {\n    return prev + 2\n}\n";
         assert_eq!(

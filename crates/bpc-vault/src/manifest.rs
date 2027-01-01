@@ -6,7 +6,14 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 const SKIP_DIRS: [&str; 8] = [
-    "target", ".git", ".bpc", "node_modules", "fuzz", "dist", "archive", "__pycache__",
+    "target",
+    ".git",
+    ".bpc",
+    "node_modules",
+    "fuzz",
+    "dist",
+    "archive",
+    "__pycache__",
 ];
 const MAX_DEPTH: usize = 8;
 

@@ -57,9 +57,7 @@ fn find_node<'a>(vault: &'a Vault, needle: &str, layers: u8) -> Option<&'a Node>
 
 fn is_ecode(needle: &str) -> bool {
     let bytes = needle.as_bytes();
-    bytes.len() == 5
-        && bytes.starts_with(b"e0")
-        && bytes.iter().skip(2).all(u8::is_ascii_digit)
+    bytes.len() == 5 && bytes.starts_with(b"e0") && bytes.iter().skip(2).all(u8::is_ascii_digit)
 }
 
 fn parse_location(line: &str) -> Option<(String, usize)> {

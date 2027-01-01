@@ -25,9 +25,8 @@ pub(super) fn add_numbers(out: &mut Vec<(String, String)>) {
             code,
         );
         let sat_op = ops[index % 3].replace("checked_", "saturating_");
-        let code = format!(
-            "pub fn sat_op_{index}(a: {ty}, b: {ty}) -> {ty} {{\n    a.{sat_op}(b)\n}}\n"
-        );
+        let code =
+            format!("pub fn sat_op_{index}(a: {ty}, b: {ty}) -> {ty} {{\n    a.{sat_op}(b)\n}}\n");
         push(
             out,
             &format!("pub fn sat_op_{index}(a: {ty}, b: {ty}) -> {ty}"),

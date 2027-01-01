@@ -1,3 +1,4 @@
+use crate::Result;
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::compiler_axes::hash_text;
@@ -7,7 +8,6 @@ use crate::phase2_evolve_seeds::{FormulaSeed, formula_seeds};
 use crate::phase2_evolve_verify::verify_seed_candidates;
 use crate::phase2_types::Phase2Config;
 use crate::spiking_attention::SpikingAttention;
-use crate::Result;
 use std::path::Path;
 
 pub const FORMULA_GENERATIONS: usize = 4;
@@ -55,11 +55,8 @@ fn evaluate_generation(
         .take(crate::phase2_select::STATIC_POOL_PER_SEED)
         .collect();
     let verified = pool.len();
-    let pool_scores = verify_seed_candidates(
-        context.seed,
-        &pool,
-        crate::verify_pool::default_workers(),
-    );
+    let pool_scores =
+        verify_seed_candidates(context.seed, &pool, crate::verify_pool::default_workers());
     let (candidates, scores) =
         crate::phase2_select::select_window(pool, &pool_scores, MAX_VERIFY_PER_SEED);
     let mut improved = None;
@@ -194,14 +191,7 @@ pub fn run_formula_evolution(
     let baseline_metric = crate::golden::control_metric(brain, &tokenizer, &samples);
     crate::golden::save_golden(root, brain)?;
     for seed in seeds.iter().take(count) {
-        let current = evolve_seed(
-            root,
-            brain,
-            &tokenizer,
-            attention.as_ref(),
-            seed,
-            config,
-        )?;
+        let current = evolve_seed(root, brain, &tokenizer, attention.as_ref(), seed, config)?;
         outcome.seeds = outcome.seeds.saturating_add(1);
         outcome.variants = outcome.variants.saturating_add(current.variants);
         outcome.verified = outcome.verified.saturating_add(current.verified);

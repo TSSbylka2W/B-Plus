@@ -77,7 +77,12 @@ pub fn sample_index(
     if candidates.is_empty() {
         candidates = fallback;
     }
-    candidates.sort_by(|left, right| right.0.total_cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
+    candidates.sort_by(|left, right| {
+        right
+            .0
+            .total_cmp(&left.0)
+            .then_with(|| left.1.cmp(&right.1))
+    });
     candidates.truncate(SAMPLE_TOP_K);
     let total: f32 = candidates.iter().map(|(weight, _)| *weight).sum();
     if !total.is_finite() || total <= 0.0 {
@@ -118,10 +123,7 @@ mod tests {
         let seed = seed_for_base(&[0.25_f32, 0.5, 0.125]);
         let first = sample_index(&probs, &tokens, &[], seed, 3, 1);
         let second = sample_index(&probs, &tokens, &[], seed, 3, 1);
-        assert_eq!(
-            first.map(|item| item.0),
-            second.map(|item| item.0)
-        );
+        assert_eq!(first.map(|item| item.0), second.map(|item| item.0));
         assert!(first.is_some());
     }
 
@@ -147,8 +149,7 @@ mod tests {
         let tokens = [9_u32, 7, 11];
         for seed in 0..32_u64 {
             let mixed = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-            let Some((index, _)) = sample_index(&probs, &tokens, &[5, 7, 9, 5], mixed, 0, 0)
-            else {
+            let Some((index, _)) = sample_index(&probs, &tokens, &[5, 7, 9, 5], mixed, 0, 0) else {
                 continue;
             };
             assert_ne!(tokens[index], 7);

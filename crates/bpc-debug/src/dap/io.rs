@@ -5,7 +5,9 @@ pub fn read_message(reader: &mut dyn BufRead) -> Result<Option<Json>, String> {
     let mut length: Option<usize> = None;
     loop {
         let mut line = String::new();
-        let read = reader.read_line(&mut line).map_err(|error| error.to_string())?;
+        let read = reader
+            .read_line(&mut line)
+            .map_err(|error| error.to_string())?;
         if read == 0 {
             return Ok(None);
         }

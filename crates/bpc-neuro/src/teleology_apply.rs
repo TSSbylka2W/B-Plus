@@ -3,7 +3,7 @@ use super::{
     STAGNATION_ACTION_MILLI,
 };
 use crate::admissibility::{
-    ADMISSIBILITY_PRIME, AdmissibleChoice, AdmissibilitySpace, AdmissibilitySummary,
+    ADMISSIBILITY_PRIME, AdmissibilitySpace, AdmissibilitySummary, AdmissibleChoice,
 };
 
 const FALLBACK_CHOICES: &[&str] = &[
@@ -21,7 +21,9 @@ const FALLBACK_CHOICES: &[&str] = &[
 fn is_conformist_id(id: &str) -> bool {
     let lower = id.to_lowercase();
     CONFORMIST_CHOICES.iter().any(|item| lower == *item)
-        || CONFORMIST_MARKERS.iter().any(|marker| lower.contains(marker))
+        || CONFORMIST_MARKERS
+            .iter()
+            .any(|marker| lower.contains(marker))
 }
 
 fn mix_summary(summary: &mut AdmissibilitySummary, id: &str, kind: u8) {

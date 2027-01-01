@@ -1,4 +1,8 @@
-use super::{Checker, ItemKind, StructItem, Ty, StmtKind, FireItem, FunctionItem, EntryItem, Block, StateItem, StateMember, Transition, TIMEOUT_MSG, GUARD_MSG, PipelineItem, PIPELINE_SYMBOLS, Stmt, pipeline_property_value};
+use super::{
+    Block, Checker, EntryItem, FireItem, FunctionItem, GUARD_MSG, ItemKind, PIPELINE_SYMBOLS,
+    PipelineItem, StateItem, StateMember, Stmt, StmtKind, StructItem, TIMEOUT_MSG, Transition, Ty,
+    pipeline_property_value,
+};
 impl Checker<'_> {
     pub(crate) fn collect_struct_layouts(&mut self) {
         let program = self.program;

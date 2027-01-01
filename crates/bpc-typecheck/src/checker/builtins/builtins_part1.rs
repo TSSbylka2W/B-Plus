@@ -1,4 +1,4 @@
-use super::{Checker, Ty, IntKind};
+use super::{Checker, IntKind, Ty};
 impl Checker<'_> {
     pub(crate) fn bind_fn(&mut self, name: &str, params: Vec<Ty>, ret: Ty) {
         let ty = Ty::Fn {
@@ -244,6 +244,5 @@ impl Checker<'_> {
         self.bind_fn("str_concat", vec![Ty::String, Ty::String], Ty::String);
         self.bind_fn("i64_to_string", vec![i64_ty], Ty::String);
     }
-
 }
 mod builtins_part1_impl2;

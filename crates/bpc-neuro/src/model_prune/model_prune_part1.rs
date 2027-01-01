@@ -1,4 +1,7 @@
-use super::{score_bits, activation_value, Result, StreamPruneStats, NeuroError, input_profile, output_profile, count_nonzero};
+use super::{
+    NeuroError, Result, StreamPruneStats, activation_value, count_nonzero, input_profile,
+    output_profile, score_bits,
+};
 pub fn kth_threshold(
     weights: &[f32],
     rows: usize,

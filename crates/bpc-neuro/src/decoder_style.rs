@@ -143,7 +143,10 @@ impl VoiceDecoder {
             if lower.chars().count() < 3 || self.banned_ids.contains(&index) {
                 continue;
             }
-            let repeated = self.recent_replies.iter().any(|reply| reply.contains(&lower));
+            let repeated = self
+                .recent_replies
+                .iter()
+                .any(|reply| reply.contains(&lower));
             if repeated && let Some(logit) = logits.get_mut(index) {
                 *logit -= reply_penalty;
                 touched = touched.saturating_add(1);

@@ -1,4 +1,4 @@
-use super::{Module, finish, BuiltinFunction};
+use super::{BuiltinFunction, Module, finish};
 pub fn read_i64(module: &mut Module) -> String {
     module.require_extern("bpc_c_getchar", "declare i32 @bpc_c_getchar()");
     finish(

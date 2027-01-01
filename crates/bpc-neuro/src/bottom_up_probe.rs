@@ -28,8 +28,8 @@ pub fn nontrivial_source(task: &AgentTask, source: &str) -> bool {
     }
     let operators = [
         " + ", " - ", " * ", " / ", " % ", " & ", " | ", " ^ ", " << ", " >> ", " == ", " != ",
-        " < ", " > ", "&&", "||", "if ", "while ", "for ", "match ", "when ", "if(", "while(",
-        "^", "%", "*", "/", "<<", ">>", "==", "!=", "||", "&&",
+        " < ", " > ", "&&", "||", "if ", "while ", "for ", "match ", "when ", "if(", "while(", "^",
+        "%", "*", "/", "<<", ">>", "==", "!=", "||", "&&",
     ];
     operators.iter().any(|operator| body.contains(operator))
 }
@@ -52,11 +52,7 @@ fn scalar_max(ty: &str) -> Option<&'static str> {
 
 fn rust_scalar_values(ty: &str) -> Option<[String; 3]> {
     if ty.trim() == "bool" {
-        return Some([
-            "false".to_owned(),
-            "true".to_owned(),
-            "true".to_owned(),
-        ]);
+        return Some(["false".to_owned(), "true".to_owned(), "true".to_owned()]);
     }
     let max = scalar_max(ty)?;
     Some(["0".to_owned(), "1".to_owned(), max.to_owned()])
@@ -65,7 +61,11 @@ fn rust_scalar_values(ty: &str) -> Option<[String; 3]> {
 fn rust_slice_values(ty: &str) -> Option<[String; 3]> {
     let clean = ty.trim();
     let (mutable, rest) = clean.strip_prefix("&mut ").map_or_else(
-        || clean.strip_prefix('&').map_or((false, clean), |inner| (false, inner)),
+        || {
+            clean
+                .strip_prefix('&')
+                .map_or((false, clean), |inner| (false, inner))
+        },
         |inner| (true, inner),
     );
     let inner = rest.strip_prefix('[')?.strip_suffix(']')?;
@@ -93,11 +93,7 @@ fn rust_arg_values(ty: &str) -> Option<[String; 3]> {
         return rust_slice_values(ty);
     }
     if ty.trim() == "&str" {
-        return Some([
-            "\"\"".to_owned(),
-            "\"a\"".to_owned(),
-            "\"abc\"".to_owned(),
-        ]);
+        return Some(["\"\"".to_owned(), "\"a\"".to_owned(), "\"abc\"".to_owned()]);
     }
     rust_scalar_values(ty)
 }
@@ -133,11 +129,7 @@ fn bplus_values(ty: &str) -> Option<[String; 3]> {
             "1".to_owned(),
             "9223372036854775807".to_owned(),
         ]),
-        "bool" => Some([
-            "false".to_owned(),
-            "true".to_owned(),
-            "true".to_owned(),
-        ]),
+        "bool" => Some(["false".to_owned(), "true".to_owned(), "true".to_owned()]),
         _ => None,
     }
 }
@@ -239,8 +231,7 @@ mod tests {
         );
         let stub = "pub fn probe_slice(input: &[i64]) -> bool {\n    return false\n}\n";
         assert!(!verify_micro_candidate(&task, stub).passed);
-        let good =
-            "pub fn probe_slice(input: &[i64]) -> bool {\n    return input.len() > 0\n}\n";
+        let good = "pub fn probe_slice(input: &[i64]) -> bool {\n    return input.len() > 0\n}\n";
         let reward = verify_micro_candidate(&task, good);
         assert!(reward.passed, "{:?}", reward.diagnostics);
     }

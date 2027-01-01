@@ -10,10 +10,9 @@ fn substitute(expr: &IrExpr, names: &[String], values: &[IrExpr]) -> IrExpr {
             .position(|item| item == name)
             .and_then(|index| values.get(index).cloned())
             .unwrap_or_else(|| expr.clone()),
-        IrExpr::Unary(op, inner) => IrExpr::Unary(
-            op.clone(),
-            Box::new(substitute(inner, names, values)),
-        ),
+        IrExpr::Unary(op, inner) => {
+            IrExpr::Unary(op.clone(), Box::new(substitute(inner, names, values)))
+        }
         IrExpr::Binary(op, left, right) => IrExpr::Binary(
             op.clone(),
             Box::new(substitute(left, names, values)),
@@ -57,7 +56,9 @@ fn table_header(rest: &str) -> Option<(Vec<String>, Vec<String>, &str)> {
     let open = rest.find('(')?;
     let close_rel = rest.get(open..)?.find(')')?;
     let close = open.saturating_add(close_rel);
-    let inputs = rest.get(open.saturating_add(1)..close).and_then(parse_names)?;
+    let inputs = rest
+        .get(open.saturating_add(1)..close)
+        .and_then(parse_names)?;
     let after_inputs = rest.get(close.saturating_add(1)..)?;
     let arrow = after_inputs.find("->")?;
     let out_part = after_inputs.get(arrow.saturating_add(2)..)?.trim_start();
@@ -94,9 +95,7 @@ fn entry_guard(names: &[String], values: &[IrExpr]) -> Option<IrExpr> {
         .iter()
         .zip(values.iter())
         .map(|(name, value)| condition("==", IrExpr::Var(name.clone()), value.clone()))
-        .reduce(|left, right| {
-            IrExpr::Binary("&&".to_owned(), Box::new(left), Box::new(right))
-        })
+        .reduce(|left, right| IrExpr::Binary("&&".to_owned(), Box::new(left), Box::new(right)))
 }
 
 pub fn synth_tables(text: &str, params: &[(String, String)], rules: &mut ParsedRules) {

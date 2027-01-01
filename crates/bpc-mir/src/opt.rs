@@ -1,6 +1,6 @@
 use crate::ids::MirVReg;
-use crate::opt_options::OptimizeOptions;
 use crate::ir::{MirFunction, MirInstr, MirProgram};
+use crate::opt_options::OptimizeOptions;
 use bpc_hir::{BuiltinFunction, FunctionId};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex};
@@ -41,9 +41,13 @@ pub fn optimize_program_with_granlund(program: &mut MirProgram) {
     optimize_program_with_options(program, &OptimizeOptions::granlund());
 }
 
-pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) { optimize_program_internal(program, profile, OptimizeOptions::default(), None); }
+pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) {
+    optimize_program_internal(program, profile, OptimizeOptions::default(), None);
+}
 
-pub fn optimize_program_with_options(program: &mut MirProgram, options: &OptimizeOptions) { optimize_program_internal(program, &crate::opt_pgo::Profile::new(), *options, None); }
+pub fn optimize_program_with_options(program: &mut MirProgram, options: &OptimizeOptions) {
+    optimize_program_internal(program, &crate::opt_pgo::Profile::new(), *options, None);
+}
 
 pub fn optimize_program_with_scope(
     program: &mut MirProgram,

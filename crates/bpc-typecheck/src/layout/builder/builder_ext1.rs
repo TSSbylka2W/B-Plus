@@ -1,4 +1,8 @@
-use super::{Builder, Program, Resolution, HashMap, ItemKind, BTreeMap, BTreeSet, hot, DefId, StructLayout, Diagnostic, parse_struct_attrs, reorder, FieldDef, StructAttrs, FieldLayout, resolve_type, parse_field_attrs, align_up, Ty, ByteSpan, base_layout, push_error, StructItem, DefKind};
+use super::{
+    BTreeMap, BTreeSet, Builder, ByteSpan, DefId, DefKind, Diagnostic, FieldDef, FieldLayout,
+    HashMap, ItemKind, Program, Resolution, StructAttrs, StructItem, StructLayout, Ty, align_up,
+    base_layout, hot, parse_field_attrs, parse_struct_attrs, push_error, reorder, resolve_type,
+};
 impl<'a> Builder<'a> {
     pub fn new(program: &'a Program, resolution: &'a Resolution, file: &'a str) -> Self {
         let mut items = HashMap::new();

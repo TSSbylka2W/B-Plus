@@ -59,9 +59,8 @@ fn release_profile_enabled() -> bool {
 }
 
 fn workspace_root() -> PathBuf {
-    crate::neuro_cmd::workspace_root().unwrap_or_else(|_| {
-        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
-    })
+    crate::neuro_cmd::workspace_root()
+        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
 fn has_vector_ops(program: &MirProgram) -> bool {
@@ -155,9 +154,6 @@ pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<
     let lowered = crate::hybrid_lower::lower_program(mir, &scope);
     if lowered > 0 && bpc_mir::verify_program(mir, file).is_err() {
         *mir = backup.clone();
-    }
-    if std::env::var("BPC_HYBRID_DEBUG").is_ok() {
-        eprintln!("hybrid lowered={lowered}");
     }
     bpc_mir::optimize_program_with_scope(mir, active_profile, &scope);
     if bpc_mir::verify_program(mir, file).is_ok() {

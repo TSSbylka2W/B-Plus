@@ -117,7 +117,9 @@ pub fn format_gpu_report(
 pub fn run_gpu_bench(path: &str, kernel: &str, runs: usize) -> Result<u8, CliError> {
     let cuda = match NvCuda::load() {
         Ok(cuda) => cuda,
-        Err(error) => return gpu_unavailable(&format!("cannot load nvcuda driver library: {error}")),
+        Err(error) => {
+            return gpu_unavailable(&format!("cannot load nvcuda driver library: {error}"));
+        }
     };
     let device = match cuda.first_device() {
         Ok(device) => device,

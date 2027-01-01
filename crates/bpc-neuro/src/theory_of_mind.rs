@@ -26,9 +26,13 @@ impl SubtextKind {
     pub const fn note(self) -> &'static str {
         match self {
             Self::None => "",
-            Self::HidingWorry => "короткое «ок» после тяжёлой темы похоже на попытку скрыть тревогу",
+            Self::HidingWorry => {
+                "короткое «ок» после тяжёлой темы похоже на попытку скрыть тревогу"
+            }
             Self::Withdrawn => "сообщение резко стало короче обычного, человек будто закрылся",
-            Self::TopicEvasion => "после трудного вопроса резко сменилась тема, будто хочется уйти от неё",
+            Self::TopicEvasion => {
+                "после трудного вопроса резко сменилась тема, будто хочется уйти от неё"
+            }
             Self::SilencePressure => "между сообщениями повисла непривычно долгая тишина",
         }
     }
@@ -60,8 +64,20 @@ fn tokenize(text: &str) -> Vec<String> {
 fn hard_message(text: &str) -> bool {
     let lower = text.to_lowercase();
     let markers = [
-        "сложн", "почему", "ошиб", "больно", "устал", "страшно", "тревог", "проблем",
-        "не получается", "error", "why", "help", "как устро", "помоги",
+        "сложн",
+        "почему",
+        "ошиб",
+        "больно",
+        "устал",
+        "страшно",
+        "тревог",
+        "проблем",
+        "не получается",
+        "error",
+        "why",
+        "help",
+        "как устро",
+        "помоги",
     ];
     let marker_hit = markers.iter().any(|marker| lower.contains(marker));
     let long = text.chars().count() >= 80;
@@ -72,8 +88,22 @@ fn hard_message(text: &str) -> bool {
 fn dismissive(text: &str) -> bool {
     let lower = text.trim().to_lowercase();
     let exact = [
-        "ок", "окей", "ладно", "не важно", "неважно", "всё равно", "все равно", "ничего",
-        "норм", "нормально", "ага", "угу", "ясно", "понял", "поняла", "да",
+        "ок",
+        "окей",
+        "ладно",
+        "не важно",
+        "неважно",
+        "всё равно",
+        "все равно",
+        "ничего",
+        "норм",
+        "нормально",
+        "ага",
+        "угу",
+        "ясно",
+        "понял",
+        "поняла",
+        "да",
     ];
     exact.iter().any(|item| lower == *item)
         || lower.contains("не важно")
@@ -157,7 +187,8 @@ impl TheoryOfMind {
             && !words.is_empty()
             && overlap_ratio(&previous_words, &words) == 0
             && chars > 12;
-        let hard_dismiss = previous_hard && dismissive(trimmed) && (brevity_milli >= 300 || chars <= 12);
+        let hard_dismiss =
+            previous_hard && dismissive(trimmed) && (brevity_milli >= 300 || chars <= 12);
         let next = if gap_millis >= DEEP_SILENCE_MILLIS
             || (gap_millis >= SILENCE_GAP_MILLIS && previous_hard)
         {

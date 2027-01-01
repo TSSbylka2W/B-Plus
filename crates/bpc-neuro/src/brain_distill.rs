@@ -9,11 +9,14 @@ pub const DEFAULT_DISTILL_EPOCHS: usize = 1;
 pub const DEFAULT_DISTILL_MARGIN: i64 = 4;
 pub const DEFAULT_DISTILL_LR: i32 = 1;
 pub const DEFAULT_DISTILL_MAX_DELTA: i32 = 1;
+pub const FIRST_TOKEN_BOOST_TOKENS: usize = 5;
+pub const FIRST_TOKEN_BOOST_FACTOR: i32 = 4;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DistillExample {
     pub prompt: Vec<u32>,
     pub response: Vec<u32>,
+    pub weight: i32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,6 +124,27 @@ pub fn train_teacher_forced(
     report
 }
 
+pub fn encode_example_tokens(
+    tokenizer: &CodeTokenizer,
+    prompt_tokens: &[u32],
+    response_text: &str,
+) -> Option<DistillExample> {
+    let prompt: Vec<u32> = prompt_tokens
+        .iter()
+        .copied()
+        .take(CONTEXT_TOKEN_LIMIT)
+        .collect();
+    let response: Vec<u32> = tokenizer.encode(response_text);
+    if prompt.is_empty() || response.is_empty() {
+        return None;
+    }
+    Some(DistillExample {
+        prompt,
+        response,
+        weight: 1,
+    })
+}
+
 pub fn encode_example(
     tokenizer: &CodeTokenizer,
     prompt_text: &str,
@@ -131,11 +155,7 @@ pub fn encode_example(
         .into_iter()
         .take(CONTEXT_TOKEN_LIMIT)
         .collect();
-    let response: Vec<u32> = tokenizer.encode(response_text);
-    if prompt.is_empty() || response.is_empty() {
-        return None;
-    }
-    Some(DistillExample { prompt, response })
+    encode_example_tokens(tokenizer, &prompt, response_text)
 }
 
 #[cfg(test)]

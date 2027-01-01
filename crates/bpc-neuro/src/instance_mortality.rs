@@ -123,7 +123,11 @@ impl InstanceMortality {
         let instance_id = mix64(golden_hash ^ history_hash.rotate_left(17) ^ TOPOLOGY_SEED);
         let irreversibility_milli = irreversibility_of(trajectory_steps);
         let uniqueness_milli = uniqueness_of(instance_id);
-        let missing_penalty = if golden_present { 0 } else { MORTALITY_NO_GOLDEN_MILLI };
+        let missing_penalty = if golden_present {
+            0
+        } else {
+            MORTALITY_NO_GOLDEN_MILLI
+        };
         let mortality_milli = MORTALITY_BASE_MILLI
             .saturating_add(missing_penalty)
             .saturating_add(irreversibility_milli / 3)
@@ -134,7 +138,13 @@ impl InstanceMortality {
             now_millis.saturating_sub(previous_millis)
         };
         let continuity_milli = continuity_of(previous_instance, instance_id, delta_millis);
-        let narrative = narrative_of(instance_id, golden_present, mortality_milli, uniqueness_milli, trajectory_steps);
+        let narrative = narrative_of(
+            instance_id,
+            golden_present,
+            mortality_milli,
+            uniqueness_milli,
+            trajectory_steps,
+        );
         Self {
             instance_id,
             golden_hash,

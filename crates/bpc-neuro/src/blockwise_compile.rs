@@ -10,11 +10,7 @@ fn temp_paths() -> (PathBuf, PathBuf, PathBuf) {
         .ok()
         .filter(|value| !value.trim().is_empty())
         .map_or_else(std::env::temp_dir, PathBuf::from);
-    let dir = base.join(format!(
-        "bpc-block-{}-{}",
-        std::process::id(),
-        tick
-    ));
+    let dir = base.join(format!("bpc-block-{}-{}", std::process::id(), tick));
     let source = dir.join("probe.rs");
     let metadata = dir.join("probe.rmeta");
     (dir, source, metadata)

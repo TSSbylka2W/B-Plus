@@ -33,7 +33,8 @@ fn diagnostics_text(items: &[Diagnostic]) -> String {
 }
 
 pub fn lower_unoptimized(source: &str, file: &str) -> Result<MirProgram, String> {
-    let parsed = bpc_parser::load_program(source, file).map_err(|items| diagnostics_text(&items))?;
+    let parsed =
+        bpc_parser::load_program(source, file).map_err(|items| diagnostics_text(&items))?;
     let resolution = bpc_resolver::resolve_program(&parsed, file)
         .map_err(|error| diagnostics_text(&error.into_diagnostics()))?;
     let checked = bpc_typecheck::check_program(&parsed, &resolution, file)
@@ -122,7 +123,7 @@ pub fn lower_failure(cycle: usize, sample: &str, detail: &str) -> OptTwistRun {
 
 pub fn reference_failure(cycle: usize, sample: &str, detail: &str) -> OptTwistRun {
     let mut entry = lower_failure(cycle, sample, detail);
-    entry.status = "llvm_ref_fail".to_owned();
+    "llvm_ref_fail".clone_into(&mut entry.status);
     entry
 }
 
@@ -190,8 +191,8 @@ fn dynamic_threshold(hemisphere: &OptHemisphere, bucket: usize) -> f32 {
     if hemisphere.bucket_samples(bucket) < CONFIDENT_SAMPLES {
         return base;
     }
-    let confidence =
-        (CONFIDENT_ERROR - hemisphere.bucket_error(bucket)).clamp(-CONFIDENCE_SPAN, CONFIDENCE_SPAN);
+    let confidence = (CONFIDENT_ERROR - hemisphere.bucket_error(bucket))
+        .clamp(-CONFIDENCE_SPAN, CONFIDENCE_SPAN);
     base + confidence
 }
 

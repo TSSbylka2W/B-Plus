@@ -155,9 +155,10 @@ fn spike_path_for(root_path: &Path, brain_path: &Path) -> PathBuf {
     if default.exists() {
         return default;
     }
-    brain_path
-        .parent()
-        .map_or_else(|| default.clone(), |parent| parent.join("neuro_gpu_snn.bin"))
+    brain_path.parent().map_or_else(
+        || default.clone(),
+        |parent| parent.join("neuro_gpu_snn.bin"),
+    )
 }
 
 pub fn load_serve_model(
@@ -174,9 +175,7 @@ pub fn load_serve_model(
             };
             return Ok((
                 Some(ServeModel::Unified(Box::new(UnifiedMind::new(
-                    model,
-                    spike_path,
-                    root_path,
+                    model, spike_path, root_path,
                 )))),
                 backend,
             ));
@@ -201,9 +200,7 @@ pub fn load_serve_model(
                 let spike_path = spike_path_for(root_path, &fallback);
                 return Ok((
                     Some(ServeModel::Unified(Box::new(UnifiedMind::new(
-                        model,
-                        spike_path,
-                        root_path,
+                        model, spike_path, root_path,
                     )))),
                     "7d-fallback".to_owned(),
                 ));

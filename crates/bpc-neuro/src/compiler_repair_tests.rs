@@ -3,8 +3,14 @@ use crate::verify_pool_types::diagnostic_item;
 
 #[test]
 fn classifies_rust_and_oracle_diagnostics() {
-    assert_eq!(diagnostic_kind("E0308", "mismatched types"), "type_mismatch");
-    assert_eq!(diagnostic_kind("E0382", "use of moved value"), "use_after_move");
+    assert_eq!(
+        diagnostic_kind("E0308", "mismatched types"),
+        "type_mismatch"
+    );
+    assert_eq!(
+        diagnostic_kind("E0382", "use of moved value"),
+        "use_after_move"
+    );
     assert_eq!(
         diagnostic_kind("E-ORACLE-TEST", "assertion failed"),
         "test_assertion"
@@ -134,12 +140,24 @@ fn rewrites_usize_try_from_and_u64_cast() {
 #[test]
 fn synthesizes_rust_struct_and_bplus_global_declarations() {
     let rust = "pub fn read(frame: Frame) -> i64 {\n    frame.value\n}\n";
-    let item = diagnostic_item("E0412", "cannot find type `Frame` in this scope", 0, 1, false);
+    let item = diagnostic_item(
+        "E0412",
+        "cannot find type `Frame` in this scope",
+        0,
+        1,
+        false,
+    );
     let fixed = repair_with_diagnostics(rust, &[item]);
     assert!(fixed.starts_with("pub struct Frame {"), "{fixed}");
     assert!(fixed.contains("pub value: i64"), "{fixed}");
     let bplus = "fn step() -> i64 {\n    return TOTAL\n}\n";
-    let item = diagnostic_item("E0425", "cannot find value `TOTAL` in this scope", 0, 1, false);
+    let item = diagnostic_item(
+        "E0425",
+        "cannot find value `TOTAL` in this scope",
+        0,
+        1,
+        false,
+    );
     let fixed = repair_with_diagnostics(bplus, &[item]);
     assert!(fixed.starts_with("var TOTAL: i64 = 0\n"), "{fixed}");
 }
@@ -161,7 +179,9 @@ fn inserts_zero_divisor_guard_for_bplus_and_rust_modulo() {
     );
     let fixed = repair_with_diagnostics(bplus, &[item]);
     assert!(
-        fixed.contains("if unit == 0 {\n        return 0\n    }\n    let bucket: i64 = value % unit"),
+        fixed.contains(
+            "if unit == 0 {\n        return 0\n    }\n    let bucket: i64 = value % unit"
+        ),
         "{fixed}"
     );
     let rust = "pub fn rem(value: i64, divisor: i64) -> i64 {\n    let raw = value % divisor;\n    raw\n}\n";
@@ -175,7 +195,9 @@ fn inserts_zero_divisor_guard_for_bplus_and_rust_modulo() {
     );
     let fixed = repair_with_diagnostics(rust, &[item]);
     assert!(
-        fixed.contains("if divisor == 0 {\n        return 0;\n    }\n    let raw = value % divisor;"),
+        fixed.contains(
+            "if divisor == 0 {\n        return 0;\n    }\n    let raw = value % divisor;"
+        ),
         "{fixed}"
     );
 }
@@ -183,7 +205,13 @@ fn inserts_zero_divisor_guard_for_bplus_and_rust_modulo() {
 #[test]
 fn synthesizes_struct_fields_from_literal_usage() {
     let rust = "pub fn make() -> Point {\n    Point { x: 1, label: \"ok\" }\n}\n";
-    let item = diagnostic_item("E0412", "cannot find type `Point` in this scope", 0, 1, false);
+    let item = diagnostic_item(
+        "E0412",
+        "cannot find type `Point` in this scope",
+        0,
+        1,
+        false,
+    );
     let fixed = repair_with_diagnostics(rust, &[item]);
     assert!(fixed.contains("pub x: i64,"), "{fixed}");
     assert!(fixed.contains("pub label: &'static str,"), "{fixed}");

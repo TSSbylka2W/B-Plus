@@ -136,7 +136,7 @@ impl LlvmOracle {
         Ok((best, output_text))
     }
 
-    fn run_rust(&mut self, source: &str, key: u64) -> Result<(u64, String), String> {
+    fn run_rust(&self, source: &str, key: u64) -> Result<(u64, String), String> {
         let stem = format!("r_{key:016x}");
         let rs = self.dir.join(format!("{stem}.rs"));
         let exe = self.dir.join(format!("{stem}.exe"));

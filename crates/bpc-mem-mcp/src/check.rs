@@ -97,7 +97,11 @@ mod tests {
         assert!(clippy.iter().any(|item| item == "-D"));
         assert!(!clippy.iter().any(|item| item == "test"));
         if cfg!(windows) {
-            assert!(clippy.iter().any(|item| item == "+stable-x86_64-pc-windows-gnu"));
+            assert!(
+                clippy
+                    .iter()
+                    .any(|item| item == "+stable-x86_64-pc-windows-gnu")
+            );
         }
         let test = build_args(None, true);
         assert!(test.iter().any(|item| item == "test"));

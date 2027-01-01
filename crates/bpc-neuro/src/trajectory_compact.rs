@@ -74,7 +74,10 @@ fn encode_relational(writer: &mut Writer, snapshot: &TrajectorySnapshot) {
     writer.milli(snapshot.last_unresolved);
     writer.u64(snapshot.pending_millis);
     writer.text(&snapshot.pending_thought, PENDING_LIMIT);
-    let skip = snapshot.recent_signatures.len().saturating_sub(SIGNATURE_LIMIT);
+    let skip = snapshot
+        .recent_signatures
+        .len()
+        .saturating_sub(SIGNATURE_LIMIT);
     let signatures: Vec<u64> = snapshot
         .recent_signatures
         .iter()
@@ -162,11 +165,7 @@ fn decode_semantic(reader: &mut Reader<'_>, has_integrity: bool) -> Option<Seman
     let total_losses = reader.u32()?;
     let distortion_milli = reader.i32()?;
     let wound = reader.floats::<5>()?;
-    let memory_integrity = if has_integrity {
-        reader.milli()?
-    } else {
-        1.0
-    };
+    let memory_integrity = if has_integrity { reader.milli()? } else { 1.0 };
     Some(SemanticState {
         history_hash,
         topology_hash,
@@ -181,10 +180,7 @@ fn decode_semantic(reader: &mut Reader<'_>, has_integrity: bool) -> Option<Seman
     })
 }
 
-fn decode_relational(
-    reader: &mut Reader<'_>,
-    snapshot: &mut TrajectorySnapshot,
-) -> Option<()> {
+fn decode_relational(reader: &mut Reader<'_>, snapshot: &mut TrajectorySnapshot) -> Option<()> {
     let values = reader.floats::<7>()?;
     snapshot.neuromod.irritation_temp = values[0];
     snapshot.neuromod.vulnerability_charge = values[1];

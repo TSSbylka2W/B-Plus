@@ -36,8 +36,8 @@ fn step_neuron(
             coinc = coinc.wrapping_add((left & right).count_ones());
         }
         let weight = weights.get(pre * n + post).copied().unwrap_or(0);
-        resonance_sum = resonance_sum
-            .wrapping_add(i32::try_from(coinc >> 3).unwrap_or(0).wrapping_mul(weight));
+        resonance_sum =
+            resonance_sum.wrapping_add(i32::try_from(coinc >> 3).unwrap_or(0).wrapping_mul(weight));
     }
     let old_pot = i32::from_ne_bytes(
         state
@@ -125,12 +125,18 @@ fn update_thresholds(
         };
         if up {
             let bump = 1_i32.saturating_add(
-                i32::try_from(fired_count).unwrap_or(i32::MAX).saturating_mul(2),
+                i32::try_from(fired_count)
+                    .unwrap_or(i32::MAX)
+                    .saturating_mul(2),
             );
-            *slot = slot.saturating_add(bump).clamp(THRESHOLD_MIN, THRESHOLD_MAX);
+            *slot = slot
+                .saturating_add(bump)
+                .clamp(THRESHOLD_MIN, THRESHOLD_MAX);
         } else {
             let drop = if fired_count == 0 { 2 } else { 1 };
-            *slot = slot.saturating_sub(drop).clamp(THRESHOLD_MIN, THRESHOLD_MAX);
+            *slot = slot
+                .saturating_sub(drop)
+                .clamp(THRESHOLD_MIN, THRESHOLD_MAX);
         }
     }
 }

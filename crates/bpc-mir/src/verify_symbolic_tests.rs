@@ -13,7 +13,10 @@ fn target(source: &str) -> crate::ir::MirFunction {
 fn symbolic_proves_identical_add() {
     let source = "fn f(x: i64) -> i64 { return x + 1 }";
     let function = target(source);
-    assert_eq!(prove_equivalent(&function, &function), SymbolicOutcome::Proved);
+    assert_eq!(
+        prove_equivalent(&function, &function),
+        SymbolicOutcome::Proved
+    );
 }
 
 #[test]
@@ -60,7 +63,8 @@ fn symbolic_proves_unsigned_shift_equivalence() {
 
 #[test]
 fn symbolic_handles_constant_loop() {
-    let source = "fn f() -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 8 { s += i i += 1 } return s }";
+    let source =
+        "fn f() -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 8 { s += i i += 1 } return s }";
     let before = target(source);
     let after = target(source);
     assert_eq!(prove_equivalent(&before, &after), SymbolicOutcome::Proved);
@@ -73,9 +77,15 @@ fn symbolic_canonicalizes_identity_terms() {
     assert_eq!(prove_equivalent(&xor_self, &zero), SymbolicOutcome::Proved);
     let add_zero = target("fn f(x: i64) -> i64 { return x + 0 }");
     let identity = target("fn f(x: i64) -> i64 { return x }");
-    assert_eq!(prove_equivalent(&add_zero, &identity), SymbolicOutcome::Proved);
+    assert_eq!(
+        prove_equivalent(&add_zero, &identity),
+        SymbolicOutcome::Proved
+    );
     let mul_one = target("fn f(x: i64) -> i64 { return x * 1 }");
-    assert_eq!(prove_equivalent(&mul_one, &identity), SymbolicOutcome::Proved);
+    assert_eq!(
+        prove_equivalent(&mul_one, &identity),
+        SymbolicOutcome::Proved
+    );
     let bit_zero = target("fn f(x: i64) -> i64 { return x & 0 }");
     assert_eq!(prove_equivalent(&bit_zero, &zero), SymbolicOutcome::Proved);
 }
@@ -102,7 +112,10 @@ fn symbolic_reduced_width_arena_refutes_identity() {
     let x = arena.bv_var();
     let zero = arena.bv_const_width(0);
     let masked = arena.bv_and(&x, &zero);
-    assert_eq!(prove_bv_equal(&mut arena, &masked, &zero), SymbolicOutcome::Proved);
+    assert_eq!(
+        prove_bv_equal(&mut arena, &masked, &zero),
+        SymbolicOutcome::Proved
+    );
     let one = arena.bv_const_width(1);
     let low = arena.bv_and(&x, &one);
     assert!(matches!(

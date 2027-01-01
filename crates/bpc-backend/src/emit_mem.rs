@@ -152,10 +152,7 @@ impl Emitter<'_> {
         index: MirVReg,
         length: MirVReg,
     ) -> Result<(), BackendError> {
-        if !crate::emit_proof::bounds_check_required(
-            self.range_of(index),
-            self.range_of(length),
-        ) {
+        if !crate::emit_proof::bounds_check_required(self.range_of(index), self.range_of(length)) {
             return Ok(());
         }
         self.load(index)?;

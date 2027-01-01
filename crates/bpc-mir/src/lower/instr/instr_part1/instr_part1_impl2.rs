@@ -1,4 +1,4 @@
-use super::{Lowerer, RegId, Storage, MirInstr};
+use super::{Lowerer, MirInstr, RegId, Storage};
 impl Lowerer<'_> {
     pub(crate) fn lower_call(&mut self, dest: RegId, callee: RegId, args: &[RegId]) {
         if let Some(function) = self.simd_builtin_of(callee)

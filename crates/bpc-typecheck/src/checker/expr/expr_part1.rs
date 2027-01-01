@@ -1,4 +1,7 @@
-use super::{Checker, Expr, Ty, is_implicit_endian, ByteSpan, BTreeSet, BorrowPath, type_may_hold_ref, ExprKind, SizeofOperand};
+use super::{
+    BTreeSet, BorrowPath, ByteSpan, Checker, Expr, ExprKind, SizeofOperand, Ty, is_implicit_endian,
+    type_may_hold_ref,
+};
 impl Checker<'_> {
     pub(crate) fn check_expr(&mut self, expr: &Expr, expected: Option<&Ty>) -> Ty {
         self.check_expr_with(

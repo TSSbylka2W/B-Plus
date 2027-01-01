@@ -1,4 +1,4 @@
-use super::{MirFunction, MirVReg, HashSet, collect_uses, MirTerminator, Ty, IntKind};
+use super::{HashSet, IntKind, MirFunction, MirTerminator, MirVReg, Ty, collect_uses};
 pub fn guard_live_out(
     function: &MirFunction,
     loop_blocks: &[usize],

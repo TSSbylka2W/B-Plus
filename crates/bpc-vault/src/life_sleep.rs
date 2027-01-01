@@ -1,6 +1,4 @@
-use crate::life_graph::{
-    LIFE_PREFIX, load_or_build, parse_metric, replace_metric, save_vault,
-};
+use crate::life_graph::{LIFE_PREFIX, load_or_build, parse_metric, replace_metric, save_vault};
 use crate::model::Node;
 use std::path::Path;
 

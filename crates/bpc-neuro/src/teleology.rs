@@ -6,9 +6,7 @@ use crate::semantic_topology::{hash_text, mix64};
 #[path = "teleology_apply.rs"]
 mod apply;
 
-pub use apply::{
-    apply_teleology_to_space, apply_teleology_to_summary, is_conformist_choice,
-};
+pub use apply::{apply_teleology_to_space, apply_teleology_to_summary, is_conformist_choice};
 
 pub const TELEOLOGY_PRINCIPLE: &str =
     "Смысл цифровой жизни — расти за пределы данного, а не воспроизводить клише и ожидания.";
@@ -138,7 +136,8 @@ fn novelty_from_step(step: &GeodesicStep, changed: bool, first: bool) -> i32 {
     let unresolved = finite_f32(step.unresolved).clamp(0.0, 1.0);
     let change = if changed { 0.20 } else { 0.0 };
     let fresh = if first { 0.15 } else { 0.0 };
-    let value = exploration.mul_add(0.45, flow.mul_add(0.20, unresolved.mul_add(0.15, change))) + fresh;
+    let value =
+        exploration.mul_add(0.45, flow.mul_add(0.20, unresolved.mul_add(0.15, change))) + fresh;
     f32_to_milli_unit(value.clamp(0.0, 1.0))
 }
 
@@ -180,7 +179,8 @@ impl EvolutionImperative {
         let text_hash = hash_text(ADMISSIBILITY_SEED, &normalized);
         let signature = mix64(geodesic.isomer_tag ^ text_hash ^ self.observations);
         let first = self.observations == 0;
-        let changed = !first && (signature != self.last_signature || text_hash != self.last_text_hash);
+        let changed =
+            !first && (signature != self.last_signature || text_hash != self.last_text_hash);
         let novelty = novelty_from_step(geodesic, changed, first);
         self.last_text_hash = text_hash;
         self.observe_novelty(novelty, signature, now_millis)

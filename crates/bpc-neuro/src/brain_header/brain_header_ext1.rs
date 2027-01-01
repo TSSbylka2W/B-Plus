@@ -1,4 +1,7 @@
-use super::{File, Result, MAX_VOCAB_BYTES, NeuroError, Seek, SeekFrom, io_error, read_u32, MAX_TENSORS, read_bytes, MAX_TOKEN_BYTES};
+use super::{
+    File, MAX_TENSORS, MAX_TOKEN_BYTES, MAX_VOCAB_BYTES, NeuroError, Result, Seek, SeekFrom,
+    io_error, read_bytes, read_u32,
+};
 pub fn read_vocab(file: &mut File, offset: u64, len: u64) -> Result<Vec<String>> {
     if len > MAX_VOCAB_BYTES {
         return Err(NeuroError::Format("vocab blob too large".to_owned()));

@@ -164,7 +164,10 @@ pub fn append_line_target(
     }
     append_line(
         out,
-        &format!("TARGET {} [lines={}] at line {line_no}", entry.path, entry.lines),
+        &format!(
+            "TARGET {} [lines={}] at line {line_no}",
+            entry.path, entry.lines
+        ),
         limit,
     );
     if !entry.imports.is_empty() {
@@ -177,7 +180,11 @@ pub fn append_line_target(
     if let Some(signature) = entry.signatures.iter().find(|signature| {
         signature_range(signature).is_some_and(|(start, end)| line_no >= start && line_no <= end)
     }) {
-        append_line(out, &format!("sig: {}", clip_chars(signature, MAX_TYPE_NAME)), limit);
+        append_line(
+            out,
+            &format!("sig: {}", clip_chars(signature, MAX_TYPE_NAME)),
+            limit,
+        );
     }
     let start = line_no.saturating_sub(10).max(1);
     let end = line_no.saturating_add(10).min(source.len());

@@ -1,10 +1,10 @@
 use crate::opt_twist::OptTwistReport;
+use crate::opt_twist::harvest::HarvestEntry;
 use crate::opt_twist_actions::OPT_TWIST_SAMPLES;
 use crate::opt_twist_cache::{PolicyCache, feature_hash};
 use crate::opt_twist_curriculum::Curriculum;
 use crate::opt_twist_eval::{evaluate, lower_failure, lower_unoptimized};
 use crate::opt_twist_graph::extract_graph;
-use crate::opt_twist::harvest::HarvestEntry;
 use crate::opt_twist_hemisphere::{KNOB_COUNT, Lcg, OptHemisphere, graph_bucket};
 use crate::opt_twist_llvm::LlvmOracle;
 use crate::opt_twist_log::{account, append_log};
@@ -37,13 +37,13 @@ pub struct TwistRuntime<'a> {
     pub gpu: Option<&'a mut crate::gpu_opt_hemisphere::GpuOptHemisphere>,
 }
 
-pub(super) struct SampleOutcome {
+pub struct SampleOutcome {
     pub(super) best_reward: i64,
     pub(super) anchor_reward: i64,
     pub(super) best_choices: Option<[usize; KNOB_COUNT]>,
 }
 
-pub(super) fn cycle_seed(cycle: usize, sample: &str) -> u64 {
+pub fn cycle_seed(cycle: usize, sample: &str) -> u64 {
     let mut hash = 0x9e37_79b9_7f4a_7c15_u64
         ^ u64::try_from(cycle)
             .unwrap_or(0)
@@ -84,7 +84,9 @@ fn learn_sample(
         runtime
             .hemisphere
             .note_bucket_error(bucket, &action.decision, result.reward);
-        runtime.policy.record(key, action.decision.choices, result.reward);
+        runtime
+            .policy
+            .record(key, action.decision.choices, result.reward);
         if !action.sampled {
             continue;
         }
@@ -105,8 +107,7 @@ fn learn_sample(
         let margin = best_reward.saturating_sub(worst_reward);
         if best_index != worst_index
             && margin >= DPO_MARGIN
-            && let (Some(winner), Some(loser)) =
-                (actions.get(best_index), actions.get(worst_index))
+            && let (Some(winner), Some(loser)) = (actions.get(best_index), actions.get(worst_index))
         {
             runtime.hemisphere.dpo_update(
                 &winner.decision,
@@ -116,12 +117,10 @@ fn learn_sample(
                 DPO_LR,
             );
             runtime.report.dpo_pairs = runtime.report.dpo_pairs.saturating_add(1);
-            if runtime.replay.record(
-                &winner.decision,
-                &loser.decision,
-                best_reward,
-                worst_reward,
-            ) {
+            if runtime
+                .replay
+                .record(&winner.decision, &loser.decision, best_reward, worst_reward)
+            {
                 runtime.report.replay_stores = runtime.report.replay_stores.saturating_add(1);
             }
         }
@@ -163,25 +162,24 @@ fn run_sample(
         choices,
         confident,
     );
-    let results = match duel {
-        Some(task) => duel_results(runtime, cycle, sample, task, &actions)?,
-        None => {
-            let mut out = Vec::with_capacity(actions.len());
-            for action in &actions {
-                let result = evaluate(
-                    cycle,
-                    sample,
-                    &original,
-                    action,
-                    &mut *runtime.native,
-                    &*runtime.hemisphere,
-                    bucket,
-                );
-                append_log(runtime.log_path, &result);
-                out.push(result);
-            }
-            out
+    let results = if let Some(task) = duel {
+        duel_results(runtime, cycle, sample, task, &actions)?
+    } else {
+        let mut out = Vec::with_capacity(actions.len());
+        for action in &actions {
+            let result = evaluate(
+                cycle,
+                sample,
+                &original,
+                action,
+                &mut *runtime.native,
+                &*runtime.hemisphere,
+                bucket,
+            );
+            append_log(runtime.log_path, &result);
+            out.push(result);
         }
+        out
     };
     let mut outcome = summarize(&results)?;
     outcome.best_choices = results
@@ -198,10 +196,7 @@ fn run_sample(
     Some(outcome)
 }
 
-pub(crate) fn run_harvest_duel(
-    runtime: &mut TwistRuntime<'_>,
-    entry: &HarvestEntry,
-) -> Option<i64> {
+pub fn run_harvest_duel(runtime: &mut TwistRuntime<'_>, entry: &HarvestEntry) -> Option<i64> {
     let name = format!("harvest_{}", entry.name);
     let task = build_task(&name, entry.archetype, entry.difficulty, entry.seed);
     runtime.report.harvest_runs = runtime.report.harvest_runs.saturating_add(1);
@@ -217,12 +212,9 @@ pub(crate) fn run_harvest_duel(
     } else {
         runtime.report.duel_losses = runtime.report.duel_losses.saturating_add(1);
     }
-    runtime.curriculum.observe(
-        task.archetype,
-        reward,
-        outcome.anchor_reward,
-        reward <= 0,
-    );
+    runtime
+        .curriculum
+        .observe(task.archetype, reward, outcome.anchor_reward, reward <= 0);
     runtime.report.curriculum_updates = runtime.report.curriculum_updates.saturating_add(1);
     Some(reward)
 }
@@ -237,12 +229,9 @@ pub fn run_duel_task(runtime: &mut TwistRuntime<'_>, task: &SynthTask) -> Option
     } else {
         runtime.report.duel_losses = runtime.report.duel_losses.saturating_add(1);
     }
-    runtime.curriculum.observe(
-        task.archetype,
-        reward,
-        outcome.anchor_reward,
-        reward <= 0,
-    );
+    runtime
+        .curriculum
+        .observe(task.archetype, reward, outcome.anchor_reward, reward <= 0);
     runtime.report.curriculum_updates = runtime.report.curriculum_updates.saturating_add(1);
     Some(reward)
 }
@@ -256,7 +245,7 @@ pub fn run_cycle(runtime: &mut TwistRuntime<'_>) {
     for (sample, source) in OPT_TWIST_SAMPLES {
         run_sample(runtime, sample, source, None);
     }
-    let duel_active = (cycle + 1) % DUEL_PERIOD == 0;
+    let duel_active = (cycle + 1).is_multiple_of(DUEL_PERIOD);
     let (archetype, difficulty, bits) = runtime.curriculum.choose(cycle);
     let name = format!("synth_{cycle}");
     let task = build_task(&name, archetype, difficulty, bits);

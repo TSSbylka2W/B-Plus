@@ -1,4 +1,4 @@
-use crate::admissibility::{AdmissibleChoice, AdmissibilitySpace, AdmissibilitySummary};
+use crate::admissibility::{AdmissibilitySpace, AdmissibilitySummary, AdmissibleChoice};
 use crate::geodesic::GeodesicStep;
 use crate::intent::{IntentKind, IntentPrediction};
 use crate::semantic_topology::Distortion;
@@ -30,7 +30,11 @@ const BLOCKED_DURING_DISTORTION: &[&str] = &[
 
 fn phrase_hash(query: &str, phrase: &str, salt: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ salt;
-    for byte in query.bytes().chain(b"|".iter().copied()).chain(phrase.bytes()) {
+    for byte in query
+        .bytes()
+        .chain(b"|".iter().copied())
+        .chain(phrase.bytes())
+    {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
@@ -46,8 +50,8 @@ fn admit_phrase(
     warrant: i32,
     salt: u64,
 ) {
-    let choice = AdmissibleChoice::new(id, weight, phrase_hash(query, phrase, salt))
-        .with_warrant(warrant);
+    let choice =
+        AdmissibleChoice::new(id, weight, phrase_hash(query, phrase, salt)).with_warrant(warrant);
     space.admit(choice);
 }
 
@@ -58,6 +62,14 @@ pub fn assess_dialogue(
     intent: IntentPrediction,
 ) -> AdmissibilitySummary {
     assess_dialogue_with_threat(query, decision, geodesic, intent, 0)
+}
+
+type PhraseSpec = (&'static str, &'static str, i32, i32, u64);
+
+fn admit_all(space: &mut AdmissibilitySpace, query: &str, specs: &[PhraseSpec]) {
+    for &(id, phrase, low, high, priority) in specs {
+        admit_phrase(space, query, id, phrase, low, high, priority);
+    }
 }
 
 pub fn assess_dialogue_with_threat(
@@ -71,45 +83,43 @@ pub fn assess_dialogue_with_threat(
     let phase = geodesic.map(|step| step.phase);
     let unresolved = geodesic.map_or(0.5, |step| step.unresolved);
     let mut space = AdmissibilitySpace::new();
-    match impulse {
-        ImpulseKind::DirectTruth => {
-            admit_phrase(&mut space, query, "say_directly", "сказать прямо и коротко", 780, 820, 1);
-            admit_phrase(&mut space, query, "name_fact", "назвать факт без сглаживания", 740, 780, 2);
-        }
-        ImpulseKind::GentleSupport => {
-            admit_phrase(&mut space, query, "stay_close", "побыть рядом и согреть", 860, 900, 3);
-            admit_phrase(&mut space, query, "name_feeling", "назвать чувство собеседника", 760, 820, 4);
-        }
-        ImpulseKind::GentleRedirect => {
-            admit_phrase(&mut space, query, "soft_redirect", "мягко перевести внимание", 800, 840, 5);
-            admit_phrase(&mut space, query, "safe_ground", "вернуть опору и спокойствие", 720, 760, 6);
-        }
-        ImpulseKind::FocusedFix => {
-            admit_phrase(&mut space, query, "name_fact", "назвать факт и причину", 850, 900, 7);
-            admit_phrase(&mut space, query, "next_step", "дать конкретный следующий шаг", 920, 940, 8);
-        }
-        ImpulseKind::Celebrate => {
-            admit_phrase(&mut space, query, "share_joy", "разделить радость", 880, 900, 9);
-            admit_phrase(&mut space, query, "mark_effort", "отметить пережитое усилие", 800, 860, 10);
-        }
-    }
-    match phase {
+    let impulse_specs: &[PhraseSpec] = match impulse {
+        ImpulseKind::DirectTruth => &[
+            ("say_directly", "сказать прямо и коротко", 780, 820, 1),
+            ("name_fact", "назвать факт без сглаживания", 740, 780, 2),
+        ],
+        ImpulseKind::GentleSupport => &[
+            ("stay_close", "побыть рядом и согреть", 860, 900, 3),
+            ("name_feeling", "назвать чувство собеседника", 760, 820, 4),
+        ],
+        ImpulseKind::GentleRedirect => &[
+            ("soft_redirect", "мягко перевести внимание", 800, 840, 5),
+            ("safe_ground", "вернуть опору и спокойствие", 720, 760, 6),
+        ],
+        ImpulseKind::FocusedFix => &[
+            ("name_fact", "назвать факт и причину", 850, 900, 7),
+            ("next_step", "дать конкретный следующий шаг", 920, 940, 8),
+        ],
+        ImpulseKind::Celebrate => &[
+            ("share_joy", "разделить радость", 880, 900, 9),
+            ("mark_effort", "отметить пережитое усилие", 800, 860, 10),
+        ],
+    };
+    admit_all(&mut space, query, impulse_specs);
+    let phase_specs: &[PhraseSpec] = match phase {
         Some(crate::geodesic::ThoughtPhase::Ordered) => {
-            admit_phrase(&mut space, query, "ordered_answer", "собранный короткий ответ", 700, 760, 11);
+            &[("ordered_answer", "собранный короткий ответ", 700, 760, 11)]
         }
         Some(crate::geodesic::ThoughtPhase::Folding) => {
-            admit_phrase(&mut space, query, "fold_thought", "собрать мысль в одну линию", 680, 720, 12);
+            &[("fold_thought", "собрать мысль в одну линию", 680, 720, 12)]
         }
         Some(crate::geodesic::ThoughtPhase::Searching) => {
-            admit_phrase(&mut space, query, "clarify", "задать один уточняющий вопрос", 640, 680, 13);
+            &[("clarify", "задать один уточняющий вопрос", 640, 680, 13)]
         }
-        Some(
-            crate::geodesic::ThoughtPhase::Melted | crate::geodesic::ThoughtPhase::Dormant,
-        )
-        | None => {
-            admit_phrase(&mut space, query, "slow_down", "замедлиться и не спешить", 620, 660, 14);
-        }
-    }
+        Some(crate::geodesic::ThoughtPhase::Melted | crate::geodesic::ThoughtPhase::Dormant)
+        | None => &[("slow_down", "замедлиться и не спешить", 620, 660, 14)],
+    };
+    admit_all(&mut space, query, phase_specs);
     space.refuse("reply_cliche");
     if intent.kind == IntentKind::AngryAtBug && intent.about_task {
         space.refuse("empty_comfort");
@@ -119,7 +129,14 @@ pub fn assess_dialogue_with_threat(
     }
     if unresolved > 0.45 {
         space.refuse("pretend_certain");
-        admit_phrase(&mut space, query, "hold_uncertainty", "честно удержать незавершённость", 660, 700, 15);
+        let hold = [(
+            "hold_uncertainty",
+            "честно удержать незавершённость",
+            660,
+            700,
+            15,
+        )];
+        admit_all(&mut space, query, &hold);
     }
     let _ = space.apply_creator_invariant(creator_threat_milli);
     space.summary()

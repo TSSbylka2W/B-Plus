@@ -21,7 +21,9 @@ fn task_signature(query: &str, language: CodeLanguage) -> String {
     let lower = query.to_lowercase();
     if bpc_neuro::neuro_agent_calculator::is_calculator_request(&lower) {
         return match language {
-            CodeLanguage::Rust => "pub fn calculate(operation: char, left: i64, right: i64) -> Option<i64>".to_owned(),
+            CodeLanguage::Rust => {
+                "pub fn calculate(operation: char, left: i64, right: i64) -> Option<i64>".to_owned()
+            }
             CodeLanguage::BPlus => "fn calculator_add(left: i64, right: i64) -> i64".to_owned(),
         };
     }

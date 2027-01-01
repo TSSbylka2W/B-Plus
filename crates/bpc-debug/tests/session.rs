@@ -48,12 +48,7 @@ fn maps_source_lines_to_mir() {
         .iter()
         .find(|function| function.name == "add")
         .expect("add");
-    let lines = add
-        .blocks
-        .iter()
-        .flatten()
-        .copied()
-        .collect::<Vec<_>>();
+    let lines = add.blocks.iter().flatten().copied().collect::<Vec<_>>();
     assert!(lines.contains(&2), "{lines:?}");
     assert!(lines.contains(&3), "{lines:?}");
     let main = compiled
@@ -62,12 +57,7 @@ fn maps_source_lines_to_mir() {
         .iter()
         .find(|function| function.name == "main")
         .expect("main");
-    let main_lines = main
-        .blocks
-        .iter()
-        .flatten()
-        .copied()
-        .collect::<Vec<_>>();
+    let main_lines = main.blocks.iter().flatten().copied().collect::<Vec<_>>();
     assert!(main_lines.contains(&7), "{main_lines:?}");
     assert!(main_lines.contains(&8), "{main_lines:?}");
     assert!(main_lines.contains(&9), "{main_lines:?}");
@@ -80,11 +70,20 @@ fn maps_source_lines_to_mir() {
 fn breakpoint_step_over_and_backtrace() {
     let (text, outcome) = run(PROGRAM, "b 2\nc\np a\nbt\nn\nn\nc\n");
     assert!(text.contains("breakpoint at line 2"), "{text}");
-    assert!(text.contains("stopped at test.bplus:2 in add (depth 3)"), "{text}");
+    assert!(
+        text.contains("stopped at test.bplus:2 in add (depth 3)"),
+        "{text}"
+    );
     assert!(text.contains("Int(I64) a = 2 (0x2)"), "{text}");
     assert!(text.contains("#2 add (depth 3) at line 2"), "{text}");
-    assert!(text.contains("stopped at test.bplus:3 in add (depth 3)"), "{text}");
-    assert!(text.contains("stopped at test.bplus:7 in main (depth 2)"), "{text}");
+    assert!(
+        text.contains("stopped at test.bplus:3 in add (depth 3)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("stopped at test.bplus:7 in main (depth 2)"),
+        "{text}"
+    );
     match outcome {
         RunOutcome::Finished { stdout } => {
             assert_eq!(String::from_utf8_lossy(&stdout).trim(), "20");
@@ -96,8 +95,14 @@ fn breakpoint_step_over_and_backtrace() {
 #[test]
 fn finish_returns_to_caller() {
     let (text, _) = run(PROGRAM, "b 2\nc\nf\nq\n");
-    assert!(text.contains("stopped at test.bplus:2 in add (depth 3)"), "{text}");
-    assert!(text.contains("stopped at test.bplus:7 in main (depth 2)"), "{text}");
+    assert!(
+        text.contains("stopped at test.bplus:2 in add (depth 3)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("stopped at test.bplus:7 in main (depth 2)"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -145,6 +150,9 @@ fn continue_without_breakpoints_runs_to_completion() {
 #[test]
 fn unknown_line_warns() {
     let (text, _) = run(PROGRAM, "b 5\nb 2\nbl\nq\n");
-    assert!(text.contains("breakpoint at line 5 (no instruction maps here)"), "{text}");
+    assert!(
+        text.contains("breakpoint at line 5 (no instruction maps here)"),
+        "{text}"
+    );
     assert!(text.contains("breakpoints: 2, 5"), "{text}");
 }

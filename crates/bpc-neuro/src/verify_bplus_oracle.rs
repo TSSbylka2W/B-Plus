@@ -76,8 +76,9 @@ fn build_test_program(
         .map_err(|error| error.into_diagnostics())?;
     let checked = bpc_typecheck::check_program(&test_program, &resolution, path)
         .map_err(|error| error.into_diagnostics())?;
-    let analysis = bpc_strict::check_strict_with_analysis(&test_program, &resolution, &checked, path)
-        .map_err(|error| error.into_diagnostics())?;
+    let analysis =
+        bpc_strict::check_strict_with_analysis(&test_program, &resolution, &checked, path)
+            .map_err(|error| error.into_diagnostics())?;
     let hir = bpc_hir::lower_program_with_providers(
         &test_program,
         &resolution,
@@ -113,8 +114,13 @@ fn run_test(
     plan: &ProviderPlan,
 ) -> Result<(), String> {
     let name = format!("__bplus_test_{index}");
-    let mir = build_test_program(program, path, index, test, plan)
-        .map_err(|items| items.iter().map(|item| format!("[{}]: {}", item.id(), item.message())).collect::<Vec<_>>().join("; "))?;
+    let mir = build_test_program(program, path, index, test, plan).map_err(|items| {
+        items
+            .iter()
+            .map(|item| format!("[{}]: {}", item.id(), item.message()))
+            .collect::<Vec<_>>()
+            .join("; ")
+    })?;
     if test.properties.is_empty() {
         let services = VmServices::from_plan(plan);
         bpc_vm::run_function_with_services(&mir, &name, &[], &[], services)

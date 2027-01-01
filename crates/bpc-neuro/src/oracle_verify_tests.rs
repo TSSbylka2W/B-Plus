@@ -142,9 +142,21 @@ fn asm_lint_flags_panic_alloc_simd_and_instructions() {
         .with_simd()
         .with_max_instructions(2);
     let diagnostics = crate::verify_rust_quality::lint_asm(policy, &metrics, 10);
-    assert!(diagnostics.iter().any(|item| item.code == "E-QUALITY-ALLOC"));
-    assert!(diagnostics.iter().any(|item| item.code == "E-QUALITY-PANIC"));
-    assert!(diagnostics.iter().any(|item| item.code == "E-QUALITY-INSTR"));
+    assert!(
+        diagnostics
+            .iter()
+            .any(|item| item.code == "E-QUALITY-ALLOC")
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|item| item.code == "E-QUALITY-PANIC")
+    );
+    assert!(
+        diagnostics
+            .iter()
+            .any(|item| item.code == "E-QUALITY-INSTR")
+    );
 }
 
 #[test]

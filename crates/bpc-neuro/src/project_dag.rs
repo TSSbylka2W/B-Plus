@@ -105,7 +105,10 @@ impl ProjectDag {
             fn_names.sort_unstable();
             for pair in fn_names.windows(2) {
                 if pair[0] == pair[1] {
-                    errors.push(format!("module {} has duplicate function {}", node.name, pair[0]));
+                    errors.push(format!(
+                        "module {} has duplicate function {}",
+                        node.name, pair[0]
+                    ));
                 }
             }
         }
@@ -181,8 +184,9 @@ impl ProjectDag {
                     };
                     match self.language {
                         CodeLanguage::Rust => {
-                            let literal =
-                                crate::neuro_agent_codegen_common::default_literal_rust(&item.return_type);
+                            let literal = crate::neuro_agent_codegen_common::default_literal_rust(
+                                &item.return_type,
+                            );
                             lines.push(format!(
                                 "pub fn {}({}){arrow} {{",
                                 item.name,
@@ -194,8 +198,9 @@ impl ProjectDag {
                             lines.push("}".to_owned());
                         }
                         CodeLanguage::BPlus => {
-                            let literal =
-                                crate::neuro_agent_codegen_common::default_literal(&item.return_type);
+                            let literal = crate::neuro_agent_codegen_common::default_literal(
+                                &item.return_type,
+                            );
                             lines.push(format!(
                                 "fn {}({}){arrow} {{",
                                 item.name,

@@ -1,10 +1,7 @@
 use crate::verify_x64::{UnaryOp, Width, X64Error};
-use crate::verify_x64_exec::{
-    RAX, RCX, RDX, Machine, operand, read_reg, write_reg,
-};
+use crate::verify_x64_exec::{Machine, RAX, RCX, RDX, operand, read_reg, write_reg};
 use crate::verify_x64_flags::{
-    Flags, eval_cond, merge_low, set_add_flags, set_shift_flags, set_sub_flags,
-    sign_bit, truncate,
+    Flags, eval_cond, merge_low, set_add_flags, set_shift_flags, set_sub_flags, sign_bit, truncate,
 };
 use crate::x64::Shift;
 use bpc_mir::symbolic::{Arena, Bv, Lit};
@@ -19,7 +16,9 @@ pub fn shift_step(
 ) -> Result<(), X64Error> {
     let mask = if width == Width::W64 { 63 } else { 31 };
     let amount = count & mask;
-    if amount == 0 { return Ok(()); }
+    if amount == 0 {
+        return Ok(());
+    }
     let original = operand(arena, state, dest, width)?;
     let amount_bv = arena.bv_const_width(u64::from(amount));
     let result = match shift {
@@ -35,7 +34,9 @@ pub fn shift_step(
             Shift::Left => original.bits[bits - shift_amount],
             Shift::RightLogical | Shift::RightArithmetic => original.bits[shift_amount - 1],
         }
-    } else { Lit::FALSE };
+    } else {
+        Lit::FALSE
+    };
     let result_sign = sign_bit(&result, width);
     let overflow = if shift_amount == 1 {
         match shift {
@@ -43,7 +44,9 @@ pub fn shift_step(
             Shift::RightLogical => sign_bit(&original, width),
             Shift::RightArithmetic => Lit::FALSE,
         }
-    } else { arena.var() };
+    } else {
+        arena.var()
+    };
     set_shift_flags(arena, &mut state.flags, &result, width, carry, overflow);
     write_reg(arena, state, dest, width, &result)
 }
@@ -169,7 +172,10 @@ pub fn step_setcc(
     let value = arena.bv_bool(condition);
     let old = read_reg(state, dest)?;
     let merged = merge_low(arena, &old, &value, Width::W8);
-    let slot = state.regs.get_mut(usize::from(dest)).ok_or(X64Error::MissingOperand)?;
+    let slot = state
+        .regs
+        .get_mut(usize::from(dest))
+        .ok_or(X64Error::MissingOperand)?;
     *slot = merged;
     Ok(())
 }
@@ -191,8 +197,10 @@ pub fn step_cmov(
         Width::W64 => source,
     };
     let chosen = arena.bv_ite(condition, &replacement, &old);
-    let slot = state.regs.get_mut(usize::from(dest)).ok_or(X64Error::MissingOperand)?;
+    let slot = state
+        .regs
+        .get_mut(usize::from(dest))
+        .ok_or(X64Error::MissingOperand)?;
     *slot = chosen;
     Ok(())
 }
-

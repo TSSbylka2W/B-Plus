@@ -141,6 +141,10 @@ mod tests {
         assert_eq!(full.len(), 12);
         assert!(full.iter().all(|task| task.test.is_some()));
         assert!(full.iter().any(|task| task.signature.contains("bplus_sum")));
-        assert!(ultra.iter().all(|task| !task.signature.contains("bplus_add")));
+        assert!(
+            ultra
+                .iter()
+                .all(|task| !task.signature.contains("bplus_add"))
+        );
     }
 }

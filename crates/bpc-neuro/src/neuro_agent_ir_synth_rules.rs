@@ -24,7 +24,8 @@ const MUST_PATTERNS: [(&str, &str); 12] = [
 fn expr_reads(expr: &IrExpr, known: &[String]) -> bool {
     let mut vars = Vec::new();
     expr.reads(&mut vars);
-    vars.iter().all(|name| known.iter().any(|item| item == name))
+    vars.iter()
+        .all(|name| known.iter().any(|item| item == name))
 }
 
 fn lhs_name(text: &str, start: usize, eq: usize) -> String {
@@ -82,9 +83,7 @@ pub fn synth_defs(text: &str, params: &[(String, String)], rules: &mut ParsedRul
         let rhs = trim_clause(tail.get(..cut_clause(tail)).unwrap_or(tail));
         if previous_ok
             && !name.is_empty()
-            && name
-                .bytes()
-                .all(|byte| is_ident_char(char::from(byte)))
+            && name.bytes().all(|byte| is_ident_char(char::from(byte)))
             && !known.iter().any(|item| item == &name)
             && let Some(expr) = parse_expr_text(rhs)
             && expr_reads(&expr, &known)
@@ -199,9 +198,7 @@ fn is_condition(expr: &IrExpr) -> bool {
     match expr {
         IrExpr::Binary(op, left, right) => {
             matches!(op.as_str(), "==" | "!=" | "<" | ">" | "<=" | ">=")
-                || (matches!(op.as_str(), "&&" | "||")
-                    && is_condition(left)
-                    && is_condition(right))
+                || (matches!(op.as_str(), "&&" | "||") && is_condition(left) && is_condition(right))
         }
         IrExpr::Unary(op, inner) => op == "!" && is_condition(inner),
         _ => false,
@@ -229,7 +226,8 @@ pub fn synth_invalid(text: &str, rules: &mut ParsedRules) {
                 let Some(cond) = parse_expr_text(clause) else {
                     continue;
                 };
-                if is_condition(&cond) && !rules.guards.iter().any(|(existing, _)| existing == &cond)
+                if is_condition(&cond)
+                    && !rules.guards.iter().any(|(existing, _)| existing == &cond)
                 {
                     rules.guards.push((cond, IrExpr::Int(-1)));
                 }

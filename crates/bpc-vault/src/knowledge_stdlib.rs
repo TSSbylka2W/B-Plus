@@ -18,7 +18,12 @@ fn parse_header(line: &'static str) -> Option<(&'static str, Vec<&'static str>)>
     Some((name.trim(), all))
 }
 
-fn flush(vault: &mut Vault, name: &'static str, tags: &[&'static str], lines: &mut Vec<&'static str>) {
+fn flush(
+    vault: &mut Vault,
+    name: &'static str,
+    tags: &[&'static str],
+    lines: &mut Vec<&'static str>,
+) {
     if lines.is_empty() {
         return;
     }
@@ -77,9 +82,10 @@ mod tests {
         assert!(node.immutable);
         assert!(node.body.contains("windows"));
         assert!(node.body.contains("zero_alloc=true"));
-        let atomic = vault.nodes.iter().any(|item| {
-            item.id == "l1-stdlib-atomics" && item.body.contains("fetch_add")
-        });
+        let atomic = vault
+            .nodes
+            .iter()
+            .any(|item| item.id == "l1-stdlib-atomics" && item.body.contains("fetch_add"));
         assert!(atomic, "atomics node missing fetch_add");
     }
 }

@@ -1,7 +1,5 @@
 use super::Context;
-use bpc_parser::ast::{
-    Block, BinaryOp, Expr, ExprKind, FunctionItem, Literal, StmtKind, TypeExpr,
-};
+use bpc_parser::ast::{BinaryOp, Block, Expr, ExprKind, FunctionItem, Literal, StmtKind, TypeExpr};
 use bpc_typecheck::{IntKind, Ty};
 use std::collections::BTreeSet;
 

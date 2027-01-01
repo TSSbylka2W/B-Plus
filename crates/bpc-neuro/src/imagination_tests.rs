@@ -23,13 +23,15 @@ fn resonant_memory_becomes_inner_scene_and_respects_cooldown() {
             "тёплый вечер и тихий разговор о будущем",
         ),
     )
-    .unwrap_or_else(|_| bpc_vault::build_episode_node(&bpc_vault::LifeEpisode::new(
-        1_700_000_000_000,
-        0.8,
-        0.6,
-        "shared",
-        "тёплый вечер и тихий разговор о будущем",
-    )));
+    .unwrap_or_else(|_| {
+        bpc_vault::build_episode_node(&bpc_vault::LifeEpisode::new(
+            1_700_000_000_000,
+            0.8,
+            0.6,
+            "shared",
+            "тёплый вечер и тихий разговор о будущем",
+        ))
+    });
     let embedded = embed_memory(std::slice::from_ref(&node))[0];
     let mut thought = [0.0_f32; THOUGHT_DIM];
     thought[..4].copy_from_slice(&embedded);

@@ -76,7 +76,10 @@ fn encode_geodesic(snapshot: &TrajectorySnapshot) -> String {
     let Some(isomer) = snapshot.geodesic_isomer else {
         return String::new();
     };
-    let mut parts = fmt_list(&point.as_array()).split(',').map(str::to_owned).collect::<Vec<String>>();
+    let mut parts = fmt_list(&point.as_array())
+        .split(',')
+        .map(str::to_owned)
+        .collect::<Vec<String>>();
     parts.push(format!("{isomer:016x}"));
     format!(" g={}", parts.join(","))
 }

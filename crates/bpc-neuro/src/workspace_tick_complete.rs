@@ -11,45 +11,73 @@ use crate::workspace_tick_util::{
 };
 use std::path::Path;
 
+struct TickCore {
+    admissibility: crate::admissibility::AdmissibilitySummary,
+    initiative: Option<crate::agency::Initiative>,
+    contract: String,
+    reality: Option<crate::embodiment::RealityFeedback>,
+    resonance: ResonanceReport,
+}
+
 impl GlobalWorkspace {
-    pub(crate) fn complete_tick(
+    fn tick_core(
         &mut self,
-        root: &Path,
-        stage: TickStage,
+        stage: &TickStage,
         events: &[SensoryEvent],
         plans: &[PlanCandidate],
-    ) -> WorkspaceReport {
-        let TickStage { frame, prediction_error, geodesic, thinking, distortion, cycle, somatic, executed, spontaneous, liquid, primed, imagined, phenomenal, world_model } = stage;
+    ) -> TickCore {
+        let frame = &stage.frame;
+        let cycle = &stage.cycle;
+        let geodesic = &stage.geodesic;
+        let distortion = stage.distortion.as_ref();
+        let somatic = stage.somatic.as_ref();
         let mut admissibility = resolve_admissibility(&AdmissibilityContext {
-            dialogue: frame.dialogue, text: &frame.text, intent: frame.intent,
-            scores: &frame.scores, plans, distortion: distortion.as_ref(),
-            somatic: somatic.as_ref(), geodesic: &geodesic,
+            dialogue: frame.dialogue,
+            text: &frame.text,
+            intent: frame.intent,
+            scores: &frame.scores,
+            plans,
+            distortion,
+            somatic,
+            geodesic,
             creator_threat_milli: cycle.creator_threat_milli,
         });
-        apply_relational_admissibility(&mut admissibility, &frame.relational, self.identity_guard, plans);
-        Self::apply_mind_admissibility(&mut admissibility, &cycle, frame.dialogue);
-        let _absorbed = self.runtime.absorb_admissibility(&admissibility, geodesic.isomer_tag);
+        apply_relational_admissibility(
+            &mut admissibility,
+            &frame.relational,
+            self.identity_guard,
+            plans,
+        );
+        Self::apply_mind_admissibility(&mut admissibility, cycle, frame.dialogue);
+        let _absorbed = self
+            .runtime
+            .absorb_admissibility(&admissibility, geodesic.isomer_tag);
         let initiative = self.agency.tick(
-            &geodesic,
-            spontaneous.as_ref(),
+            geodesic,
+            stage.spontaneous.as_ref(),
             &self.neuromod,
             has_direct_message(events),
-            distortion.as_ref(),
+            distortion,
         );
-        let initiative = self.mind_initiative(initiative, &cycle);
+        let initiative = self.mind_initiative(initiative, cycle);
         let (history_hash, _, _, losses) = self.runtime.semantic_identity();
         let contract = build_tick_contract(TickContract {
-            contract: build_contract(events, &frame.recalled), somatic: somatic.as_ref(),
-            geodesic: &geodesic, intent: frame.intent, losses, history_hash,
-            distortion: distortion.as_ref(), semantic: self.runtime.semantic_state(),
+            contract: build_contract(events, &frame.recalled),
+            somatic,
+            geodesic,
+            intent: frame.intent,
+            losses,
+            history_hash,
+            distortion,
+            semantic: self.runtime.semantic_state(),
             deception_pain: self.neuromod.deception_pain,
         });
         let reality = reality_from_events(events);
         let resonance: ResonanceReport = bind(
             history_hash,
-            somatic.as_ref().map(|item| item.winner),
+            somatic.map(|item| item.winner),
             cycle.parliament.winner,
-            Some(&geodesic),
+            Some(geodesic),
             frame.relational.note,
             self.neuromod.bonding,
             ExternalResonance {
@@ -57,15 +85,53 @@ impl GlobalWorkspace {
                 synchrony_milli: self.external_synchrony_milli,
             },
         );
+        TickCore {
+            admissibility,
+            initiative,
+            contract,
+            reality,
+            resonance,
+        }
+    }
+
+    pub(crate) fn complete_tick(
+        &mut self,
+        root: &Path,
+        stage: TickStage,
+        events: &[SensoryEvent],
+        plans: &[PlanCandidate],
+    ) -> WorkspaceReport {
+        let core = self.tick_core(&stage, events, plans);
+        let TickStage {
+            frame,
+            prediction_error,
+            geodesic,
+            thinking,
+            distortion: _,
+            cycle,
+            somatic,
+            executed,
+            spontaneous,
+            liquid,
+            primed,
+            imagined,
+            phenomenal,
+            world_model,
+        } = stage;
         self.thought = frame.tensor.thought;
         self.last_tensor = frame.tensor.clone();
-        let digital_identity = crate::digital_identity::DigitalIdentity::observe(&self.neuromod, &cycle.body, &cycle.presence, &self.runtime.semantic_state());
+        let digital_identity = crate::digital_identity::DigitalIdentity::observe(
+            &self.neuromod,
+            &cycle.body,
+            &cycle.presence,
+            &self.runtime.semantic_state(),
+        );
         let mut report = WorkspaceReport {
             identity: self.identity.clone(),
             mode: frame.mode,
             recalled: frame.recalled,
             life_recalled: frame.life_recalled,
-            contract,
+            contract: core.contract,
             scores: frame.scores,
             chosen: frame.chosen,
             outcome: ReportOutcome {
@@ -79,12 +145,12 @@ impl GlobalWorkspace {
             prediction_error: (prediction_error.magnitude > 0.0).then_some(prediction_error),
             spontaneous,
             geodesic: Some(geodesic),
-            admissibility,
+            admissibility: core.admissibility,
             intent: frame.intent,
             semantic: self.runtime.semantic_state(),
             thinking,
-            initiative,
-            reality,
+            initiative: core.initiative,
+            reality: core.reality,
             social_note: frame.relational.note,
             social_fact: frame.relational.fact.clone(),
             inbound_signal: frame.relational.inbound,
@@ -103,7 +169,7 @@ impl GlobalWorkspace {
             resource: cycle.resource,
             memory_loss: cycle.loss,
             liquid,
-            resonance,
+            resonance: core.resonance,
             autobiography: self.meta_observer.self_model.summary(),
             meta_note: String::new(),
             body: cycle.body,
@@ -123,9 +189,9 @@ impl GlobalWorkspace {
                 item.title, item.snippet
             )
         });
-        if let Some(chapter) = self
-            .meta_observer
-            .observe_and_compress(report, unix_millis(), Some(root))
+        if let Some(chapter) =
+            self.meta_observer
+                .observe_and_compress(report, unix_millis(), Some(root))
         {
             report.meta_note = format!("{}: {}", chapter.title, chapter.summary);
         }

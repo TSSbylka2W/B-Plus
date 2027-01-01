@@ -35,7 +35,9 @@ impl Default for LiquidClock {
 
 impl LiquidClock {
     pub fn new() -> Self {
-        Self { last: Instant::now() }
+        Self {
+            last: Instant::now(),
+        }
     }
 
     pub fn at(now: Instant) -> Self {
@@ -176,7 +178,9 @@ impl LiquidMind {
         self.emotion_velocity = (self.emotion_velocity + emotion_drive) * decay;
         self.emotion = (self.emotion + self.emotion_velocity * dt / 1000.0).clamp(0.0, 1.5);
         let target = impulse.mul_add(0.22, 0.18).min(1.0);
-        self.arousal = target.mul_add(1.0 - decay, self.arousal * decay).clamp(0.0, 1.0);
+        self.arousal = target
+            .mul_add(1.0 - decay, self.arousal * decay)
+            .clamp(0.0, 1.0);
         LiquidSnapshot {
             dt_millis: dt,
             phase_milli: f32_to_milli_unit(self.phase),

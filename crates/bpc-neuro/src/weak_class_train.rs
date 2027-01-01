@@ -1,12 +1,12 @@
+use crate::Result;
 use crate::brain_model::BrainModel;
 use crate::curriculum_frontier::{
-    FRONTIER_MUTATIONS, FRONTIER_PASS_TARGET_MILLI, FRONTIER_ROUNDS, frontier_variants,
-    full_task, pass_rate_milli,
+    FRONTIER_MUTATIONS, FRONTIER_PASS_TARGET_MILLI, FRONTIER_ROUNDS, frontier_variants, full_task,
+    pass_rate_milli,
 };
 use crate::neuro_agent::AgentTask;
 use crate::phase2_types::Phase2Config;
 use crate::weak_class_cycle::{WeakCycleReport, training_tasks_for};
-use crate::Result;
 use std::path::Path;
 
 fn run_batch(

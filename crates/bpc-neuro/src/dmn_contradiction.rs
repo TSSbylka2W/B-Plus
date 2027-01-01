@@ -27,8 +27,21 @@ const NEGATIVE_MARKERS: &[&str] = &[
 ];
 
 const STOP_TERMS: &[&str] = &[
-    "это", "как", "что", "было", "стало", "тебя", "меня", "теперь", "раньше", "context",
-    "story", "time", "valence", "energy", "salience",
+    "это",
+    "как",
+    "что",
+    "было",
+    "стало",
+    "тебя",
+    "меня",
+    "теперь",
+    "раньше",
+    "context",
+    "story",
+    "time",
+    "valence",
+    "energy",
+    "salience",
 ];
 
 fn text_polarity(text: &str) -> f32 {
@@ -79,13 +92,21 @@ fn shared_terms(left: &Node, right: &Node) -> usize {
 }
 
 fn snippet(node: &Node) -> String {
-    let story = node.body.split("story=").nth(1).unwrap_or(node.body.as_str());
+    let story = node
+        .body
+        .split("story=")
+        .nth(1)
+        .unwrap_or(node.body.as_str());
     story.trim().chars().take(64).collect()
 }
 
-fn contradiction_thought(older: &Node, newer: &Node, shared: usize, delta: f32) -> SpontaneousThought {
-    let shared_boost =
-        f32::from(u16::try_from(shared.min(4)).unwrap_or(0)).mul_add(0.08, 0.55);
+fn contradiction_thought(
+    older: &Node,
+    newer: &Node,
+    shared: usize,
+    delta: f32,
+) -> SpontaneousThought {
+    let shared_boost = f32::from(u16::try_from(shared.min(4)).unwrap_or(0)).mul_add(0.08, 0.55);
     let confidence = delta.mul_add(0.25, shared_boost).clamp(0.0, 1.0);
     let text = format!(
         "Противоречие в памяти: раньше «{}», теперь «{}». Что из этого верно сейчас?",
@@ -122,7 +143,9 @@ pub fn scan_contradictions(nodes: &[Node]) -> Option<SpontaneousThought> {
                 (right, left)
             };
             let thought = contradiction_thought(older, newer, shared, delta);
-            let better = best.as_ref().is_none_or(|(score, _)| thought.urgency > *score);
+            let better = best
+                .as_ref()
+                .is_none_or(|(score, _)| thought.urgency > *score);
             if better {
                 best = Some((thought.urgency, thought));
             }

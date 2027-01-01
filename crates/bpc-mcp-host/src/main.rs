@@ -29,7 +29,10 @@ fn backend_command() -> Vec<String> {
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."));
-    vec![root.join(name).to_string_lossy().into_owned(), "mcp".to_owned()]
+    vec![
+        root.join(name).to_string_lossy().into_owned(),
+        "mcp".to_owned(),
+    ]
 }
 
 fn backend_changed(command: &[String], backend: &Backend) -> bool {
@@ -46,9 +49,7 @@ fn spawn_backend(command: &[String]) -> Result<Backend, String> {
     let (program, args) = command
         .split_first()
         .ok_or_else(|| "missing MCP backend command".to_owned())?;
-    let modified = fs::metadata(program)
-        .and_then(|meta| meta.modified())
-        .ok();
+    let modified = fs::metadata(program).and_then(|meta| meta.modified()).ok();
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::piped())

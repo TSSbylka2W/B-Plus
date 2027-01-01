@@ -27,11 +27,7 @@ pub fn extract_functions(source: &str) -> Vec<FunctionUnit> {
     let mut depth = 0_i64;
     for raw in source.lines() {
         let line = raw.trim();
-        if depth == 0
-            && pending.is_none()
-            && line.contains("fn ")
-            && !line.starts_with("//")
-        {
+        if depth == 0 && pending.is_none() && line.contains("fn ") && !line.starts_with("//") {
             pending = Some(line.to_owned());
         } else if let Some(header) = pending.as_mut()
             && !line.is_empty()
@@ -40,14 +36,15 @@ pub fn extract_functions(source: &str) -> Vec<FunctionUnit> {
             header.push_str(line);
         }
         if let Some(header) = pending.clone()
-            && let Some(open) = header.find('{') {
-                let signature = header.get(..open).unwrap_or("").trim().to_owned();
-                let name = function_name(&signature);
-                if !name.is_empty() {
-                    units.push(FunctionUnit { name, signature });
-                }
-                pending = None;
+            && let Some(open) = header.find('{')
+        {
+            let signature = header.get(..open).unwrap_or("").trim().to_owned();
+            let name = function_name(&signature);
+            if !name.is_empty() {
+                units.push(FunctionUnit { name, signature });
             }
+            pending = None;
+        }
         if line.contains('{') || line.contains('}') {
             let next = depth.saturating_add(brace_delta(line));
             depth = next.max(0);

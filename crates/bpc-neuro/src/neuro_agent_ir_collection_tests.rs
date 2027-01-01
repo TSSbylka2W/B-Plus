@@ -63,9 +63,7 @@ fn renders_and_verifies_rust_fold_scan_and_while_len() {
             IrStmt::Return(var("total")),
         ],
     );
-    let fold_source = format!(
-        "pub fn sum_bytes(data: &[u8]) -> i64 {{\n{fold_body}\n}}\n"
-    );
+    let fold_source = format!("pub fn sum_bytes(data: &[u8]) -> i64 {{\n{fold_body}\n}}\n");
     let fold_task = AgentTask::new(
         CodeLanguage::Rust,
         "src/phase2/sum_bytes.rs",
@@ -79,9 +77,8 @@ fn renders_and_verifies_rust_fold_scan_and_while_len() {
     let mut scan_spec = collection("data", "item", "total", "+", "item", false);
     scan_spec.target = Some("out".to_owned());
     let scan_body = render_body(CodeLanguage::Rust, vec![scan_stmt(scan_spec)]);
-    let scan_source = format!(
-        "pub fn prefix_sums(data: &[u8], out: &mut [i64]) {{\n{scan_body}\n}}\n"
-    );
+    let scan_source =
+        format!("pub fn prefix_sums(data: &[u8], out: &mut [i64]) {{\n{scan_body}\n}}\n");
     let scan_task = AgentTask::new(
         CodeLanguage::Rust,
         "src/phase2/prefix_sums.rs",
@@ -105,9 +102,8 @@ fn renders_and_verifies_rust_fold_scan_and_while_len() {
             }],
         }],
     );
-    let while_source = format!(
-        "pub fn copy_all(data: &[i64], out: &mut [i64]) {{\n{while_body}\n}}\n"
-    );
+    let while_source =
+        format!("pub fn copy_all(data: &[i64], out: &mut [i64]) {{\n{while_body}\n}}\n");
     let while_task = AgentTask::new(
         CodeLanguage::Rust,
         "src/phase2/copy_all.rs",
@@ -134,7 +130,10 @@ fn synthesizes_fold_and_scan_from_prose_through_plan() {
         .first()
         .cloned()
         .unwrap_or_default();
-    assert!(fold_source.contains("while index < (data).len()"), "{fold_source}");
+    assert!(
+        fold_source.contains("while index < (data).len()"),
+        "{fold_source}"
+    );
     let diags = crate::verify_rust_oracle::verify_rust_oracle(&fold_task, &fold_source);
     assert!(diags.is_empty(), "{diags:?}\n{fold_source}");
     let scan_task = AgentTask::new(

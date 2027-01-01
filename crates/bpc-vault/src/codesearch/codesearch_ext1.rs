@@ -26,8 +26,7 @@ pub fn list_files(
         if shown >= max || body.chars().count() >= 8000 {
             continue;
         }
-        let lines = fs::read_to_string(root.join(&rel))
-            .map_or(0, |text| text.lines().count());
+        let lines = fs::read_to_string(root.join(&rel)).map_or(0, |text| text.lines().count());
         let _ = writeln!(body, "{rel} [lines={lines}]");
         shown += 1;
     }

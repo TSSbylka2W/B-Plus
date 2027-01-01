@@ -7,14 +7,7 @@ pub(super) fn execute_memory(instr: &MirInstr, state: &mut State) -> Option<()> 
     match instr {
         MirInstr::SlotAddr { dest, slot } => {
             let root = u64::try_from(slot.index()).ok()?;
-            set_address(
-                state,
-                *dest,
-                Addr {
-                    root,
-                    offset: 0,
-                },
-            )?;
+            set_address(state, *dest, Addr { root, offset: 0 })?;
         }
         MirInstr::Offset { dest, base, bytes } => {
             let base_addr = read_address(state, *base)?;
@@ -98,11 +91,7 @@ pub(super) fn execute_memory(instr: &MirInstr, state: &mut State) -> Option<()> 
 }
 
 fn read_address(state: &State, reg: crate::ids::MirVReg) -> Option<Addr> {
-    state
-        .addresses
-        .get(reg.index())
-        .copied()
-        .flatten()
+    state.addresses.get(reg.index()).copied().flatten()
 }
 
 fn load_typed(state: &State, address: Addr, ty: &Ty) -> Option<u64> {

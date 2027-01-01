@@ -185,7 +185,12 @@ fn workspace_reports_geodesic_and_admissibility() {
     assert_eq!(report.admissibility.refused, 1);
     assert_eq!(report.admissibility.best.as_deref(), Some("edit-safe"));
     assert_eq!(report.thinking.trace.len(), report.thinking.passes);
-    assert!(report.geodesic.as_ref().is_some_and(|step| step.isomer_tag != 0));
+    assert!(
+        report
+            .geodesic
+            .as_ref()
+            .is_some_and(|step| step.isomer_tag != 0)
+    );
     assert!(workspace.geodesic_steps() >= 2);
     assert!(workspace.geodesic_path_len() >= 2);
     assert!(report.semantic.total_losses > 0);

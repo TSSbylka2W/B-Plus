@@ -279,4 +279,3 @@ pub fn rank_nodes(view: &VaultRef<'_>, mask: &BitPlane, query: &str, now: u64) -
     });
     ranked.into_iter().map(|entry| entry.0).collect()
 }
-

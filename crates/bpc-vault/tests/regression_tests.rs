@@ -149,6 +149,12 @@ fn real_workspace_regression_gate_keeps_compiler_targets_on_top() {
         assert!(!node.body.contains("source preview:"), "{}", node.id);
     }
     let options = QueryOptions::default();
+    regression_query_cases(&vault, options);
+    regression_ecode_queries(&vault, options);
+    regression_briefing_queries(&vault);
+}
+
+fn regression_query_cases(vault: &Vault, options: QueryOptions) {
     let cases = [
         (
             "emit_vector_simd",
@@ -172,7 +178,7 @@ fn real_workspace_regression_gate_keeps_compiler_targets_on_top() {
         ),
     ];
     for (raw, expected, forbidden) in cases {
-        let slice = query(&vault, raw, options);
+        let slice = query(vault, raw, options);
         assert!(!slice.selected.is_empty(), "query `{raw}` returned nothing");
         let lower = slice.text.to_lowercase();
         assert!(
@@ -197,12 +203,18 @@ fn real_workspace_regression_gate_keeps_compiler_targets_on_top() {
             slice.text.len()
         );
     }
-    let ecode = query(&vault, "E0584", options);
-    assert_eq!(ecode.selected.first().map(String::as_str), Some("strict-e05xx"));
+}
+
+fn regression_ecode_queries(vault: &Vault, options: QueryOptions) {
+    let ecode = query(vault, "E0584", options);
+    assert_eq!(
+        ecode.selected.first().map(String::as_str),
+        Some("strict-e05xx")
+    );
     assert!(ecode.text.contains("thread_data.rs:91"), "{}", ecode.text);
     assert!(!ecode.text.contains("vault-graph"), "{}", ecode.text);
     assert!(!ecode.text.contains("links:"), "{}", ecode.text);
-    let mixed = query(&vault, "thread_spawn E0584", options);
+    let mixed = query(vault, "thread_spawn E0584", options);
     assert!(mixed.selected.iter().any(|id| id == "strict-e05xx"));
     assert!(
         mixed
@@ -214,11 +226,14 @@ fn real_workspace_regression_gate_keeps_compiler_targets_on_top() {
     );
     assert!(!mixed.selected.iter().any(|id| id.starts_with("doc-tree-")));
     assert!(!mixed.text.contains("links:"));
-    let mir = briefing(&vault, "add new MIR optimization pass", BRIEFING_LIMIT);
+}
+
+fn regression_briefing_queries(vault: &Vault) {
+    let mir = briefing(vault, "add new MIR optimization pass", BRIEFING_LIMIT);
     assert!(mir.contains("- crates/bpc-mir/src/opt.rs [lines="), "{mir}");
     assert!(mir.contains("[L2] Compiler subsystem: MIR"), "{mir}");
     assert!(!mir.contains("TEMPLATE: if !net_addr_port_valid"), "{mir}");
-    let e0310 = briefing(&vault, "fix strict rule E0310 in bpc-strict", BRIEFING_LIMIT);
+    let e0310 = briefing(vault, "fix strict rule E0310 in bpc-strict", BRIEFING_LIMIT);
     assert!(
         e0310.contains("E0310 [crates/bpc-typecheck/src/checker/aggregate.rs:45]"),
         "{e0310}"
@@ -228,7 +243,11 @@ fn real_workspace_regression_gate_keeps_compiler_targets_on_top() {
         "{e0310}"
     );
     assert!(!e0310.contains("bpc-cli/src/render.rs"), "{e0310}");
-    let llvm = briefing(&vault, "add new stdlib function in std/mmio.bplus", BRIEFING_LIMIT);
+    let llvm = briefing(
+        vault,
+        "add new stdlib function in std/mmio.bplus",
+        BRIEFING_LIMIT,
+    );
     assert!(llvm.contains("- std/mmio.bplus [lines="), "{llvm}");
     assert!(llvm.contains("stdlib"), "{llvm}");
 }

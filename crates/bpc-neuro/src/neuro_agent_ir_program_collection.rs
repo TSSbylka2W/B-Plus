@@ -1,25 +1,29 @@
 use crate::neuro_agent_ir::{CollectionLoop, IrExpr, IrLoop, IrStmt};
-use crate::neuro_agent_ir_program_util::{
-    ProgramParts, int, parse_expr_prose, return_stmt,
-};
+use crate::neuro_agent_ir_program_util::{ProgramParts, int, parse_expr_prose, return_stmt};
 
 fn token_text(token: &str) -> &str {
     token.trim_matches(|ch: char| !ch.is_ascii_alphanumeric() && ch != '_')
 }
 
 fn find_word(tokens: &[&str], word: &str, from: usize) -> Option<usize> {
-    tokens.iter().enumerate().skip(from).find_map(|(index, token)| {
-        if token_text(token).eq_ignore_ascii_case(word) {
-            Some(index)
-        } else {
-            None
-        }
-    })
+    tokens
+        .iter()
+        .enumerate()
+        .skip(from)
+        .find_map(|(index, token)| {
+            if token_text(token).eq_ignore_ascii_case(word) {
+                Some(index)
+            } else {
+                None
+            }
+        })
 }
 
 fn value_after<'a>(tokens: &[&'a str], keyword: &str, from: usize) -> Option<&'a str> {
     let index = find_word(tokens, keyword, from)?;
-    tokens.get(index.saturating_add(1)).map(|token| token_text(token))
+    tokens
+        .get(index.saturating_add(1))
+        .map(|token| token_text(token))
 }
 
 fn operator_after<'a>(tokens: &[&'a str], keyword: &str, from: usize) -> Option<&'a str> {
@@ -57,7 +61,11 @@ fn parse_return(tokens: &[&str], known: &[String]) -> Option<crate::neuro_agent_
     parse_expr_prose(&rest, known)
 }
 
-pub fn synth_collection(description: &str, params: &[(String, String)], return_type: &str) -> Option<ProgramParts> {
+pub fn synth_collection(
+    description: &str,
+    params: &[(String, String)],
+    return_type: &str,
+) -> Option<ProgramParts> {
     let tokens: Vec<&str> = description.split_whitespace().collect();
     let scan = find_word(&tokens, "scan", 0);
     let fold = find_word(&tokens, "fold", 0);
@@ -82,7 +90,9 @@ pub fn synth_collection(description: &str, params: &[(String, String)], return_t
     let acc = if is_scan {
         tokens
             .get(find_word(&tokens, "from", start)?.saturating_add(2)..)
-            .and_then(|rest| find_word(rest, "into", 0).and_then(|index| rest.get(index.saturating_add(1))))
+            .and_then(|rest| {
+                find_word(rest, "into", 0).and_then(|index| rest.get(index.saturating_add(1)))
+            })
             .map(|token| token_text(token))?
     } else {
         value_after(&tokens, acc_keyword, start)?
@@ -113,7 +123,8 @@ pub fn synth_collection(description: &str, params: &[(String, String)], return_t
     };
     let mut known: Vec<String> = params.iter().map(|(name, _)| name.clone()).collect();
     known.push(acc.to_owned());
-    let result = parse_return(&tokens, &known).unwrap_or_else(|| crate::neuro_agent_ir_program_util::var(acc));
+    let result = parse_return(&tokens, &known)
+        .unwrap_or_else(|| crate::neuro_agent_ir_program_util::var(acc));
     Some(ProgramParts {
         globals: Vec::new(),
         stmts: vec![step, return_stmt(result)],

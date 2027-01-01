@@ -245,8 +245,8 @@ pub fn nodes_from_entries(entries: &[String]) -> Vec<Node> {
     emit_chunks(entries)
 }
 
+mod tree_ext1;
 #[cfg(test)]
 #[path = "tree_tests.rs"]
 mod tree_tests;
-mod tree_ext1;
 pub use self::tree_ext1::*;

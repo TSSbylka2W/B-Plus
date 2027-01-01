@@ -45,7 +45,9 @@ impl Phase1Config {
             return Err(NeuroError::Model("phase1 ticks out of range".to_owned()));
         }
         if self.max_docs == 0 || self.max_samples == 0 {
-            return Err(NeuroError::Model("phase1 limits must be positive".to_owned()));
+            return Err(NeuroError::Model(
+                "phase1 limits must be positive".to_owned(),
+            ));
         }
         Ok(())
     }

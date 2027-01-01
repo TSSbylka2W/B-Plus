@@ -110,7 +110,11 @@ fn winner_impulse(votes: &[(ImpulseKind, u32)]) -> Option<ImpulseKind> {
             runner_up = *weight;
         }
     }
-    if best_weight > runner_up { Some(best) } else { None }
+    if best_weight > runner_up {
+        Some(best)
+    } else {
+        None
+    }
 }
 
 pub fn bind(
@@ -153,7 +157,9 @@ pub fn bind(
     let external_boost =
         f32_from_u32(u32::try_from(external.resonance_milli.clamp(0, 1000)).unwrap_or(0)) / 1000.0;
     let base = coherence(&phases);
-    let blend = external_boost.mul_add(0.25, phase_strength * 0.35).clamp(0.0, 0.6);
+    let blend = external_boost
+        .mul_add(0.25, phase_strength * 0.35)
+        .clamp(0.0, 0.6);
     let combined = base.mul_add(0.45, 0.35) + blend;
     let coherence_milli = f32_to_i32(combined.clamp(0.0, 1.0) * 1000.0);
     let synchronized = coherence_milli >= RESONANCE_THRESHOLD_MILLI

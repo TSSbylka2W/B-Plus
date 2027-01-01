@@ -2,8 +2,7 @@ use bpc_neuro::neuro_agent::AgentTask;
 use bpc_neuro::verify_pool::CodeLanguage;
 
 const LOWER_BOUND_SIG: &str = "pub fn lower_bound(values: &[i64], target: i64) -> usize";
-const LOWER_BOUND_TASK: &str =
-    "lower bound binary search returns first index with value >= target";
+const LOWER_BOUND_TASK: &str = "lower bound binary search returns first index with value >= target";
 const LOWER_BOUND_TEST: &str = "#[test]\nfn check_lower_bound() {\n    let values = &[1, 3, 3, 5, 7];\n    assert_eq!(crate::lower_bound(values, 3), 1);\n    assert_eq!(crate::lower_bound(values, 0), 0);\n    assert_eq!(crate::lower_bound(values, 8), 5);\n    assert_eq!(crate::lower_bound(&[], 4), 0);\n}\n";
 
 const PARSE_SIG: &str = "pub fn parse_i64(input: &str) -> Option<i64>";

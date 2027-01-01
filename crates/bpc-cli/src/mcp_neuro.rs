@@ -65,10 +65,10 @@ pub fn invoke(arguments: Option<&Json>) -> Result<String, String> {
         argument(arguments, "language").ok_or_else(|| "missing `language` argument".to_owned())?;
     let language = CodeLanguage::parse(&language_text)
         .ok_or_else(|| format!("unknown language `{language_text}` (expected rust or bplus)"))?;
-    let target_file =
-        argument(arguments, "target_file").ok_or_else(|| "missing `target_file` argument".to_owned())?;
-    let signature =
-        argument(arguments, "signature").ok_or_else(|| "missing `signature` argument".to_owned())?;
+    let target_file = argument(arguments, "target_file")
+        .ok_or_else(|| "missing `target_file` argument".to_owned())?;
+    let signature = argument(arguments, "signature")
+        .ok_or_else(|| "missing `signature` argument".to_owned())?;
     let task_text =
         argument(arguments, "task").ok_or_else(|| "missing `task` argument".to_owned())?;
     let root = match argument(arguments, "root") {
@@ -82,12 +82,8 @@ pub fn invoke(arguments: Option<&Json>) -> Result<String, String> {
     task.validate()
         .map_err(|error| format!("invalid agent task: {error}"))?;
     let _ = crate::neuro_wake::ensure_serve_defaults();
-    let outcome = run_agent_task(&root, &task)
-        .map_err(|error| format!("neuro agent error: {error}"))?;
+    let outcome =
+        run_agent_task(&root, &task).map_err(|error| format!("neuro agent error: {error}"))?;
     let text = crate::neuro_code_agent::render_outcome(&outcome);
-    if outcome.success {
-        Ok(text)
-    } else {
-        Err(text)
-    }
+    if outcome.success { Ok(text) } else { Err(text) }
 }

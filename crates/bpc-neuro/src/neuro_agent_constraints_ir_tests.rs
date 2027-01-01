@@ -21,8 +21,14 @@ fn renders_text_sum_and_parse_candidates_with_while_len() {
     let sources = render(&sum, sum.task.as_deref().unwrap_or(""));
     assert_eq!(sources.len(), 1);
     let source = sources.first().map_or("", String::as_str);
-    assert!(source.contains("while sum_index < (input).len()"), "{source}");
-    assert!(source.contains("sum_total = sum_total + (sum_sign * sum_current)"), "{source}");
+    assert!(
+        source.contains("while sum_index < (input).len()"),
+        "{source}"
+    );
+    assert!(
+        source.contains("sum_total = sum_total + (sum_sign * sum_current)"),
+        "{source}"
+    );
     let parse = AgentTask::new(
         CodeLanguage::Rust,
         "src/parse.rs",
@@ -32,7 +38,10 @@ fn renders_text_sum_and_parse_candidates_with_while_len() {
     let sources = render(&parse, parse.task.as_deref().unwrap_or(""));
     assert_eq!(sources.len(), 1);
     let source = sources.first().map_or("", String::as_str);
-    assert!(source.contains("while parse_index < (input).len()"), "{source}");
+    assert!(
+        source.contains("while parse_index < (input).len()"),
+        "{source}"
+    );
     assert!(source.contains("return None;"), "{source}");
     assert!(source.contains("Some("), "{source}");
 }
@@ -47,8 +56,14 @@ fn renders_fold_and_scan_candidates_over_i64_slices() {
     .with_spec("sum all values in the slice");
     let sources = render(&sum, sum.task.as_deref().unwrap_or(""));
     let source = sources.first().map_or("", String::as_str);
-    assert!(source.contains("while fold_index < (values).len()"), "{source}");
-    assert!(source.contains("fold_acc = fold_acc + fold_item"), "{source}");
+    assert!(
+        source.contains("while fold_index < (values).len()"),
+        "{source}"
+    );
+    assert!(
+        source.contains("fold_acc = fold_acc + fold_item"),
+        "{source}"
+    );
     let prefix = AgentTask::new(
         CodeLanguage::Rust,
         "src/prefix.rs",
@@ -57,7 +72,10 @@ fn renders_fold_and_scan_candidates_over_i64_slices() {
     .with_spec("compute prefix sums of the slice");
     let sources = render(&prefix, prefix.task.as_deref().unwrap_or(""));
     let source = sources.first().map_or("", String::as_str);
-    assert!(source.contains("fold_out[fold_index] = fold_acc"), "{source}");
+    assert!(
+        source.contains("fold_out[fold_index] = fold_acc"),
+        "{source}"
+    );
 }
 
 #[test]
@@ -67,7 +85,9 @@ fn renders_interval_merge_candidate_from_semantics() {
         "src/merge.rs",
         "pub fn merge_intervals(intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)>",
     )
-    .with_spec("merge overlapping intervals: sort by start and merge intersecting or touching ranges");
+    .with_spec(
+        "merge overlapping intervals: sort by start and merge intersecting or touching ranges",
+    );
     let sources = render(&task, task.task.as_deref().unwrap_or(""));
     assert_eq!(sources.len(), 1);
     let source = sources.first().map_or("", String::as_str);
@@ -111,14 +131,13 @@ fn renders_dp_graph_and_ring_buffer_constructors() {
     let sources = render(&dijkstra, dijkstra.task.as_deref().unwrap_or(""));
     let source = sources.first().map_or("", String::as_str);
     assert!(source.contains("saturating_add(weight)"), "{source}");
-    let ring = AgentTask::new(
-        CodeLanguage::Rust,
-        "src/bench.rs",
-        "pub struct RingBuffer",
-    )
-    .with_spec("fixed capacity RingBuffer with new, push, len and to_vec operations");
+    let ring = AgentTask::new(CodeLanguage::Rust, "src/bench.rs", "pub struct RingBuffer")
+        .with_spec("fixed capacity RingBuffer with new, push, len and to_vec operations");
     let sources = render(&ring, ring.task.as_deref().unwrap_or(""));
     let source = sources.first().map_or("", String::as_str);
     assert!(source.contains("pub struct RingBuffer"), "{source}");
-    assert!(source.contains("pub fn push(&mut self, value: i64)"), "{source}");
+    assert!(
+        source.contains("pub fn push(&mut self, value: i64)"),
+        "{source}"
+    );
 }

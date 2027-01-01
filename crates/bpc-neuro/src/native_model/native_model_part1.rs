@@ -1,4 +1,9 @@
-use super::{NativeModel, File, BrainHeader, Result, load_planes, NeuroError, find_entry, TRANSITION_KIND, read_entry_payload, decode_transitions, EPISODE_KIND, decode_episodes, BpeTokenizer, find_token, Synapse, SpikeState7D, Episode, episode_hash, state_similarity, EPISODE_RESONANCE};
+use super::{
+    BpeTokenizer, BrainHeader, EPISODE_KIND, EPISODE_RESONANCE, Episode, File, NativeModel,
+    NeuroError, Result, SpikeState7D, Synapse, TRANSITION_KIND, decode_episodes,
+    decode_transitions, episode_hash, find_entry, find_token, load_planes, read_entry_payload,
+    state_similarity,
+};
 impl NativeModel {
     pub fn load(
         file: &mut File,
@@ -9,13 +14,17 @@ impl NativeModel {
         let embed_planes = load_planes(file, header, "lsh.token_embd")?;
         let output_planes = load_planes(file, header, "lsh.output")?;
         if embed_planes.len() != vocab.len() || output_planes.len() != vocab.len() {
-            return Err(NeuroError::Format("lsh planes do not match vocab".to_owned()));
+            return Err(NeuroError::Format(
+                "lsh planes do not match vocab".to_owned(),
+            ));
         }
         let transition_entry = find_entry(header, "synapse.transitions", TRANSITION_KIND)?;
         let transition_bytes = read_entry_payload(file, transition_entry)?;
         let transitions = decode_transitions(&transition_bytes)?;
         if transitions.len() != vocab.len() {
-            return Err(NeuroError::Format("transition table does not match vocab".to_owned()));
+            return Err(NeuroError::Format(
+                "transition table does not match vocab".to_owned(),
+            ));
         }
         let episode_entry = find_entry(header, "braid.episodes", EPISODE_KIND)?;
         let episode_bytes = read_entry_payload(file, episode_entry)?;

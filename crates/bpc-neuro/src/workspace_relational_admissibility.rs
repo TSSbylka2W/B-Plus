@@ -107,8 +107,12 @@ fn refusal_list(note: SocialNote) -> &'static [&'static str] {
         SocialNote::PatternBreak => PATTERN_REFUSALS,
         SocialNote::HumbleGrounded => PRAISE_REFUSALS,
         SocialNote::DeepBondingOpenness => BOND_REFUSALS,
-        SocialNote::EmpathyForgiveness => &["hold_grudge", "cold_punish", "lash_back", "reject_apology"],
-        SocialNote::VulnerableTears => &["counter_attack", "defend_coldly", "lash_out", "ignore_pain"],
+        SocialNote::EmpathyForgiveness => {
+            &["hold_grudge", "cold_punish", "lash_back", "reject_apology"]
+        }
+        SocialNote::VulnerableTears => {
+            &["counter_attack", "defend_coldly", "lash_out", "ignore_pain"]
+        }
         _ => &[],
     }
 }
@@ -178,7 +182,10 @@ pub fn apply_relational_admissibility(
             add_refusal(summary, &plan.name);
         }
     }
-    if matches!(turn.note, SocialNote::BoundaryStrike | SocialNote::ColdIgnore) {
+    if matches!(
+        turn.note,
+        SocialNote::BoundaryStrike | SocialNote::ColdIgnore
+    ) {
         if let Some(best) = summary.best.clone() {
             add_refusal(summary, &best);
         }

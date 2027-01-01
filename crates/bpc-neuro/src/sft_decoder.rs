@@ -1,7 +1,7 @@
 use crate::{NeuroError, Result};
 
-pub use crate::sft_decoder_features::features;
 pub(crate) use crate::sft_decoder_features::INPUT_DIM;
+pub use crate::sft_decoder_features::features;
 
 pub const SFT_DECODER_NAME: &str = "sft.decoder";
 pub const SFT_DECODER_KIND: u32 = 0x7D00_0004;
@@ -13,8 +13,8 @@ pub const DECODER_FF: usize = 2048;
 pub const DECODER_MAX_POS: usize = 64;
 pub const HIDDEN_DIM: usize = DECODER_D_MODEL;
 pub const EMBED_DIM: usize = DECODER_D_MODEL;
-pub use crate::sft_sampler::{SAMPLE_TEMPERATURE, SAMPLE_TOP_K, SAMPLE_TOP_P};
 use crate::sft_decoder_math::fill_uniform;
+pub use crate::sft_sampler::{SAMPLE_TEMPERATURE, SAMPLE_TOP_K, SAMPLE_TOP_P};
 use crate::sft_sampler::{sample_index, seed_for_base};
 
 #[derive(Clone, Debug)]
@@ -106,8 +106,8 @@ impl SftDecoder {
         fill_uniform(&mut input_proj, 23, scaled(1.0, INPUT_DIM));
         let mut layers = Vec::with_capacity(n_layers);
         for index in 0..n_layers {
-            let seed = 0x51F2_7A19_u64
-                .wrapping_add(crate::usize_to_u64(index).wrapping_mul(0x9E37_79B9));
+            let seed =
+                0x51F2_7A19_u64.wrapping_add(crate::usize_to_u64(index).wrapping_mul(0x9E37_79B9));
             layers.push(init_layer(d_model, ff_dim, seed));
         }
         let final_norm = vec![1.0_f32; d_model];
@@ -150,20 +150,14 @@ impl SftDecoder {
         if vocab == 0 || hidden.len() != self.d_model {
             return logits;
         }
-        crate::sft_decoder_math::linear_rows(
-            hidden,
-            1,
-            self.d_model,
-            &self.output_proj,
-            vocab,
-        )
-        .into_iter()
-        .enumerate()
-        .for_each(|(index, value)| {
-            if let Some(slot) = logits.get_mut(index) {
-                *slot = value;
-            }
-        });
+        crate::sft_decoder_math::linear_rows(hidden, 1, self.d_model, &self.output_proj, vocab)
+            .into_iter()
+            .enumerate()
+            .for_each(|(index, value)| {
+                if let Some(slot) = logits.get_mut(index) {
+                    *slot = value;
+                }
+            });
         crate::sft_decoder_math::softmax_in_place(&mut logits);
         logits
     }
@@ -186,7 +180,8 @@ impl SftDecoder {
             let hidden = crate::sft_decoder_infer::step_hidden(self, base, previous, &mut cache);
             let probs = self.output_probs(&hidden);
             let history: Vec<u32> = out.iter().map(|(token, _)| *token).collect();
-            let Some((index, score)) = sample_index(&probs, &self.tokens, &history, seed, step, prev_index)
+            let Some((index, score)) =
+                sample_index(&probs, &self.tokens, &history, seed, step, prev_index)
             else {
                 break;
             };

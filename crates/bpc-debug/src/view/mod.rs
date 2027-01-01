@@ -30,10 +30,7 @@ pub fn render_view(source: &str, file: &str) -> Result<String, Vec<Diagnostic>> 
     );
     let _ = write!(out, "<header><h1>B+ view: {title}</h1><nav>");
     for (key, label) in TABS {
-        let _ = write!(
-            out,
-            "<button data-pane=\"{key}\">{label}</button>"
-        );
+        let _ = write!(out, "<button data-pane=\"{key}\">{label}</button>");
     }
     out.push_str("</nav></header>\n<main>\n<section class=\"left\">\n");
     for (number, line) in source.lines().enumerate() {
@@ -49,7 +46,10 @@ pub fn render_view(source: &str, file: &str) -> Result<String, Vec<Diagnostic>> 
     pane(&mut out, "hir", &escape(&dumps::hir(&compiled.hir)));
     pane(&mut out, "bir", &escape(&dumps::bir(&compiled.bir)));
     let mir_html = mir_markup(&mir_lines);
-    let _ = writeln!(out, "<div class=\"pane\" data-pane=\"mir\"><pre>{mir_html}</pre></div>");
+    let _ = writeln!(
+        out,
+        "<div class=\"pane\" data-pane=\"mir\"><pre>{mir_html}</pre></div>"
+    );
     pane(&mut out, "cfg", &escape(&dumps::cfg(&compiled.mir)));
     pane(&mut out, "llvm", &escape(&llvm));
     out.push_str("</section>\n</main>\n<footer>B+ strict debugger view</footer>\n");

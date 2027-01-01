@@ -1,14 +1,17 @@
 use crate::verify_pool_types::VerifyDiagnostic;
 
-#[path = "compiler_repair_synth.rs"]
-mod synth;
-#[path = "compiler_repair_split.rs"]
-mod split;
 #[path = "compiler_repair_cast.rs"]
 mod cast;
+#[path = "compiler_repair_split.rs"]
+mod split;
+#[path = "compiler_repair_synth.rs"]
+mod synth;
 
 pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
-    if message.contains("cannot find type") || message.contains("unresolved type") || (message.contains("cannot find `") && message.contains("in the crate root")) {
+    if message.contains("cannot find type")
+        || message.contains("unresolved type")
+        || (message.contains("cannot find `") && message.contains("in the crate root"))
+    {
         return "unresolved_type";
     }
     if message.contains("divisor") && message.contains("may be zero") {
@@ -109,7 +112,9 @@ fn replace_expect_calls(source: &str) -> String {
     let mut rest = source;
     while let Some(pos) = rest.find(".expect(") {
         out.push_str(rest.get(..pos).unwrap_or(""));
-        let after = rest.get(pos.saturating_add(".expect(".len())..).unwrap_or("");
+        let after = rest
+            .get(pos.saturating_add(".expect(".len())..)
+            .unwrap_or("");
         let Some(end) = after.find(')') else {
             out.push_str(rest.get(pos..).unwrap_or(""));
             return out;

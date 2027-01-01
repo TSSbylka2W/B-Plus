@@ -1,8 +1,8 @@
-use crate::opt_stage5_tests::lower_raw;
-use crate::validate_translation;
 use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr, MirProgram, MirSlot, MirTerminator};
 use crate::opt_stage5_fixtures::small_function;
+use crate::opt_stage5_tests::lower_raw;
+use crate::validate_translation;
 
 fn function<'a>(program: &'a mut MirProgram, name: &str) -> Option<&'a mut MirFunction> {
     program.functions.iter_mut().find(|item| item.name == name)
@@ -10,7 +10,8 @@ fn function<'a>(program: &'a mut MirProgram, name: &str) -> Option<&'a mut MirFu
 
 #[test]
 fn translation_validation_accepts_identical_program() {
-    let program = lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
+    let program =
+        lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
     let report = validate_translation(&program, &program);
     assert!(report.passed());
     assert!(report.checked >= 1);
@@ -18,7 +19,8 @@ fn translation_validation_accepts_identical_program() {
 
 #[test]
 fn translation_validation_detects_changed_constant() {
-    let mut after = lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
+    let mut after =
+        lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
     let Some(target) = function(&mut after, "add") else {
         panic!("missing add function")
     };
@@ -32,7 +34,8 @@ fn translation_validation_detects_changed_constant() {
             *bits = 2;
         }
     }
-    let before = lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
+    let before =
+        lower_raw("fn add(x: i64) -> i64 { return x + 1 }\nfn main() { print_i64(add(4)) }\n");
     let report = validate_translation(&before, &after);
     assert!(!report.passed());
     assert_ne!(report.mismatches.len(), 0);
@@ -66,7 +69,8 @@ fn translation_validation_checks_branch_paths() {
 
 #[test]
 fn translation_validation_checks_loop_iterations() {
-    let source = "fn sum() -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 16 { s += i i += 1 } return s }";
+    let source =
+        "fn sum() -> i64 { var i: i64 = 0 var s: i64 = 0 while i < 16 { s += i i += 1 } return s }";
     let before = lower_raw(source);
     let mut after = lower_raw(source);
     let Some(target) = function(&mut after, "sum") else {
@@ -197,5 +201,3 @@ fn linear_validator_rejects_overlapping_copy() {
     };
     assert!(error.diagnostics().iter().any(|item| item.id() == "E0715"));
 }
-
-

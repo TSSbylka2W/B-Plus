@@ -11,8 +11,8 @@ thread_local! {
     static PROFILE_HITS: RefCell<Option<HashMap<String, Vec<u64>>>> = const { RefCell::new(None) };
 }
 
-pub fn set_profile_hits(hits: Option<HashMap<String, Vec<u64>>>) {
-    PROFILE_HITS.with(|slot| *slot.borrow_mut() = hits);
+pub fn set_profile_hits<S: std::hash::BuildHasher>(hits: Option<HashMap<String, Vec<u64>, S>>) {
+    PROFILE_HITS.with(|slot| *slot.borrow_mut() = hits.map(|map| map.into_iter().collect()));
 }
 
 fn weight(value: u64) -> i32 {
@@ -24,7 +24,7 @@ fn weight(value: u64) -> i32 {
     }
 }
 
-pub(crate) fn branch_weights(
+pub fn branch_weights(
     module: &mut Module,
     function: &str,
     then_block: usize,
@@ -66,7 +66,7 @@ fn block_signature(block: &MirBlock) -> u64 {
     hash
 }
 
-pub(crate) fn prepare(
+pub fn prepare(
     module: &mut Module,
     program: &MirProgram,
     reachable: &HashSet<FunctionId>,
@@ -114,7 +114,7 @@ impl FnEmitter<'_> {
     }
 }
 
-pub(crate) fn extras(module: &Module, meta: &[u8]) -> String {
+pub fn extras(module: &Module, meta: &[u8]) -> String {
     if !module.profile_enabled || module.profile_total == 0 {
         return String::new();
     }

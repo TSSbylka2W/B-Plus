@@ -1,4 +1,4 @@
-use super::{DualRule, Dual};
+use super::{Dual, DualRule};
 pub fn compare_env(rule: &DualRule, x: Dual, y: Dual, x_bits: u64, y_bits: u64) -> Option<String> {
     let (Some(left), Some(right)) = (rule.left.eval(x, y), rule.right.eval(x, y)) else {
         return Some("rule evaluation is undefined on the boundary corpus".to_owned());

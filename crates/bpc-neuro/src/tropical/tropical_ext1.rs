@@ -1,4 +1,4 @@
-use super::{Vault, CompilerGraph, error_code_label, error_penalty, REWARD_BASE, PATCH_PREFIX};
+use super::{CompilerGraph, PATCH_PREFIX, REWARD_BASE, Vault, error_code_label, error_penalty};
 pub fn compiler_graph_from_vault(vault: &Vault) -> CompilerGraph {
     let mut graph = CompilerGraph::new();
     for node in &vault.nodes {

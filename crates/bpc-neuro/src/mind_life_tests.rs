@@ -2,9 +2,7 @@ use crate::dmn::{
     DMN_RESONANCE_THRESHOLD, DefaultModeNetwork, SpontaneousKind, collide, resonance,
 };
 use crate::neuromod::NeuromodulatorState;
-use crate::predictive::{
-    PredictionCause, PredictiveCoder, apply_prediction_error,
-};
+use crate::predictive::{PredictionCause, PredictiveCoder, apply_prediction_error};
 use crate::senses::{console_message, unix_millis};
 use crate::somatic::{ImpulseKind, choose_impulse};
 use crate::state_tensor::{
@@ -94,7 +92,17 @@ fn dmn_collides_thought_with_memory_noise() {
     let root = temp_root("dmn");
     let mut dmn = DefaultModeNetwork::new();
     assert_eq!(dmn.spontaneous_count(), 0);
-    assert!(dmn.tick(&root, &thought, &[[0.0; MEMORY_DIM]; MEMORY_SLOTS], &[], true, 1).is_none());
+    assert!(
+        dmn.tick(
+            &root,
+            &thought,
+            &[[0.0; MEMORY_DIM]; MEMORY_SLOTS],
+            &[],
+            true,
+            1
+        )
+        .is_none()
+    );
 }
 
 #[test]
@@ -122,7 +130,10 @@ fn reconsolidation_and_sleep_prune_life_graph() {
     assert!(report.decayed >= 1);
     assert!(report.pruned >= 1);
     let left = bpc_vault::timeline(&root, 10);
-    assert!(left.iter().any(|node| node.id.starts_with(bpc_vault::LIFE_PREFIX)));
+    assert!(
+        left.iter()
+            .any(|node| node.id.starts_with(bpc_vault::LIFE_PREFIX))
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 

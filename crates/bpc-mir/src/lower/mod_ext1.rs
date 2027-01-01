@@ -1,4 +1,7 @@
-use super::{Lowerer, HirProgram, HashMap, Ty, BirFunction, MirFunction, Storage, MirBlockId, BirTerminator, MirTerminator, MirBlock, MirInstr, MirVReg, ByteSpan, Diagnostic, Severity, Stage};
+use super::{
+    BirFunction, BirTerminator, ByteSpan, Diagnostic, HashMap, HirProgram, Lowerer, MirBlock,
+    MirBlockId, MirFunction, MirInstr, MirTerminator, MirVReg, Severity, Stage, Storage, Ty,
+};
 use crate::debug_info::MirDebugFunction;
 impl<'a> Lowerer<'a> {
     pub(crate) fn new(hir: &'a HirProgram, file: &'a str) -> Self {

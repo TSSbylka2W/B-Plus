@@ -77,7 +77,11 @@ pub fn score_plan(
     } else {
         0
     };
-    let focus = if neuromod.norepinephrine >= 0.9 { 40 } else { 0 };
+    let focus = if neuromod.norepinephrine >= 0.9 {
+        40
+    } else {
+        0
+    };
     let pain_penalty = if neuromod.is_pain() { 500 } else { 0 };
     let temperature_penalty = if base_temperature > 1.2 { 30 } else { 0 };
     expected

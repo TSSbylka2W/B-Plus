@@ -25,7 +25,10 @@ pub fn verify_oracles(seed: u64) {
         check_seed_source(&task, &source, "v2-graph-reference"),
         "reference csr graph oracle rejected"
     );
-    let broken = source.replace("if v < n && reachable(v, u, n, offsets, targets, out) {", "if v < n && false {");
+    let broken = source.replace(
+        "if v < n && reachable(v, u, n, offsets, targets, out) {",
+        "if v < n && false {",
+    );
     assert!(
         !check_seed_source(&task, &broken, "v2-graph-broken"),
         "broken csr graph must fail oracle"

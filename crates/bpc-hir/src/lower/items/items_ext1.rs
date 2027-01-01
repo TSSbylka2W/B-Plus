@@ -1,4 +1,8 @@
-use super::{Lowerer, ItemKind, HirField, StructId, HirStruct, HashMap, HirVariant, EnumId, HirEnum, DefKind, BuiltinFunction, HirFunctionKind, Ty, ByteSpan, FunctionId, HirFunction, AlgebraMode, StmtKind, GlobalId, HirGlobal, Binding};
+use super::{
+    AlgebraMode, Binding, BuiltinFunction, ByteSpan, DefKind, EnumId, FunctionId, GlobalId,
+    HashMap, HirEnum, HirField, HirFunction, HirFunctionKind, HirGlobal, HirStruct, HirVariant,
+    ItemKind, Lowerer, StmtKind, StructId, Ty,
+};
 impl Lowerer<'_> {
     pub fn predeclare_structs(&mut self) {
         let program = self.program;

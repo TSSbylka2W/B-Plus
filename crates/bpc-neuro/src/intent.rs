@@ -3,7 +3,16 @@ use crate::senses::SensoryEvent;
 use crate::somatic::{IMPULSE_COUNT, ImpulseKind, SomaticDecision, decision_from_scores};
 
 const HEAVY_MARKERS: &[&str] = &[
-    "устал", "тяжело", "плохо", "выгор", "груст", "болит", "тревог", "страх", "tired", "sad",
+    "устал",
+    "тяжело",
+    "плохо",
+    "выгор",
+    "груст",
+    "болит",
+    "тревог",
+    "страх",
+    "tired",
+    "sad",
 ];
 
 const JOY_MARKERS: &[&str] = &[
@@ -20,11 +29,24 @@ const JOY_MARKERS: &[&str] = &[
 ];
 
 const GREETING_MARKERS: &[&str] = &[
-    "привет", "здравствуй", "доброе утро", "добрый день", "добрый вечер", "доброй ночи", "hello", "hi",
+    "привет",
+    "здравствуй",
+    "доброе утро",
+    "добрый день",
+    "добрый вечер",
+    "доброй ночи",
+    "hello",
+    "hi",
 ];
 
 const FAREWELL_MARKERS: &[&str] = &[
-    "пока", "до свидания", "до встречи", "прощай", "увидимся", "спокойной ночи", "bye",
+    "пока",
+    "до свидания",
+    "до встречи",
+    "прощай",
+    "увидимся",
+    "спокойной ночи",
+    "bye",
 ];
 
 const GRATITUDE_MARKERS: &[&str] = &["спасибо", "благодар", "благодарю", "спс", "thanks"];
@@ -44,12 +66,32 @@ const PERSONAL_MARKERS: &[&str] = &[
 ];
 
 const ENGINEERING_MARKERS: &[&str] = &[
-    "fn ", "cargo", "rustc", "compiler", "error", "ошибк", "компил", "крейт", "тест", "код",
-    "баг", ".rs", ".bplus", "bpc ",
+    "fn ",
+    "cargo",
+    "rustc",
+    "compiler",
+    "error",
+    "ошибк",
+    "компил",
+    "крейт",
+    "тест",
+    "код",
+    "баг",
+    ".rs",
+    ".bplus",
+    "bpc ",
 ];
 
 const ANGER_MARKERS: &[&str] = &[
-    "бесит", "злюсь", "надоел", "тупит", "сломал", "не работает", "падает", "fails", "broken",
+    "бесит",
+    "злюсь",
+    "надоел",
+    "тупит",
+    "сломал",
+    "не работает",
+    "падает",
+    "fails",
+    "broken",
     "ненавиж",
 ];
 
@@ -101,11 +143,7 @@ impl IntentKind {
     pub const fn is_everyday(self) -> bool {
         matches!(
             self,
-            Self::Greeting
-                | Self::Neutral
-                | Self::Farewell
-                | Self::Gratitude
-                | Self::Personal
+            Self::Greeting | Self::Neutral | Self::Farewell | Self::Gratitude | Self::Personal
         )
     }
 }
@@ -136,7 +174,10 @@ fn intent_forecast(kind: IntentKind) -> [&'static str; 3] {
 }
 
 fn hits(lower: &str, markers: &[&str]) -> usize {
-    markers.iter().filter(|marker| lower.contains(*marker)).count()
+    markers
+        .iter()
+        .filter(|marker| lower.contains(*marker))
+        .count()
 }
 
 fn word_hits(lower: &str, markers: &[&str]) -> usize {
@@ -208,16 +249,17 @@ pub fn predict_intent(
         ),
         (IntentKind::Question, score_of(question, 0.0)),
     ];
-    let (kind, score) = scores
-        .iter()
-        .copied()
-        .fold((IntentKind::Neutral, 0.0_f32), |best, candidate| {
-            if candidate.1 > best.1 {
-                candidate
-            } else {
-                best
-            }
-        });
+    let (kind, score) =
+        scores
+            .iter()
+            .copied()
+            .fold((IntentKind::Neutral, 0.0_f32), |best, candidate| {
+                if candidate.1 > best.1 {
+                    candidate
+                } else {
+                    best
+                }
+            });
     let confidence = (score / (1.0 + score)).clamp(0.0, 1.0);
     let about_task = engineering > 0;
     let needs_comfort = kind == IntentKind::Heavy && engineering == 0;

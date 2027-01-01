@@ -31,8 +31,7 @@ pub fn flag_enabled() -> bool {
         return true;
     }
     std::env::var("BPC_OPT_HARVEST")
-        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-        .unwrap_or(false)
+        .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }
 
 #[derive(Clone, Debug)]
@@ -55,10 +54,8 @@ pub fn classify(graph: &GraphFeatures, key: u64) -> (usize, usize, u64) {
     let loops = graph.global.get(4).copied().unwrap_or(0.0);
     let archetype = if vectors > 0.05 || loops > 0.5 {
         3
-    } else if branches > 0.1 {
-        1
     } else {
-        0
+        usize::from(branches > 0.1)
     };
     let difficulty = graph.nodes.len().clamp(1, 6);
     let seed = key.wrapping_mul(SEED_MIX) ^ SEED_XOR;
@@ -108,8 +105,7 @@ pub fn bounded_source(text: &str) -> String {
 
 pub fn load_source(path: Option<&Path>) -> String {
     path.and_then(|item| std::fs::read_to_string(item).ok())
-        .map(|text| bounded_source(&text))
-        .unwrap_or_default()
+        .map_or_default(|text| bounded_source(&text))
 }
 
 pub struct HarvestQueue {
@@ -123,9 +119,8 @@ pub fn harvest_path(root: &Path) -> PathBuf {
 
 impl HarvestQueue {
     pub fn load(root: &Path) -> Self {
-        let entries = std::fs::read(harvest_path(root))
-            .map(|data| codec::read_entries(&data))
-            .unwrap_or_default();
+        let entries =
+            std::fs::read(harvest_path(root)).map_or_default(|data| codec::read_entries(&data));
         Self { entries, pushed: 0 }
     }
 
@@ -150,11 +145,7 @@ impl HarvestQueue {
     }
 
     pub fn push(&mut self, entry: HarvestEntry) -> bool {
-        if let Some(existing) = self
-            .entries
-            .iter_mut()
-            .find(|item| item.key == entry.key)
-        {
+        if let Some(existing) = self.entries.iter_mut().find(|item| item.key == entry.key) {
             if entry.hits <= existing.hits {
                 return false;
             }
@@ -192,25 +183,32 @@ impl HarvestQueue {
     }
 }
 
-pub fn maybe_push(
-    queue: &mut HarvestQueue,
-    name: &str,
-    kind: u8,
-    hits: u64,
-    key: u64,
-    hit: bool,
-    value: f32,
-    graph: &GraphFeatures,
-    source: &str,
-) {
-    if hits <= HARVEST_MIN_HITS {
+pub struct PushRequest<'a> {
+    pub name: &'a str,
+    pub kind: u8,
+    pub hits: u64,
+    pub key: u64,
+    pub hit: bool,
+    pub value: f32,
+    pub graph: &'a GraphFeatures,
+    pub source: &'a str,
+}
+
+pub fn maybe_push(queue: &mut HarvestQueue, request: &PushRequest<'_>) {
+    if request.hits <= HARVEST_MIN_HITS {
         return;
     }
-    if hit && value >= HARVEST_VALUE_LIMIT {
+    if request.hit && request.value >= HARVEST_VALUE_LIMIT {
         return;
     }
     queue.push(HarvestEntry::new(
-        key, name, kind, hits, value, graph, source,
+        request.key,
+        request.name,
+        request.kind,
+        request.hits,
+        request.value,
+        request.graph,
+        request.source,
     ));
 }
 

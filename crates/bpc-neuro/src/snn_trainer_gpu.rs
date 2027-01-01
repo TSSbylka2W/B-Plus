@@ -30,9 +30,7 @@ impl GpuStdp {
         eligibility: &mut [i32],
         config: &StdpRewardConfig,
     ) -> Result<usize> {
-        if weights.len() != eligibility.len()
-            || usize_to_u32(weights.len()) != config.count
-        {
+        if weights.len() != eligibility.len() || usize_to_u32(weights.len()) != config.count {
             return Err(NeuroError::Model(
                 "stdp reward buffers do not match config".to_owned(),
             ));
@@ -44,8 +42,7 @@ impl GpuStdp {
         let queue = &self.context.queue;
         let weight_init: Vec<i32> = weights.iter().map(|value| i32::from(*value)).collect();
         let weight_buf = storage_buffer(device, "stdp-weights", &i32_bytes(&weight_init));
-        let eligibility_buf =
-            storage_buffer(device, "stdp-eligibility", &i32_bytes(eligibility));
+        let eligibility_buf = storage_buffer(device, "stdp-eligibility", &i32_bytes(eligibility));
         let config_buf = uniform_buffer(device, "stdp-config", 32);
         queue.write_buffer(&config_buf, 0, &config.pack());
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {

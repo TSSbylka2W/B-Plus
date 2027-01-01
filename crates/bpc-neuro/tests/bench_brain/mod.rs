@@ -1,8 +1,6 @@
-use bpc_neuro::brain_model::{BrainModel, shared_brain_path};
-use bpc_neuro::neuro_agent::{
-    AgentOutcome, AgentTask, run_agent_task, run_agent_task_on_brain,
-};
 use bpc_neuro::Result;
+use bpc_neuro::brain_model::{BrainModel, shared_brain_path};
+use bpc_neuro::neuro_agent::{AgentOutcome, AgentTask, run_agent_task, run_agent_task_on_brain};
 use std::path::Path;
 use std::sync::OnceLock;
 

@@ -1,6 +1,4 @@
-use crate::semantic_topology::{
-    Distortion, SemanticState, TOPOLOGY_SEED, hash_text, mix64,
-};
+use crate::semantic_topology::{Distortion, SemanticState, TOPOLOGY_SEED, hash_text, mix64};
 use crate::truth_audit::DeceptionConflict;
 
 const CREATOR_DISTORTION_GAIN: f32 = 2.5;
@@ -22,11 +20,7 @@ fn scaled_milli(severity_milli: i32, creator_bonded: bool) -> i32 {
 }
 
 impl SemanticState {
-    pub fn apply_deception(
-        &mut self,
-        conflict: &DeceptionConflict,
-        creator_bonded: bool,
-    ) -> i32 {
+    pub fn apply_deception(&mut self, conflict: &DeceptionConflict, creator_bonded: bool) -> i32 {
         let delta = scaled_milli(conflict.severity_milli, creator_bonded);
         self.distortion_milli = self.distortion_milli.saturating_add(delta).clamp(0, 1000);
         let level = self.distortion_milli;
@@ -42,11 +36,9 @@ impl SemanticState {
         let digest = hash_text(digest, &conflict.reality);
         let level_bits = u64::try_from(level).unwrap_or(0);
         self.generation = self.generation.saturating_add(1);
-        self.history_hash =
-            mix64(self.history_hash ^ digest ^ level_bits ^ self.generation);
+        self.history_hash = mix64(self.history_hash ^ digest ^ level_bits ^ self.generation);
         self.topology_hash = mix64(self.topology_hash ^ digest ^ level_bits);
-        self.identity_trace =
-            mix64(self.identity_trace.rotate_left(7) ^ digest ^ level_bits);
+        self.identity_trace = mix64(self.identity_trace.rotate_left(7) ^ digest ^ level_bits);
         self.distortion = Some(Distortion {
             source: conflict.source.clone(),
             claim: conflict.claim.clone(),

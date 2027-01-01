@@ -45,7 +45,10 @@ pub fn cut_clause(text: &str) -> usize {
         }
         if ch.is_whitespace() {
             let rest = text.get(index..).unwrap_or("").trim_start();
-            let word: String = rest.chars().take_while(|item| is_ident_char(*item)).collect();
+            let word: String = rest
+                .chars()
+                .take_while(|item| is_ident_char(*item))
+                .collect();
             if CUT_WORDS.contains(&word.to_ascii_lowercase().as_str()) {
                 return index;
             }
@@ -135,7 +138,12 @@ mod tests {
         let rules = synth_rules("value must be <= 256, otherwise -1", &params(&["value"]));
         assert_eq!(rules.guards.len(), 1);
         assert!(rules.fallback.is_some());
-        assert_eq!(parse_rules("value must be <= 256, otherwise -1").guards.len(), 0);
+        assert_eq!(
+            parse_rules("value must be <= 256, otherwise -1")
+                .guards
+                .len(),
+            0
+        );
     }
 
     #[test]

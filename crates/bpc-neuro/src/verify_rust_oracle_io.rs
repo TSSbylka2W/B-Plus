@@ -261,7 +261,12 @@ pub(super) fn execute_rust(
                     let _ = write!(message, "; bpc_call={call}");
                 }
             }
-            Some(progress_diagnostic(code, &message, source_len, rust_progress(&summary)))
+            Some(progress_diagnostic(
+                code,
+                &message,
+                source_len,
+                rust_progress(&summary),
+            ))
         }
         Err(error) => Some(error_diagnostic(
             "E-ORACLE-TIMEOUT",

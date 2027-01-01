@@ -100,16 +100,16 @@ where
             profile,
             freestanding,
             opt_report,
-        } => crate::compile::run(
-            &path,
+        } => crate::compile::run(crate::compile::CompileOptions {
+            path: &path,
             target,
-            output.as_deref(),
+            output: output.as_deref(),
             backend,
             release,
             profile,
-            freestanding.as_ref(),
+            freestanding: freestanding.as_ref(),
             opt_report,
-        ),
+        }),
         Command::Build {
             path,
             target,
@@ -119,16 +119,16 @@ where
             profile,
             freestanding,
             opt_report,
-        } => crate::compile::build(
-            &path,
+        } => crate::compile::build(crate::compile::CompileOptions {
+            path: &path,
             target,
-            output.as_deref(),
+            output: output.as_deref(),
             backend,
             release,
             profile,
-            freestanding.as_ref(),
+            freestanding: freestanding.as_ref(),
             opt_report,
-        ),
+        }),
         Command::Help => write_stdout(HELP.as_bytes()).map(|()| 0),
         Command::Version => {
             let version = concat!("bpc ", env!("CARGO_PKG_VERSION"), "\n").replace('-', ".");

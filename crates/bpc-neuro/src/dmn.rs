@@ -67,7 +67,11 @@ pub fn resonance(thought: &[f32; THOUGHT_DIM], memory: &[f32; MEMORY_DIM]) -> f3
 }
 
 fn memory_snippet(node: &Node) -> String {
-    let story = node.body.split("story=").nth(1).unwrap_or(node.body.as_str());
+    let story = node
+        .body
+        .split("story=")
+        .nth(1)
+        .unwrap_or(node.body.as_str());
     story.trim().chars().take(56).collect()
 }
 
@@ -180,8 +184,7 @@ impl DefaultModeNetwork {
         now_millis: u64,
     ) -> Option<SpontaneousThought> {
         self.tick = self.tick.wrapping_add(1);
-        let seed = now_millis
-            .wrapping_add(self.tick.wrapping_mul(0x9e37_79b9_7f4a_7c15))
+        let seed = now_millis.wrapping_add(self.tick.wrapping_mul(0x9e37_79b9_7f4a_7c15))
             ^ Self::thought_bits(thought);
         let noise = hash_noise(seed);
         if idle {

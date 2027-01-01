@@ -112,12 +112,7 @@ fn crate_name(relative: &str) -> Option<&str> {
     relative.strip_prefix("crates/")?.split('/').next()
 }
 
-fn collect_hits(
-    relative: &str,
-    source: &str,
-    symbols: &[String],
-    out: &mut Vec<String>,
-) {
+fn collect_hits(relative: &str, source: &str, symbols: &[String], out: &mut Vec<String>) {
     if symbols.is_empty() {
         return;
     }
@@ -189,7 +184,10 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("crates/demo/tests/demo_tests.rs:2 fn works"));
         assert!(found[0].contains("cargo test -p demo works"));
-        assert_eq!(parse_fn_name("pub fn build() -> i64 {"), Some("build".to_owned()));
+        assert_eq!(
+            parse_fn_name("pub fn build() -> i64 {"),
+            Some("build".to_owned())
+        );
         let _ = fs::remove_dir_all(&root);
     }
 }

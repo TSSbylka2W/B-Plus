@@ -164,13 +164,7 @@ fn file_briefing_outline_continue_hint_and_related_tests() {
         )
         .is_ok()
     );
-    let outline = file_briefing_mode(
-        &root,
-        "crates/demo/src/lib.rs",
-        None,
-        None,
-        Some("outline"),
-    );
+    let outline = file_briefing_mode(&root, "crates/demo/src/lib.rs", None, None, Some("outline"));
     assert!(outline.is_ok());
     if let Ok(text) = outline {
         assert!(text.contains("outline (321):"), "{text}");

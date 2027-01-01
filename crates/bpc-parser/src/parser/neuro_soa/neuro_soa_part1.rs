@@ -1,4 +1,6 @@
-use super::{Parser, TokenKind, FIELDS, ParseResult, Field, int_keyword, Spec, Item, Attribute, ItemKind};
+use super::{
+    Attribute, FIELDS, Field, Item, ItemKind, ParseResult, Parser, Spec, TokenKind, int_keyword,
+};
 impl Parser {
     pub(crate) fn soa_start(&self, column: bool) -> bool {
         if self.at(TokenKind::Colon)

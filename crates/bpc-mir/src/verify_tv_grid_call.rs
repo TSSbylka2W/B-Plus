@@ -20,9 +20,9 @@ pub(super) fn execute_call(
         BuiltinFunction::GpuThreadY => assign(thread, dest, launch.thread_y),
         BuiltinFunction::GpuThreadZ => assign(thread, dest, launch.thread_z),
         BuiltinFunction::GpuBlockX => assign(thread, dest, launch.block_x),
-        BuiltinFunction::GpuBlockY
-        | BuiltinFunction::GpuBlockZ
-        | BuiltinFunction::GpuClock => assign(thread, dest, 0),
+        BuiltinFunction::GpuBlockY | BuiltinFunction::GpuBlockZ | BuiltinFunction::GpuClock => {
+            assign(thread, dest, 0)
+        }
         BuiltinFunction::GpuBlockDimX => assign(thread, dest, BLOCK_X),
         BuiltinFunction::GpuBlockDimY
         | BuiltinFunction::GpuBlockDimZ

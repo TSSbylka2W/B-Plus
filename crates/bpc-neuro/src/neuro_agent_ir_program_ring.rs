@@ -31,7 +31,9 @@ fn parse_globals(segments: &[&str], known: &mut Vec<String>) -> Vec<(String, Str
         let names_text = segment
             .get(state_pos.saturating_add("state".len())..init_pos)
             .unwrap_or("");
-        let init_text = segment.get(init_pos.saturating_add("initially".len())..).unwrap_or("");
+        let init_text = segment
+            .get(init_pos.saturating_add("initially".len())..)
+            .unwrap_or("");
         let init = init_text
             .split(|ch: char| !ch.is_ascii_digit() && ch != '-')
             .find(|item| !item.is_empty())
@@ -62,7 +64,9 @@ fn parse_if_piece(piece: &str, known: &[String]) -> Option<Vec<IrStmt>> {
     let after = strip_ci(piece, "if ")?;
     let marker = find_ci(after, " result is ")?;
     let cond_text = after.get(..marker).unwrap_or("");
-    let rest = after.get(marker.saturating_add(" result is ".len())..).unwrap_or("");
+    let rest = after
+        .get(marker.saturating_add(" result is ".len())..)
+        .unwrap_or("");
     let cond = parse_expr_prose(cond_text, known)?;
     let (then_text, else_text) = match split_else(rest) {
         Some((before, after)) => (before, after),
@@ -135,13 +139,18 @@ fn parse_mode(segment: &str, known: &[String]) -> Option<IrStmt> {
 fn parse_yield_guard(segment: &str, known: &[String]) -> Option<IrStmt> {
     let pos = find_ci(segment, " yields ")?;
     let cond_text = segment.get(..pos).unwrap_or("");
-    let value_text = segment.get(pos.saturating_add(" yields ".len())..).unwrap_or("");
+    let value_text = segment
+        .get(pos.saturating_add(" yields ".len())..)
+        .unwrap_or("");
     let cond = parse_expr_prose(cond_text, known)?;
     let value = parse_expr_prose(value_text, known)?;
     Some(guard(cond, value))
 }
 
-fn parse_definition(segment: &str, known: &mut Vec<String>) -> Option<(String, crate::neuro_agent_ir::IrExpr)> {
+fn parse_definition(
+    segment: &str,
+    known: &mut Vec<String>,
+) -> Option<(String, crate::neuro_agent_ir::IrExpr)> {
     let (lhs, rhs) = segment.split_once(" = ")?;
     let name = trim_clause(lhs).trim();
     if !is_ident(name) {
@@ -166,7 +175,10 @@ pub fn synth_ring(text: &str, params: &[(String, String)]) -> Option<ProgramPart
     let mut stmts = Vec::new();
     for segment in &segments {
         let trimmed = segment.trim();
-        if trimmed.is_empty() || (trimmed.to_ascii_lowercase().contains("global") && trimmed.to_ascii_lowercase().contains("initially")) {
+        if trimmed.is_empty()
+            || (trimmed.to_ascii_lowercase().contains("global")
+                && trimmed.to_ascii_lowercase().contains("initially"))
+        {
             continue;
         }
         if find_ci(trimmed, " yields ").is_some() {

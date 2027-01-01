@@ -17,7 +17,9 @@ pub enum TargetDevice {
     #[default]
     Cpu,
     Gpu,
-    HybridSplit { gpu_percent: u8 },
+    HybridSplit {
+        gpu_percent: u8,
+    },
 }
 
 impl TargetDevice {
@@ -117,7 +119,10 @@ mod tests {
     #[test]
     fn mid_share_emits_hybrid_split() {
         let device = estimate_route(100_000, 1_600);
-        assert!(matches!(device, TargetDevice::HybridSplit { .. }), "{device}");
+        assert!(
+            matches!(device, TargetDevice::HybridSplit { .. }),
+            "{device}"
+        );
         if let TargetDevice::HybridSplit { gpu_percent } = device {
             assert!((MIN_SPLIT_PERCENT..=MAX_SPLIT_PERCENT).contains(&gpu_percent));
         }

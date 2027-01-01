@@ -95,8 +95,7 @@ impl SnnTrainer {
             self.accumulate_eligibility(&spikes, &pre_trace, &post_trace, &next);
             for index in 0..n {
                 let spike = i32::try_from(next.get(index).copied().unwrap_or(0)).unwrap_or(0);
-                pre_trace[index] =
-                    (pre_trace[index] * 7 / 8 + spike * 250).min(ELIGIBILITY_LIMIT);
+                pre_trace[index] = (pre_trace[index] * 7 / 8 + spike * 250).min(ELIGIBILITY_LIMIT);
                 post_trace[index] =
                     (post_trace[index] * 7 / 8 + spike * 250).min(ELIGIBILITY_LIMIT);
             }
@@ -148,8 +147,7 @@ impl SnnTrainer {
         let n = self.neurons;
         let mut updates = 0_usize;
         for post in 0..n {
-            let target =
-                i32::try_from(target_steps.get(post).copied().unwrap_or(0)).unwrap_or(0);
+            let target = i32::try_from(target_steps.get(post).copied().unwrap_or(0)).unwrap_or(0);
             let actual = i32::try_from(cycle.post_counts[post]).unwrap_or(0);
             let error_milli = target.saturating_sub(actual).saturating_mul(1000);
             let phi = surrogate_fast_sigmoid(cycle.margin_milli[post], SURROGATE_BETA_MILLI);

@@ -115,8 +115,8 @@ fn call_tool(id: &Value, request: &Value) -> String {
         "mem7d_search" => argument(arguments, "query").map_or_else(
             || Err("missing `query` argument".to_owned()),
             |query| {
-                let limit = int_argument(arguments, "limit")
-                    .and_then(|value| usize::try_from(value).ok());
+                let limit =
+                    int_argument(arguments, "limit").and_then(|value| usize::try_from(value).ok());
                 memory::search_tool(
                     &query,
                     argument(arguments, "path").as_deref(),
@@ -130,8 +130,8 @@ fn call_tool(id: &Value, request: &Value) -> String {
             |symbol| memory::refs_tool(&symbol),
         ),
         "mem7d_files" => {
-            let limit = int_argument(arguments, "limit")
-                .and_then(|value| usize::try_from(value).ok());
+            let limit =
+                int_argument(arguments, "limit").and_then(|value| usize::try_from(value).ok());
             Ok(memory::files_tool(
                 argument(arguments, "path").as_deref(),
                 argument(arguments, "pattern").as_deref(),

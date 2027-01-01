@@ -1,3 +1,4 @@
+use crate::Result;
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::compiler_axes::AXIS_CONTRACT;
@@ -7,7 +8,6 @@ use crate::spiking_attention::{
     AttentionConfig, AttentionState, KV_DIM, SpikingAttention, pack_event,
 };
 use crate::spiking_attention_cpu::run_cpu_reference;
-use crate::Result;
 use std::path::Path;
 
 pub const MAX_VERIFY_PER_SEED: usize = 24;
@@ -70,13 +70,15 @@ fn attention_rows(
     let events: Vec<u32> = rows
         .iter()
         .flat_map(|row| {
-            (0..steps).map(move |offset| {
-                pack_event(AXIS_CONTRACT, row.get(offset).copied().unwrap_or(0))
-            })
+            (0..steps)
+                .map(move |offset| pack_event(AXIS_CONTRACT, row.get(offset).copied().unwrap_or(0)))
         })
         .collect();
     let Ok(config) = AttentionConfig::new(rows.len(), steps, KV_DIM) else {
-        return ("cpu-reference".to_owned(), AttentionState::zero(rows.len(), KV_DIM));
+        return (
+            "cpu-reference".to_owned(),
+            AttentionState::zero(rows.len(), KV_DIM),
+        );
     };
     if let Some(gpu) = attention
         && let Ok(state) = gpu.run(&config, &events)
@@ -86,7 +88,10 @@ fn attention_rows(
     if let Ok(state) = run_cpu_reference(&config, &events) {
         return ("cpu-reference".to_owned(), state);
     }
-    ("cpu-reference".to_owned(), AttentionState::zero(rows.len(), KV_DIM))
+    (
+        "cpu-reference".to_owned(),
+        AttentionState::zero(rows.len(), KV_DIM),
+    )
 }
 
 pub fn rank_variants(
@@ -125,12 +130,7 @@ pub fn rank_variants(
             (score, index, source)
         })
         .collect();
-    scored.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| left.1.cmp(&right.1))
-    });
+    scored.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
     let limit = MAX_VERIFY_PER_SEED.min(scored.len());
     if limit > 0 {
         let cost = |item: &(i64, usize, String)| {
@@ -143,7 +143,10 @@ pub fn rank_variants(
             scored.swap(best, limit.saturating_sub(1));
         }
     }
-    (backend, scored.into_iter().map(|(_, _, source)| source).collect())
+    (
+        backend,
+        scored.into_iter().map(|(_, _, source)| source).collect(),
+    )
 }
 
 pub fn run_formula_search(

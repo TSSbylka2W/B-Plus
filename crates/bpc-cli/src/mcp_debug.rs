@@ -38,10 +38,7 @@ pub fn tool_definitions() -> Vec<Json> {
                         ),
                     ]),
                 ),
-                (
-                    "required",
-                    Json::Array(vec![Json::Str("path".to_owned())]),
-                ),
+                ("required", Json::Array(vec![Json::Str("path".to_owned())])),
             ]),
         ),
     ]);
@@ -59,10 +56,7 @@ pub fn tool_definitions() -> Vec<Json> {
                         string_property("path to the .bplus source file"),
                     )]),
                 ),
-                (
-                    "required",
-                    Json::Array(vec![Json::Str("path".to_owned())]),
-                ),
+                ("required", Json::Array(vec![Json::Str("path".to_owned())])),
             ]),
         ),
     ]);

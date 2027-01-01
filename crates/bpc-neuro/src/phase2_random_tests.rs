@@ -36,7 +36,11 @@ fn random_rust_tasks_pass_generated_tests() {
     {
         let plan = plan_task(task, "");
         let candidates = ir_candidates(task, &plan);
-        assert!(!candidates.is_empty(), "no candidate for {}", task.signature);
+        assert!(
+            !candidates.is_empty(),
+            "no candidate for {}",
+            task.signature
+        );
         if let Some(source) = candidates.first() {
             let reward = crate::iron_oracle::verify_task_reward(task, source);
             assert!(

@@ -54,18 +54,51 @@ pub enum IrLoop {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IrStmt {
-    Let { name: String, ty: String, expr: IrExpr },
-    Var { name: String, ty: String, expr: IrExpr },
-    Assign { name: String, expr: IrExpr },
-    Guard { cond: IrExpr, ret: IrExpr },
-    If { cond: IrExpr, body: Vec<Self> },
-    While { cond: IrExpr, body: Vec<Self> },
+    Let {
+        name: String,
+        ty: String,
+        expr: IrExpr,
+    },
+    Var {
+        name: String,
+        ty: String,
+        expr: IrExpr,
+    },
+    Assign {
+        name: String,
+        expr: IrExpr,
+    },
+    Guard {
+        cond: IrExpr,
+        ret: IrExpr,
+    },
+    If {
+        cond: IrExpr,
+        body: Vec<Self>,
+    },
+    While {
+        cond: IrExpr,
+        body: Vec<Self>,
+    },
     Loop(IrLoop),
     Return(IrExpr),
-    ForEach { var: String, iter: IrExpr, body: Vec<Self> },
+    ForEach {
+        var: String,
+        iter: IrExpr,
+        body: Vec<Self>,
+    },
     Expr(IrExpr),
-    IndexAssign { name: String, index: IrExpr, expr: IrExpr },
-    WhileLen { index: String, source: String, string_source: bool, body: Vec<Self> },
+    IndexAssign {
+        name: String,
+        index: IrExpr,
+        expr: IrExpr,
+    },
+    WhileLen {
+        index: String,
+        source: String,
+        string_source: bool,
+        body: Vec<Self>,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

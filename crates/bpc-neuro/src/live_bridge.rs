@@ -20,12 +20,7 @@ pub fn sync_spike(
     }
 }
 
-pub fn speak_query(
-    spike: &SpikeRuntime,
-    root: &Path,
-    query: &str,
-    report: &mut LiveReport,
-) {
+pub fn speak_query(spike: &SpikeRuntime, root: &Path, query: &str, report: &mut LiveReport) {
     spike.stimulate_input(3.0);
     match live_voice::reply(root, query, 128) {
         Ok(answer) => report.last_voice = answer,

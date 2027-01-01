@@ -1,4 +1,4 @@
-use super::{FnEmitter, LlvmError, supported, runtime_name, PTR, VOID};
+use super::{FnEmitter, LlvmError, PTR, VOID, runtime_name, supported};
 impl FnEmitter<'_> {
     pub(crate) fn emit_func_addr(
         &mut self,

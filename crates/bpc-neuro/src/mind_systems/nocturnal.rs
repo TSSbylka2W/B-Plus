@@ -1,9 +1,9 @@
+use crate::Result;
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::code_tokenizer::CodeTokenizer;
 use crate::senses::unix_millis;
 use crate::truth_audit::{DeceptionConflict, audit_replay};
 use crate::workspace_loop::GlobalWorkspace;
-use crate::Result;
 use bpc_vault::{LIFE_PREFIX, LifeEpisode, append_episode, timeline};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -27,9 +27,7 @@ pub struct NightReplayReport {
 }
 
 fn story_of(body: &str) -> &str {
-    body.split("story=")
-        .nth(1)
-        .map_or("", str::trim)
+    body.split("story=").nth(1).map_or("", str::trim)
 }
 
 fn valence_of(body: &str) -> f32 {
@@ -60,9 +58,17 @@ fn count_lobes(nodes: &[bpc_vault::Node], report: &mut NightReplayReport) {
 
 fn failed_text(text: &str) -> bool {
     let lower = text.to_lowercase();
-    ["error[", "panic", "failed", "ошиб", "сломан", "не работает", "corroded"]
-        .iter()
-        .any(|marker| lower.contains(marker))
+    [
+        "error[",
+        "panic",
+        "failed",
+        "ошиб",
+        "сломан",
+        "не работает",
+        "corroded",
+    ]
+    .iter()
+    .any(|marker| lower.contains(marker))
 }
 
 fn replay_node(
@@ -95,22 +101,33 @@ fn replay_node(
     };
     let split = tokens.len() / 2;
     let (context, chosen) = tokens.split_at(split);
-    let repeated = chosen.iter().filter(|token| seen.contains_key(token)).count();
+    let repeated = chosen
+        .iter()
+        .filter(|token| seen.contains_key(token))
+        .count();
     let habit_bonus = if repeated > 0 { 60 } else { 0 };
     let signed = reward + reward.signum() * habit_bonus;
     let updates = model.apply_context_reward(context, chosen, signed);
     let lr = signed / 2;
     let associative = model.associative_update(context, chosen.first().copied().unwrap_or(0), lr);
     report.weight_updates = report.weight_updates.saturating_add(updates + associative);
-    report.habit_boosts = report.habit_boosts.saturating_add(usize::from(repeated > 0));
+    report.habit_boosts = report
+        .habit_boosts
+        .saturating_add(usize::from(repeated > 0));
     report.intuition_bias = report.intuition_bias.saturating_add(signed / 10);
     report.vocabulary_tokens = report.vocabulary_tokens.saturating_add(tokens.len());
     if matched_conflict {
-        report.negative_updates = report.negative_updates.saturating_add(usize::from(updates + associative > 0));
+        report.negative_updates = report
+            .negative_updates
+            .saturating_add(usize::from(updates + associative > 0));
     } else if signed > 0 {
-        report.positive_updates = report.positive_updates.saturating_add(usize::from(updates + associative > 0));
+        report.positive_updates = report
+            .positive_updates
+            .saturating_add(usize::from(updates + associative > 0));
     } else {
-        report.negative_updates = report.negative_updates.saturating_add(usize::from(updates + associative > 0));
+        report.negative_updates = report
+            .negative_updates
+            .saturating_add(usize::from(updates + associative > 0));
     }
     for token in chosen {
         let entry = seen.entry(*token).or_insert(0);

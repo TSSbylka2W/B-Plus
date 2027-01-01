@@ -12,8 +12,10 @@ fn parses_edit_mode_and_patch_span_forms() {
     let task = parse_task(&blueprint(",\"edit_mode\":\"replace_fn\"")).expect("task");
     assert_eq!(task.edit_mode, EditMode::ReplaceFn);
 
-    let range = parse_task(&blueprint(",\"edit_mode\":\"patch_span\",\"patch_span\":\"3..7\""))
-        .expect("range");
+    let range = parse_task(&blueprint(
+        ",\"edit_mode\":\"patch_span\",\"patch_span\":\"3..7\"",
+    ))
+    .expect("range");
     assert_eq!(range.edit_mode, EditMode::PatchSpan);
     assert_eq!(range.patch_start, Some(3));
     assert_eq!(range.patch_end, Some(7));
@@ -27,7 +29,9 @@ fn parses_edit_mode_and_patch_span_forms() {
 fn rejects_unknown_edit_mode_and_inverted_span() {
     assert!(parse_task(&blueprint(",\"edit_mode\":\"rewrite\"")).is_err());
     assert!(
-        parse_task(&blueprint(",\"edit_mode\":\"patch_span\",\"patch_span\":\"9..2\""))
-            .is_err()
+        parse_task(&blueprint(
+            ",\"edit_mode\":\"patch_span\",\"patch_span\":\"9..2\""
+        ))
+        .is_err()
     );
 }

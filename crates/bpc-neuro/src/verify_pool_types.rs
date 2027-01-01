@@ -2,9 +2,7 @@ pub const REWARD_SUCCESS_MILLI: i32 = 1000;
 pub const REWARD_SYNTAX_MILLI: i32 = -500;
 pub const REWARD_STYLE_MILLI: i32 = -200;
 pub const REWARD_FLOOR_MILLI: i32 = -4000;
-pub use crate::verify_progress::{
-    diagnostic_item, diagnostic_progress, partial_progress_milli,
-};
+pub use crate::verify_progress::{diagnostic_item, diagnostic_progress, partial_progress_milli};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CodeLanguage {
@@ -154,10 +152,9 @@ impl Reward {
             total = total.saturating_add(item.penalty_milli);
             progress = progress.max(item.progress_milli);
         }
-        let value = total.saturating_add(progress).clamp(
-            REWARD_FLOOR_MILLI,
-            REWARD_SUCCESS_MILLI.saturating_sub(1),
-        );
+        let value = total
+            .saturating_add(progress)
+            .clamp(REWARD_FLOOR_MILLI, REWARD_SUCCESS_MILLI.saturating_sub(1));
         Self {
             value_milli: value,
             progress_milli: progress,
@@ -210,12 +207,8 @@ impl Reward {
             return Vec::new();
         }
         if self.passed {
-            let base = 120_i32.saturating_add(
-                self.value_milli
-                    .saturating_sub(REWARD_SUCCESS_MILLI)
-                    .max(0)
-                    / 25,
-            );
+            let base = 120_i32
+                .saturating_add(self.value_milli.saturating_sub(REWARD_SUCCESS_MILLI).max(0) / 25);
             return vec![base; token_spans.len()];
         }
         let Some(first) = self.diagnostics.iter().min_by_key(|item| item.start) else {
@@ -278,5 +271,3 @@ impl Reward {
             .join("; ")
     }
 }
-
-

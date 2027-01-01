@@ -250,7 +250,9 @@ fn read_entry_payload(file: &mut File, entry: &BrainEntry) -> Result<Vec<u8>> {
     file.read_exact(&mut bytes)
         .map_err(|error| NeuroError::Io(error.to_string()))?;
     if checksum64(&bytes) != entry.checksum {
-        return Err(NeuroError::Format("brain payload checksum mismatch".to_owned()));
+        return Err(NeuroError::Format(
+            "brain payload checksum mismatch".to_owned(),
+        ));
     }
     Ok(bytes)
 }

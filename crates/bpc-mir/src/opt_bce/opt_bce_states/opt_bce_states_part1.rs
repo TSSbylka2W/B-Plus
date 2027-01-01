@@ -1,4 +1,4 @@
-use super::{Range, Facts, widen_range};
+use super::{Facts, Range, widen_range};
 pub fn propagate(
     states: &mut [Option<Vec<Range>>],
     queued: &mut [bool],

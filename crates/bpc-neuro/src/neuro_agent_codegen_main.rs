@@ -4,7 +4,8 @@ use crate::verify_pool_types::CodeLanguage;
 
 fn wants_main(task: &AgentTask) -> bool {
     let lower = task.task.as_deref().unwrap_or("").to_lowercase();
-    if lower.contains("no main") || lower.contains("without main") || lower.contains("без main") {
+    if lower.contains("no main") || lower.contains("without main") || lower.contains("без main")
+    {
         return false;
     }
     lower.contains("include main")

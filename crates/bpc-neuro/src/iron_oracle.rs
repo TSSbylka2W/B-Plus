@@ -18,7 +18,11 @@ pub fn precheck_task_diagnostics(task: &AgentTask, source: &str) -> Vec<VerifyDi
     }
 }
 
-pub fn precheck_task_batch(task: &AgentTask, sources: &[String], workers: usize) -> Vec<Vec<VerifyDiagnostic>> {
+pub fn precheck_task_batch(
+    task: &AgentTask,
+    sources: &[String],
+    workers: usize,
+) -> Vec<Vec<VerifyDiagnostic>> {
     if sources.is_empty() {
         return Vec::new();
     }

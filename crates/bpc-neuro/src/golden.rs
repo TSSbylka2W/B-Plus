@@ -37,7 +37,9 @@ pub fn rollback_if_degraded(
     }
     let restored = load_golden(root)?;
     if restored.shape != brain.shape {
-        return Err(NeuroError::Format("golden checkpoint shape mismatch".to_owned()));
+        return Err(NeuroError::Format(
+            "golden checkpoint shape mismatch".to_owned(),
+        ));
     }
     brain.weights = restored.weights;
     Ok(true)

@@ -5,12 +5,12 @@ use crate::brain_ask_ops::{
     add_embedding, blend_scores, build_lookup, chatml_prompt_with_system, score_rows, token_text,
     tokenize, top_entries,
 };
-use crate::brain_header::{BrainHeader, BrainEntry};
+use crate::brain_header::{BrainEntry, BrainHeader};
 use crate::brain_payload::decode_matrix_payload;
 use crate::dispatch::{backend_label, plan};
 use crate::speech_policy::SpeechPolicy;
-use crate::truth_audit::AnswerProvenance;
 use crate::transplant::TransplantedMatrix;
+use crate::truth_audit::AnswerProvenance;
 use crate::vocab_tokens::TokenCodec;
 use crate::{NeuroError, Result};
 use std::fs::File;
@@ -28,11 +28,7 @@ pub struct LegacyModel {
     end_of_text_id: Option<u32>,
 }
 
-fn load_matrix(
-    file: &mut File,
-    header: &BrainHeader,
-    name: &str,
-) -> Result<TransplantedMatrix> {
+fn load_matrix(file: &mut File, header: &BrainHeader, name: &str) -> Result<TransplantedMatrix> {
     let entry: &BrainEntry = header
         .entries
         .iter()
@@ -139,12 +135,7 @@ impl LegacyModel {
     fn build_hidden(&self, prompt_tokens: &[u32], context_tokens: &[u32]) -> Result<Vec<f32>> {
         let mut hidden = vec![0.0_f32; self.cols];
         let mut total = add_embedding(&self.embedding, prompt_tokens, 1.0, &mut hidden)?;
-        total += add_embedding(
-            &self.embedding,
-            context_tokens,
-            CONTEXT_WEIGHT,
-            &mut hidden,
-        )?;
+        total += add_embedding(&self.embedding, context_tokens, CONTEXT_WEIGHT, &mut hidden)?;
         if total > 0.0 {
             for value in &mut hidden {
                 *value /= total;
@@ -194,7 +185,10 @@ impl LegacyModel {
             *scored = self.logits(hidden, &used, lanes);
             penalize_scored(policy, &self.vocab, &self.codec, scored, &reply);
         }
-        Ok((generated, String::from_utf8_lossy(&answer_bytes).into_owned()))
+        Ok((
+            generated,
+            String::from_utf8_lossy(&answer_bytes).into_owned(),
+        ))
     }
 
     pub fn complete(&self, root: &Path, query: &str, max_new: usize) -> Result<AskResult> {
@@ -208,16 +202,8 @@ impl LegacyModel {
         if prompt_tokens.is_empty() {
             return Err(NeuroError::Model("query produced no tokens".to_owned()));
         }
-        let clipped: String = prepared
-            .grounding
-            .chars()
-            .take(MAX_CONTEXT_BYTES)
-            .collect();
-        let context_tokens = tokenize(
-            clipped.as_bytes(),
-            &self.lookup,
-            MAX_CONTEXT_TOKENS,
-        );
+        let clipped: String = prepared.grounding.chars().take(MAX_CONTEXT_BYTES).collect();
+        let context_tokens = tokenize(clipped.as_bytes(), &self.lookup, MAX_CONTEXT_TOKENS);
         let mut hidden = self.build_hidden(&prompt_tokens, &context_tokens)?;
         let dispatch = plan(1);
         let mut scored = self.logits(&hidden, &[], dispatch.lanes);

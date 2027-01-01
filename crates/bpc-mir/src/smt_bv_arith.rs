@@ -49,7 +49,9 @@ impl Arena {
         {
             return self.bv_const_width(value.wrapping_mul(other));
         }
-        if self.abstract_mul && let Some(result) = self.uf_mul(a, b) {
+        if self.abstract_mul
+            && let Some(result) = self.uf_mul(a, b)
+        {
             return result;
         }
         if let Some(value) = Self::is_const(a) {
@@ -205,7 +207,6 @@ impl Arena {
         }
         any
     }
-
 }
 
 pub fn bool_lit(value: bool) -> Lit {

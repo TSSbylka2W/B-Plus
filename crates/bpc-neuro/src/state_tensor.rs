@@ -40,10 +40,7 @@ fn is_input_kind(kind: SensoryKind) -> bool {
     )
 }
 
-fn input_moments(
-    events: &[SensoryEvent],
-    now_millis: u64,
-) -> (Option<u64>, Option<u64>) {
+fn input_moments(events: &[SensoryEvent], now_millis: u64) -> (Option<u64>, Option<u64>) {
     let mut times: Vec<u64> = events
         .iter()
         .filter(|event| is_input_kind(event.kind) && event.timestamp_millis <= now_millis)
@@ -138,9 +135,7 @@ fn hash_feature(hash: u64, shift: u32) -> f32 {
     unit.mul_add(2.0, -1.0)
 }
 
-pub fn embed_memory(
-    nodes: &[bpc_vault::Node],
-) -> [[f32; MEMORY_DIM]; MEMORY_SLOTS] {
+pub fn embed_memory(nodes: &[bpc_vault::Node]) -> [[f32; MEMORY_DIM]; MEMORY_SLOTS] {
     let mut trace = [[0.0_f32; MEMORY_DIM]; MEMORY_SLOTS];
     for (slot, node) in trace.iter_mut().zip(nodes.iter()) {
         let hash = hash_node(node);

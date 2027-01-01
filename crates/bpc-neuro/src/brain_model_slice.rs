@@ -37,9 +37,7 @@ impl BrainModel {
         let post = u32_to_usize(token) % n;
         let mut score = 0_i32;
         for layer in layers {
-            let base = layer
-                .saturating_mul(n)
-                .saturating_mul(n);
+            let base = layer.saturating_mul(n).saturating_mul(n);
             for (offset, &context) in context_tokens.iter().enumerate().skip(start) {
                 let pre = (u32_to_usize(context).wrapping_add(offset)) % n;
                 let index = base

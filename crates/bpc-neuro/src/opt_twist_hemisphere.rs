@@ -1,7 +1,7 @@
 use crate::lobes::LobeKind;
 use crate::lsh_embed7d::project_vector;
 use crate::opt_twist_graph::{EDGE_KINDS, GraphFeatures};
-use crate::spike7d::{SpikeState7D, AXES};
+use crate::spike7d::{AXES, SpikeState7D};
 use crate::state_conditioning::STATE_PREFIX_SEED;
 
 pub const KNOB_COUNT: usize = 10;
@@ -9,11 +9,12 @@ pub const MAX_CHOICES: usize = 6;
 pub const BUCKETS: usize = 8;
 pub const CHOICE_COUNTS: [usize; KNOB_COUNT] = [2, 2, 2, 5, 5, 6, 4, 2, 2, 2];
 pub const DEFAULT_CHOICES: [usize; KNOB_COUNT] = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+const AXES_SQUARED: usize = AXES * AXES;
 pub const FLAT_LEN: usize = KNOB_COUNT * MAX_CHOICES * AXES
     + KNOB_COUNT * MAX_CHOICES * 2
     + AXES
     + 1
-    + AXES * AXES
+    + AXES_SQUARED
     + EDGE_KINDS * AXES
     + BUCKETS * 2;
 

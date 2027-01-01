@@ -57,12 +57,7 @@ fn skip_name(name: &str) -> bool {
     SKIP_DIRS.contains(&name) || name.starts_with('.')
 }
 
-fn collect_paths(
-    directory: &Path,
-    depth: usize,
-    language: CodeLanguage,
-    out: &mut Vec<PathBuf>,
-) {
+fn collect_paths(directory: &Path, depth: usize, language: CodeLanguage, out: &mut Vec<PathBuf>) {
     if depth > MAX_CODE_DEPTH || out.len() >= MAX_CODE_DOCS {
         return;
     }
@@ -251,12 +246,20 @@ mod tests {
             root.join("crates/demo/src/lib.rs"),
             "pub fn add(left: i64, right: i64) -> i64 { left + right }\n",
         );
-        let _ = fs::write(root.join("std/base.bplus"), "fn base() -> i64 { return 1 }\n");
+        let _ = fs::write(
+            root.join("std/base.bplus"),
+            "fn base() -> i64 { return 1 }\n",
+        );
         let _ = fs::write(root.join("crates/demo/target/skip.rs"), "fn junk() {}\n");
         let corpus = load_code_corpus_with_extra(&root, &[]).expect("corpus");
         assert_eq!(corpus.rust_docs(), 1);
         assert_eq!(corpus.bplus_docs(), 1);
-        assert!(corpus.docs.iter().any(|doc| doc.language == CodeLanguage::Rust));
+        assert!(
+            corpus
+                .docs
+                .iter()
+                .any(|doc| doc.language == CodeLanguage::Rust)
+        );
         assert!(corpus.docs.iter().all(|doc| !doc.path.contains("target")));
         let _ = fs::remove_dir_all(&root);
     }

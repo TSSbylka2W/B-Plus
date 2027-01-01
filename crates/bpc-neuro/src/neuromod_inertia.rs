@@ -46,8 +46,8 @@ impl NeuromodulatorState {
     pub fn sync_legacy(&self, legacy: &mut NeuromodState) {
         legacy.curiosity = self.surprise.max(self.dopamine * 0.25).clamp(0.0, 1.0);
         legacy.rpe = self.last_rpe;
-        legacy.search_temperature = (self.norepinephrine.mul_add(0.6, 0.7) + self.surprise)
-            .clamp(0.05, 4.0);
+        legacy.search_temperature =
+            (self.norepinephrine.mul_add(0.6, 0.7) + self.surprise).clamp(0.05, 4.0);
     }
 }
 
@@ -69,9 +69,7 @@ impl NeuromodulatorState {
             self.dopamine = self.relief.mul_add(0.35, self.dopamine).min(1.0);
             self.endorphin = self.relief.mul_add(0.3, self.endorphin).min(1.0);
             self.serotonin = self.relief.mul_add(0.15, self.serotonin).min(1.0);
-            self.plasticity_boost = self
-                .plasticity_boost
-                .max(self.relief.mul_add(2.0, 1.0));
+            self.plasticity_boost = self.plasticity_boost.max(self.relief.mul_add(2.0, 1.0));
         }
         self.effort_memory *= 0.55;
     }

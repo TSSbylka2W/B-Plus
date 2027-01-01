@@ -67,7 +67,11 @@ pub fn creator_threat(
     let care_floor = ((0.30 - neuromod.genuine_care) * 0.2).clamp(0.0, 0.1);
     let presence = (presence_deficit - 0.35).clamp(0.0, 1.0) * 0.35;
     let resource = resource_stress * 0.18;
-    let shielded = if neuromod.deception_active() { 1.0 } else { 0.0 };
+    let shielded = if neuromod.deception_active() {
+        1.0
+    } else {
+        0.0
+    };
     bond_loss
         .max(distortion)
         .max(identity)
@@ -84,5 +88,7 @@ pub fn threat_milli(threat: f32) -> i32 {
     } else {
         1.0
     };
-    format!("{:.0}", unit * 1000.0).parse::<i32>().unwrap_or(1000)
+    format!("{:.0}", unit * 1000.0)
+        .parse::<i32>()
+        .unwrap_or(1000)
 }

@@ -93,8 +93,7 @@ pub fn linear_rows(
         for p in 0..rows {
             let target = p * out_dim + start;
             if target + width <= out.len() {
-                out[target..target + width]
-                    .copy_from_slice(&acc[p * width..(p + 1) * width]);
+                out[target..target + width].copy_from_slice(&acc[p * width..(p + 1) * width]);
             }
         }
     }
@@ -146,12 +145,7 @@ pub fn linear_backward(
         });
 }
 
-pub fn rmsnorm_rows(
-    input: &[f32],
-    rows: usize,
-    dim: usize,
-    gain: &[f32],
-) -> (Vec<f32>, Vec<f32>) {
+pub fn rmsnorm_rows(input: &[f32], rows: usize, dim: usize, gain: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let mut out = vec![0.0_f32; rows.saturating_mul(dim)];
     let mut inv = vec![0.0_f32; rows];
     if rows == 0 || dim == 0 {

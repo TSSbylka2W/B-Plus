@@ -36,7 +36,10 @@ mod tests {
         assert!(!division_checks_required(left, right));
         let negative = Range { lo: -8, hi: -1 };
         assert!(!division_checks_required(left, negative));
-        let min_left = Range { lo: i64::MIN, hi: i64::MAX };
+        let min_left = Range {
+            lo: i64::MIN,
+            hi: i64::MAX,
+        };
         assert!(division_checks_required(min_left, negative));
         let maybe_zero = Range { lo: 0, hi: 8 };
         assert!(division_checks_required(left, maybe_zero));

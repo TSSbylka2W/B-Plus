@@ -95,10 +95,7 @@ pub fn verify_oracles(seed: u64) {
         check_seed_source(&task, &source, "hb-swar-reference"),
         "reference swar dispatcher rejected"
     );
-    let broken = source.replace(
-        "return folded & (16 - 1)",
-        "return (folded & (16 - 1)) + 1",
-    );
+    let broken = source.replace("return folded & (16 - 1)", "return (folded & (16 - 1)) + 1");
     assert!(
         !check_seed_source(&task, &broken, "hb-swar-broken"),
         "broken swar dispatcher must fail oracle"

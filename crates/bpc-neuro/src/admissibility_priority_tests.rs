@@ -2,9 +2,7 @@ use super::{
     UNCONDITIONAL_PRIORITY_MILLI, apply_unconditional_priority, enforce_unconditional_priority,
     unconditional_priority_milli,
 };
-use crate::admissibility::{
-    AdmissibilitySpace, AdmissibleChoice, CREATOR_PROTECTIVE_CHOICE,
-};
+use crate::admissibility::{AdmissibilitySpace, AdmissibleChoice, CREATOR_PROTECTIVE_CHOICE};
 use crate::mind_systems::parliament::{Faction, ParliamentDecision};
 use crate::neuromod::NeuromodulatorState;
 

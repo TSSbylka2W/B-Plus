@@ -177,7 +177,10 @@ fn crate_lib(dag: &ProjectDag, crate_name: &str) -> String {
 }
 
 fn write_workspace_manifests(root: &Path, dag: &ProjectDag) -> Result<(), String> {
-    let crates: Vec<String> = crate_map(dag).into_keys().filter(|name| !name.is_empty()).collect();
+    let crates: Vec<String> = crate_map(dag)
+        .into_keys()
+        .filter(|name| !name.is_empty())
+        .collect();
     write_guarded(root, "Cargo.toml", &workspace_manifest(&crates))?;
     let deps = crate_dependencies(dag);
     for name in &crates {
@@ -226,7 +229,12 @@ pub fn index_contracts(root: &Path, dag: &ProjectDag) -> usize {
             .collect();
         let id = format!(
             "mem-contract-{:016x}",
-            fnv(&format!("{}:{}:{}", node.crate_name, node.name, signature_text.join(",")))
+            fnv(&format!(
+                "{}:{}:{}",
+                node.crate_name,
+                node.name,
+                signature_text.join(",")
+            ))
         );
         if vault.nodes.iter().any(|item| item.id == id) {
             continue;
@@ -251,11 +259,6 @@ pub fn index_contracts(root: &Path, dag: &ProjectDag) -> usize {
             inserted = inserted.saturating_add(1);
         }
     }
-    let _ = bpc_vault::write_index_file(
-        &bpc_vault::default_index_path(root),
-        &vault.to_bytes(),
-    );
+    let _ = bpc_vault::write_index_file(&bpc_vault::default_index_path(root), &vault.to_bytes());
     inserted
 }
-
-

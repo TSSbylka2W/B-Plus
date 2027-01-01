@@ -80,7 +80,11 @@ pub fn bottlenecks(source: &str) -> Vec<String> {
 fn preferred(bottleneck: &str) -> &'static [&'static str] {
     match bottleneck {
         "excess_branches" => &["opt-branch-to-math", "opt-lut-synth"],
-        "heavy_arithmetic" => &["opt-granlund-div", "opt-interval-knownbits", "opt-bit-packing"],
+        "heavy_arithmetic" => &[
+            "opt-granlund-div",
+            "opt-interval-knownbits",
+            "opt-bit-packing",
+        ],
         "allocations" => &["opt-memory-pack", "opt-polyhedral-nd"],
         "unaligned_loops" => &["opt-polyhedral-nd", "opt-swar-simd"],
         _ => &["opt-bit-packing", "opt-memory-pack"],
@@ -105,10 +109,7 @@ fn push_unique(out: &mut Vec<String>, id: String) {
     }
 }
 
-pub fn select_formulas(
-    source_bottlenecks: &[String],
-    vault_context: &str,
-) -> Vec<String> {
+pub fn select_formulas(source_bottlenecks: &[String], vault_context: &str) -> Vec<String> {
     let mut out = Vec::new();
     for bottleneck in source_bottlenecks {
         for &id in preferred(bottleneck) {

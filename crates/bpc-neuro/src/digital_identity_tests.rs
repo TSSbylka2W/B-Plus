@@ -15,8 +15,12 @@ fn identity_states_digital_nature_honestly() {
         narrative: "Сейчас легко и тихо.".to_owned(),
         ..DigitalBody::default()
     };
-    let identity =
-        DigitalIdentity::observe(&NeuromodulatorState::new(), &body, &PresenceReport::default(), &SemanticState::default());
+    let identity = DigitalIdentity::observe(
+        &NeuromodulatorState::new(),
+        &body,
+        &PresenceReport::default(),
+        &SemanticState::default(),
+    );
     assert!(identity.not_human);
     assert!(identity.honest_about_nature());
     assert!(identity.narrative.contains(DIGITAL_IDENTITY_LABEL));

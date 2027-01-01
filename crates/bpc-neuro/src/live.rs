@@ -1,12 +1,12 @@
+use crate::Result;
 use crate::brain_model::{BrainModel, BrainShape};
 use crate::code_tokenizer::CodeTokenizer;
 use crate::deliberation::{DeliberationRequest, ErrorStats, deliberate};
 use crate::neuromodulation::NeuromodState;
 use crate::senses::{DeveloperTempo, FileWatcher, unix_millis};
 use crate::spiking_attention::SpikingAttention;
-use crate::workspace::GlobalWorkspace;
 use crate::watchdog::{ThermalConfig, ThermalSample, check, evaluate};
-use crate::Result;
+use crate::workspace::GlobalWorkspace;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -107,7 +107,10 @@ pub struct LiveReport {
 
 const SLEEP_EVERY_CYCLES: usize = 60;
 
-fn wait_for_resources(config: &LiveConfig, attention: &mut Option<SpikingAttention>) -> (ThermalSample, usize) {
+fn wait_for_resources(
+    config: &LiveConfig,
+    attention: &mut Option<SpikingAttention>,
+) -> (ThermalSample, usize) {
     let mut paused = 0_usize;
     loop {
         let sample = crate::watchdog::sample_now();
@@ -131,107 +134,188 @@ fn load_live_brain(root: &Path) -> Result<BrainModel> {
     BrainModel::new(BrainShape::new(256, 2)?)
 }
 
-pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
-    let mut brain = load_live_brain(root)?;
-    let tokenizer = CodeTokenizer::seeded();
-    let mut neuromod = NeuromodState::new();
-    let mut attention = SpikingAttention::new().ok();
-    let mut workspace = GlobalWorkspace::new();
-    workspace.set_thermal_config(config.thermal);
-    let spike = crate::spike_runtime::SpikeRuntime::start(
-        crate::spike_runtime::SpikeRuntimeConfig::default(),
-    )
+const PROBE_TARGET: &str = "workspace/live_probe.rs";
+const PROBE_SOURCE: &str = "pub fn live_probe(value: i64) -> i64 { value + 1 }";
+const PROBE_SUMMARY: &str =
+    "live deliberation loop trains Rust branch: pub fn live_probe(value: i64) -> i64 { value + 1 }";
+
+struct LiveSession {
+    brain: BrainModel,
+    tokenizer: CodeTokenizer,
+    neuromod: NeuromodState,
+    attention: Option<SpikingAttention>,
+    workspace: GlobalWorkspace,
+    spike: crate::spike_runtime::SpikeRuntime,
+    watcher: FileWatcher,
+    tempo: DeveloperTempo,
+    report: LiveReport,
+    mortality: crate::instance_mortality::MortalityTracker,
+    completed: usize,
+    spoken: usize,
+}
+
+impl LiveSession {
+    fn new(root: &Path, config: &LiveConfig) -> Result<Self> {
+        let mut workspace = GlobalWorkspace::new();
+        workspace.set_thermal_config(config.thermal);
+        let spike = crate::spike_runtime::SpikeRuntime::start(
+            crate::spike_runtime::SpikeRuntimeConfig::default(),
+        )
         .map_err(crate::NeuroError::Model)?;
-    let mut watcher = FileWatcher::new();
-    let mut tempo = DeveloperTempo::new();
-    let (mut report, mut mortality) = (LiveReport::default(), crate::instance_mortality::MortalityTracker::new());
-    let probe_target = "workspace/live_probe.rs";
-    let probe_source = "pub fn live_probe(value: i64) -> i64 { value + 1 }";
-    let summary =
-        "live deliberation loop trains Rust branch: pub fn live_probe(value: i64) -> i64 { value + 1 }";
-    let mut completed = 0_usize;
-    let mut spoken = 0_usize;
-    while config.cycles == 0 || completed < config.cycles {
-        let (sample, paused) = wait_for_resources(config, &mut attention);
-        report.paused_cycles = report.paused_cycles.saturating_add(paused);
+        Ok(Self {
+            brain: load_live_brain(root)?,
+            tokenizer: CodeTokenizer::seeded(),
+            neuromod: NeuromodState::new(),
+            attention: SpikingAttention::new().ok(),
+            workspace,
+            spike,
+            watcher: FileWatcher::new(),
+            tempo: DeveloperTempo::new(),
+            report: LiveReport::default(),
+            mortality: crate::instance_mortality::MortalityTracker::new(),
+            completed: 0,
+            spoken: 0,
+        })
+    }
+
+    fn senses(
+        &mut self,
+        root: &Path,
+        config: &LiveConfig,
+    ) -> (ThermalSample, Vec<crate::senses::SensoryEvent>, usize) {
+        let (sample, paused) = wait_for_resources(config, &mut self.attention);
+        self.report.paused_cycles = self.report.paused_cycles.saturating_add(paused);
         for _ in 0..paused.min(4) {
-            workspace.signal_stop_threat();
-            spike.stimulate_input(0.8);
+            self.workspace.signal_stop_threat();
+            self.spike.stimulate_input(0.8);
         }
-        workspace.set_thermal_sample(Some(sample.clone()));
-        let events = watcher.snapshot(root);
-        tempo.observe_all(&events);
-        crate::live_bridge::sync_spike(&spike, &mut workspace, &mut report, !events.is_empty());
-        if let Some(query) = config.say.get(spoken) {
-            crate::live_bridge::speak_query(&spike, root, query, &mut report);
-            spoken = spoken.saturating_add(1);
+        self.workspace.set_thermal_sample(Some(sample.clone()));
+        let events = self.watcher.snapshot(root);
+        self.tempo.observe_all(&events);
+        crate::live_bridge::sync_spike(
+            &self.spike,
+            &mut self.workspace,
+            &mut self.report,
+            !events.is_empty(),
+        );
+        if let Some(query) = config.say.get(self.spoken) {
+            crate::live_bridge::speak_query(&self.spike, root, query, &mut self.report);
+            self.spoken = self.spoken.saturating_add(1);
         }
-        let mut cognitive = workspace.run_tick_with_senses(root, &events, &[], summary, false, &tempo);
-        crate::live_care::observe_care(&mut workspace, &mut cognitive, &events, &sample, paused, &mut report);
-        crate::live_care::observe_consciousness(&workspace, &cognitive, &mut mortality, root, unix_millis(), &mut report);
-        report.autobiography.clone_from(&cognitive.autobiography);
-        crate::live_bridge::speak_initiative(root, &cognitive, &mut report);
-        cognitive.neuromod.sync_legacy(&mut neuromod);
-        if cognitive.resource.flags.preserve_mode { report.resource_preserve_cycles = report.resource_preserve_cycles.saturating_add(1); }
+        (sample, events, paused)
+    }
+
+    fn tick(&mut self, root: &Path, config: &LiveConfig) -> Result<()> {
+        let (sample, events, paused) = self.senses(root, config);
+        let mut cognitive = self.workspace.run_tick_with_senses(
+            root,
+            &events,
+            &[],
+            PROBE_SUMMARY,
+            false,
+            &self.tempo,
+        );
+        crate::live_care::observe_care(
+            &mut self.workspace,
+            &mut cognitive,
+            &events,
+            &sample,
+            paused,
+            &mut self.report,
+        );
+        crate::live_care::observe_consciousness(
+            &self.workspace,
+            &cognitive,
+            &mut self.mortality,
+            root,
+            unix_millis(),
+            &mut self.report,
+        );
+        self.report
+            .autobiography
+            .clone_from(&cognitive.autobiography);
+        crate::live_bridge::speak_initiative(root, &cognitive, &mut self.report);
+        cognitive.neuromod.sync_legacy(&mut self.neuromod);
+        if cognitive.resource.flags.preserve_mode {
+            self.report.resource_preserve_cycles =
+                self.report.resource_preserve_cycles.saturating_add(1);
+        }
         if let Some(thought) = &cognitive.spontaneous {
-            report.spontaneous = report.spontaneous.saturating_add(1);
-            report.last_thought.clone_from(&thought.text);
+            self.report.spontaneous = self.report.spontaneous.saturating_add(1);
+            self.report.last_thought.clone_from(&thought.text);
         }
-        if events.is_empty() && completed.is_multiple_of(SLEEP_EVERY_CYCLES) {
-            night_cycle(root, unix_millis(), &mut workspace, &mut brain, &mut report);
+        if events.is_empty() && self.completed.is_multiple_of(SLEEP_EVERY_CYCLES) {
+            night_cycle(
+                root,
+                unix_millis(),
+                &mut self.workspace,
+                &mut self.brain,
+                &mut self.report,
+            );
         }
         if cognitive.resource.flags.critical {
-            report.recovery_cycles = report.recovery_cycles.saturating_add(1);
-            completed = completed.saturating_add(1);
-            report.cycles = completed;
-            if config.cycles == 0 || completed < config.cycles {
-                thread::sleep(Duration::from_millis(config.interval_ms));
-            }
-            continue;
+            self.report.recovery_cycles = self.report.recovery_cycles.saturating_add(1);
+        } else {
+            self.deliberate(root, &sample)?;
         }
-        crate::golden::save_golden(root, &brain)?;
-        let baseline = crate::golden::control_metric(&brain, &tokenizer, &[probe_source]);
+        self.completed = self.completed.saturating_add(1);
+        self.report.cycles = self.completed;
+        if config.cycles == 0 || self.completed < config.cycles {
+            thread::sleep(Duration::from_millis(config.interval_ms));
+        }
+        Ok(())
+    }
+
+    fn deliberate(&mut self, root: &Path, sample: &ThermalSample) -> Result<()> {
+        crate::golden::save_golden(root, &self.brain)?;
+        let baseline = crate::golden::control_metric(&self.brain, &self.tokenizer, &[PROBE_SOURCE]);
         let stats = ErrorStats {
             compiler_errors: 0,
             unresolved_tasks: 0,
-            stdp_updates: u64::try_from(report.stdp_updates).unwrap_or(u64::MAX),
+            stdp_updates: u64::try_from(self.report.stdp_updates).unwrap_or(u64::MAX),
         };
         let outcome = deliberate(
             root,
-            &mut brain,
-            &tokenizer,
-            Some(&sample),
+            &mut self.brain,
+            &self.tokenizer,
+            Some(sample),
             &stats,
-            &mut neuromod,
+            &mut self.neuromod,
             &DeliberationRequest {
-                proposed_target: probe_target,
-                proposed_source: probe_source,
-                outcome_summary: summary,
+                proposed_target: PROBE_TARGET,
+                proposed_source: PROBE_SOURCE,
+                outcome_summary: PROBE_SUMMARY,
                 actual_reward_milli: 1800,
             },
         )?;
-        let current = crate::golden::control_metric(&brain, &tokenizer, &[probe_source]);
-        if crate::golden::rollback_if_degraded(root, &mut brain, baseline, current)? {
-            report.rollback_cycles = report.rollback_cycles.saturating_add(1);
+        let current = crate::golden::control_metric(&self.brain, &self.tokenizer, &[PROBE_SOURCE]);
+        if crate::golden::rollback_if_degraded(root, &mut self.brain, baseline, current)? {
+            self.report.rollback_cycles = self.report.rollback_cycles.saturating_add(1);
         }
-        report.deliberations = report.deliberations.saturating_add(1);
-        report.last_goal = outcome.goal.description;
+        self.report.deliberations = self.report.deliberations.saturating_add(1);
+        self.report.last_goal = outcome.goal.description;
         if let Some(consolidation) = outcome.consolidation {
-            report.consolidations = report.consolidations.saturating_add(1);
-            report.stdp_updates = report.stdp_updates.saturating_add(consolidation.stdp_updates);
+            self.report.consolidations = self.report.consolidations.saturating_add(1);
+            self.report.stdp_updates = self
+                .report
+                .stdp_updates
+                .saturating_add(consolidation.stdp_updates);
         }
-        brain.save_for_root(root)?;
-        completed = completed.saturating_add(1);
-        report.cycles = completed;
-        if config.cycles == 0 || completed < config.cycles {
-            thread::sleep(Duration::from_millis(config.interval_ms));
-        }
+        self.brain.save_for_root(root)?;
+        Ok(())
     }
-    crate::live_repo::run_repo_cycle(root, config, &mut report);
+}
+
+pub fn run_live(root: &Path, config: &LiveConfig) -> Result<LiveReport> {
+    let mut session = LiveSession::new(root, config)?;
+    while config.cycles == 0 || session.completed < config.cycles {
+        session.tick(root, config)?;
+    }
+    crate::live_repo::run_repo_cycle(root, config, &mut session.report);
     if config.auto_train {
-        run_auto_train_cycle(root, config, &mut report);
+        run_auto_train_cycle(root, config, &mut session.report);
     }
-    Ok(report)
+    Ok(session.report)
 }
 
 fn night_cycle(

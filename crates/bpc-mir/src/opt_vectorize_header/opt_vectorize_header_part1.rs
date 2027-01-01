@@ -1,4 +1,7 @@
-use super::{HeaderScan, MemoryEffects, MirFunction, LoopShape, MirInstr, HashSet, HeaderPlan, HashMap, instr_dest, Ty, fresh_vreg};
+use super::{
+    HashMap, HashSet, HeaderPlan, HeaderScan, LoopShape, MemoryEffects, MirFunction, MirInstr, Ty,
+    fresh_vreg, instr_dest,
+};
 pub fn validate_effects(scan: &HeaderScan, effects: &MemoryEffects) -> Result<(), &'static str> {
     let conflict = effects
         .slot_writes

@@ -130,7 +130,12 @@ fn plan_block(instrs: &[MirInstr]) -> (Vec<Replacement>, HashSet<usize>) {
     (replacements, removed)
 }
 
-fn rebuild(function: &mut MirFunction, instrs: Vec<MirInstr>, replacements: &[Replacement], removed: &HashSet<usize>) -> Vec<MirInstr> {
+fn rebuild(
+    function: &mut MirFunction,
+    instrs: Vec<MirInstr>,
+    replacements: &[Replacement],
+    removed: &HashSet<usize>,
+) -> Vec<MirInstr> {
     let mut out = Vec::with_capacity(instrs.len());
     for (index, instr) in instrs.into_iter().enumerate() {
         if !removed.contains(&index) {
@@ -171,8 +176,7 @@ pub fn pack_scalar_stores(function: &mut MirFunction) -> usize {
             continue;
         }
         packed += replacements.len();
-        function.blocks[block_index].instrs =
-            rebuild(function, instrs, &replacements, &removed);
+        function.blocks[block_index].instrs = rebuild(function, instrs, &replacements, &removed);
     }
     if packed > 0 {
         record_applied("pack_scalars", packed as u64);

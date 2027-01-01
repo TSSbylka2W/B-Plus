@@ -32,7 +32,10 @@ fn is_entry_name(name: &str) -> bool {
 
 fn pick_target<'a>(program: &'a MirProgram, entry: Option<&str>) -> Option<&'a MirFunction> {
     if let Some(name) = entry {
-        return program.functions.iter().find(|function| function.name == name);
+        return program
+            .functions
+            .iter()
+            .find(|function| function.name == name);
     }
     program
         .functions

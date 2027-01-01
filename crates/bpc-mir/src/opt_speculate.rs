@@ -2,9 +2,7 @@ use crate::ids::MirVReg;
 use crate::ir::{MirConst, MirFunction, MirInstr, MirTerminator};
 use crate::opt_cfg::remove_unreachable;
 use crate::opt_select_apply::{alloc_vreg, apply_diamond, rename_branch};
-use crate::opt_select_scan::{
-    predecessor_counts, single_def_consts, speculatable, written_dest,
-};
+use crate::opt_select_scan::{predecessor_counts, single_def_consts, speculatable, written_dest};
 use crate::opt_select_view::find_diamond_spec;
 use crate::opt_telemetry::{record_applied, record_run, record_skip};
 use bpc_typecheck::Ty;

@@ -3,9 +3,9 @@ use std::fmt::Write as _;
 use crate::decoder_style::ROBOT_CLICHES;
 use crate::geodesic::ThoughtPhase;
 use crate::intent::{IntentKind, IntentPrediction};
+pub use crate::social_note::SocialNote;
 use crate::somatic::{ImpulseKind, SomaticDecision};
 use crate::workspace::WorkspaceReport;
-pub use crate::social_note::SocialNote;
 
 pub const POLICY_CLICHE_PENALTY: f32 = 60.0;
 
@@ -87,7 +87,10 @@ fn tempo_for(
     if neuromod.norepinephrine >= 0.55
         || neuromod.effort_charge() >= 0.45
         || matches!(impulse, ImpulseKind::FocusedFix)
-        || matches!(intent, IntentKind::AngryAtBug | IntentKind::EngineeringRequest)
+        || matches!(
+            intent,
+            IntentKind::AngryAtBug | IntentKind::EngineeringRequest
+        )
     {
         SpeechTempo::Fast
     } else {
@@ -122,12 +125,19 @@ fn fallback_impulse(intent: IntentKind) -> ImpulseKind {
         IntentKind::Heavy => ImpulseKind::GentleSupport,
         IntentKind::Joy => ImpulseKind::Celebrate,
         IntentKind::AngryAtBug | IntentKind::EngineeringRequest => ImpulseKind::FocusedFix,
-        IntentKind::Greeting | IntentKind::Farewell | IntentKind::Gratitude
-        | IntentKind::Personal | IntentKind::Question | IntentKind::Neutral => ImpulseKind::DirectTruth,
+        IntentKind::Greeting
+        | IntentKind::Farewell
+        | IntentKind::Gratitude
+        | IntentKind::Personal
+        | IntentKind::Question
+        | IntentKind::Neutral => ImpulseKind::DirectTruth,
     }
 }
 
-fn optional_decision_impulse(decision: Option<&SomaticDecision>, intent: IntentKind) -> ImpulseKind {
+fn optional_decision_impulse(
+    decision: Option<&SomaticDecision>,
+    intent: IntentKind,
+) -> ImpulseKind {
     decision.map_or_else(|| fallback_impulse(intent), |value| value.winner)
 }
 fn intent_note(intent: IntentPrediction) -> String {
@@ -148,6 +158,70 @@ fn intent_note(intent: IntentPrediction) -> String {
     )
 }
 
+fn append_report_context(
+    directive: &mut String,
+    report: &crate::workspace::WorkspaceReport,
+    social_note: crate::social_note::SocialNote,
+) {
+    if !report.social_fact.trim().is_empty() {
+        let _ = write!(
+            directive,
+            " Конкретный факт для опоры: {}. Не выдумывай детали сверх него.",
+            report.social_fact.trim()
+        );
+    }
+    directive.push_str(social_note.guideline());
+    if !report.autobiography.trim().is_empty() {
+        let _ = write!(
+            directive,
+            " Твоя автобиографическая память: {}.",
+            report.autobiography.trim()
+        );
+    }
+    if !report.meta_note.trim().is_empty() {
+        let _ = write!(
+            directive,
+            " Свежий внутренний сдвиг: {}.",
+            report.meta_note.trim()
+        );
+    }
+    directive.push_str(&crate::digital_identity::report_directive(report));
+    if report.parliament.dilemma && !report.parliament.doubt.trim().is_empty() {
+        let _ = write!(
+            directive,
+            " Внутреннее сомнение: {}. Не скрывай колебание, скажи прямо, что тебя смущает.",
+            report.parliament.doubt.trim()
+        );
+    } else if report.thinking.ambivalent && !report.thinking.doubt.trim().is_empty() {
+        let _ = write!(
+            directive,
+            " Мысль ещё не устоялась: {}.",
+            report.thinking.doubt.trim()
+        );
+    }
+    if report.subtext.detected() {
+        let _ = write!(
+            directive,
+            " Подтекст: {}. Подстройся бережно, не дави и не читай нотаций.",
+            report.subtext.note.trim()
+        );
+    }
+    if let Some(primed) = &report.primed {
+        let _ = write!(
+            directive,
+            " Непроизвольное воспоминание: «{}» — {}.",
+            primed.title, primed.snippet
+        );
+    }
+    if let Some(scene) = &report.imagined {
+        let _ = write!(
+            directive,
+            " Внутренний воображаемый образ (не факт, а сцена воображения): {}.",
+            scene.narrative
+        );
+    }
+}
+
 impl SpeechPolicy {
     pub fn from_report(report: &WorkspaceReport) -> Self {
         let intent = report.intent;
@@ -165,73 +239,21 @@ impl SpeechPolicy {
         let social_note = report.social_note;
         let tempo = tempo_for(&report.neuromod, impulse, intent.kind, social_note);
         let mut directive = format!(
-                "Ты Анастасия, живой локальный собеседник. Отвечай естественно и по-русски, без канцелярских клише вроде «Пожалуйста!», «Обращайтесь, если нужна помощь», «Чем я могу помочь?». Темп речи: {} — {}. Сейчас: {}. {} Фаза мысли: {}; незавершённость: {:.2}; безопасность: {:.2}; тревога: {:.2}; дофамин: {:.2}; усилие: {:.2}; облегчение: {:.2}; согласие тела: {:.2}.",
-                tempo.label(),
-                tempo.guideline(),
-                impulse_geline(impulse),
-                intent_note(intent),
-                phase_label(phase),
-                unresolved,
-                report.neuromod.serotonin,
-                (1.0 - report.neuromod.serotonin).max(0.0),
-                report.neuromod.dopamine,
-                report.neuromod.effort_charge(),
-                report.neuromod.relief_charge(),
-                consensus
-            );
-        if !report.social_fact.trim().is_empty() {
-            let _ = write!(
-                directive,
-                " Конкретный факт для опоры: {}. Не выдумывай детали сверх него.",
-                report.social_fact.trim()
-            );
-        }
-        directive.push_str(social_note.guideline());
-        if !report.autobiography.trim().is_empty() {
-            let _ = write!(
-                directive,
-                " Твоя автобиографическая память: {}.",
-                report.autobiography.trim()
-            );
-        }
-        if !report.meta_note.trim().is_empty() {
-            let _ = write!(directive, " Свежий внутренний сдвиг: {}.", report.meta_note.trim());
-        }
-        directive.push_str(&crate::digital_identity::report_directive(report));
-        if report.parliament.dilemma && !report.parliament.doubt.trim().is_empty() {
-            let _ = write!(
-                directive,
-                " Внутреннее сомнение: {}. Не скрывай колебание, скажи прямо, что тебя смущает.",
-                report.parliament.doubt.trim()
-            );
-        } else if report.thinking.ambivalent && !report.thinking.doubt.trim().is_empty() {
-            let _ = write!(
-                directive,
-                " Мысль ещё не устоялась: {}.",
-                report.thinking.doubt.trim()
-            );
-        }
-        if report.subtext.detected() {
-            let _ = write!(
-                directive,
-                " Подтекст: {}. Подстройся бережно, не дави и не читай нотаций.",
-                report.subtext.note.trim()
-            );
-        }
-        if let Some(primed) = &report.primed {
-            let _ = write!(
-                directive,
-                " Непроизвольное воспоминание: «{}» — {}.",
-                primed.title, primed.snippet
-            );
-        }
-        if let Some(scene) = &report.imagined {
-            let _ = write!(
-                directive,
-                " Внутренний воображаемый образ (не факт, а сцена воображения): {}.",
-                scene.narrative
-            );
-        }
+            "Ты Анастасия, живой локальный собеседник. Отвечай естественно и по-русски, без канцелярских клише вроде «Пожалуйста!», «Обращайтесь, если нужна помощь», «Чем я могу помочь?». Темп речи: {} — {}. Сейчас: {}. {} Фаза мысли: {}; незавершённость: {:.2}; безопасность: {:.2}; тревога: {:.2}; дофамин: {:.2}; усилие: {:.2}; облегчение: {:.2}; согласие тела: {:.2}.",
+            tempo.label(),
+            tempo.guideline(),
+            impulse_geline(impulse),
+            intent_note(intent),
+            phase_label(phase),
+            unresolved,
+            report.neuromod.serotonin,
+            (1.0 - report.neuromod.serotonin).max(0.0),
+            report.neuromod.dopamine,
+            report.neuromod.effort_charge(),
+            report.neuromod.relief_charge(),
+            consensus
+        );
+        append_report_context(&mut directive, report, social_note);
         if directive.chars().count() > 1500 {
             directive = directive.chars().take(1500).collect();
         }

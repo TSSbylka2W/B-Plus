@@ -34,8 +34,7 @@ fn make_module(
 }
 
 fn first_ident(text: &str) -> Option<String> {
-    let start = text
-        .find(|ch: char| ch.is_ascii_alphabetic() || ch == '_')?;
+    let start = text.find(|ch: char| ch.is_ascii_alphabetic() || ch == '_')?;
     let rest = text.get(start..)?;
     let ident: String = rest
         .chars()
@@ -68,19 +67,31 @@ fn split_module_clause(clause: &str) -> Option<(String, String)> {
     let (name_text, body_text) = if let Some((left, right)) = rest.split_once(':') {
         (left, right)
     } else {
-        let body_start = contains_phrase(&rest.to_ascii_lowercase(), &[" with ", " СЃ ", " functions ", " С„СѓРЅРєС†РёРё "])
-            .map_or(rest.len(), |(start, _)| start);
-        (rest.get(..body_start).unwrap_or(rest), rest.get(body_start..).unwrap_or(""))
+        let body_start = contains_phrase(
+            &rest.to_ascii_lowercase(),
+            &[" with ", " СЃ ", " functions ", " С„СѓРЅРєС†РёРё "],
+        )
+        .map_or(rest.len(), |(start, _)| start);
+        (
+            rest.get(..body_start).unwrap_or(rest),
+            rest.get(body_start..).unwrap_or(""),
+        )
     };
     let name = sanitize_name(&first_ident(name_text)?);
-    let body = contains_phrase(&body_text.to_ascii_lowercase(), &[" with ", " СЃ ", " functions ", " С„СѓРЅРєС†РёРё "])
-        .map_or(body_text, |(_, end)| body_text.get(end..).unwrap_or(body_text));
+    let body = contains_phrase(
+        &body_text.to_ascii_lowercase(),
+        &[" with ", " СЃ ", " functions ", " С„СѓРЅРєС†РёРё "],
+    )
+    .map_or(body_text, |(_, end)| {
+        body_text.get(end..).unwrap_or(body_text)
+    });
     Some((name, body.trim().to_owned()))
 }
 
 fn extract_dependencies(text: &str) -> (String, Vec<String>) {
     let lower = text.to_ascii_lowercase();
-    let Some((start, end)) = contains_phrase(&lower, &["depends on", "Р·Р°РІРёСЃРёС‚ РѕС‚"]) else {
+    let Some((start, end)) = contains_phrase(&lower, &["depends on", "Р·Р°РІРёСЃРёС‚ РѕС‚"])
+    else {
         return (text.to_owned(), Vec::new());
     };
     let functions = text.get(..start).unwrap_or("").trim().to_owned();
@@ -97,7 +108,8 @@ fn extract_dependencies(text: &str) -> (String, Vec<String>) {
 }
 
 fn parse_dependency_clause(clause: &str) -> Option<(String, Vec<String>)> {
-    if contains_phrase(&clause.to_ascii_lowercase(), &["module ", "РјРѕРґСѓР»СЊ "]).is_some() {
+    if contains_phrase(&clause.to_ascii_lowercase(), &["module ", "РјРѕРґСѓР»СЊ "]).is_some()
+    {
         return None;
     }
     let lower = clause.to_ascii_lowercase();

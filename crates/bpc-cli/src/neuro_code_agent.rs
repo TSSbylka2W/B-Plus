@@ -90,8 +90,8 @@ pub fn parse_task(text: &str) -> Result<AgentTask, String> {
         task.write_target = write_target;
     }
     if let Some(mode) = optional_string(&parsed, &["edit_mode"])? {
-        task.edit_mode = EditMode::parse(&mode)
-            .ok_or_else(|| format!("unknown edit_mode `{mode}`"))?;
+        task.edit_mode =
+            EditMode::parse(&mode).ok_or_else(|| format!("unknown edit_mode `{mode}`"))?;
     }
     if let Some(start) = optional_usize(&parsed, "patch_start")? {
         task.patch_start = Some(u32::try_from(start).unwrap_or(u32::MAX));

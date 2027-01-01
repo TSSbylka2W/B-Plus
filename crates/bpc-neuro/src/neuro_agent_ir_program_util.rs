@@ -60,9 +60,7 @@ pub fn rename_var(expr: &IrExpr, from: &str, to: &str) -> IrExpr {
             name.clone(),
             args.iter().map(|arg| rename_var(arg, from, to)).collect(),
         ),
-        IrExpr::Cast(inner, ty) => {
-            IrExpr::Cast(Box::new(rename_var(inner, from, to)), ty.clone())
-        }
+        IrExpr::Cast(inner, ty) => IrExpr::Cast(Box::new(rename_var(inner, from, to)), ty.clone()),
     }
 }
 
@@ -215,7 +213,9 @@ pub fn split_periods(text: &str) -> Vec<&str> {
 
 pub fn find_ident_after<'a>(text: &'a str, lower: &str, marker: &str) -> Option<&'a str> {
     let position = lower.find(marker)?;
-    let rest = text.get(position.saturating_add(marker.len())..)?.trim_start();
+    let rest = text
+        .get(position.saturating_add(marker.len())..)?
+        .trim_start();
     let bytes = rest.as_bytes();
     let mut end = 0_usize;
     while end < bytes.len() && is_ident_char(bytes[end]) {

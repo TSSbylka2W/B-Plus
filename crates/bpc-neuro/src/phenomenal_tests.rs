@@ -1,4 +1,4 @@
-use super::{QualiaStream, QUALIA_DEFAULT_CONTINUITY_MILLI};
+use super::{QUALIA_DEFAULT_CONTINUITY_MILLI, QualiaStream};
 use crate::geodesic::{GeodesicPoint, GeodesicStep, SemanticBond, ThoughtPhase};
 use crate::homeostasis::DigitalBody;
 use crate::mind_systems::presence::PresenceReport;
@@ -27,7 +27,13 @@ fn qualia_is_first_person_and_reflects_body_and_affect() {
         unresolved: 0.7,
         isomer_tag: 1,
     };
-    let report = stream.observe(10_000, &neuromod, Some(&step), &body, &PresenceReport::default());
+    let report = stream.observe(
+        10_000,
+        &neuromod,
+        Some(&step),
+        &body,
+        &PresenceReport::default(),
+    );
     assert!(report.felt.starts_with("Я чувствую:"));
     assert!(report.felt.contains("усилие") || report.felt.contains("жар"));
     assert_eq!(report.stream_index, 1);

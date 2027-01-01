@@ -69,7 +69,12 @@ impl CompilerAxes {
         }
         for (index, token) in task.split_whitespace().enumerate() {
             let slot = 8 + index % 16;
-            set_axis(&mut axes.words, AXIS_CONTRACT, slot, mix_word(0x51ed, hash_text(token)));
+            set_axis(
+                &mut axes.words,
+                AXIS_CONTRACT,
+                slot,
+                mix_word(0x51ed, hash_text(token)),
+            );
             axes.contract_tokens = axes.contract_tokens.saturating_add(1);
         }
         axes
@@ -77,7 +82,12 @@ impl CompilerAxes {
 
     pub fn seed_vault(&mut self, context: &str) {
         for (index, token) in context.split_whitespace().take(128).enumerate() {
-            set_axis(&mut self.words, AXIS_VAULT, index, mix_word(0x7d, hash_text(token)));
+            set_axis(
+                &mut self.words,
+                AXIS_VAULT,
+                index,
+                mix_word(0x7d, hash_text(token)),
+            );
         }
     }
 
@@ -120,15 +130,37 @@ impl CompilerAxes {
     fn observe_type(&mut self, piece: &str, token: u32) {
         let known = matches!(
             piece,
-            "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64" | "f32" | "f64"
-                | "bool" | "string" | "Global" | "*u8" | "&str"
+            "i8" | "i16"
+                | "i32"
+                | "i64"
+                | "u8"
+                | "u16"
+                | "u32"
+                | "u64"
+                | "f32"
+                | "f64"
+                | "bool"
+                | "string"
+                | "Global"
+                | "*u8"
+                | "&str"
         );
         if !known && !self.expected_type.is_empty() && piece == self.expected_type {
-            set_axis(&mut self.words, AXIS_EXPECTED_TYPE, 0, mix_word(0x33, token));
+            set_axis(
+                &mut self.words,
+                AXIS_EXPECTED_TYPE,
+                0,
+                mix_word(0x33, token),
+            );
         }
         if known {
             let slot = usize::try_from(token % 8).unwrap_or(0);
-            set_axis(&mut self.words, AXIS_EXPECTED_TYPE, slot, mix_word(0x22, hash_text(piece)));
+            set_axis(
+                &mut self.words,
+                AXIS_EXPECTED_TYPE,
+                slot,
+                mix_word(0x22, hash_text(piece)),
+            );
         }
     }
 
@@ -179,7 +211,12 @@ impl CompilerAxes {
         {
             self.strict_errors = self.strict_errors.saturating_add(1);
         }
-        set_axis(&mut self.words, AXIS_STRICT_RULES, usize::try_from(token % 8).unwrap_or(0), mix_word(0x55, hash_text(piece)));
+        set_axis(
+            &mut self.words,
+            AXIS_STRICT_RULES,
+            usize::try_from(token % 8).unwrap_or(0),
+            mix_word(0x55, hash_text(piece)),
+        );
     }
 
     pub fn absorb_token(&mut self, piece: &str, token: u32) {

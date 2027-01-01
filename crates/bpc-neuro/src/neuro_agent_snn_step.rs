@@ -5,8 +5,8 @@ use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::compiler_axes::CompilerAxes;
 use crate::decoder_guard::prefix_accepts;
 use crate::spiking_attention::{KV_QUANTUM, hash_word};
-use crate::{u32_to_usize, usize_to_u32};
 use crate::verify_pool_types::CodeLanguage;
+use crate::{u32_to_usize, usize_to_u32};
 
 #[path = "neuro_agent_snn_contract.rs"]
 mod contract;
@@ -17,9 +17,7 @@ const REPETITION_EXTRA_PENALTY: i64 = 96;
 
 pub(super) fn triple_repeat(tokens: &[u32], candidate: u32) -> bool {
     let len = tokens.len();
-    len >= 2
-        && tokens.get(len - 1) == Some(&candidate)
-        && tokens.get(len - 2) == Some(&candidate)
+    len >= 2 && tokens.get(len - 1) == Some(&candidate) && tokens.get(len - 2) == Some(&candidate)
 }
 
 pub(super) fn repetition_penalty(score: i64, tokens: &[u32], candidate: u32) -> i64 {
@@ -60,8 +58,8 @@ fn score_token(
         .saturating_mul(4);
     let base = repetition_penalty(base, beam.generated(), candidate.id);
     let axis = axis_of(piece);
-    let attention = i64::from(beam.kv.readout(0, axis, candidate.id))
-        / i64::from(KV_QUANTUM.saturating_mul(2));
+    let attention =
+        i64::from(beam.kv.readout(0, axis, candidate.id)) / i64::from(KV_QUANTUM.saturating_mul(2));
     let axis_score = i64::from(beam.axes.axis_readout(axis, candidate.id) & 63) / 4;
     let noise_seed = context
         .seed
@@ -77,55 +75,61 @@ fn score_token(
 fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
     let vocab = context.tokenizer.len();
     if let (Some(gpu), Some(mut cache)) = (context.token_logits, beam.logits.take())
-        && cache.len() == vocab {
-            let mut cached = beam.cached_tokens;
-            let mut ok = true;
-            while ok && cached < beam.tokens.len() {
-                let Some(&token) = beam.tokens.get(cached) else {
-                    break;
-                };
-                let position = cached;
-                match gpu.token_logits(token, position) {
-                    Ok(add) if add.len() == vocab => {
-                        for (slot, delta) in cache.iter_mut().zip(add) {
-                            *slot = slot.saturating_add(delta);
-                        }
-                        if position >= CONTEXT_TOKEN_LIMIT {
-                            let expired_position = position.saturating_sub(CONTEXT_TOKEN_LIMIT);
-                            let Some(&expired) = beam.tokens.get(expired_position) else {
-                                ok = false;
-                                break;
-                            };
-                            match gpu.token_logits(expired, expired_position) {
-                                Ok(sub) if sub.len() == vocab => {
-                                    for (slot, delta) in cache.iter_mut().zip(sub) {
-                                        *slot = slot.saturating_sub(delta);
-                                    }
-                                }
-                                _ => {
-                                    ok = false;
-                                    break;
+        && cache.len() == vocab
+    {
+        let mut cached = beam.cached_tokens;
+        let mut ok = true;
+        while ok && cached < beam.tokens.len() {
+            let Some(&token) = beam.tokens.get(cached) else {
+                break;
+            };
+            let position = cached;
+            match gpu.token_logits(token, position) {
+                Ok(add) if add.len() == vocab => {
+                    for (slot, delta) in cache.iter_mut().zip(add) {
+                        *slot = slot.saturating_add(delta);
+                    }
+                    if position >= CONTEXT_TOKEN_LIMIT {
+                        let expired_position = position.saturating_sub(CONTEXT_TOKEN_LIMIT);
+                        let Some(&expired) = beam.tokens.get(expired_position) else {
+                            ok = false;
+                            break;
+                        };
+                        match gpu.token_logits(expired, expired_position) {
+                            Ok(sub) if sub.len() == vocab => {
+                                for (slot, delta) in cache.iter_mut().zip(sub) {
+                                    *slot = slot.saturating_sub(delta);
                                 }
                             }
+                            _ => {
+                                ok = false;
+                                break;
+                            }
                         }
-                        cached = position.saturating_add(1);
                     }
-                    _ => ok = false,
+                    cached = position.saturating_add(1);
                 }
-            }
-            if ok {
-                beam.cached_tokens = cached;
-                beam.logits = Some(cache.clone());
-                return cache;
+                _ => ok = false,
             }
         }
+        if ok {
+            beam.cached_tokens = cached;
+            beam.logits = Some(cache.clone());
+            return cache;
+        }
+    }
     let values = full_token_logits(context.brain, &beam.tokens, vocab);
     beam.logits = Some(values.clone());
     beam.cached_tokens = beam.tokens.len();
     values
 }
 
-fn sampled_penalty(context: &DecodeContext<'_>, candidate: AllowedToken, step: usize, spread: i64) -> i64 {
+fn sampled_penalty(
+    context: &DecodeContext<'_>,
+    candidate: AllowedToken,
+    step: usize,
+    spread: i64,
+) -> i64 {
     let lane = usize_to_u32(context.batch_index);
     let seed = context
         .seed
@@ -242,10 +246,11 @@ pub(super) fn decode_one(context: &DecodeContext<'_>) -> String {
         kv,
     );
     if let Some(values) = context.prefix_logits
-        && values.len() == context.tokenizer.len() {
-            beam.logits = Some(values.to_vec());
-            beam.cached_tokens = context.prefix_tokens.len();
-        }
+        && values.len() == context.tokenizer.len()
+    {
+        beam.logits = Some(values.to_vec());
+        beam.cached_tokens = context.prefix_tokens.len();
+    }
     beam.axes = CompilerAxes::from_signature(context.prompt_text, context.task_text);
     for step in 0..DECODE_MAX_TOKENS {
         if beam.phase == Phase::Done || !choose_candidate(context, &mut beam, step) {

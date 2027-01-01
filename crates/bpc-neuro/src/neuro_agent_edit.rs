@@ -94,8 +94,8 @@ fn rust_function_span(source: &str, name: &str) -> Option<(usize, usize)> {
     let mut index = 0_usize;
     while index + 3 <= bytes.len() {
         let is_fn = bytes.get(index..index + 3) == Some(b"fn ");
-        let boundary = index == 0
-            || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
+        let boundary =
+            index == 0 || !(bytes[index - 1].is_ascii_alphanumeric() || bytes[index - 1] == b'_');
         if is_fn && boundary {
             let start = skip_ws(bytes, index.saturating_add(3));
             let end = ident_end(bytes, start);
@@ -110,7 +110,12 @@ fn rust_function_span(source: &str, name: &str) -> Option<(usize, usize)> {
     None
 }
 
-fn function_span(code: &str, language: CodeLanguage, file: &str, name: &str) -> Option<(usize, usize)> {
+fn function_span(
+    code: &str,
+    language: CodeLanguage,
+    file: &str,
+    name: &str,
+) -> Option<(usize, usize)> {
     match language {
         CodeLanguage::BPlus => bplus_function_span(code, file, name),
         CodeLanguage::Rust => rust_function_span(code, name),
@@ -196,7 +201,10 @@ pub fn apply_edit(base: &str, task: &AgentTask, generated: &str) -> String {
         EditMode::PatchSpan => {
             if let (Some(start), Some(end)) = (task.patch_start, task.patch_end) {
                 let start = usize::try_from(start).unwrap_or(0).min(base.len());
-                let end = usize::try_from(end).unwrap_or(start).max(start).min(base.len());
+                let end = usize::try_from(end)
+                    .unwrap_or(start)
+                    .max(start)
+                    .min(base.len());
                 if base.is_char_boundary(start) && base.is_char_boundary(end) {
                     return replace_span(base, generated, start, end);
                 }

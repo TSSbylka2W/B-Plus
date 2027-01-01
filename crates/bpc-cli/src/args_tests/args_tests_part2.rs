@@ -23,7 +23,14 @@ fn parses_neuro_pretrain_and_read() {
         })
     );
     assert_eq!(
-        parse(args(&["neuro", "read", "book.txt", "--limit", "4", "--no-replay"])),
+        parse(args(&[
+            "neuro",
+            "read",
+            "book.txt",
+            "--limit",
+            "4",
+            "--no-replay"
+        ])),
         Ok(Command::NeuroRead {
             path: "book.txt".to_owned(),
             limit: 4,

@@ -47,7 +47,11 @@ fn find_divisor<'a>(text: &str, params: &'a [(String, String)]) -> Option<&'a st
         .map(|(name, _)| name.as_str())
 }
 
-fn guard_clause(clause: &str, known: &[String], value: &crate::neuro_agent_ir::IrExpr) -> Option<IrStmt> {
+fn guard_clause(
+    clause: &str,
+    known: &[String],
+    value: &crate::neuro_agent_ir::IrExpr,
+) -> Option<IrStmt> {
     let cleaned = trim_clause(clause.trim());
     if cleaned.to_ascii_lowercase().contains("no inverse") {
         return None;
@@ -56,10 +60,7 @@ fn guard_clause(clause: &str, known: &[String], value: &crate::neuro_agent_ir::I
     Some(guard(cond, value.clone()))
 }
 
-fn parse_guard_sentence(
-    segment: &str,
-    known: &[String],
-) -> Option<(Vec<IrStmt>, bool)> {
+fn parse_guard_sentence(segment: &str, known: &[String]) -> Option<(Vec<IrStmt>, bool)> {
     let rest = strip_ci(segment, "result is ")?;
     let when_pos = find_ci(rest, " when ")?;
     let value_text = rest.get(..when_pos).unwrap_or("");
@@ -99,7 +100,10 @@ pub fn synth_modular(text: &str, params: &[(String, String)]) -> Option<ProgramP
     if !lower.contains("modular inverse") || !lower.contains("residue") {
         return None;
     }
-    if !params.iter().any(|(name, _)| name.to_ascii_lowercase().contains("mod")) {
+    if !params
+        .iter()
+        .any(|(name, _)| name.to_ascii_lowercase().contains("mod"))
+    {
         return None;
     }
     let inverse_name = find_ident_after(text, &lower, "modular inverse")?.to_owned();
@@ -122,9 +126,9 @@ pub fn synth_modular(text: &str, params: &[(String, String)]) -> Option<ProgramP
             has_inverse = has_inverse || inverse;
         }
     }
-    let result = segments
-        .iter()
-        .find_map(|segment| parse_result_sentence(segment.trim(), &known).map(|expr| (segment, expr)));
+    let result = segments.iter().find_map(|segment| {
+        parse_result_sentence(segment.trim(), &known).map(|expr| (segment, expr))
+    });
     let result = match result {
         Some((segment, _)) => {
             let mut extended = known.clone();
@@ -140,10 +144,7 @@ pub fn synth_modular(text: &str, params: &[(String, String)]) -> Option<ProgramP
         call("mod_inverse", vec![var(&divisor), var(&modulus)]),
     ));
     if has_inverse || lower.contains("no inverse exists") {
-        stmts.push(guard(
-            bin("<", var(inverse_var), int(0)),
-            int(-1),
-        ));
+        stmts.push(guard(bin("<", var(inverse_var), int(0)), int(-1)));
     }
     stmts.push(return_stmt(mapped_result));
     Some(ProgramParts {

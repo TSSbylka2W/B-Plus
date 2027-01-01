@@ -1,4 +1,4 @@
-use super::{contract_ok, delimiter_ok, select_top, stub_source, TOP_VERIFY};
+use super::{TOP_VERIFY, contract_ok, delimiter_ok, select_top, stub_source};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::plan_task;
 use crate::verify_pool_types::CodeLanguage;
@@ -26,7 +26,9 @@ fn rejects_wrong_name_return_or_unused_params() {
         &task,
         "pub fn pick(a: i64, b: i64) -> i64 {\n    return a\n}\n"
     ));
-    assert!(!delimiter_ok("pub fn pick(a: i64) -> i64 {\n    return a\n"));
+    assert!(!delimiter_ok(
+        "pub fn pick(a: i64) -> i64 {\n    return a\n"
+    ));
 }
 
 #[test]
@@ -76,7 +78,8 @@ fn contract_matches_target_name_not_helper_prefix() {
         "fn mod_solve(value: i64, modulus: i64) -> i64",
     )
     .with_spec("Modular solve.");
-    let helper = "fn mod_solve_step1(value: i64, modulus: i64) -> i64 {\n    return value + modulus\n}\n";
+    let helper =
+        "fn mod_solve_step1(value: i64, modulus: i64) -> i64 {\n    return value + modulus\n}\n";
     assert!(!contract_ok(&task, helper));
     let pipeline = "fn mod_solve_step1(value: i64, modulus: i64) -> i64 {\n    return value + modulus\n}\n\nfn mod_solve(value: i64, modulus: i64) -> i64 {\n    let s1: i64 = mod_solve_step1(value: value, modulus: modulus)\n    return s1\n}\n";
     assert!(contract_ok(&task, pipeline));
@@ -116,7 +119,13 @@ fn fallback_limits_to_four_and_prefers_function_name() {
     }
     let filtered = select_top(&task, &plan, sources, TOP_VERIFY);
     assert_eq!(filtered.len(), 4);
-    assert_eq!(filtered.iter().filter(|item| item.contains("fn pick")).count(), 2);
+    assert_eq!(
+        filtered
+            .iter()
+            .filter(|item| item.contains("fn pick"))
+            .count(),
+        2
+    );
 }
 
 #[test]

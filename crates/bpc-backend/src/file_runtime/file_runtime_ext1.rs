@@ -1,4 +1,7 @@
-use super::{Assembler, OPEN_APPEND, OPEN_WRITE, prologue, Mem, Reg, text_length, emit_open, Cond, AluOp, epilogue};
+use super::{
+    AluOp, Assembler, Cond, Mem, OPEN_APPEND, OPEN_WRITE, Reg, emit_open, epilogue, prologue,
+    text_length,
+};
 pub fn write_file(asm: &mut Assembler, append: bool) {
     let flags = if append { OPEN_APPEND } else { OPEN_WRITE };
     let opened = asm.label();

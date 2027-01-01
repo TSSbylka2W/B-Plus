@@ -1,4 +1,8 @@
-use super::{Vm, MirProgram, Memory, FunctionId, VmError, MAX_CALL_DEPTH, frame, MirTerminator, reg, MirFunction, MirInstr, Frame, set, eval_binary, reg_type, UnaryOp, float_negate, unary, cast, bounds_check, select_instr};
+use super::{
+    Frame, FunctionId, MAX_CALL_DEPTH, Memory, MirFunction, MirInstr, MirProgram, MirTerminator,
+    UnaryOp, Vm, VmError, bounds_check, cast, eval_binary, float_negate, frame, reg, reg_type,
+    select_instr, set, unary,
+};
 impl<'a> Vm<'a> {
     pub(crate) fn new(
         program: &'a MirProgram,
@@ -120,9 +124,7 @@ impl<'a> Vm<'a> {
             });
         match action {
             crate::debug::StepAction::Continue => Ok(()),
-            crate::debug::StepAction::Abort => {
-                Err(VmError::new(crate::debug::DEBUG_ABORT_MESSAGE))
-            }
+            crate::debug::StepAction::Abort => Err(VmError::new(crate::debug::DEBUG_ABORT_MESSAGE)),
         }
     }
 

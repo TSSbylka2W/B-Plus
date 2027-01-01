@@ -11,7 +11,14 @@ pub fn clip_text(text: &str, limit: usize) -> String {
 pub fn continuation(text: &str) -> bool {
     let lower = text.to_lowercase();
     [
-        "продолжаю", "дальше", "договори", "слушаю", "рассказывай", "давай", "понял", "поняла",
+        "продолжаю",
+        "дальше",
+        "договори",
+        "слушаю",
+        "рассказывай",
+        "давай",
+        "понял",
+        "поняла",
     ]
     .iter()
     .any(|marker| lower.contains(marker))
@@ -27,10 +34,7 @@ pub fn grounding_fact(facts: &str, neuromod: &NeuromodulatorState) -> String {
     )
 }
 
-pub fn collect_facts(
-    input: &RelationalInputs<'_>,
-    neuromod: &NeuromodulatorState,
-) -> String {
+pub fn collect_facts(input: &RelationalInputs<'_>, neuromod: &NeuromodulatorState) -> String {
     let mut items = input.recalled.to_vec();
     for node in input.life_nodes.iter().take(3) {
         items.push(format!("{} {}", node.title, node.body));

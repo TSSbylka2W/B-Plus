@@ -31,7 +31,12 @@ fn slice_collects_l1_l2_l3_l6_and_encodes_axes() {
     assert_eq!(slice.patterns.len(), 1);
     assert!(slice.context.contains("L1"));
     assert_eq!(slice.axes.len(), 7);
-    assert!(slice.axes.iter().any(|axis| axis.iter().any(|word| *word != 0)));
+    assert!(
+        slice
+            .axes
+            .iter()
+            .any(|axis| axis.iter().any(|word| *word != 0))
+    );
 }
 
 #[test]
@@ -48,14 +53,9 @@ fn successful_reward_updates_vault_graph() {
     .expect("update vault");
     assert!(update.applied);
     assert!(update.inserted >= 3);
-    let negative = update_after_reward(
-        &root,
-        "src/bad.bplus",
-        CodeLanguage::BPlus,
-        "fn bad(",
-        -500,
-    )
-    .expect("skip update");
+    let negative =
+        update_after_reward(&root, "src/bad.bplus", CodeLanguage::BPlus, "fn bad(", -500)
+            .expect("skip update");
     assert!(!negative.applied);
     let _ = fs::remove_dir_all(&root);
 }

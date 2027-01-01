@@ -183,7 +183,9 @@ pub fn strict_nodes(root: &Path) -> Vec<Node> {
     let mut other: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir() && path.file_name().and_then(|name| name.to_str()) != Some("bpc-strict"))
+        .filter(|path| {
+            path.is_dir() && path.file_name().and_then(|name| name.to_str()) != Some("bpc-strict")
+        })
         .collect();
     other.sort();
     for path in other {

@@ -6,10 +6,7 @@ use crate::verify_pool::CodeLanguage;
 use std::fs;
 
 fn temp_root(label: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "bpc-neuro-agent-{label}-{}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("bpc-neuro-agent-{label}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let _ = fs::create_dir_all(root.join(".bpc"));
     root
@@ -73,38 +70,35 @@ fn classify_task(language: CodeLanguage, file: &str) -> AgentTask {
 #[test]
 fn plan_extracts_classify_labels_and_constants() {
     let mut task = classify_task(CodeLanguage::BPlus, "src/classify.bplus");
-    task.task = Some(
-        "Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned(),
-    );
+    task.task =
+        Some("Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned());
     let plan = plan_task(&task, "vault strict neighbor rule");
     assert_eq!(plan.intent.label(), "classify");
     assert_eq!(plan.labels, vec![-1, 0, 1, 2]);
     assert!(plan.requires.require_branch);
     assert!(plan.requires.require_const);
     assert!(plan.constants.iter().any(|item| item == "THRESHOLD_0=10"));
-    assert!(plan
-        .conditions
-        .iter()
-        .any(|item| item == "if input < THRESHOLD_0"));
-    assert!(plan
-        .conditions
-        .iter()
-        .any(|item| item == "if input < 0"));
-    assert!(plan
-        .conditions
-        .iter()
-        .any(|item| item == "if input == 0"));
+    assert!(
+        plan.conditions
+            .iter()
+            .any(|item| item == "if input < THRESHOLD_0")
+    );
+    assert!(plan.conditions.iter().any(|item| item == "if input < 0"));
+    assert!(plan.conditions.iter().any(|item| item == "if input == 0"));
     assert_ne!(plan.vault_query, "");
-    assert!(plan.entities.iter().any(|item| item == "vault_context_loaded"));
+    assert!(
+        plan.entities
+            .iter()
+            .any(|item| item == "vault_context_loaded")
+    );
 }
 
 #[test]
 fn agent_generates_multiline_bplus_branches_with_trace() {
     let root = temp_root("classify-bplus");
     let mut task = classify_task(CodeLanguage::BPlus, "src/classify.bplus");
-    task.task = Some(
-        "Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned(),
-    );
+    task.task =
+        Some("Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned());
     let outcome = run_agent_task(&root, &task).expect("agent");
     assert!(outcome.success, "diagnostics: {}", outcome.diagnostics);
     assert_eq!(outcome.best_reward_milli, 1000);
@@ -117,11 +111,18 @@ fn agent_generates_multiline_bplus_branches_with_trace() {
     assert!(!outcome.code.contains("else"));
     assert_ne!(outcome.vault_query, "");
     assert!(outcome.vault_nodes >= 1);
-    assert!(outcome.plan.iter().any(|item| item.contains("intent=classify")));
-    assert!(outcome
-        .trace
-        .iter()
-        .any(|item| item.starts_with("QueryVault")));
+    assert!(
+        outcome
+            .plan
+            .iter()
+            .any(|item| item.contains("intent=classify"))
+    );
+    assert!(
+        outcome
+            .trace
+            .iter()
+            .any(|item| item.starts_with("QueryVault"))
+    );
     assert!(outcome.trace.iter().any(|item| item.starts_with("Plan")));
     assert!(outcome.trace.iter().any(|item| item.starts_with("CodeGen")));
     assert!(outcome.trace.iter().any(|item| item.starts_with("Verify")));
@@ -132,9 +133,8 @@ fn agent_generates_multiline_bplus_branches_with_trace() {
 fn agent_generates_multiline_rust_branches() {
     let root = temp_root("classify-rust");
     let mut task = classify_task(CodeLanguage::Rust, "src/classify.rs");
-    task.task = Some(
-        "Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned(),
-    );
+    task.task =
+        Some("Return -1 if negative, 0 if zero, 1 if below threshold 10, otherwise 2".to_owned());
     let outcome = run_agent_task(&root, &task).expect("agent");
     assert!(outcome.success, "diagnostics: {}", outcome.diagnostics);
     assert!(outcome.semantic_passed);
@@ -193,9 +193,21 @@ fn plan_clamp_uses_parameter_bounds_and_guard() {
     assert_eq!(plan.constants.len(), 0);
     assert_eq!(plan.low_expr, "min_val");
     assert_eq!(plan.high_expr, "max_val");
-    assert!(plan.conditions.iter().any(|item| item == "if min_val > max_val"));
-    assert!(plan.conditions.iter().any(|item| item == "if raw < min_val"));
-    assert!(plan.conditions.iter().any(|item| item == "if raw > max_val"));
+    assert!(
+        plan.conditions
+            .iter()
+            .any(|item| item == "if min_val > max_val")
+    );
+    assert!(
+        plan.conditions
+            .iter()
+            .any(|item| item == "if raw < min_val")
+    );
+    assert!(
+        plan.conditions
+            .iter()
+            .any(|item| item == "if raw > max_val")
+    );
 }
 
 #[test]
@@ -223,10 +235,9 @@ fn agent_clamp_uses_parameters_and_offers_multiple_candidates() {
     assert!(outcome.code.contains("return min_val"));
     assert!(!outcome.code.contains("MIN_VALUE"));
     assert_eq!(outcome.iterations, 1);
-    assert!(outcome
-        .trace
-        .iter()
-        .any(|item| item.starts_with("CodeGen") && item.contains("candidates=") && !item.contains("candidates=1")));
+    assert!(outcome.trace.iter().any(|item| item.starts_with("CodeGen")
+        && item.contains("candidates=")
+        && !item.contains("candidates=1")));
     let _ = fs::remove_dir_all(&root);
 }
 

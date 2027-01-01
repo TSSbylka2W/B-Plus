@@ -66,10 +66,7 @@ const CASES: &[Case] = &[
 ];
 
 fn benchmark_root(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "bpc-hard-bench-{name}-{}",
-        std::process::id()
-    ));
+    let root = std::env::temp_dir().join(format!("bpc-hard-bench-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let _ = fs::create_dir_all(root.join(".bpc"));
     root

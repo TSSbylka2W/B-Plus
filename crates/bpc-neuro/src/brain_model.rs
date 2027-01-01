@@ -145,7 +145,12 @@ impl BrainModel {
         for (position, &token) in chosen_tokens.iter().enumerate() {
             let post = u32_to_usize(token) % n;
             let pre_token = context_tokens
-                .get(context_tokens.len().saturating_sub(1).saturating_sub(position % 4))
+                .get(
+                    context_tokens
+                        .len()
+                        .saturating_sub(1)
+                        .saturating_sub(position % 4),
+                )
                 .copied()
                 .unwrap_or_else(|| context_tokens.first().copied().unwrap_or(token));
             let pre = (u32_to_usize(pre_token).wrapping_add(position)) % n;
@@ -188,7 +193,12 @@ impl BrainModel {
             let delta = if reward > 0 { magnitude } else { -magnitude };
             let post = u32_to_usize(token) % n;
             let pre_token = context_tokens
-                .get(context_tokens.len().saturating_sub(1).saturating_sub(position % 4))
+                .get(
+                    context_tokens
+                        .len()
+                        .saturating_sub(1)
+                        .saturating_sub(position % 4),
+                )
                 .copied()
                 .unwrap_or_else(|| context_tokens.first().copied().unwrap_or(token));
             let pre = (u32_to_usize(pre_token).wrapping_add(position)) % n;
@@ -227,11 +237,12 @@ impl BrainModel {
         let mut last_output = None;
         for layer in 0..self.shape.layers {
             let weights = self.layer(layer);
-            let output = gpu.map_or_else(
-                || crate::gpu_snn::run_cpu_reference(&config, weights, &current),
-                |device| device.run_or_cpu(&config, weights, &current),
-            )
-            .map_err(|error| NeuroError::Model(format!("brain layer {layer}: {error}")))?;
+            let output = gpu
+                .map_or_else(
+                    || crate::gpu_snn::run_cpu_reference(&config, weights, &current),
+                    |device| device.run_or_cpu(&config, weights, &current),
+                )
+                .map_err(|error| NeuroError::Model(format!("brain layer {layer}: {error}")))?;
             backend.clear();
             backend.push_str(output.backend.label());
             if layer + 1 < self.shape.layers {
@@ -239,7 +250,8 @@ impl BrainModel {
             }
             last_output = Some(output);
         }
-        let output = last_output.ok_or_else(|| NeuroError::Model("brain has no layers".to_owned()))?;
+        let output =
+            last_output.ok_or_else(|| NeuroError::Model("brain has no layers".to_owned()))?;
         Ok((backend, output))
     }
 }
@@ -253,7 +265,11 @@ pub fn cascade_drive(output: &GpuSnnOutput, neurons: usize, batch: usize) -> Vec
             let potential = output.potentials.get(index).copied().unwrap_or(0);
             if let Some(slot) = next.get_mut(index) {
                 *slot = (potential / 8)
-                    .saturating_add(i32::try_from(spike).unwrap_or(0).saturating_mul(BRAIN_DRIVE))
+                    .saturating_add(
+                        i32::try_from(spike)
+                            .unwrap_or(0)
+                            .saturating_mul(BRAIN_DRIVE),
+                    )
                     .clamp(-BRAIN_DRIVE, BRAIN_DRIVE.saturating_mul(2));
             }
         }

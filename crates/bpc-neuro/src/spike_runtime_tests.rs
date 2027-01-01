@@ -20,7 +20,10 @@ fn circuits_run_in_parallel_and_integrate_real_dt() -> Result<(), String> {
     let first = runtime.snapshot();
     assert!(first.living);
     assert!(first.thread_count >= CIRCUIT_COUNT);
-    assert_eq!(first.thread_count, planned_worker_count(first.logical_cpu_width));
+    assert_eq!(
+        first.thread_count,
+        planned_worker_count(first.logical_cpu_width)
+    );
     assert!(first.thread_count <= MAX_LOGICAL_THREADS);
     assert!(first.logical_cpu_width >= 1);
     assert!(first.logical_cpu_width <= MAX_LOGICAL_THREADS);

@@ -102,20 +102,12 @@ fn execute_data(
     instr: &MirInstr,
 ) -> Option<()> {
     match instr {
-        MirInstr::Load {
-            dest,
-            address,
-            ty,
-        } => {
+        MirInstr::Load { dest, address, ty } => {
             let base = read_address(thread, *address)?;
             let value = load_typed(machine, thread, base, ty)?;
             set_value(thread, *dest, value)
         }
-        MirInstr::Store {
-            address,
-            value,
-            ty,
-        } => {
+        MirInstr::Store { address, value, ty } => {
             let base = read_address(thread, *address)?;
             let bits = *thread.regs.get(value.index())?;
             store_typed(machine, thread, base, bits, ty)

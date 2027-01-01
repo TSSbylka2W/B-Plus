@@ -18,7 +18,10 @@ impl GlobalWorkspace {
             geodesic.unresolved = geodesic.unresolved.max(0.72);
             geodesic.synchronization = geodesic.synchronization.min(0.32);
         }
-        if matches!(turn.note, SocialNote::BoundaryStrike | SocialNote::ColdIgnore) {
+        if matches!(
+            turn.note,
+            SocialNote::BoundaryStrike | SocialNote::ColdIgnore
+        ) {
             geodesic.phase = ThoughtPhase::Ordered;
             geodesic.unresolved = geodesic.unresolved.min(0.22);
             geodesic.synchronization = geodesic.synchronization.max(0.74);
@@ -65,7 +68,10 @@ impl GlobalWorkspace {
         if dialogue
             && !text.trim().is_empty()
             && geodesic.unresolved > INTERRUPTION_UNRESOLVED
-            && matches!(geodesic.phase, ThoughtPhase::Folding | ThoughtPhase::Searching)
+            && matches!(
+                geodesic.phase,
+                ThoughtPhase::Folding | ThoughtPhase::Searching
+            )
         {
             text.clone_into(&mut self.pending_thought);
             self.pending_millis = now_millis;
