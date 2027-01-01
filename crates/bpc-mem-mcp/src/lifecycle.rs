@@ -74,8 +74,9 @@ pub fn consolidate_group(vault: &mut Vault, layer: u8, topic: &str) -> bool {
             facts.push(format!("- [archived] {}: {}", node.title, body.trim()));
         }
     }
-    for index in indices.iter().rev() {
-        let _ = vault.remove_node(*index);
+    indices.sort_unstable_by(|left, right| right.cmp(left));
+    for index in indices {
+        let _ = vault.remove_node(index);
     }
     let id = anchor_id(layer, topic);
     let joined = facts.join("\n");
@@ -244,5 +245,39 @@ mod tests {
         let _ = vault.remove_node(1);
         let third = pick_eviction(&vault).and_then(|index| vault.nodes.get(index));
         assert_eq!(third.map(|node| node.id.as_str()), Some("mem-post"));
+    }
+
+    #[test]
+    fn consolidation_removes_exact_nodes_when_activity_order_differs() {
+        let mut vault = Vault::new();
+        for index in 0..8_u32 {
+            let id = format!("mem-fact-{index}");
+            let mut node = Node::new(
+                &id,
+                7,
+                &format!("Fact {index}"),
+                &["memory", "mem7d", "patterns"],
+                &format!("fact body {index}"),
+            );
+            node.hits = 8 - index;
+            node.stamp = u64::from(8 - index);
+            let _ = vault.insert(node);
+        }
+        let _ = vault.insert(Node::new(
+            "mem-keep",
+            2,
+            "Keep",
+            &["memory", "mem7d", "memory"],
+            "keep body",
+        ));
+        let merged = maybe_consolidate(&mut vault, 7, "patterns");
+        assert!(merged);
+        assert_eq!(vault.nodes.len(), 2);
+        assert!(vault.nodes.iter().any(|node| node.id == "mem-keep"));
+        let anchor = vault.nodes.iter().find(|node| node.id == "mem-anchor-l7-patterns");
+        for index in 0..8_u32 {
+            let marker = format!("fact body {index}");
+            assert!(anchor.is_some_and(|node| node.body.contains(&marker)));
+        }
     }
 }

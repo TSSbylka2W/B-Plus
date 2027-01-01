@@ -20,6 +20,13 @@ fn byte_chars() -> Vec<char> {
     table
 }
 
+type TestTables = (
+    BpeTokenizer,
+    HashMap<String, u32>,
+    HashMap<(String, String), usize>,
+    Vec<char>,
+);
+
 fn reference_encode(
     ids: &HashMap<String, u32>,
     ranks: &HashMap<(String, String), usize>,
@@ -62,7 +69,7 @@ fn reference_encode(
     }
 }
 
-fn sample_tokenizer() -> (BpeTokenizer, HashMap<String, u32>, HashMap<(String, String), usize>, Vec<char>) {
+fn sample_tokenizer() -> TestTables {
     let chars = byte_chars();
     let merges_raw = [
         ("a", "b"),
@@ -80,12 +87,12 @@ fn sample_tokenizer() -> (BpeTokenizer, HashMap<String, u32>, HashMap<(String, S
     vocab.push("<|end|>".to_owned());
     let mut ranks: HashMap<(String, String), usize> = HashMap::new();
     let mut merges: Vec<String> = Vec::new();
-    for (rank, (left, right)) in merges_raw.iter().enumerate() {
-        ranks.insert(((*left).to_owned(), (*right).to_owned()), rank);
-        merges.push(format!("{left} {right}"));
-        let merged = format!("{left}{right}");
-        if !vocab.contains(&merged) {
-            vocab.push(merged);
+    for (rank, (first, second)) in merges_raw.iter().enumerate() {
+        ranks.insert(((*first).to_owned(), (*second).to_owned()), rank);
+        merges.push(format!("{first} {second}"));
+        let joined = format!("{first}{second}");
+        if !vocab.contains(&joined) {
+            vocab.push(joined);
         }
     }
     let ids: HashMap<String, u32> = vocab

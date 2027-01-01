@@ -1,5 +1,6 @@
 ﻿{
   "$schema": "https://opencode.ai/config.json",
+  "snapshots": false,
   "model": "bpc-neuro/neuro-7d",
   "providers": {
     "bpc-neuro": {
@@ -23,7 +24,7 @@
     "build": {
       "system": "{file:C:/B-Plus/AGENTS.md}\n{file:C:/B-Plus/BPlus_Spec.md}",
       "permissions": [
-        { "action": "doom_loop", "effect": "deny" },
+        { "action": "doom_loop", "resource": "*", "effect": "deny" },
         { "action": "grep", "resource": "*", "effect": "deny" },
         { "action": "glob", "resource": "*", "effect": "deny" },
         { "action": "list", "resource": "*", "effect": "deny" },

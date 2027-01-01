@@ -11,12 +11,38 @@ use crate::x64::{AluOp, Assembler, Code, Reg};
 use bpc_mir::MirProgram;
 
 pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
+    compile_pe_inner(program, None)
+}
+
+pub fn compile_pe_bench(
+    program: &MirProgram,
+    entry: Option<&str>,
+    warmup: u32,
+) -> Result<Vec<u8>, BackendError> {
+    let spec = crate::codegen_pe_bench::BenchSpec { entry, warmup };
+    compile_pe_inner(program, Some(&spec))
+}
+
+fn compile_pe_inner(
+    program: &MirProgram,
+    bench: Option<&crate::codegen_pe_bench::BenchSpec<'_>>,
+) -> Result<Vec<u8>, BackendError> {
     let mut asm = Assembler::new();
     let mut layout = Layout::new(program, &mut asm);
     let imports = Imports::new(&mut asm);
     let network = imports::uses_network(program);
     let helper = asm.label();
-    emit_start(&mut asm, &layout, program, &imports, network)?;
+    match bench {
+        Some(spec) => crate::codegen_pe_bench::emit_start_bench(
+            &mut asm,
+            &layout,
+            program,
+            &imports,
+            network,
+            spec,
+        )?,
+        None => emit_start(&mut asm, &layout, program, &imports, network)?,
+    }
     for function in &program.functions {
         let label = layout
             .code_label(function.id)

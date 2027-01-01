@@ -137,6 +137,7 @@ fn dispatch_neuro_agents(command: &Command) -> Option<Result<u8, CliError>> {
         Command::NeuroCalibrate { root } => {
             Some(crate::neuro_surgery::calibrate(root.as_deref()).map(|()| 0))
         }
+        Command::NeuroOptTwist { cycles } => Some(crate::neuro_opt_twist::run(*cycles)),
         Command::NeuroAsk {
             query,
             brain,
@@ -146,9 +147,7 @@ fn dispatch_neuro_agents(command: &Command) -> Option<Result<u8, CliError>> {
             crate::neuro_surgery::ask(query, brain.as_deref(), root.as_deref(), *max_new)
                 .map(|()| 0),
         ),
-        Command::NeuroServe { .. } | Command::NeuroProxy { .. } => {
-            dispatch_neuro_server(command)
-        }
+        Command::NeuroServe { .. } | Command::NeuroProxy { .. } => dispatch_neuro_server(command),
         _ => None,
     }
 }

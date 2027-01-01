@@ -10,6 +10,7 @@ mod codegen;
 mod codegen_dll;
 mod codegen_free;
 mod codegen_pe;
+mod codegen_pe_bench;
 mod cpu_features;
 mod csprng_runtime;
 mod elf;
@@ -126,7 +127,7 @@ pub mod x64;
 pub use codegen::compile_elf;
 pub use codegen_dll::compile_dll;
 pub use codegen_free::{FreestandingOptions, compile as compile_freestanding};
-pub use codegen_pe::compile_pe;
+pub use codegen_pe::{compile_pe, compile_pe_bench};
 pub use error::BackendError;
 pub use verify_clobber::{
     ClobberAbi, ClobberFinding, ClobberMask, ClobberReport, MASK_WORDS, register_name,

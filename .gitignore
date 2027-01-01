@@ -8,6 +8,7 @@ benchmarks/build/
 *.exp
 *.ilk
 *.bin
+*.hdd
 .vscode/
 .vs/
 .idea/
@@ -21,3 +22,4 @@ test_tmp/
 .bpc_*
 .gitlab/
 .toolchain/
+.bpc/corpus_senior/

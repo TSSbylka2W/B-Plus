@@ -5,7 +5,17 @@ use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_gate;
 use crate::verify_pool::verify_one;
-use crate::verify_pool_types::{Reward, VerifyRequest};
+use crate::verify_pool_types::{REWARD_FLOOR_MILLI, Reward, VerifyRequest};
+
+fn penalize_stub(task: &AgentTask, plan: &TaskPlan, source: &str, reward: Reward) -> Reward {
+    if reward.passed || !crate::neuro_agent_filter::stub_source(task, plan, source) {
+        return reward;
+    }
+    let mut adjusted = reward;
+    adjusted.value_milli = REWARD_FLOOR_MILLI;
+    adjusted.progress_milli = 0;
+    adjusted
+}
 
 fn initial_reward(task: &AgentTask, source: &str) -> Reward {
     let request = VerifyRequest::new(task.language, &task.target_file, source);
@@ -89,7 +99,7 @@ pub fn repair_and_verify(
         let reward = initial_reward(task, item.source.as_str());
         let (reward, repaired) = repair_candidate(task, reward, &mut item.source);
         repaired_inline = repaired_inline || repaired;
-        let gated = semantic_gate(plan, &item.source, &reward);
+        let gated = penalize_stub(task, plan, &item.source, semantic_gate(plan, &item.source, &reward));
         let baseline = task.seed_source.as_deref();
         let scored = crate::neuro_agent_opt::efficiency_reward(
             gated,

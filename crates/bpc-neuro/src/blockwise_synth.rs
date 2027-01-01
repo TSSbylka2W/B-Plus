@@ -5,6 +5,9 @@ mod compile;
 
 use blocks::{BLOCKWISE_MAX_BLOCKS, choose_block, prompt_for, wrap};
 use compile::{check_source, elapsed_ms};
+use crate::active_inference::{
+    SurpriseReport, contract_requires_depth, measure_source_surprise, should_deepen, summary,
+};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_origin::{SourceOrigin, TaggedSource, flag_value};
 use crate::neuro_agent_prepare::GenerationRequest;
@@ -12,11 +15,31 @@ use crate::neuro_agent_snn::{DecodeRequest, decode_batch};
 use crate::verify_pool_types::CodeLanguage;
 
 pub const BLOCKWISE_ATTEMPTS: usize = 2;
+const DEEP_ATTEMPTS: usize = 4;
 
 fn env_override() -> Option<bool> {
     std::env::var("BPC_BLOCKWISE")
         .ok()
         .map(|value| flag_value(&value))
+}
+
+const MIN_EXPECTED_LINES: usize = 12;
+
+fn fatal_code(text: &str) -> Option<&'static str> {
+    if text.contains("E0308") {
+        Some("E0308")
+    } else if text.contains("E0532") {
+        Some("E0532")
+    } else {
+        None
+    }
+}
+
+fn repeated_fatal(previous: &str, current: &str) -> bool {
+    matches!(
+        (fatal_code(previous), fatal_code(current)),
+        (Some(left), Some(right)) if left == right
+    )
 }
 
 pub fn triggered(
@@ -31,12 +54,8 @@ pub fn triggered(
     if let Some(flag) = env_override() {
         return flag;
     }
-    if iteration == 0 && long_candidate {
-        return true;
-    }
-    crate::neuro_agent_signature::has_complex_contract(&task.signature)
-        || task_text.len() > 120
-        || task.signature.lines().count() > 1
+    let _ = (iteration, task_text);
+    long_candidate
 }
 
 fn decode_block(
@@ -69,11 +88,12 @@ fn attempt_block(
     index: usize,
     verified: &[String],
     last_error: &str,
+    attempts: usize,
 ) -> Option<(Vec<String>, bool, String, usize)> {
     let task = generation.task;
     let task_text = task.task.as_deref().unwrap_or("");
     let mut error = last_error.to_owned();
-    for attempt in 0..BLOCKWISE_ATTEMPTS {
+    for attempt in 0..attempts {
         let prompt = prompt_for(task_text, index, verified, &error);
         let attempt_feedback = if verified.is_empty() {
             feedback_text.to_owned()
@@ -106,22 +126,27 @@ fn attempt_block(
             let (full_ok, full_diag) = check_source(&full);
             return Some((next, full_ok, full_diag, 2));
         }
+        if repeated_fatal(&error, &diagnostics) {
+            return None;
+        }
         error = diagnostics;
     }
     None
 }
 
-pub fn synthesize(
+fn synthesize_with_depth(
     generation: &GenerationRequest<'_>,
     feedback_text: &str,
+    deep: bool,
 ) -> Option<(TaggedSource, usize, usize)> {
     let task = generation.task;
     let mut verified: Vec<String> = Vec::new();
     let mut last_error = String::new();
     let mut checks = 0_usize;
+    let attempts = if deep { DEEP_ATTEMPTS } else { BLOCKWISE_ATTEMPTS };
     for index in 0..BLOCKWISE_MAX_BLOCKS {
         let (next, full_ok, full_diag, used) =
-            attempt_block(generation, feedback_text, index, &verified, &last_error)?;
+            attempt_block(generation, feedback_text, index, &verified, &last_error, attempts)?;
         checks = checks.saturating_add(used);
         verified = next;
         if full_ok {
@@ -131,6 +156,9 @@ pub fn synthesize(
                 verified.len(),
                 checks,
             ));
+        }
+        if repeated_fatal(&last_error, &full_diag) {
+            return None;
         }
         last_error = full_diag;
     }
@@ -149,6 +177,25 @@ pub fn synthesize(
     None
 }
 
+fn route_surprise(
+    generation: &GenerationRequest<'_>,
+    sources: &[TaggedSource],
+) -> SurpriseReport {
+    let signature = generation.task.signature.as_str();
+    let task_text = generation.task.task.as_deref().unwrap_or("");
+    let sample = sources
+        .iter()
+        .map(|item| item.source.as_str())
+        .find(|text| !text.trim().is_empty())
+        .unwrap_or(task_text);
+    let source = if sample.trim().is_empty() {
+        signature
+    } else {
+        sample
+    };
+    measure_source_surprise(generation.brain, generation.tokenizer, signature, source)
+}
+
 pub fn maybe_add_blockwise(
     sources: &mut Vec<TaggedSource>,
     generation: &GenerationRequest<'_>,
@@ -159,13 +206,26 @@ pub fn maybe_add_blockwise(
     let task_text = generation.task.task.as_deref().unwrap_or("");
     let long_candidate = sources
         .iter()
-        .any(|item| item.source.lines().count() >= 12);
-    if !triggered(generation.task, iteration, task_text, long_candidate) {
+        .any(|item| item.source.lines().count() > MIN_EXPECTED_LINES);
+    let forced = env_override();
+    if forced == Some(false) {
         return;
     }
+    if forced.is_none() && !triggered(generation.task, iteration, task_text, long_candidate) {
+        return;
+    }
+    let report = route_surprise(generation, sources);
+    let complex = crate::neuro_agent_signature::has_complex_contract(&generation.task.signature)
+        || contract_requires_depth(&generation.task.signature, task_text);
+    let deep = should_deepen(&report, complex);
     let start = std::time::Instant::now();
-    let result = synthesize(generation, feedback_text);
+    let result = synthesize_with_depth(generation, feedback_text, deep);
     let elapsed = elapsed_ms(start);
+    let depth = if deep { "deep" } else { "shallow" };
+    meta.trace.push(format!(
+        "ActiveInference {} route=blockwise depth={depth}",
+        summary(&report)
+    ));
     match result {
         Some((item, blocks, checks)) => {
             if !sources

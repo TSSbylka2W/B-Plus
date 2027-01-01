@@ -24,13 +24,14 @@ pub fn run(
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "neuro pretrain: files={} bytes={} corpus_tokens={} kept_tokens={} vocab={} windows={} steps={} loss_milli={} accuracy_milli={} before_milli={} after_milli={}",
+        "neuro pretrain: files={} bytes={} corpus_tokens={} kept_tokens={} vocab={} windows={} updates={} targets={} loss_milli={} accuracy_milli={} before_milli={} after_milli={}",
         report.files,
         report.bytes,
         report.corpus_tokens,
         report.kept_tokens,
         report.vocab_size,
         report.windows,
+        report.updates,
         report.steps,
         report.loss_milli,
         report.accuracy_milli,

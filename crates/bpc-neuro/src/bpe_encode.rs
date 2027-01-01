@@ -51,14 +51,14 @@ fn parse_pairs(ids: &HashMap<String, u32>, merges: &[String]) -> HashMap<(u32, u
         let Some((left, right)) = merge.split_once(' ') else {
             continue;
         };
-        let (Some(left_id), Some(right_id)) = (ids.get(left), ids.get(right)) else {
+        let (Some(first_id), Some(second_id)) = (ids.get(left), ids.get(right)) else {
             continue;
         };
-        let merged = format!("{left}{right}");
-        let Some(&merged_id) = ids.get(merged.as_str()) else {
+        let joined = format!("{left}{right}");
+        let Some(&merged_id) = ids.get(joined.as_str()) else {
             continue;
         };
-        pairs.insert((*left_id, *right_id), (rank, merged_id));
+        pairs.insert((*first_id, *second_id), (rank, merged_id));
     }
     pairs
 }

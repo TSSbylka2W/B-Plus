@@ -220,9 +220,7 @@ fn synthesize_module(
             }
         }
     }
-    if config.language == CodeLanguage::Rust {
-        restore_skeleton(root, dag, node);
-    }
+    restore_skeleton(root, dag, node);
     RepoFileResult {
         module: node.name.clone(),
         path: node.path.clone(),
@@ -252,6 +250,10 @@ pub fn run_repo_synth(root: &Path, prompt: &str, config: &RepoConfig) -> Result<
     if let Some(first) = errors.first() {
         return Err(NeuroError::Model(format!("repo dag invalid: {first}")));
     }
+    let sheaf = crate::sheaf_plan::analyze(&dag);
+    if let Some(first) = sheaf.errors.first() {
+        return Err(NeuroError::Model(format!("repo sheaf inconsistent: {first}")));
+    }
     let scaffold_root = if dag.workspace {
         root.join("crates")
     } else {
@@ -259,7 +261,9 @@ pub fn run_repo_synth(root: &Path, prompt: &str, config: &RepoConfig) -> Result<
     };
     fs::create_dir_all(&scaffold_root)
         .map_err(|error| NeuroError::Io(format!("cannot create repo scaffold: {error}")))?;
-    dag.write_files(root).map_err(NeuroError::Model)?;
+    if dag.language != CodeLanguage::Rust {
+        dag.write_files(root).map_err(NeuroError::Model)?;
+    }
     if dag.language == CodeLanguage::Rust {
         crate::repo_workspace::write_manifests(root, &dag)
             .map_err(NeuroError::Model)?;

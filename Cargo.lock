@@ -193,6 +193,7 @@ dependencies = [
 name = "bpc-neuro"
 version = "0.0.0-10"
 dependencies = [
+ "bpc-backend",
  "bpc-bir",
  "bpc-diagnostics",
  "bpc-hir",

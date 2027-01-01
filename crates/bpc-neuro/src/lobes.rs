@@ -7,6 +7,7 @@ use crate::workspace::WorkspaceReport;
 pub const LOBE_ENGINEERING_THRESHOLD: f32 = 0.45;
 pub const LOBE_DREAM_THRESHOLD: f32 = 0.45;
 pub const LOBE_WORLD_THRESHOLD: f32 = 0.45;
+pub const LOBE_OPT_THRESHOLD: f32 = 0.45;
 
 const SPEECH_BASE: f32 = 0.45;
 const KEYWORD_WEIGHT: f32 = 0.20;
@@ -75,10 +76,17 @@ pub enum LobeKind {
     Engineering,
     Dream,
     World,
+    Opt,
 }
 
 impl LobeKind {
-    pub const ALL: [Self; 4] = [Self::Speech, Self::Engineering, Self::Dream, Self::World];
+    pub const ALL: [Self; 5] = [
+        Self::Speech,
+        Self::Engineering,
+        Self::Dream,
+        Self::World,
+        Self::Opt,
+    ];
 
     pub const fn label(self) -> &'static str {
         match self {
@@ -86,6 +94,7 @@ impl LobeKind {
             Self::Engineering => "engineering",
             Self::Dream => "dream",
             Self::World => "world",
+            Self::Opt => "opt",
         }
     }
 
@@ -95,6 +104,7 @@ impl LobeKind {
             Self::Engineering => 0x454e_4731,
             Self::Dream => 0x4452_4541,
             Self::World => 0x574f_524c,
+            Self::Opt => 0x4f50_5431,
         }
     }
 }
@@ -105,6 +115,7 @@ pub struct LobeActivation {
     pub engineering: f32,
     pub dream: f32,
     pub world: f32,
+    pub opt: f32,
 }
 
 fn clamp_unit(value: f32) -> f32 {
@@ -135,13 +146,19 @@ impl LobeActivation {
             LobeKind::Engineering => self.engineering,
             LobeKind::Dream => self.dream,
             LobeKind::World => self.world,
+            LobeKind::Opt => self.opt,
         }
     }
 
     pub fn dominant(&self) -> LobeKind {
         let mut best = LobeKind::Speech;
         let mut top = self.speech;
-        for kind in [LobeKind::Engineering, LobeKind::Dream, LobeKind::World] {
+        for kind in [
+            LobeKind::Engineering,
+            LobeKind::Dream,
+            LobeKind::World,
+            LobeKind::Opt,
+        ] {
             let value = self.score(kind);
             if value > top {
                 top = value;
@@ -163,14 +180,19 @@ impl LobeActivation {
         self.world >= LOBE_WORLD_THRESHOLD
     }
 
+    pub fn opt_requested(&self) -> bool {
+        self.opt >= LOBE_OPT_THRESHOLD
+    }
+
     pub fn grounding_line(&self) -> String {
         format!(
-            "lobes: dominant={} speech={:.2} engineering={:.2} dream={:.2} world={:.2}",
+            "lobes: dominant={} speech={:.2} engineering={:.2} dream={:.2} world={:.2} opt={:.2}",
             self.dominant().label(),
             self.speech,
             self.engineering,
             self.dream,
-            self.world
+            self.world,
+            self.opt
         )
     }
 }
@@ -182,6 +204,7 @@ pub fn activation_from_query(query: &str) -> LobeActivation {
         engineering: clamp_unit(keyword_score(&lower, ENGINEERING_MARKERS)),
         dream: clamp_unit(keyword_score(&lower, DREAM_MARKERS)),
         world: clamp_unit(keyword_score(&lower, WORLD_MARKERS)),
+        opt: 0.0,
     }
 }
 
@@ -218,6 +241,7 @@ pub fn activation(query: &str, report: &WorkspaceReport) -> LobeActivation {
         engineering,
         dream,
         world,
+        opt: base.opt,
     }
 }
 

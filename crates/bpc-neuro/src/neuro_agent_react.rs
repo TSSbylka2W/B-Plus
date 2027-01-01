@@ -109,6 +109,34 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
     }
 }
 
+fn apply_itl_update(
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    source: &str,
+    reward: &crate::verify_pool_types::Reward,
+    meta: &mut AgentMeta,
+) -> usize {
+    let decision = crate::itl_rstdp::assess_reward(reward);
+    let (tokens, mut token_rewards) = dense_reward_vectors(tokenizer, source, reward);
+    if !reward.passed {
+        crate::itl_rstdp::gradient_token_rewards(&mut token_rewards, decision.reward_milli);
+    }
+    meta.token_count = tokens.len();
+    if decision.admitted {
+        meta.trace.push(format!(
+            "ITL-RSTDP admitted risk={} gradient={}",
+            decision.risk_milli, decision.reward_milli
+        ));
+        crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &token_rewards)
+    } else {
+        meta.trace.push(format!(
+            "ITL-RSTDP blocked risk={} progress={} syntax_errors={}",
+            decision.risk_milli, reward.progress_milli, reward.syntax_errors
+        ));
+        0
+    }
+}
+
 pub fn run_react(
     root: &Path,
     task: &AgentTask,
@@ -174,10 +202,8 @@ pub fn run_react(
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
-        let (tokens, token_rewards) = dense_reward_vectors(&tokenizer, &best_source, &best_reward);
-        meta.token_count = tokens.len();
         buffers.last_updates =
-            crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &token_rewards);
+            apply_itl_update(brain, &tokenizer, &best_source, &best_reward, &mut meta);
         meta.trace.push(format!(
             "Verify iteration={} reward={} passed={} semantic={}",
             iteration.saturating_add(1),

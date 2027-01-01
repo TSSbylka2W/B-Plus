@@ -42,6 +42,7 @@ fn grounding_line_reports_all_lobes() {
         engineering: 0.7,
         dream: 0.1,
         world: 0.2,
+        opt: 0.0,
     };
     let line = activation.grounding_line();
     assert!(line.contains("dominant=engineering"));

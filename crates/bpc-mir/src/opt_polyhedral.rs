@@ -61,6 +61,7 @@ pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
     } else {
         nests
     };
+    let options = crate::opt_options::current_options();
     for nest in &nests {
         if nest.levels.is_empty() || !symbolic_or_large(nest) {
             continue;
@@ -79,7 +80,8 @@ pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
             changed = true;
             continue;
         }
-        if try_tile_with(function, nest, &domain, &plan.tiles)
+        let tiles = forced_tiles(&plan.tiles, options.force_tile_l1);
+        if try_tile_with(function, nest, &domain, &tiles)
             || try_interchange(function, nest, &domain)
         {
             changed = true;
@@ -89,6 +91,20 @@ pub fn optimize_polyhedral(function: &mut MirFunction) -> bool {
         crate::opt_cfg::remove_unreachable(function);
     }
     changed
+}
+
+fn forced_tiles(base: &[i64], forced: Option<usize>) -> Vec<i64> {
+    let Some(tile) = forced else {
+        return base.to_vec();
+    };
+    if tile == 0 {
+        return Vec::new();
+    }
+    let value = i64::try_from(tile).unwrap_or(1).max(1);
+    if base.is_empty() {
+        return vec![value];
+    }
+    base.iter().map(|_| value).collect()
 }
 
 pub fn try_interchange(function: &mut MirFunction, nest: &Nest, domain: &Domain) -> bool {

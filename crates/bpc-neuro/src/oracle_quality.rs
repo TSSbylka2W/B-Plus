@@ -36,11 +36,9 @@ pub fn zero_alloc_module(task: &AgentTask) -> Option<String> {
         return None;
     }
     let contract = parse_contract(&task.signature);
-    let name = if contract.name.is_empty() {
-        "solution"
-    } else {
-        contract.name.as_str()
-    };
-    let call = rust_call(name, &contract, 1)?;
+    if contract.name.is_empty() {
+        return None;
+    }
+    let call = rust_call(contract.name.as_str(), &contract, 1)?;
     Some(ZERO_ALLOC_MODULE.replace("__CALL__", &call))
 }

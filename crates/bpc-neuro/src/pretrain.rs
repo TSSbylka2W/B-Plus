@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const TEXT_EXTENSIONS: &[&str] = &["txt", "md", "text", "utf8"];
+const TEXT_EXTENSIONS: &[&str] = &["txt", "md", "text", "utf8", "rs", "toml", "bplus"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PretrainReport {
@@ -17,6 +17,7 @@ pub struct PretrainReport {
     pub kept_tokens: usize,
     pub vocab_size: usize,
     pub windows: usize,
+    pub updates: usize,
     pub steps: usize,
     pub loss_milli: i64,
     pub accuracy_milli: i64,
@@ -117,12 +118,10 @@ pub(crate) fn frequent_tokens(encoded: &[Vec<u32>], limit: usize) -> Vec<u32> {
 }
 
 fn open_decoder(model: &NativeModel, required: &[u32]) -> SftDecoder {
-    if let Some(existing) = model.sft_decoder.as_ref()
-        && required
-            .iter()
-            .all(|token| existing.local_of(*token).is_some())
-    {
-        return existing.clone();
+    if let Some(existing) = model.sft_decoder.as_ref() {
+        let mut grown = existing.clone();
+        grown.grow_tokens(required);
+        return grown;
     }
     SftDecoder::new(required.to_vec())
 }
@@ -246,6 +245,7 @@ pub fn pretrain_loaded(
         return report;
     }
     let base = vec![0.0_f32; INPUT_DIM];
+    report.updates = steps;
     train_windows(&mut decoder, &base, &windows, steps, &mut report);
     model.sft_decoder = Some(decoder);
     report

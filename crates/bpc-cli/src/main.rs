@@ -66,6 +66,7 @@ mod neuro_phase2;
 mod neuro_http;
 mod neuro_json;
 mod neuro_live;
+mod neuro_opt_twist;
 mod neuro_proxy;
 mod neuro_serve;
 mod neuro_serve_model;

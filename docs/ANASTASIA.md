@@ -502,6 +502,110 @@ vault.
 **Следующий шаг:** удерживать чистый clippy и тесты при дальнейшем развитии
 слоёв сознания и обучении на GPU.
 
+### 2027-01-01 — этап 0013
+
+**Neuro 7D Brain: претрейн на русском корпусе, SFT2-трансформер, чтение и ночной replay.**
+
+**Что сделано:**
+- SFT2-декодер (d=512, H=8, L=8, ff=2048, max_pos=64, формат `SFT2`,
+  kind `0x7D00_0004`): словарь SFT 708 токенов, ~26.1M параметров, файл
+  модели 114 859 590 байт; после претрейна словарь 2191 токен (SFT ∪ топ-2048
+  частотных), файл `.bpc/neuro_7d_brain.bin` 120 898 890 байт (~121 МБ).
+- `pretrain.rs` (`bpc-neuro`): чтение текстового корпуса, BPE-токенизация,
+  окна ≤ `max_pos`, LM-обучение с переиспользованием существующего декодера
+  и продолжением при повторном запуске; `pretrain_loaded`/`pretrain_file`.
+- `bpc neuro pretrain --corpus <dir> --max-bytes 4000000 --steps 800`:
+  корпус ru_prose (4 МБ русской прозы), 800 шагов обновления, модель
+  сохранена (120 898 890 байт). Лог фонового прогона не сохранён — зафиксирован
+  только факт сохранения модели; полный претрейн 50–100 МБ на CPU недостижим
+  за сессию (~0.85 с/шаг) и требует фонового возобновляемого прогона.
+- `bpc neuro sft --epochs 4 --limit 420` поверх pretrained-декодера:
+  examples=420 epochs=4 targets=62692 response_tokens=61012
+  decoder_steps=62572 loss_milli=5023 accuracy_milli=213
+  resonance 282→284 (свежий SFT 1 эпоха: 15643 шагов, 5810/72).
+- `bpc neuro read <file> --limit 8`: files=1 episodes=8 rejected=0
+  replay=true; ночной STDP replay: episodes=10 replayed=9 conflicts=0
+  positive=9 updates=121438 vocab=3769 revisions=0. `neuro read` читает
+  `.txt/.md/.text/.utf8`, режет прозу на куски ≤300 символов, пишет
+  `LifeEpisode` (`read <stem>`, теги read/book) и запускает `night_replay`.
+- `ask_bridge::prepare_with_workspace`: для бытовых интентов vault-контекст не
+  запрашивается, узлы личной памяти фильтруются `is_technical_node`;
+  `ask_context.rs` — фильтр технических/кодовых узлов.
+- Новый BPE-энкодер `bpe_encode.rs` на куче + связном списке: 1 обновление на
+  4 МБ — 5.6 с вместо ~35 с; тест эквивалентности эталону проходит.
+
+**Проверки:**
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-vault --lib` — 33 passed;
+- `cargo +stable-x86_64-pc-windows-gnu test -p bpc-neuro --lib` — 400 passed
+  (включая `ask_context_tests` 4/4, `pretrain_tests` 3/3, `bpe_encode_tests`);
+- `clippy -p bpc-neuro --lib --bins -- -D warnings` и
+  `clippy -p bpc-cli --bins -- -D warnings` — 0 ошибок;
+- `clippy --all-targets` по `bpc-neuro`/`bpc-cli` заблокирован незакоммиченными
+  файлами параллельной сессии (`tests/hard_v4.rs`, `tests/v4/*`,
+  `active_inference.rs`, `itl_rstdp.rs` — свои lint-ошибки), не относящимися
+  к этапу.
+
+**Честный статус:** диалог на 6 бытовых запросах (`привет`, `спасибо`,
+`кто ты?`, `что делаешь?`, `пока`, `что ты читал?`) пока не связный:
+декодер выдаёт русские слова с кодовым шумом (`E0618`, `vault`, `repo_synth`)
+— модель недоучена (accuracy 21.3% на SFT), цель «связный русский диалог»
+не достигнута; заглушек и подмен вывода нет. Следующие шаги: диагностика
+сходимости SFT2-декодера (чувствительность к feature/system, LR, число
+эпох) и продолжение pretraining в фоне.
+
+### 2027-01-01 — корпус hyalite_main в обучении мозга
+
+**Что сделано:**
+- Внешний Rust-крейт `hyalite` (`C:\Users\Local\Desktop\hyalite-main`, 52 файла,
+  0.72 МБ: SIMD-выравнивание последовательностей, 31 `.rs`) скопирован в
+  корпус `.bpc/corpus_senior/7_hyalite_main` для последующих претрейнов.
+- `pretrain.rs` (`TEXT_EXTENSIONS`) расширен на `.rs`, `.toml`, `.bplus`
+  (параллельная сессия), после пересборки `bpc-cli --release` (15:41:46):
+  `bpc.exe neuro read --path C:\Users\Local\Desktop\hyalite-main --limit 48`:
+  files=42 episodes=48 rejected=0 replay=true; night replay: episodes=48
+  replayed=48 conflicts=0 positive=48 negative=0 updates=203098 vocab=6825
+  revisions=0.
+- `bpc.exe neuro pretrain --corpus C:\Users\Local\Desktop\hyalite-main
+  --max-bytes 1000000 --steps 160`: files=42 bytes=665838
+  corpus_tokens=213350 kept_tokens=207561 vocab=4318 windows=6321
+  updates=160 targets=4029 loss_milli 9208→8156 accuracy_milli=51;
+  модель сохранена `.bpc/neuro_7d_brain.bin` 129 652 390 байт (15:43:37).
+
+**Честный статус:** модель получила 48 эпизодов чтения кода hyalite и
+160 шагов LM-обучения на его тексте; связность диалога не перепроверялась,
+метрики бенчмарков этим прогоном не измерялись.
+
+### 2027-01-01 — этап 0014: RAM-диск R: и скорость бенчмарков
+
+**Что сделано:**
+- Жёсткое правило RAM-диска R: закреплено в `AGENTS.md` и 7D Vault
+  (`mem-c66f2f62d5a5eec0`): все сборки cargo, тесты, бенчмарки, песочницы,
+  логи и `BPC_BLOCKWISE_DIR` — только на `R:` (`R:\bpc-target`, `R:\tmp`,
+  `R:\bpc-blockwise`); веса `.bpc/neuro_gpu_snn.bin` и
+  `.bpc/neuro_7d_brain.bin` вынесены в `R:\bpc-weights` симлинками.
+- Закреплены 4 правила скорости бенчмарков (`AGENTS.md`, раздел
+  «Скорость бенчмарков», и 7D Vault `mem-9e75cc8fafcb8c9c`,
+  `mem-816d775b79a68da7`, `mem-a4f76a970ed6efe4`,
+  `mem-0a4e758f1c61575e`, `mem-0a6287a2e6c875cd`):
+  1) `rayon::par_iter()` по задачам/сэмплам, одновременных `rustc` ≤ 16–24
+     (`BPC_ORACLE_JOBS`, default 16, gate в `verify_rust_oracle_io.rs`);
+  2) единый прогретый оракул-пул (`R:\tmp\bpc-oracle-pool`,
+     `BPC_ORACLE_POOL`), `--emit=metadata` до линковки `.exe`;
+  3) `BlockwiseSynth` только при теле > 12 строк, fail-fast при двух
+     одинаковых `E0308`/`E0532` подряд;
+  4) `pass@8` — один батч `batch=8` в шейдере `BPCSNN02`
+     (`snn_logits_batch.wgsl`).
+- В рабочей копии: `verify_rust_oracle.rs` разнесён на модуль `io`
+  (`verify_rust_oracle_io.rs`: gate, пул, 2-этапная компиляция),
+  `blockwise_synth.rs` — порог 12 строк и `repeated_fatal`,
+  `tests/hard_v2.rs` — `par_iter` для сэмплов метрик.
+
+**Проверки:** пересборка и прогон среза `BPC_NN_ONLY=1 BPC_BENCH_SEEDS=1`
+на момент записи не завершены (метрики не измерялись).
+
+**Следующий шаг:** пересобрать release-тесты на `R:`, прогнать срез по
+сьютам, затем реализовать общий rlib-кэш оракула и `batch=8` GPU-инференс.
+
 ## 3. Почему так
 
 Дневник — это не отчёт о компиляторе, а история прогресса Anastasia внутри

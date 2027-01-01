@@ -1,4 +1,5 @@
 use crate::ids::MirVReg;
+use crate::opt_options::OptimizeOptions;
 use crate::ir::{MirFunction, MirInstr, MirProgram};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use std::collections::{BTreeMap, HashMap};
@@ -37,18 +38,23 @@ pub fn optimize_program(program: &mut MirProgram) {
 }
 
 pub fn optimize_program_with_granlund(program: &mut MirProgram) {
-    optimize_program_internal(program, &crate::opt_pgo::Profile::new(), true);
+    optimize_program_with_options(program, &OptimizeOptions::granlund());
 }
 
 pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) {
-    optimize_program_internal(program, profile, false);
+    optimize_program_internal(program, profile, OptimizeOptions::default());
+}
+
+pub fn optimize_program_with_options(program: &mut MirProgram, options: &OptimizeOptions) {
+    optimize_program_internal(program, &crate::opt_pgo::Profile::new(), *options);
 }
 
 fn optimize_program_internal(
     program: &mut MirProgram,
     profile: &crate::opt_pgo::Profile,
-    full_granlund: bool,
+    options: OptimizeOptions,
 ) {
+    let _guard = crate::opt_options::activate(options);
     crate::opt_telemetry::reset_opt_report();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let phase_start = std::time::Instant::now();
@@ -57,7 +63,7 @@ fn optimize_program_internal(
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins, false, full_granlund);
+        optimize_function(function, &builtins, options.vectorize_first(), options.full_granlund());
     }
     profile_pass("phase_first", phase_start);
     let phase_start = std::time::Instant::now();
@@ -70,7 +76,7 @@ fn optimize_program_internal(
         if function.secret {
             continue;
         }
-        optimize_function(function, &builtins, true, full_granlund);
+        optimize_function(function, &builtins, options.vectorize_second(), options.full_granlund());
     }
     profile_pass("phase_second", phase_start);
     let phase_start = std::time::Instant::now();
@@ -179,33 +185,7 @@ fn run_early_parity_passes(function: &mut MirFunction) {
     verify_after_pass(function, "early_select_divisions");
 }
 
-fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_granlund: bool) {
-    let core_start = std::time::Instant::now();
-    optimize_core_prepare(function);
-    if instr_count(function) > MAX_HEAVY_INSTRS {
-        crate::opt_dse::eliminate_dead_stores(function);
-        crate::opt_cfg::eliminate_dead_code(function);
-        crate::opt_cfg_thread::simplify_gotos(function);
-        return;
-    }
-    let start = std::time::Instant::now();
-    crate::opt_bce::eliminate_bounds_checks(function);
-    profile_pass("bce", start);
-    verify_after_pass(function, "eliminate_bounds_checks");
-    let start = std::time::Instant::now();
-    crate::opt_strength::reduce_strength(function);
-    profile_pass("strength", start);
-    let parity_hits = crate::opt_parity::simplify_parity_remainders(function);
-    verify_after_pass(function, "simplify_parity_remainders");
-    if parity_hits > 0 {
-        run_early_parity_passes(function);
-    }
-    reduce_divisions(function, full_granlund);
-    crate::opt_hensel_div::reduce_hensel_divisibility(function);
-    verify_after_pass(function, "reduce_hensel_divisibility");
-    let start = std::time::Instant::now();
-    crate::opt_algebra::simplify_algebra(function);
-    profile_pass("algebra", start);
+fn reduce_algebraic_passes(function: &mut MirFunction) {
     crate::opt_anf::simplify_anf(function);
     verify_after_pass(function, "simplify_anf");
     crate::opt_superopt::reduce_superopt(function);
@@ -230,6 +210,41 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_
     verify_after_pass(function, "reduce_closed_form");
     crate::opt_gosper::reduce_gosper(function);
     verify_after_pass(function, "reduce_gosper");
+}
+
+fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_granlund: bool) {
+    let core_start = std::time::Instant::now();
+    optimize_core_prepare(function);
+    if crate::opt_options::current_options().phase_order == crate::opt_options::PhaseOrder::LutFirst
+    {
+        crate::opt_lut_synth::synthesize_luts(function);
+        verify_after_pass(function, "synthesize_luts_first");
+    }
+    if instr_count(function) > MAX_HEAVY_INSTRS {
+        crate::opt_dse::eliminate_dead_stores(function);
+        crate::opt_cfg::eliminate_dead_code(function);
+        crate::opt_cfg_thread::simplify_gotos(function);
+        return;
+    }
+    let start = std::time::Instant::now();
+    crate::opt_bce::eliminate_bounds_checks(function);
+    profile_pass("bce", start);
+    verify_after_pass(function, "eliminate_bounds_checks");
+    let start = std::time::Instant::now();
+    crate::opt_strength::reduce_strength(function);
+    profile_pass("strength", start);
+    let parity_hits = crate::opt_parity::simplify_parity_remainders(function);
+    verify_after_pass(function, "simplify_parity_remainders");
+    if parity_hits > 0 {
+        run_early_parity_passes(function);
+    }
+    reduce_divisions(function, full_granlund);
+    crate::opt_hensel_div::reduce_hensel_divisibility(function);
+    verify_after_pass(function, "reduce_hensel_divisibility");
+    let start = std::time::Instant::now();
+    crate::opt_algebra::simplify_algebra(function);
+    profile_pass("algebra", start);
+    reduce_algebraic_passes(function);
     let start = std::time::Instant::now();
     crate::opt_branch::fold_proven_branches(function);
     profile_pass("proven", start);
@@ -245,8 +260,11 @@ fn optimize_function_core(function: &mut MirFunction, stream_fusion: bool, full_
     verify_after_pass(function, "convert_if_statements");
     crate::opt_store_select::select_store_diamonds(function);
     verify_after_pass(function, "select_store_diamonds");
-    crate::opt_lut_synth::synthesize_luts(function);
-    verify_after_pass(function, "synthesize_luts");
+    if crate::opt_options::current_options().phase_order != crate::opt_options::PhaseOrder::LutFirst
+    {
+        crate::opt_lut_synth::synthesize_luts(function);
+        verify_after_pass(function, "synthesize_luts");
+    }
     crate::opt_select_div::specialize_select_divisions(function);
     let start = std::time::Instant::now();
     crate::opt_chain::simplify_address_chains(function);

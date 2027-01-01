@@ -34,10 +34,18 @@ pub struct MonoidLoop {
 }
 
 pub fn find_monoid_loop(function: &MirFunction) -> Option<MonoidLoop> {
+    find_monoid_loop_filtered(function, true)
+}
+
+pub fn find_monoid_loop_pure(function: &MirFunction) -> Option<MonoidLoop> {
+    find_monoid_loop_filtered(function, false)
+}
+
+fn find_monoid_loop_filtered(function: &MirFunction, require_memory: bool) -> Option<MonoidLoop> {
     let facts = ValueFacts::build(function);
     let preds = predecessors(function);
     for header in 0..function.blocks.len() {
-        if let Some(info) = analyze(function, header, &preds, &facts) {
+        if let Some(info) = analyze(function, header, &preds, &facts, require_memory) {
             return Some(info);
         }
     }
@@ -49,6 +57,7 @@ fn analyze(
     header: usize,
     preds: &[Vec<usize>],
     facts: &ValueFacts,
+    require_memory: bool,
 ) -> Option<MonoidLoop> {
     let header_block = function.blocks.get(header)?;
     let MirTerminator::Branch {
@@ -76,8 +85,12 @@ fn analyze(
     if !body_block.instrs.iter().all(supported_body_instr) {
         return None;
     }
-    let (loads, _) = memory_accesses(body_block)?;
-    if loads == 0 {
+    let (loads, stores) = memory_accesses(body_block)?;
+    if require_memory {
+        if loads == 0 {
+            return None;
+        }
+    } else if loads != 0 || stores != 0 {
         return None;
     }
     let header_defs = defs_with_positions(header_block);

@@ -72,3 +72,25 @@
 ## Инструменты
 - При `codemode: false` вызывай `mem7d_briefing`/`mem7d_recall` напрямую; в Code Mode — только через квадратные скобки: `tools["bpc-memory-7d"].mem7d_briefing(...)`, `tools["bpc-memory-7d"].mem7d_recall(...)`, `tools["bpc-memory-7d"].mem7d_search(...)` и аналогично для всех `mem7d_*` (MCP-сервер `bpc-memory-7d`). Никаких `tools.bpc_memory_7d.*` через подчёркивания — это ошибка.
 - Нарушение этих правил — блокирующая ошибка процесса.
+
+## RAM-диск R: (жёсткое правило сборки и прогонов)
+1. ВСЕ сборки cargo, тесты, бенчмарки, песочницы (`bpc-sandbox-*`), логи прогонов и
+   `BPC_BLOCKWISE_DIR` выполняются ТОЛЬКО на RAM-диске R: (`CARGO_TARGET_DIR=R:\bpc-target`,
+   `TEMP=TMP=R:\tmp`, `BPC_BLOCKWISE_DIR=R:\bpc-blockwise`). Сборка и temp на HDD C: запрещены.
+2. Каталог `C:\B-Plus\target` на HDD C: удалён и не должен создаваться.
+3. Перед каждым запуском тестов или сборки проверять, что диск R: смонтирован; если его нет
+   после перезагрузки ПК — автоматически вызывать `scripts\ramdisk.ps1`.
+4. Тяжёлые бенчмарки (`hard_*`) гонять ТОЛЬКО с флагом `--release`; не запускать больше одного
+   тяжёлого теста параллельно.
+5. Быстрый контрольный замер: `BPC_NN_ONLY=1 BPC_BENCH_SEEDS=1` в `--release` на RAM-диске R:.
+
+## Скорость бенчмарков (жёсткое правило, закреплено в 7D Vault)
+1. Параллельный запуск задач/сэмплов в `hard_v2`, `hard_v3`, `hard_benchmark` — через `rayon::par_iter()`
+   (44 CPU потока), одновременных процессов `rustc` не более 16–24 (`BPC_ORACLE_JOBS`, default 16).
+2. Единый прогретый оракул-пул (`R:\tmp\bpc-oracle-pool`, env `BPC_ORACLE_POOL`): перезапись только файла
+   модуля кандидата, без пересоздания Cargo/rustc проекта и перелинковки зависимостей; `--emit=metadata` для проверки типов.
+3. `BlockwiseSynth` только если ожидаемое тело > 12 строк; при двух одинаковых ошибках компилятора
+   (`E0308`/`E0532`) подряд — немедленный fail-fast ветки.
+4. `pass@8` в `hard_benchmark` — один батчевый инференс `batch=8` в шейдере `BPCSNN02` (`snn_logits_batch.wgsl`),
+   а не 8 одиночных запросов к GPU.
+5. Факты в 7D Vault: `mem-9e75cc8fafcb8c9c`, `mem-816d775b79a68da7`, `mem-a4f76a970ed6efe4`, `mem-0a4e758f1c61575e`, `mem-0a6287a2e6c875cd`.

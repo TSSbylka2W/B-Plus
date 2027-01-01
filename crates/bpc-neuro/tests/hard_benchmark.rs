@@ -1,7 +1,9 @@
 mod bench_brain;
+mod bench_pool;
 
 use bpc_neuro::neuro_agent::AgentTask;
 use bpc_neuro::verify_pool::CodeLanguage;
+use rayon::prelude::*;
 use std::fs;
 use std::path::PathBuf;
 
@@ -125,37 +127,50 @@ pub fn pass_at_k(n: usize, c: usize, k: usize) -> f64 {
 #[test]
 fn hard_benchmark_suite_metrics() {
     let samples = 8_usize;
+    let work = || {
+        (0..CASES.len())
+            .into_par_iter()
+            .flat_map_iter(|index| {
+                let case = &CASES[index];
+                (0..samples).map(move |sample| (index, run_case(case, sample)))
+            })
+            .collect::<Vec<(usize, String)>>()
+    };
+    let results = match bench_pool::pool() {
+        Some(pool) => pool.install(work),
+        None => work(),
+    };
     let mut pass1_sum = 0.0_f64;
     let mut pass8_sum = 0.0_f64;
     let mut nn_total = 0_usize;
     let mut ir_total = 0_usize;
     let mut cegis_total = 0_usize;
-    for case in CASES {
+    for (index, case) in CASES.iter().enumerate() {
         let mut successes = 0_usize;
         let mut nn_solved = 0_usize;
         let mut ir_solved = 0_usize;
         let mut cegis_solved = 0_usize;
-        for sample in 0..samples {
-            let origin = run_case(case, sample);
-            if !origin.is_empty() {
-                successes += 1;
-                match origin.as_str() {
-                    "nn" => nn_solved += 1,
-                    "cegis" => {
-                        nn_solved += 1;
-                        cegis_solved += 1;
-                    }
-                    _ => ir_solved += 1,
+        for (_, origin) in results.iter().filter(|(task, _)| *task == index) {
+            if origin.is_empty() {
+                continue;
+            }
+            successes = successes.saturating_add(1);
+            match origin.as_str() {
+                "nn" => nn_solved = nn_solved.saturating_add(1),
+                "cegis" => {
+                    nn_solved = nn_solved.saturating_add(1);
+                    cegis_solved = cegis_solved.saturating_add(1);
                 }
+                _ => ir_solved = ir_solved.saturating_add(1),
             }
         }
         let pass1 = pass_at_k(samples, successes, 1);
         let pass8 = pass_at_k(samples, successes, 8);
         pass1_sum += pass1;
         pass8_sum += pass8;
-        nn_total += nn_solved;
-        ir_total += ir_solved;
-        cegis_total += cegis_solved;
+        nn_total = nn_total.saturating_add(nn_solved);
+        ir_total = ir_total.saturating_add(ir_solved);
+        cegis_total = cegis_total.saturating_add(cegis_solved);
         eprintln!(
             "BENCH {} pass@1={:.3} pass@8={:.3} successes={}/{} nn_solved={} ir_solved={} cegis={}",
             case.name, pass1, pass8, successes, samples, nn_solved, ir_solved, cegis_solved

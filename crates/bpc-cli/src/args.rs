@@ -219,6 +219,9 @@ pub enum Command {
         auto_seed: u64,
         say: Option<String>,
     },
+    NeuroOptTwist {
+        cycles: usize,
+    },
     NeuroCodeAgent {
         language: String,
         target: String,

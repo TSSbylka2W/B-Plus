@@ -75,6 +75,15 @@ pub fn optimize_function(
     let fn_start = std::time::Instant::now();
     let snapshot = tv_snapshot(function);
     let heavy = instr_count(function) > MAX_HEAVY_INSTRS;
+    let phase_order = crate::opt_options::current_options().phase_order;
+    if phase_order == crate::opt_options::PhaseOrder::BitPackFirst {
+        crate::opt_memory_pack::optimize_memory_pack(function, builtins);
+        verify_after_pass(function, "optimize_memory_pack_first");
+    }
+    if phase_order == crate::opt_options::PhaseOrder::PolyhedralFirst {
+        crate::opt_polyhedral::optimize_polyhedral(function);
+        verify_after_pass(function, "optimize_polyhedral_first");
+    }
     if full_granlund {
         optimize_function_core(function, true, true);
     } else {
@@ -86,9 +95,11 @@ pub fn optimize_function(
     }
     crate::opt_tropical::reduce_tropical(function, builtins);
     verify_after_pass(function, "reduce_tropical");
-    let start = std::time::Instant::now();
-    crate::opt_polyhedral::optimize_polyhedral(function);
-    profile_pass("polyhedral", start);
+    if phase_order != crate::opt_options::PhaseOrder::PolyhedralFirst {
+        let start = std::time::Instant::now();
+        crate::opt_polyhedral::optimize_polyhedral(function);
+        profile_pass("polyhedral", start);
+    }
     verify_after_pass(function, "optimize_polyhedral");
     if vectorize {
         let model = crate::opt_roofline::RooflineModel::detect();
@@ -110,8 +121,16 @@ pub fn optimize_function_tail(
     function: &mut MirFunction,
     builtins: &HashMap<FunctionId, BuiltinFunction>,
 ) {
-    crate::opt_memory_pack::optimize_memory_pack(function, builtins);
-    verify_after_pass(function, "optimize_memory_pack");
+    if crate::opt_options::current_options().force_unroll() {
+        crate::opt_unroll::unroll_reductions(function);
+        verify_after_pass(function, "unroll_reductions");
+    }
+    if crate::opt_options::current_options().phase_order
+        != crate::opt_options::PhaseOrder::BitPackFirst
+    {
+        crate::opt_memory_pack::optimize_memory_pack(function, builtins);
+        verify_after_pass(function, "optimize_memory_pack");
+    }
     crate::opt_buffer_coloring::color_buffers(function, builtins);
     verify_after_pass(function, "color_buffers");
     crate::opt_soa_narrowing::narrow_slots(function);

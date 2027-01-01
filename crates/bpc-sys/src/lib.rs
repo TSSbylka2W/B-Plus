@@ -30,7 +30,7 @@ pub use abi_append::append_file;
 pub use abi_bsp::run_workers;
 pub use abi_mmap::MappedFile;
 pub use abi_parallel::available_parallelism;
-pub use clock::local_hour;
+pub use clock::{local_hour, read_tsc_fenced};
 pub use error::SysError;
 pub use event::EventLoop;
 pub use jit::ExecutablePage;

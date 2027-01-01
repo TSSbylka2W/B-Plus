@@ -37,58 +37,6 @@ fn is_ident_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_'
 }
 
-fn function_position(source: &str, name: &str) -> Option<usize> {
-    let mut offset = 0_usize;
-    while let Some(found) = source.get(offset..).and_then(|rest| rest.find("fn ")) {
-        let position = offset.saturating_add(found);
-        let previous_ok = source
-            .get(..position)
-            .and_then(|head| head.chars().next_back())
-            .is_none_or(|ch| !is_ident_char(ch));
-        let tail = source.get(position.saturating_add(3)..)?;
-        let length: usize = tail
-            .chars()
-            .take_while(|ch| is_ident_char(*ch))
-            .map(char::len_utf8)
-            .sum();
-        let candidate = tail.get(..length)?;
-        let next = tail.get(length..).and_then(|rest| rest.chars().next());
-        if previous_ok
-            && candidate == name
-            && next.is_none_or(|ch| ch == '(' || ch.is_whitespace())
-        {
-            return Some(position);
-        }
-        offset = position.saturating_add(3);
-    }
-    None
-}
-
-fn function_open(source: &str, position: usize) -> Option<usize> {
-    source
-        .get(position..)?
-        .find('{')
-        .map(|offset| position.saturating_add(offset))
-}
-
-fn function_body(source: &str, position: usize) -> Option<&str> {
-    let open = function_open(source, position)?;
-    let mut depth = 0_usize;
-    for (offset, ch) in source.get(open..)?.char_indices() {
-        if ch == '{' {
-            depth = depth.saturating_add(1);
-        } else if ch == '}' {
-            depth = depth.saturating_sub(1);
-            if depth == 0 {
-                let start = open.saturating_add(1);
-                let end = open.saturating_add(offset);
-                return source.get(start..end);
-            }
-        }
-    }
-    None
-}
-
 fn contract_ok(task: &AgentTask, source: &str) -> bool {
     if crate::neuro_agent_signature::struct_name(&task.signature).is_some() {
         return crate::neuro_agent_signature::matches(source, &task.signature);
@@ -97,13 +45,13 @@ fn contract_ok(task: &AgentTask, source: &str) -> bool {
     if contract.name.is_empty() {
         return false;
     }
-    let Some(position) = function_position(source, &contract.name) else {
+    let Some(position) = syntax::function_position(source, &contract.name) else {
         return false;
     };
-    let Some(body) = function_body(source, position) else {
+    let Some(body) = syntax::function_body(source, position) else {
         return false;
     };
-    let Some(open) = function_open(source, position) else {
+    let Some(open) = syntax::function_open(source, position) else {
         return false;
     };
     let header = source.get(position..open).unwrap_or("");
@@ -131,10 +79,10 @@ fn contract_ok(task: &AgentTask, source: &str) -> bool {
 }
 
 fn trivial_stub(plan: &TaskPlan, name: &str, source: &str) -> bool {
-    let Some(position) = function_position(source, name) else {
+    let Some(position) = syntax::function_position(source, name) else {
         return true;
     };
-    let Some(body) = function_body(source, position) else {
+    let Some(body) = syntax::function_body(source, position) else {
         return true;
     };
     let trimmed = body.trim();
@@ -152,12 +100,7 @@ fn trivial_stub(plan: &TaskPlan, name: &str, source: &str) -> bool {
         .trim()
         .trim_end_matches(';')
         .trim();
-    if expression.is_empty()
-        || expression
-            .chars()
-            .filter(|ch| !ch.is_whitespace())
-            .all(|ch| is_ident_char(ch) || ch == '-')
-    {
+    if syntax::trivial_expression(expression) {
         return true;
     }
     if let Some((callee, _)) = expression.split_once('(')
@@ -170,6 +113,15 @@ fn trivial_stub(plan: &TaskPlan, name: &str, source: &str) -> bool {
         && !control
         && !trimmed.contains('<')
         && !trimmed.contains('>')
+}
+
+pub fn stub_source(task: &AgentTask, plan: &TaskPlan, source: &str) -> bool {
+    let contract = parse_contract(&task.signature);
+    trivial_stub(plan, &contract.name, source)
+}
+
+fn stub_body(plan: &TaskPlan, name: &str, source: &str) -> bool {
+    syntax::function_position(source, name).is_some() && trivial_stub(plan, name, source)
 }
 
 struct Candidate {
@@ -196,7 +148,7 @@ fn make_candidate(
     let has_name = u8::from(if name.is_empty() {
         source.contains("fn ")
     } else {
-        function_position(&source, name).is_some()
+        syntax::function_position(&source, name).is_some()
     });
     let fit = u8::from(plan_fit(plan, &source));
     let semantic =
@@ -271,6 +223,12 @@ pub fn select_top(
             .iter()
             .filter(|item| complex || item.delimiters != 0)
             .collect();
+        let real_exists = rescue
+            .iter()
+            .any(|item| !stub_body(plan, &contract.name, &item.source));
+        if real_exists {
+            rescue.retain(|item| !stub_body(plan, &contract.name, &item.source));
+        }
         rescue.sort_by(|left, right| {
             right
                 .has_name

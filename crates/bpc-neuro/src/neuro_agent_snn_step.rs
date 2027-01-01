@@ -138,7 +138,8 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
         beam.phase = Phase::Done;
         return false;
     }
-    let logits = token_logits(context, beam);
+    let mut logits = token_logits(context, beam);
+    let license = crate::logical_license::LicenseState::from_signature(context.prompt_text);
     let mut options: Vec<(i64, AllowedToken, String)> = Vec::new();
     for candidate in allowed {
         if triple_repeat(beam.generated(), candidate.id) {
@@ -148,6 +149,12 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
             continue;
         };
         if piece.is_empty() {
+            continue;
+        }
+        if !license.permits(&beam.text, piece) {
+            if let Some(slot) = logits.get_mut(u32_to_usize(candidate.id)) {
+                *slot = 0;
+            }
             continue;
         }
         let proposed = format!("{}{}", beam.text, piece);

@@ -50,3 +50,33 @@ mod platform {
 pub fn local_hour() -> u8 {
     platform::local_hour()
 }
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+fn read_tsc_hw() -> u64 {
+    let low: u32;
+    let high: u32;
+    unsafe {
+        core::arch::asm!(
+            "lfence",
+            "rdtscp",
+            "lfence",
+            out("eax") low,
+            out("edx") high,
+            out("ecx") _
+        );
+    }
+    (u64::from(high) << 32) | u64::from(low)
+}
+
+#[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+fn read_tsc_hw() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    u64::try_from(nanos).unwrap_or(u64::MAX)
+}
+
+pub fn read_tsc_fenced() -> u64 {
+    read_tsc_hw()
+}

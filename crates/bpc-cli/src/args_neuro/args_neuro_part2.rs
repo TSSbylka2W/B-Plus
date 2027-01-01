@@ -1,4 +1,21 @@
 use super::{Command, option_value, parse_usize};
+pub fn neuro_opt_twist<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut cycles = 1_usize;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = option_value(&arg, "--cycles", iter)? {
+            cycles = parse_usize(&value, "--cycles")?;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else {
+            return Err(format!("unexpected argument `{arg}`"));
+        }
+    }
+    Ok(Command::NeuroOptTwist { cycles })
+}
+
 pub fn neuro_corpus<I>(iter: &mut I) -> Result<Command, String>
 where
     I: Iterator<Item = String>,

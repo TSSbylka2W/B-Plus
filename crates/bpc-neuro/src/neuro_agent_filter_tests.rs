@@ -1,4 +1,4 @@
-use super::{contract_ok, delimiter_ok, select_top, TOP_VERIFY};
+use super::{contract_ok, delimiter_ok, select_top, stub_source, TOP_VERIFY};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::plan_task;
 use crate::verify_pool_types::CodeLanguage;
@@ -164,6 +164,44 @@ fn rejects_malformed_complex_candidates() {
     let filtered = select_top(&task, &plan, vec![malformed, arrow, valid], TOP_VERIFY);
     assert_eq!(filtered.len(), 1);
     assert!(filtered[0].contains("parse_packet"));
+}
+
+#[test]
+fn stub_source_detects_literal_and_empty_constructors() {
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/parse_i64.rs",
+        "pub fn parse_i64(input: &str) -> Option<i64>",
+    )
+    .with_spec("parse signed integer from string with whitespace, sign and overflow checks");
+    let plan = plan_task(&task, "");
+    let stubs = [
+        "pub fn parse_i64(input: &str) -> Option<i64> {\n    None\n}\n",
+        "pub fn parse_i64(input: &str) -> Option<i64> {\n    return None\n}\n",
+        "pub fn parse_i64(input: &str) -> Option<i64> {\n    0\n}\n",
+        "pub fn parse_i64(input: &str) -> Option<i64> {\n    unimplemented!()\n}\n",
+    ];
+    for stub in stubs {
+        assert!(stub_source(&task, &plan, stub), "{stub}");
+    }
+    let real = "pub fn parse_i64(input: &str) -> Option<i64> {\n    let mut total = 0_i64;\n    for byte in input.bytes() {\n        if byte.is_ascii_digit() {\n            total = total * 10 + i64::from(byte - b'0');\n        }\n    }\n    Some(total)\n}\n";
+    assert!(!stub_source(&task, &plan, real));
+}
+
+#[test]
+fn rescue_prefers_real_attempt_over_balanced_stub() {
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/parse_i64.rs",
+        "pub fn parse_i64(input: &str) -> Option<i64>",
+    )
+    .with_spec("parse signed integer from string with whitespace, sign and overflow checks");
+    let plan = plan_task(&task, "");
+    let stub = "pub fn parse_i64(input: &str) -> Option<i64> {\n    None\n}\n".to_owned();
+    let real = "pub fn parse_i64(input: &str) -> i64 {\n    let mut total = 0_i64;\n    for byte in input.bytes() {\n        total = total + 1;\n    }\n    total\n}\n".to_owned();
+    let filtered = select_top(&task, &plan, vec![stub, real], TOP_VERIFY);
+    assert_eq!(filtered.len(), 1);
+    assert!(filtered[0].contains("for byte"), "{}", filtered[0]);
 }
 
 #[test]

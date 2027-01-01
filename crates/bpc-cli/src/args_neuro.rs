@@ -19,6 +19,7 @@ where
         "phase2" => neuro_phase2(iter),
         "distill" => neuro_distill(iter),
         "live" => neuro_live(iter),
+        "opt-twist" => neuro_opt_twist(iter),
         "corpus" => neuro_corpus(iter),
         "agent" => neuro_agent(iter),
         "fix" => neuro_fix(iter),

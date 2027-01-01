@@ -120,6 +120,7 @@ mod opt_multiversion_shape;
 mod opt_parity;
 mod opt_partial_eval;
 mod opt_partial_eval_clone;
+mod opt_options;
 mod opt_pgo;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;
@@ -196,7 +197,7 @@ mod opt_telemetry;
 mod opt_tropical;
 mod opt_tropical_select;
 mod opt_unique_reuse;
-mod opt_vectorize;
+mod opt_unroll; mod opt_vectorize;
 mod opt_vectorize_body;
 mod opt_vectorize_body_mem;
 mod opt_vectorize_body_vec;
@@ -254,7 +255,8 @@ pub use ir::{
     MirVRegInfo, VectorSimdKind,
 };
 pub use lower::lower_program;
-pub use opt::{optimize_program, optimize_program_with_granlund};
+pub use opt::{optimize_program, optimize_program_with_granlund, optimize_program_with_options};
+pub use opt_options::{OptimizeOptions, PhaseOrder};
 pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund};
 pub use opt_bce::eliminate_bounds_checks_proved;
 pub use opt_range::{

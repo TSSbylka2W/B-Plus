@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+bpc-backend = { path = "../bpc-backend" }
 bpc-bir = { path = "../bpc-bir" }
 bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-hir = { path = "../bpc-hir" }

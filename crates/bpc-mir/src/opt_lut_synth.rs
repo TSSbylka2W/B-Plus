@@ -68,6 +68,12 @@ fn definition_counts(function: &MirFunction) -> HashMap<MirVReg, usize> {
     counts
 }
 
+fn lut_limit() -> usize {
+    crate::opt_options::current_options()
+        .lut_max_entries
+        .unwrap_or(32)
+}
+
 pub fn synthesize_luts(function: &mut MirFunction) -> bool {
     let counts = definition_counts(function);
     let mut changed = false;
@@ -236,7 +242,7 @@ fn build_candidate(
         if fallback_pos >= else_bound || fallback_const.pos >= else_bound {
             return None;
         }
-        if steps.len() > 32 {
+        if steps.len() > lut_limit() {
             return None;
         }
         return Some(Candidate {

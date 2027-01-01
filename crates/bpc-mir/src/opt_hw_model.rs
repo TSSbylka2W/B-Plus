@@ -170,6 +170,13 @@ pub fn detect_cache_sizes() -> (i64, i64, i64) {
     normalize_caches(DEFAULT_L1_BYTES, DEFAULT_L2_BYTES, DEFAULT_L3_BYTES)
 }
 
+fn override_lanes(detected: i64) -> i64 {
+    match crate::opt_options::current_options().force_lanes {
+        Some(lanes) if lanes > 0 => i64::try_from(lanes).unwrap_or(detected).max(1),
+        _ => detected,
+    }
+}
+
 impl HwModel {
     pub fn detect() -> Self {
         let threads = thread::available_parallelism().map_or(1, |value| value.get());
@@ -181,7 +188,7 @@ impl HwModel {
             l2_bytes,
             l1_bytes,
             registers: 16,
-            simd_lanes: detect_simd_lanes(),
+            simd_lanes: override_lanes(detect_simd_lanes()),
             pipeline_depth: 4,
             bank_bytes: 64,
         }
