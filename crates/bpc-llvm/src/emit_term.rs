@@ -39,8 +39,15 @@ impl FnEmitter<'_> {
                     return Ok(());
                 }
                 let flag = self.bool_flag(*condition);
+                let function_name = self.function.name.clone();
+                let weights = crate::profile_emit::branch_weights(
+                    self.module,
+                    &function_name,
+                    then_block.index(),
+                    else_block.index(),
+                );
                 self.push(format!(
-                    "  br i1 {flag}, label %b{}, label %b{}",
+                    "  br i1 {flag}, label %b{}, label %b{}{weights}",
                     then_block.index(),
                     else_block.index()
                 ));

@@ -47,7 +47,9 @@
 [../docs/VAULT.md](../docs/VAULT.md), [../docs/RUNTIME.md](../docs/RUNTIME.md),
 [../docs/OPTIMIZATION.md](../docs/OPTIMIZATION.md),
 [../docs/TOOLING.md](../docs/TOOLING.md),
-[../docs/ANASTASIA.md](../docs/ANASTASIA.md) (дневник сети Anastasia).
+[../docs/ANASTASIA.md](../docs/ANASTASIA.md) (дневник сети Anastasia),
+[../docs/ANASTASIA_HEMISPHERES.md](../docs/ANASTASIA_HEMISPHERES.md)
+(полушария сети Anastasia).
 
 ## 3. TL;DR
 

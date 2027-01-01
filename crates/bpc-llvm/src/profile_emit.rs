@@ -3,8 +3,54 @@ use crate::emit_fn::FnEmitter;
 use crate::support::escape_bytes;
 use bpc_hir::FunctionId;
 use bpc_mir::{MirBlock, MirProgram};
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::io::Write as _;
+
+thread_local! {
+    static PROFILE_HITS: RefCell<Option<HashMap<String, Vec<u64>>>> = const { RefCell::new(None) };
+}
+
+pub fn set_profile_hits(hits: Option<HashMap<String, Vec<u64>>>) {
+    PROFILE_HITS.with(|slot| *slot.borrow_mut() = hits);
+}
+
+fn weight(value: u64) -> i32 {
+    let capped = value.min(1_000_000_000);
+    if capped == 0 {
+        1
+    } else {
+        i32::try_from(capped).unwrap_or(1_000_000_000)
+    }
+}
+
+pub(crate) fn branch_weights(
+    module: &mut Module,
+    function: &str,
+    then_block: usize,
+    else_block: usize,
+) -> String {
+    let pair = PROFILE_HITS.with(|slot| {
+        let borrowed = slot.borrow();
+        let hits = borrowed.as_ref()?.get(function)?;
+        let then = hits.get(then_block).copied().unwrap_or(0);
+        let other = hits.get(else_block).copied().unwrap_or(0);
+        Some((then, other))
+    });
+    let Some((then, other)) = pair else {
+        return String::new();
+    };
+    if then == 0 && other == 0 {
+        return String::new();
+    }
+    let id = module.meta.len();
+    module.meta.push(format!(
+        "!{id} = !{{!\"branch_weights\", i32 {}, i32 {}}}",
+        weight(then),
+        weight(other)
+    ));
+    format!(", !prof !{id}")
+}
 
 const PROFILE_PATH: &[u8] = b".bpc/profile.bin";
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

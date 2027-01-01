@@ -310,8 +310,13 @@ pub fn run_react(
         meta.gpu_ms = meta.gpu_ms.saturating_add(elapsed_ms(gpu_start));
         buffers.last_backend = backend;
         let verify_start = Instant::now();
-        let (checked, repaired_inline) = repair_and_verify(task, &plan, &mut sources);
+        let (mut checked, repaired_inline) = repair_and_verify(task, &plan, &mut sources);
         meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
+        let cegis_added = crate::cegis_bplus::augment(task, &mut sources, &mut checked);
+        if cegis_added > 0 {
+            meta.trace
+                .push(format!("CEGIS local_search added={cegis_added}"));
+        }
         meta.trace.push(format!("VerifyPool candidates={}", sources.len()));
         let Some(best) = best_index(&checked) else {
             if buffers.last_diag.trim().is_empty() {

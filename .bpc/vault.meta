@@ -1,4 +1,4 @@
-BPVM3 4416
+BPVM3 4418
 1798811343585480000	15371	AGENTS.md
 1798649400046182800	6533	AGENTS/AGENTS_TREE.md
 1798647977697238500	9048	AGENTS/AI_ERRORS.md
@@ -1150,7 +1150,7 @@ BPVM3 4416
 1797581605222531000	5943	crates/bpc-cli/src/hlsl_gpu.rs
 1798480647319696300	6279	crates/bpc-cli/src/hlsl_tests.rs
 1797581605223529200	1159	crates/bpc-cli/src/hlsl_util.rs
-1798818234540142800	2637	crates/bpc-cli/src/hybrid.rs
+1798818937306798800	2756	crates/bpc-cli/src/hybrid.rs
 1798536395514659800	1942	crates/bpc-cli/src/init.rs
 1797711174338024700	106	crates/bpc-cli/src/llms.rs
 1798814062160695400	2226	crates/bpc-cli/src/main.rs
@@ -1190,7 +1190,7 @@ BPVM3 4416
 1798547651834640400	5737	crates/bpc-cli/src/neuro_train.rs
 1798797027460006700	6212	crates/bpc-cli/src/neuro_wake.rs
 1798814062166800000	8945	crates/bpc-cli/src/pipeline.rs
-1798818229955412900	3673	crates/bpc-cli/src/pipeline_policy.rs
+1798818937312317200	4165	crates/bpc-cli/src/pipeline_policy.rs
 1797581605225529000	1565	crates/bpc-cli/src/render.rs
 1798047527047777300	4038	crates/bpc-cli/src/synth.rs
 1798381848597170100	5565	crates/bpc-cli/src/tester.rs
@@ -1281,7 +1281,7 @@ BPVM3 4416
 1797864320687501500	6068	crates/bpc-llvm/src/analysis_origin.rs
 1798630316569624300	7667	crates/bpc-llvm/src/analysis_ptr.rs
 1798630822953573500	1623	crates/bpc-llvm/src/analysis_ptr/analysis_ptr_ext1.rs
-1798818164673329800	10096	crates/bpc-llvm/src/context.rs
+1798818928287065300	10082	crates/bpc-llvm/src/context.rs
 1798055672089635800	7102	crates/bpc-llvm/src/driver.rs
 1798052111105343900	2636	crates/bpc-llvm/src/emit_bounds.rs
 1797861620022356300	6896	crates/bpc-llvm/src/emit_call.rs
@@ -1305,7 +1305,7 @@ BPVM3 4416
 1797858865629525500	6844	crates/bpc-llvm/src/emit_store.rs
 1798547512102918200	6716	crates/bpc-llvm/src/emit_system.rs
 1798049224430506800	5559	crates/bpc-llvm/src/emit_targets.rs
-1797858354999830300	3863	crates/bpc-llvm/src/emit_term.rs
+1798818928287065300	4178	crates/bpc-llvm/src/emit_term.rs
 1798547512087834600	7553	crates/bpc-llvm/src/emit_vector.rs
 1798547705386043400	9929	crates/bpc-llvm/src/emit_vector_simd.rs
 1798547565148333800	4660	crates/bpc-llvm/src/emit_vector_simd_lanes.rs
@@ -1315,9 +1315,9 @@ BPVM3 4416
 1798630822957990700	265	crates/bpc-llvm/src/emitter_tests/emitter_tests_ext1.rs
 1797694987008670300	528	crates/bpc-llvm/src/error.rs
 1798384233646580800	7404	crates/bpc-llvm/src/fast_functions.rs
-1798818181710080300	2053	crates/bpc-llvm/src/lib.rs
+1798818928292102300	2093	crates/bpc-llvm/src/lib.rs
 1797878798260526800	5647	crates/bpc-llvm/src/optimization_tests.rs
-1798818395596659500	3304	crates/bpc-llvm/src/profile_emit.rs
+1798818928287065300	4553	crates/bpc-llvm/src/profile_emit.rs
 1798284990492800800	6256	crates/bpc-llvm/src/proof_tests.rs
 1798291638822105700	3418	crates/bpc-llvm/src/release_runtime.rs
 1798547512095367300	9271	crates/bpc-llvm/src/runtime.rs

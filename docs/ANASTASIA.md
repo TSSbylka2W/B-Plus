@@ -682,7 +682,9 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
   opt_twist_daemon.rs run_duel_daemon + run_duel_task DPO/curriculum/autosave; CLI neuro duel-daemon --iterations.
 - bpc-cli: --profile для build/run, pipeline_policy set_compile_mode + select_program_policy + load_profile;
   hybrid включает profile instrumentation; neuro_opt_twist reports hard_cases/hard_solved.
-- bpc-llvm: profile_emit.rs счётчики блоков i64, вызов flush в main; context profile instrumentation flag.
+- bpc-llvm: profile_emit.rs счётчики блоков i64, вызов flush в main; context profile instrumentation flag;
+  branch_weights из реальных profile hits (set_profile_hits, !prof) для условных переходов, холодные блоки
+  переставляются в конец apply_profile.
 - bpc-sys: abi_profile.rs bpc_rt_profile_write (libbpc_rt.a пересобран release).
 - Проверки: cargo check -p bpc-mir -p bpc-neuro -p bpc-cli --lib --bins — чисто;
   bpc build --profile + запуск создаёт .bpc/profile.bin (502 байта); bpc build --release + запуск — ok;

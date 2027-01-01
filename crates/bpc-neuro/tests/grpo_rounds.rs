@@ -3,6 +3,7 @@
 mod bench_brain;
 mod bplus;
 
+use bpc_neuro::bplus_primitives::primitive_tasks;
 use bpc_neuro::brain_distill::{DistillConfig, encode_example, train_teacher_forced};
 use bpc_neuro::brain_model::{BrainModel, shared_brain_path};
 use bpc_neuro::code_tokenizer::CodeTokenizer;
@@ -154,9 +155,33 @@ fn grpo_suite_rounds() {
     let root = std::env::temp_dir().join(format!("bpc-grpo-rounds-{}", std::process::id()));
     let mut best_nn = 0_usize;
     let mut best_success = 0_usize;
+    let mut total_wins = 0_usize;
     let suite_started = Instant::now();
     for round in 0..rounds {
         let round_started = Instant::now();
+        let level = match total_wins {
+            0..=3 => 1,
+            4..=11 => 2,
+            _ => 3,
+        };
+        let mut round_tasks: Vec<(String, AgentTask)> = primitive_tasks(
+            seed.wrapping_add(
+                u64::try_from(round)
+                    .unwrap_or(0)
+                    .wrapping_mul(0x9e37_79b9_7f4a_7c15),
+            ),
+            6,
+            level,
+        )
+        .into_iter()
+        .enumerate()
+        .map(|(index, task)| (format!("prim{index}"), task))
+        .collect();
+        for (name, build) in tasks {
+            let (task, _) = build(seed);
+            round_tasks.push((name.to_owned(), task));
+        }
+        let task_total = round_tasks.len();
         let mut round_success = 0_usize;
         let mut round_nn = 0_usize;
         let mut round_updates = 0_usize;
@@ -165,8 +190,7 @@ fn grpo_suite_rounds() {
         let mut reward_groups = 0_usize;
         let mut replay_updates = 0_usize;
         let mut wins = 0_usize;
-        for (name, build) in tasks {
-            let (task, _) = build(seed);
+        for (name, task) in round_tasks {
             let agent_task = AgentTask {
                 batch: bplus::support::BENCH_BATCH,
                 iterations: bplus::support::BENCH_ITERATIONS,
@@ -186,14 +210,14 @@ fn grpo_suite_rounds() {
                             round_nn = round_nn.saturating_add(1);
                         }
                         if result.solved_by == "nn" {
-                            record_win(&snowball, round, name, &result.code);
+                            record_win(&snowball, round, &name, &result.code);
                             replay_updates = replay_updates.saturating_add(replay_win(
                                 &mut brain,
                                 &tokenizer,
                                 &agent_task.signature,
                                 &result.code,
                             ));
-                            frontier_mutations(&snowball, round, name, &result.code);
+                            frontier_mutations(&snowball, round, &name, &result.code);
                             wins = wins.saturating_add(1);
                         }
                     }
@@ -205,6 +229,7 @@ fn grpo_suite_rounds() {
                         if line.contains("gpu-resident")
                             || line.starts_with("GRPO ")
                             || line.contains("VerifyPool")
+                            || line.contains("CEGIS")
                         {
                             eprintln!("GRPO_TRACE round={round} task={name} {line}");
                         }
@@ -236,12 +261,13 @@ fn grpo_suite_rounds() {
             let saved = brain.save_path(&shared_brain_path());
             eprintln!("GRPO_CHECKPOINT round={round} saved={}", saved.is_ok());
         }
+        total_wins = total_wins.saturating_add(wins);
         eprintln!(
-            "GRPO_ROUND round={round} successes={round_success} nn_solved={round_nn} wins={wins} replay_updates={replay_updates} updates={round_updates} ops={round_ops} mean_reward={mean_reward} round_ms={} total_s={}",
+            "GRPO_ROUND round={round} level={level} successes={round_success} nn_solved={round_nn} wins={wins} total_wins={total_wins} replay_updates={replay_updates} updates={round_updates} ops={round_ops} mean_reward={mean_reward} round_ms={} total_s={}",
             round_started.elapsed().as_millis(),
             suite_started.elapsed().as_secs()
         );
-        if round_success >= tasks.len() {
+        if round_success >= task_total {
             break;
         }
     }

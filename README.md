@@ -330,6 +330,7 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | [docs/MATH.md](docs/MATH.md) | сводная шпаргалка формул всего проекта |
 | [docs/NEURO.md](docs/NEURO.md) | нейро-подсистема: SNN, 7D, алгебры, агент |
 | [docs/ANASTASIA.md](docs/ANASTASIA.md) | дневник сети Anastasia: прогресс сети на 1.07 млрд параметров |
+| [docs/ANASTASIA_HEMISPHERES.md](docs/ANASTASIA_HEMISPHERES.md) | два полушария Anastasia: формальное, нейронное, мозолистое тело |
 | [docs/VAULT.md](docs/VAULT.md) | 7D vault, BM25, MCP-память |
 | [docs/RUNTIME.md](docs/RUNTIME.md) | рантайм, бэкенды, PE/ELF, сервисы, GPU |
 | [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |

@@ -14,11 +14,13 @@ pub fn ir_text(program: &MirProgram, release: bool) -> Result<String, CliError> 
         bpc_llvm::set_loop_protection(mask);
     }
     bpc_llvm::set_profile_instrument(crate::pipeline_policy::profile_instrument_enabled());
+    bpc_llvm::set_profile_hits(crate::pipeline_policy::profile_hits_snapshot());
     let emitted = if release {
         bpc_llvm::emit_release(program)
     } else {
         bpc_llvm::emit(program)
     };
+    bpc_llvm::set_profile_hits(None);
     bpc_llvm::set_profile_instrument(false);
     if release {
         bpc_llvm::set_loop_protection(0);

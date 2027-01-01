@@ -1,6 +1,7 @@
 use bpc_diagnostics::Diagnostic;
 use bpc_mir::{MirInstr, MirProgram, OptimizeOptions, ScopePolicy};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 const MODE_INSTRUMENT: u8 = 1;
@@ -9,6 +10,16 @@ const MODE_RELEASE: u8 = 2;
 thread_local! {
     static LAST_PROTECTION: Cell<u8> = const { Cell::new(0) };
     static COMPILE_MODE: Cell<u8> = const { Cell::new(0) };
+    static ACTIVE_PROFILE: RefCell<Option<HashMap<String, Vec<u64>>>> = const { RefCell::new(None) };
+}
+
+pub fn profile_hits_snapshot() -> Option<HashMap<String, Vec<u64>>> {
+    ACTIVE_PROFILE.with(|slot| slot.borrow().clone())
+}
+
+fn publish_profile(profile: Option<&bpc_mir::Profile>) {
+    let value = profile.map(|value| value.functions.clone());
+    ACTIVE_PROFILE.with(|slot| *slot.borrow_mut() = value);
 }
 
 pub fn last_loop_protection() -> u8 {
@@ -92,6 +103,7 @@ pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<
     } else {
         None
     };
+    publish_profile(profile.as_ref());
     let empty = bpc_mir::Profile::new();
     let active_profile = profile.as_ref().unwrap_or(&empty);
     let scope = bpc_neuro::opt_twist::select_program_policy(&root, mir, profile.as_ref());
