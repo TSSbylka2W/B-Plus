@@ -14,6 +14,8 @@ pub mod opt_contraction_tests;
 pub mod opt_copy_loop_tests;
 #[path = "opt_ctfe_tests.rs"]
 pub mod opt_ctfe_tests;
+#[path = "opt_unroll_tests.rs"]
+pub mod opt_unroll_tests;
 #[path = "opt_egraph_global_tests.rs"]
 pub mod opt_egraph_global_tests;
 #[path = "opt_experimental_support.rs"]

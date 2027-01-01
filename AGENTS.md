@@ -94,3 +94,15 @@
 4. `pass@8` в `hard_benchmark` — один батчевый инференс `batch=8` в шейдере `BPCSNN02` (`snn_logits_batch.wgsl`),
    а не 8 одиночных запросов к GPU.
 5. Факты в 7D Vault: `mem-9e75cc8fafcb8c9c`, `mem-816d775b79a68da7`, `mem-a4f76a970ed6efe4`, `mem-0a4e758f1c61575e`, `mem-0a6287a2e6c875cd`.
+
+## Правило: Debug -> PE, Release -> LLVM-полировщик (обязательно)
+1. Debug / Fast-Dev / opt-twist fast-loop: B+ -> MIR (OptHemisphere) -> нативный PE-бэкенд
+   (compile_pe_bench, сборка за миллисекунды).
+2. Release (--release) / финальная верификация наград: B+ -> MIR (OptHemisphere) -> LLVM
+   (-O3 + target-cpu=native) как обязательный финальный полировщик. Профиль bpc build: debug = PE,
+   --release = OptHemisphere + LLVM. В opt-twist предусмотрен режим --target-llvm (замер после LLVM).
+3. Защита решений OptHemisphere в LLVM IR: если MIR-пасс развернул цикл (force_unroll) или
+   векторизовал блок (lanes > 1), на этот цикл вешаются метаданные llvm.loop.vectorize.disable и
+   llvm.loop.unroll.disable; LLVM только раскладывает физические регистры и чистит мелкий мусор.
+4. opt_unroll (Multi-Accumulator Unroll, K=4 для Add/Xor/Or/And/Mul) включается ручкой
+   OptimizeOptions::FORCE_UNROLL (8-я ручка OptHemisphere); веса: MAGIC OPT2, FLAT_LEN=489 f32.

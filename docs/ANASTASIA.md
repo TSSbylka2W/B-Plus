@@ -606,6 +606,29 @@ vault.
 **Следующий шаг:** пересобрать release-тесты на `R:`, прогнать срез по
 сьютам, затем реализовать общий rlib-кэш оракула и `batch=8` GPU-инференс.
 
+### 2027-01-01 — этап 0015: пуш opt_twist / MIR LUT synth без крупных артефактов
+
+**Что сделано:**
+- коммит `b02063d` отправлен в GitHub (`github/main`), зеркальный коммит
+  `8d6fbad` — в GitLab (`origin/main`, ветка `gitlab-main`); 81 файл,
+  +5339 / −506;
+- в коммит вошли модули `opt_twist_*` (learn/cycle/eval/hemisphere/policy/
+  weights/actions/cost/features/log/native), MIR-проходы
+  (`opt_options.rs`, `opt_monoid_scan.rs`, `opt_unroll.rs`), общий
+  оракул-пул (`verify_rust_oracle_io.rs`), `tests/bench_pool/`,
+  `tests/hard_v4.rs`, `scripts/ramdisk.ps1`;
+- инцидент GitHub `GH001`: `.bpc/neuro_gpu_snn.bin.hdd` (1 ГБ) и
+  `.bpc/neuro_7d_brain.bin.hdd` (131 МБ) попали в непушнутую историю и
+  были отклонены лимитом 100 МБ; история переписана (`reset --soft
+  github/main` + `git rm --cached`), патерн `*.hdd` добавлен в
+  `.gitignore`, факт сохранён в 7D Vault `mem-a787abe68926af54`.
+
+**Проверки:** push в оба remote прошёл; тесты и метрики этапа не
+измерялись.
+
+**Следующий шаг:** продолжать работу над MIR-проходами (`opt_unroll`),
+следить, чтобы веса `.hdd`/`.bin` не попадали в git.
+
 ## 3. Почему так
 
 Дневник — это не отчёт о компиляторе, а история прогресса Anastasia внутри
@@ -616,3 +639,15 @@ B-Plus. Формула прогресса и краткие записи даю�
 
 См. также: [NEURO.md](NEURO.md), [VAULT.md](VAULT.md),
 [../AGENTS/STATUS.md](../AGENTS/STATUS.md).
+
+## Правило: Debug -> PE, Release -> LLVM-полировщик (обязательно)
+1. Debug / Fast-Dev / opt-twist fast-loop: B+ -> MIR (OptHemisphere) -> нативный PE-бэкенд
+   (compile_pe_bench, сборка за миллисекунды).
+2. Release (--release) / финальная верификация наград: B+ -> MIR (OptHemisphere) -> LLVM
+   (-O3 + target-cpu=native) как обязательный финальный полировщик. Профиль bpc build: debug = PE,
+   --release = OptHemisphere + LLVM. В opt-twist предусмотрен режим --target-llvm (замер после LLVM).
+3. Защита решений OptHemisphere в LLVM IR: если MIR-пасс развернул цикл (force_unroll) или
+   векторизовал блок (lanes > 1), на этот цикл вешаются метаданные llvm.loop.vectorize.disable и
+   llvm.loop.unroll.disable; LLVM только раскладывает физические регистры и чистит мелкий мусор.
+4. opt_unroll (Multi-Accumulator Unroll, K=4 для Add/Xor/Or/And/Mul) включается ручкой
+   OptimizeOptions::FORCE_UNROLL (8-я ручка OptHemisphere); веса: MAGIC OPT2, FLAT_LEN=489 f32.
