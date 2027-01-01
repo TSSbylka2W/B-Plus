@@ -1,11 +1,14 @@
 use crate::vocab_tokens::TokenCodec;
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
+
+const NO_NODE: usize = usize::MAX;
 
 pub struct BpeTokenizer {
     vocab: Vec<String>,
     ids: HashMap<String, u32>,
-    ranks: HashMap<(String, String), usize>,
-    byte_chars: [char; 256],
+    pairs: HashMap<(u32, u32), (usize, u32)>,
+    byte_ids: [Option<u32>; 256],
     specials: Vec<(String, u32)>,
 }
 
@@ -30,14 +33,34 @@ fn build_byte_chars() -> [char; 256] {
     table
 }
 
-fn parse_merges(merges: &[String]) -> HashMap<(String, String), usize> {
-    let mut ranks = HashMap::with_capacity(merges.len());
-    for (rank, merge) in merges.iter().enumerate() {
-        if let Some((left, right)) = merge.split_once(' ') {
-            ranks.insert((left.to_owned(), right.to_owned()), rank);
+fn build_byte_ids(byte_chars: &[char; 256], ids: &HashMap<String, u32>) -> [Option<u32>; 256] {
+    let mut table = [None; 256];
+    for (byte, ch) in byte_chars.iter().enumerate() {
+        let mut buffer = [0_u8; 4];
+        let text = ch.encode_utf8(&mut buffer);
+        if let (Some(id), Some(slot)) = (ids.get(text), table.get_mut(byte)) {
+            *slot = Some(*id);
         }
     }
-    ranks
+    table
+}
+
+fn parse_pairs(ids: &HashMap<String, u32>, merges: &[String]) -> HashMap<(u32, u32), (usize, u32)> {
+    let mut pairs = HashMap::with_capacity(merges.len());
+    for (rank, merge) in merges.iter().enumerate() {
+        let Some((left, right)) = merge.split_once(' ') else {
+            continue;
+        };
+        let (Some(left_id), Some(right_id)) = (ids.get(left), ids.get(right)) else {
+            continue;
+        };
+        let merged = format!("{left}{right}");
+        let Some(&merged_id) = ids.get(merged.as_str()) else {
+            continue;
+        };
+        pairs.insert((*left_id, *right_id), (rank, merged_id));
+    }
+    pairs
 }
 
 impl BpeTokenizer {
@@ -52,12 +75,15 @@ impl BpeTokenizer {
                 }
             }
         }
-        specials.sort_by_key(|item| std::cmp::Reverse(item.0.len()));
+        specials.sort_by_key(|item| Reverse(item.0.len()));
+        let byte_chars = build_byte_chars();
+        let byte_ids = build_byte_ids(&byte_chars, &ids);
+        let pairs = parse_pairs(&ids, merges);
         Self {
             vocab,
             ids,
-            ranks: parse_merges(merges),
-            byte_chars: build_byte_chars(),
+            pairs,
+            byte_ids,
             specials,
         }
     }
@@ -67,46 +93,69 @@ impl BpeTokenizer {
     }
 
     fn encode_plain(&self, text: &str, out: &mut Vec<u32>) {
-        let mut pieces: Vec<String> = text
-            .as_bytes()
-            .iter()
-            .map(|byte| {
-                self.byte_chars
-                    .get(usize::from(*byte))
-                    .copied()
-                    .unwrap_or('\0')
-                    .to_string()
-            })
-            .collect();
-        while pieces.len() >= 2 {
-            let mut best: Option<(usize, usize)> = None;
-            for index in 0..pieces.len() - 1 {
-                let pair = (pieces[index].clone(), pieces[index + 1].clone());
-                if let Some(rank) = self.ranks.get(&pair)
-                    && best.is_none_or(|(_, best_rank)| *rank < best_rank)
-                {
-                    best = Some((index, *rank));
-                }
-            }
-            let Some((index, _)) = best else {
-                break;
-            };
-            let left = pieces[index].clone();
-            let right = pieces[index + 1].clone();
-            let merged = format!("{left}{right}");
-            pieces.splice(index..=index + 1, [merged]);
-            while let Some(position) = pieces
-                .windows(2)
-                .position(|window| window[0] == left && window[1] == right)
-            {
-                let merged = format!("{left}{right}");
-                pieces.splice(position..=position + 1, [merged]);
+        let mut tokens: Vec<u32> = Vec::with_capacity(text.len());
+        for byte in text.as_bytes() {
+            if let Some(id) = self.byte_ids.get(usize::from(*byte)).copied().flatten() {
+                tokens.push(id);
             }
         }
-        for piece in pieces {
-            if let Some(id) = self.ids.get(&piece) {
-                out.push(*id);
+        let count = tokens.len();
+        if count == 0 {
+            return;
+        }
+        let mut prev: Vec<usize> = (0..count)
+            .map(|index| if index == 0 { NO_NODE } else { index - 1 })
+            .collect();
+        let mut next: Vec<usize> = (0..count)
+            .map(|index| if index + 1 == count { NO_NODE } else { index + 1 })
+            .collect();
+        let mut alive = vec![true; count];
+        let mut heap: BinaryHeap<Reverse<(usize, usize)>> = BinaryHeap::new();
+        for index in 0..count.saturating_sub(1) {
+            if let Some((rank, _)) = self.pairs.get(&(tokens[index], tokens[index + 1])) {
+                heap.push(Reverse((*rank, index)));
             }
+        }
+        while let Some(Reverse((rank, left))) = heap.pop() {
+            if !alive[left] {
+                continue;
+            }
+            let right = next[left];
+            if right == NO_NODE || !alive[right] {
+                continue;
+            }
+            let Some(&(current, merged)) = self.pairs.get(&(tokens[left], tokens[right])) else {
+                continue;
+            };
+            if current != rank {
+                continue;
+            }
+            tokens[left] = merged;
+            alive[right] = false;
+            let after = next[right];
+            next[left] = after;
+            if after != NO_NODE {
+                prev[after] = left;
+            }
+            let before = prev[left];
+            if before != NO_NODE
+                && let Some((before_rank, _)) =
+                    self.pairs.get(&(tokens[before], tokens[left]))
+            {
+                heap.push(Reverse((*before_rank, before)));
+            }
+            if after != NO_NODE
+                && let Some((after_rank, _)) = self.pairs.get(&(tokens[left], tokens[after]))
+            {
+                heap.push(Reverse((*after_rank, left)));
+            }
+        }
+        let mut cursor = 0_usize;
+        while cursor != NO_NODE {
+            if alive[cursor] {
+                out.push(tokens[cursor]);
+            }
+            cursor = next[cursor];
         }
     }
 

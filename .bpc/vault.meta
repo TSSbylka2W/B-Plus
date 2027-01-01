@@ -1,4 +1,4 @@
-BPVM3 4324
+BPVM3 4315
 1798727634099980500	11563	AGENTS.md
 1798649400046182800	6533	AGENTS/AGENTS_TREE.md
 1798647977697238500	9048	AGENTS/AI_ERRORS.md
@@ -1747,7 +1747,8 @@ BPVM3 4324
 1798742270012404300	9596	crates/bpc-neuro/src/bottom_up_steps.rs
 1798736440265542100	3084	crates/bpc-neuro/src/boundary.rs
 1798493258824670200	5353	crates/bpc-neuro/src/bpe.rs
-1798565866429059400	5134	crates/bpc-neuro/src/bpe_encode.rs
+1798803776135199500	6864	crates/bpc-neuro/src/bpe_encode.rs
+1798803795371527400	3824	crates/bpc-neuro/src/bpe_encode_tests.rs
 1798494969310274400	4566	crates/bpc-neuro/src/braid.rs
 1798494950312943100	2589	crates/bpc-neuro/src/braid_tests.rs
 1798796233172694700	3200	crates/bpc-neuro/src/brain_ask.rs
@@ -1832,7 +1833,7 @@ BPVM3 4324
 1798800402442920500	9238	crates/bpc-neuro/src/intent.rs
 1798643957774119900	1996	crates/bpc-neuro/src/iron_oracle.rs
 1798728522611373500	8992	crates/bpc-neuro/src/legacy_model.rs
-1798803419317348100	10355	crates/bpc-neuro/src/lib.rs
+1798803795371527400	10423	crates/bpc-neuro/src/lib.rs
 1798746641583739100	5910	crates/bpc-neuro/src/liquid_time.rs
 1798746641575728000	1834	crates/bpc-neuro/src/liquid_time_tests.rs
 1798748646707416500	11272	crates/bpc-neuro/src/live.rs

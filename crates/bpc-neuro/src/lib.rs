@@ -393,6 +393,7 @@ pub fn configure_compute_threads() {
 #[cfg(test)] #[path = "relational_bond_tests.rs"] mod relational_bond_tests;
 #[cfg(test)] #[path = "ask_context_tests.rs"] mod ask_context_tests;
 #[cfg(test)] #[path = "pretrain_tests.rs"] mod pretrain_tests;
+#[cfg(test)] #[path = "bpe_encode_tests.rs"] mod bpe_encode_tests;
 
 #[cfg(test)]
 mod tests {
