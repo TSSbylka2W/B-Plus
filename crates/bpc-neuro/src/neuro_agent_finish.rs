@@ -85,6 +85,7 @@ pub fn complete_success(
     } else {
         String::new()
     };
+    let vault_start = std::time::Instant::now();
     let vault_update = update_after_reward(
         root,
         &task.target_file,
@@ -92,7 +93,15 @@ pub fn complete_success(
         input.source,
         input.reward_milli,
     )?;
+    let vault_finish_ms = vault_start.elapsed().as_millis();
+    let bottom_start = std::time::Instant::now();
     let bottom_up = crate::bottom_up::process_success(root, task, input.source);
+    if crate::neuro_agent_origin::bench_trace() {
+        eprintln!(
+            "timing finish vault_ms={vault_finish_ms} bottom_ms={}",
+            bottom_start.elapsed().as_millis()
+        );
+    }
     if task.optimize && !meta.optimizations_applied.is_empty() {
         let _ = crate::vault_bridge_opt::record_optimization(
             root,

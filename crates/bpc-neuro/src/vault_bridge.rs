@@ -270,6 +270,15 @@ pub fn update_after_reward(
     )) {
         inserted = inserted.saturating_add(1);
     }
+    if inserted == 0 {
+        let path = default_index_path(root).to_string_lossy().into_owned();
+        return Ok(VaultUpdate {
+            applied: false,
+            inserted: 0,
+            nodes: vault.nodes.len(),
+            path,
+        });
+    }
     let path = save_vault(root, &vault)?;
     Ok(VaultUpdate {
         applied: true,

@@ -148,6 +148,8 @@ pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
             | bpc_hir::BuiltinFunction::BspRun
             | bpc_hir::BuiltinFunction::AvailableParallelism
             | bpc_hir::BuiltinFunction::ParallelBatch
+            | bpc_hir::BuiltinFunction::HybridStart
+            | bpc_hir::BuiltinFunction::HybridFinish
     )
 }
 

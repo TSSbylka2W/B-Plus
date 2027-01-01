@@ -10,6 +10,8 @@ impl BuiltinFunction {
                 | Self::BspRun
                 | Self::AvailableParallelism
                 | Self::ParallelBatch
+                | Self::HybridStart
+                | Self::HybridFinish
         )
     }
 

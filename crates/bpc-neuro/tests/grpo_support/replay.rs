@@ -53,12 +53,14 @@ pub fn string_field(line: &str, key: &str) -> Option<String> {
     None
 }
 
-fn append_jsonl(path: &Path, line: &str) {
+fn append_lines(path: &Path, lines: &[String]) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{line}");
+        for line in lines {
+            let _ = writeln!(file, "{line}");
+        }
     }
 }
 
@@ -77,21 +79,23 @@ pub fn record_win(
         json_escape(prompt),
         json_escape(source)
     );
-    append_jsonl(&dir.join("replay_wins.jsonl"), &line);
+    append_lines(&dir.join("replay_wins.jsonl"), &[line]);
 }
 
 pub fn frontier_mutations(dir: &Path, round: usize, task: &str, source: &str) {
     let trimmed = source.trim_end();
     let body = trimmed.strip_suffix('}').unwrap_or(trimmed);
-    for index in 0..8_usize {
-        let mutated = format!("{body}let frontier_{index}: i64 = {index} + {index}\n}}\n");
-        let line = format!(
-            "{{\"round\":{round},\"parent\":\"{}\",\"mutation\":{index},\"source\":\"{}\"}}",
-            json_escape(task),
-            json_escape(&mutated)
-        );
-        append_jsonl(&dir.join("frontier.jsonl"), &line);
-    }
+    let lines: Vec<String> = (0..8_usize)
+        .map(|index| {
+            let mutated = format!("{body}let frontier_{index}: i64 = {index} + {index}\n}}\n");
+            format!(
+                "{{\"round\":{round},\"parent\":\"{}\",\"mutation\":{index},\"source\":\"{}\"}}",
+                json_escape(task),
+                json_escape(&mutated)
+            )
+        })
+        .collect();
+    append_lines(&dir.join("frontier.jsonl"), &lines);
 }
 
 pub fn load_unique_wins(path: &Path) -> Vec<(String, String)> {
@@ -115,15 +119,26 @@ pub fn load_unique_wins(path: &Path) -> Vec<(String, String)> {
     out
 }
 
+pub fn replay_window() -> usize {
+    std::env::var("BPC_GRPO_REPLAY_MAX")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .map_or(16, |value| value.clamp(4, 512))
+}
+
 pub fn replay_all(
     dir: &Path,
     brain: &mut BrainModel,
     tokenizer: &CodeTokenizer,
     steps: usize,
 ) -> (usize, usize) {
-    let pairs = load_unique_wins(&dir.join("replay_wins.jsonl"));
+    let mut pairs = load_unique_wins(&dir.join("replay_wins.jsonl"));
     if pairs.is_empty() {
         return (0, 0);
+    }
+    let window = replay_window();
+    if pairs.len() > window {
+        pairs.drain(0..pairs.len() - window);
     }
     let report = bpc_neuro::online_distill::distill_batch(&pairs, brain, tokenizer, steps);
     let updates = report.teacher_updates.saturating_add(report.stdp_updates);

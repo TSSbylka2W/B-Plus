@@ -64,6 +64,8 @@ pub enum BuiltinFunction {
     BspRun,
     AvailableParallelism,
     ParallelBatch,
+    HybridStart,
+    HybridFinish,
     MemAlloc,
     ArenaAlloc,
     MemAllocZeroed,
@@ -224,4 +226,6 @@ pub const SYSTEM_BUILTINS: &[BuiltinFunction] = &[
     BuiltinFunction::BspRun,
     BuiltinFunction::AvailableParallelism,
     BuiltinFunction::ParallelBatch,
+    BuiltinFunction::HybridStart,
+    BuiltinFunction::HybridFinish,
 ];

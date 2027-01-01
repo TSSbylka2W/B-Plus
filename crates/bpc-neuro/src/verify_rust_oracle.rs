@@ -19,7 +19,9 @@ fn oracle_cache() -> &'static Mutex<HashMap<u64, Vec<VerifyDiagnostic>>> {
 
 fn cache_key(text: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut hasher);
+    for line in text.lines() {
+        line.trim().hash(&mut hasher);
+    }
     hasher.finish()
 }
 

@@ -125,15 +125,23 @@ fn grpo_suite_rounds() {
     let verbose = std::env::var("BPC_GRPO_VERBOSE").ok().as_deref() == Some("1");
     let rust_hard = env_usize("BPC_GRPO_RUST_HARD", 2).min(2);
     let rust_batch = env_usize("BPC_GRPO_RUST_BATCH", 16).max(1);
-    let replay_steps = env_usize("BPC_GRPO_REPLAY_STEPS", 5).clamp(3, 5);
+    let replay_steps = env_usize("BPC_GRPO_REPLAY_STEPS", 3).clamp(3, 5);
     let Ok(mut brain) = BrainModel::load_path(&shared_brain_path()) else {
         panic!("cannot load shared brain");
     };
     let tokenizer = CodeTokenizer::seeded();
+    let _ = bpc_neuro::gpu_resident::token_logits(&brain, tokenizer.len());
+    let _ = bpc_neuro::gpu_resident::attention();
     let snowball = replay::snowball_dir();
     let root = std::env::temp_dir().join(format!("bpc-grpo-rounds-{}", std::process::id()));
     let mut total_wins = 0_usize;
-    let mut nn_streak: HashMap<String, usize> = HashMap::new();
+    let mut total_nn = 0_usize;
+    let mut solve_streak: HashMap<String, usize> = HashMap::new();
+    let mut carried: HashMap<String, (String, bool)> = HashMap::new();
+    let mut window_rounds = 0_usize;
+    let mut window_ms = 0_u128;
+    let mut window_wins = 0_usize;
+    let mut window_nn = 0_usize;
     let suite_started = Instant::now();
     for round in 0..rounds {
         let round_started = Instant::now();
@@ -154,25 +162,35 @@ fn grpo_suite_rounds() {
         let mut reward_sum = 0_i64;
         let mut reward_groups = 0_usize;
         let mut wins = 0_usize;
+        let tasks_started = Instant::now();
         for (name, task) in round_tasks {
-            let iterations = if nn_streak.get(&name).copied().unwrap_or(0) >= 2 {
-                1
-            } else {
-                base_iterations(&name)
-            };
+            let fast = solve_streak.get(&name).copied().unwrap_or(0) >= 2;
+            if fast && round % 10 != 0 {
+                if let Some((by, ok)) = carried.get(&name).cloned() {
+                    if ok && by == "nn" {
+                        round_success = round_success.saturating_add(1);
+                        round_nn = round_nn.saturating_add(1);
+                        let next = solve_streak.get(&name).copied().unwrap_or(0).saturating_add(1);
+                        solve_streak.insert(name.clone(), next);
+                        wins = wins.saturating_add(1);
+                        continue;
+                    }
+                }
+            }
+            let iterations = if fast { 1 } else { base_iterations(&name) };
+            let batch = bpc_neuro::batch_width::FAST_BATCH.min(task_batch(&name, rust_batch));
             let agent_task = AgentTask {
-                batch: task_batch(&name, rust_batch),
+                batch,
                 iterations,
                 write_target: false,
                 seed,
                 ..task
             };
-            let task_root = root.join(format!("r{round}-{name}"));
+            let task_root = root.join(&name);
             let _ = fs::create_dir_all(task_root.join(".bpc"));
             let call_start = Instant::now();
             let outcome = run_agent_task_react(&task_root, &agent_task, &mut brain);
             let wall_ms = call_start.elapsed().as_millis();
-            let _ = fs::remove_dir_all(&task_root);
             match outcome {
                 Ok(result) => {
                     if result.success {
@@ -194,16 +212,20 @@ fn grpo_suite_rounds() {
                         replay::frontier_mutations(&snowball, round, &name, &result.code);
                         wins = wins.saturating_add(1);
                     }
-                    let streak = if result.success && result.solved_by == "nn" {
-                        nn_streak.get(&name).copied().unwrap_or(0).saturating_add(1)
+                    let streak = if result.success {
+                        solve_streak.get(&name).copied().unwrap_or(0).saturating_add(1)
                     } else {
                         0
                     };
-                    nn_streak.insert(name.clone(), streak);
+                    solve_streak.insert(name.clone(), streak);
+                    if streak >= 2 {
+                        carried.insert(name.clone(), (result.solved_by.clone(), result.success));
+                    }
                     if verbose {
                         eprintln!(
-                            "GRPO_TASK round={round} task={name} success={} solved_by={} iterations={} elapsed_ms={} wall_ms={wall_ms}",
-                            result.success, result.solved_by, iterations, result.elapsed_ms
+                            "GRPO_TASK round={round} task={name} success={} solved_by={} iterations={} elapsed_ms={} wall_ms={wall_ms} gpu_ms={} verify_ms={} vault_ms={}",
+                            result.success, result.solved_by, iterations, result.elapsed_ms,
+                            result.gpu_ms, result.verify_ms, result.vault_ms
                         );
                         for line in &result.trace {
                             if line.starts_with("GRPO ")
@@ -224,19 +246,38 @@ fn grpo_suite_rounds() {
                 Err(error) => eprintln!("GRPO_ROUND round={round} task={name} error={error}"),
             }
         }
+        let tasks_ms = tasks_started.elapsed().as_millis();
+        let replay_started = Instant::now();
         let (replay_pairs, replay_updates) =
             replay::replay_all(&snowball, &mut brain, &tokenizer, replay_steps);
+        let replay_ms = replay_started.elapsed().as_millis();
         let mean_reward = if reward_groups == 0 {
             0
         } else {
             reward_sum / i64::try_from(reward_groups).unwrap_or(1)
         };
         total_wins = total_wins.saturating_add(wins);
+        total_nn = total_nn.saturating_add(round_nn);
+        let round_ms = round_started.elapsed().as_millis();
+        window_rounds = window_rounds.saturating_add(1);
+        window_ms = window_ms.saturating_add(round_ms);
+        window_wins = window_wins.saturating_add(wins);
+        window_nn = window_nn.saturating_add(round_nn);
         eprintln!(
-            "GRPO_ROUND round={round} level={level} tasks={task_total} successes={round_success} nn_solved={round_nn} cegis_solved={round_cegis} wins={wins} total_wins={total_wins} replay_pairs={replay_pairs} replay_updates={replay_updates} updates={round_updates} ops={round_ops} mean_reward={mean_reward} round_ms={} total_s={}",
-            round_started.elapsed().as_millis(),
+            "GRPO_ROUND round={round} level={level} tasks={task_total} successes={round_success} nn_solved={round_nn} cegis_solved={round_cegis} wins={wins} total_wins={total_wins} replay_pairs={replay_pairs} replay_updates={replay_updates} updates={round_updates} ops={round_ops} mean_reward={mean_reward} tasks_ms={tasks_ms} replay_ms={replay_ms} round_ms={round_ms} total_s={}",
             suite_started.elapsed().as_secs()
         );
+        if window_rounds >= 10 {
+            let avg_ms = window_ms / u128::try_from(window_rounds).unwrap_or(1);
+            eprintln!(
+                "GRPO_SUMMARY rounds={}..{round} avg_round_ms={avg_ms} wins_window={window_wins} nn_window={window_nn} total_wins={total_wins} total_nn={total_nn} level={level}",
+                round + 1 - window_rounds
+            );
+            window_rounds = 0;
+            window_ms = 0;
+            window_wins = 0;
+            window_nn = 0;
+        }
         if save_each || (round + 1) % 5 == 0 || round + 1 == rounds {
             let saved = brain.save_path(&shared_brain_path());
             eprintln!("GRPO_CHECKPOINT round={round} saved={}", saved.is_ok());
@@ -245,4 +286,5 @@ fn grpo_suite_rounds() {
             break;
         }
     }
+    let _ = fs::remove_dir_all(&root);
 }

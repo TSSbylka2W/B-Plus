@@ -298,6 +298,7 @@ mod neuro_agent_react_util;
 mod cegis_bplus;
 mod cegis_bplus_asserts;
 mod cegis_rust;
+mod cegis_sft;
 mod neuro_agent_cegis;
 mod neuro_agent_cegis_expr;
 mod neuro_agent_cegis_if;

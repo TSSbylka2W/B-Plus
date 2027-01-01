@@ -55,10 +55,37 @@ pub fn train_brain(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport 
     } else {
         train_cpu(model, ops)
     };
-    let mut layers: Vec<usize> = ops.iter().map(|op| op.layer).collect();
-    layers.sort_unstable();
-    layers.dedup();
-    crate::gpu_resident::invalidate_token_logits(&layers);
+    let n = model.shape.neurons.max(1);
+    let mut grouped: Vec<(usize, Vec<usize>)> = Vec::new();
+    for op in ops {
+        if op.delta == 0 || op.layer >= model.shape.layers {
+            continue;
+        }
+        let row = op.index / n;
+        if row >= n {
+            continue;
+        }
+        if let Some(slot) = grouped.iter_mut().find(|item| item.0 == op.layer) {
+            slot.1.push(row);
+        } else {
+            grouped.push((op.layer, vec![row]));
+        }
+    }
+    let mut full: Vec<usize> = Vec::new();
+    let mut rows_only: Vec<(usize, Vec<usize>)> = Vec::new();
+    for (layer, mut rows) in grouped {
+        rows.sort_unstable();
+        rows.dedup();
+        if rows.len().saturating_mul(8) >= n {
+            full.push(layer);
+        } else {
+            rows_only.push((layer, rows));
+        }
+    }
+    if !full.is_empty() {
+        crate::gpu_resident::invalidate_token_logits(&full);
+    }
+    crate::gpu_resident::invalidate_token_logits_rows(&rows_only);
     report
 }
 

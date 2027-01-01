@@ -13,6 +13,7 @@ mod clock;
 mod error;
 mod event;
 mod ffi;
+mod hybrid;
 mod jit;
 pub mod nvcuda;
 mod platform;

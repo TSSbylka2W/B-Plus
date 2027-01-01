@@ -2,7 +2,7 @@
   "name": "bplus",
   "displayName": "B-Plus",
   "description": "B-Plus language support: syntax highlighting, language configuration, compiler integration (build/run/test/check) and LSP diagnostics",
-  "version": "0.3.0",
+  "version": "0.0.0-10",
   "publisher": "bplus",
   "license": "MIT",
   "engines": {
@@ -61,6 +61,22 @@
       {
         "command": "bplus.check",
         "title": "B-Plus: Check (verify all layers)"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "bplus",
+        "required": ["task"],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "bpc subcommand: build, run, check, strict or test"
+          },
+          "file": {
+            "type": "string",
+            "description": "Path to the .bplus source file"
+          }
+        }
       }
     ],
     "breakpoints": [
@@ -124,12 +140,12 @@
       "properties": {
         "bplus.bpcPath": {
           "type": "string",
-          "default": "bpc",
+          "default": "C:\\B-Plus\\target\\release\\bpc.exe",
           "description": "Path to the bpc compiler executable"
         },
         "bplus.lspPath": {
           "type": "string",
-          "default": "",
+          "default": "C:\\B-Plus\\target\\release\\bpc-lsp.exe",
           "description": "Optional path to the B-Plus language server executable; leave empty to disable"
         },
         "bplus.diagnostics": {

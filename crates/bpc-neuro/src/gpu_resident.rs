@@ -77,6 +77,35 @@ fn take_dirty() -> Vec<usize> {
     std::mem::take(&mut *shared)
 }
 
+fn dirty_rows_slot() -> &'static Mutex<Vec<(usize, Vec<usize>)>> {
+    static ROWS: OnceLock<Mutex<Vec<(usize, Vec<usize>)>>> = OnceLock::new();
+    ROWS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub fn invalidate_token_logits_rows(layers: &[(usize, Vec<usize>)]) {
+    if layers.is_empty() {
+        return;
+    }
+    let mut guard = dirty_rows_slot()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for (layer, rows) in layers {
+        if let Some(slot) = guard.iter_mut().find(|item| item.0 == *layer) {
+            slot.1.extend(rows.iter().copied());
+        } else {
+            guard.push((*layer, rows.clone()));
+        }
+    }
+    STALE.store(true, Ordering::SeqCst);
+}
+
+fn take_dirty_rows() -> Vec<(usize, Vec<usize>)> {
+    let mut shared = dirty_rows_slot()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::take(&mut *shared)
+}
+
 fn cache_slot() -> &'static Mutex<Option<Arc<GpuTokenLogits>>> {
     TOKEN_LOGITS.get_or_init(|| Mutex::new(None))
 }
@@ -109,6 +138,14 @@ fn patch_existing(
             return false;
         }
     }
+    for (layer, rows) in take_dirty_rows() {
+        if !matches!(
+            engine.patch_rows(brain.layer(layer), layer, &rows),
+            Ok(true)
+        ) {
+            return false;
+        }
+    }
     true
 }
 
@@ -118,9 +155,6 @@ pub fn token_logits(brain: &BrainModel, vocab: usize) -> Option<Arc<GpuTokenLogi
         return None;
     }
     let layers = split_layers(brain, vocab)?;
-    if neurons < 512 {
-        return build_engine(neurons, vocab, &layers.active, &layers.rest, &layers.order);
-    }
     let slot = cache_slot();
     let mut guard = slot
         .lock()
@@ -132,6 +166,7 @@ pub fn token_logits(brain: &BrainModel, vocab: usize) -> Option<Arc<GpuTokenLogi
         if !kept {
             *guard = None;
             let _ = take_dirty();
+            let _ = take_dirty_rows();
         }
     }
     let total = layers.active.len().saturating_add(layers.rest.len());

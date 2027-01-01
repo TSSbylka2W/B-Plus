@@ -17,6 +17,8 @@ pub fn declaration(kind: BuiltinFunction) -> &'static str {
         BuiltinFunction::ParallelBatch => {
             "declare i64 @bpc_rt_parallel_batch(i64, i64, ptr, i64, ptr)"
         }
+        BuiltinFunction::HybridStart => "declare i64 @bpc_rt_hybrid_start(ptr, i64, ptr, ptr, i64)",
+        BuiltinFunction::HybridFinish => "declare i64 @bpc_rt_hybrid_finish(i64, ptr)",
         _ => "",
     }
 }
@@ -43,6 +45,8 @@ impl FnEmitter<'_> {
                 Ok(())
             }
             BuiltinFunction::ParallelBatch => self.emit_parallel_batch(dest, args),
+            BuiltinFunction::HybridStart => self.emit_hybrid_start(dest, args),
+            BuiltinFunction::HybridFinish => self.emit_hybrid_finish(dest, args),
             _ => Err(LlvmError::new(format!(
                 "LLVM backend does not support system builtin `{}`",
                 kind.name()
@@ -156,6 +160,47 @@ impl FnEmitter<'_> {
         let result = self.fresh();
         self.push(format!(
             "  {result} = call i64 {name}(i64 {count}, i64 {workers}, ptr {shared}, i64 {scratch_bytes}, ptr {step})"
+        ));
+        if let Some(dest) = dest {
+            self.store_reg_typed(dest, result, I64);
+        }
+        Ok(())
+    }
+
+    fn emit_hybrid_start(
+        &mut self,
+        dest: Option<MirVReg>,
+        args: &[MirVReg],
+    ) -> Result<(), LlvmError> {
+        Self::system_arity(BuiltinFunction::HybridStart, args, 5)?;
+        let ptx = self.load_ptr(args[0]);
+        let ptx_len = self.load_i64(args[1]);
+        let src = self.load_ptr(args[2]);
+        let dst = self.load_ptr(args[3]);
+        let gpu_count = self.load_i64(args[4]);
+        let name = runtime_name(BuiltinFunction::HybridStart);
+        let result = self.fresh();
+        self.push(format!(
+            "  {result} = call i64 {name}(ptr {ptx}, i64 {ptx_len}, ptr {src}, ptr {dst}, i64 {gpu_count})"
+        ));
+        if let Some(dest) = dest {
+            self.store_reg_typed(dest, result, I64);
+        }
+        Ok(())
+    }
+
+    fn emit_hybrid_finish(
+        &mut self,
+        dest: Option<MirVReg>,
+        args: &[MirVReg],
+    ) -> Result<(), LlvmError> {
+        Self::system_arity(BuiltinFunction::HybridFinish, args, 2)?;
+        let handle = self.load_i64(args[0]);
+        let dst = self.load_ptr(args[1]);
+        let name = runtime_name(BuiltinFunction::HybridFinish);
+        let result = self.fresh();
+        self.push(format!(
+            "  {result} = call i64 {name}(i64 {handle}, ptr {dst})"
         ));
         if let Some(dest) = dest {
             self.store_reg_typed(dest, result, I64);

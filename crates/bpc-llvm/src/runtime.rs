@@ -74,6 +74,8 @@ pub fn supported(kind: BuiltinFunction) -> bool {
             | BuiltinFunction::BspRun
             | BuiltinFunction::AvailableParallelism
             | BuiltinFunction::ParallelBatch
+            | BuiltinFunction::HybridStart
+            | BuiltinFunction::HybridFinish
     ) || crate::runtime_io::handles(kind)
 }
 
@@ -101,6 +103,8 @@ pub fn builtin_arg_is_ptr(kind: BuiltinFunction, index: usize) -> bool {
         | BuiltinFunction::MemCopy => index == 0 || index == 1,
         BuiltinFunction::MemFindPattern => index == 0 || index == 2,
         BuiltinFunction::ParallelBatch => index == 2 || index == 4,
+        BuiltinFunction::HybridStart => index == 0 || index == 2 || index == 3,
+        BuiltinFunction::HybridFinish => index == 1,
         _ => crate::runtime_io::arg_is_ptr(kind, index),
     }
 }

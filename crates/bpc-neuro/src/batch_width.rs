@@ -1,6 +1,15 @@
 pub const MICRO_CPU_BATCH: usize = 4;
 pub const MICRO_GPU_BATCH: usize = 256;
 pub const MICRO_VERIFY_TOP: usize = 4;
+pub const FAST_BATCH: usize = 64;
+
+pub fn fast_pass_width(requested: usize, gpu: bool) -> usize {
+    if gpu {
+        requested.clamp(1, FAST_BATCH)
+    } else {
+        requested.clamp(1, 16)
+    }
+}
 
 pub fn gpu_ready(attention: bool, layers: usize, neurons: usize, vocab: usize) -> bool {
     attention && layers >= 4 && neurons == vocab && neurons > 0

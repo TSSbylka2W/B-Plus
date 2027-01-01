@@ -46,6 +46,8 @@ mod hlsl;
 mod hlsl_gpu;
 mod hlsl_util;
 mod hybrid;
+mod hybrid_kernel;
+mod hybrid_lower;
 mod init;
 mod llms;
 mod mcp;

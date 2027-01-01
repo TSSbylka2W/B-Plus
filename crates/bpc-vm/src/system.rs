@@ -15,6 +15,8 @@ pub fn builtin(vm: &mut Vm<'_>, kind: BuiltinFunction, args: &[u64]) -> Result<u
         BuiltinFunction::BspRun => bsp_run(vm, args)?,
         BuiltinFunction::AvailableParallelism => available_parallelism(),
         BuiltinFunction::ParallelBatch => parallel_batch(vm, args)?,
+        BuiltinFunction::HybridStart => u64::MAX,
+        BuiltinFunction::HybridFinish => 0,
         _ => return Err(VmError::new("non-system builtin reached system runtime")),
     };
     Ok(value)

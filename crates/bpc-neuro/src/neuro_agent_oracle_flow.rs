@@ -5,7 +5,12 @@ use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_gate;
 use crate::verify_pool::verify_one;
-use crate::verify_pool_types::{CodeLanguage, REWARD_FLOOR_MILLI, Reward, VerifyRequest};
+use crate::verify_pool_types::{
+    CodeLanguage, REWARD_FLOOR_MILLI, Reward, VerifyDiagnostic, VerifyRequest,
+};
+use rayon::prelude::*;
+
+const RUST_TOP_VERIFY: usize = 2;
 
 fn penalize_stub(task: &AgentTask, plan: &TaskPlan, source: &str, reward: Reward) -> Reward {
     if reward.passed || !crate::neuro_agent_filter::stub_source(task, plan, source) {
@@ -75,66 +80,70 @@ fn align_selected(selected: Vec<String>, original: Vec<TaggedSource>) -> Vec<Tag
     out
 }
 
+fn evaluate_source(
+    task: &AgentTask,
+    plan: &TaskPlan,
+    source: String,
+    pre_diag: Vec<VerifyDiagnostic>,
+) -> (String, Reward, bool) {
+    let mut source_slot = source;
+    let reward = if task.language == CodeLanguage::BPlus {
+        initial_reward(task, source_slot.as_str())
+    } else if pre_diag.is_empty() {
+        verify_task_reward(task, source_slot.as_str())
+    } else {
+        Reward::from_diagnostics(pre_diag).with_dense(source_slot.as_str(), task.language)
+    };
+    let (reward, repaired) = repair_candidate(task, reward, &mut source_slot);
+    let gated = penalize_stub(
+        task,
+        plan,
+        source_slot.as_str(),
+        semantic_gate(plan, source_slot.as_str(), &reward),
+    );
+    let baseline = task.seed_source.as_deref();
+    let scored = crate::neuro_agent_opt::efficiency_reward(
+        gated,
+        task.optimize,
+        baseline,
+        source_slot.as_str(),
+    );
+    (source_slot, scored, repaired)
+}
+
 pub fn repair_and_verify(
     task: &AgentTask,
     plan: &TaskPlan,
     sources: &mut Vec<TaggedSource>,
 ) -> (Vec<Reward>, bool) {
     let raw: Vec<String> = sources.iter().map(|item| item.source.clone()).collect();
-    let selected = crate::neuro_agent_filter::select_top(
-        task,
-        plan,
-        raw,
-        crate::neuro_agent_filter::TOP_VERIFY,
-    );
+    let limit = if task.language == CodeLanguage::Rust {
+        RUST_TOP_VERIFY
+    } else {
+        crate::neuro_agent_filter::TOP_VERIFY
+    };
+    let selected = crate::neuro_agent_filter::select_top(task, plan, raw, limit);
     let aligned = align_selected(selected, std::mem::take(sources));
     sources.extend(aligned);
     let total = sources.len();
-    let prechecked = if task.language == CodeLanguage::Rust {
-        let raw_sources: Vec<String> = sources.iter().map(|item| item.source.clone()).collect();
-        crate::iron_oracle::precheck_task_batch(
-            task,
-            &raw_sources,
-            crate::verify_pool::DEFAULT_WORKERS,
-        )
-    } else {
-        vec![Vec::new(); total]
-    };
+    let evaluated: Vec<(String, Reward, bool)> = (0..total)
+        .into_par_iter()
+        .map(|index| {
+            let source = sources
+                .get(index)
+                .map(|item| item.source.clone())
+                .unwrap_or_default();
+            evaluate_source(task, plan, source, Vec::new())
+        })
+        .collect();
     let mut checked = Vec::with_capacity(total);
     let mut repaired_inline = false;
-    for index in 0..total {
-        let Some(item) = sources.get_mut(index) else {
-            continue;
-        };
-        let reward = if task.language == CodeLanguage::BPlus {
-            initial_reward(task, item.source.as_str())
-        } else {
-            let pre_diag = prechecked.get(index).cloned().unwrap_or_default();
-            if pre_diag.is_empty() {
-                let request =
-                    VerifyRequest::new(task.language, &task.target_file, item.source.as_str());
-                let syntax = verify_one(&request);
-                if syntax.passed {
-                    verify_task_reward(task, item.source.as_str())
-                } else {
-                    syntax
-                }
-            } else {
-                Reward::from_diagnostics(pre_diag)
-                    .with_dense(item.source.as_str(), task.language)
-            }
-        };
-        let (reward, repaired) = repair_candidate(task, reward, &mut item.source);
+    for (index, (source, scored, repaired)) in evaluated.into_iter().enumerate() {
         repaired_inline = repaired_inline || repaired;
-        let gated = penalize_stub(task, plan, &item.source, semantic_gate(plan, &item.source, &reward));
-        let baseline = task.seed_source.as_deref();
-        let scored = crate::neuro_agent_opt::efficiency_reward(
-            gated,
-            task.optimize,
-            baseline,
-            &item.source,
-        );
         let passed = scored.passed;
+        if let Some(item) = sources.get_mut(index) {
+            item.source = source;
+        }
         checked.push(scored);
         if passed {
             break;

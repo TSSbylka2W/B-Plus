@@ -190,6 +190,17 @@ fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String
     out
 }
 
+pub fn expand_group(task: &AgentTask, source: &str, limit: usize) -> Vec<String> {
+    if task.language != CodeLanguage::BPlus || source.is_empty() || limit == 0 {
+        return Vec::new();
+    }
+    let mut pool = Vec::new();
+    numeric_neighbors(source, &mut pool);
+    operator_neighbors(source, &mut pool);
+    pool.truncate(limit);
+    pool
+}
+
 pub fn augment(task: &AgentTask, sources: &mut Vec<TaggedSource>, checked: &mut Vec<Reward>) -> usize {
     if task.language != CodeLanguage::BPlus || sources.is_empty() || sources.len() != checked.len() {
         return 0;

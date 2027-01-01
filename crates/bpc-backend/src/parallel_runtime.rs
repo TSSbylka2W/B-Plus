@@ -49,6 +49,8 @@ pub fn emit_posix(asm: &mut Assembler, kind: BuiltinFunction) -> bool {
     match kind {
         BuiltinFunction::AvailableParallelism => posix_parallelism(asm),
         BuiltinFunction::ParallelBatch => posix_batch(asm),
+        BuiltinFunction::HybridStart => refuse_start(asm),
+        BuiltinFunction::HybridFinish => refuse_finish(asm),
         _ => return false,
     }
     true
@@ -63,9 +65,21 @@ pub fn emit_win(
     match kind {
         BuiltinFunction::AvailableParallelism => win_parallelism(asm, layout, imports),
         BuiltinFunction::ParallelBatch => win_batch(asm),
+        BuiltinFunction::HybridStart => refuse_start(asm),
+        BuiltinFunction::HybridFinish => refuse_finish(asm),
         _ => return false,
     }
     true
+}
+
+fn refuse_start(asm: &mut Assembler) {
+    asm.mov_imm64(Reg::Rax, u64::MAX);
+    asm.ret();
+}
+
+fn refuse_finish(asm: &mut Assembler) {
+    asm.zero_reg(Reg::Rax);
+    asm.ret();
 }
 
 fn posix_parallelism(asm: &mut Assembler) {

@@ -32,6 +32,18 @@ mod full_mcts;
 #[path = "neuro_agent_snn_batch.rs"]
 mod batch;
 
+pub fn exploration_scale() -> i64 {
+    batch::exploration_scale()
+}
+
+pub fn set_exploration_scale(scale: i64) {
+    batch::set_exploration_scale(scale);
+}
+
+pub fn bump_exploration_scale(step: i64) {
+    batch::bump_exploration_scale(step);
+}
+
 pub const DECODE_MAX_TOKENS: usize = 48;
 const MAX_ATTENTION_STEPS: usize = 512;
 
@@ -220,10 +232,22 @@ pub fn decode_batch(
     let header = header_of(request.signature, request.language);
     let prompt_text = format!("{header} ");
     let prefix_text = format!("{prompt_text}{} {} {}", request.task, request.feedback, request.vault_context);
-    let prefix_tokens: Vec<u32> = tokenizer.encode(&prefix_text).into_iter().take(MAX_ATTENTION_STEPS).collect();
+    let enc_start = std::time::Instant::now();
+    let prefix_tokens: Vec<u32> = crate::neuro_agent_setup_cache::prefix_tokens(&prefix_text, tokenizer, MAX_ATTENTION_STEPS);
+    let enc_ms = enc_start.elapsed().as_millis();
+    let seed_start = std::time::Instant::now();
     let contract = merge_language(parse_contract(request.signature), request.language);
-    let events = prompt_events(tokenizer, request, &prompt_text);
+    let events_key = format!(
+        "{prompt_text}\u{1}{}\u{1}{}\u{1}{}",
+        request.task, request.feedback, request.vault_context
+    );
+    let events = crate::neuro_agent_setup_cache::cached_events(
+        &events_key,
+        MAX_ATTENTION_STEPS,
+        || prompt_events(tokenizer, request, &prompt_text),
+    );
     let (backend, state) = attention_seed(attention, &events, batch);
+    let seed_ms = seed_start.elapsed().as_millis();
     let trace = crate::neuro_agent_origin::bench_trace();
     let engine_start = std::time::Instant::now();
     let gpu_logits = if attention.is_some() {
@@ -238,7 +262,7 @@ pub fn decode_batch(
     let prefix_ms = prefix_start.elapsed().as_millis();
     if trace {
         eprintln!(
-            "timing decode_setup prefix_tokens={} engine_ms={engine_ms} prefix_ms={prefix_ms}",
+            "timing decode_setup prefix_tokens={} enc_ms={enc_ms} seed_ms={seed_ms} engine_ms={engine_ms} prefix_ms={prefix_ms}",
             prefix_tokens.len()
         );
     }

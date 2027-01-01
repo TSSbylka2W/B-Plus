@@ -75,19 +75,35 @@ fn build_beams(input: &BatchInput<'_>) -> (Vec<Beam>, Vec<u32>) {
     (beams, seeds)
 }
 
+static EXPLORE_SCALE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1000);
+
+pub fn exploration_scale() -> i64 {
+    EXPLORE_SCALE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_exploration_scale(scale: i64) {
+    EXPLORE_SCALE.store(scale.clamp(500, 8000), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn bump_exploration_scale(step: i64) {
+    let current = exploration_scale();
+    set_exploration_scale(current.saturating_add(step));
+}
+
 fn lane_temperature(index: usize, batch: usize) -> i64 {
     let low = (batch / 16).max(1);
     let mid = (batch / 2).max(low);
     let high = (batch * 3 / 4).max(mid);
-    if index < low {
-        120
+    let base: i64 = if index < low {
+        500
     } else if index < mid {
-        1000
+        2000
     } else if index < high {
-        3000
+        5000
     } else {
-        7000
-    }
+        12000
+    };
+    base.saturating_mul(exploration_scale()) / 1000
 }
 
 fn choose_all(
@@ -215,7 +231,9 @@ pub(super) fn decode_batch_gpu(input: &BatchInput<'_>) -> Option<Vec<String>> {
         return None;
     }
     let neurons = usize_to_u32(input.brain.shape.neurons);
+    let build_start = std::time::Instant::now();
     let (mut beams, seeds) = build_beams(input);
+    let build_ms = build_start.elapsed().as_millis();
     let trace = crate::neuro_agent_origin::bench_trace();
     let vocab = input.tokenizer.len();
     let mut choose_ns = 0_u128;
@@ -244,9 +262,10 @@ pub(super) fn decode_batch_gpu(input: &BatchInput<'_>) -> Option<Vec<String>> {
     }
     if trace {
         eprintln!(
-            "timing decode_gpu steps={steps} rows={row_total} choose_ms={} rows_ms={}",
+            "timing decode_gpu steps={steps} rows={row_total} build_ms={build_ms} choose_ms={} rows_ms={} total_ms={}",
             choose_ns / 1_000_000,
-            rows_ns / 1_000_000
+            rows_ns / 1_000_000,
+            build_start.elapsed().as_millis()
         );
     }
     Some(

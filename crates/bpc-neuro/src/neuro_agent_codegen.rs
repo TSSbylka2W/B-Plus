@@ -110,6 +110,8 @@ pub fn generate_sources_tagged(request: &CodeGenRequest<'_>) -> (String, Vec<Tag
     );
     let width = if request.micro {
         crate::batch_width::micro_width(gpu)
+    } else if request.task.batch == crate::batch_width::FAST_BATCH {
+        crate::batch_width::fast_pass_width(request.batch, gpu)
     } else {
         crate::batch_width::width(request.batch, gpu)
     };

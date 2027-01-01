@@ -1,5 +1,5 @@
 use crate::brain_distill::{DistillConfig, DistillExample};
-use crate::brain_distill_eval::{LogitSource, advance, best_other, pre_key};
+use crate::brain_distill_eval::{advance, batch_logits, best_other, pre_key};
 use crate::brain_model::BrainModel;
 use crate::gpu_brain::BrainOp;
 use crate::u32_to_usize;
@@ -14,10 +14,11 @@ fn deposit(ops: &mut BTreeMap<(usize, usize), i32>, key: (usize, usize), delta: 
 }
 
 fn accumulate_example(
-    source: &LogitSource<'_>,
     model: &BrainModel,
     vocab: usize,
     example: &DistillExample,
+    base: Vec<i64>,
+    rows: Vec<Vec<i64>>,
     config: &DistillConfig,
     ops: &mut BTreeMap<(usize, usize), i32>,
 ) {
@@ -26,7 +27,7 @@ fn accumulate_example(
         return;
     }
     let layers = model.response_layers();
-    let mut logits = source.base(&example.prompt, vocab);
+    let mut logits = base;
     if logits.len() != vocab {
         return;
     }
@@ -35,7 +36,6 @@ fn accumulate_example(
         pre_keys.insert(pre_key(token, position, n));
     }
     let magnitude = config.learning_rate.clamp(1, config.max_delta.max(1));
-    let rows = source.rows_for(&example.response, example.prompt.len(), vocab);
     for (index, (&target, row)) in example.response.iter().zip(rows).enumerate() {
         let target_index = u32_to_usize(target);
         let Some(&target_logit) = logits.get(target_index) else {
@@ -80,10 +80,14 @@ pub fn collect_epoch_ops(
     examples: &[DistillExample],
     config: &DistillConfig,
 ) -> Vec<BrainOp> {
-    let source = LogitSource::new(model, vocab);
+    let batch = batch_logits(model, vocab, examples);
     let mut ops = BTreeMap::new();
-    for example in examples {
-        accumulate_example(&source, model, vocab, example, config, &mut ops);
+    for ((example, base), rows) in examples
+        .iter()
+        .zip(batch.bases)
+        .zip(batch.rows)
+    {
+        accumulate_example(model, vocab, example, base, rows, config, &mut ops);
     }
     into_brain_ops(ops, config.max_delta)
 }

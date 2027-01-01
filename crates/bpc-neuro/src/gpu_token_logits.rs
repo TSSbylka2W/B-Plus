@@ -176,6 +176,51 @@ impl GpuTokenLogits {
         Ok(true)
     }
 
+    pub fn patch_rows(&self, weights: &[i8], layer: usize, rows: &[usize]) -> Result<bool> {
+        let Some(position) = self.order.iter().position(|item| *item == layer) else {
+            return Ok(false);
+        };
+        let expected = self.neurons.saturating_mul(self.vocab);
+        if weights.len() != expected || self.vocab == 0 {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        let row_bytes = usize_to_u32(self.vocab).div_ceil(4) as usize * 4;
+        if self.vocab % 4 == 0 {
+            let layer_offset = u64::try_from(row_bytes.saturating_mul(self.neurons)).unwrap_or(0)
+                * u64::try_from(position).unwrap_or(0);
+            for &row in rows {
+                let start = row.saturating_mul(self.vocab);
+                let Some(slice) = weights.get(start..start.saturating_add(self.vocab)) else {
+                    continue;
+                };
+                let offset = layer_offset.saturating_add(
+                    u64::try_from(row_bytes.saturating_mul(row)).unwrap_or(0),
+                );
+                if offset.saturating_add(u64::try_from(row_bytes).unwrap_or(0)) > self.weight_bytes {
+                    continue;
+                }
+                let bytes: Vec<u8> = slice
+                    .iter()
+                    .map(|weight| u8::from_ne_bytes(weight.to_ne_bytes()))
+                    .collect();
+                self.context.queue.write_buffer(&self.weights, offset, &bytes);
+            }
+            return Ok(true);
+        }
+        let bytes = pack_weights(weights, self.vocab);
+        let layer_bytes = u64::try_from(bytes.len()).unwrap_or(0);
+        let offset = layer_bytes.saturating_mul(u64::try_from(position).unwrap_or(0));
+        if offset.saturating_add(layer_bytes) > self.weight_bytes {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        self.context.queue.write_buffer(&self.weights, offset, &bytes);
+        Ok(true)
+    }
+
     pub fn rewrite_weights(&self, active: &[&[i8]], rest: &[&[i8]]) -> Result<()> {
         let expected = self.neurons.saturating_mul(self.vocab);
         let layers: Vec<&[i8]> = active.iter().chain(rest.iter()).copied().collect();

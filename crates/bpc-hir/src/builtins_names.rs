@@ -206,6 +206,8 @@ impl BuiltinFunction {
             Self::GpuAtomicAddI64 => "gpu_atomic_add_i64",
             Self::GpuAtomicAddF32 => "gpu_atomic_add_f32",
             Self::GpuAtomicCasI64 => "gpu_atomic_cas_i64",
+            Self::HybridStart => "hybrid_start",
+            Self::HybridFinish => "hybrid_finish",
             _ => "",
         }
     }

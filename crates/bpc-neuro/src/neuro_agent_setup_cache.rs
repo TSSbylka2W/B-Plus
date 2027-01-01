@@ -93,6 +93,32 @@ pub fn prefix_tokens(text: &str, tokenizer: &CodeTokenizer, limit: usize) -> Vec
     tokens
 }
 
+fn events_cache() -> &'static Mutex<HashMap<u64, Vec<u32>>> {
+    static CACHE: OnceLock<Mutex<HashMap<u64, Vec<u32>>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn cached_events(key_text: &str, limit: usize, build: impl FnOnce() -> Vec<u32>) -> Vec<u32> {
+    let mut hasher = DefaultHasher::new();
+    key_text.hash(&mut hasher);
+    limit.hash(&mut hasher);
+    let key = hasher.finish();
+    if let Ok(guard) = events_cache().lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return hit.clone();
+    }
+    let mut events = build();
+    events.truncate(limit);
+    if let Ok(mut guard) = events_cache().lock() {
+        if guard.len() >= 512 {
+            guard.clear();
+        }
+        guard.insert(key, events.clone());
+    }
+    events
+}
+
 pub fn assemble(
     cached: CachedSetup,
     tokenizer: CodeTokenizer,

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 mod gate;
 pub(super) use gate::acquire;
 
-pub(super) const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
-pub(super) const TEST_TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const COMPILE_TIMEOUT: Duration = Duration::from_secs(6);
+pub(super) const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(super) fn oracle_dir() -> Option<PathBuf> {
     if let Ok(path) = std::env::var("BPC_NEURO_ORACLE_DIR") {

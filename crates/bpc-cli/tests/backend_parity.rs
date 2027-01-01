@@ -1,6 +1,6 @@
 use bpc_hir::{BuiltinFunction, SYSTEM_BUILTINS};
 
-fn expected_system_builtins() -> [BuiltinFunction; 6] {
+fn expected_system_builtins() -> [BuiltinFunction; 8] {
     [
         BuiltinFunction::AppendFile,
         BuiltinFunction::MmapOpen,
@@ -8,6 +8,8 @@ fn expected_system_builtins() -> [BuiltinFunction; 6] {
         BuiltinFunction::BspRun,
         BuiltinFunction::AvailableParallelism,
         BuiltinFunction::ParallelBatch,
+        BuiltinFunction::HybridStart,
+        BuiltinFunction::HybridFinish,
     ]
 }
 

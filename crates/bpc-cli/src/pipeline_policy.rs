@@ -107,6 +107,28 @@ fn scope_mask(program: &MirProgram, policy: &ScopePolicy) -> u8 {
     mask
 }
 
+fn apply_hybrid_override(program: &MirProgram, scope: &mut ScopePolicy) {
+    let Ok(raw) = std::env::var("BPC_HYBRID_PERCENT") else {
+        return;
+    };
+    let Ok(percent) = raw.trim().parse::<u8>() else {
+        return;
+    };
+    if percent == 0 || percent > 100 {
+        return;
+    }
+    for function in &program.functions {
+        for item in bpc_mir::find_loops(function) {
+            scope.devices.insert(
+                (function.name.clone(), item.header),
+                bpc_mir::TargetDevice::HybridSplit {
+                    gpu_percent: percent,
+                },
+            );
+        }
+    }
+}
+
 pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<Diagnostic>> {
     let root = workspace_root();
     let instrument = profile_instrument_enabled();
@@ -122,13 +144,21 @@ pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<
     let options = bpc_neuro::opt_twist::select_options(&root, mir);
     let empty = bpc_mir::Profile::new();
     let active_profile = profile.as_ref().unwrap_or(&empty);
-    let scope = bpc_neuro::opt_twist::select_program_policy_with_source(
+    let mut scope = bpc_neuro::opt_twist::select_program_policy_with_source(
         &root,
         mir,
         profile.as_ref(),
         Some(std::path::Path::new(file)),
     );
+    apply_hybrid_override(mir, &mut scope);
     let backup = mir.clone();
+    let lowered = crate::hybrid_lower::lower_program(mir, &scope);
+    if lowered > 0 && bpc_mir::verify_program(mir, file).is_err() {
+        *mir = backup.clone();
+    }
+    if std::env::var("BPC_HYBRID_DEBUG").is_ok() {
+        eprintln!("hybrid lowered={lowered}");
+    }
     bpc_mir::optimize_program_with_scope(mir, active_profile, &scope);
     if bpc_mir::verify_program(mir, file).is_ok() {
         let mask = protection_mask(mir, options) | scope_mask(mir, &scope);

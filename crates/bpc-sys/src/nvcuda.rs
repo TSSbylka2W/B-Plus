@@ -107,6 +107,14 @@ struct DriverApi {
     event_record: unsafe extern "system" fn(*mut c_void, *mut c_void) -> c_int,
     event_synchronize: unsafe extern "system" fn(*mut c_void) -> c_int,
     event_elapsed_time: unsafe extern "system" fn(*mut f32, *mut c_void, *mut c_void) -> c_int,
+    host_alloc: unsafe extern "system" fn(*mut *mut c_void, usize, u32) -> c_int,
+    host_free: unsafe extern "system" fn(*mut c_void) -> c_int,
+    stream_create: unsafe extern "system" fn(*mut *mut c_void, u32) -> c_int,
+    stream_destroy: unsafe extern "system" fn(*mut c_void) -> c_int,
+    stream_synchronize: unsafe extern "system" fn(*mut c_void) -> c_int,
+    memcpy_h2d_async:
+        unsafe extern "system" fn(u64, *const c_void, usize, *mut c_void) -> c_int,
+    memcpy_d2h_async: unsafe extern "system" fn(*mut c_void, u64, usize, *mut c_void) -> c_int,
 }
 
 fn symbol<T>(handle: *mut c_void, names: &[&str], operation: &'static str) -> Result<T, SysError> {
@@ -163,6 +171,25 @@ impl DriverApi {
             event_record: symbol(handle, &["cuEventRecord"], "cuEventRecord")?,
             event_synchronize: symbol(handle, &["cuEventSynchronize"], "cuEventSynchronize")?,
             event_elapsed_time: symbol(handle, &["cuEventElapsedTime"], "cuEventElapsedTime")?,
+            host_alloc: symbol(handle, &["cuMemHostAlloc"], "cuMemHostAlloc")?,
+            host_free: symbol(handle, &["cuMemFreeHost"], "cuMemFreeHost")?,
+            stream_create: symbol(handle, &["cuStreamCreate"], "cuStreamCreate")?,
+            stream_destroy: symbol(
+                handle,
+                &["cuStreamDestroy_v2", "cuStreamDestroy"],
+                "cuStreamDestroy",
+            )?,
+            stream_synchronize: symbol(handle, &["cuStreamSynchronize"], "cuStreamSynchronize")?,
+            memcpy_h2d_async: symbol(
+                handle,
+                &["cuMemcpyHtoDAsync_v2", "cuMemcpyHtoDAsync"],
+                "cuMemcpyHtoDAsync",
+            )?,
+            memcpy_d2h_async: symbol(
+                handle,
+                &["cuMemcpyDtoHAsync_v2", "cuMemcpyDtoHAsync"],
+                "cuMemcpyDtoHAsync",
+            )?,
         })
     }
 }
@@ -216,5 +243,6 @@ pub struct CudaEvent<'a> {
 
 #[cfg(test)]
 mod tests;
+mod nvcuda_async;
 mod nvcuda_part1;
 mod nvcuda_part2;

@@ -11,7 +11,7 @@ use crate::neuro_agent_react_state::{
 use crate::neuro_agent_react_reward::candidate_dense_reward;
 use crate::neuro_agent_react_util::{one_line, trace_repairs};
 use crate::neuro_agent_semantic::semantic_summary;
-use crate::spiking_attention::SpikingAttention;
+use crate::neuro_agent_setup_cache::{CachedSetup, ReactSetup};
 use crate::vault_bridge::vault_slice_for;
 use crate::verify_pool::best_index;
 use crate::Result;
@@ -65,29 +65,17 @@ fn apply_optimization_meta(
     }
 }
 
-struct ReactSetup {
-    tokenizer: CodeTokenizer,
-    attention: Option<&'static SpikingAttention>,
-    meta: AgentMeta,
-    plan: TaskPlan,
-    vault_text: String,
-    helper_source: String,
-    pipeline: String,
-    edit_base: Option<String>,
-}
-
 fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup {
-    let trace = crate::neuro_agent_origin::bench_trace();
-    let start = Instant::now();
     let tokenizer = CodeTokenizer::seeded();
     let attention = crate::gpu_resident::attention();
-    let tok_ms = elapsed_ms(start);
+    let key = crate::neuro_agent_setup_cache::setup_key(root, task);
+    if let Some(cached) = crate::neuro_agent_setup_cache::get(&key) {
+        return crate::neuro_agent_setup_cache::assemble(cached, tokenizer, attention);
+    }
     let mut meta = AgentMeta::default();
     let (slice, plan) = query_and_plan(root, task, &mut meta);
-    let plan_ms = elapsed_ms(start);
     let base_context =
         crate::vault_l6::merged_context(root, task, &slice.context, &mut meta.trace);
-    let l6_ms = elapsed_ms(start);
     let bottom_up = crate::bottom_up_steps::synthesize_bottom_up(
         root,
         task,
@@ -97,33 +85,22 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
         &base_context,
         &mut meta,
     );
-    let bottom_ms = elapsed_ms(start);
     let vault_text = if bottom_up.context.trim().is_empty() {
         base_context
     } else {
         format!("{base_context}\n{}", bottom_up.context)
     };
     let edit_base = crate::neuro_agent_edit::read_edit_base(root, task);
-    let edit_ms = elapsed_ms(start);
-    if trace {
-        eprintln!(
-            "timing setup tok_ms={tok_ms} plan_ms={} l6_ms={} bottom_ms={} edit_ms={edit_ms} bottom_steps={}",
-            plan_ms.saturating_sub(tok_ms),
-            l6_ms.saturating_sub(plan_ms),
-            bottom_ms.saturating_sub(l6_ms),
-            bottom_up.results.len()
-        );
-    }
-    ReactSetup {
-        tokenizer,
-        attention,
+    let cached = CachedSetup {
         meta,
         plan,
         vault_text,
         helper_source: bottom_up.helper_source,
         pipeline: bottom_up.pipeline,
         edit_base,
-    }
+    };
+    crate::neuro_agent_setup_cache::store(key, cached.clone());
+    crate::neuro_agent_setup_cache::assemble(cached, tokenizer, attention)
 }
 
 fn apply_grpo_update(
@@ -146,6 +123,17 @@ fn apply_grpo_update(
         })
         .collect();
     samples.sort_by_key(|item| std::cmp::Reverse(item.0));
+    if task.language == crate::verify_pool_types::CodeLanguage::BPlus && samples.len() < 8 {
+        if let Some((_, top)) = samples.first().cloned() {
+            let pool = crate::cegis_bplus::expand_group(task, &top, 6);
+            let verdicts = crate::iron_oracle::verify_task_batch(task, &pool, 4);
+            for (source, reward) in pool.into_iter().zip(verdicts) {
+                let dense = candidate_dense_reward(task, plan, &source, &reward);
+                samples.push((dense, source));
+            }
+            samples.sort_by_key(|item| std::cmp::Reverse(item.0));
+        }
+    }
     samples.truncate(crate::grpo::GROUP_SIZE);
     meta.token_count = samples.iter().map(|(_, source)| source.len()).sum();
     let group: Vec<crate::grpo::GrpoSample> = samples
@@ -207,6 +195,7 @@ pub fn run_react(
     let setup = setup_react(root, task, brain);
     let ReactSetup { tokenizer, attention, mut meta, plan, vault_text, helper_source, pipeline, edit_base } = setup;
     let started = Instant::now();
+    crate::neuro_agent_snn::set_exploration_scale(1000);
     let mut buffers = ReactBuffers::default();
     let mut stall: Option<(i32, i64)> = None;
     let iterations = task.iterations.clamp(1, 8);
@@ -253,6 +242,9 @@ pub fn run_react(
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
         let report = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
         buffers.last_updates = report.updates;
+        if report.advantage_sum == 0 && !best_reward.passed {
+            crate::neuro_agent_snn::bump_exploration_scale(700);
+        }
         let stall_key = (report.mean_reward_milli, report.advantage_sum);
         meta.trace.push(format!(
             "Verify iteration={} reward={} passed={} semantic={}",
@@ -263,6 +255,19 @@ pub fn run_react(
         ));
         trace_repairs(&mut meta, iteration, repaired_before, repaired_inline);
         if best_reward.passed {
+            crate::neuro_agent_snn::set_exploration_scale(1000);
+            if buffers.last_origin.label() != "nn" {
+                crate::cegis_sft::refine(
+                    task,
+                    brain,
+                    &tokenizer,
+                    attention,
+                    &vault_text,
+                    &buffers.feedback_text,
+                    &best_source,
+                    &mut meta.trace,
+                );
+            }
             return finish_success(root, task, &mut meta, started, iteration, &best_source, &buffers);
         }
         if stall == Some(stall_key) {

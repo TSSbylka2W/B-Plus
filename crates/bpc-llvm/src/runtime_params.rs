@@ -5,6 +5,8 @@ pub fn param_types(kind: BuiltinFunction) -> Vec<&'static str> {
     match kind {
         BuiltinFunction::AvailableParallelism => Vec::new(),
         BuiltinFunction::ParallelBatch => vec![I64, I64, PTR, I64, PTR],
+        BuiltinFunction::HybridStart => vec![PTR, I64, PTR, PTR, I64],
+        BuiltinFunction::HybridFinish => vec![I64, PTR],
         BuiltinFunction::Print
         | BuiltinFunction::Len
         | BuiltinFunction::Strlen

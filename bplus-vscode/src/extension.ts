@@ -1,4 +1,4 @@
-import * as vscode from "vscode";
+﻿import * as vscode from "vscode";
 import * as cp from "child_process";
 
 let lsp: BplusLspClient | undefined;
@@ -6,7 +6,7 @@ const diags = vscode.languages.createDiagnosticCollection("bplus");
 
 export function activate(ctx: vscode.ExtensionContext): void {
     const cfg = vscode.workspace.getConfiguration("bplus");
-    const bpc = cfg.get<string>("bpcPath", "C:\\B-Plus\\target\\debug\\bpc.exe");
+    const bpc = cfg.get<string>("bpcPath", "C:\\B-Plus\\target\\release\\bpc.exe");
 
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.build", () => runInTerminal(bpc, "build")));
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.run", () => runInTerminal(bpc, "run")));
@@ -15,9 +15,21 @@ export function activate(ctx: vscode.ExtensionContext): void {
 
     ctx.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("bplus", {
         createDebugAdapterDescriptor(session: vscode.DebugSession) {
-            const exe = vscode.workspace.getConfiguration("bplus").get<string>("bpcPath", "C:\\B-Plus\\target\\debug\\bpc.exe");
+            const exe = vscode.workspace.getConfiguration("bplus").get<string>("bpcPath", "C:\\B-Plus\\target\\release\\bpc.exe");
             const program = String(session.configuration.program ?? "");
             return new vscode.DebugAdapterExecutable(exe, ["dap", program]);
+        },
+    }));
+
+    ctx.subscriptions.push(vscode.tasks.registerTaskProvider("bplus", {
+        provideTasks: () => {
+            const file = activeBplusFile();
+            return file ? ["build", "run", "check", "strict", "test"].map(kind => makeBplusTask(bpc, kind, file)) : [];
+        },
+        resolveTask: (task) => {
+            const def = task.definition as { task?: string; file?: string };
+            if (!def.task || !def.file) return undefined;
+            return makeBplusTask(bpc, def.task, def.file);
         },
     }));
 
@@ -28,7 +40,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
                 const line = doc.lineAt(i).text.trim();
                 if (/^(?:(?:pub|pure|async)\s+)*fn\s+[A-Za-z_]\w*\s*\(/.test(line)) {
                     const r = new vscode.Range(i, 0, i, 0);
-                    lenses.push(new vscode.CodeLens(r, { title: "▶ Run", command: "bplus.run", arguments: [] }));
+                    lenses.push(new vscode.CodeLens(r, { title: "в–¶ Run", command: "bplus.run", arguments: [] }));
                 }
             }
             return lenses;
@@ -41,6 +53,27 @@ export function activate(ctx: vscode.ExtensionContext): void {
     }
 
     ctx.subscriptions.push({ dispose: () => { lsp?.dispose(); diags.dispose(); } });
+}
+
+function activeBplusFile(): string {
+    const doc = vscode.window.activeTextEditor?.document;
+    return doc && doc.languageId === "bplus" ? doc.uri.fsPath : "";
+}
+
+function makeBplusTask(bpc: string, kind: string, file: string): vscode.Task {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    const scope: vscode.WorkspaceFolder | vscode.TaskScope = folder ?? vscode.TaskScope.Global;
+    const task = new vscode.Task(
+        { type: "bplus", task: kind, file },
+        scope,
+        `B-Plus: ${kind}`,
+        "bplus",
+        new vscode.ProcessExecution(bpc, [kind, file]),
+    );
+    if (kind === "build") task.group = vscode.TaskGroup.Build;
+    if (kind === "run") task.group = vscode.TaskGroup.Test;
+    task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Shared, clear: true };
+    return task;
 }
 
 function runInTerminal(bpc: string, command: string): void {
