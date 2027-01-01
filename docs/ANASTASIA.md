@@ -705,3 +705,10 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - package.json 0.3.0: .bplus, один devDependencies, bpcPath по умолчанию bpc.
 - src/extension.ts: CodeLens ловит pub/pure/async fn.
 - Проверки: ConvertFrom-Json для трёх JSON — ok.
+
+## Этап: исправление E0532 на 0 - x и вынос B+ assert-парсера CEGIS (2027-01-01)
+- bpc-strict taint_deps.rs: Subtract больше не нейтрализуется при is_int(left, 0) — eturn (0 - x) теперь даёт реальный dataflow (иначе ложный E0532 и падение PBE).
+- bpc-neuro cegis_bplus_asserts.rs: matching_close/push_assert_case/assert_cases вынесены из cegis_bplus.rs (277 строк).
+- bpc-neuro cegis_bplus.rs: регрессионный тест synthesizes_neg_from_bplus_asserts (verdicts passed).
+- Проверки: cargo test -p bpc-strict --lib (216 ok), cargo test -p bpc-neuro --lib cegis_bplus (ok).
+- Пуш: main -> github (TSSbylka2W) 2f35287, gitlab-main -> origin (bylka2W) ff268f1.

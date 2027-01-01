@@ -1,3 +1,5 @@
+import "../std/limits.bplus"
+
 const ROUNDS: i64 = 20000
 const BUF_LEN: i64 = 1024
 const SORT_LEN: i64 = 64
@@ -70,9 +72,18 @@ fn idle_step(cur: ParseCursor, byte: i64, kind: i64) -> ParseCursor {
     return ParseCursor { mode: MODE_IDLE, acc: (cur.acc * MIX_STEP + byte) & BUDGET_MASK, tokens: cur.tokens, digits: cur.digits }
 }
 
+fn push_digit(acc: i64, byte: i64) -> i64 {
+    let digit: i64 = byte - DIGIT_LOW
+    let scaled: CheckedI64 = checked_mul_i64(left: acc, right: DEC_BASE)
+    if !scaled.ok { return 0 }
+    let added: CheckedI64 = checked_add_i64(left: scaled.value, right: digit)
+    if !added.ok { return 0 }
+    return added.value & BUDGET_MASK
+}
+
 fn number_step(cur: ParseCursor, byte: i64, kind: i64) -> ParseCursor {
     if kind == KIND_NUM {
-        return ParseCursor { mode: MODE_NUM, acc: (cur.acc * DEC_BASE + byte - DIGIT_LOW) & BUDGET_MASK, tokens: cur.tokens, digits: cur.digits + 1 }
+        return ParseCursor { mode: MODE_NUM, acc: push_digit(acc: cur.acc, byte: byte), tokens: cur.tokens, digits: cur.digits + 1 }
     }
     return ParseCursor { mode: MODE_IDLE, acc: (cur.acc ^ byte) & BUDGET_MASK, tokens: cur.tokens + 1, digits: cur.digits }
 }
@@ -103,7 +114,7 @@ fn fill_stream(buf: &mut [1024]i64, rng: i64) -> i64 {
     var next_rng: i64 = rng
     var index: i64 = 0
     while index < BUF_LEN {
-        next_rng = lcg_next(rng: next_rng)
+        next_rng = lcg_next(rng: next_rng ^ buf[index])
         let byte_value: i64 = (next_rng >> SHIFT_FILL) & BYTE_MASK
         buf[index] = byte_value
         index += 1
@@ -125,7 +136,7 @@ fn fill_sort(values: &mut [64]i64, rng: i64, mix_value: i64) -> i64 {
     var next_rng: i64 = rng
     var index: i64 = 0
     while index < SORT_LEN {
-        next_rng = lcg_next(rng: next_rng)
+        next_rng = lcg_next(rng: next_rng ^ values[index])
         let raw_value: i64 = (next_rng >> SHIFT_SORT) & VALUE_MASK
         values[index] = raw_value ^ (mix_value & BUDGET_MASK)
         index += 1
@@ -155,9 +166,9 @@ fn fill_vectors(left: &mut [256]i64, right: &mut [256]i64, rng: i64) -> i64 {
     var next_rng: i64 = rng
     var index: i64 = 0
     while index < VEC_LEN {
-        next_rng = lcg_next(rng: next_rng)
+        next_rng = lcg_next(rng: next_rng ^ left[index])
         left[index] = (next_rng >> SHIFT_LEFT) & DOT_MASK
-        next_rng = lcg_next(rng: next_rng)
+        next_rng = lcg_next(rng: next_rng ^ right[index])
         right[index] = (next_rng >> SHIFT_RIGHT) & BYTE_MASK
         index += 1
     }
