@@ -1,6 +1,6 @@
+use crate::cegis_bplus_asserts::assert_cases;
 use crate::decoder_guard::parse_contract;
 use crate::neuro_agent::AgentTask;
-use crate::neuro_agent_cegis_expr::{Atom, Case, Expected};
 use crate::neuro_agent_codegen_common::header_line;
 use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::verify_pool_types::{CodeLanguage, Reward, VerifyDiagnostic};
@@ -156,83 +156,6 @@ fn pick_next(
     chosen
 }
 
-fn matching_close(text: &str, open: usize) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut depth = 0_i32;
-    let mut index = open;
-    while index < bytes.len() {
-        match bytes[index] {
-            b'(' => depth = depth.saturating_add(1),
-            b')' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-            _ => {}
-        }
-        index = index.saturating_add(1);
-    }
-    None
-}
-
-fn push_assert_case(out: &mut Vec<Case>, inner: &str, params: usize) {
-    let Some((lhs, rhs)) = inner.split_once("==") else {
-        return;
-    };
-    let Some(open) = lhs.find('(') else {
-        return;
-    };
-    let Some(close) = lhs.rfind(')') else {
-        return;
-    };
-    let Some(args_raw) = lhs.get(open.saturating_add(1)..close) else {
-        return;
-    };
-    let mut args = Vec::new();
-    for part in args_raw.split(',') {
-        let Ok(value) = part.trim().parse::<i64>() else {
-            return;
-        };
-        args.push(Atom::Int(value));
-    }
-    if args.len() != params {
-        return;
-    }
-    let Ok(target) = rhs.trim().parse::<i64>() else {
-        return;
-    };
-    let case = Case {
-        args,
-        expected: Expected::Plain(Atom::Int(target)),
-    };
-    if !out.contains(&case) {
-        out.push(case);
-    }
-}
-
-fn assert_cases(diagnostics: &[VerifyDiagnostic], params: usize) -> Vec<Case> {
-    let mut out: Vec<Case> = Vec::new();
-    for diag in diagnostics {
-        let message = diag.message.as_str();
-        let mut offset = 0_usize;
-        while let Some(found) = message
-            .get(offset..)
-            .and_then(|rest| rest.find("assert("))
-        {
-            let at = offset.saturating_add(found).saturating_add("assert".len());
-            let Some(close) = matching_close(message, at) else {
-                break;
-            };
-            if let Some(inner) = message.get(at.saturating_add(1)..close) {
-                push_assert_case(&mut out, inner, params);
-            }
-            offset = close.saturating_add(1);
-        }
-    }
-    out
-}
-
 fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String> {
     let contract = parse_contract(&task.signature);
     let params = contract.params.len();
@@ -317,4 +240,38 @@ pub fn augment(task: &AgentTask, sources: &mut Vec<TaggedSource>, checked: &mut 
     sources.push(TaggedSource::new(current, SourceOrigin::Cegis));
     checked.push(reward);
     1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pbe_sources;
+    use crate::neuro_agent::{AgentTask, QualityPolicy};
+    use crate::verify_pool_types::{CodeLanguage, VerifyDiagnostic};
+
+    #[test]
+    fn synthesizes_neg_from_bplus_asserts() {
+        let tests = "test \"bplus_neg\" {\n    assert(bplus_neg_ab(4) == -4)\n    assert(bplus_neg_ab(0) == 0)\n    assert(bplus_neg_ab(-2) == 2)\n}";
+        let task = AgentTask::new(
+            CodeLanguage::BPlus,
+            "src/pb_neg.bplus",
+            "fn bplus_neg_ab(x: i64) -> i64",
+        )
+        .with_spec("Return the arithmetic negation of x.")
+        .with_test(tests)
+        .with_quality(QualityPolicy::no_alloc());
+        let message = "bplus test `bplus_neg` failed: runtime error: assertion failed; left: 4 right: -4 (0/1 passed); asserts: assert(bplus_neg_ab(4) == -4); assert(bplus_neg_ab(0) == 0); assert(bplus_neg_ab(-2) == 2)";
+        let diagnostic = VerifyDiagnostic {
+            code: "E-ORACLE-TEST".to_owned(),
+            message: message.to_owned(),
+            start: 0,
+            end: 1,
+            penalty_milli: -4000,
+            syntax: false,
+            progress_milli: 0,
+        };
+        let sources = pbe_sources(&task, &[diagnostic]);
+        assert!(!sources.is_empty());
+        let verdicts = crate::iron_oracle::verify_task_batch(&task, &sources, 2);
+        assert!(verdicts.first().is_some_and(|item| item.passed));
+    }
 }

@@ -127,9 +127,12 @@ fn binary_deps(op: BinaryOp, left: &Expr, right: &Expr, taint: &Taint) -> Deps {
         {
             return Deps::new();
         }
-        BinaryOp::Add | BinaryOp::Subtract | BinaryOp::BitXor
+        BinaryOp::Add | BinaryOp::BitXor
             if same_identifier(left, right) || is_int(left, 0) || is_int(right, 0) =>
         {
+            return Deps::new();
+        }
+        BinaryOp::Subtract if same_identifier(left, right) || is_int(right, 0) => {
             return Deps::new();
         }
         BinaryOp::BitAnd if is_int(left, 0) || is_int(right, 0) => return Deps::new(),

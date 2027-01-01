@@ -1,4 +1,4 @@
-BPVM3 4420
+BPVM3 4422
 1798811343585480000	15371	AGENTS.md
 1798649400046182800	6533	AGENTS/AGENTS_TREE.md
 1798647977697238500	9048	AGENTS/AI_ERRORS.md
@@ -40,6 +40,7 @@ BPVM3 4420
 1798634662662709900	10428	benchmarks/lz_compress.bplus
 1798633381520841400	2470	benchmarks/matmul.bplus
 1798633381807535200	2472	benchmarks/matmul_large.bplus
+1798820666595533100	7434	benchmarks/mixed_pipeline.bplus
 1798634603287165600	948	benchmarks/mpmc_pipeline.bplus
 1798634662662709900	4672	benchmarks/nbody.bplus
 1798634662666712400	9072	benchmarks/neuro_tokens.bplus
@@ -1781,7 +1782,8 @@ BPVM3 4420
 1798652431419787900	1001	crates/bpc-neuro/src/brain_model_tests.rs
 1798566411778487000	8465	crates/bpc-neuro/src/brain_payload.rs
 1798553948912808700	6517	crates/bpc-neuro/src/calibration.rs
-1798819775762961300	10299	crates/bpc-neuro/src/cegis_bplus.rs
+1798820569526730900	9556	crates/bpc-neuro/src/cegis_bplus.rs
+1798820555015773500	2276	crates/bpc-neuro/src/cegis_bplus_asserts.rs
 1798566411748358100	251	crates/bpc-neuro/src/checksum.rs
 1798651873802331500	10111	crates/bpc-neuro/src/code_tokenizer.rs
 1798634216171809400	5139	crates/bpc-neuro/src/code_tokenizer_atoms.rs
@@ -1854,7 +1856,7 @@ BPVM3 4420
 1798814362885816700	3597	crates/bpc-neuro/src/iron_oracle.rs
 1798814970144013900	5377	crates/bpc-neuro/src/itl_rstdp.rs
 1798728522611373500	8992	crates/bpc-neuro/src/legacy_model.rs
-1798819179556947000	11347	crates/bpc-neuro/src/lib.rs
+1798820559000386800	11373	crates/bpc-neuro/src/lib.rs
 1798746641583739100	5910	crates/bpc-neuro/src/liquid_time.rs
 1798746641575728000	1834	crates/bpc-neuro/src/liquid_time_tests.rs
 1798748646707416500	11272	crates/bpc-neuro/src/live.rs
@@ -2530,7 +2532,7 @@ BPVM3 4420
 1798536656272328200	3500	crates/bpc-strict/src/checker/rules/hard_style/specialization.rs
 1798536700462603900	6687	crates/bpc-strict/src/checker/rules/hard_style/struct_repeat.rs
 1798381850290585600	3055	crates/bpc-strict/src/checker/rules/hard_style/stubs.rs
-1798381850298556400	4743	crates/bpc-strict/src/checker/rules/hard_style/taint_deps.rs
+1798820428393441900	4848	crates/bpc-strict/src/checker/rules/hard_style/taint_deps.rs
 1798559564676455200	7809	crates/bpc-strict/src/checker/rules/hard_style/taint_params.rs
 1798536656278430800	3127	crates/bpc-strict/src/checker/rules/hard_style/tautological_bound.rs
 1798381850300681700	3252	crates/bpc-strict/src/checker/rules/hard_style/tests.rs

@@ -285,6 +285,7 @@ mod neuro_agent_react;
 mod neuro_agent_react_state;
 mod neuro_agent_react_util;
 mod cegis_bplus;
+mod cegis_bplus_asserts;
 mod neuro_agent_cegis;
 mod neuro_agent_cegis_expr;
 mod neuro_agent_cegis_literal;
