@@ -732,3 +732,10 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - Проверки: cargo check -p bpc-neuro -p bpc-cli — чисто; `bpc build benchmarks/mixed_pipeline.bplus --release --harvest` -> `.bpc/opt_harvest.queue` 5 записей (41804 B); `neuro duel-daemon --iterations 12` -> harvest_runs=2 harvest_wins=2, очередь 0; `--auto-tune` -> кэш 992 -> 1122 B, вывод 1193249301/650648/458357 совпадает.
 - benchmarks/rust/mixed_pipeline.rs — Rust-аналог mixed_pipeline для сравнения (B+ median 311 ms vs rustc -O3 -C target-cpu=native 258.6 ms).
 - Пуш: main -> github (TSSbylka2W) 004b6e7, gitlab-main -> origin (bylka2W) 5d8312f.
+
+## Этап: быстрый отладчик B+ — ленивый probe, привязка VmError, MCP-инструменты (2027-01-01)
+- bpc-vm: error.rs (DebugLocation{function,block,instr}, VmError.location/with_location); Vm хранит last_function/last_block/last_instr (пара записей без аллокаций), run_debug добавляет локацию к ошибке; probe_return не вызывается при Err — стек и кадры остаются для exception.
+- bpc-debug: info.rs (Position, columns, describe_error "runtime error at file:line:col in fn (mir block, instr): msg"); repl.rs/dap.rs/dap/probe.rs — ленивый снимок регистров только в ветке остановки, fast-path Continue + пустые брейкпоинты (без поиска по карте), DAP эмитит stopped(reason=exception) и terminated до возврата ошибки; view: render_layers (HIR/BIR/MIR+строки/CFG/LLVM IR текстом).
+- bpc-cli: mcp_debug.rs — MCP-инструменты bpc_debug (path, script, breakpoints; транскрипт REPL + вывод + локация ошибки) и bpc_layers (path; все слои текстом) в сервере `bpc.exe mcp` (bpc-coder).
+- Проверки: cargo test -p bpc-debug — 15 ok (session 8, dap 2, view 5); clippy -p bpc-vm -p bpc-debug --all-targets — чисто; smoke на R:: bpc debug/view/dap/mcp; runtime error: `R:\tmp\asrt.bplus:2:5 in main (mir block 0, instr 6): assertion failed`; DAP stopped(exception) -> terminated.
+- Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W).

@@ -1,11 +1,13 @@
 use crate::compile::DebugProgram;
-use crate::info::DebugInfo;
+use crate::info::{DebugInfo, Position};
 use crate::json::Json;
 use crate::stepping::StepMode;
 use bpc_hir::FunctionId;
-use bpc_vm::DebugStep;
+use bpc_vm::{DebugStep, VmError};
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
+use std::rc::Rc;
 
 mod handlers;
 mod io;
@@ -51,22 +53,53 @@ pub struct DapServer {
     pub quit: bool,
 }
 
+struct SharedServer(Rc<RefCell<DapServer>>);
+
+impl bpc_vm::DebugProbe for SharedServer {
+    fn on_call(&mut self, function: &bpc_mir::MirFunction, depth: usize) -> bpc_vm::StepAction {
+        self.0.borrow_mut().probe_call(function, depth)
+    }
+
+    fn on_return(
+        &mut self,
+        function: FunctionId,
+        depth: usize,
+        result: Option<u64>,
+    ) -> bpc_vm::StepAction {
+        self.0.borrow_mut().probe_return(function, depth, result)
+    }
+
+    fn on_step(&mut self, step: &DebugStep<'_>) -> bpc_vm::StepAction {
+        self.0.borrow_mut().probe_step(step)
+    }
+}
+
 pub fn serve(
     program: DebugProgram,
     reader: Box<dyn BufRead>,
     writer: Box<dyn Write>,
 ) -> Result<Vec<u8>, String> {
     let DebugProgram { mir, info } = program;
-    let mut server = DapServer::new(info, reader, writer);
-    server.handshake()?;
-    if server.quit {
-        return Ok(Vec::new());
+    let server = Rc::new(RefCell::new(DapServer::new(info, reader, writer)));
+    {
+        let mut guard = server.borrow_mut();
+        guard.handshake()?;
+        if guard.quit {
+            return Ok(Vec::new());
+        }
     }
-    let outcome = bpc_vm::run_debug(&mir, &[], bpc_vm::VmServices::plain(), Box::new(server));
+    let probe = SharedServer(Rc::clone(&server));
+    let outcome = bpc_vm::run_debug(&mir, &[], bpc_vm::VmServices::plain(), Box::new(probe));
     match outcome {
         Ok(output) => Ok(output.stdout),
         Err(error) if error.message() == bpc_vm::DEBUG_ABORT_MESSAGE => Ok(Vec::new()),
-        Err(error) => Err(error.message().to_owned()),
+        Err(error) => {
+            let message = {
+                let mut guard = server.borrow_mut();
+                guard.report_exception(&error)
+            };
+            Err(message)
+        }
     }
 }
 
@@ -184,5 +217,44 @@ impl DapServer {
             &self.breakpoints,
             self.last_stop_line,
         )
+    }
+
+    fn exception_position(&self, error: &VmError) -> Position {
+        let Some(location) = error.location() else {
+            return Position::NONE;
+        };
+        let slot = self
+            .info
+            .function_index(location.function)
+            .unwrap_or(usize::MAX);
+        Position {
+            slot,
+            line: 0,
+            column: 0,
+            block: location.block,
+            instr: location.instr,
+        }
+    }
+
+    fn report_exception(&mut self, error: &VmError) -> String {
+        let position = self.exception_position(error);
+        let message = self.info.describe_error(position, error.message());
+        let resolved = self.info.resolve(position);
+        if resolved.line != 0
+            && let Some(frame) = self.frames.last_mut()
+        {
+            frame.line = resolved.line;
+        }
+        let text = Json::text(&message);
+        let body = Json::object(vec![
+            ("reason", Json::text("exception")),
+            ("threadId", Json::Int(1)),
+            ("allThreadsStopped", Json::Bool(true)),
+            ("description", text.clone()),
+            ("text", text),
+        ]);
+        let _ = self.event("stopped", Some(body));
+        let _ = self.event("terminated", None);
+        message
     }
 }

@@ -29,7 +29,7 @@ mod threads;
 mod uring;
 mod value;
 
-pub use error::VmError;
+pub use error::{DebugLocation, VmError};
 pub use debug::{DEBUG_ABORT_MESSAGE, DebugProbe, DebugStep, StepAction, run_debug};
 pub fn implements_builtin(kind: bpc_hir::BuiltinFunction) -> bool {
     system::is_system_builtin(kind)

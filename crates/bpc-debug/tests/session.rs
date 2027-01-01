@@ -5,6 +5,8 @@ use std::rc::Rc;
 
 const PROGRAM: &str = "fn add(a: i64, b: i64) -> i64 {\n    let sum = a + b\n    return sum\n}\n\nfn main() {\n    let x = add(2, 3)\n    let y = x * 4\n    print_i64(y)\n}\n";
 
+const FAILING: &str = "fn main() {\n    assert(1 == 2)\n}\n";
+
 #[derive(Clone, Default)]
 struct SharedBuffer(Rc<RefCell<Vec<u8>>>);
 
@@ -110,6 +112,34 @@ fn disassemble_and_registers() {
     assert!(text.contains("function main block 0"), "{text}");
     assert!(text.contains("$v0 Int(I64)"), "{text}");
     assert!(text.contains("no symbolic parameters"), "{text}");
+}
+
+#[test]
+fn runtime_error_reports_source_location() {
+    let compiled = compile_debug(FAILING, "test.bplus").expect("compile");
+    let result = run_session(
+        compiled,
+        Box::new(Cursor::new(b"c\n".to_vec())),
+        Box::new(SharedBuffer::default()),
+    );
+    let Err(error) = result else {
+        panic!("expected runtime error");
+    };
+    assert!(error.contains("test.bplus:2:"), "{error}");
+    assert!(error.contains("in main"), "{error}");
+    assert!(error.contains("assertion failed"), "{error}");
+}
+
+#[test]
+fn continue_without_breakpoints_runs_to_completion() {
+    let (text, outcome) = run(PROGRAM, "c\n");
+    assert!(text.contains("stopped at test.bplus:7 in main"), "{text}");
+    match outcome {
+        RunOutcome::Finished { stdout } => {
+            assert_eq!(String::from_utf8_lossy(&stdout).trim(), "20");
+        }
+        RunOutcome::Aborted => panic!("session aborted"),
+    }
 }
 
 #[test]

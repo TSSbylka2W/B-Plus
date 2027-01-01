@@ -5,6 +5,8 @@ use std::rc::Rc;
 
 const PROGRAM: &str = "fn add(a: i64, b: i64) -> i64 {\n    let sum = a + b\n    return sum\n}\n\nfn main() {\n    let x = add(2, 3)\n    let y = x * 4\n    print_i64(y)\n}\n";
 
+const FAILING: &str = "fn main() {\n    assert(1 == 2)\n}\n";
+
 #[derive(Clone, Default)]
 struct SharedBuffer(Rc<RefCell<Vec<u8>>>);
 
@@ -53,6 +55,37 @@ fn script() -> String {
     out.push_str(&request(13, "continue", "{}"));
     out.push_str(&request(14, "disconnect", "{}"));
     out
+}
+
+fn exception_script() -> String {
+    let mut out = String::new();
+    out.push_str(&request(1, "initialize", "{}"));
+    out.push_str(&request(2, "launch", "{}"));
+    out.push_str(&request(3, "setBreakpoints", "{\"breakpoints\":[]}"));
+    out.push_str(&request(4, "configurationDone", "{}"));
+    out.push_str(&request(5, "continue", "{}"));
+    out
+}
+
+#[test]
+fn dap_reports_runtime_exception_with_location() {
+    let program = compile_debug(FAILING, "test.bplus").expect("compile");
+    let buffer = SharedBuffer::default();
+    let result = serve_dap(
+        program,
+        Box::new(Cursor::new(exception_script().into_bytes())),
+        Box::new(buffer.clone()),
+    );
+    let text = buffer.text();
+    assert!(text.contains("\"reason\":\"exception\""), "{text}");
+    assert!(text.contains("test.bplus:2:"), "{text}");
+    let stopped = text.find("\"reason\":\"exception\"").expect("stopped");
+    let terminated = text.find("\"event\":\"terminated\"").expect("terminated");
+    assert!(stopped < terminated, "{text}");
+    match result {
+        Ok(_) => panic!("expected runtime error"),
+        Err(error) => assert!(error.contains("test.bplus:2:"), "{error}"),
+    }
 }
 
 #[test]

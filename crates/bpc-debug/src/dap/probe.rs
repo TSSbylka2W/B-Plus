@@ -3,7 +3,7 @@ use crate::json::Json;
 use crate::stepping::StepMode;
 use bpc_hir::FunctionId;
 use bpc_mir::MirFunction;
-use bpc_vm::{DebugProbe, DebugStep, StepAction};
+use bpc_vm::{DebugStep, StepAction};
 
 impl DapServer {
     fn resume_action(&self) -> StepAction {
@@ -56,8 +56,27 @@ impl DapServer {
     }
 }
 
-impl DebugProbe for DapServer {
+impl bpc_vm::DebugProbe for DapServer {
     fn on_call(&mut self, function: &MirFunction, depth: usize) -> StepAction {
+        self.probe_call(function, depth)
+    }
+
+    fn on_return(
+        &mut self,
+        function: FunctionId,
+        depth: usize,
+        result: Option<u64>,
+    ) -> StepAction {
+        self.probe_return(function, depth, result)
+    }
+
+    fn on_step(&mut self, step: &DebugStep<'_>) -> StepAction {
+        self.probe_step(step)
+    }
+}
+
+impl DapServer {
+    pub(super) fn probe_call(&mut self, function: &MirFunction, depth: usize) -> StepAction {
         self.frames.truncate(depth.saturating_sub(1));
         let id = i64::try_from(self.frames.len()).unwrap_or(0);
         let name = function.name.clone();
@@ -71,7 +90,7 @@ impl DebugProbe for DapServer {
         self.resume_action()
     }
 
-    fn on_return(
+    pub(super) fn probe_return(
         &mut self,
         _function: FunctionId,
         depth: usize,
@@ -84,9 +103,7 @@ impl DebugProbe for DapServer {
         StepAction::Continue
     }
 
-    fn on_step(&mut self, step: &DebugStep<'_>) -> StepAction {
-        let line = self.info.line_at(step.function.id, step.block, step.instr);
-        let regs = step.regs.to_vec();
+    fn capture(&mut self, step: &DebugStep<'_>, line: u32) {
         self.snapshot = Some(Snapshot {
             function: step.function.id,
             name: step.function.name.clone(),
@@ -94,20 +111,31 @@ impl DebugProbe for DapServer {
             depth: step.depth,
             block: step.block,
             instr: step.instr,
-            regs: regs.clone(),
+            regs: step.regs.to_vec(),
         });
         if let Some(frame) = self.frames.last_mut() {
-            frame.line = line;
-            frame.regs.clone_from(&regs);
+            frame.regs = step.regs.to_vec();
         } else {
-            let name = step.function.name.clone();
             self.frames.push(Frame {
                 id: 0,
-                name,
+                name: step.function.name.clone(),
                 function: step.function.id,
                 line,
-                regs,
+                regs: step.regs.to_vec(),
             });
+        }
+    }
+
+    pub(super) fn probe_step(&mut self, step: &DebugStep<'_>) -> StepAction {
+        let line = self.info.line_at(step.function.id, step.block, step.instr);
+        if let Some(frame) = self.frames.last_mut() {
+            frame.line = line;
+        }
+        if self.started
+            && matches!(self.mode, StepMode::Continue)
+            && self.breakpoints.is_empty()
+        {
+            return self.resume_action();
         }
         if !self.started {
             if !self.entry.is_empty() && step.function.name != self.entry {
@@ -123,6 +151,7 @@ impl DebugProbe for DapServer {
             };
             self.last_stop_line = Some(line);
             self.mode = StepMode::Continue;
+            self.capture(step, line);
             self.report_stop(reason);
         }
         self.resume_action()

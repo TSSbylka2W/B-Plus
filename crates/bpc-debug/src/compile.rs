@@ -129,22 +129,7 @@ fn function_info(
             });
         }
     }
-    let blocks = debug
-        .blocks
-        .iter()
-        .map(|spans| {
-            spans
-                .iter()
-                .map(|span| {
-                    if span.is_empty() {
-                        0
-                    } else {
-                        index.position(span.start()).line()
-                    }
-                })
-                .collect()
-        })
-        .collect();
+    let (blocks, columns) = source_map(&debug.blocks, index);
     let vreg_types = mir_function.map_or_else(Vec::new, |function| {
         function
             .vregs
@@ -159,5 +144,28 @@ fn function_info(
         params,
         vreg_types,
         blocks,
+        columns,
     }
+}
+
+fn source_map(spans: &[Vec<bpc_diagnostics::ByteSpan>], index: &LineIndex) -> (Vec<Vec<u32>>, Vec<Vec<u32>>) {
+    let mut lines = Vec::with_capacity(spans.len());
+    let mut columns = Vec::with_capacity(spans.len());
+    for row in spans {
+        let mut line_row = Vec::with_capacity(row.len());
+        let mut column_row = Vec::with_capacity(row.len());
+        for span in row {
+            if span.is_empty() {
+                line_row.push(0);
+                column_row.push(0);
+            } else {
+                let position = index.position(span.start());
+                line_row.push(position.line());
+                column_row.push(position.column());
+            }
+        }
+        lines.push(line_row);
+        columns.push(column_row);
+    }
+    (lines, columns)
 }

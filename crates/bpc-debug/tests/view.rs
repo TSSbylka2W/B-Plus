@@ -1,4 +1,4 @@
-use bpc_debug::render_view;
+use bpc_debug::{render_layers, render_view};
 
 const PROGRAM: &str = "fn add(a: i64, b: i64) -> i64 {\n    let sum = a + b\n    return sum\n}\n\nfn main() {\n    let x = add(2, 3)\n    let y = x * 4\n    print_i64(y)\n}\n";
 
@@ -14,6 +14,22 @@ fn renders_all_intermediate_formats() {
     assert!(html.contains("define "), "llvm ir content");
     assert!(html.contains("fn f"), "mir function listing");
     assert!(html.contains("<script>"), "interactive script");
+}
+
+#[test]
+fn layers_dump_all_stages() {
+    let text = render_layers(PROGRAM, "test.bplus").expect("layers");
+    for marker in [
+        "== HIR ==",
+        "== BIR ==",
+        "== MIR ==",
+        "== CFG ==",
+        "== LLVM IR ==",
+    ] {
+        assert!(text.contains(marker), "{marker}");
+    }
+    assert!(text.contains("; line 2"), "mir line markers");
+    assert!(text.contains("define "), "llvm ir content");
 }
 
 #[test]

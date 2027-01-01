@@ -102,30 +102,29 @@ fn tools_list() -> Json {
             ("inputSchema", schema),
         ])
     };
-    Json::object(vec![(
-        "tools",
-        Json::Array(vec![
-            tool(
-                "bpc_check",
-                "Type-check and strict-check a B-Plus source file",
-                "path",
-                true,
-            ),
-            tool(
-                "bpc_explain",
-                "Explain a B-Plus diagnostic code such as E0333",
-                "code",
-                true,
-            ),
-            tool(
-                "bpc_guide",
-                "Return B-Plus language guidance, optionally filtered by topic",
-                "topic",
-                false,
-            ),
-            crate::mcp_neuro::tool_definition(),
-        ]),
-    )])
+    let mut tools = vec![
+        tool(
+            "bpc_check",
+            "Type-check and strict-check a B-Plus source file",
+            "path",
+            true,
+        ),
+        tool(
+            "bpc_explain",
+            "Explain a B-Plus diagnostic code such as E0333",
+            "code",
+            true,
+        ),
+        tool(
+            "bpc_guide",
+            "Return B-Plus language guidance, optionally filtered by topic",
+            "topic",
+            false,
+        ),
+        crate::mcp_neuro::tool_definition(),
+    ];
+    tools.extend(crate::mcp_debug::tool_definitions());
+    Json::object(vec![("tools", Json::Array(tools))])
 }
 
 fn call_tool(id: Json, request: &Json) -> String {
@@ -140,7 +139,8 @@ fn call_tool(id: Json, request: &Json) -> String {
         "bpc_explain" => explain_tool(arguments),
         "bpc_guide" => Ok(guide_tool(arguments)),
         "neuro_agent" => crate::mcp_neuro::invoke(arguments),
-        other => Err(format!("unknown tool `{other}`")),
+        other => crate::mcp_debug::invoke(other, arguments)
+            .unwrap_or_else(|| Err(format!("unknown tool `{other}`"))),
     };
     let (text, is_error) = match outcome {
         Ok(text) => (text, false),

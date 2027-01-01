@@ -57,6 +57,27 @@ pub fn render_view(source: &str, file: &str) -> Result<String, Vec<Diagnostic>> 
     Ok(out)
 }
 
+pub fn render_layers(source: &str, file: &str) -> Result<String, Vec<Diagnostic>> {
+    let compiled = compile_frontend(source, file)?;
+    let index = LineIndex::new(source);
+    let mut out = String::new();
+    let _ = write!(out, "== HIR ==\n{}", dumps::hir(&compiled.hir));
+    let _ = write!(out, "\n== BIR ==\n{}", dumps::bir(&compiled.bir));
+    out.push_str("\n== MIR ==\n");
+    for (line, text) in dumps::mir_lines(&compiled.mir, &compiled.map, &index) {
+        if line == 0 {
+            let _ = writeln!(out, "{text}");
+        } else {
+            let _ = writeln!(out, "{text}   ; line {line}");
+        }
+    }
+    let _ = write!(out, "\n== CFG ==\n{}", dumps::cfg(&compiled.mir));
+    let llvm = bpc_llvm::emit_with_triple(&compiled.mir, "x86_64-pc-windows-gnu")
+        .unwrap_or_else(|error| format!("llvm emit failed: {error}"));
+    let _ = write!(out, "\n== LLVM IR ==\n{llvm}");
+    Ok(out)
+}
+
 fn pane(out: &mut String, key: &str, text: &str) {
     let _ = writeln!(
         out,

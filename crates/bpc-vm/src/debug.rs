@@ -46,6 +46,11 @@ pub fn run_debug(
                 .find(|function| function.name == "main")
         })
         .ok_or_else(|| VmError::new("program has no entry function"))?;
-    vm.call(entry.id, &[], None)?;
-    Ok(VmOutput { stdout: vm.output })
+    match vm.call(entry.id, &[], None) {
+        Ok(_) => Ok(VmOutput { stdout: vm.output }),
+        Err(error) => Err(match vm.debug_location() {
+            Some(location) => error.with_location(location),
+            None => error,
+        }),
+    }
 }

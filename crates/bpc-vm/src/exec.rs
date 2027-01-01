@@ -199,6 +199,9 @@ pub struct Vm<'a> {
     pub(crate) mmaps: crate::system::MmapTable,
     pub(crate) services: crate::services::VmServices,
     pub(crate) probe: Option<Box<dyn crate::debug::DebugProbe>>,
+    pub(crate) last_function: Option<bpc_hir::FunctionId>,
+    pub(crate) last_block: u32,
+    pub(crate) last_instr: u32,
     steps: u64,
     depth: usize,
 }

@@ -19,6 +19,9 @@ impl<'a> Vm<'a> {
             mmaps: crate::system::MmapTable::new(),
             services,
             probe: None,
+            last_function: None,
+            last_block: 0,
+            last_instr: 0,
             steps: 0,
             depth: 0,
         }
@@ -49,7 +52,9 @@ impl<'a> Vm<'a> {
             Err(VmError::new(crate::debug::DEBUG_ABORT_MESSAGE))
         };
         self.depth -= 1;
-        self.probe_return(id, &result);
+        if result.is_ok() {
+            self.probe_return(id, &result);
+        }
         result
     }
 
@@ -76,6 +81,15 @@ impl<'a> Vm<'a> {
         if let Some(probe) = self.probe.as_mut() {
             let _ = probe.on_return(id, depth, value);
         }
+    }
+
+    pub(crate) fn debug_location(&self) -> Option<crate::error::DebugLocation> {
+        let function = self.last_function?;
+        Some(crate::error::DebugLocation {
+            function,
+            block: usize::try_from(self.last_block).unwrap_or(usize::MAX),
+            instr: usize::try_from(self.last_instr).unwrap_or(usize::MAX),
+        })
     }
 
     fn probe_step(
@@ -138,6 +152,7 @@ impl<'a> Vm<'a> {
             *slot = address;
         }
         let mut block = function.entry;
+        self.last_function = Some(function.id);
         loop {
             let Some(current) = function.blocks.get(block.index()) else {
                 return Err(VmError::new(format!(
@@ -146,8 +161,11 @@ impl<'a> Vm<'a> {
                     block.index()
                 )));
             };
+            let block_number = u32::try_from(block.index()).unwrap_or(u32::MAX);
             for (index, instr) in current.instrs.iter().enumerate() {
                 self.steps = self.steps.saturating_add(1);
+                self.last_block = block_number;
+                self.last_instr = u32::try_from(index).unwrap_or(u32::MAX);
                 if self.steps > 50_000_000 {
                     return Err(VmError::new("execution step limit exceeded"));
                 }

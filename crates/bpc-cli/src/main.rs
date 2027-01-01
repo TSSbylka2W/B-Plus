@@ -49,6 +49,7 @@ mod hybrid;
 mod init;
 mod llms;
 mod mcp;
+mod mcp_debug;
 mod mcp_json;
 mod mcp_neuro;
 mod modernize;
