@@ -14,7 +14,7 @@
 | [MATH.md](MATH.md) | сводная математическая шпаргалка формул всего проекта |
 | [NEURO.md](NEURO.md) | нейро-подсистема: SNN, 7D, алгебры, STDP, агент |
 | [ANASTASIA.md](ANASTASIA.md) | дневник сети Anastasia: прогресс сети на 1.07 млрд параметров |
-| [ANASTASIA_HEMISPHERES.md](ANASTASIA_HEMISPHERES.md) | полушария сети Anastasia: формальное, нейронное, мозолистое тело; формулы и статус утверждений |
+| [ANASTASIA_HEMISPHERES.md](ANASTASIA_HEMISPHERES.md) | полное описание сети Anastasia: два полушария, лобные доли, 7D Vault, сознание и тело, речь, обучение, оракулы |
 | [VAULT.md](VAULT.md) | 7D vault: слои, BM25, активация, MCP-память |
 | [RUNTIME.md](RUNTIME.md) | рантайм: бэкенды, PE/ELF, ABI, сервисы, GPU, сеть |
 | [OPTIMIZATION.md](OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |

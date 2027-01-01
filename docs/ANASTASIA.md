@@ -694,3 +694,7 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - docs/ANASTASIA_HEMISPHERES.md: левое полушарие (семантика, интервалы + KnownBits, e-graph/CEGIS, полиэдральность), правое (7D, SNN, тропика/GF(256)/dual, STDP), мозолистое тело callosum 7x7 (KNOB_COUNT=10, FLAT_LEN=634 f32).
 - Индексы: docs/README.md, AGENTS/README.md, README.md.
 - Пуш: main -> github (TSSbylka2W) d49e796, gitlab-main -> origin (bylka2W) 03c74ef.
+
+## Этап: полное описание сети Anastasia и её полушарий (2027-01-01)
+- docs/ANASTASIA_HEMISPHERES.md: паспорт и артефакты сети, карта архитектуры, левое полушарие (семантика, интервалы + KnownBits, lfp, e-graph/CEGIS, полиэдральность), правое (7D |S|=1792, SNN, GPU WebGPU/PTX, тропика/GF(256)/dual, тернарная упаковка, LSH/FWHT, LSH7/TRN7/EPI7/BPN, STDP, phase1/phase2/pretrain/sft/read), лобные доли LobeKind, 7D Vault (L1-L7, BPV7 v5, BM25, Жаккар 0.7), слои сознания и тела (GlobalWorkspace, DigitalBody, QualiaStream, DigitalIdentity, Teleology, WorldModel, Priming, SpikeRuntime), речь SFT2, OptHemisphere (KNOB_COUNT=10, FLAT_LEN=634 f32), оракулы/ремонт/честность, инварианты и границы FORMAL.md §9.
+- Индексы: docs/README.md, AGENTS/README.md, README.md.

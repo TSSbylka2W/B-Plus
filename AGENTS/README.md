@@ -49,7 +49,8 @@
 [../docs/TOOLING.md](../docs/TOOLING.md),
 [../docs/ANASTASIA.md](../docs/ANASTASIA.md) (дневник сети Anastasia),
 [../docs/ANASTASIA_HEMISPHERES.md](../docs/ANASTASIA_HEMISPHERES.md)
-(полушария сети Anastasia).
+(полное описание сети Anastasia: полушария, доли, память, сознание,
+обучение).
 
 ## 3. TL;DR
 

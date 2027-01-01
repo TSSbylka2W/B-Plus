@@ -1,4 +1,4 @@
-BPVM3 4418
+BPVM3 4419
 1798811343585480000	15371	AGENTS.md
 1798649400046182800	6533	AGENTS/AGENTS_TREE.md
 1798647977697238500	9048	AGENTS/AI_ERRORS.md
@@ -11,7 +11,7 @@ BPVM3 4418
 1798649432252468300	19480	AGENTS/INTERNALS.md
 1798727634101728500	5322	AGENTS/PHILOSOPHY.md
 1798649490953122500	11697	AGENTS/PLATFORMS.md
-1798707375555019300	9015	AGENTS/README.md
+1798819388106378500	9127	AGENTS/README.md
 1798649432253097700	9462	AGENTS/RUST_LAYER.md
 1798660927761145500	40468	AGENTS/STATUS.md
 1797856976168388900	16204	AGENTS/STRICTNESS.md
@@ -1763,6 +1763,7 @@ BPVM3 4418
 1798493258824670200	5353	crates/bpc-neuro/src/bpe.rs
 1798804066653402800	6868	crates/bpc-neuro/src/bpe_encode.rs
 1798804066654397300	3882	crates/bpc-neuro/src/bpe_encode_tests.rs
+1798819556109426700	5321	crates/bpc-neuro/src/bplus_primitives.rs
 1798494969310274400	4566	crates/bpc-neuro/src/braid.rs
 1798494950312943100	2589	crates/bpc-neuro/src/braid_tests.rs
 1798796233172694700	3200	crates/bpc-neuro/src/brain_ask.rs
@@ -1780,6 +1781,7 @@ BPVM3 4418
 1798652431419787900	1001	crates/bpc-neuro/src/brain_model_tests.rs
 1798566411778487000	8465	crates/bpc-neuro/src/brain_payload.rs
 1798553948912808700	6517	crates/bpc-neuro/src/calibration.rs
+1798819289023735600	6587	crates/bpc-neuro/src/cegis_bplus.rs
 1798566411748358100	251	crates/bpc-neuro/src/checksum.rs
 1798651873802331500	10111	crates/bpc-neuro/src/code_tokenizer.rs
 1798634216171809400	5139	crates/bpc-neuro/src/code_tokenizer_atoms.rs
@@ -1852,7 +1854,7 @@ BPVM3 4418
 1798814362885816700	3597	crates/bpc-neuro/src/iron_oracle.rs
 1798814970144013900	5377	crates/bpc-neuro/src/itl_rstdp.rs
 1798728522611373500	8992	crates/bpc-neuro/src/legacy_model.rs
-1798818340713940400	11302	crates/bpc-neuro/src/lib.rs
+1798819179556947000	11347	crates/bpc-neuro/src/lib.rs
 1798746641583739100	5910	crates/bpc-neuro/src/liquid_time.rs
 1798746641575728000	1834	crates/bpc-neuro/src/liquid_time_tests.rs
 1798748646707416500	11272	crates/bpc-neuro/src/live.rs
@@ -1966,7 +1968,7 @@ BPVM3 4418
 1798638005040232700	6643	crates/bpc-neuro/src/neuro_agent_plan_text.rs
 1798641774727226000	4000	crates/bpc-neuro/src/neuro_agent_plan_types.rs
 1798797360212036700	9894	crates/bpc-neuro/src/neuro_agent_prepare.rs
-1798817975097969500	12800	crates/bpc-neuro/src/neuro_agent_react.rs
+1798819183828072400	13034	crates/bpc-neuro/src/neuro_agent_react.rs
 1798813105802769800	3993	crates/bpc-neuro/src/neuro_agent_react_state.rs
 1798742057682869700	3679	crates/bpc-neuro/src/neuro_agent_react_util.rs
 1798660385193583700	5893	crates/bpc-neuro/src/neuro_agent_refine.rs
@@ -2227,7 +2229,7 @@ BPVM3 4418
 1798657955064275300	3281	crates/bpc-neuro/tests/bplus/ring.rs
 1798811935164067800	3687	crates/bpc-neuro/tests/bplus/support.rs
 1798657955064275300	5114	crates/bpc-neuro/tests/bplus/swar.rs
-1798818665512684400	9304	crates/bpc-neuro/tests/grpo_rounds.rs
+1798819561364927300	10873	crates/bpc-neuro/tests/grpo_rounds.rs
 1798815040764651700	8926	crates/bpc-neuro/tests/hard_benchmark.rs
 1798815040764068500	4165	crates/bpc-neuro/tests/hard_bplus.rs
 1798815040763992200	4091	crates/bpc-neuro/tests/hard_v2.rs

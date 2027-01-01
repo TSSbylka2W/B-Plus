@@ -159,8 +159,10 @@ fn grpo_suite_rounds() {
     let suite_started = Instant::now();
     for round in 0..rounds {
         let round_started = Instant::now();
-        let level = match total_wins {
-            0..=3 => 1,
+        let progress = total_wins.saturating_add(round / 5);
+        let level = match progress {
+            0 => 0,
+            1..=3 => 1,
             4..=11 => 2,
             _ => 3,
         };
@@ -230,6 +232,14 @@ fn grpo_suite_rounds() {
                         "GRPO_TASK round={round} task={name} success={} solved_by={} elapsed_ms={}",
                         result.success, result.solved_by, result.elapsed_ms
                     );
+                    if std::env::var("BPC_GRPO_DUMP").ok().as_deref() == Some("1") {
+                        eprintln!(
+                            "GRPO_CODE round={round} task={name} reward={} diag={} code={}",
+                            result.best_reward_milli,
+                            result.diagnostics.replace('\n', " | "),
+                            result.code.replace('\n', "\\n")
+                        );
+                    }
                     for line in &result.trace {
                         if line.contains("gpu-resident")
                             || line.starts_with("GRPO ")
