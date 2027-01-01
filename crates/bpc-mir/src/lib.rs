@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod clobber;
+mod debug_info;
 mod dry_run;
 mod error;
 mod ids;
@@ -247,6 +248,7 @@ mod verify_tv;
 mod verify_xray;
 
 pub use clobber::{ClobberMask, caller_saved_mask, division_mask};
+pub use debug_info::{MirDebugFunction, MirDebugMap};
 pub use dry_run::{DryRunFinding, DryRunKind, dry_run_findings};
 pub use error::MirError;
 pub use ids::{MirBlockId, MirSlotId, MirVReg};
@@ -254,7 +256,7 @@ pub use ir::{
     MirBlock, MirConst, MirFunction, MirGlobal, MirInstr, MirProgram, MirSlot, MirTerminator,
     MirVRegInfo, VectorSimdKind,
 };
-pub use lower::lower_program;
+pub use lower::{lower_program, lower_program_with_debug};
 pub use opt::{
     optimize_program, optimize_program_with_granlund, optimize_program_with_options,
     optimize_program_with_profile, optimize_program_with_scope,

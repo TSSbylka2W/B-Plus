@@ -119,6 +119,7 @@ impl Lowerer<'_> {
     pub fn lower_block(&mut self, block: &HirBlock) -> Option<RegId> {
         let mut last = None;
         for statement in &block.statements {
+            self.current_span = statement.span;
             if let bpc_hir::HirStmtKind::Expr(expr) = &statement.kind {
                 last = Some(self.lower_expr(expr));
             } else {

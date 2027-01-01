@@ -63,6 +63,50 @@
         "title": "B-Plus: Check (verify all layers)"
       }
     ],
+    "breakpoints": [
+      {
+        "language": "bplus"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "bplus",
+        "label": "B-Plus Debugger",
+        "languages": ["bplus"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Path to the .bplus source file to debug",
+                "default": "${file}"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "bplus",
+            "request": "launch",
+            "name": "Debug B-Plus file",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "B-Plus Debugger: Launch file",
+            "description": "Debug a .bplus file with bpc dap",
+            "body": {
+              "type": "bplus",
+              "request": "launch",
+              "name": "Debug B-Plus file",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ],
     "menus": {
       "editor/title": [
         {

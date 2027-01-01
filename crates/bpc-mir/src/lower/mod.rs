@@ -4,6 +4,7 @@ mod place;
 mod scan;
 mod simd;
 mod slice;
+use crate::debug_info::{MirDebugFunction, MirDebugMap};
 use crate::error::MirError;
 use crate::ids::{MirBlockId, MirSlotId, MirVReg};
 use crate::ir::{
@@ -24,7 +25,25 @@ pub fn lower_program(
     bir: &BirProgram,
     file: &str,
 ) -> Result<MirProgram, MirError> {
+    lower_program_impl(hir, bir, file, false).map(|(program, _)| program)
+}
+
+pub fn lower_program_with_debug(
+    hir: &HirProgram,
+    bir: &BirProgram,
+    file: &str,
+) -> Result<(MirProgram, MirDebugMap), MirError> {
+    lower_program_impl(hir, bir, file, true)
+}
+
+fn lower_program_impl(
+    hir: &HirProgram,
+    bir: &BirProgram,
+    file: &str,
+    collect_debug: bool,
+) -> Result<(MirProgram, MirDebugMap), MirError> {
     let mut lowerer = Lowerer::new(hir, file);
+    lowerer.collect_debug = collect_debug;
     lowerer.global_types = bir
         .globals
         .iter()
@@ -61,11 +80,16 @@ pub fn lower_program(
         functions.push(lowerer.lower_function(function));
     }
     if lowerer.errors.is_empty() {
-        Ok(MirProgram {
-            globals,
-            functions,
-            builtins,
-        })
+        Ok((
+            MirProgram {
+                globals,
+                functions,
+                builtins,
+            },
+            MirDebugMap {
+                functions: lowerer.debug_functions,
+            },
+        ))
     } else {
         Err(MirError::new(lowerer.errors))
     }
@@ -89,5 +113,9 @@ pub struct Lowerer<'a> {
     pub bounded_slots: HashMap<MirSlotId, u64>,
     pub bounded_addr: HashMap<MirVReg, u64>,
     pub const_vregs: HashMap<MirVReg, u64>,
+    pub collect_debug: bool,
+    pub debug_current: ByteSpan,
+    pub debug_blocks: Vec<Vec<ByteSpan>>,
+    pub debug_functions: Vec<MirDebugFunction>,
 }
 mod mod_ext1;

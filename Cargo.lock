@@ -98,6 +98,7 @@ version = "0.0.0-10"
 dependencies = [
  "bpc-backend",
  "bpc-bir",
+ "bpc-debug",
  "bpc-diagnostics",
  "bpc-hir",
  "bpc-lexer",
@@ -113,6 +114,23 @@ dependencies = [
  "bpc-typecheck",
  "bpc-vault",
  "bpc-verify",
+ "bpc-vm",
+]
+
+[[package]]
+name = "bpc-debug"
+version = "0.0.0-10"
+dependencies = [
+ "bpc-bir",
+ "bpc-diagnostics",
+ "bpc-hir",
+ "bpc-llvm",
+ "bpc-mir",
+ "bpc-parser",
+ "bpc-resolver",
+ "bpc-source",
+ "bpc-strict",
+ "bpc-typecheck",
  "bpc-vm",
 ]
 

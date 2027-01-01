@@ -1,4 +1,5 @@
 use crate::ids::{BlockId, RegId};
+use bpc_diagnostics::ByteSpan;
 use bpc_hir::{EnumId, FunctionId, GlobalId, StructId};
 use bpc_parser::ast::{AssignOp, BinaryOp, UnaryOp};
 use bpc_resolver::DefId;
@@ -34,6 +35,7 @@ pub struct BirFunction {
     pub regs: Vec<BirReg>,
     pub blocks: Vec<BirBlock>,
     pub entry: BlockId,
+    pub spans: Vec<Vec<ByteSpan>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

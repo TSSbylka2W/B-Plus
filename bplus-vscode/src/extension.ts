@@ -13,6 +13,14 @@ export function activate(ctx: vscode.ExtensionContext): void {
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.test", () => runInTerminal(bpc, "test")));
     ctx.subscriptions.push(vscode.commands.registerCommand("bplus.check", () => runInTerminal(bpc, "check")));
 
+    ctx.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("bplus", {
+        createDebugAdapterDescriptor(session: vscode.DebugSession) {
+            const exe = vscode.workspace.getConfiguration("bplus").get<string>("bpcPath", "C:\\B-Plus\\target\\debug\\bpc.exe");
+            const program = String(session.configuration.program ?? "");
+            return new vscode.DebugAdapterExecutable(exe, ["dap", program]);
+        },
+    }));
+
     ctx.subscriptions.push(vscode.languages.registerCodeLensProvider("bplus", {
         provideCodeLenses(doc) {
             const lenses: vscode.CodeLens[] = [];

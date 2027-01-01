@@ -712,3 +712,13 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-neuro cegis_bplus.rs: регрессионный тест synthesizes_neg_from_bplus_asserts (verdicts passed).
 - Проверки: cargo test -p bpc-strict --lib (216 ok), cargo test -p bpc-neuro --lib cegis_bplus (ok).
 - Пуш: main -> github (TSSbylka2W) 2f35287, gitlab-main -> origin (bylka2W) ff268f1.
+
+## Этап: полноценный отладчик B+ — debug, DAP, view (2027-01-01)
+- bpc-bir: BirFunction.spans (Vec<Vec<ByteSpan>>) — спан стейтмента на каждую BIR-инструкцию (ir.rs, lower/mod.rs, lower/flow.rs, lower/plan.rs).
+- bpc-mir: debug_info.rs (MirDebugFunction/MirDebugMap: block+instr -> ByteSpan), lower_program_with_debug (lower/mod.rs, lower/mod_ext1.rs).
+- bpc-vm: debug.rs (DebugProbe, DebugStep, StepAction, run_debug, DEBUG_ABORT_MESSAGE), хуки в exec/exec_part1.rs (probe_call/probe_return/probe_step).
+- bpc-debug (новый крейт): compile.rs (compile_frontend/compile_debug), info.rs (DebugInfo/FunctionInfo/ParamInfo), stepping.rs (StepMode), repl.rs + repl/{commands,flow}.rs (REPL: break/continue/step/next/finish/bt/regs/locals/print/disas/list), dap.rs + dap/{io,handlers,probe}.rs (DAP over stdio), json.rs (свой JSON), view/{mod,dumps,assets}.rs (HTML: source + HIR/BIR/MIR/CFG/LLVM IR, подсветка по строкам).
+- bpc-cli: debug_cmd.rs (subcommands debug/dap/view), dispatch + HELP в commands.rs, Cargo.toml -> bpc-debug.
+- bplus-vscode: debuggers "bplus" (bpc dap <file>), breakpoints для bplus, registerDebugAdapterDescriptorFactory в extension.ts, package.json debuggers.
+- Проверки: cargo clippy -p bpc-debug --all-targets --no-deps -- -D warnings — чисто; cargo test -p bpc-debug — 11 ok (session 6, dap 1, view 4); bpc debug/view/dap smoke на RAM-диске R: — ok.
+- Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W).

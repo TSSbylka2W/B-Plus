@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 bpc-backend = { path = "../bpc-backend" }
 bpc-bir = { path = "../bpc-bir" }
+bpc-debug = { path = "../bpc-debug" }
 bpc-diagnostics = { path = "../bpc-diagnostics" }
 bpc-hir = { path = "../bpc-hir" }
 bpc-lexer = { path = "../bpc-lexer" }

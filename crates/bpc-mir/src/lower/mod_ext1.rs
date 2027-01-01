@@ -1,4 +1,5 @@
 use super::{Lowerer, HirProgram, HashMap, Ty, BirFunction, MirFunction, Storage, MirBlockId, BirTerminator, MirTerminator, MirBlock, MirInstr, MirVReg, ByteSpan, Diagnostic, Severity, Stage};
+use crate::debug_info::MirDebugFunction;
 impl<'a> Lowerer<'a> {
     pub(crate) fn new(hir: &'a HirProgram, file: &'a str) -> Self {
         Self {
@@ -20,6 +21,10 @@ impl<'a> Lowerer<'a> {
             bounded_slots: HashMap::new(),
             bounded_addr: HashMap::new(),
             const_vregs: HashMap::new(),
+            collect_debug: false,
+            debug_current: ByteSpan::saturating_new(0, 0),
+            debug_blocks: Vec::new(),
+            debug_functions: Vec::new(),
         }
     }
     fn reset_lowering_state(&mut self, function: &BirFunction) {
@@ -36,6 +41,8 @@ impl<'a> Lowerer<'a> {
         self.bounded_slots.clear();
         self.bounded_addr.clear();
         self.const_vregs.clear();
+        self.debug_blocks = vec![Vec::new(); function.blocks.len()];
+        self.debug_current = ByteSpan::saturating_new(0, 0);
     }
 
     pub(crate) fn lower_function(&mut self, function: &BirFunction) -> MirFunction {
@@ -81,6 +88,7 @@ impl<'a> Lowerer<'a> {
             let _ = self.new_block();
         }
         self.current = Some(MirBlockId::new(function.entry.index()));
+        self.debug_entry_span(function);
         self.zero_slots();
         for (param, lowered) in function.params.iter().zip(params.iter().copied()) {
             let ty = self.reg_type(*param);
@@ -97,13 +105,15 @@ impl<'a> Lowerer<'a> {
         }
         for (index, block) in function.blocks.iter().enumerate() {
             self.current = Some(MirBlockId::new(index));
-            for instr in &block.instrs {
+            for (position, instr) in block.instrs.iter().enumerate() {
+                self.debug_instruction_span(function, index, position);
                 self.lower_instr(instr);
             }
             if let Some(terminator) = &block.terminator {
                 self.lower_terminator(terminator);
             }
         }
+        self.record_debug_function(function);
         let metadata = self
             .hir
             .functions
@@ -129,6 +139,35 @@ impl<'a> Lowerer<'a> {
             entry: MirBlockId::new(function.entry.index()),
         }
     }
+    fn debug_entry_span(&mut self, function: &BirFunction) {
+        self.debug_current = function
+            .spans
+            .get(function.entry.index())
+            .and_then(|spans| spans.first().copied())
+            .unwrap_or_else(|| ByteSpan::saturating_new(0, 0));
+    }
+
+    fn debug_instruction_span(&mut self, function: &BirFunction, block: usize, position: usize) {
+        if self.collect_debug {
+            self.debug_current = function
+                .spans
+                .get(block)
+                .and_then(|spans| spans.get(position))
+                .copied()
+                .unwrap_or_else(|| ByteSpan::saturating_new(0, 0));
+        }
+    }
+
+    fn record_debug_function(&mut self, function: &BirFunction) {
+        if self.collect_debug {
+            self.debug_functions.push(MirDebugFunction {
+                id: function.id,
+                name: function.name.clone(),
+                blocks: std::mem::take(&mut self.debug_blocks),
+            });
+        }
+    }
+
     fn lower_terminator(&mut self, terminator: &BirTerminator) {
         let lowered = match terminator {
             BirTerminator::Goto(target) => MirTerminator::Goto(MirBlockId::new(target.index())),
@@ -175,6 +214,11 @@ impl<'a> Lowerer<'a> {
             && let Some(slot) = self.blocks.get_mut(block.index())
         {
             slot.instrs.push(instr);
+            if self.collect_debug
+                && let Some(spans) = self.debug_blocks.get_mut(block.index())
+            {
+                spans.push(self.debug_current);
+            }
         }
     }
     pub fn storage(&self, reg: bpc_bir::RegId) -> Storage {

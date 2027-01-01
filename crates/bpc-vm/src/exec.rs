@@ -198,6 +198,7 @@ pub struct Vm<'a> {
     pub(crate) threads: crate::threads::ThreadState,
     pub(crate) mmaps: crate::system::MmapTable,
     pub(crate) services: crate::services::VmServices,
+    pub(crate) probe: Option<Box<dyn crate::debug::DebugProbe>>,
     steps: u64,
     depth: usize,
 }

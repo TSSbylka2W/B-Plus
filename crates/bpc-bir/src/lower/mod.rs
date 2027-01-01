@@ -59,6 +59,8 @@ pub struct Lowerer<'a> {
     pub current: Option<BlockId>,
     pub local_map: Vec<RegId>,
     pub loops: Vec<LoopTargets>,
+    pub current_span: ByteSpan,
+    pub spans: Vec<Vec<ByteSpan>>,
 }
 
 impl<'a> Lowerer<'a> {
@@ -72,6 +74,8 @@ impl<'a> Lowerer<'a> {
             current: None,
             local_map: Vec::new(),
             loops: Vec::new(),
+            current_span: ByteSpan::saturating_new(0, 0),
+            spans: Vec::new(),
         }
     }
 
@@ -81,6 +85,8 @@ impl<'a> Lowerer<'a> {
         self.current = None;
         self.local_map.clear();
         self.loops.clear();
+        self.spans.clear();
+        self.current_span = ByteSpan::saturating_new(0, 0);
         for local in &function.locals {
             let reg = self.alloc_reg_qualified(
                 local.ty.clone(),
@@ -115,6 +121,7 @@ impl<'a> Lowerer<'a> {
             regs: std::mem::take(&mut self.regs),
             blocks: std::mem::take(&mut self.blocks),
             entry,
+            spans: std::mem::take(&mut self.spans),
         }
     }
 
@@ -162,6 +169,7 @@ impl<'a> Lowerer<'a> {
             instrs: Vec::new(),
             terminator: None,
         });
+        self.spans.push(Vec::new());
         id
     }
 
@@ -178,6 +186,9 @@ impl<'a> Lowerer<'a> {
         let block = self.ensure_block();
         if let Some(slot) = self.blocks.get_mut(block.index()) {
             slot.instrs.push(instr);
+        }
+        if let Some(slot) = self.spans.get_mut(block.index()) {
+            slot.push(self.current_span);
         }
     }
 

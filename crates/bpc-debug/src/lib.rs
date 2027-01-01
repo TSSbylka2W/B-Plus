@@ -1,0 +1,15 @@
+#![forbid(unsafe_code)]
+
+mod compile;
+mod dap;
+mod info;
+mod json;
+mod repl;
+mod stepping;
+mod view;
+
+pub use compile::{DebugProgram, compile_debug};
+pub use dap::serve as serve_dap;
+pub use info::{DebugInfo, FunctionInfo, ParamInfo};
+pub use repl::{RunOutcome, Session, run_session};
+pub use view::render_view;

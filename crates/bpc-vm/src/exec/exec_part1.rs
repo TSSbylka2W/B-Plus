@@ -18,6 +18,7 @@ impl<'a> Vm<'a> {
             threads: crate::threads::ThreadState::new(),
             mmaps: crate::system::MmapTable::new(),
             services,
+            probe: None,
             steps: 0,
             depth: 0,
         }
@@ -42,9 +43,73 @@ impl<'a> Vm<'a> {
             return Err(VmError::new("call depth limit exceeded"));
         }
         self.depth += 1;
-        let result = self.call_inner(id, args, sret);
+        let result = if self.probe_call(id) {
+            self.call_inner(id, args, sret)
+        } else {
+            Err(VmError::new(crate::debug::DEBUG_ABORT_MESSAGE))
+        };
         self.depth -= 1;
+        self.probe_return(id, &result);
         result
+    }
+
+    fn probe_call(&mut self, id: FunctionId) -> bool {
+        if self.probe.is_none() {
+            return true;
+        }
+        let program = self.program;
+        let depth = self.depth;
+        let Some(function) = program.functions.iter().find(|function| function.id == id) else {
+            return true;
+        };
+        self.probe
+            .as_mut()
+            .is_none_or(|probe| probe.on_call(function, depth) != crate::debug::StepAction::Abort)
+    }
+
+    fn probe_return(&mut self, id: FunctionId, result: &Result<Option<u64>, VmError>) {
+        if self.probe.is_none() {
+            return;
+        }
+        let depth = self.depth;
+        let value = result.as_ref().ok().copied().flatten();
+        if let Some(probe) = self.probe.as_mut() {
+            let _ = probe.on_return(id, depth, value);
+        }
+    }
+
+    fn probe_step(
+        &mut self,
+        function: &MirFunction,
+        block: usize,
+        instr: usize,
+        regs: &[u64],
+    ) -> Result<(), VmError> {
+        if self.probe.is_none() {
+            return Ok(());
+        }
+        let program = self.program;
+        let depth = self.depth;
+        let step = crate::debug::DebugStep {
+            program,
+            function,
+            block,
+            instr,
+            regs,
+            depth,
+        };
+        let action = self
+            .probe
+            .as_mut()
+            .map_or(crate::debug::StepAction::Continue, |probe| {
+                probe.on_step(&step)
+            });
+        match action {
+            crate::debug::StepAction::Continue => Ok(()),
+            crate::debug::StepAction::Abort => {
+                Err(VmError::new(crate::debug::DEBUG_ABORT_MESSAGE))
+            }
+        }
     }
 
     fn call_inner(
@@ -81,10 +146,13 @@ impl<'a> Vm<'a> {
                     block.index()
                 )));
             };
-            for instr in &current.instrs {
+            for (index, instr) in current.instrs.iter().enumerate() {
                 self.steps = self.steps.saturating_add(1);
                 if self.steps > 50_000_000 {
                     return Err(VmError::new("execution step limit exceeded"));
+                }
+                if self.probe.is_some() {
+                    self.probe_step(&function, block.index(), index, &regs)?;
                 }
                 self.execute(&function, instr, &mut regs, &frame)?;
             }

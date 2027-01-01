@@ -16,6 +16,12 @@ Usage:
   bpc emit-llvm <file> [-o <output.ll>]
                       emit annotated LLVM IR for a B-Plus program
   bpc check <file>    parse, check and lower a B-Plus program
+  bpc debug <file>    run a B-Plus program under the stepping debugger
+                      (breakpoints, step/next/finish, backtrace, regs, MIR disassembly)
+  bpc dap <file>      debug adapter protocol server over stdio for editor tools
+  bpc view <file> [-o out.html]
+                      render a self-contained HTML page with the source and
+                      HIR, BIR, MIR, CFG and LLVM IR side by side
   bpc strict <file>   run the strict checker on a B-Plus program
   bpc test <file>     compile and run inline test blocks from a B-Plus program
   bpc verify <file>   run the 7-axis compiler verification (X-ray, taint, memory, duals, CFG, roofline, VM/native/LLVM/GPU differential)
@@ -76,6 +82,10 @@ pub fn dispatch<I>(args: I) -> Result<u8, CliError>
 where
     I: IntoIterator<Item = String>,
 {
+    let args = args.into_iter().collect::<Vec<String>>();
+    if let Some(result) = crate::debug_cmd::dispatch(&args) {
+        return result;
+    }
     let command = crate::args::parse(args).map_err(CliError::usage)?;
     if let Some(result) = crate::tooling_cmd::dispatch_tooling(&command) {
         return result;

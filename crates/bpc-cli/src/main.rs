@@ -20,6 +20,7 @@ mod check_cache_sha256;
 mod check_cache_store;
 mod commands;
 mod compile;
+mod debug_cmd;
 mod diag_log;
 mod doctor;
 mod dump;

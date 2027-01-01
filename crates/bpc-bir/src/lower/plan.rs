@@ -21,6 +21,8 @@ impl Lowerer<'_> {
         self.current = None;
         self.local_map.clear();
         self.loops.clear();
+        self.spans.clear();
+        self.current_span = bpc_diagnostics::ByteSpan::saturating_new(0, 0);
         let global_maps = hir
             .globals
             .iter()
@@ -189,6 +191,7 @@ impl Lowerer<'_> {
             regs: std::mem::take(&mut self.regs),
             blocks: std::mem::take(&mut self.blocks),
             entry,
+            spans: std::mem::take(&mut self.spans),
         }
     }
 }
