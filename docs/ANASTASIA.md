@@ -651,3 +651,17 @@ B-Plus. Формула прогресса и краткие записи даю�
    llvm.loop.unroll.disable; LLVM только раскладывает физические регистры и чистит мелкий мусор.
 4. opt_unroll (Multi-Accumulator Unroll, K=4 для Add/Xor/Or/And/Mul) включается ручкой
    OptimizeOptions::FORCE_UNROLL (8-я ручка OptHemisphere); веса: MAGIC OPT2, FLAT_LEN=489 f32.
+## Этап: opt_unroll + force_unroll (2027-01-01)
+- Реализован opt_unroll::unroll_reductions (K=4 аккумулятора: Add/Xor/Or/And/Mul) через
+  ind_monoid_loop_pure + split_loop; ручка OptimizeOptions::FORCE_UNROLL (bitmask flags),
+  вызов в optimize_function_tail с erify_after_pass("unroll_reductions").
+- OptHemisphere: 8 ручек (CHOICE_COUNTS=[2,2,2,5,5,6,4,2]), FLAT_LEN=489 f32, MAGIC OPT2
+  (старый .bpc/opt_hemisphere.bin пересоздан, 1960 байт). В лог добавлен unroll=.
+- Проверки: cargo clippy -p bpc-mir -p bpc-neuro -p bpc-cli --lib -- -D warnings — чисто;
+  unit-тест opt_unroll_tests::unrolls_pure_accumulator_loop — ok;
+  
+euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 cached=193
+  native_compiles=11 learn=160 dpo=7 steps=167 reward=-7499; verify_fail=0 semantic_fail=0.
+- Правило Debug->PE / Release->LLVM и llvm.loop.vectorize.disable/unroll.disable закреплено
+  в docs/ANASTASIA.md, AGENTS.md, CLAUDE.md, .cursorrules.
+- Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W), коммит 1d0d822.
