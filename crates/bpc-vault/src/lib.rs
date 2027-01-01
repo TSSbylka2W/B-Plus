@@ -26,6 +26,8 @@ mod knowledge_base;
 mod knowledge_canonical;
 mod knowledge_errors;
 pub mod knowledge_opt;
+mod knowledge_stdlib;
+mod knowledge_stdlib_full;
 mod layout_map;
 mod life_decay;
 mod life_graph;

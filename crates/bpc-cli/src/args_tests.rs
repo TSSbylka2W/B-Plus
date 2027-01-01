@@ -271,3 +271,4 @@ fn parses_backend_and_release_flags() {
     assert!(parse(args(&["emit-llvm", "a.bplus", "--bogus"])).is_err());
 }
 mod args_tests_part1;
+mod args_tests_part2;

@@ -1,4 +1,5 @@
 use crate::geodesic::{GeodesicPoint, ThoughtPhase};
+use crate::mind_systems::presence::PresenceState;
 use crate::neuromod::NeuromodulatorState;
 use crate::semantic_topology::SemanticState;
 use crate::social_note::SocialNote;
@@ -29,6 +30,7 @@ pub struct TrajectorySnapshot {
     pub last_unresolved: f32,
     pub last_phase: ThoughtPhase,
     pub recent_signatures: Vec<u64>,
+    pub presence: PresenceState,
 }
 
 pub fn capture(workspace: &GlobalWorkspace) -> TrajectorySnapshot {
@@ -48,6 +50,7 @@ pub fn capture(workspace: &GlobalWorkspace) -> TrajectorySnapshot {
         last_unresolved: workspace.last_unresolved,
         last_phase: workspace.last_phase,
         recent_signatures: workspace.recent_signatures.clone(),
+        presence: workspace.presence.clone(),
     }
 }
 
@@ -62,6 +65,7 @@ pub fn restore(workspace: &mut GlobalWorkspace, snapshot: &TrajectorySnapshot) {
     workspace.last_unresolved = snapshot.last_unresolved;
     workspace.last_phase = snapshot.last_phase;
     workspace.recent_signatures.clone_from(&snapshot.recent_signatures);
+    workspace.presence = snapshot.presence.clone();
     workspace.thought = snapshot.thought;
     workspace.last_tensor.arousal = snapshot.neuromod.arousal;
     workspace.last_tensor.bonding = snapshot.neuromod.bonding;
@@ -151,4 +155,38 @@ pub fn load_workspace(root: &Path) -> GlobalWorkspace {
 
 pub fn save_workspace(root: &Path, workspace: &GlobalWorkspace) -> Result<Node, String> {
     save_snapshot(root, &capture(workspace))
+}
+
+pub fn is_state_snapshot(node: &Node) -> bool {
+    node.tags.iter().any(|tag| tag == SNAPSHOT_TAG)
+        || node.body.contains("context=anastasia_state")
+}
+
+pub const SESSION_FILE: &str = "neuro_session.snap";
+
+fn session_path(root: &Path) -> std::path::PathBuf {
+    root.join(".bpc").join(SESSION_FILE)
+}
+
+pub fn save_workspace_session(root: &Path, workspace: &GlobalWorkspace) -> Result<(), String> {
+    let snapshot = capture(workspace);
+    save_distortion_state(root, &snapshot.semantic)?;
+    let path = session_path(root);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(&path, encode(&snapshot).as_bytes()).map_err(|error| error.to_string())
+}
+
+pub fn load_workspace_session(root: &Path) -> Option<GlobalWorkspace> {
+    let payload = std::fs::read_to_string(session_path(root)).ok()?;
+    let mut snapshot = decode(payload.trim())?;
+    if snapshot.semantic.distortion_milli > 0 {
+        snapshot.semantic.distortion =
+            load_distortion_state(root, snapshot.semantic.distortion_milli);
+    }
+    let mut workspace = GlobalWorkspace::new();
+    restore(&mut workspace, &snapshot);
+    workspace.last_contact_millis = workspace.presence.snapshot().last_contact_millis;
+    Some(workspace)
 }

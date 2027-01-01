@@ -170,8 +170,10 @@ fn synthesize_module(
 ) -> RepoFileResult {
     let mut parts = Vec::new();
     let mut failure = String::new();
+    let mut last_task: Option<crate::neuro_agent::AgentTask> = None;
     for function in &node.functions {
         let task = build_task(root, dag, config, node, function);
+        last_task = Some(task.clone());
         match run_agent_task_on_brain(root, &task, brain) {
             Ok(outcome) if outcome.success => parts.push(outcome.code),
             Ok(outcome) => {
@@ -193,6 +195,17 @@ fn synthesize_module(
         } else {
             match verify_source(root, node, &source, config.language) {
                 Ok(()) => {
+                    if let Some(task) = last_task.as_ref() {
+                        let tokenizer = crate::code_tokenizer::CodeTokenizer::seeded();
+                        let prompt = crate::distill_data::prompt_text(task);
+                        let _ = crate::online_distill::distill_pair(
+                            &prompt,
+                            &source,
+                            brain,
+                            &tokenizer,
+                            crate::online_distill::online_steps_from_env(),
+                        );
+                    }
                     let _ = bpc_vault::sync_workspace(root);
                     return RepoFileResult {
                         module: node.name.clone(),

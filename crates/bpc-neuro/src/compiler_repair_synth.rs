@@ -26,8 +26,14 @@ fn type_name(message: &str) -> Option<String> {
         "unresolved type ",
         "unknown type ",
         "undefined type ",
+        "cannot find ",
     ] {
-        if let Some(name) = quoted_name(message, marker) {
+        if let Some(name) = quoted_name(message, marker)
+            && name
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_uppercase())
+        {
             return Some(name);
         }
     }
@@ -221,6 +227,13 @@ pub fn fix_zero_divisor(source: &str, item: &VerifyDiagnostic) -> Option<String>
 }
 
 pub fn contract_structs(signature: &str, source: &str) -> Option<String> {
+    if let Some(name) = crate::neuro_agent_signature::struct_name(signature) {
+        if source.contains(&format!("struct {name}")) {
+            return None;
+        }
+        let declaration = format!("pub struct {name} {{\n}}\n\n");
+        return Some(prepend_declaration(source, &declaration));
+    }
     let contract = crate::decoder_guard::parse_contract(signature);
     let ret = contract.return_type.trim();
     let known = [

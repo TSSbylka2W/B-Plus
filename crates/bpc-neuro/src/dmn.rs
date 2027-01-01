@@ -189,7 +189,11 @@ impl DefaultModeNetwork {
         } else {
             self.thermal = (self.thermal * 0.92).max(0.1);
         }
-        let nodes = bpc_vault::timeline(root, DMN_MAX_MEMORIES);
+        let nodes: Vec<Node> = bpc_vault::timeline(root, DMN_MAX_MEMORIES.saturating_mul(4))
+            .into_iter()
+            .filter(|node| !crate::trajectory::is_state_snapshot(node))
+            .take(DMN_MAX_MEMORIES)
+            .collect();
         if let Some(thought) = crate::dmn_contradiction::scan_contradictions(&nodes) {
             self.spontaneous_count = self.spontaneous_count.saturating_add(1);
             return Some(thought);

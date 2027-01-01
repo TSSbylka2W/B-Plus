@@ -150,6 +150,23 @@ fn struct_and_impl_contracts_are_not_filtered_out() {
 }
 
 #[test]
+fn rejects_malformed_complex_candidates() {
+    let task = AgentTask::new(
+        CodeLanguage::Rust,
+        "src/exam_task.rs",
+        "pub fn parse_packet<'a>(input: &'a [u8]) -> Result<(&'a [u8], usize), u8>",
+    )
+    .with_spec("zero-copy parser");
+    let plan = plan_task(&task, "");
+    let malformed = "+broken\n".to_owned();
+    let arrow = "> broken\n".to_owned();
+    let valid = "pub fn parse_packet<'a>(input: &'a [u8]) -> Result<(&'a [u8], usize), u8> {\n    Err(0)\n}\n".to_owned();
+    let filtered = select_top(&task, &plan, vec![malformed, arrow, valid], TOP_VERIFY);
+    assert_eq!(filtered.len(), 1);
+    assert!(filtered[0].contains("parse_packet"));
+}
+
+#[test]
 fn unbalanced_candidates_can_still_return_empty() {
     let task = AgentTask::new(
         CodeLanguage::Rust,

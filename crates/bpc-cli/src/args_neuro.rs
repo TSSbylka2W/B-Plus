@@ -13,6 +13,8 @@ where
     match sub.as_str() {
         "train" => neuro_train(iter),
         "sft" => neuro_sft(iter),
+        "pretrain" => neuro_pretrain(iter),
+        "read" => neuro_read(iter),
         "phase1" => neuro_phase1(iter),
         "phase2" => neuro_phase2(iter),
         "distill" => neuro_distill(iter),

@@ -20,18 +20,24 @@ impl NativeModel {
         let episode_entry = find_entry(header, "braid.episodes", EPISODE_KIND)?;
         let episode_bytes = read_entry_payload(file, episode_entry)?;
         let episodes = decode_episodes(&episode_bytes, &embed_planes)?;
-        let sft_decoder = header
+        let sft_decoder = match header
             .entries
             .iter()
             .find(|entry| entry.name == crate::sft_decoder::SFT_DECODER_NAME)
-            .map(|entry| {
+        {
+            Some(entry) => {
                 if entry.kind != crate::sft_decoder::SFT_DECODER_KIND {
                     return Err(NeuroError::Format("sft.decoder has wrong kind".to_owned()));
                 }
                 let payload = read_entry_payload(file, entry)?;
-                crate::sft_decoder::SftDecoder::decode(&payload)
-            })
-            .transpose()?;
+                if payload.get(..4) == Some(crate::sft_decoder::SFT_MAGIC.as_slice()) {
+                    Some(crate::sft_decoder::SftDecoder::decode(&payload)?)
+                } else {
+                    None
+                }
+            }
+            None => None,
+        };
         let tokenizer = BpeTokenizer::new(vocab.clone(), merges);
         Ok(Self {
             tokenizer,

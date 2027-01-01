@@ -1,6 +1,5 @@
 use crate::bitplane::BitPlane;
 use crate::model::Node;
-use crate::store::NodeRef;
 use crate::text::{combined_text, occurrences, stem};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -8,7 +7,7 @@ const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 pub const SIMILARITY_THRESHOLD: f64 = 0.7;
 
-fn bucket(token: &str) -> usize {
+pub fn bucket(token: &str) -> usize {
     let mut hash = FNV_OFFSET;
     for byte in token.bytes() {
         hash ^= u64::from(byte);
@@ -32,11 +31,6 @@ fn bitplane_from_text(text: &str) -> BitPlane {
 pub fn node_bitplane(node: &Node) -> BitPlane {
     let tags = node.tags.join(" ");
     bitplane_from_text(&combined_text(&node.id, &node.title, &tags, &node.body))
-}
-
-pub fn ref_bitplane(node: &NodeRef<'_>) -> BitPlane {
-    let tags = node.tags.replace('\u{1f}', " ");
-    bitplane_from_text(&combined_text(node.id, node.title, &tags, node.body))
 }
 
 fn fact_bitplane(node: &Node) -> BitPlane {

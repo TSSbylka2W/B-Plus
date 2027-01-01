@@ -38,14 +38,14 @@ fn consequence_query_requests_world_lobe() {
 #[test]
 fn grounding_line_reports_all_lobes() {
     let activation = LobeActivation {
-        speech: 0.8,
+        speech: 0.4,
         engineering: 0.7,
         dream: 0.1,
         world: 0.2,
     };
     let line = activation.grounding_line();
     assert!(line.contains("dominant=engineering"));
-    assert!(line.contains("speech=0.80"));
+    assert!(line.contains("speech=0.40"));
     assert!(line.contains("world=0.20"));
 }
 

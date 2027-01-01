@@ -8,7 +8,35 @@ if (-not $created) {
     $mutex.Dispose()
     exit 0
 }
-$arguments = @(
+
+function Test-PortOpen {
+    param([int]$Port)
+    $client = $null
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $async = $client.BeginConnect('127.0.0.1', $Port, $null, $null)
+        if ($async.AsyncWaitHandle.WaitOne(250) -and $client.Connected) {
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    } finally {
+        if ($client) {
+            $client.Close()
+        }
+    }
+}
+
+$serveArguments = @(
+    'neuro', 'serve',
+    '--host', '127.0.0.1',
+    '--port', '8787',
+    '--root', $root,
+    '--brain', $brain,
+    '--idle-timeout', '0'
+)
+$proxyArguments = @(
     'neuro', 'proxy',
     '--listen-host', '127.0.0.1',
     '--listen-port', '8788',
@@ -16,27 +44,22 @@ $arguments = @(
     '--port', '8787',
     '--root', $root,
     '--brain', $brain,
-    '--idle-timeout', '3600'
+    '--idle-timeout', '0'
 )
 while ($true) {
-    $alive = $false
-    $client = $null
-    try {
-        $client = New-Object System.Net.Sockets.TcpClient
-        $async = $client.BeginConnect('127.0.0.1', 8788, $null, $null)
-        if ($async.AsyncWaitHandle.WaitOne(250) -and $client.Connected) {
-            $alive = $true
-        }
-    } catch {
-        $alive = $false
-    } finally {
-        if ($client) {
-            $client.Close()
+    if (-not (Test-Path -LiteralPath $exe)) {
+        Start-Sleep -Milliseconds 750
+        continue
+    }
+    if (-not (Test-PortOpen 8787)) {
+        try {
+            Start-Process -FilePath $exe -ArgumentList $serveArguments -WindowStyle Hidden
+        } catch {
         }
     }
-    if (-not $alive -and (Test-Path -LiteralPath $exe)) {
+    if (-not (Test-PortOpen 8788)) {
         try {
-            Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden
+            Start-Process -FilePath $exe -ArgumentList $proxyArguments -WindowStyle Hidden
         } catch {
         }
     }

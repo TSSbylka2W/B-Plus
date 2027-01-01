@@ -81,6 +81,21 @@ impl BrainModel {
             ModelBackend::Legacy(model) => model.complete(root, query, max_new),
         }
     }
+
+    pub fn complete_session(
+        &self,
+        session: &mut crate::ask_session::AskSession,
+        root: &Path,
+        query: &str,
+        max_new: usize,
+    ) -> Result<AskResult> {
+        match &self.backend {
+            ModelBackend::Native(model) => {
+                crate::native_ask::native_complete_session(model, root, session, query, max_new)
+            }
+            ModelBackend::Legacy(model) => model.complete(root, query, max_new),
+        }
+    }
 }
 
 pub fn ask(brain: &Path, root: &Path, query: &str, max_new: usize) -> Result<AskResult> {

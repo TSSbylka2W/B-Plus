@@ -81,7 +81,14 @@ pub fn evaluate(
         || now_millis.saturating_sub(last_contact_millis) >= SESSION_PAUSE_MILLIS;
     let greeting = has_greeting(text);
     let urgent = is_urgent(intent, neuromod, critical_error);
-    let quiet_question = matches!(intent.kind, IntentKind::Question | IntentKind::Neutral);
+    let quiet_question = matches!(
+        intent.kind,
+        IntentKind::Question
+            | IntentKind::Neutral
+            | IntentKind::Farewell
+            | IntentKind::Gratitude
+            | IntentKind::Personal
+    );
     let high_bond = neuromod.bonding >= GREETING_BONDING_THRESHOLD;
     let greeting_omission = new_session && !greeting && !urgent && quiet_question && high_bond;
     let repaired = was_active && !greeting_omission;

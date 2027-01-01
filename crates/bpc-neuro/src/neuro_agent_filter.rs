@@ -2,6 +2,8 @@ use crate::decoder_guard::{delimiter_balance, parse_contract};
 use crate::neuro_agent::AgentTask;
 use crate::neuro_agent_plan::TaskPlan;
 
+#[path = "neuro_agent_filter_syntax.rs"] mod syntax;
+
 pub const TOP_VERIFY: usize = 16;
 const FALLBACK_VERIFY: usize = 4;
 
@@ -235,7 +237,9 @@ pub fn select_top(
     let candidates: Vec<Candidate> = sources
         .into_iter()
         .enumerate()
-        .filter(|(_, source)| !source.trim().is_empty() && (complex || delimiter_ok(source)))
+        .filter(|(_, source)| {
+            !source.trim().is_empty() && syntax::candidate_syntax_ok(task.language, source)
+        })
         .map(|(index, source)| make_candidate(task, plan, &contract.name, index, source))
         .collect();
     let mut preferred: Vec<&Candidate> = candidates

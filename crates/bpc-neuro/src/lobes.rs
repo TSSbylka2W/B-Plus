@@ -8,8 +8,8 @@ pub const LOBE_ENGINEERING_THRESHOLD: f32 = 0.45;
 pub const LOBE_DREAM_THRESHOLD: f32 = 0.45;
 pub const LOBE_WORLD_THRESHOLD: f32 = 0.45;
 
-const SPEECH_BASE: f32 = 0.80;
-const KEYWORD_WEIGHT: f32 = 0.14;
+const SPEECH_BASE: f32 = 0.45;
+const KEYWORD_WEIGHT: f32 = 0.20;
 const LOBE_SALT: u64 = 0x4c4f_4245_3744_0001;
 
 const ENGINEERING_MARKERS: &[&str] = &[

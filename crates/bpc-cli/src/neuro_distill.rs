@@ -11,7 +11,7 @@ pub fn run(epochs: usize, limit: usize, seed: u64) -> Result<u8, CliError> {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "neuro distill: examples={} epochs={} targets={} correct_before={} correct_after={} accuracy_before_milli={} accuracy_after_milli={} loss_before_milli={} loss_after_milli={} updates={} ops={} backend={}",
+        "neuro distill: examples={} epochs={} targets={} correct_before={} correct_after={} accuracy_before_milli={} accuracy_after_milli={} loss_before_milli={} loss_after_milli={} updates={} ops={} backend={} golden_updated={}",
         report.examples,
         report.epochs,
         report.targets,
@@ -23,7 +23,8 @@ pub fn run(epochs: usize, limit: usize, seed: u64) -> Result<u8, CliError> {
         report.loss_after_milli,
         report.updates,
         report.ops,
-        report.backend
+        report.backend,
+        report.golden_updated
     );
     write_stdout(out.as_bytes()).map(|()| 0)
 }

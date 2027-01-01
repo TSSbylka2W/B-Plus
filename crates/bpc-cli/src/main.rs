@@ -71,6 +71,8 @@ mod neuro_serve;
 mod neuro_serve_model;
 mod neuro_wake;
 mod neuro_sft;
+mod neuro_pretrain;
+mod neuro_read;
 mod neuro_surgery;
 mod neuro_train;
 mod pipeline;

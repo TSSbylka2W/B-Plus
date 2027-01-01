@@ -134,7 +134,10 @@ fn run_distillation(
     if config.distill_epochs == 0 || config.distill_max_examples == 0 {
         return None;
     }
-    let examples = crate::distill_data::build_examples(tasks, config.distill_max_examples);
+    let mut examples = crate::distill_data::build_examples(tasks, config.distill_max_examples);
+    examples.extend(crate::std_idiom_examples::examples(
+        crate::std_idiom_examples::STD_IDIOM_TARGET,
+    ));
     let tokenizer = crate::code_tokenizer::CodeTokenizer::seeded();
     let distill_config = crate::brain_distill::DistillConfig {
         epochs: config.distill_epochs,

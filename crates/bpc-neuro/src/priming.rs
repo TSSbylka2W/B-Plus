@@ -221,11 +221,13 @@ fn graph_text(node: &Node) -> String {
 }
 
 pub fn vault_memories(root: &Path) -> Vec<(String, String, String)> {
-    bpc_vault::timeline(root, 48)
+    bpc_vault::timeline(root, 192)
         .into_iter()
+        .filter(|node| !crate::trajectory::is_state_snapshot(node))
         .filter(|node| !node.body.contains("context=autobiography"))
         .filter(|node| !node.body.contains("context=belief_revision"))
         .filter(|node| !node.body.contains("context=identity_trace"))
+        .take(48)
         .map(|node| (node.id.clone(), node.title.clone(), graph_text(&node)))
         .collect()
 }

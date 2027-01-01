@@ -1,23 +1,32 @@
 use crate::error::CliError;
+use bpc_neuro::ask_session::AskSession;
 use bpc_neuro::brain_ask::BrainModel as AskBrain;
 use bpc_neuro::brain_model::BrainModel as SpikeBrain;
 use bpc_neuro::lobe_engineering;
 use bpc_neuro::lobes::activation_from_query;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 pub struct UnifiedMind {
     ask: AskBrain,
+    session: Mutex<AskSession>,
     spike_path: PathBuf,
     spike: OnceLock<Result<SpikeBrain, String>>,
 }
 
 impl UnifiedMind {
-    fn new(ask: AskBrain, spike_path: PathBuf) -> Self {
+    fn new(ask: AskBrain, spike_path: PathBuf, root_path: &Path) -> Self {
         Self {
             ask,
+            session: Mutex::new(AskSession::load(root_path)),
             spike_path,
             spike: OnceLock::new(),
+        }
+    }
+
+    fn idle_tick(&self, now_millis: u64) {
+        if let Ok(mut session) = self.session.try_lock() {
+            session.idle_tick(now_millis);
         }
     }
 
@@ -39,7 +48,7 @@ impl UnifiedMind {
 }
 
 pub enum ServeModel {
-    Unified(UnifiedMind),
+    Unified(Box<UnifiedMind>),
     Spike(SpikeBrain),
 }
 
@@ -48,6 +57,12 @@ impl ServeModel {
         match self {
             Self::Spike(brain) => brain.save_path(path).map_err(|error| error.to_string()),
             Self::Unified(_) => Ok(()),
+        }
+    }
+
+    pub fn idle_tick(&self, now_millis: u64) {
+        if let Self::Unified(mind) = self {
+            mind.idle_tick(now_millis);
         }
     }
 }
@@ -60,12 +75,13 @@ pub struct Completion {
 
 fn ask_completion(
     ask: &AskBrain,
+    session: &mut AskSession,
     root: &Path,
     query: &str,
     max_new: usize,
 ) -> Result<Completion, String> {
     let result = ask
-        .complete(root, query, max_new)
+        .complete_session(session, root, query, max_new)
         .map_err(|error| error.to_string())?;
     Ok(Completion {
         content: result.answer.trim().to_owned(),
@@ -86,7 +102,11 @@ pub fn complete_model(
             if intent.engineering_requested() {
                 mind.run_engineering(root, query)?;
             }
-            ask_completion(&mind.ask, root, query, max_new)
+            let mut session = mind
+                .session
+                .lock()
+                .map_err(|_| "mind session lock poisoned".to_owned())?;
+            ask_completion(&mind.ask, &mut session, root, query, max_new)
         }
         ServeModel::Spike(brain) => crate::neuro_chat::run_prompt(root, query)
             .map_or_else(|_| Ok(free_completion(brain, query)), Ok),
@@ -153,7 +173,11 @@ pub fn load_serve_model(
                 "7d".to_owned()
             };
             return Ok((
-                Some(ServeModel::Unified(UnifiedMind::new(model, spike_path))),
+                Some(ServeModel::Unified(Box::new(UnifiedMind::new(
+                    model,
+                    spike_path,
+                    root_path,
+                )))),
                 backend,
             ));
         }
@@ -176,7 +200,11 @@ pub fn load_serve_model(
             {
                 let spike_path = spike_path_for(root_path, &fallback);
                 return Ok((
-                    Some(ServeModel::Unified(UnifiedMind::new(model, spike_path))),
+                    Some(ServeModel::Unified(Box::new(UnifiedMind::new(
+                        model,
+                        spike_path,
+                        root_path,
+                    )))),
                     "7d-fallback".to_owned(),
                 ));
             }

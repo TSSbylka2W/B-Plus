@@ -188,3 +188,49 @@ fn synthesizes_struct_fields_from_literal_usage() {
     assert!(fixed.contains("pub x: i64,"), "{fixed}");
     assert!(fixed.contains("pub label: &'static str,"), "{fixed}");
 }
+
+#[test]
+fn declares_missing_crate_root_types() {
+    assert_eq!(
+        diagnostic_kind("E0433", "cannot find `SpscRing` in the crate root"),
+        "unresolved_type"
+    );
+    let item = diagnostic_item(
+        "E0433",
+        "cannot find `SpscRing` in the crate root",
+        0,
+        1,
+        false,
+    );
+    let fixed = repair_with_diagnostics("pub fn solution() {\n}\n", &[item]);
+    assert!(fixed.contains("pub struct SpscRing"), "{fixed}");
+}
+
+#[test]
+fn repairs_slice_compare_and_result_tuple_return() {
+    let source = "pub fn parse_packet<'a>(input: &'a [u8]) -> Result<(&'a [u8], usize), u8> {\n    match input {\n        _ if input == 0 => -1,\n        _ => 0\n    }\n}\n";
+    let op_start = u32::try_from(source.find("==").unwrap_or(0)).unwrap_or(0);
+    let cmp = diagnostic_item(
+        "E0277",
+        "can't compare `&[u8]` with `{integer}`",
+        op_start,
+        op_start.saturating_add(2),
+        false,
+    );
+    let fixed = repair_with_diagnostics(source, &[cmp]);
+    assert!(fixed.contains("input.is_empty()"), "{fixed}");
+    let num = u32::try_from(fixed.find("-1").unwrap_or(0)).unwrap_or(0);
+    let mismatch = diagnostic_item(
+        "E0308",
+        "mismatched types: expected `Result<(&[u8], usize), u8>`, found integer -1",
+        num,
+        num.saturating_add(2),
+        false,
+    );
+    assert_eq!(
+        diagnostic_kind("E0277", "can't compare `&[u8]` with `{integer}`"),
+        "operator_trait"
+    );
+    let repaired = repair_with_diagnostics(&fixed, &[mismatch]);
+    assert!(repaired.contains("Ok((input, 0))"), "{repaired}");
+}

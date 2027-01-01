@@ -4,9 +4,7 @@ use crate::brain_header::{
 use crate::checksum::checksum64;
 use crate::lsh_embed7d::{LSH_BITS, encode_lsh_payload};
 use crate::native_model::{NativeModel, RawEpisode, encode_episodes, encode_transitions};
-use crate::sft_decoder::{
-    EMBED_DIM, HIDDEN_DIM, INPUT_DIM, SFT_DECODER_KIND, SFT_DECODER_NAME,
-};
+use crate::sft_decoder::{SFT_DECODER_KIND, SFT_DECODER_NAME};
 use crate::{NeuroError, Result, usize_to_u64};
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -80,14 +78,14 @@ fn decoder_entry(model: &NativeModel) -> Option<BrainEntry> {
         name: SFT_DECODER_NAME.to_owned(),
         dims: vec![
             usize_to_u64(decoder.vocab_len()),
-            usize_to_u64(EMBED_DIM),
-            usize_to_u64(HIDDEN_DIM),
-            usize_to_u64(INPUT_DIM),
+            usize_to_u64(decoder.d_model),
+            usize_to_u64(decoder.n_heads),
+            usize_to_u64(decoder.n_layers),
         ],
         kind: SFT_DECODER_KIND,
         rows: usize_to_u64(decoder.vocab_len()),
-        cols: usize_to_u64(HIDDEN_DIM),
-        total_weights: usize_to_u64(decoder.w1.len() + decoder.w2.len()),
+        cols: usize_to_u64(decoder.d_model),
+        total_weights: usize_to_u64(decoder.parameter_count()),
         kept_synapses: 0,
         threshold: 0.0,
         checksum: 0,

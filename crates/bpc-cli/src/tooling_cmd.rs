@@ -22,8 +22,27 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
         Command::VaultIndex { root } => Some(vault_index(root.as_deref())),
         Command::VaultSync { root } => Some(vault_sync(root.as_deref())),
         Command::Modernize { path, write } => Some(modernize_file(path, *write)),
+        _ => dispatch_neuro_tooling(command),
+    }
+}
+
+fn dispatch_neuro_tooling(command: &Command) -> Option<Result<u8, CliError>> {
+    match command {
         Command::NeuroTrain { steps } => Some(crate::neuro_train::train(*steps)),
         Command::NeuroSft { epochs, limit } => Some(crate::neuro_sft::run(*epochs, *limit)),
+        Command::NeuroPretrain {
+            corpus,
+            max_bytes,
+            steps,
+            vocab,
+        } => Some(crate::neuro_pretrain::run(
+            corpus, *max_bytes, *steps, *vocab,
+        )),
+        Command::NeuroRead {
+            path,
+            limit,
+            replay,
+        } => Some(crate::neuro_read::run(path, *limit, *replay)),
         Command::NeuroAgent {
             std_only,
             limit,
@@ -64,7 +83,7 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             auto_samples,
             auto_seed,
             say,
-        } => Some(crate::neuro_live::run(crate::neuro_live::LiveOptions {
+        } => Some(crate::neuro_live::run(&crate::neuro_live::LiveOptions {
             cycles: *cycles,
             interval_ms: *interval_ms,
             pause_poll_ms: *pause_poll_ms,
@@ -77,6 +96,12 @@ pub fn dispatch_tooling(command: &Command) -> Option<Result<u8, CliError>> {
             auto_seed: *auto_seed,
             say: say.clone(),
         })),
+        _ => dispatch_neuro_agents(command),
+    }
+}
+
+fn dispatch_neuro_agents(command: &Command) -> Option<Result<u8, CliError>> {
+    match command {
         Command::NeuroCodeAgent {
             language,
             target,
@@ -172,7 +197,7 @@ fn dispatch_neuro_server(command: &Command) -> Option<Result<u8, CliError>> {
     }
 }
 
-pub(crate) fn guard_write_file(path: &str, content: &str) -> Result<(), CliError> {
+pub fn guard_write_file(path: &str, content: &str) -> Result<(), CliError> {
     let current = std::env::current_dir().unwrap_or_default();
     let root = bpc_vault::workspace_root(&current).unwrap_or_else(|| current.clone());
     let raw = Path::new(path);

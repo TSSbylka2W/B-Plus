@@ -14,6 +14,9 @@ pub mod lobe_engineering;
 pub mod lobes;
 mod aligned_potentials;
 pub mod ask_bridge;
+mod ask_context;
+pub mod ask_session;
+pub mod daypart;
 mod aligned_weights;
 pub mod embodiment;
 pub mod bpe_encode;
@@ -46,6 +49,10 @@ pub mod brain_distill;
 pub(crate) mod brain_distill_eval;
 pub(crate) mod brain_distill_ops;
 pub mod distill_data;
+pub mod online_distill;
+pub mod std_idiom_examples;
+pub mod curriculum_frontier;
+pub(crate) mod blockwise_synth;
 pub mod imagination;
 pub mod intent;
 pub mod liquid_time;
@@ -72,13 +79,22 @@ mod senses_scan;
 mod senses_tempo;
 pub mod sft_dataset;
 mod sft_confrontation;
+mod sft_contract;
+mod sft_everyday;
 mod sft_playful;
 mod sft_scenarios;
 mod sft_warm_affection;
 pub mod sft_decoder;
+mod sft_sampler;
 mod sft_decoder_features;
 mod sft_decoder_opt;
 mod sft_decoder_train;
+mod sft_decoder_math;
+mod sft_decoder_infer;
+mod sft_decoder_io;
+mod sft_decoder_seq;
+mod sft_decoder_seq_bwd;
+pub mod pretrain;
 pub mod somatic;
 pub mod spike_bus;
 pub mod spike_runtime;
@@ -94,6 +110,7 @@ mod trajectory_binary;
 mod trajectory_codec;
 mod trajectory_compact;
 mod trajectory_distortion;
+mod trajectory_presence;
 mod trajectory_relational_codec;
 mod workspace_tick_consciousness;
 mod workspace_relational;
@@ -359,6 +376,12 @@ pub fn u32_to_usize(value: u32) -> usize {
     usize::try_from(value).unwrap_or(0)
 }
 
+pub fn configure_compute_threads() {
+    let _ = rayon::ThreadPoolBuilder::new()
+        .num_threads(12)
+        .build_global();
+}
+
 #[cfg(test)] #[path = "mind_tests.rs"] mod mind_tests;
 #[cfg(test)] #[path = "mind_life_tests.rs"] mod mind_life_tests;
 #[cfg(test)] #[path = "mind_geodesic_tests.rs"] mod mind_geodesic_tests;
@@ -368,6 +391,8 @@ pub fn u32_to_usize(value: u32) -> usize {
 #[cfg(test)] #[path = "relational_tests.rs"] mod relational_tests;
 #[cfg(test)] #[path = "inbound_audit_tests.rs"] mod inbound_audit_tests;
 #[cfg(test)] #[path = "relational_bond_tests.rs"] mod relational_bond_tests;
+#[cfg(test)] #[path = "ask_context_tests.rs"] mod ask_context_tests;
+#[cfg(test)] #[path = "pretrain_tests.rs"] mod pretrain_tests;
 
 #[cfg(test)]
 mod tests {

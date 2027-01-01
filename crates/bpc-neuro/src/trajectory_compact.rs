@@ -1,4 +1,5 @@
 use crate::geodesic::{GeodesicPoint, ThoughtPhase};
+use crate::mind_systems::presence::PresenceState;
 use crate::neuromod::NeuromodulatorState;
 use crate::semantic_topology::SemanticState;
 use crate::social_note::SocialNote;
@@ -6,8 +7,9 @@ use crate::state_tensor::THOUGHT_DIM;
 use crate::trajectory::TrajectorySnapshot;
 use crate::trajectory_base64;
 use crate::trajectory_binary::{Reader, Writer};
+use crate::trajectory_presence::{decode_presence, encode_presence};
 
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 const PENDING_LIMIT: usize = 80;
 const SIGNATURE_LIMIT: usize = 2;
 
@@ -123,6 +125,7 @@ pub fn encode(snapshot: &TrajectorySnapshot) -> String {
     }
     writer.u64(snapshot.geodesic_isomer.unwrap_or(0));
     encode_relational(&mut writer, snapshot);
+    encode_presence(&mut writer, &snapshot.presence);
     trajectory_base64::encode(&writer.finish())
 }
 
@@ -235,7 +238,7 @@ pub fn decode(payload: &str) -> Option<TrajectorySnapshot> {
     let bytes = trajectory_base64::decode(payload)?;
     let mut reader = Reader::new(&bytes);
     let version = reader.u8()?;
-    if version != 1 && version != VERSION {
+    if version != 1 && version != 2 && version != VERSION {
         return None;
     }
     let neuromod = decode_neuro(&mut reader)?;
@@ -271,7 +274,11 @@ pub fn decode(payload: &str) -> Option<TrajectorySnapshot> {
         last_unresolved: 0.0,
         last_phase: ThoughtPhase::Ordered,
         recent_signatures: Vec::new(),
+        presence: PresenceState::new(),
     };
     decode_relational(&mut reader, &mut snapshot)?;
+    if version >= 3 {
+        snapshot.presence = decode_presence(&mut reader)?;
+    }
     Some(snapshot)
 }

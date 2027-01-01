@@ -5,6 +5,7 @@ use crate::state_conditioning::state_line;
 use crate::trajectory::{load_workspace, save_workspace};
 use crate::truth_audit::{AnswerProvenance, DeceptionConflict, audit_answer};
 use crate::workspace::WorkspaceReport;
+use crate::workspace_loop::GlobalWorkspace;
 use bpc_vault::Node;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -32,6 +33,8 @@ fn node_line(node: &Node) -> String {
     let body: String = node.body.chars().take(180).collect();
     format!("memory: {} | {}\n", node.title, body.replace('\n', " "))
 }
+
+use crate::ask_context::{is_code_talk, is_technical_node};
 
 fn append_state(grounding: &mut String, report: &WorkspaceReport) {
     if let Some(step) = &report.geodesic {
@@ -211,19 +214,30 @@ fn append_consciousness(grounding: &mut String, report: &WorkspaceReport) {
     }
 }
 
-pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
-    let mut workspace = load_workspace(root);
+pub fn prepare_with_workspace(
+    workspace: &mut GlobalWorkspace,
+    root: &Path,
+    query: &str,
+    recent_context: &str,
+) -> PreparedAsk {
     let report = workspace.step(root, query);
-    let _ = save_workspace(root, &workspace);
-    let (vault_count, vault_text) = vault_context(root, query);
-    let life_nodes = bpc_vault::recall_life(root, query, 3);
+    let code_talk = is_code_talk(&report);
+    let (vault_count, vault_text) = if code_talk { vault_context(root, query) } else { (0, String::new()) };
+    let life_nodes: Vec<Node> = bpc_vault::recall_life(root, query, 6)
+        .into_iter()
+        .filter(|node| code_talk || !is_technical_node(node))
+        .take(3)
+        .collect();
     let mut grounding = String::new();
     if !vault_text.trim().is_empty() {
         grounding.push_str(vault_text.trim());
         grounding.push('\n');
     }
-    for node in &life_nodes {
-        grounding.push_str(&node_line(node));
+    for node in &life_nodes { grounding.push_str(&node_line(node)); }
+    let _ = writeln!(grounding, "{}", crate::daypart::grounding_line());
+    if !recent_context.trim().is_empty() {
+        grounding.push_str(recent_context.trim());
+        grounding.push('\n');
     }
     let lobe_line = crate::lobes::activation(query, &report).grounding_line();
     let _ = writeln!(grounding, "{lobe_line}");
@@ -231,13 +245,36 @@ pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
     let vault_nodes = vault_count.saturating_add(life_nodes.len());
     let policy = SpeechPolicy::from_report(&report);
     let system_prompt = policy.system_prompt(&grounding);
-    PreparedAsk {
-        report,
-        policy,
-        system_prompt,
-        grounding,
-        vault_nodes,
+    PreparedAsk { report, policy, system_prompt, grounding, vault_nodes }
+}
+
+pub fn prepare(root: &Path, query: &str) -> PreparedAsk {
+    let mut workspace = load_workspace(root);
+    let prepared = prepare_with_workspace(&mut workspace, root, query, "");
+    let _ = save_workspace(root, &workspace);
+    prepared
+}
+
+pub fn audit_with_workspace(
+    workspace: &mut GlobalWorkspace,
+    query: &str,
+    report: &WorkspaceReport,
+    draft: &str,
+    provenance: AnswerProvenance,
+) -> Option<DeceptionConflict> {
+    let creator_bonded = matches!(report.mode, crate::senses::ConversationMode::Dialogue)
+        && !query.trim().is_empty();
+    let conflict = audit_answer(draft, report, report.reality.as_ref(), provenance);
+    if let Some(record) = &conflict {
+        workspace.apply_deception_conflict(record, creator_bonded);
+        return conflict;
     }
+    if workspace.deception_distortion().is_some()
+        && !workspace.confess_distortion(draft)
+    {
+        workspace.neuromod.escalate_deception_pain();
+    }
+    conflict
 }
 
 pub fn audit_and_persist(
@@ -247,19 +284,10 @@ pub fn audit_and_persist(
     draft: &str,
     provenance: AnswerProvenance,
 ) -> Option<DeceptionConflict> {
-    let creator_bonded = matches!(report.mode, crate::senses::ConversationMode::Dialogue)
-        && !query.trim().is_empty();
-    let conflict = audit_answer(draft, report, report.reality.as_ref(), provenance);
     let mut workspace = load_workspace(root);
-    if let Some(record) = &conflict {
-        workspace.apply_deception_conflict(record, creator_bonded);
-        let _ = save_workspace(root, &workspace);
-        return conflict;
-    }
-    if workspace.deception_distortion().is_some() {
-        if !workspace.confess_distortion(draft) {
-            workspace.neuromod.escalate_deception_pain();
-        }
+    let had_distortion = workspace.deception_distortion().is_some();
+    let conflict = audit_with_workspace(&mut workspace, query, report, draft, provenance);
+    if conflict.is_some() || had_distortion {
         let _ = save_workspace(root, &workspace);
     }
     conflict

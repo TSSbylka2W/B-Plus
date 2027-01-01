@@ -172,22 +172,51 @@ fn exam_brain(root: &Path) -> BrainModel {
     })
 }
 
+fn compile_failed(diagnostics: &str) -> bool {
+    diagnostics.contains("E-RUST")
+        || diagnostics.contains("E-ORACLE-RUSTC")
+        || diagnostics.contains("E03")
+        || diagnostics.contains("E04")
+        || diagnostics.contains("E05")
+        || diagnostics.contains("E06")
+        || diagnostics.contains("expected item")
+}
+
 pub fn evaluate_case(root: &Path, case: &BenchCase, config: &ExamConfig) -> WeakClass {
     let mut nn_solved = 0_usize;
     let mut total = 0_usize;
+    let mut partial = 0_usize;
+    let mut compiled = 0_usize;
     let baseline = exam_brain(root);
     for sample in 0..config.samples.max(1) {
         let seed = case_seed(config.seed, sample);
         let scratch = exam_root(case, sample);
         let task = task_for(case, seed, config.batch, config.iterations);
         let mut brain = baseline.clone();
+        let mut sample_partial = false;
+        let mut sample_compiled = false;
         let solved = match run_agent_task_on_brain(&scratch, &task, &mut brain) {
-            Ok(outcome) => outcome.success && outcome.solved_by != "ir",
+            Ok(outcome) => {
+                if !outcome.success {
+                    sample_partial = outcome.diagnostics.contains("E-ORACLE-TEST");
+                    sample_compiled = sample_partial
+                        || (!outcome.code.trim().is_empty()
+                            && !compile_failed(&outcome.diagnostics));
+                }
+                outcome.success && outcome.solved_by != "ir"
+            }
             Err(_) => false,
         };
         let _ = fs::remove_dir_all(&scratch);
         if solved {
             nn_solved = nn_solved.saturating_add(1);
+        } else {
+            if sample_partial {
+                partial = partial.saturating_add(1);
+            }
+            if sample_compiled {
+                compiled = compiled.saturating_add(1);
+            }
         }
         total = total.saturating_add(1);
     }
@@ -195,6 +224,8 @@ pub fn evaluate_case(root: &Path, case: &BenchCase, config: &ExamConfig) -> Weak
         name: format!("{}:{}", case.suite, case.name),
         nn_solved,
         total,
+        partial,
+        compiled,
     }
 }
 

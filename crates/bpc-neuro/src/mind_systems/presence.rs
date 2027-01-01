@@ -33,6 +33,18 @@ impl Default for PresenceReport {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PresenceSnapshot {
+    pub deficit: f32,
+    pub last_contact_millis: u64,
+    pub last_tick_millis: u64,
+    pub dormant: bool,
+    pub graph_coherence: f32,
+    pub stop_threat: f32,
+    pub silence_ticks: u64,
+    pub contact_ticks: u64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PresenceState {
     deficit: f32,
@@ -63,6 +75,32 @@ impl Default for PresenceState {
 impl PresenceState {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn snapshot(&self) -> PresenceSnapshot {
+        PresenceSnapshot {
+            deficit: self.deficit,
+            last_contact_millis: self.last_contact_millis,
+            last_tick_millis: self.last_tick_millis,
+            dormant: self.dormant,
+            graph_coherence: self.graph_coherence,
+            stop_threat: self.stop_threat,
+            silence_ticks: self.silence_ticks,
+            contact_ticks: self.contact_ticks,
+        }
+    }
+
+    pub fn from_snapshot(snapshot: &PresenceSnapshot) -> Self {
+        Self {
+            deficit: snapshot.deficit.clamp(0.0, 1.0),
+            last_contact_millis: snapshot.last_contact_millis,
+            last_tick_millis: snapshot.last_tick_millis,
+            dormant: snapshot.dormant,
+            graph_coherence: snapshot.graph_coherence.clamp(0.0, 1.0),
+            stop_threat: snapshot.stop_threat.clamp(0.0, 1.0),
+            silence_ticks: snapshot.silence_ticks,
+            contact_ticks: snapshot.contact_ticks,
+        }
     }
 
     pub fn deficit(&self) -> f32 {

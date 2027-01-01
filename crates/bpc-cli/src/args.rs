@@ -170,6 +170,17 @@ pub enum Command {
         epochs: usize,
         limit: usize,
     },
+    NeuroPretrain {
+        corpus: String,
+        max_bytes: usize,
+        steps: usize,
+        vocab: usize,
+    },
+    NeuroRead {
+        path: String,
+        limit: usize,
+        replay: bool,
+    },
     NeuroAgent {
         std_only: bool,
         limit: usize,

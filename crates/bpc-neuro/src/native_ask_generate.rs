@@ -8,13 +8,20 @@ use crate::spike7d::SpikeState7D;
 use crate::tropical::Tropical;
 use crate::usize_to_u64;
 
-const TEMPERATURE: f32 = 0.2;
-const TOP_P: f32 = 0.9;
-const TOP_K: usize = 8;
+const TEMPERATURE: f32 = 0.7;
+const TOP_P: f32 = 0.85;
+const TOP_K: usize = 15;
 const REPETITION_PENALTY: f32 = 1.15;
 const EPISODE_BONUS: f32 = 40.0;
 const TRANSITION_SCALE: f32 = 0.002;
 const RESONANCE_SCALE: f32 = 0.35;
+const MAX_SENTENCE_ENDS: usize = 2;
+
+fn sentence_ends(text: &str) -> usize {
+    text.chars()
+        .filter(|ch| matches!(ch, '.' | '!' | '?'))
+        .count()
+}
 
 pub struct StepChoice {
     pub id: u32,
@@ -84,12 +91,7 @@ fn nucleus_pick(mut scored: Vec<(f32, u32)>, tick: usize) -> Option<StepChoice> 
             .then_with(|| right.1.cmp(&left.1))
     });
     let &(best, _) = scored.first()?;
-    if best > 0.0 {
-        let cutoff = best * 0.5;
-        scored.retain(|(score, _)| *score >= cutoff);
-    }
     scored.truncate(TOP_K);
-    let &(best, _) = scored.first()?;
     let mut total = 0.0_f32;
     let mut weights = Vec::with_capacity(scored.len());
     for &(score, id) in &scored {
@@ -154,28 +156,32 @@ fn decode_answer(model: &NativeModel, generated: &[GeneratedToken]) -> String {
     model.decode_ids(&ids)
 }
 
-fn pick_step(
-    model: &NativeModel,
-    layer: &RefractoryLayer,
+struct StepRequest<'a> {
+    model: &'a NativeModel,
+    layer: &'a RefractoryLayer,
     last: u32,
-    used: &[u32],
+    used: &'a [u32],
     target: Option<u32>,
-    policy: &SpeechPolicy,
-    reply: &str,
-) -> Option<StepChoice> {
+    policy: &'a SpeechPolicy,
+    reply: &'a str,
+    blocked: &'a [u32],
+}
+
+fn pick_step(request: &StepRequest<'_>) -> Option<StepChoice> {
     let context = CandidateContext {
-        model,
-        layer,
-        last,
-        used,
-        target,
-        policy,
-        reply,
+        model: request.model,
+        layer: request.layer,
+        last: request.last,
+        used: request.used,
+        target: request.target,
+        policy: request.policy,
+        reply: request.reply,
     };
-    let mut scored = Vec::with_capacity(model.vocab.len());
-    for index in 0..model.vocab.len() {
+    let mut scored = Vec::with_capacity(request.model.vocab.len());
+    for index in 0..request.model.vocab.len() {
         let id = crate::usize_to_u32(index);
-        if layer.is_blocked(id, false) && target != Some(id) {
+        let blocked = request.blocked.contains(&id);
+        if request.target != Some(id) && (request.layer.is_blocked(id, false) || blocked) {
             continue;
         }
         let score = score_candidate(&context, id);
@@ -183,7 +189,7 @@ fn pick_step(
             scored.push((score, id));
         }
     }
-    nucleus_pick(scored, layer.tick)
+    nucleus_pick(scored, request.layer.tick)
 }
 
 fn generate_decoder_tokens(
@@ -193,12 +199,17 @@ fn generate_decoder_tokens(
     max_new: usize,
 ) -> Vec<GeneratedToken> {
     let mut generated = Vec::new();
+    let mut ends = 0_usize;
     for (id, score) in decoder.generate(base, max_new) {
         if Some(id) == model.im_end_id || Some(id) == model.eos_id {
             break;
         }
         let text = token_text(&model.vocab, id, &model.codec);
+        ends = ends.saturating_add(sentence_ends(&text));
         generated.push(GeneratedToken { id, text, score });
+        if ends >= MAX_SENTENCE_ENDS {
+            break;
+        }
     }
     generated
 }
@@ -220,21 +231,29 @@ fn generate_tokens(
     let mut reply = String::new();
     let mut last = prompt.last().copied().unwrap_or(0);
     let limit = max_new.max(1);
+    let mut ends = 0_usize;
     for step in 0..limit {
         if target.is_some_and(|ids| step >= ids.len()) {
             break;
         }
         let wanted = target.and_then(|ids| ids.get(step).copied());
-        let Some(choice) = pick_step(model, &layer, last, &used, wanted, policy, &reply) else {
-            break;
+        let blocked = crate::sft_sampler::blocked_ngram_tokens(&used);
+        let request = StepRequest {
+            model,
+            layer: &layer,
+            last,
+            used: &used,
+            target: wanted,
+            policy,
+            reply: &reply,
+            blocked: &blocked,
         };
+        let Some(choice) = pick_step(&request) else { break };
         if Some(choice.id) == model.im_end_id || Some(choice.id) == model.eos_id {
             break;
         }
         let index = usize::try_from(choice.id).unwrap_or(usize::MAX);
-        let Some(planes) = model.embed_planes.get(index) else {
-            break;
-        };
+        let Some(planes) = model.embed_planes.get(index) else { break };
         let op = i8::try_from((step % 4).wrapping_add(1)).unwrap_or(1);
         if step % 2 == 0 {
             layer.fire(choice.id, op, planes);
@@ -242,6 +261,7 @@ fn generate_tokens(
             layer.fire(choice.id, -op, planes);
         }
         let text = token_text(&model.vocab, choice.id, &model.codec);
+        ends = ends.saturating_add(sentence_ends(&text));
         reply.push_str(&text);
         generated.push(GeneratedToken {
             id: choice.id,
@@ -250,6 +270,9 @@ fn generate_tokens(
         });
         used.push(choice.id);
         last = choice.id;
+        if ends >= MAX_SENTENCE_ENDS {
+            break;
+        }
     }
     let answer = decode_answer(model, &generated);
     (generated, answer)

@@ -1,8 +1,10 @@
-use crate::brain_model::BrainModel;
 use crate::neuro_agent::AgentTask;
 use crate::phase2_types::Phase2Config;
 use crate::{NeuroError, Result};
 use std::path::Path;
+
+#[path = "weak_class_train.rs"]
+mod train;
 
 pub const WEAK_CLASS_TRAINING_TASKS: usize = 32;
 
@@ -11,6 +13,8 @@ pub struct WeakClass {
     pub name: String,
     pub nn_solved: usize,
     pub total: usize,
+    pub partial: usize,
+    pub compiled: usize,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -27,6 +31,16 @@ pub fn failed_classes(outcomes: &[WeakClass]) -> Vec<String> {
     outcomes
         .iter()
         .filter(|item| item.total > 0 && item.nn_solved == 0)
+        .map(|item| item.name.clone())
+        .collect()
+}
+
+pub fn frontier_classes(outcomes: &[WeakClass]) -> Vec<String> {
+    outcomes
+        .iter()
+        .filter(|item| {
+            item.total > 0 && item.nn_solved == 0 && (item.partial > 0 || item.compiled > 0)
+        })
         .map(|item| item.name.clone())
         .collect()
 }
@@ -114,35 +128,7 @@ pub fn train_weak_classes_with(
     seed: u64,
     per_class: usize,
 ) -> Result<WeakCycleReport> {
-    let mut tasks = Vec::new();
-    for (index, class) in classes.iter().enumerate() {
-        let class_seed = seed ^ u64::try_from(index).unwrap_or(0).wrapping_mul(0x9E37);
-        tasks.extend(training_tasks_for(
-            class,
-            class_seed,
-            per_class.max(1),
-        ));
-    }
-    let mut report = WeakCycleReport {
-        weak_classes: classes.to_vec(),
-        training_tasks: tasks.len(),
-        ..WeakCycleReport::default()
-    };
-    if tasks.is_empty() {
-        return Ok(report);
-    }
-    let mut train_config = *config;
-    train_config.max_tasks = train_config.max_tasks.max(tasks.len());
-    train_config.formula_seeds = 0;
-    let mut brain = BrainModel::load_for_root(root)?;
-    if crate::golden::load_golden(root).is_err() {
-        crate::golden::save_golden(root, &brain)?;
-    }
-    let results = crate::phase2::run_phase2_tasks(sandbox, &train_config, &mut brain, &tasks)?;
-    report.passed = results.iter().filter(|item| item.success).count();
-    report.stdp_updates = results.iter().map(|item| item.stdp_updates).sum();
-    report.saved_weights = brain.save_for_root(root)?;
-    Ok(report)
+    train::train_mixed(root, sandbox, config, classes, &[], seed, per_class)
 }
 
 pub fn per_class_budget(total_tasks: usize, class_count: usize) -> usize {
@@ -168,18 +154,21 @@ where
         .map_err(|error| NeuroError::Io(format!("cannot create sandbox: {error}")))?;
     let mut total = WeakCycleReport::default();
     for round in 0..max_rounds {
-        let weak = failed_classes(&exam(root));
+        let outcomes = exam(root);
+        let weak = failed_classes(&outcomes);
         if weak.is_empty() {
             break;
         }
+        let frontier = frontier_classes(&outcomes);
         let per_class = budget
             .map_or(WEAK_CLASS_TRAINING_TASKS, |value| per_class_budget(value, weak.len()));
         let round_seed = seed.wrapping_add(u64::try_from(round).unwrap_or(0).wrapping_mul(0x9E37));
-        let report = train_weak_classes_with(
+        let report = train::train_mixed(
             root,
             sandbox,
             config,
             &weak,
+            &frontier,
             round_seed,
             per_class,
         )?;

@@ -122,14 +122,14 @@ fn fallback_impulse(intent: IntentKind) -> ImpulseKind {
         IntentKind::Heavy => ImpulseKind::GentleSupport,
         IntentKind::Joy => ImpulseKind::Celebrate,
         IntentKind::AngryAtBug | IntentKind::EngineeringRequest => ImpulseKind::FocusedFix,
-        IntentKind::Greeting | IntentKind::Question | IntentKind::Neutral => ImpulseKind::DirectTruth,
+        IntentKind::Greeting | IntentKind::Farewell | IntentKind::Gratitude
+        | IntentKind::Personal | IntentKind::Question | IntentKind::Neutral => ImpulseKind::DirectTruth,
     }
 }
 
 fn optional_decision_impulse(decision: Option<&SomaticDecision>, intent: IntentKind) -> ImpulseKind {
     decision.map_or_else(|| fallback_impulse(intent), |value| value.winner)
 }
-
 fn intent_note(intent: IntentPrediction) -> String {
     let target = if intent.kind == IntentKind::AngryAtBug && intent.about_task {
         " злость направлена на задачу или баг, а не на тебя."

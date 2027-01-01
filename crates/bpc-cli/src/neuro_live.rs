@@ -18,7 +18,7 @@ pub struct LiveOptions {
     pub say: Option<String>,
 }
 
-pub fn run(options: LiveOptions) -> Result<u8, CliError> {
+pub fn run(options: &LiveOptions) -> Result<u8, CliError> {
     let root = workspace_root()?;
     let config = LiveConfig {
         cycles: options.cycles,

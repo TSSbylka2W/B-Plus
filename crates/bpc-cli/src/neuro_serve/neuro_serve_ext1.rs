@@ -5,6 +5,20 @@ use super::{
 use std::time::Duration as StdDuration;
 
 const IDLE_POLL_SECONDS: u64 = 15;
+const MIND_KEEPALIVE_SECONDS: u64 = 12;
+const MIND_IDLE_SECONDS: u64 = 15;
+
+fn keeper_loop(shared: &Shared) {
+    loop {
+        thread::sleep(StdDuration::from_secs(MIND_KEEPALIVE_SECONDS));
+        if shared.idle_seconds() < MIND_IDLE_SECONDS {
+            continue;
+        }
+        if let Some(model) = &shared.model {
+            model.idle_tick(unix_seconds().saturating_mul(1000));
+        }
+    }
+}
 
 fn watchdog_loop(shared: &Shared) {
     loop {
@@ -57,6 +71,8 @@ pub fn serve(
         let watcher = Arc::clone(&shared);
         thread::spawn(move || watchdog_loop(&watcher));
     }
+    let keeper = Arc::clone(&shared);
+    thread::spawn(move || keeper_loop(&keeper));
     for incoming in listener.incoming() {
         match incoming {
             Ok(stream) => {

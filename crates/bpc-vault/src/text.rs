@@ -18,21 +18,21 @@ const STOPWORDS: [&str; 83] = [
 
 pub fn occurrences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            for lower in ch.to_lowercase() {
-                current.push(lower);
-            }
-        } else if !current.is_empty() {
-            let token = std::mem::take(&mut current);
-            if token.chars().count() >= 2 {
-                out.push(token);
-            }
+    for raw in text.split(|ch: char| !ch.is_alphanumeric()) {
+        if raw.len() < 2 || raw.chars().count() < 2 {
+            continue;
         }
-    }
-    if !current.is_empty() && current.chars().count() >= 2 {
-        out.push(current);
+        if raw.is_ascii() {
+            if raw.bytes().any(|byte| byte.is_ascii_uppercase()) {
+                out.push(raw.to_ascii_lowercase());
+            } else {
+                out.push(raw.to_owned());
+            }
+        } else if raw.chars().any(char::is_uppercase) {
+            out.push(raw.to_lowercase());
+        } else {
+            out.push(raw.to_owned());
+        }
     }
     out
 }

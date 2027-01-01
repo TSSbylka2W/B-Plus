@@ -1,7 +1,8 @@
 use crate::native_model::NativeModel;
 use crate::sft_dataset::SftExample;
 use crate::sft_decoder::{SftDecoder, features};
-use crate::sft_decoder_opt::{Buffers, Optimizer};
+use crate::sft_decoder_opt::{Grads, LABEL_SMOOTHING, Optimizer};
+use crate::sft_decoder_seq::SeqCache;
 use std::collections::HashMap;
 
 pub struct DecoderReport {
@@ -10,17 +11,17 @@ pub struct DecoderReport {
     pub steps: usize,
 }
 
-struct FitStats {
-    loss: f64,
-    correct: usize,
-    steps: usize,
+pub struct FitStats {
+    pub loss: f64,
+    pub correct: usize,
+    pub steps: usize,
 }
 
-fn usize_to_f64(value: usize) -> f64 {
+pub fn usize_to_f64(value: usize) -> f64 {
     f64::from(u32::try_from(value).unwrap_or(u32::MAX))
 }
 
-fn rounded_milli(value: f64) -> i64 {
+pub fn rounded_milli(value: f64) -> i64 {
     if value.is_finite() {
         format!("{value:.0}").parse::<i64>().unwrap_or(0)
     } else {
@@ -60,54 +61,46 @@ fn collect_vocab(model: &NativeModel, examples: &[SftExample], stop: Option<u32>
     tokens
 }
 
-fn forward_token(
-    decoder: &SftDecoder,
-    base: &[f32],
-    prev: usize,
-    step: usize,
-    buffers: &mut Buffers,
-) {
-    decoder.prepare_input(base, prev, step, &mut buffers.input);
-    decoder.hidden(
-        &buffers.input,
-        &mut buffers.hidden,
-        &mut buffers.logits,
-        &mut buffers.probs,
-    );
-}
-
-fn fit_example(
-    decoder: &mut SftDecoder,
-    optimizer: &mut Optimizer,
-    base: &[f32],
-    ids: &[u32],
-    local: &HashMap<u32, usize>,
-    buffers: &mut Buffers,
-    stats: &mut FitStats,
-) {
-    let mut prev = decoder.start_row();
-    for (step, id) in ids.iter().enumerate() {
-        let Some(&target) = local.get(id) else {
-            break;
-        };
-        forward_token(decoder, base, prev, step, buffers);
-        let probability = buffers.probs.get(target).copied().unwrap_or(0.0);
-        stats.loss += -f64::from(probability.max(1.0e-9)).ln();
+pub fn loss_and_grad(cache: &SeqCache, ids: &[usize], stats: &mut FitStats) -> Vec<f32> {
+    let rows = cache.t;
+    let vocab = cache.probs.len().checked_div(rows).unwrap_or(0);
+    let mut dlogits = vec![0.0_f32; rows.saturating_mul(vocab)];
+    if vocab == 0 {
+        return dlogits;
+    }
+    let count = crate::liquid_time::u32_to_f32(crate::usize_to_u32(vocab)).max(1.0);
+    let tail = LABEL_SMOOTHING / count;
+    let target_mass = 1.0 - LABEL_SMOOTHING + tail;
+    for (row, &target) in ids.iter().take(rows).enumerate() {
+        let offset = row * vocab;
+        let probs = &cache.probs[offset..offset + vocab];
         let mut best = 0_usize;
         let mut best_value = f32::NEG_INFINITY;
-        for (index, value) in buffers.probs.iter().enumerate() {
+        for (index, value) in probs.iter().enumerate() {
+            let expected = if index == target { target_mass } else { tail };
+            let safe = value.max(1.0e-9);
+            stats.loss -= f64::from(expected * safe.ln());
             if *value > best_value {
                 best_value = *value;
                 best = index;
             }
+            dlogits[offset + index] = *value - expected;
         }
         if best == target {
             stats.correct += 1;
         }
         stats.steps += 1;
-        optimizer.update(decoder, prev, target, buffers);
-        prev = target;
     }
+    dlogits
+}
+
+fn initial_decoder(model: &NativeModel, tokens: &[u32]) -> SftDecoder {
+    if let Some(existing) = model.sft_decoder.as_ref()
+        && tokens.iter().all(|token| existing.local_of(*token).is_some())
+    {
+        return existing.clone();
+    }
+    SftDecoder::new(tokens.to_vec())
 }
 
 pub fn fit_decoder(
@@ -115,9 +108,10 @@ pub fn fit_decoder(
     examples: &[SftExample],
     epochs: usize,
 ) -> (SftDecoder, DecoderReport) {
+    crate::configure_compute_threads();
     let stop = stop_token(model);
     let tokens = collect_vocab(model, examples, stop);
-    let mut decoder = SftDecoder::new(tokens);
+    let mut decoder = initial_decoder(model, &tokens);
     let mut report = DecoderReport {
         loss_milli: 0,
         accuracy_milli: 0,
@@ -133,7 +127,7 @@ pub fn fit_decoder(
         .map(|(index, token)| (*token, index))
         .collect();
     let mut optimizer = Optimizer::new(&decoder);
-    let mut buffers = Buffers::new(decoder.vocab_len());
+    let mut grads = Grads::zeros(&decoder);
     let mut stats = FitStats {
         loss: 0.0,
         correct: 0,
@@ -148,16 +142,26 @@ pub fn fit_decoder(
                 example.tempo,
                 example.playful_reproach,
             );
-            let ids = response_ids(model, example, stop);
-            fit_example(
-                &mut decoder,
-                &mut optimizer,
-                &base,
+            let ids: Vec<usize> = response_ids(model, example, stop)
+                .iter()
+                .filter_map(|token| local.get(token).copied())
+                .take(decoder.max_pos)
+                .collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let cache = crate::sft_decoder_seq::forward(&decoder, &base, &ids);
+            let dlogits = loss_and_grad(&cache, &ids, &mut stats);
+            crate::sft_decoder_seq_bwd::backward(
+                &decoder,
+                &cache,
                 &ids,
-                &local,
-                &mut buffers,
-                &mut stats,
+                &base,
+                &dlogits,
+                &mut grads,
             );
+            optimizer.update(&mut decoder, &grads);
+            grads.clear();
         }
     }
     if stats.steps > 0 {

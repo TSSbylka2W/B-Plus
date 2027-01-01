@@ -21,6 +21,8 @@ fn auto_train_returns_without_training_when_classes_are_solved() {
             name: "hard_v3:streaming_decoder".to_owned(),
             nn_solved: 2,
             total: 2,
+            partial: 0,
+            compiled: 2,
         }]
     });
     assert!(report.is_ok());
@@ -48,6 +50,8 @@ fn auto_train_handles_zero_rounds() {
             name: "hard_v3:zero_copy_parser".to_owned(),
             nn_solved: 0,
             total: 1,
+            partial: 0,
+            compiled: 1,
         }]
     });
     assert!(report.is_ok());

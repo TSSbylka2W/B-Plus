@@ -253,6 +253,14 @@ impl GlobalWorkspace {
         self.presence.threaten_stop();
     }
 
+    pub fn idle_presence(&mut self, now_millis: u64) {
+        let _ = self.presence.tick(now_millis, false, 0, &mut self.neuromod);
+    }
+
+    pub fn presence_deficit(&self) -> f32 {
+        self.presence.deficit()
+    }
+
     pub fn rest_homeostasis(&mut self, cycles: u32) {
         self.resources.rest(cycles);
     }

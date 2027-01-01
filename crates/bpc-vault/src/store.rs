@@ -206,6 +206,14 @@ fn parse_symbol_index<'a>(
 
 impl<'a> VaultRef<'a> {
     pub fn parse(bytes: &'a [u8]) -> Result<Self, String> {
+        Self::parse_inner(bytes, true)
+    }
+
+    pub fn parse_index_only(bytes: &'a [u8]) -> Result<Self, String> {
+        Self::parse_inner(bytes, false)
+    }
+
+    fn parse_inner(bytes: &'a [u8], symbols: bool) -> Result<Self, String> {
         let mut cursor = Cursor { bytes, at: 0 };
         if cursor.take(4) != Some(b"BPV7".as_slice()) {
             return Err("vault index has an invalid magic header".to_owned());
@@ -234,7 +242,7 @@ impl<'a> VaultRef<'a> {
         }
         let token_index = parse_token_index(&mut cursor, plane_len)?;
         let layer_index = parse_layer_index(&mut cursor, plane_len)?;
-        let symbol_index = if version >= 3 {
+        let symbol_index = if version >= 3 && symbols {
             parse_symbol_index(&mut cursor, version)?
         } else {
             BTreeMap::new()

@@ -259,7 +259,27 @@ pub fn run_agent_task_on_brain(
     brain: &mut BrainModel,
 ) -> Result<AgentOutcome> {
     task.validate()?;
-    run_react(root, task, brain)
+    let mut outcome = run_react(root, task, brain)?;
+    if outcome.success && !outcome.code.trim().is_empty() {
+        let steps = crate::online_distill::online_steps_from_env();
+        let report = crate::online_distill::distill_task(task, &outcome.code, brain, steps);
+        if report.paired {
+            outcome.stdp_updates = outcome
+                .stdp_updates
+                .saturating_add(report.stdp_updates)
+                .saturating_add(report.teacher_updates);
+            outcome.trace.push(format!(
+                "OnlineDistill steps={} teacher_updates={} stdp_updates={} backend={} correct={}->{}",
+                report.epochs,
+                report.teacher_updates,
+                report.stdp_updates,
+                report.backend,
+                report.correct_before,
+                report.correct_after
+            ));
+        }
+    }
+    Ok(outcome)
 }
 
 #[cfg(test)]

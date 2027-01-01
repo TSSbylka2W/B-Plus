@@ -49,6 +49,7 @@ pub struct DistillReport {
     pub updates: usize,
     pub ops: usize,
     pub backend: String,
+    pub golden_updated: bool,
 }
 
 fn milli_part(part: usize, total: usize) -> i64 {

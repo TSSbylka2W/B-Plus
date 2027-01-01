@@ -8,7 +8,7 @@ use std::time::Duration;
 pub const DEFAULT_HOST: &str = "127.0.0.1";
 pub const DEFAULT_PORT: u16 = 8787;
 pub const DEFAULT_PROXY_PORT: u16 = 8788;
-pub const DEFAULT_IDLE_SECONDS: u64 = 3600;
+pub const DEFAULT_IDLE_SECONDS: u64 = 0;
 
 pub fn default_root() -> PathBuf {
     let fixed = PathBuf::from("C:/B-Plus");
@@ -19,6 +19,10 @@ pub fn default_root() -> PathBuf {
 }
 
 pub fn default_brain(root: &Path) -> PathBuf {
+    let conversational = root.join(".bpc").join("neuro_7d_brain.bin");
+    if conversational.exists() {
+        return conversational;
+    }
     root.join(".bpc").join("neuro_gpu_snn.bin")
 }
 

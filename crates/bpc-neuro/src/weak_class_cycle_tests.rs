@@ -1,6 +1,6 @@
 use super::{
-    WEAK_CLASS_TRAINING_TASKS, WeakClass, failed_classes, per_class_budget, run_automatic_cycle,
-    training_tasks_for,
+    WEAK_CLASS_TRAINING_TASKS, WeakClass, failed_classes, frontier_classes, per_class_budget,
+    run_automatic_cycle, training_tasks_for,
 };
 
 #[test]
@@ -10,19 +10,34 @@ fn selects_only_zero_nn_solved_classes() {
             name: "zero_copy_parser".to_owned(),
             nn_solved: 0,
             total: 4,
+            partial: 1,
+            compiled: 4,
         },
         WeakClass {
             name: "streaming_decoder".to_owned(),
             nn_solved: 2,
             total: 4,
+            partial: 0,
+            compiled: 4,
         },
         WeakClass {
             name: "atomic_spsc_ring".to_owned(),
             nn_solved: 0,
             total: 0,
+            partial: 0,
+            compiled: 0,
         },
     ];
     assert_eq!(failed_classes(&outcomes), vec!["zero_copy_parser".to_owned()]);
+    assert_eq!(frontier_classes(&outcomes), vec!["zero_copy_parser".to_owned()]);
+    let blank = vec![WeakClass {
+        name: "hard_v3:lcs".to_owned(),
+        nn_solved: 0,
+        total: 8,
+        partial: 0,
+        compiled: 0,
+    }];
+    assert_eq!(frontier_classes(&blank).len(), 0);
 }
 
 #[test]
@@ -69,6 +84,8 @@ fn automatic_cycle_stops_when_no_weak_class_remains() {
             name: "streaming_decoder".to_owned(),
             nn_solved: 1,
             total: 2,
+            partial: 0,
+            compiled: 2,
         }]
     });
     assert!(report.is_ok());

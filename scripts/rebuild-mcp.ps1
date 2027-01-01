@@ -18,7 +18,7 @@ function Register-NeuroProxyAutostart {
         ) -join "`r`n"
         Set-Content -LiteralPath $vbsPath -Value $vbs -Encoding ASCII
     }
-    Write-Output "autostart registered: neuro proxy guard 127.0.0.1:8788 -> 127.0.0.1:8787 idle_timeout=3600"
+    Write-Output "autostart registered: neuro proxy guard 127.0.0.1:8788 -> 127.0.0.1:8787 idle_timeout=0"
 }
 
 $ErrorActionPreference = 'Continue'

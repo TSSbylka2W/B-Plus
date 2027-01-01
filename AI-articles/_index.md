@@ -100,3 +100,55 @@
 - `beyond_world_models.pdf`
 - `Never Bored.pdf`
 - `Projection and Legitimacy.pdf`
+
+## math (wave 2)
+- `math/Calculus-main-text.pdf` — исчисление как геометрия отношений и управляемого изменения
+- `math/Quadratic-Invariants-and-Relational-Distance.pdf` — квадратичные инварианты и реляционная дистанция
+- `math/adjunction-and-irreversibility.pdf` — сопряжение и необратимость
+- `math/computational-worlds.pdf` — элементы вычислительных миров на Spherepop
+- `math/constraint-and-transformation-v2.pdf` — ограничение и преобразование: алгебра, геометрия, тригонометрия, стехиометрия
+- `math/distributed-conditions-textbook.pdf` — распределённые условия интеллекта
+- `math/geometry-of-distinction.pdf` — геометрия различения
+- `math/hierarchical-structure.pdf` — иерархическая структура из минимальных наблюдений
+- `math/The-Mathematical-Limits-of-Generative-Models.txt` — математические пределы генеративных моделей
+- `math/The-Physics-of-Universal-Memory.txt` — физика универсальной памяти (kernel operators, field dynamics)
+- `math/Sheaf-of-flow-obstructions.pdf` — пучок препятствий потока
+- `math/RSVP-Manifold.pdf` — RSVP-многообразие: поля, сознание, миры
+
+## neuromorphic (wave 2)
+- `neuromorphic/Cortical-Columns-as-Cortical-Cascades-draft02.pdf` — кортикальные колонки как каскады амплитвисторов
+- `neuromorphic/Organic-Learning-Devices.txt` — органические обучающиеся устройства: псевдонейроны и Neural Darwinism
+- `neuromorphic/neuron-efficiency-analysis.txt` — эффективность спайковых и не-спайковых нейронов
+- `neuromorphic/neuromorphic-spatial-computing.txt` — нейроморфные пространственные вычисления (черновой конспект)
+- `neuromorphic/metered-memory.pdf` — дозированная память и администрирование личных архивов
+
+## agi (wave 2)
+- `agi/rsvp-jepa.pdf` — JEPA как амортизированное удовлетворение ограничений в RSVP
+- `agi/field_dynamics.pdf` — от полевой динамики к экстрактивным системам
+- `agi/substitution-of-judgement.pdf` — подмена суждения: провенанс, сертификаты, категориальное презрение
+- `agi/Why-Reality-Runs-on-Constant-Repair.txt` — реальность держится на постоянном ремонте
+- `agi/Beyond-the-Transformer.md` — разреженный, рекурсивный и категориальный ИИ
+- `agi/Irreversibility-as-Architecture.pdf` — необратимость как архитектура
+- `agi/Personal-Superintelligence.pdf` — персональный суперинтеллект и коллапс ленты
+- `agi/Collective-Intelligence-Under-Constraint.pdf` — коллективный интеллект под ограничением
+- `agi/Constraints-without-Commitment.pdf` — ограничения без обязательства
+- `agi/RSVP-Monograph.pdf` — RSVP: математические основания лампродродинамической теории поля
+- `agi/worldline-selection-under-constraint.pdf` — отбор мировых линий под ограничением
+- `agi/calculus-of-disposition.pdf` — исчисление диспозиций: процессы, типы, засвидетельствованное вычисление
+- `agi/continuable-suitability.pdf` — продолжаемая пригодность и приписывание способности
+- `agi/Why-Verified-AI-Systems-Still-Fail.txt` — почему верифицированные ИИ-системы всё равно ломаются
+- `agi/Why-Automated-Verification-Does-Not-Equal-Understanding.txt` — автоматическая верификация не равна пониманию
+- `agi/world-models.pdf` — модели мира, структурные ограничения и детерминированные истории
+- `agi/Constraint-Before-Capability.pdf` — ограничение прежде способности
+
+## languages (wave 2)
+- `languages/the-logic-of-redundancy.pdf` — логика избыточности
+- `languages/The-Geometry-of-Spherepop.pdf` — геометрия Spherepop
+- `languages/computing-with-spherepop.pdf` — вычисления с Spherepop: merge-collapse
+- `languages/The-Geometry-of-Abstraction.pdf` — геометрия абстракции (OCR)
+- `languages/Active-Geodesic-Inference.pdf` — активный геодезический вывод
+- `languages/attention-as-minimal-relational-interaction.pdf` — внимание как минимальное реляционное взаимодействие
+- `languages/Computation-as-Semantic-Maintenance.pdf` — вычисление как поддержание смысла
+- `languages/Computation-After-Storage.pdf` — вычисление после хранилища
+- `languages/Scope-as-Geometry.pdf` — область видимости как геометрия
+- `languages/intelligence-explosion.pdf` — глобально персистентная рекомбинируемая мысль

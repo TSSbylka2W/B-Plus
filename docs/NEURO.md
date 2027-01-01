@@ -257,6 +257,9 @@ w_ij ← clamp(w_ij + REWARD_STEP · (r · Δt_ij − error_penalty(e)), W_min, 
 |------|---------|------|
 | 1 | `bpc neuro phase1` | обучение SNN с нуля на чистом корпусе, `PHASE1_LR_MILLI = 512` (LR 0.512), `eval_batch = 128` |
 | 2 | `bpc neuro phase2` | sandbox-задачи B-Plus/Rust с плотной наградой; `batch`/`iterations`, опционально clippy |
+| — | `bpc neuro pretrain` | языковая предподготовка `SftDecoder` на UTF-8 корпусе (окна ≤64 токенов, `--corpus`, `--max-bytes`, `--steps`, `--vocab`); словарь = токены ответов SFT ∪ топ-N частотных токенов корпуса; повторный запуск продолжает обучение с текущего декодера |
+| — | `bpc neuro sft` | SFT `SftDecoder` (формат `SFT2`: d_model=512, 8 голов, 8 слоёв, ff=2048, vocab из ответов) + 7D-плоскости по сценариям `sft_dataset`; при совместимом словаре дообучает уже имеющийся декодер |
+| — | `bpc neuro read` | чтение файла/каталога в личные life-эпизоды vault (`read`/`book`) с последующим ночным STDP replay (`GlobalWorkspace::night_replay`, `--limit`, `--no-replay`) |
 
 Во второй фазе `--cargo`/clippy включает `cargo_check` для Rust-задач;
 неудачная задача получает `best_reward_milli = -4000`. При обучении

@@ -91,7 +91,6 @@ impl Agent {
         let (tokenizer, mask) = load_assets(&root);
         let core = load_or_new_core(&root);
         let sandbox = bpc_neuro::safety_guard::create_sandbox("cli-agent")
-            .map(PathBuf::from)
             .unwrap_or_else(|_| root.join(".bpc").join("neuro_sandbox"));
         Self {
             root,

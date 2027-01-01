@@ -4,13 +4,18 @@ use crate::verify_pool_types::VerifyDiagnostic;
 mod synth;
 #[path = "compiler_repair_split.rs"]
 mod split;
+#[path = "compiler_repair_cast.rs"]
+mod cast;
 
 pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
-    if message.contains("cannot find type") || message.contains("unresolved type") {
+    if message.contains("cannot find type") || message.contains("unresolved type") || (message.contains("cannot find `") && message.contains("in the crate root")) {
         return "unresolved_type";
     }
     if message.contains("divisor") && message.contains("may be zero") {
         return "zero_divisor";
+    }
+    if code == "E0277" && message.contains("can't compare") {
+        return "operator_trait";
     }
     match code {
         "E0308" => "type_mismatch",
@@ -18,7 +23,7 @@ pub fn diagnostic_kind(code: &str, message: &str) -> &'static str {
         "E0369" => "operator_trait",
         "E0382" => "use_after_move",
         "E0599" => "missing_method",
-        "E0412" => "unresolved_type",
+        "E0412" | "E0433" => "unresolved_type",
         "E0535" => "complexity",
         "E0425" => "unresolved_value",
         "E-ORACLE-TEST" => {
@@ -80,6 +85,9 @@ fn rewrite_string_add_line(line: &str) -> Option<String> {
 }
 
 fn fix_operator(source: &str, item: &VerifyDiagnostic) -> Option<String> {
+    if let Some(fixed) = cast::fix_slice_compare(source, item) {
+        return Some(fixed);
+    }
     let string_add = item.message.contains("cannot add")
         && (item.message.contains("str") || item.message.contains("String"));
     if item.code != "E0369" && !string_add {
@@ -92,108 +100,6 @@ fn fix_operator(source: &str, item: &VerifyDiagnostic) -> Option<String> {
     let mut out = String::with_capacity(source.len().saturating_add(24));
     out.push_str(source.get(..start)?);
     out.push_str(&rewritten);
-    out.push_str(source.get(end..)?);
-    Some(out)
-}
-
-const CAST_TARGETS: [&str; 10] = [
-    "usize", "u64", "i64", "u32", "i32", "u16", "i16", "u8", "i8", "isize",
-];
-
-fn cast_target(message: &str) -> Option<&'static str> {
-    CAST_TARGETS
-        .into_iter()
-        .find(|target| message.contains(&format!("expected `{target}`")))
-}
-
-fn wrap_option(source: &str, item: &VerifyDiagnostic) -> Option<String> {
-    if item.code != "E0308" {
-        return None;
-    }
-    let wrapper = if item.message.contains("expected `Option<") {
-        "Some"
-    } else if item.message.contains("expected `Result<") {
-        "Ok"
-    } else {
-        return None;
-    };
-    let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
-    let end = usize::try_from(item.end).unwrap_or(start).min(source.len());
-    if end <= start {
-        return None;
-    }
-    let snippet = source.get(start..end)?;
-    let trimmed = snippet.trim();
-    if trimmed.is_empty()
-        || trimmed.starts_with("Some(")
-        || trimmed.starts_with("None")
-        || trimmed.starts_with("Ok(")
-        || trimmed.starts_with("Err(")
-    {
-        return None;
-    }
-    let mut out = String::with_capacity(source.len().saturating_add(8));
-    out.push_str(source.get(..start)?);
-    out.push_str(wrapper);
-    out.push('(');
-    out.push_str(snippet);
-    out.push(')');
-    out.push_str(source.get(end..)?);
-    Some(out)
-}
-
-fn inside_function_body(source: &str, offset: usize) -> bool {
-    let Some(head) = source.get(..offset.min(source.len())) else {
-        return false;
-    };
-    let Some(fn_pos) = head.rfind("fn ") else {
-        return false;
-    };
-    let Some(open) = source
-        .get(fn_pos..)
-        .and_then(|tail| tail.find('{'))
-        .map(|pos| pos.saturating_add(fn_pos))
-    else {
-        return false;
-    };
-    offset > open
-}
-
-fn fix_cast(source: &str, item: &VerifyDiagnostic) -> Option<String> {
-    if item.code != "E0308" {
-        return None;
-    }
-    let start = usize::try_from(item.start).unwrap_or(0).min(source.len());
-    let end = usize::try_from(item.end).unwrap_or(start).min(source.len());
-    if end <= start || !inside_function_body(source, start) {
-        return None;
-    }
-    if let Some(wrapped) = wrap_option(source, item) {
-        return Some(wrapped);
-    }
-    let target = cast_target(&item.message)?;
-    let snippet = source.get(start..end)?;
-    if snippet.trim().is_empty() || snippet.contains(" as ") || snippet.contains("try_from") {
-        return None;
-    }
-    let reference_found = item.message.contains("found `&mut [")
-        || item.message.contains("found `&[")
-        || item.message.contains("found `&str")
-        || item.message.contains("found `String");
-    let replacement = if reference_found {
-        if target == "usize" {
-            format!("({snippet}).len()")
-        } else {
-            format!("({snippet}).len() as {target}")
-        }
-    } else if target == "usize" {
-        format!("usize::try_from({snippet}).unwrap_or_default()")
-    } else {
-        format!("({snippet}) as {target}")
-    };
-    let mut out = String::with_capacity(source.len().saturating_add(replacement.len()));
-    out.push_str(source.get(..start)?);
-    out.push_str(&replacement);
     out.push_str(source.get(end..)?);
     Some(out)
 }
@@ -283,7 +189,7 @@ pub fn repair_with_diagnostics(source: &str, diagnostics: &[VerifyDiagnostic]) -
             "unresolved_value" => synth::fix_missing_value(&out, item),
             "operator_trait" => fix_operator(&out, item),
             "zero_divisor" => synth::fix_zero_divisor(&out, item),
-            "type_mismatch" => fix_cast(&out, item),
+            "type_mismatch" => cast::fix_cast(&out, item),
             "delimiter_error" => fix_unclosed_delimiters(&out),
             "quality_panic" => fix_quality_panic(&out),
             "complexity" => split::split_complexity(&out, item),

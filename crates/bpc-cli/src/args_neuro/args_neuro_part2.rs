@@ -108,3 +108,67 @@ where
         say,
     })
 }
+
+pub fn neuro_pretrain<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut corpus: Option<String> = None;
+    let mut max_bytes = 4_000_000_usize;
+    let mut steps = 500_usize;
+    let mut vocab = 2048_usize;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = option_value(&arg, "--corpus", iter)? {
+            corpus = Some(value);
+        } else if let Some(value) = option_value(&arg, "--max-bytes", iter)? {
+            max_bytes = parse_usize(&value, "--max-bytes")?;
+        } else if let Some(value) = option_value(&arg, "--steps", iter)? {
+            steps = parse_usize(&value, "--steps")?;
+        } else if let Some(value) = option_value(&arg, "--vocab", iter)? {
+            vocab = parse_usize(&value, "--vocab")?;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else if corpus.is_none() {
+            corpus = Some(arg);
+        } else {
+            return Err(format!("unexpected argument `{arg}`"));
+        }
+    }
+    let corpus = corpus.ok_or_else(|| "`neuro pretrain` requires `--corpus <path>`".to_owned())?;
+    Ok(Command::NeuroPretrain {
+        corpus,
+        max_bytes,
+        steps,
+        vocab,
+    })
+}
+
+pub fn neuro_read<I>(iter: &mut I) -> Result<Command, String>
+where
+    I: Iterator<Item = String>,
+{
+    let mut path: Option<String> = None;
+    let mut limit = 64_usize;
+    let mut replay = true;
+    while let Some(arg) = iter.next() {
+        if let Some(value) = option_value(&arg, "--path", iter)? {
+            path = Some(value);
+        } else if let Some(value) = option_value(&arg, "--limit", iter)? {
+            limit = parse_usize(&value, "--limit")?;
+        } else if arg == "--no-replay" {
+            replay = false;
+        } else if arg.starts_with('-') {
+            return Err(format!("unknown option `{arg}`"));
+        } else if path.is_none() {
+            path = Some(arg);
+        } else {
+            return Err(format!("unexpected argument `{arg}`"));
+        }
+    }
+    let path = path.ok_or_else(|| "`neuro read` requires a path".to_owned())?;
+    Ok(Command::NeuroRead {
+        path,
+        limit,
+        replay,
+    })
+}

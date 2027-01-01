@@ -1,0 +1,2259 @@
+@section slices|rust,core,std,zero_alloc,slice,windows,chunks,binary_search,get,split,iter
+zero_alloc=true
+fn split_point_of(range: impl OneSidedRange<usize>) -> Option<(Direction, usize)>
+pub const fn len(&self) -> usize
+pub const fn is_empty(&self) -> bool
+pub const fn first(&self) -> Option<&T>
+pub const fn first_mut(&mut self) -> Option<&mut T>
+pub const fn split_first(&self) -> Option<(&T, &[T])>
+pub const fn split_first_mut(&mut self) -> Option<(&mut T, &mut [T])>
+pub const fn split_last(&self) -> Option<(&T, &[T])>
+pub const fn split_last_mut(&mut self) -> Option<(&mut T, &mut [T])>
+pub const fn last(&self) -> Option<&T>
+pub const fn last_mut(&mut self) -> Option<&mut T>
+pub const fn first_chunk<const N: usize>(&self) -> Option<&[T; N]>
+pub const fn first_chunk_mut<const N: usize>(&mut self) -> Option<&mut [T; N]>
+pub const fn split_first_chunk<const N: usize>(&self) -> Option<(&[T; N], &[T])>
+pub const fn split_first_chunk_mut<const N: usize>(
+pub const fn split_last_chunk<const N: usize>(&self) -> Option<(&[T], &[T; N])>
+pub const fn split_last_chunk_mut<const N: usize>(
+pub const fn last_chunk<const N: usize>(&self) -> Option<&[T; N]>
+pub const fn last_chunk_mut<const N: usize>(&mut self) -> Option<&mut [T; N]>
+pub const fn get<I>(&self, index: I) -> Option<&I::Output>
+pub const fn get_mut<I>(&mut self, index: I) -> Option<&mut I::Output>
+pub const unsafe fn get_unchecked<I>(&self, index: I) -> &I::Output
+pub const unsafe fn get_unchecked_mut<I>(&mut self, index: I) -> &mut I::Output
+pub const fn as_ptr(&self) -> *const T
+pub const fn as_mut_ptr(&mut self) -> *mut T
+pub const fn as_ptr_range(&self) -> Range<*const T>
+pub const fn as_mut_ptr_range(&mut self) -> Range<*mut T>
+pub const fn as_array<const N: usize>(&self) -> Option<&[T; N]>
+pub const fn as_mut_array<const N: usize>(&mut self) -> Option<&mut [T; N]>
+pub const fn swap(&mut self, a: usize, b: usize)
+pub const unsafe fn swap_unchecked(&mut self, a: usize, b: usize)
+pub const fn reverse(&mut self)
+const fn revswap<T>(a: &mut [T], b: &mut [T], n: usize)
+pub const fn iter(&self) -> Iter<'_, T>
+pub const fn iter_mut(&mut self) -> IterMut<'_, T>
+pub const fn windows(&self, size: usize) -> Windows<'_, T>
+pub const fn chunks(&self, chunk_size: usize) -> Chunks<'_, T>
+pub const fn chunks_mut(&mut self, chunk_size: usize) -> ChunksMut<'_, T>
+pub const fn chunks_exact(&self, chunk_size: usize) -> ChunksExact<'_, T>
+pub const fn chunks_exact_mut(&mut self, chunk_size: usize) -> ChunksExactMut<'_, T>
+pub const unsafe fn as_chunks_unchecked<#[rustc_panics_when_zero] const N: usize>(
+pub const fn as_chunks<#[rustc_panics_when_zero] const N: usize>(&self) -> (&[[T; N]], &[T])
+pub const fn as_rchunks<#[rustc_panics_when_zero] const N: usize>(&self) -> (&[T], &[[T; N]])
+pub const unsafe fn as_chunks_unchecked_mut<#[rustc_panics_when_zero] const N: usize>(
+pub const fn as_chunks_mut<#[rustc_panics_when_zero] const N: usize>(
+pub const fn as_rchunks_mut<#[rustc_panics_when_zero] const N: usize>(
+pub const fn array_windows<#[rustc_panics_when_zero] const N: usize>(
+pub const fn rchunks(&self, chunk_size: usize) -> RChunks<'_, T>
+pub const fn rchunks_mut(&mut self, chunk_size: usize) -> RChunksMut<'_, T>
+pub const fn rchunks_exact(&self, chunk_size: usize) -> RChunksExact<'_, T>
+pub const fn rchunks_exact_mut(&mut self, chunk_size: usize) -> RChunksExactMut<'_, T>
+pub const fn chunk_by<F>(&self, pred: F) -> ChunkBy<'_, T, F>
+pub const fn chunk_by_mut<F>(&mut self, pred: F) -> ChunkByMut<'_, T, F>
+pub const fn split_at(&self, mid: usize) -> (&[T], &[T])
+pub const fn split_at_mut(&mut self, mid: usize) -> (&mut [T], &mut [T])
+pub const unsafe fn split_at_unchecked(&self, mid: usize) -> (&[T], &[T])
+pub const unsafe fn split_at_mut_unchecked(&mut self, mid: usize) -> (&mut [T], &mut [T])
+pub const fn split_at_checked(&self, mid: usize) -> Option<(&[T], &[T])>
+pub const fn split_at_mut_checked(&mut self, mid: usize) -> Option<(&mut [T], &mut [T])>
+pub fn split<F>(&self, pred: F) -> Split<'_, T, F>
+pub fn split_mut<F>(&mut self, pred: F) -> SplitMut<'_, T, F>
+pub fn split_inclusive<F>(&self, pred: F) -> SplitInclusive<'_, T, F>
+pub fn split_inclusive_mut<F>(&mut self, pred: F) -> SplitInclusiveMut<'_, T, F>
+pub fn rsplit<F>(&self, pred: F) -> RSplit<'_, T, F>
+pub fn rsplit_mut<F>(&mut self, pred: F) -> RSplitMut<'_, T, F>
+pub fn splitn<F>(&self, n: usize, pred: F) -> SplitN<'_, T, F>
+pub fn splitn_mut<F>(&mut self, n: usize, pred: F) -> SplitNMut<'_, T, F>
+pub fn rsplitn<F>(&self, n: usize, pred: F) -> RSplitN<'_, T, F>
+pub fn rsplitn_mut<F>(&mut self, n: usize, pred: F) -> RSplitNMut<'_, T, F>
+pub fn split_once<F>(&self, pred: F) -> Option<(&[T], &[T])>
+pub fn rsplit_once<F>(&self, pred: F) -> Option<(&[T], &[T])>
+pub fn contains(&self, x: &T) -> bool
+pub fn starts_with(&self, needle: &[T]) -> bool
+pub fn ends_with(&self, needle: &[T]) -> bool
+pub fn strip_prefix<P: SlicePattern<Item = T> + ?Sized>(&self, prefix: &P) -> Option<&[T]>
+pub fn strip_suffix<P: SlicePattern<Item = T> + ?Sized>(&self, suffix: &P) -> Option<&[T]>
+pub fn strip_circumfix<S, P>(&self, prefix: &P, suffix: &S) -> Option<&[T]>
+pub fn trim_prefix<P: SlicePattern<Item = T> + ?Sized>(&self, prefix: &P) -> &[T]
+pub fn trim_suffix<P: SlicePattern<Item = T> + ?Sized>(&self, suffix: &P) -> &[T]
+pub const fn binary_search(&self, x: &T) -> Result<usize, usize>
+pub const fn binary_search_by<'a, F>(&'a self, mut f: F) -> Result<usize, usize>
+pub const fn binary_search_by_key<'a, B, F>(&'a self, b: &B, mut f: F) -> Result<usize, usize>
+pub fn sort_unstable(&mut self)
+pub fn sort_unstable_by<F>(&mut self, mut compare: F)
+pub fn sort_unstable_by_key<K, F>(&mut self, mut f: F)
+pub fn partial_sort_unstable<R>(&mut self, range: R)
+pub fn partial_sort_unstable_by<F, R>(&mut self, range: R, mut compare: F)
+pub fn partial_sort_unstable_by_key<K, F, R>(&mut self, range: R, mut f: F)
+pub fn select_nth_unstable(&mut self, index: usize) -> (&mut [T], &mut T, &mut [T])
+pub fn select_nth_unstable_by<F>(
+pub fn select_nth_unstable_by_key<K, F>(
+pub fn partition_dedup(&mut self) -> (&mut [T], &mut [T])
+pub fn partition_dedup_by<F>(&mut self, mut same_bucket: F) -> (&mut [T], &mut [T])
+pub fn partition_dedup_by_key<K, F>(&mut self, mut key: F) -> (&mut [T], &mut [T])
+pub const fn rotate_left(&mut self, mid: usize)
+pub const fn rotate_right(&mut self, k: usize)
+pub const fn shift_left<const N: usize>(&mut self, inserted: [T; N]) -> [T; N]
+pub const fn shift_right<const N: usize>(&mut self, inserted: [T; N]) -> [T; N]
+pub fn fill(&mut self, value: T)
+pub fn fill_with<F>(&mut self, mut f: F)
+pub const fn clone_from_slice(&mut self, src: &[T])
+pub const fn copy_from_slice(&mut self, src: &[T])
+pub fn copy_within<R: RangeBounds<usize>>(&mut self, src: R, dest: usize)
+pub const fn swap_with_slice(&mut self, other: &mut [T])
+fn align_to_offsets<U>(&self) -> (usize, usize)
+const fn gcd(a: usize, b: usize) -> usize
+pub unsafe fn align_to<U>(&self) -> (&[T], &[U], &[T])
+pub unsafe fn align_to_mut<U>(&mut self) -> (&mut [T], &mut [U], &mut [T])
+pub fn as_simd<const LANES: usize>(&self) -> (&[T], &[Simd<T, LANES>], &[T])
+pub fn as_simd_mut<const LANES: usize>(&mut self) -> (&mut [T], &mut [Simd<T, LANES>], &mut [T])
+pub fn is_sorted(&self) -> bool
+pub fn is_sorted_by<'a, F>(&'a self, mut compare: F) -> bool
+pub fn is_sorted_by_key<'a, F, K>(&'a self, f: F) -> bool
+pub const fn partition_point<P>(&self, mut pred: P) -> usize
+pub fn split_off<'a, R: OneSidedRange<usize>>(
+pub fn split_off_mut<'a, R: OneSidedRange<usize>>(
+pub const fn split_off_first<'a>(self: &mut &'a Self) -> Option<&'a T>
+pub const fn split_off_first_mut<'a>(self: &mut &'a mut Self) -> Option<&'a mut T>
+pub const fn split_off_last<'a>(self: &mut &'a Self) -> Option<&'a T>
+pub const fn split_off_last_mut<'a>(self: &mut &'a mut Self) -> Option<&'a mut T>
+pub unsafe fn get_disjoint_unchecked_mut<I, const N: usize>(
+pub fn get_disjoint_mut<I, const N: usize>(
+pub fn element_offset(&self, element: &T) -> Option<usize>
+pub fn subslice_range(&self, subslice: &[T]) -> Option<core::range::Range<usize>>
+pub const fn as_slice(&self) -> &[T]
+pub const fn as_mut_slice(&mut self) -> &mut [T]
+pub fn align_to_uninit_mut<U>(&mut self) -> (&mut Self, &mut [MaybeUninit<U>], &mut Self)
+pub const fn as_flattened(&self) -> &[T]
+pub const fn as_flattened_mut(&mut self) -> &mut [T]
+pub fn sort_floats(&mut self)
+const unsafe fn copy_from_slice_impl<T: Clone>(dest: &mut [T], src: &[T])
+const fn len_mismatch_fail(dst_len: usize, src_len: usize) -> !
+fn spec_clone_from(&mut self, src: &[T])
+fn default() -> Self
+pub trait SlicePattern
+fn as_slice(&self) -> &[Self::Item];
+fn as_slice(&self) -> &[Self::Item]
+fn get_disjoint_check_valid<I: GetDisjointMutIndex, const N: usize>(
+pub enum GetDisjointMutError
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+
+@section iter|rust,core,std,zero_alloc,iterator,map,filter,fold,count,enumerate
+zero_alloc=true
+unsafe fn as_inner(&mut self) -> &mut Self::Source;
+pub(crate) struct GenericShunt<'a, I, R>
+pub(crate) fn try_process<I, T, R, F, U>(iter: I, mut f: F) -> ChangeOutputType<I::Item, U>
+fn next(&mut self) -> Option<Self::Item>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn try_fold<B, F, T>(&mut self, init: B, mut f: F) -> T
+unsafe fn as_inner(&mut self) -> &mut Self::Source
+fn $fold<AAA, FFF>(mut self, init: AAA, fold: FFF) -> AAA
+pub struct ArrayChunks<I: Iterator, const N: usize>
+pub(in crate::iter) const fn new(iter: I) -> Self
+pub fn into_remainder(mut self) -> array::IntoIter<I::Item, N>
+fn count(self) -> usize
+fn try_fold<B, F, R>(&mut self, init: B, mut f: F) -> R
+fn fold<B, F>(self, init: B, f: F) -> B
+fn next_back(&mut self) -> Option<Self::Item>
+fn try_rfold<B, F, R>(&mut self, init: B, mut f: F) -> R
+fn next_back_remainder(&mut self)
+fn len(&self) -> usize
+fn is_empty(&self) -> bool
+fn fold<B, F>(mut self, init: B, mut f: F) -> B
+unsafe fn as_inner(&mut self) -> &mut I::Source
+pub struct ByRefSized<'a, I>(pub &'a mut I);
+fn advance_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn nth(&mut self, n: usize) -> Option<Self::Item>
+fn try_fold<B, F, R>(&mut self, init: B, f: F) -> R
+fn advance_back_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn nth_back(&mut self, n: usize) -> Option<Self::Item>
+fn rfold<B, F>(self, init: B, f: F) -> B
+fn try_rfold<B, F, R>(&mut self, init: B, f: F) -> R
+pub struct Chain<A, B>
+pub(in super::super) const fn new(a: A, b: B) -> Chain<A, B>
+pub fn chain<A, B>(a: A, b: B) -> Chain<A::IntoIter, B::IntoIter>
+fn next(&mut self) -> Option<A::Item>
+fn try_fold<Acc, F, R>(&mut self, mut acc: Acc, mut f: F) -> R
+fn fold<Acc, F>(self, mut acc: Acc, mut f: F) -> Acc
+fn advance_by(&mut self, mut n: usize) -> Result<(), NonZero<usize>>
+fn nth(&mut self, mut n: usize) -> Option<Self::Item>
+fn find<P>(&mut self, mut predicate: P) -> Option<Self::Item>
+fn last(self) -> Option<A::Item>
+fn next_back(&mut self) -> Option<A::Item>
+fn advance_back_by(&mut self, mut n: usize) -> Result<(), NonZero<usize>>
+fn nth_back(&mut self, mut n: usize) -> Option<Self::Item>
+fn rfind<P>(&mut self, mut predicate: P) -> Option<Self::Item>
+fn try_rfold<Acc, F, R>(&mut self, mut acc: Acc, mut f: F) -> R
+fn rfold<Acc, F>(self, mut acc: Acc, mut f: F) -> Acc
+fn default() -> Self
+fn and_then_or_clear<T, U>(opt: &mut Option<T>, f: impl FnOnce(&mut T) -> Option<U>) -> Option<U>
+pub struct Cloned<I>
+pub(in crate::iter) const fn new(it: I) -> Cloned<I>
+fn clone_try_fold<T: Clone, Acc, R>(mut f: impl FnMut(Acc, T) -> R) -> impl FnMut(Acc, &T) -> R
+fn next(&mut self) -> Option<T>
+fn fold<Acc, F>(self, init: Acc, f: F) -> Acc
+unsafe fn __iterator_get_unchecked(&mut self, idx: usize) -> T
+fn next_back(&mut self) -> Option<T>
+fn rfold<Acc, F>(self, init: Acc, f: F) -> Acc
+pub struct Copied<I>
+pub(in crate::iter) const fn new(it: I) -> Copied<I>
+pub fn into_inner(self) -> I
+fn copy_fold<T: Copy, Acc>(mut f: impl FnMut(Acc, T) -> Acc) -> impl FnMut(Acc, &T) -> Acc
+fn copy_try_fold<T: Copy, Acc, R>(mut f: impl FnMut(Acc, T) -> R) -> impl FnMut(Acc, &T) -> R
+fn next_chunk<const N: usize>(
+fn nth(&mut self, n: usize) -> Option<T>
+fn last(self) -> Option<T>
+fn spec_next_chunk(&mut self) -> Result<[T; N], array::IntoIter<T, N>>;
+fn spec_next_chunk(&mut self) -> Result<[T; N], array::IntoIter<T, N>>
+pub struct Cycle<I>
+pub(in crate::iter) fn new(iter: I) -> Cycle<I>
+fn next(&mut self) -> Option<<I as Iterator>::Item>
+pub struct Enumerate<I>
+pub(in crate::iter) const fn new(iter: I) -> Enumerate<I>
+pub fn next_index(&self) -> usize
+fn next(&mut self) -> Option<(usize, <I as Iterator>::Item)>
+fn nth(&mut self, n: usize) -> Option<(usize, I::Item)>
+fn try_fold<Acc, Fold, R>(&mut self, init: Acc, fold: Fold) -> R
+fn enumerate<'a, T, Acc, R>(
+fn fold<Acc, Fold>(self, init: Acc, fold: Fold) -> Acc
+fn enumerate<T, Acc>(
+unsafe fn __iterator_get_unchecked(&mut self, idx: usize) -> <Self as Iterator>::Item
+fn next_back(&mut self) -> Option<(usize, <I as Iterator>::Item)>
+fn nth_back(&mut self, n: usize) -> Option<(usize, <I as Iterator>::Item)>
+fn try_rfold<Acc, Fold, R>(&mut self, init: Acc, fold: Fold) -> R
+fn enumerate<T, Acc, R>(
+fn rfold<Acc, Fold>(self, init: Acc, fold: Fold) -> Acc
+pub struct Filter<I, P>
+pub(in crate::iter) const fn new(iter: I, predicate: P) -> Filter<I, P>
+fn next_chunk_dropless<const N: usize>(
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn filter_fold<T, Acc>(
+fn filter_try_fold<'a, T, Acc, R: Try<Output = Acc>>(
+fn next(&mut self) -> Option<I::Item>
+fn to_usize<T>(mut predicate: impl FnMut(&T) -> bool) -> impl FnMut(T) -> usize
+fn next_back(&mut self) -> Option<I::Item>
+unsafe fn assume_count_le_upper_bound(count: usize, upper: usize);
+unsafe fn assume_count_le_upper_bound(count: usize, upper: usize)
+pub struct FilterMap<I, F>
+pub(in crate::iter) const fn new(iter: I, f: F) -> FilterMap<I, F>
+fn filter_map_fold<T, B, Acc>(
+fn filter_map_try_fold<'a, T, B, Acc, R: Try<Output = Acc>>(
+fn next(&mut self) -> Option<B>
+fn drop(&mut self)
+fn next_back(&mut self) -> Option<B>
+fn find<T, B>(
+pub struct FlatMap<I, U: IntoIterator, F>
+pub(in crate::iter) fn new(iter: I, f: F) -> FlatMap<I, U, F>
+pub(crate) fn into_parts(self) -> (Option<U::IntoIter>, Option<I>, Option<U::IntoIter>)
+fn clone(&self) -> Self
+fn next(&mut self) -> Option<U::Item>
+fn last(self) -> Option<Self::Item>
+fn next_back(&mut self) -> Option<U::Item>
+pub struct Flatten<I: Iterator<Item: IntoIterator>>
+pub(in super::super) fn new(iter: I) -> Flatten<I>
+fn new(iter: I) -> FlattenCompat<I, U>
+fn iter_fold<Acc, Fold>(self, mut acc: Acc, mut fold: Fold) -> Acc
+fn flatten<T: IntoIterator, Acc>(
+fn iter_try_fold<Acc, Fold, R>(&mut self, mut acc: Acc, mut fold: Fold) -> R
+fn flatten<'a, T: IntoIterator, Acc, R: Try<Output = Acc>>(
+fn iter_rfold<Acc, Fold>(self, mut acc: Acc, mut fold: Fold) -> Acc
+fn iter_try_rfold<Acc, Fold, R>(&mut self, mut acc: Acc, mut fold: Fold) -> R
+fn flatten<'a, T: IntoIterator, Acc, R: Try>(
+fn flatten<U: Iterator, Acc, R: Try<Output = Acc>>(
+fn flatten<U: Iterator, Acc>(
+fn advance<U: Iterator>(n: usize, iter: &mut U) -> ControlFlow<(), usize>
+fn count<U: Iterator>(acc: usize, iter: U) -> usize
+fn last<U: Iterator>(last: Option<U::Item>, iter: U) -> Option<U::Item>
+fn flatten<U: DoubleEndedIterator, Acc, R: Try<Output = Acc>>(
+fn flatten<U: DoubleEndedIterator, Acc>(
+fn advance<U: DoubleEndedIterator>(n: usize, iter: &mut U) -> ControlFlow<(), usize>
+fn size() -> Option<usize>;
+fn size() -> Option<usize>
+fn into_item<I>(inner: I) -> Option<I::Item>
+fn flatten_one<I: IntoIterator<IntoIter: OneShot>, Acc>(
+fn try_flatten_one<I: IntoIterator<IntoIter: OneShot>, Acc, R: Try<Output = Acc>>(
+fn advance_by_one<I>(n: NonZero<usize>, inner: I) -> Option<NonZero<usize>>
+pub struct Fuse<I>
+pub(in crate::iter) const fn new(iter: I) -> Fuse<I>
+pub(crate) fn into_inner(self) -> Option<I>
+fn nth(&mut self, n: usize) -> Option<I::Item>
+fn try_fold<Acc, Fold, R>(&mut self, acc: Acc, fold: Fold) -> R
+fn fold<Acc, Fold>(self, mut acc: Acc, fold: Fold) -> Acc
+fn find<P>(&mut self, predicate: P) -> Option<Self::Item>
+
+@section option|rust,core,std,zero_alloc,option,and_then,ok_or,map_or,unwrap_or
+zero_alloc=true
+pub enum Option<T>
+pub const fn is_some(&self) -> bool
+pub const fn is_some_and(self, f: impl [const] FnOnce(T) -> bool + [const] Destruct) -> bool
+pub const fn is_none(&self) -> bool
+pub const fn is_none_or(self, f: impl [const] FnOnce(T) -> bool + [const] Destruct) -> bool
+pub const fn as_ref(&self) -> Option<&T>
+pub const fn as_mut(&mut self) -> Option<&mut T>
+pub const fn as_pin_ref(self: Pin<&Self>) -> Option<Pin<&T>>
+pub const fn as_pin_mut(self: Pin<&mut Self>) -> Option<Pin<&mut T>>
+const fn len(&self) -> usize
+pub const fn as_slice(&self) -> &[T]
+pub const fn as_mut_slice(&mut self) -> &mut [T]
+pub const fn expect(self, msg: &str) -> T
+pub const fn unwrap(self) -> T
+pub const fn unwrap_or(self, default: T) -> T
+pub const fn unwrap_or_else<F>(self, f: F) -> T
+pub const fn unwrap_or_default(self) -> T
+pub const unsafe fn unwrap_unchecked(self) -> T
+pub const fn map<U, F>(self, f: F) -> Option<U>
+pub const fn inspect<F>(self, f: F) -> Self
+pub const fn map_or<U, F>(self, default: U, f: F) -> U
+pub const fn map_or_else<U, D, F>(self, default: D, f: F) -> U
+pub const fn map_or_default<U, F>(self, f: F) -> U
+pub const fn ok_or<E: [const] Destruct>(self, err: E) -> Result<T, E>
+pub const fn ok_or_else<E, F>(self, err: F) -> Result<T, E>
+pub const fn as_deref(&self) -> Option<&T::Target>
+pub const fn as_deref_mut(&mut self) -> Option<&mut T::Target>
+pub fn iter(&self) -> Iter<'_, T>
+pub fn iter_mut(&mut self) -> IterMut<'_, T>
+pub const fn and<U>(self, optb: Option<U>) -> Option<U>
+pub const fn and_then<U, F>(self, f: F) -> Option<U>
+pub const fn filter<P>(self, predicate: P) -> Self
+pub const fn or(self, optb: Option<T>) -> Option<T>
+pub const fn or_else<F>(self, f: F) -> Option<T>
+pub const fn xor(self, optb: Option<T>) -> Option<T>
+pub const fn insert(&mut self, value: T) -> &mut T
+pub const fn get_or_insert(&mut self, value: T) -> &mut T
+pub const fn get_or_insert_default(&mut self) -> &mut T
+pub const fn get_or_insert_with<F>(&mut self, f: F) -> &mut T
+pub fn get_or_try_insert_with<'a, R, F>(
+pub const fn take(&mut self) -> Option<T>
+pub const fn take_if<P>(&mut self, predicate: P) -> Option<T>
+pub const fn replace(&mut self, value: T) -> Option<T>
+pub const fn zip<U>(self, other: Option<U>) -> Option<(T, U)>
+pub const fn zip_with<U, F, R>(self, other: Option<U>, f: F) -> Option<R>
+pub fn reduce<U, R, F>(self, other: Option<U>, f: F) -> Option<R>
+pub fn into_flat_iter(self) -> OptionFlatten<T::IntoIter>
+pub fn unzip(self) -> (Option<T>, Option<U>)
+pub const fn copied(self) -> Option<T>
+pub fn cloned(self) -> Option<T>
+pub const fn transpose(self) -> Result<Option<T>, E>
+const fn unwrap_failed() -> !
+const fn expect_failed(msg: &str) -> !
+fn clone(&self) -> Self
+fn clone_from(&mut self, source: &Self)
+fn default() -> Option<T>
+fn into_iter(self) -> IntoIter<T>
+fn into_iter(self) -> Iter<'a, T>
+fn into_iter(self) -> IterMut<'a, T>
+fn from(val: T) -> Option<T>
+fn from(o: &'a Option<T>) -> Option<&'a T>
+fn from(o: &'a mut Option<T>) -> Option<&'a mut T>
+fn eq(&self, other: &Self) -> bool
+fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering>
+fn cmp(&self, other: &Self) -> cmp::Ordering
+fn next(&mut self) -> Option<A>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn next_back(&mut self) -> Option<A>
+fn len(&self) -> usize
+pub struct Iter<'a, A: 'a>
+fn next(&mut self) -> Option<&'a A>
+fn next_back(&mut self) -> Option<&'a A>
+pub struct IterMut<'a, A: 'a>
+fn next(&mut self) -> Option<&'a mut A>
+fn next_back(&mut self) -> Option<&'a mut A>
+pub struct IntoIter<A>
+pub struct OptionFlatten<A>
+fn next(&mut self) -> Option<Self::Item>
+fn advance_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn nth(&mut self, n: usize) -> Option<Self::Item>
+fn fold<Acc, Fold>(self, init: Acc, fold: Fold) -> Acc
+fn try_fold<Acc, Fold, R>(&mut self, init: Acc, fold: Fold) -> R
+fn count(self) -> usize
+fn last(self) -> Option<Self::Item>
+fn next_back(&mut self) -> Option<Self::Item>
+fn advance_back_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn nth_back(&mut self, n: usize) -> Option<Self::Item>
+fn rfold<Acc, Fold>(self, init: Acc, fold: Fold) -> Acc
+fn try_rfold<Acc, Fold, R>(&mut self, init: Acc, fold: Fold) -> R
+fn from_iter<I: IntoIterator<Item = Option<T>>>(iter: I) -> Option<V>
+fn from_output(output: Self::Output) -> Self
+fn branch(self) -> ControlFlow<Self::Residual, Self::Output>
+fn from_residual(residual: Option<!>) -> Self
+fn from_residual(ops::Yeet(()): ops::Yeet<()>) -> Self
+pub const fn flatten(self) -> Option<T>
+pub const fn flatten_ref(self) -> Option<&'a T>
+pub const fn flatten_mut(self) -> Option<&'a mut T>
+pub fn transpose(self) -> Option<[T; N]>
+
+@section result|rust,core,std,zero_alloc,result,ok,err,and_then,map,map_err
+zero_alloc=true
+pub enum Result<T, E>
+pub const fn is_ok(&self) -> bool
+pub const fn is_ok_and<F>(self, f: F) -> bool
+pub const fn is_err(&self) -> bool
+pub const fn is_err_and<F>(self, f: F) -> bool
+pub const fn ok(self) -> Option<T>
+pub const fn err(self) -> Option<E>
+pub const fn as_ref(&self) -> Result<&T, &E>
+pub const fn as_mut(&mut self) -> Result<&mut T, &mut E>
+pub const fn map<U, F>(self, op: F) -> Result<U, E>
+pub const fn map_or<U, F>(self, default: U, f: F) -> U
+pub const fn map_or_else<U, D, F>(self, default: D, f: F) -> U
+pub const fn map_or_default<U, F>(self, f: F) -> U
+pub const fn map_err<F, O>(self, op: O) -> Result<T, F>
+pub const fn inspect<F>(self, f: F) -> Self
+pub const fn inspect_err<F>(self, f: F) -> Self
+pub const fn as_deref(&self) -> Result<&T::Target, &E>
+pub const fn as_deref_mut(&mut self) -> Result<&mut T::Target, &mut E>
+pub const fn iter(&self) -> Iter<'_, T>
+pub const fn iter_mut(&mut self) -> IterMut<'_, T>
+pub fn expect(self, msg: &str) -> T
+pub fn unwrap(self) -> T
+pub const fn unwrap_or_default(self) -> T
+pub fn expect_err(self, msg: &str) -> E
+pub fn unwrap_err(self) -> E
+pub const fn into_ok(self) -> T
+pub const fn into_err(self) -> E
+pub const fn and<U>(self, res: Result<U, E>) -> Result<U, E>
+pub const fn and_then<U, F>(self, op: F) -> Result<U, E>
+pub const fn or<F>(self, res: Result<T, F>) -> Result<T, F>
+pub const fn or_else<F, O>(self, op: O) -> Result<T, F>
+pub const fn unwrap_or(self, default: T) -> T
+pub const fn unwrap_or_else<F>(self, op: F) -> T
+pub const unsafe fn unwrap_unchecked(self) -> T
+pub const unsafe fn unwrap_err_unchecked(self) -> E
+pub const fn copied(self) -> Result<T, E>
+pub fn cloned(self) -> Result<T, E>
+pub const fn transpose(self) -> Option<Result<T, E>>
+pub const fn flatten(self) -> Result<T, E>
+fn unwrap_failed(msg: &str, error: &dyn fmt::Debug) -> !
+const fn unwrap_failed<T>(_msg: &str, _error: &T) -> !
+fn clone(&self) -> Self
+fn clone_from(&mut self, source: &Self)
+fn into_iter(self) -> IntoIter<T>
+fn into_iter(self) -> Iter<'a, T>
+fn into_iter(self) -> IterMut<'a, T>
+pub struct Iter<'a, T: 'a>
+fn next(&mut self) -> Option<&'a T>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn next_back(&mut self) -> Option<&'a T>
+pub struct IterMut<'a, T: 'a>
+fn next(&mut self) -> Option<&'a mut T>
+fn next_back(&mut self) -> Option<&'a mut T>
+pub struct IntoIter<T>
+fn next(&mut self) -> Option<T>
+fn next_back(&mut self) -> Option<T>
+fn from_iter<I: IntoIterator<Item = Result<T, E>>>(iter: I) -> Result<V, E>
+fn from_output(output: Self::Output) -> Self
+fn branch(self) -> ControlFlow<Self::Residual, Self::Output>
+fn from_residual(residual: Result<!, E>) -> Self
+fn from_residual(ops::Yeet(e): ops::Yeet<E>) -> Self
+
+@section atomics|rust,core,std,zero_alloc,atomic,AtomicUsize,Ordering,Acquire,Release,fetch_add,compare_exchange
+zero_alloc=true
+pub struct Align1<T>(T);
+pub struct Align2<T>(T);
+pub struct Align4<T>(T);
+pub struct Align8<T>(T);
+pub struct Align16<T>(T);
+pub struct Atomic<T: AtomicPrimitive>
+pub type AtomicBool = Atomic<bool>;
+fn default() -> Self
+pub type AtomicPtr<T> = Atomic<*mut T>;
+fn default() -> AtomicPtr<T>
+pub enum Ordering
+pub const fn new(v: bool) -> AtomicBool
+pub const unsafe fn from_ptr<'a>(ptr: *mut bool) -> &'a AtomicBool
+pub const fn from_ptr_raw(ptr: *mut bool) -> *const AtomicBool
+pub const fn get_mut(&mut self) -> &mut bool
+pub const fn from_mut(v: &mut bool) -> &mut Self
+pub const fn get_mut_slice(this: &mut [Self]) -> &mut [bool]
+pub const fn from_mut_slice(v: &mut [bool]) -> &mut [Self]
+pub const fn into_inner(self) -> bool
+pub const fn load(&self, order: Ordering) -> bool
+pub const unsafe fn load_volatile(self: *const Self, order: Ordering) -> bool
+pub const fn store(&self, val: bool, order: Ordering)
+pub const unsafe fn store_volatile(self: *const Self, val: bool, order: Ordering)
+pub const fn swap(&self, val: bool, order: Ordering) -> bool
+pub const fn compare_and_swap(&self, current: bool, new: bool, order: Ordering) -> bool
+pub const fn compare_exchange(
+pub const fn compare_exchange_weak(
+pub const fn fetch_and(&self, val: bool, order: Ordering) -> bool
+pub const fn fetch_nand(&self, val: bool, order: Ordering) -> bool
+pub const fn fetch_or(&self, val: bool, order: Ordering) -> bool
+pub const fn fetch_xor(&self, val: bool, order: Ordering) -> bool
+pub const fn fetch_not(&self, order: Ordering) -> bool
+pub const fn as_ptr(&self) -> *mut bool
+pub fn fetch_update<F>(
+pub fn try_update(
+pub fn update(
+pub const fn new(p: *mut T) -> AtomicPtr<T>
+pub const unsafe fn from_ptr<'a>(ptr: *mut *mut T) -> &'a AtomicPtr<T>
+pub const fn from_ptr_raw(ptr: *mut *mut T) -> *const AtomicPtr<T>
+pub const fn null() -> AtomicPtr<T>
+pub const fn get_mut(&mut self) -> &mut *mut T
+pub const fn from_mut(v: &mut *mut T) -> &mut Self
+pub const fn get_mut_slice(this: &mut [Self]) -> &mut [*mut T]
+pub const fn from_mut_slice(v: &mut [*mut T]) -> &mut [Self]
+pub const fn into_inner(self) -> *mut T
+pub const fn load(&self, order: Ordering) -> *mut T
+pub const unsafe fn load_volatile(self: *const Self, order: Ordering) -> *mut T
+pub const fn store(&self, ptr: *mut T, order: Ordering)
+pub const unsafe fn store_volatile(self: *const Self, ptr: *mut T, order: Ordering)
+pub const fn swap(&self, ptr: *mut T, order: Ordering) -> *mut T
+pub fn compare_and_swap(&self, current: *mut T, new: *mut T, order: Ordering) -> *mut T
+pub fn compare_exchange(
+pub fn compare_exchange_weak(
+pub fn fetch_ptr_add(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_ptr_sub(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_byte_add(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_byte_sub(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_or(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_and(&self, val: usize, order: Ordering) -> *mut T
+pub fn fetch_xor(&self, val: usize, order: Ordering) -> *mut T
+pub const fn as_ptr(&self) -> *mut *mut T
+fn from(b: bool) -> Self
+fn from(p: *mut T) -> Self
+fn from(v: u64) -> Self
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+pub const fn new(v: u64) -> Self
+pub const unsafe fn from_ptr<'a>(ptr: *mut u64) -> &'a $atomic_type
+pub const fn from_ptr_raw(ptr: *mut u64) -> *const $atomic_type
+pub const fn get_mut(&mut self) -> &mut u64
+pub const fn from_mut(v: &mut u64) -> &mut Self
+pub const fn get_mut_slice(this: &mut [Self]) -> &mut [u64]
+pub const fn from_mut_slice(v: &mut [u64]) -> &mut [Self]
+pub const fn into_inner(self) -> u64
+pub const fn load(&self, order: Ordering) -> u64
+pub const unsafe fn load_volatile(self: *const Self, order: Ordering) -> u64
+pub const fn store(&self, val: u64, order: Ordering)
+pub const unsafe fn store_volatile(self: *const Self, val: u64, order: Ordering)
+pub const fn swap(&self, val: u64, order: Ordering) -> u64
+pub const fn compare_and_swap(&self,
+pub const fn compare_exchange(&self,
+pub const fn compare_exchange_weak(&self,
+pub const fn fetch_add(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_sub(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_and(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_nand(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_or(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_xor(&self, val: u64, order: Ordering) -> u64
+pub fn fetch_update<F>(&self,
+pub const fn fetch_max(&self, val: u64, order: Ordering) -> u64
+pub const fn fetch_min(&self, val: u64, order: Ordering) -> u64
+pub const fn as_ptr(&self) -> *mut u64
+const fn strongest_failure_ordering(order: Ordering) -> Ordering
+const unsafe fn atomic_store<T: Copy, const VOLATILE: bool>(dst: *mut T, val: T, order: Ordering)
+const unsafe fn atomic_load<T: Copy, const VOLATILE: bool>(dst: *const T, order: Ordering) -> T
+const unsafe fn atomic_swap<T: Copy>(dst: *mut T, val: T, order: Ordering) -> T
+const unsafe fn atomic_add<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+const unsafe fn atomic_sub<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+pub const unsafe fn atomic_compare_exchange<T: Copy>(
+const unsafe fn atomic_compare_exchange_weak<T: Copy>(
+const unsafe fn atomic_and<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+const unsafe fn atomic_nand<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+const unsafe fn atomic_or<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+const unsafe fn atomic_xor<T: Copy, U: Copy>(dst: *mut T, val: U, order: Ordering) -> T
+const unsafe fn atomic_max<T: Copy>(dst: *mut T, val: T, order: Ordering) -> T
+const unsafe fn atomic_min<T: Copy>(dst: *mut T, val: T, order: Ordering) -> T
+const unsafe fn atomic_umax<T: Copy>(dst: *mut T, val: T, order: Ordering) -> T
+const unsafe fn atomic_umin<T: Copy>(dst: *mut T, val: T, order: Ordering) -> T
+pub const fn fence(order: Ordering)
+pub const fn compiler_fence(order: Ordering)
+pub fn spin_loop_hint()
+
+@section str|rust,core,std,zero_alloc,str,bytes,split,trim,parse,chars
+zero_alloc=true
+const fn slice_error_fail(s: &str, begin: usize, end: usize) -> !
+const fn slice_error_fail_ct(_: &str, _: usize, _: usize) -> !
+fn slice_error_fail_rt(s: &str, begin: usize, end: usize) -> !
+pub const fn len(&self) -> usize
+pub const fn is_empty(&self) -> bool
+pub const fn from_utf8(v: &[u8]) -> Result<&str, Utf8Error>
+pub const fn from_utf8_mut(v: &mut [u8]) -> Result<&mut str, Utf8Error>
+pub const unsafe fn from_utf8_unchecked(v: &[u8]) -> &str
+pub const unsafe fn from_utf8_unchecked_mut(v: &mut [u8]) -> &mut str
+pub const fn is_char_boundary(&self, index: usize) -> bool
+pub const fn floor_char_boundary(&self, index: usize) -> usize
+pub const fn ceil_char_boundary(&self, index: usize) -> usize
+pub const fn as_bytes(&self) -> &[u8]
+pub const unsafe fn as_bytes_mut(&mut self) -> &mut [u8]
+pub const fn as_ptr(&self) -> *const u8
+pub const fn as_mut_ptr(&mut self) -> *mut u8
+pub const fn get<I: [const] SliceIndex<str>>(&self, i: I) -> Option<&I::Output>
+pub const fn get_mut<I: [const] SliceIndex<str>>(&mut self, i: I) -> Option<&mut I::Output>
+pub unsafe fn get_unchecked<I: SliceIndex<str>>(&self, i: I) -> &I::Output
+pub unsafe fn get_unchecked_mut<I: SliceIndex<str>>(&mut self, i: I) -> &mut I::Output
+pub unsafe fn slice_unchecked(&self, begin: usize, end: usize) -> &str
+pub unsafe fn slice_mut_unchecked(&mut self, begin: usize, end: usize) -> &mut str
+pub const fn split_at(&self, mid: usize) -> (&str, &str)
+pub const fn split_at_mut(&mut self, mid: usize) -> (&mut str, &mut str)
+pub const fn split_at_checked(&self, mid: usize) -> Option<(&str, &str)>
+pub const fn split_at_mut_checked(&mut self, mid: usize) -> Option<(&mut str, &mut str)>
+const unsafe fn split_at_unchecked(&self, mid: usize) -> (&str, &str)
+const unsafe fn split_at_mut_unchecked(&mut self, mid: usize) -> (&mut str, &mut str)
+pub fn chars(&self) -> Chars<'_>
+pub fn char_indices(&self) -> CharIndices<'_>
+pub fn bytes(&self) -> Bytes<'_>
+pub fn split_whitespace(&self) -> SplitWhitespace<'_>
+pub fn split_ascii_whitespace(&self) -> SplitAsciiWhitespace<'_>
+pub fn lines(&self) -> Lines<'_>
+pub fn lines_any(&self) -> LinesAny<'_>
+pub fn encode_utf16(&self) -> EncodeUtf16<'_>
+pub fn contains<P: Pattern>(&self, pat: P) -> bool
+pub fn starts_with<P: Pattern>(&self, pat: P) -> bool
+pub fn ends_with<P: Pattern>(&self, pat: P) -> bool
+pub fn find<P: Pattern>(&self, pat: P) -> Option<usize>
+pub fn rfind<P: Pattern>(&self, pat: P) -> Option<usize>
+pub fn split<P: Pattern>(&self, pat: P) -> Split<'_, P>
+pub fn split_inclusive<P: Pattern>(&self, pat: P) -> SplitInclusive<'_, P>
+pub fn rsplit<P: Pattern>(&self, pat: P) -> RSplit<'_, P>
+pub fn split_terminator<P: Pattern>(&self, pat: P) -> SplitTerminator<'_, P>
+pub fn rsplit_terminator<P: Pattern>(&self, pat: P) -> RSplitTerminator<'_, P>
+pub fn splitn<P: Pattern>(&self, n: usize, pat: P) -> SplitN<'_, P>
+pub fn rsplitn<P: Pattern>(&self, n: usize, pat: P) -> RSplitN<'_, P>
+pub fn split_once<P: Pattern>(&self, delimiter: P) -> Option<(&'_ str, &'_ str)>
+pub fn rsplit_once<P: Pattern>(&self, delimiter: P) -> Option<(&'_ str, &'_ str)>
+pub fn matches<P: Pattern>(&self, pat: P) -> Matches<'_, P>
+pub fn rmatches<P: Pattern>(&self, pat: P) -> RMatches<'_, P>
+pub fn match_indices<P: Pattern>(&self, pat: P) -> MatchIndices<'_, P>
+pub fn rmatch_indices<P: Pattern>(&self, pat: P) -> RMatchIndices<'_, P>
+pub fn trim(&self) -> &str
+pub fn trim_start(&self) -> &str
+pub fn trim_end(&self) -> &str
+pub fn trim_left(&self) -> &str
+pub fn trim_right(&self) -> &str
+pub fn trim_matches<P: Pattern>(&self, pat: P) -> &str
+pub fn trim_start_matches<P: Pattern>(&self, pat: P) -> &str
+pub fn strip_prefix<P: Pattern>(&self, prefix: P) -> Option<&str>
+pub fn strip_suffix<P: Pattern>(&self, suffix: P) -> Option<&str>
+pub fn strip_circumfix<P: Pattern, S: Pattern>(&self, prefix: P, suffix: S) -> Option<&str>
+pub fn trim_prefix<P: Pattern>(&self, prefix: P) -> &str
+pub fn trim_suffix<P: Pattern>(&self, suffix: P) -> &str
+pub fn trim_end_matches<P: Pattern>(&self, pat: P) -> &str
+pub fn trim_left_matches<P: Pattern>(&self, pat: P) -> &str
+pub fn trim_right_matches<P: Pattern>(&self, pat: P) -> &str
+pub fn parse<F: FromStr>(&self) -> Result<F, F::Err>
+pub const fn is_ascii(&self) -> bool
+pub const fn as_ascii(&self) -> Option<&[ascii::Char]>
+pub const unsafe fn as_ascii_unchecked(&self) -> &[ascii::Char]
+pub const fn eq_ignore_ascii_case(&self, other: &str) -> bool
+pub fn eq_ignore_case_unnormalized(&self, other: &str) -> bool
+pub const fn make_ascii_uppercase(&mut self)
+pub const fn make_ascii_lowercase(&mut self)
+pub fn copy_from_str(&mut self, src: &str)
+pub const fn trim_ascii_start(&self) -> &str
+pub const fn trim_ascii_end(&self) -> &str
+pub const fn trim_ascii(&self) -> &str
+pub fn escape_debug(&self) -> EscapeDebug<'_>
+pub fn escape_default(&self) -> EscapeDefault<'_>
+pub fn escape_unicode(&self) -> EscapeUnicode<'_>
+pub fn substr_range(&self, substr: &str) -> Option<Range<usize>>
+pub const fn as_str(&self) -> &str
+fn as_ref(&self) -> &[u8]
+fn default() -> Self
+pub(crate) struct IsAsciiWhitespace impl Fn = |byte: &u8| -> bool
+pub(crate) struct BytesIsNotEmpty impl<'a, 'b> Fn = |s: &'a &'b [u8]| -> bool
+pub const unsafe fn from_raw_parts<'a>(ptr: *const u8, len: usize) -> &'a str
+pub const unsafe fn from_raw_parts_mut<'a>(ptr: *mut u8, len: usize) -> &'a mut str
+pub(super) fn count_chars(s: &str) -> usize
+fn do_count_chars(s: &str) -> usize
+fn contains_non_continuation_byte(w: usize) -> usize
+fn sum_bytes_in_usize(values: usize) -> usize
+fn char_count_general_case(s: &[u8]) -> usize
+pub struct Utf8Error
+pub const fn valid_up_to(&self) -> usize
+pub const fn error_len(&self) -> Option<usize>
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+pub struct ParseBoolError;
+pub struct Chars<'a>
+fn next(&mut self) -> Option<char>
+fn count(self) -> usize
+fn advance_by(&mut self, mut remainder: usize) -> Result<(), NonZero<usize>>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn last(mut self) -> Option<char>
+fn next_back(&mut self) -> Option<char>
+pub fn as_str(&self) -> &'a str
+pub struct CharIndices<'a>
+fn next(&mut self) -> Option<(usize, char)>
+fn last(mut self) -> Option<(usize, char)>
+fn next_back(&mut self) -> Option<(usize, char)>
+pub fn offset(&self) -> usize
+pub struct Bytes<'a>(pub(super) Copied<slice::Iter<'a, u8>>);
+fn next(&mut self) -> Option<u8>
+fn last(self) -> Option<Self::Item>
+fn nth(&mut self, n: usize) -> Option<Self::Item>
+fn all<F>(&mut self, f: F) -> bool
+fn any<F>(&mut self, f: F) -> bool
+fn find<P>(&mut self, predicate: P) -> Option<Self::Item>
+fn position<P>(&mut self, predicate: P) -> Option<usize>
+fn rposition<P>(&mut self, predicate: P) -> Option<usize>
+unsafe fn __iterator_get_unchecked(&mut self, idx: usize) -> u8
+fn next_back(&mut self) -> Option<u8>
+fn nth_back(&mut self, n: usize) -> Option<Self::Item>
+fn rfind<P>(&mut self, predicate: P) -> Option<Self::Item>
+fn len(&self) -> usize
+fn is_empty(&self) -> bool
+fn clone(&self) -> Self
+fn next(&mut self) -> Option<$iterty>
+fn next_back(&mut self) -> Option<$iterty>
+pub(super) struct SplitInternal<'a, P: Pattern>
+fn get_end(&mut self) -> Option<&'a str>
+fn next(&mut self) -> Option<&'a str>
+fn next_inclusive(&mut self) -> Option<&'a str>
+fn next_back(&mut self) -> Option<&'a str>
+fn next_back_inclusive(&mut self) -> Option<&'a str>
+fn remainder(&self) -> Option<&'a str>
+
+@section nums|rust,core,std,zero_alloc,checked_add,checked_mul,saturating_add,saturating_sub,wrapping_mul,count_ones,leading_zeros,trailing_zeros
+zero_alloc=true
+pub trait Lemire: FloatExt
+fn pow10_fast_path(exponent: usize) -> Self;
+fn from_u64(v: u64) -> Self;
+fn pow10_fast_path(exponent: usize) -> Self
+fn from_u64(v: u64) -> Self
+pub(super) fn pfe_empty() -> ParseFloatError
+pub fn pfe_invalid() -> ParseFloatError
+fn biased_fp_to_float<F: FloatExt>(x: BiasedFp) -> F
+pub fn dec2flt<F: Lemire>(s: &str) -> Result<F, ParseFloatError>
+pub fn round_up(d: &mut [u8]) -> Option<u8>
+fn digits_to_dec_str<'a>(
+fn digits_to_exp_str<'a>(
+pub enum Sign
+fn determine_sign(sign: Sign, decoded: &FullDecoded, negative: bool) -> &'static str
+pub fn to_shortest_str<'a, T, F>(
+pub fn to_shortest_exp_str<'a, T, F>(
+fn estimate_max_buf_len(exp: i16) -> usize
+pub fn to_exact_exp_str<'a, T, F>(
+pub fn to_exact_fixed_str<'a, T, F>(
+pub const fn midpoint(self, rhs: $SelfT) -> $SelfT
+pub const fn midpoint(self, rhs: Self) -> Self
+pub const fn widening_mul(self, rhs: Self) -> $WideT
+pub const fn widening_carryless_mul(self, rhs: $SelfT) -> $WideT
+pub const fn carrying_carryless_mul(self, rhs: Self, carry: Self) -> (Self, Self)
+pub const fn is_ascii(&self) -> bool
+pub const fn as_ascii(&self) -> Option<ascii::Char>
+pub const unsafe fn as_ascii_unchecked(&self) -> ascii::Char
+pub const fn to_ascii_uppercase(&self) -> u8
+pub const fn to_ascii_lowercase(&self) -> u8
+pub(crate) const fn ascii_change_case_unchecked(&self) -> u8
+pub const fn eq_ignore_ascii_case(&self, other: &u8) -> bool
+pub const fn make_ascii_uppercase(&mut self)
+pub const fn make_ascii_lowercase(&mut self)
+pub const fn is_ascii_alphabetic(&self) -> bool
+pub const fn is_ascii_uppercase(&self) -> bool
+pub const fn is_ascii_lowercase(&self) -> bool
+pub const fn is_ascii_alphanumeric(&self) -> bool
+pub const fn is_ascii_digit(&self) -> bool
+pub const fn is_ascii_octdigit(&self) -> bool
+pub const fn is_ascii_hexdigit(&self) -> bool
+pub const fn is_ascii_punctuation(&self) -> bool
+pub const fn is_ascii_graphic(&self) -> bool
+pub const fn is_ascii_whitespace(&self) -> bool
+pub const fn is_ascii_control(&self) -> bool
+pub fn escape_ascii(self) -> ascii::EscapeDefault
+pub(crate) const fn is_utf8_char_boundary(self) -> bool
+pub const fn is_utf16_surrogate(self) -> bool
+pub(crate) const fn repeat_u8(x: u8) -> usize
+pub(crate) const fn repeat_u16(x: u16) -> usize
+pub enum FpCategory
+pub const fn can_not_overflow<T>(radix: u32, is_signed_ty: bool, digits: &[u8]) -> bool
+const fn from_ascii_bytes_radix_panic(radix: u32) -> !
+fn from_str(src: &str) -> Result<$int_ty, ParseIntError>
+pub const fn from_str_radix(src: &str, radix: u32) -> Result<$int_ty, ParseIntError>
+pub const fn from_ascii_bytes<T>(src: T) -> Result<$int_ty, ParseIntError>
+pub const fn from_ascii_bytes_radix<T>(src: T, radix: u32) -> Result<$int_ty, ParseIntError>
+pub(super) const fn from_ascii_bytes_radix_impl(src: &[u8], radix: u32) -> Result<$int_ty, ParseIntError>
+pub struct f16b(u16);
+pub const fn from_bits(bits: u16) -> Self
+pub const fn to_bits(self) -> u16
+const fn widen(value: f16b) -> f32
+fn clone(&self) -> Self
+fn default() -> Self
+fn eq(&self, other: &Self) -> bool
+fn partial_cmp(&self, other: &Self) -> Option<crate::cmp::Ordering>
+fn from(value: f16b) -> Self
+fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+pub struct Complex<T>
+pub const fn new(re: T, im: T) -> Complex<T>
+pub fn conjugate(self) -> Self
+fn neg(self) -> Self::Output
+fn add(self, rhs: Self) -> Self::Output
+fn add(self, rhs: T) -> Self::Output
+fn sub(self, rhs: Self) -> Self::Output
+fn sub(self, rhs: T) -> Self::Output
+pub struct TryFromIntError(pub(crate) IntErrorKind);
+pub const fn kind(&self) -> &IntErrorKind
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn from(never: !) -> TryFromIntError
+pub struct ParseIntError
+pub enum IntErrorKind
+pub const fn is_nan(self) -> bool
+pub const fn is_infinite(self) -> bool
+pub const fn is_finite(self) -> bool
+pub const fn is_subnormal(self) -> bool
+pub const fn is_normal(self) -> bool
+pub const fn classify(self) -> FpCategory
+pub const fn is_sign_positive(self) -> bool
+pub const fn is_sign_negative(self) -> bool
+pub const fn next_up(self) -> Self
+pub const fn next_down(self) -> Self
+pub const fn recip(self) -> Self
+pub const fn to_degrees(self) -> Self
+pub const fn to_radians(self) -> f128
+pub const fn max(self, other: f128) -> f128
+pub const fn min(self, other: f128) -> f128
+pub const fn maximum(self, other: f128) -> f128
+pub const fn minimum(self, other: f128) -> f128
+pub const fn midpoint(self, other: f128) -> f128
+pub unsafe fn to_int_unchecked<Int>(self) -> Int
+pub fn cast<Flt>(self) -> Flt
+pub fn to_int_saturating<Int>(self) -> Int
+pub fn to_int_checked<Int>(self) -> Option<Int>
+pub fn to_int_strict<Int>(self) -> Int
+pub const fn to_bits(self) -> u128
+pub const fn from_bits(v: u128) -> Self
+pub const fn to_be_bytes(self) -> [u8; 16]
+pub const fn to_le_bytes(self) -> [u8; 16]
+pub const fn to_ne_bytes(self) -> [u8; 16]
+pub const fn from_be_bytes(bytes: [u8; 16]) -> Self
+pub const fn from_le_bytes(bytes: [u8; 16]) -> Self
+pub const fn from_ne_bytes(bytes: [u8; 16]) -> Self
+pub const fn total_cmp(&self, other: &Self) -> crate::cmp::Ordering
+pub const fn clamp(mut self, min: f128, max: f128) -> f128
+pub fn clamp_magnitude(self, limit: f128) -> f128
+pub fn clamp_to<R>(self, range: R) -> Self
+pub const fn abs(self) -> Self
+pub const fn signum(self) -> f128
+pub const fn copysign(self, sign: f128) -> f128
+pub const fn algebraic_add(self, rhs: f128) -> f128
+pub const fn algebraic_sub(self, rhs: f128) -> f128
+pub const fn algebraic_mul(self, rhs: f128) -> f128
+pub const fn algebraic_div(self, rhs: f128) -> f128
+pub const fn algebraic_rem(self, rhs: f128) -> f128
+pub const fn nan_to(self, replacement: f128) -> f128
+pub const fn floor(self) -> f128
+pub const fn ceil(self) -> f128
+pub const fn round(self) -> f128
+pub const fn round_ties_even(self) -> f128
+pub const fn trunc(self) -> f128
+pub const fn fract(self) -> f128
+pub const fn mul_add(self, a: f128, b: f128) -> f128
+pub fn div_euclid(self, rhs: f128) -> f128
+pub fn rem_euclid(self, rhs: f128) -> f128
+pub fn powi(self, n: i32) -> f128
+pub fn sqrt(self) -> f128
+pub const fn to_radians(self) -> f16
+pub const fn max(self, other: f16) -> f16
+pub const fn min(self, other: f16) -> f16
+pub const fn maximum(self, other: f16) -> f16
+
+@section mem|rust,core,std,zero_alloc,mem,swap,replace,take,size_of,align_of
+zero_alloc=true
+pub const fn forget<T>(t: T)
+pub fn forget_unsized<T: ?Sized>(t: T)
+pub const fn size_of<T>() -> usize
+pub const fn size_of_val<T: ?Sized>(val: &T) -> usize
+pub const unsafe fn size_of_val_raw<T: ?Sized>(val: *const T) -> usize
+pub fn min_align_of<T>() -> usize
+pub fn min_align_of_val<T: ?Sized>(val: &T) -> usize
+pub const fn align_of<T>() -> usize
+pub const fn align_of_val<T: ?Sized>(val: &T) -> usize
+pub const unsafe fn align_of_val_raw<T: ?Sized>(val: *const T) -> usize
+pub const fn needs_drop<T: ?Sized>() -> bool
+pub const unsafe fn zeroed<T>() -> T
+pub unsafe fn uninitialized<T>() -> T
+pub const fn swap<T>(x: &mut T, y: &mut T)
+pub const fn take<T: [const] Default>(dest: &mut T) -> T
+pub const fn replace<T>(dest: &mut T, src: T) -> T
+pub const fn drop<T>(_x: T)
+pub const fn copy<T: Copy>(x: &T) -> T
+pub const unsafe fn transmute_copy<Src: ?Sized, Dst>(src: &Src) -> Dst
+pub const unsafe fn transmute_prefix<Src, Dst>(src: Src) -> Dst
+pub const unsafe fn transmute_neo<Src, Dst>(src: Src) -> Dst
+pub struct Discriminant<T>(<T as DiscriminantKind>::Discriminant);
+fn clone(&self) -> Self
+fn eq(&self, rhs: &Self) -> bool
+fn hash<H: hash::Hasher>(&self, state: &mut H)
+fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+pub const fn discriminant<T>(v: &T) -> Discriminant<T>
+pub const fn variant_count<T>() -> usize
+pub trait SizedTypeProperties: Sized
+pub const unsafe fn conjure_zst<T>() -> T
+pub struct Alignment
+fn _alignment_can_be_structurally_matched(a: Alignment) -> bool
+pub const fn of<T>() -> Self
+pub const fn of_val<T: MetaSized>(val: &T) -> Self
+pub const unsafe fn of_val_raw<T: MetaSized>(val: *const T) -> Self
+pub const fn new(align: usize) -> Option<Self>
+pub const unsafe fn new_unchecked(align: usize) -> Self
+pub const fn as_usize(self) -> usize
+pub const fn as_nonzero(self) -> NonZero<usize>
+pub const fn as_nonzero_usize(self) -> NonZero<usize>
+pub const fn log2(self) -> u32
+pub const fn mask(self) -> usize
+pub(crate) const fn max(a: Self, b: Self) -> Self
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn try_from(align: NonZero<usize>) -> Result<Alignment, Self::Error>
+fn try_from(align: usize) -> Result<Alignment, Self::Error>
+fn from(align: Alignment) -> NonZero<usize>
+fn from(align: Alignment) -> usize
+fn cmp(&self, other: &Self) -> cmp::Ordering
+fn partial_cmp(&self, other: &Self) -> Option<cmp::Ordering>
+fn default() -> Alignment
+pub struct DropGuard<T, F>
+pub const fn new(inner: T, f: F) -> Self
+pub const fn dismiss(guard: Self) -> T
+fn deref(&self) -> &T
+fn deref_mut(&mut self) -> &mut T
+fn drop(&mut self)
+pub struct ManuallyDrop<T: ?Sized>
+pub const fn new(value: T) -> ManuallyDrop<T>
+pub const fn into_inner(slot: ManuallyDrop<T>) -> T
+pub const unsafe fn take(slot: &mut ManuallyDrop<T>) -> T
+pub const unsafe fn drop(slot: &mut ManuallyDrop<T>)
+pub struct MaybeDangling<P: ?Sized>(P);
+pub const fn new(x: P) -> Self
+pub const fn as_ref(&self) -> &P
+pub const fn as_mut(&mut self) -> &mut P
+pub const fn into_inner(self) -> P
+pub const fn new(val: T) -> MaybeUninit<T>
+pub const fn uninit() -> MaybeUninit<T>
+pub const fn zeroed() -> MaybeUninit<T>
+pub const fn write(&mut self, val: T) -> &mut T
+pub const fn as_ptr(&self) -> *const T
+pub const fn as_mut_ptr(&mut self) -> *mut T
+pub const unsafe fn assume_init(self) -> T
+pub const unsafe fn assume_init_read(&self) -> T
+pub const unsafe fn assume_init_drop(&mut self)
+pub const unsafe fn assume_init_ref(&self) -> &T
+pub const unsafe fn assume_init_mut(&mut self) -> &mut T
+pub const unsafe fn array_assume_init<const N: usize>(array: [Self; N]) -> [T; N]
+pub const fn as_bytes(&self) -> &[MaybeUninit<u8>]
+pub const fn as_bytes_mut(&mut self) -> &mut [MaybeUninit<u8>]
+pub const fn write_copy_of_slice(&mut self, src: &[T]) -> &mut [T]
+pub fn write_clone_of_slice(&mut self, src: &[T]) -> &mut [T]
+pub fn write_filled(&mut self, value: T) -> &mut [T]
+pub fn write_with<F>(&mut self, mut f: F) -> &mut [T]
+pub fn write_default(&mut self) -> &mut [T]
+fn write_default(buf: &mut [MaybeUninit<Self>]) -> &mut [Self];
+pub fn write_iter<I>(&mut self, it: I) -> (&mut [T], &mut [MaybeUninit<T>])
+pub const unsafe fn assume_init_ref(&self) -> &[T]
+pub const unsafe fn assume_init_mut(&mut self) -> &mut [T]
+pub const fn transpose(self) -> [MaybeUninit<T>; N]
+fn from(arr: [MaybeUninit<T>; N]) -> Self
+fn as_ref(&self) -> &[MaybeUninit<T>; N]
+fn as_ref(&self) -> &[MaybeUninit<T>]
+fn as_mut(&mut self) -> &mut [MaybeUninit<T>; N]
+fn as_mut(&mut self) -> &mut [MaybeUninit<T>]
+fn from(arr: MaybeUninit<[T; N]>) -> Self
+pub const fn transpose(self) -> MaybeUninit<[T; N]>
+fn spec_fill(&mut self, value: T);
+fn spec_fill(&mut self, value: T)
+unsafe fn transmute(src: Src) -> Self
+pub struct Assume
+pub const fn and(self, other_assumptions: Self) -> Self
+pub const fn but_not(self, other_assumptions: Self) -> Self
+fn add(self, other_assumptions: Assume) -> Assume
+fn sub(self, other_assumptions: Assume) -> Assume
+pub struct Type
+pub struct TraitImpl<T: PointeeSized>
+pub const fn get_vtable(&self) -> DynMetadata<T>
+pub fn info(self) -> Type
+pub const fn of<T: ?Sized>() -> Self
+pub const fn of<T: ?Sized>() -> TypeId
+pub enum TypeKind
+pub struct DynTrait
+pub struct DynTraitPredicate
+pub struct Trait
+pub enum Generic
+pub struct Lifetime
+pub struct GenericType
+pub struct Const
+pub struct Str
+pub struct FnPtr
+pub const fn splatted(&self) -> Option<u8>
+pub const fn is_variadic(&self) -> bool
+pub const fn is_unsafe(&self) -> bool
+pub const fn abi(&self) -> Abi
+pub const fn inputs(&self) -> &'static [TypeId]
+pub const fn output(&self) -> TypeId
+pub enum Abi
+pub fn is_signed(self) -> bool
+pub fn element_ty(self) -> Option<TypeId>
+pub fn array_len(self) -> usize
+pub fn size(self) -> Option<usize>
+pub fn variants(self) -> usize
+pub fn variant(self, variant_index: usize) -> VariantId
+pub fn fields(self, variant_index: usize) -> usize
+pub fn field(self, variant_index: usize, field_index: usize) -> FieldId
+pub fn non_exhaustive(self) -> bool
+pub fn generics(self) -> &'static [Generic]
+pub fn points_to(self) -> Option<TypeId>
+
+@section cmp|rust,core,std,zero_alloc,cmp,Ord,Ordering,min,max,clamp
+zero_alloc=true
+fn eq(&self, other: &Rhs) -> bool;
+fn ne(&self, other: &Rhs) -> bool
+fn assert_receiver_is_total_eq(&self)
+fn assert_fields_are_eq(&self)
+pub struct AssertParamIsEq<T: Eq + PointeeSized>
+pub enum Ordering
+const fn as_raw(self) -> i8
+pub const fn is_eq(self) -> bool
+pub const fn is_ne(self) -> bool
+pub const fn is_lt(self) -> bool
+pub const fn is_gt(self) -> bool
+pub const fn is_le(self) -> bool
+pub const fn is_ge(self) -> bool
+pub const fn reverse(self) -> Ordering
+pub const fn then(self, other: Ordering) -> Ordering
+pub const fn then_with<F>(self, f: F) -> Ordering
+pub struct Reverse<T>(#[stable(feature = "reverse_cmp_key", since = "1.19.0")] pub T);
+fn partial_cmp(&self, other: &Reverse<T>) -> Option<Ordering>
+fn lt(&self, other: &Self) -> bool
+fn le(&self, other: &Self) -> bool
+fn gt(&self, other: &Self) -> bool
+fn ge(&self, other: &Self) -> bool
+fn cmp(&self, other: &Reverse<T>) -> Ordering
+fn clone(&self) -> Reverse<T>
+fn clone_from(&mut self, source: &Self)
+pub(crate) struct KeyAndValue<K, V>
+fn eq(&self, other: &Self) -> bool
+fn ne(&self, other: &Self) -> bool
+fn partial_cmp(&self, other: &Self) -> Option<Ordering>
+fn cmp(&self, other: &Self) -> Ordering
+fn cmp(&self, other: &Self) -> Ordering;
+fn max(self, other: Self) -> Self
+fn min(self, other: Self) -> Self
+fn clamp(self, min: Self, max: Self) -> Self
+fn clamp_to<R>(self, range: R) -> Self
+fn partial_cmp(&self, other: &Rhs) -> Option<Ordering>;
+fn lt(&self, other: &Rhs) -> bool
+fn le(&self, other: &Rhs) -> bool
+fn gt(&self, other: &Rhs) -> bool
+fn ge(&self, other: &Rhs) -> bool
+fn __chaining_lt(&self, other: &Rhs) -> ControlFlow<bool>
+fn __chaining_le(&self, other: &Rhs) -> ControlFlow<bool>
+fn __chaining_gt(&self, other: &Rhs) -> ControlFlow<bool>
+fn __chaining_ge(&self, other: &Rhs) -> ControlFlow<bool>
+const fn default_chaining_impl<T, U>(
+pub const fn min<T: [const] Ord + [const] Destruct>(v1: T, v2: T) -> T
+pub const fn min_by<T: [const] Destruct, F: [const] FnOnce(&T, &T) -> Ordering>(
+pub const fn min_by_key<T, F, K>(v1: T, v2: T, mut f: F) -> T
+pub const fn max<T: [const] Ord + [const] Destruct>(v1: T, v2: T) -> T
+pub const fn max_by<T: [const] Destruct, F: [const] FnOnce(&T, &T) -> Ordering>(
+pub const fn max_by_key<T, F, K>(v1: T, v2: T, mut f: F) -> T
+pub const fn minmax<T>(v1: T, v2: T) -> [T; 2]
+pub const fn minmax_by<T, F>(v1: T, v2: T, compare: F) -> [T; 2]
+pub const fn minmax_by_key<T, F, K>(v1: T, v2: T, mut f: F) -> [T; 2]
+pub const fn smallest<T: [const] Ord + [const] Destruct>(
+fn smallest(v1: T, args: Self) -> T;
+fn smallest(v1: T, ($($x,)*): Self) -> T
+pub const fn largest<T: [const] Ord + [const] Destruct>(
+fn largest(v1: T, args: Self) -> T;
+fn largest(v1: T, ($($x,)*): Self) -> T
+fn eq(&self, _other: &()) -> bool
+fn ne(&self, _other: &()) -> bool
+fn __chaining_lt(&self, other: &Self) -> ControlFlow<bool>
+fn __chaining_le(&self, other: &Self) -> ControlFlow<bool>
+fn __chaining_gt(&self, other: &Self) -> ControlFlow<bool>
+fn __chaining_ge(&self, other: &Self) -> ControlFlow<bool>
+fn partial_cmp(&self, _: &()) -> Option<Ordering>
+fn partial_cmp(&self, other: &bool) -> Option<Ordering>
+fn cmp(&self, _other: &()) -> Ordering
+fn cmp(&self, other: &bool) -> Ordering
+fn min(self, other: bool) -> bool
+fn max(self, other: bool) -> bool
+fn clamp(self, min: bool, max: bool) -> bool
+fn eq(&self, _: &!) -> bool
+fn partial_cmp(&self, _: &!) -> Option<Ordering>
+fn cmp(&self, _: &!) -> Ordering
+fn eq(&self, other: &&B) -> bool
+fn ne(&self, other: &&B) -> bool
+fn partial_cmp(&self, other: &&B) -> Option<Ordering>
+fn lt(&self, other: &&B) -> bool
+fn le(&self, other: &&B) -> bool
+fn gt(&self, other: &&B) -> bool
+fn ge(&self, other: &&B) -> bool
+fn __chaining_lt(&self, other: &&B) -> ControlFlow<bool>
+fn __chaining_le(&self, other: &&B) -> ControlFlow<bool>
+fn __chaining_gt(&self, other: &&B) -> ControlFlow<bool>
+fn __chaining_ge(&self, other: &&B) -> ControlFlow<bool>
+fn eq(&self, other: &&mut B) -> bool
+fn ne(&self, other: &&mut B) -> bool
+fn partial_cmp(&self, other: &&mut B) -> Option<Ordering>
+fn lt(&self, other: &&mut B) -> bool
+fn le(&self, other: &&mut B) -> bool
+fn gt(&self, other: &&mut B) -> bool
+fn ge(&self, other: &&mut B) -> bool
+fn __chaining_lt(&self, other: &&mut B) -> ControlFlow<bool>
+fn __chaining_le(&self, other: &&mut B) -> ControlFlow<bool>
+fn __chaining_gt(&self, other: &&mut B) -> ControlFlow<bool>
+fn __chaining_ge(&self, other: &&mut B) -> ControlFlow<bool>
+
+@section ops|rust,core,std,zero_alloc,ops,Add,Sub,Mul,Range,Index
+zero_alloc=true
+fn add(self, rhs: Rhs) -> Self::Output;
+fn add(self, other: $t) -> $t
+fn sub(self, rhs: Rhs) -> Self::Output;
+fn sub(self, other: $t) -> $t
+fn mul(self, rhs: Rhs) -> Self::Output;
+fn mul(self, other: $t) -> $t
+fn div(self, rhs: Rhs) -> Self::Output;
+fn div(self, other: $t) -> $t
+fn rem(self, rhs: Rhs) -> Self::Output;
+fn rem(self, other: $t) -> $t
+fn neg(self) -> Self::Output;
+fn neg(self) -> $t
+fn add_assign(&mut self, rhs: Rhs);
+fn add_assign(&mut self, other: $t)
+fn sub_assign(&mut self, rhs: Rhs);
+fn sub_assign(&mut self, other: $t)
+fn mul_assign(&mut self, rhs: Rhs);
+fn mul_assign(&mut self, other: $t)
+fn div_assign(&mut self, rhs: Rhs);
+fn div_assign(&mut self, other: $t)
+fn rem_assign(&mut self, rhs: Rhs);
+fn rem_assign(&mut self, other: $t)
+pub trait AsyncFn<Args: Tuple>: AsyncFnMut<Args>
+pub trait AsyncFnMut<Args: Tuple>: AsyncFnOnce<Args>
+pub trait AsyncFnOnce<Args: Tuple>
+fn not(self) -> Self::Output;
+fn not(self) -> $t
+fn not(self) -> !
+fn bitand(self, rhs: Rhs) -> Self::Output;
+fn bitand(self, rhs: $t) -> $t
+fn bitor(self, rhs: Rhs) -> Self::Output;
+fn bitor(self, rhs: $t) -> $t
+fn bitxor(self, rhs: Rhs) -> Self::Output;
+fn bitxor(self, other: $t) -> $t
+fn shl(self, rhs: Rhs) -> Self::Output;
+fn shl(self, other: $f) -> $t
+fn shr(self, rhs: Rhs) -> Self::Output;
+fn shr(self, other: $f) -> $t
+fn bitand_assign(&mut self, rhs: Rhs);
+fn bitand_assign(&mut self, other: $t)
+fn bitor_assign(&mut self, rhs: Rhs);
+fn bitor_assign(&mut self, other: $t)
+fn bitxor_assign(&mut self, rhs: Rhs);
+fn bitxor_assign(&mut self, other: $t)
+fn shl_assign(&mut self, rhs: Rhs);
+fn shl_assign(&mut self, other: $f)
+fn shr_assign(&mut self, rhs: Rhs);
+fn shr_assign(&mut self, other: $f)
+pub enum ControlFlow<B, C = ()>
+fn from_output(output: Self::Output) -> Self
+fn branch(self) -> ControlFlow<Self::Residual, Self::Output>
+fn from_residual(residual: ControlFlow<B, !>) -> Self
+pub const fn is_break(&self) -> bool
+pub const fn is_continue(&self) -> bool
+pub const fn break_value(self) -> Option<B>
+pub const fn break_ok(self) -> Result<B, C>
+pub const fn map_break<T, F>(self, f: F) -> ControlFlow<T, C>
+pub const fn continue_value(self) -> Option<C>
+pub const fn continue_ok(self) -> Result<C, B>
+pub const fn map_continue<T, F>(self, f: F) -> ControlFlow<B, T>
+pub const fn into_value(self) -> T
+pub(crate) const fn from_try(r: R) -> Self
+pub(crate) const fn into_try(self) -> R
+pub enum CoroutineState<Y, R>
+pub trait Coroutine<R = ()>
+fn resume(self: Pin<&mut Self>, arg: R) -> CoroutineState<Self::Yield, Self::Return>;
+fn resume(mut self: Pin<&mut Self>, arg: R) -> CoroutineState<Self::Yield, Self::Return>
+fn deref(&self) -> &Self::Target;
+fn deref(&self) -> &T
+fn deref_mut(&mut self) -> &mut Self::Target;
+fn deref_mut(&mut self) -> &mut T
+pub trait Receiver: PointeeSized
+pub trait LegacyReceiver: PointeeSized
+fn drop(&mut self)
+fn pin_drop(self: Pin<&mut Self>)
+pub type Code;
+pub trait FnPtr: Copy
+fn addr(self) -> usize
+fn as_ptr(self) -> NonNull<Code>;
+unsafe fn from_ptr(ptr: NonNull<Code>) -> Self;
+fn index(&self, index: Idx) -> &Self::Output;
+fn index_mut(&mut self, index: Idx) -> &mut Self::Output;
+pub(crate) struct IndexRange
+pub(crate) const unsafe fn new_unchecked(start: usize, end: usize) -> Self
+pub(crate) const fn zero_to(end: usize) -> Self
+pub(crate) const fn start(&self) -> usize
+pub(crate) const fn end(&self) -> usize
+pub(crate) const fn len(&self) -> usize
+const unsafe fn next_unchecked(&mut self) -> usize
+const unsafe fn next_back_unchecked(&mut self) -> usize
+pub(crate) fn take_prefix(&mut self, n: usize) -> Self
+pub(crate) fn take_suffix(&mut self, n: usize) -> Self
+const fn assume_range(&self)
+fn next(&mut self) -> Option<usize>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn advance_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn fold<B, F: FnMut(B, usize) -> B>(mut self, init: B, f: F) -> B
+fn try_fold<B, F, R>(&mut self, mut accum: B, mut f: F) -> R
+fn next_back(&mut self) -> Option<usize>
+fn advance_back_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn rfold<B, F: FnMut(B, usize) -> B>(mut self, init: B, f: F) -> B
+fn try_rfold<B, F, R>(&mut self, mut accum: B, mut f: F) -> R
+fn len(&self) -> usize
+pub struct RangeFull;
+fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+pub struct Range<Idx>
+pub const fn contains<U>(&self, item: &U) -> bool
+pub const fn is_empty(&self) -> bool
+pub struct RangeFrom<Idx>
+pub struct RangeTo<Idx>
+pub struct RangeInclusive<Idx>
+pub const fn new(start: Idx, end: Idx) -> Self
+pub const fn start(&self) -> &Idx
+pub const fn end(&self) -> &Idx
+pub const fn into_inner(self) -> (Idx, Idx)
+pub(crate) const fn into_slice_range(self) -> Range<usize>
+pub struct RangeToInclusive<Idx>
+pub enum Bound<T>
+pub const fn as_ref(&self) -> Bound<&T>
+pub const fn as_mut(&mut self) -> Bound<&mut T>
+pub fn map<U, F: FnOnce(T) -> U>(self, f: F) -> Bound<U>
+pub const fn copied(self) -> Bound<T>
+pub const fn cloned(self) -> Bound<T>
+fn start_bound(&self) -> Bound<&T>;
+fn end_bound(&self) -> Bound<&T>;
+fn contains<U>(&self, item: &U) -> bool
+fn is_empty(&self) -> bool
+fn into_bounds(self) -> (Bound<T>, Bound<T>);
+fn intersect<R>(self, other: R) -> (Bound<T>, Bound<T>)
+fn start_bound(&self) -> Bound<&T>
+fn end_bound(&self) -> Bound<&T>
+fn into_bounds(self) -> (Bound<T>, Bound<T>)
+pub enum OneSidedRangeBound
+fn bound(self) -> (OneSidedRangeBound, T);
+fn bound(self) -> (OneSidedRangeBound, T)
+fn from_output(output: Self::Output) -> Self;
+fn branch(self) -> ControlFlow<Self::Residual, Self::Output>;
+fn from_residual(residual: R) -> Self;
+pub fn from_yeet<T, Y>(yeeted: Y) -> T
+pub const fn residual_into_try_type<R: [const] Residual<O>, O>(
+
+@section convert|rust,core,std,zero_alloc,convert,From,Into,TryFrom,TryInto
+zero_alloc=true
+pub const fn identity<T>(x: T) -> T
+fn as_ref(&self) -> &T;
+fn as_mut(&mut self) -> &mut T;
+fn into(self) -> T;
+fn from(value: T) -> Self;
+fn try_into(self) -> Result<T, Self::Error>;
+fn try_from(value: T) -> Result<Self, Self::Error>;
+fn as_ref(&self) -> &U
+fn as_mut(&mut self) -> &mut U
+fn into(self) -> U
+fn from(t: T) -> T
+fn try_into(self) -> Result<U, U::Error>
+fn try_from(value: U) -> Result<Self, !>
+fn as_ref(&self) -> &[T]
+fn as_mut(&mut self) -> &mut [T]
+fn as_ref(&self) -> &str
+fn as_mut(&mut self) -> &mut str
+fn as_ref(&self) -> &T
+fn as_mut(&mut self) -> &mut T
+pub type Infallible = !;
+unsafe fn to_int_unchecked(self) -> Int;
+fn to_int_saturating(self) -> Int;
+fn to_int_checked(self) -> Option<Int>;
+unsafe fn to_int_unchecked(self) -> $Int
+fn to_int_saturating(self) -> $Int
+fn to_int_checked(self) -> Option<$Int>
+fn cast(self) -> Flt;
+fn cast(self) -> $Flt
+fn from(b: bool) -> Self
+fn from(small: $small) -> Self
+fn from(small: bool) -> Self
+fn try_from(value: $source) -> Result<Self, Self::Error>
+fn try_from(u: $source) -> Result<Self, Self::Error>
+fn try_from(i: $int) -> Result<Self, Self::Error>
+fn from(small: NonZero<$Small>) -> Self
+fn try_from(value: $Int) -> Result<Self, Self::Error>
+fn try_from(value: NonZero<$source>) -> Result<Self, Self::Error>
+fn wrapping_cast_from(value: T) -> Self;
+fn saturating_cast_from(value: T) -> Self;
+fn checked_cast_from(value: T) -> Option<Self>;
+unsafe fn unchecked_cast_from(value: T) -> Self;
+fn strict_cast_from(value: T) -> Self;
+fn checked_cast_from(value: $Src) -> Option<Self>
+unsafe fn unchecked_cast_from(value: $Src) -> Self
+fn strict_cast_from(value: $Src) -> Self
+fn wrapping_cast_from(value: $Src) -> Self
+fn saturating_cast_from(value: $Src) -> Self
+
+@section ptr|rust,core,std,zero_alloc,ptr,read,write,offset,cast,NonNull
+zero_alloc=true
+pub type Alignment = mem::Alignment;
+pub const unsafe fn copy_nonoverlapping<T>(src: *const T, dst: *mut T, count: usize)
+pub const unsafe fn copy<T>(src: *const T, dst: *mut T, count: usize)
+pub const unsafe fn write_bytes<T>(dst: *mut T, val: u8, count: usize)
+pub const unsafe fn drop_in_place<T: PointeeSized>(to_drop: *mut T)
+pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+pub const fn null<T: PointeeSized + Thin>() -> *const T
+pub const fn null_mut<T: PointeeSized + Thin>() -> *mut T
+pub const fn without_provenance<T>(addr: usize) -> *const T
+pub const fn dangling<T>() -> *const T
+pub const fn without_provenance_mut<T>(addr: usize) -> *mut T
+pub const fn dangling_mut<T>() -> *mut T
+pub const fn with_exposed_provenance<T>(addr: usize) -> *const T
+pub const fn with_exposed_provenance_mut<T>(addr: usize) -> *mut T
+pub const fn from_ref<T: PointeeSized>(r: &T) -> *const T
+pub const fn from_mut<T: PointeeSized>(r: &mut T) -> *mut T
+pub const fn slice_from_raw_parts<T>(data: *const T, len: usize) -> *const [T]
+pub const fn slice_from_raw_parts_mut<T>(data: *mut T, len: usize) -> *mut [T]
+pub const unsafe fn swap<T>(x: *mut T, y: *mut T)
+pub const unsafe fn swap_nonoverlapping<T>(x: *mut T, y: *mut T, count: usize)
+const unsafe fn swap_nonoverlapping_const<T>(x: *mut T, y: *mut T, count: usize)
+fn swap_chunk<const N: usize>(x: &mut MaybeUninit<[u8; N]>, y: &mut MaybeUninit<[u8; N]>)
+unsafe fn swap_nonoverlapping_bytes(x: *mut u8, y: *mut u8, bytes: NonZero<usize>)
+unsafe fn swap_nonoverlapping_chunks<const N: usize>(
+unsafe fn swap_nonoverlapping_short(x: *mut u8, y: *mut u8, bytes: NonZero<usize>)
+pub const unsafe fn replace<T>(dst: *mut T, src: T) -> T
+pub const unsafe fn read<T>(src: *const T) -> T
+pub const unsafe fn read_unaligned<T>(src: *const T) -> T
+pub const unsafe fn write<T>(dst: *mut T, src: T)
+pub const unsafe fn write_unaligned<T>(dst: *mut T, src: T)
+pub const unsafe fn read_volatile<T>(src: *const T) -> T
+pub const unsafe fn write_volatile<T>(dst: *mut T, src: T)
+pub(crate) unsafe fn align_offset<T: Sized>(p: *const T, a: usize) -> usize
+const unsafe fn mod_inv(x: usize, m: usize) -> usize
+pub fn eq<T: PointeeSized>(a: *const T, b: *const T) -> bool
+pub fn addr_eq<T: PointeeSized, U: PointeeSized>(p: *const T, q: *const U) -> bool
+pub fn fn_addr_eq<T: FnPtr, U: FnPtr>(f: T, g: U) -> bool
+pub fn hash<T: PointeeSized, S: hash::Hasher>(hashee: *const T, into: &mut S)
+fn eq(&self, other: &Self) -> bool
+fn partial_cmp(&self, other: &Self) -> Option<Ordering>
+fn cmp(&self, other: &Self) -> Ordering
+fn hash<HH: hash::Hasher>(&self, state: &mut HH)
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+pub const fn is_null(self) -> bool
+pub const fn cast<U>(self) -> *const U
+pub fn try_cast_aligned<U>(self) -> Option<*const U>
+pub const fn with_metadata_of<U>(self, meta: *const U) -> *const U
+pub const fn cast_mut(self) -> *mut T
+pub fn addr(self) -> usize
+pub fn expose_provenance(self) -> usize
+pub fn with_addr(self, addr: usize) -> Self
+pub fn map_addr(self, f: impl FnOnce(usize) -> usize) -> Self
+pub const fn to_raw_parts(self) -> (*const (), <T as super::Pointee>::Metadata)
+pub const unsafe fn as_ref<'a>(self) -> Option<&'a T>
+pub const unsafe fn as_ref_unchecked<'a>(self) -> &'a T
+pub const unsafe fn as_uninit_ref<'a>(self) -> Option<&'a MaybeUninit<T>>
+pub const unsafe fn offset(self, count: isize) -> *const T
+const fn runtime_offset_nowrap(this: *const (), count: isize, size: usize) -> bool
+pub const unsafe fn byte_offset(self, count: isize) -> Self
+pub const fn wrapping_offset(self, count: isize) -> *const T
+pub const fn wrapping_byte_offset(self, count: isize) -> Self
+pub fn mask(self, mask: usize) -> *const T
+pub const unsafe fn offset_from(self, origin: *const T) -> isize
+pub const unsafe fn byte_offset_from<U: ?Sized>(self, origin: *const U) -> isize
+pub const unsafe fn offset_from_unsigned(self, origin: *const T) -> usize
+const fn runtime_ptr_ge(this: *const (), origin: *const ()) -> bool
+pub const unsafe fn byte_offset_from_unsigned<U: ?Sized>(self, origin: *const U) -> usize
+pub const fn guaranteed_eq(self, other: *const T) -> Option<bool>
+pub const fn guaranteed_ne(self, other: *const T) -> Option<bool>
+pub const unsafe fn add(self, count: usize) -> Self
+const fn runtime_add_nowrap(this: *const (), count: usize, size: usize) -> bool
+pub const unsafe fn byte_add(self, count: usize) -> Self
+pub const unsafe fn sub(self, count: usize) -> Self
+const fn runtime_sub_nowrap(this: *const (), count: usize, size: usize) -> bool
+pub const unsafe fn byte_sub(self, count: usize) -> Self
+pub const fn wrapping_add(self, count: usize) -> Self
+pub const fn wrapping_byte_add(self, count: usize) -> Self
+pub const fn wrapping_sub(self, count: usize) -> Self
+pub const fn wrapping_byte_sub(self, count: usize) -> Self
+pub const unsafe fn read(self) -> T
+pub const unsafe fn read_volatile(self) -> T
+pub const unsafe fn read_unaligned(self) -> T
+pub const unsafe fn copy_to(self, dest: *mut T, count: usize)
+pub const unsafe fn copy_to_nonoverlapping(self, dest: *mut T, count: usize)
+pub fn align_offset(self, align: usize) -> usize
+pub fn is_aligned(self) -> bool
+pub fn is_aligned_to(self, align: usize) -> bool
+pub const fn cast_uninit(self) -> *const MaybeUninit<T>
+pub const fn cast_slice(self, len: usize) -> *const [T]
+pub const fn cast_init(self) -> *const T
+pub const fn len(self) -> usize
+pub const fn is_empty(self) -> bool
+pub const fn as_ptr(self) -> *const T
+pub const fn as_array<const N: usize>(self) -> Option<*const [T; N]>
+pub const unsafe fn get_unchecked<I>(self, index: I) -> *const I::Output
+pub const unsafe fn as_uninit_slice<'a>(self) -> Option<&'a [MaybeUninit<T>]>
+pub const fn cast_array<const N: usize>(self) -> *const [T; N]
+pub const fn as_slice(self) -> *const [T]
+fn eq(&self, other: &*const T) -> bool
+fn cmp(&self, other: &*const T) -> Ordering
+fn partial_cmp(&self, other: &*const T) -> Option<Ordering>
+fn lt(&self, other: &*const T) -> bool
+fn le(&self, other: &*const T) -> bool
+fn gt(&self, other: &*const T) -> bool
+fn ge(&self, other: &*const T) -> bool
+fn default() -> Self
+pub trait Pointee: PointeeSized
+pub trait Thin = Pointee<Metadata = ()> + PointeeSized;
+pub const fn metadata<T: PointeeSized>(ptr: *const T) -> <T as Pointee>::Metadata
+pub const fn from_raw_parts<T: PointeeSized>(
+pub const fn from_raw_parts_mut<T: PointeeSized>(
+pub struct DynMetadata<Dyn: PointeeSized>
+fn vtable_ptr(self) -> *const VTable
+pub fn size_of(self) -> usize
+pub fn align_of(self) -> usize
+pub fn layout(self) -> crate::alloc::Layout
+fn clone(&self) -> Self
+fn cmp(&self, other: &Self) -> crate::cmp::Ordering
+fn partial_cmp(&self, other: &Self) -> Option<crate::cmp::Ordering>
+fn hash<H: Hasher>(&self, hasher: &mut H)
+pub const fn cast<U>(self) -> *mut U
+pub fn try_cast_aligned<U>(self) -> Option<*mut U>
+pub const fn with_metadata_of<U>(self, meta: *const U) -> *mut U
+pub const fn cast_const(self) -> *const T
+pub const fn to_raw_parts(self) -> (*mut (), <T as super::Pointee>::Metadata)
+pub const unsafe fn offset(self, count: isize) -> *mut T
+pub const fn wrapping_offset(self, count: isize) -> *mut T
+pub fn mask(self, mask: usize) -> *mut T
+pub const unsafe fn as_mut<'a>(self) -> Option<&'a mut T>
+pub const unsafe fn as_mut_unchecked<'a>(self) -> &'a mut T
+pub const unsafe fn as_uninit_mut<'a>(self) -> Option<&'a mut MaybeUninit<T>>
+pub const fn guaranteed_eq(self, other: *mut T) -> Option<bool>
+pub const fn guaranteed_ne(self, other: *mut T) -> Option<bool>
+pub const unsafe fn byte_offset_from_unsigned<U: ?Sized>(self, origin: *mut U) -> usize
+pub const unsafe fn copy_from(self, src: *const T, count: usize)
+pub const unsafe fn copy_from_nonoverlapping(self, src: *const T, count: usize)
+pub const unsafe fn drop_in_place(self)
+pub const unsafe fn write(self, val: T)
+pub const unsafe fn write_bytes(self, val: u8, count: usize)
+pub const unsafe fn write_volatile(self, val: T)
+
+@section array|rust,core,std,zero_alloc,array,from_fn,map,try_from_fn
+zero_alloc=true
+pub fn repeat<T: Clone, const N: usize>(val: T) -> [T; N]
+pub const fn from_fn<T: [const] Destruct, const N: usize, F>(f: F) -> [T; N]
+pub const fn try_from_fn<R, const N: usize, F>(cb: F) -> ChangeOutputType<R, [R::Output; N]>
+pub const fn from_ref<T>(s: &T) -> &[T; 1]
+pub const fn from_mut<T>(s: &mut T) -> &mut [T; 1]
+pub struct TryFromSliceError(());
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn from(x: !) -> TryFromSliceError
+fn as_ref(&self) -> &[T]
+fn as_mut(&mut self) -> &mut [T]
+fn borrow(&self) -> &[T]
+fn borrow_mut(&mut self) -> &mut [T]
+fn try_from(slice: &[T]) -> Result<[T; N], TryFromSliceError>
+fn try_from(slice: &mut [T]) -> Result<[T; N], TryFromSliceError>
+fn try_from(slice: &'a [T]) -> Result<&'a [T; N], TryFromSliceError>
+fn try_from(slice: &'a mut [T]) -> Result<&'a mut [T; N], TryFromSliceError>
+fn hash<H: hash::Hasher>(&self, state: &mut H)
+fn into_iter(self) -> Iter<'a, T>
+fn into_iter(self) -> IterMut<'a, T>
+fn index(&self, index: I) -> &Self::Output
+fn index_mut(&mut self, index: I) -> &mut Self::Output
+fn partial_cmp(&self, other: &[T; N]) -> Option<Ordering>
+fn lt(&self, other: &[T; N]) -> bool
+fn le(&self, other: &[T; N]) -> bool
+fn ge(&self, other: &[T; N]) -> bool
+fn gt(&self, other: &[T; N]) -> bool
+fn __chaining_lt(&self, other: &[T; N]) -> ControlFlow<bool>
+fn __chaining_le(&self, other: &[T; N]) -> ControlFlow<bool>
+fn __chaining_ge(&self, other: &[T; N]) -> ControlFlow<bool>
+fn __chaining_gt(&self, other: &[T; N]) -> ControlFlow<bool>
+fn cmp(&self, other: &[T; N]) -> Ordering
+fn clone(&self) -> Self
+fn clone_from(&mut self, other: &Self)
+fn clone<const N: usize>(array: &[Self; N]) -> [Self; N];
+fn clone<const N: usize>(array: &[T; N]) -> [T; N]
+fn default() -> [T; $n]
+pub const fn map<F, U>(self, f: F) -> [U; N]
+pub const fn try_map<R>(
+pub const fn as_slice(&self) -> &[T]
+pub const fn as_mut_slice(&mut self) -> &mut [T]
+pub const fn each_ref(&self) -> [&T; N]
+pub const fn each_mut(&mut self) -> [&mut T; N]
+pub fn split_array_ref<const M: usize>(&self) -> (&[T; M], &[T])
+pub fn split_array_mut<const M: usize>(&mut self) -> (&mut [T; M], &mut [T])
+pub fn rsplit_array_ref<const M: usize>(&self) -> (&[T], &[T; M])
+pub fn rsplit_array_mut<const M: usize>(&mut self) -> (&mut [T], &mut [T; M])
+const fn try_from_fn_erased<R: [const] Try<Output: [const] Destruct>>(
+pub(crate) const unsafe fn push_unchecked(&mut self, item: T)
+fn drop(&mut self)
+pub(crate) unsafe fn push_unchecked(&mut self, item: T)
+pub(crate) const fn iter_next_chunk<T, const N: usize>(
+fn spec_next_chunk(&mut self) -> Result<[T; N], IntoIter<T, N>>;
+fn spec_next_chunk(&mut self) -> Result<[T; N], IntoIter<T, N>>
+const unsafe fn write<T, const N: usize>(
+const fn iter_next_chunk_erased<T>(
+pub(crate) fn iter_next_chunk_back<T, const N: usize>(
+pub(crate) trait SpecNextChunkBack<T, const N: usize>:
+fn spec_next_chunk_back(&mut self) -> Result<[T; N], IntoIter<T, N>>;
+fn spec_next_chunk_back(&mut self) -> Result<[T; N], IntoIter<T, N>>
+unsafe fn write_back<T, const N: usize>(
+fn iter_next_chunk_back_erased<T>(
+pub const fn as_ascii(&self) -> Option<&[ascii::Char; N]>
+pub const unsafe fn as_ascii_unchecked(&self) -> &[ascii::Char; N]
+pub(super) const unsafe fn new<const N: usize>(
+pub(super) struct Drain<'l, 'f, T, F>
+fn eq(&self, other: &[U; N]) -> bool
+fn ne(&self, other: &[U; N]) -> bool
+fn eq(&self, other: &[U]) -> bool
+fn ne(&self, other: &[U]) -> bool
+fn eq(&self, other: &&[U]) -> bool
+fn ne(&self, other: &&[U]) -> bool
+fn eq(&self, other: &&mut [U]) -> bool
+fn ne(&self, other: &&mut [U]) -> bool
+fn spec_eq(a: &[Self; N], b: &[Other; N]) -> bool;
+fn spec_ne(a: &[Self; N], b: &[Other; N]) -> bool;
+fn spec_eq(a: &[T; N], b: &[U; N]) -> bool
+fn spec_ne(a: &[T; N], b: &[U; N]) -> bool
+pub struct IntoIter<T, const N: usize>
+const fn unsize(&self) -> &InnerUnsized<T>
+const fn unsize_mut(&mut self) -> &mut InnerUnsized<T>
+fn into_iter(self) -> Self::IntoIter
+pub fn new(array: [T; N]) -> Self
+pub const unsafe fn new_unchecked(
+pub const fn empty() -> Self
+pub fn as_slice(&self) -> &[T]
+fn default() -> Self
+fn next(&mut self) -> Option<Self::Item>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn fold<Acc, Fold>(mut self, init: Acc, fold: Fold) -> Acc
+fn try_fold<B, F, R>(&mut self, init: B, f: F) -> R
+fn count(self) -> usize
+fn last(mut self) -> Option<Self::Item>
+fn advance_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+unsafe fn __iterator_get_unchecked(&mut self, idx: usize) -> Self::Item
+fn next_back(&mut self) -> Option<Self::Item>
+fn rfold<Acc, Fold>(mut self, init: Acc, rfold: Fold) -> Acc
+fn try_rfold<B, F, R>(&mut self, init: B, f: F) -> R
+fn advance_back_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+fn len(&self) -> usize
+fn is_empty(&self) -> bool
+unsafe fn partial_drop(&mut self, alive: IndexRange);
+unsafe fn partial_drop(&mut self, alive: IndexRange)
+pub(super) struct PolymorphicIter<DATA: ?Sized>
+pub(super) const fn len(&self) -> usize
+pub(super) const fn empty() -> Self
+pub(super) const unsafe fn new_unchecked(alive: IndexRange, data: [MaybeUninit<T>; N]) -> Self
+fn spec_clone(
+fn clone_into_new<U: Clone>(
+pub(super) fn as_slice(&self) -> &[T]
+pub(super) const fn as_mut_slice(&mut self) -> &mut [T]
+pub(super) fn next(&mut self) -> Option<T>
+pub(super) fn size_hint(&self) -> (usize, Option<usize>)
+pub(super) fn advance_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+pub(super) fn fold<B>(&mut self, init: B, f: impl FnMut(B, T) -> B) -> B
+pub(super) fn try_fold<B, F, R>(&mut self, init: B, mut f: F) -> R
+pub(super) fn next_back(&mut self) -> Option<T>
+pub(super) fn advance_back_by(&mut self, n: usize) -> Result<(), NonZero<usize>>
+pub(super) fn rfold<B>(&mut self, init: B, f: impl FnMut(B, T) -> B) -> B
+pub(super) fn try_rfold<B, F, R>(&mut self, init: B, mut f: F) -> R
+
+@section borrow|rust,core,std,zero_alloc,borrow,Cow,ToOwned
+zero_alloc=true
+fn borrow(&self) -> &Borrowed;
+fn borrow_mut(&mut self) -> &mut Borrowed;
+fn borrow(&self) -> &T
+fn borrow_mut(&mut self) -> &mut T
+
+@section clone|rust,core,std,zero_alloc,clone,Copy,Clone
+zero_alloc=true
+fn clone(&self) -> Self;
+fn clone_from(&mut self, source: &Self)
+pub trait Share: Clone
+pub trait UseCloned: Clone
+pub struct AssertParamIsClone<T: Clone + PointeeSized>
+pub struct AssertParamIsCopy<T: Copy + PointeeSized>
+unsafe fn clone_to_uninit(&self, dest: *mut u8);
+unsafe fn clone_to_uninit(&self, dest: *mut u8)
+unsafe fn clone_to_uninit(&self, dst: *mut u8)
+fn clone(&self) -> Self
+
+@section time|rust,std,zero_alloc,time,Duration,Instant
+zero_alloc=true
+pub struct Instant(time::Instant);
+pub struct SystemTime(time::SystemTime);
+pub struct SystemTimeError(Duration);
+pub fn now() -> Instant
+pub fn duration_since(&self, earlier: Instant) -> Duration
+pub fn checked_duration_since(&self, earlier: Instant) -> Option<Duration>
+pub fn saturating_duration_since(&self, earlier: Instant) -> Duration
+pub fn elapsed(&self) -> Duration
+pub fn checked_add(&self, duration: Duration) -> Option<Instant>
+pub fn checked_sub(&self, duration: Duration) -> Option<Instant>
+pub(crate) fn into_inner(self) -> time::Instant
+fn add(self, other: Duration) -> Instant
+fn add_assign(&mut self, other: Duration)
+fn sub(self, other: Duration) -> Instant
+fn sub_assign(&mut self, other: Duration)
+fn sub(self, other: Instant) -> Duration
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+pub fn now() -> SystemTime
+pub fn duration_since(&self, earlier: SystemTime) -> Result<Duration, SystemTimeError>
+pub fn elapsed(&self) -> Result<Duration, SystemTimeError>
+pub fn checked_add(&self, duration: Duration) -> Option<SystemTime>
+pub fn checked_sub(&self, duration: Duration) -> Option<SystemTime>
+pub fn saturating_add(&self, duration: Duration) -> SystemTime
+pub fn saturating_sub(&self, duration: Duration) -> SystemTime
+pub fn saturating_duration_since(&self, earlier: SystemTime) -> Duration
+fn add(self, dur: Duration) -> SystemTime
+fn sub(self, dur: Duration) -> SystemTime
+pub fn duration(&self) -> Duration
+fn from_inner(time: time::SystemTime) -> SystemTime
+fn into_inner(self) -> time::SystemTime
+
+@section alloc|rust,std,alloc,vec,Vec,push,extend,to_vec
+zero_alloc=false
+pub struct Vec<
+pub const fn new() -> Self
+pub const fn with_capacity(capacity: usize) -> Self
+pub fn try_with_capacity(capacity: usize) -> Result<Self, TryReserveError>
+pub const unsafe fn from_raw_parts(ptr: *mut T, length: usize, capacity: usize) -> Self
+pub const unsafe fn from_parts(ptr: NonNull<T>, length: usize, capacity: usize) -> Self
+pub fn from_fn<F>(length: usize, f: F) -> Self
+pub const fn into_raw_parts(self) -> (*mut T, usize, usize)
+pub const fn into_parts(self) -> (NonNull<T>, usize, usize)
+pub const fn const_make_global(mut self) -> &'static [T]
+pub fn with_capacity_in(capacity: usize, alloc: A) -> Self
+pub fn push(&mut self, value: T)
+pub fn push_mut(&mut self, value: T) -> &mut T
+pub const fn new_in(alloc: A) -> Self
+pub fn try_with_capacity_in(capacity: usize, alloc: A) -> Result<Self, TryReserveError>
+pub const unsafe fn from_raw_parts_in(
+pub const unsafe fn from_parts_in(
+pub const fn into_raw_parts_with_allocator(self) -> (*mut T, usize, usize, A)
+pub const fn into_parts_with_allocator(self) -> (NonNull<T>, usize, usize, A)
+pub const fn capacity(&self) -> usize
+pub fn reserve(&mut self, additional: usize)
+pub fn reserve_exact(&mut self, additional: usize)
+pub fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn shrink_to_fit(&mut self)
+pub fn shrink_to(&mut self, min_capacity: usize)
+pub fn try_shrink_to_fit(&mut self) -> Result<(), TryReserveError>
+pub fn try_shrink_to(&mut self, min_capacity: usize) -> Result<(), TryReserveError>
+pub fn into_boxed_slice(mut self) -> Box<[T], A>
+pub fn into_array<const N: usize>(self) -> Result<Box<[T; N], A>, Self>
+pub fn truncate(&mut self, len: usize)
+pub const fn as_slice(&self) -> &[T]
+pub const fn as_mut_slice(&mut self) -> &mut [T]
+pub const fn as_ptr(&self) -> *const T
+pub const fn as_mut_ptr(&mut self) -> *mut T
+pub const fn as_non_null(&mut self) -> NonNull<T>
+pub const fn allocator(&self) -> &A
+pub const unsafe fn set_len(&mut self, new_len: usize)
+pub fn swap_remove(&mut self, index: usize) -> T
+fn assert_failed(index: usize, len: usize) -> !
+pub fn insert(&mut self, index: usize, element: T)
+pub fn insert_mut(&mut self, index: usize, element: T) -> &mut T
+pub fn remove(&mut self, index: usize) -> T
+pub fn try_remove(&mut self, index: usize) -> Option<T>
+pub fn retain<F>(&mut self, mut f: F)
+pub fn retain_mut<F>(&mut self, mut f: F)
+fn drop(&mut self)
+pub fn dedup_by_key<F, K>(&mut self, mut key: F)
+pub fn dedup_by<F>(&mut self, mut same_bucket: F)
+pub fn push_within_capacity(&mut self, value: T) -> Result<&mut T, T>
+pub fn pop(&mut self) -> Option<T>
+pub fn pop_if(&mut self, predicate: impl FnOnce(&mut T) -> bool) -> Option<T>
+pub fn peek_mut(&mut self) -> Option<PeekMut<'_, T, A>>
+pub fn append(&mut self, other: &mut Self)
+unsafe fn append_elements(&mut self, other: *const [T])
+unsafe fn try_append_elements(&mut self, other: *const [T]) -> Result<(), TryReserveError>
+unsafe fn append_elements_unreserved(&mut self, other: *const [T])
+pub fn drain<R>(&mut self, range: R) -> Drain<'_, T, A>
+pub fn clear(&mut self)
+pub const fn len(&self) -> usize
+pub const fn is_empty(&self) -> bool
+pub fn split_off(&mut self, at: usize) -> Self
+fn assert_failed(at: usize, len: usize) -> !
+pub fn resize_with<F>(&mut self, new_len: usize, f: F)
+pub fn leak<'a>(self) -> &'a mut [T]
+pub const fn spare_capacity_mut(&mut self) -> &mut [MaybeUninit<T>]
+pub const fn split_at_spare_mut(&mut self) -> (&mut [T], &mut [MaybeUninit<T>])
+const unsafe fn split_at_spare_mut_with_len(
+pub fn into_chunks<const N: usize>(mut self) -> Vec<[T; N], A>
+pub fn recycle<U>(mut self) -> Vec<U, A>
+pub fn resize(&mut self, new_len: usize, value: T)
+pub fn extend_from_slice(&mut self, other: &[T])
+pub fn extend_from_within<R>(&mut self, src: R)
+pub(crate) fn try_extend_from_slice_of_bytes(
+pub fn into_flattened(self) -> Vec<T, A>
+fn extend_with(&mut self, n: usize, value: T)
+pub fn dedup(&mut self)
+pub fn from_elem<T: Clone>(elem: T, n: usize) -> Vec<T>
+pub fn from_elem_in<T: Clone, A: Allocator>(elem: T, n: usize, alloc: A) -> Vec<T, A>
+unsafe fn spec_extend_from_within(&mut self, src: Range<usize>);
+unsafe fn spec_extend_from_within(&mut self, src: Range<usize>)
+fn deref(&self) -> &[T]
+fn deref_mut(&mut self) -> &mut [T]
+fn clone(&self) -> Self
+fn clone_from(&mut self, source: &Self)
+fn hash<H: Hasher>(&self, state: &mut H)
+fn index(&self, index: I) -> &Self::Output
+fn index_mut(&mut self, index: I) -> &mut Self::Output
+fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Vec<T>
+fn into_iter(self) -> Self::IntoIter
+fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I)
+fn extend_one(&mut self, item: T)
+fn extend_reserve(&mut self, additional: usize)
+unsafe fn extend_one_unchecked(&mut self, item: T)
+fn extend_desugared<I: Iterator<Item = T>>(&mut self, mut iterator: I)
+fn extend_trusted(&mut self, iterator: impl iter::TrustedLen<Item = T>)
+pub fn splice<R, I>(&mut self, range: R, replace_with: I) -> Splice<'_, I::IntoIter, A>
+pub fn extract_if<F, R>(&mut self, range: R, filter: F) -> ExtractIf<'_, T, F, A>
+fn extend<I: IntoIterator<Item = &'a T>>(&mut self, iter: I)
+fn extend_one(&mut self, &item: &'a T)
+unsafe fn extend_one_unchecked(&mut self, &item: &'a T)
+fn partial_cmp(&self, other: &Vec<T, A2>) -> Option<Ordering>
+fn cmp(&self, other: &Self) -> Ordering
+fn default() -> Vec<T>
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn as_ref(&self) -> &Vec<T, A>
+fn as_mut(&mut self) -> &mut Vec<T, A>
+fn as_ref(&self) -> &[T]
+fn as_mut(&mut self) -> &mut [T]
+fn from(s: &[T]) -> Vec<T>
+fn from(s: &mut [T]) -> Vec<T>
+fn from(s: &[T; N]) -> Vec<T>
+fn from(s: &mut [T; N]) -> Vec<T>
+fn from(s: [T; N]) -> Vec<T>
+fn from(s: Cow<'a, [T]>) -> Vec<T>
+fn from(s: Box<[T], A>) -> Self
+fn from(v: Vec<T, A>) -> Self
+fn from(s: &str) -> Vec<u8>
+fn try_from(mut vec: Vec<T, A>) -> Result<[T; N], Vec<T, A>>
+fn from(s: &'a [T]) -> Cow<'a, [T]>
+fn from(s: &'a [T; N]) -> Cow<'a, [T]>
+fn from(v: Vec<T>) -> Cow<'a, [T]>
+fn from(v: &'a Vec<T>) -> Cow<'a, [T]>
+fn from_iter<I: IntoIterator<Item = T>>(it: I) -> Cow<'a, [T]>
+pub struct Drain<
+pub fn as_slice(&self) -> &[T]
+pub fn allocator(&self) -> &A
+pub fn keep_rest(self)
+fn next(&mut self) -> Option<T>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn next_back(&mut self) -> Option<T>
+fn is_empty(&self) -> bool
+pub struct ExtractIf<
+pub(super) fn new<R: RangeBounds<usize>>(vec: &'a mut Vec<T, A>, pred: F, range: R) -> Self
+const fn in_place_collectible<DEST, SRC>(
+const fn needs_realloc<SRC, DEST>(src_cap: usize, dst_cap: usize) -> bool
+fn from_iter_in_place<I, T>(mut iterator: I) -> Vec<T>
+fn write_in_place_with_drop<T>(
+unsafe fn collect_in_place(&mut self, dst: *mut T, end: *const T) -> usize;
+unsafe fn collect_in_place(&mut self, dst_buf: *mut T, end: *const T) -> usize
+
+@section string|rust,std,alloc,string,String,to_string,format,push_str
+zero_alloc=false
+pub struct String
+pub struct FromUtf8Error
+pub struct FromUtf16Error
+pub const fn new() -> String
+pub fn with_capacity(capacity: usize) -> String
+pub fn try_with_capacity(capacity: usize) -> Result<String, TryReserveError>
+pub fn from_utf8(vec: Vec<u8>) -> Result<String, FromUtf8Error>
+pub fn from_utf8_lossy(v: &[u8]) -> Cow<'_, str>
+pub fn from_utf8_lossy_owned(v: Vec<u8>) -> String
+pub fn from_utf16(v: &[u16]) -> Result<String, FromUtf16Error>
+fn from_utf16_units(
+pub fn from_utf16_lossy(v: &[u16]) -> String
+pub fn from_utf16le(v: &[u8]) -> Result<String, FromUtf16Error>
+pub fn from_utf16le_lossy(v: &[u8]) -> String
+pub fn from_utf16be(v: &[u8]) -> Result<String, FromUtf16Error>
+pub fn from_utf16be_lossy(v: &[u8]) -> String
+pub fn into_raw_parts(self) -> (*mut u8, usize, usize)
+pub unsafe fn from_raw_parts(buf: *mut u8, length: usize, capacity: usize) -> String
+pub unsafe fn from_utf8_unchecked(bytes: Vec<u8>) -> String
+pub const fn into_bytes(self) -> Vec<u8>
+pub const fn as_str(&self) -> &str
+pub const fn as_mut_str(&mut self) -> &mut str
+pub fn push_str(&mut self, string: &str)
+pub(crate) fn try_push_str(&mut self, string: &str) -> Result<(), TryReserveError>
+fn push_str_slice(&mut self, slice: &[&str])
+pub fn extend_from_within<R>(&mut self, src: R)
+pub const fn capacity(&self) -> usize
+pub fn reserve(&mut self, additional: usize)
+pub fn reserve_exact(&mut self, additional: usize)
+pub fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn shrink_to_fit(&mut self)
+pub fn shrink_to(&mut self, min_capacity: usize)
+pub fn push(&mut self, ch: char)
+pub const fn as_bytes(&self) -> &[u8]
+pub fn truncate(&mut self, new_len: usize)
+pub fn pop(&mut self) -> Option<char>
+pub fn remove(&mut self, idx: usize) -> char
+pub fn remove_matches<P: Pattern>(&mut self, pat: P)
+pub fn retain<F>(&mut self, mut f: F)
+fn drop(&mut self)
+pub fn insert(&mut self, idx: usize, ch: char)
+pub fn insert_str(&mut self, idx: usize, string: &str)
+pub const unsafe fn as_mut_vec(&mut self) -> &mut Vec<u8>
+pub const fn len(&self) -> usize
+pub const fn is_empty(&self) -> bool
+pub fn split_off(&mut self, at: usize) -> String
+pub fn clear(&mut self)
+pub fn drain<R>(&mut self, range: R) -> Drain<'_>
+pub fn into_chars(self) -> IntoChars
+pub fn replace_range<R>(&mut self, range: R, replace_with: &str)
+pub fn replace_first<P: Pattern>(&mut self, from: P, to: &str)
+pub fn replace_last<P: Pattern>(&mut self, from: P, to: &str)
+pub fn into_boxed_str(self) -> Box<str>
+pub fn leak<'a>(self) -> &'a mut str
+pub fn as_bytes(&self) -> &[u8]
+pub fn into_utf8_lossy(self) -> String
+pub fn into_bytes(self) -> Vec<u8>
+pub fn utf8_error(&self) -> Utf8Error
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn clone(&self) -> Self
+fn clone_from(&mut self, source: &Self)
+fn from_iter<I: IntoIterator<Item = char>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = &'a char>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = &'a str>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = String>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = Box<str, A>>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = Cow<'a, str>>>(iter: I) -> String
+fn from_iter<I: IntoIterator<Item = core::ascii::Char>>(iter: I) -> Self
+fn from_iter<I: IntoIterator<Item = &'a core::ascii::Char>>(iter: I) -> Self
+fn extend<I: IntoIterator<Item = char>>(&mut self, iter: I)
+fn extend_one(&mut self, c: char)
+fn extend_reserve(&mut self, additional: usize)
+fn extend<I: IntoIterator<Item = &'a char>>(&mut self, iter: I)
+fn extend_one(&mut self, &c: &'a char)
+fn extend<I: IntoIterator<Item = &'a str>>(&mut self, iter: I)
+fn extend_one(&mut self, s: &'a str)
+fn spec_extend_into(self, s: &mut String);
+fn spec_extend_into(self, target: &mut String)
+fn extend<I: IntoIterator<Item = Box<str, A>>>(&mut self, iter: I)
+fn extend<I: IntoIterator<Item = String>>(&mut self, iter: I)
+fn extend_one(&mut self, s: String)
+fn extend<I: IntoIterator<Item = Cow<'a, str>>>(&mut self, iter: I)
+fn extend_one(&mut self, s: Cow<'a, str>)
+fn extend<I: IntoIterator<Item = core::ascii::Char>>(&mut self, iter: I)
+fn extend_one(&mut self, c: core::ascii::Char)
+fn extend<I: IntoIterator<Item = &'a core::ascii::Char>>(&mut self, iter: I)
+fn extend_one(&mut self, c: &'a core::ascii::Char)
+fn into_searcher(self, haystack: &str) -> <&'b str as Pattern>::Searcher<'_>
+fn is_contained_in(self, haystack: &str) -> bool
+fn is_prefix_of(self, haystack: &str) -> bool
+fn strip_prefix_of(self, haystack: &str) -> Option<&str>
+fn is_suffix_of<'a>(self, haystack: &'a str) -> bool
+fn strip_suffix_of<'a>(self, haystack: &'a str) -> Option<&'a str>
+fn as_utf8_pattern(&self) -> Option<Utf8Pattern<'_>>
+fn eq(&self, other: &$rhs) -> bool
+fn ne(&self, other: &$rhs) -> bool
+fn eq(&self, other: &$lhs) -> bool
+fn ne(&self, other: &$lhs) -> bool
+fn default() -> String
+fn hash<H: hash::Hasher>(&self, hasher: &mut H)
+fn add(mut self, other: &str) -> String
+fn add_assign(&mut self, other: &str)
+fn index(&self, index: I) -> &I::Output
+fn index_mut(&mut self, index: I) -> &mut I::Output
+fn deref(&self) -> &str
+fn deref_mut(&mut self) -> &mut str
+pub type ParseError = !;
+fn from_str(s: &str) -> Result<String, !>
+pub trait ToString
+fn to_string(&self) -> String;
+fn to_string(&self) -> String
+fn spec_to_string(&self) -> String;
+fn spec_to_string(&self) -> String
+fn as_ref(&self) -> &str
+fn as_mut(&mut self) -> &mut str
+fn as_ref(&self) -> &[u8]
+fn from(s: &str) -> String
+fn from(s: &mut str) -> String
+fn from(s: &String) -> String
+fn from(s: Box<str>) -> String
+fn from(s: String) -> Box<str>
+fn from(s: Cow<'a, str>) -> String
+fn from(s: &'a str) -> Cow<'a, str>
+fn from(s: String) -> Cow<'a, str>
+fn from(s: &'a String) -> Cow<'a, str>
+fn from_iter<I: IntoIterator<Item = char>>(it: I) -> Cow<'a, str>
+fn from_iter<I: IntoIterator<Item = &'b str>>(it: I) -> Cow<'a, str>
+fn from_iter<I: IntoIterator<Item = String>>(it: I) -> Cow<'a, str>
+fn from_iter<I: IntoIterator<Item = core::ascii::Char>>(it: I) -> Self
+fn from(string: String) -> Vec<u8>
+fn try_from(bytes: Vec<u8>) -> Result<Self, Self::Error>
+fn write_str(&mut self, s: &str) -> fmt::Result
+fn write_char(&mut self, c: char) -> fmt::Result
+pub struct IntoChars
+pub fn as_str(&self) -> &str
+pub fn into_string(self) -> String
+fn iter(&self) -> CharIndices<'_>
+fn next(&mut self) -> Option<char>
+fn count(self) -> usize
+
+@section collections|rust,std,alloc,collections,HashMap,BTreeMap,VecDeque,BinaryHeap
+zero_alloc=false
+pub struct BinaryHeap<
+pub struct PeekMut<
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn drop(&mut self)
+fn deref(&self) -> &T
+fn deref_mut(&mut self) -> &mut T
+pub fn refresh(&mut self) -> bool
+pub fn pop(mut this: PeekMut<'a, T, A>) -> T
+fn clone(&self) -> Self
+fn clone_from(&mut self, source: &Self)
+fn default() -> BinaryHeap<T>
+pub const fn new() -> BinaryHeap<T>
+pub fn with_capacity(capacity: usize) -> BinaryHeap<T>
+pub const fn new_in(alloc: A) -> BinaryHeap<T, A>
+pub fn with_capacity_in(capacity: usize, alloc: A) -> BinaryHeap<T, A>
+pub unsafe fn from_raw_vec(vec: Vec<T, A>) -> BinaryHeap<T, A>
+pub fn peek_mut(&mut self) -> Option<PeekMut<'_, T, A>>
+pub fn pop(&mut self) -> Option<T>
+pub fn pop_if(&mut self, predicate: impl FnOnce(&T) -> bool) -> Option<T>
+pub fn push(&mut self, item: T)
+pub fn into_sorted_vec(mut self) -> Vec<T, A>
+unsafe fn sift_up(&mut self, start: usize, pos: usize) -> usize
+unsafe fn sift_down_range(&mut self, pos: usize, end: usize) -> usize
+unsafe fn sift_down(&mut self, pos: usize) -> usize
+unsafe fn sift_down_to_bottom(&mut self, mut pos: usize)
+fn rebuild_tail(&mut self, start: usize)
+fn log2_fast(x: usize) -> usize
+fn rebuild(&mut self)
+pub fn append(&mut self, other: &mut Self)
+pub fn drain_sorted(&mut self) -> DrainSorted<'_, T, A>
+pub fn retain<F>(&mut self, mut f: F)
+pub fn iter(&self) -> Iter<'_, T>
+pub fn into_iter_sorted(self) -> IntoIterSorted<T, A>
+pub fn peek(&self) -> Option<&T>
+pub fn capacity(&self) -> usize
+pub fn reserve_exact(&mut self, additional: usize)
+pub fn reserve(&mut self, additional: usize)
+pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError>
+pub fn shrink_to_fit(&mut self)
+pub fn shrink_to(&mut self, min_capacity: usize)
+pub fn as_slice(&self) -> &[T]
+pub unsafe fn as_mut_slice(&mut self) -> &mut [T]
+pub fn into_vec(self) -> Vec<T, A>
+pub fn allocator(&self) -> &A
+pub fn len(&self) -> usize
+pub fn is_empty(&self) -> bool
+pub fn drain(&mut self) -> Drain<'_, T, A>
+pub fn clear(&mut self)
+unsafe fn new(data: &'a mut [T], pos: usize) -> Self
+fn pos(&self) -> usize
+fn element(&self) -> &T
+unsafe fn get(&self, index: usize) -> &T
+unsafe fn move_to(&mut self, index: usize)
+pub struct Iter<'a, T: 'a>
+fn default() -> Self
+fn next(&mut self) -> Option<&'a T>
+fn size_hint(&self) -> (usize, Option<usize>)
+fn last(self) -> Option<&'a T>
+fn next_back(&mut self) -> Option<&'a T>
+fn is_empty(&self) -> bool
+pub struct IntoIter<
+fn next(&mut self) -> Option<T>
+fn next_back(&mut self) -> Option<T>
+unsafe fn as_inner(&mut self) -> &mut Self::Source
+fn as_into_iter(&mut self) -> &mut vec::IntoIter<Self::Item>
+pub struct IntoIterSorted<
+pub struct Drain<
+pub struct DrainSorted<
+fn from(vec: Vec<T, A>) -> BinaryHeap<T, A>
+fn from(arr: [T; N]) -> Self
+fn from(heap: BinaryHeap<T, A>) -> Vec<T, A>
+fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> BinaryHeap<T>
+fn into_iter(self) -> IntoIter<T, A>
+fn into_iter(self) -> Iter<'a, T>
+fn extend<I: IntoIterator<Item = T>>(&mut self, iter: I)
+fn extend_one(&mut self, item: T)
+fn extend_reserve(&mut self, additional: usize)
+fn extend<I: IntoIterator<Item = &'a T>>(&mut self, iter: I)
+fn extend_one(&mut self, &item: &'a T)
+pub struct TryReserveError
+pub const fn kind(&self) -> TryReserveErrorKind
+pub enum TryReserveErrorKind
+fn from(kind: TryReserveErrorKind) -> Self
+fn from(_: LayoutError) -> Self
+fn spec_extend(&mut self, iter: I);
+pub struct VecDeque<
+fn default() -> VecDeque<T>
+fn ptr(&self) -> *mut T
+unsafe fn push_unchecked(&mut self, element: T)
+unsafe fn push_front_unchecked(&mut self, element: T)
+unsafe fn buffer_read(&mut self, off: WrappedIndex) -> T
+unsafe fn buffer_write(&mut self, off: WrappedIndex, value: T) -> &mut T
+unsafe fn buffer_range(&self, range: Range<usize>) -> *mut [T]
+fn is_full(&self) -> bool
+fn wrap_add(&self, idx: WrappedIndex, addend: usize) -> WrappedIndex
+fn to_wrapped_index(&self, idx: usize) -> WrappedIndex
+fn wrap_sub(&self, idx: WrappedIndex, subtrahend: usize) -> WrappedIndex
+unsafe fn nonoverlapping_ranges(
+unsafe fn copy(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize)
+unsafe fn copy_nonoverlapping(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize)
+unsafe fn wrap_copy(&mut self, src: WrappedIndex, dst: WrappedIndex, len: usize)
+unsafe fn copy_slice(&mut self, dst: WrappedIndex, src: &[T])
+unsafe fn copy_slice_reversed(&mut self, dst: WrappedIndex, src: &[T])
+unsafe fn copy_nonoverlapping_reversed<T>(src: *const T, dst: *mut T, count: usize)
+unsafe fn write_iter(
+unsafe fn write_iter_wrapping(
+unsafe fn handle_capacity_increase(&mut self, old_capacity: usize)
+pub fn extract_if<F, R>(&mut self, range: R, filter: F) -> ExtractIf<'_, T, F, A>
+pub const fn new() -> VecDeque<T>
+pub fn with_capacity(capacity: usize) -> VecDeque<T>
+pub fn try_with_capacity(capacity: usize) -> Result<VecDeque<T>, TryReserveError>
+pub const fn new_in(alloc: A) -> VecDeque<T, A>
+pub fn with_capacity_in(capacity: usize, alloc: A) -> VecDeque<T, A>
+pub(crate) unsafe fn from_contiguous_raw_parts_in(
+pub fn get(&self, index: usize) -> Option<&T>
+pub fn get_mut(&mut self, index: usize) -> Option<&mut T>
+pub fn swap(&mut self, i: usize, j: usize)
+unsafe fn abort_shrink(&mut self, old_head: WrappedIndex, target_cap: usize)
+pub fn truncate(&mut self, len: usize)
+pub fn retain_back(&mut self, len: usize)
+pub fn truncate_to_range<R>(&mut self, range: R)
+pub fn iter_mut(&mut self) -> IterMut<'_, T>
+pub fn as_slices(&self) -> (&[T], &[T])
+pub fn as_mut_slices(&mut self) -> (&mut [T], &mut [T])
+fn slice_ranges<R>(&self, range: R, len: usize) -> (Range<usize>, Range<usize>)
+pub fn range<R>(&self, range: R) -> Iter<'_, T>
+pub fn range_mut<R>(&mut self, range: R) -> IterMut<'_, T>
+pub fn drain<R>(&mut self, range: R) -> Drain<'_, T, A>
+pub fn splice<R, I>(&mut self, range: R, replace_with: I) -> Splice<'_, I::IntoIter, A>
+pub fn contains(&self, x: &T) -> bool
+pub fn front(&self) -> Option<&T>
+pub fn front_mut(&mut self) -> Option<&mut T>
+pub fn back(&self) -> Option<&T>
+pub fn back_mut(&mut self) -> Option<&mut T>
+pub fn pop_front(&mut self) -> Option<T>
+pub fn pop_back(&mut self) -> Option<T>
+pub fn pop_front_if(&mut self, predicate: impl FnOnce(&mut T) -> bool) -> Option<T>
+pub fn pop_back_if(&mut self, predicate: impl FnOnce(&mut T) -> bool) -> Option<T>
+pub fn push_front(&mut self, value: T)
+
+@section io|rust,std,io,Read,Write,BufReader,Cursor
+zero_alloc=false
+pub fn last_os_error() -> Error
+pub fn from_raw_os_error(code: RawOsError) -> Error
+fn test_size()
+fn test_debug_error()
+fn test_downcasting()
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn test_const()
+fn test_os_packing()
+fn test_errorkind_packing()
+fn test_simple_message_packing()
+fn test_custom_error_packing()
+fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn test_std_io_error_downcast()
+pub fn pipe() -> io::Result<(PipeReader, PipeWriter)>
+pub struct PipeReader(pub(crate) imp::Pipe);
+pub struct PipeWriter(pub(crate) imp::Pipe);
+fn from_inner(inner: imp::Pipe) -> Self
+fn into_inner(self) -> imp::Pipe
+pub fn try_clone(&self) -> io::Result<Self>
+fn read(&mut self, buf: &mut [u8]) -> io::Result<usize>
+fn read_vectored(&mut self, bufs: &mut [io::IoSliceMut<'_>]) -> io::Result<usize>
+fn is_read_vectored(&self) -> bool
+fn read_to_end(&mut self, buf: &mut Vec<u8>) -> io::Result<usize>
+fn read_buf(&mut self, buf: io::BorrowedCursor<'_, u8>) -> io::Result<()>
+fn write(&mut self, buf: &[u8]) -> io::Result<usize>
+fn flush(&mut self) -> io::Result<()>
+fn write_vectored(&mut self, bufs: &[io::IoSlice<'_>]) -> io::Result<usize>
+fn is_write_vectored(&self) -> bool
+fn pipe_creation_clone_and_rw()
+const fn stdin_raw() -> StdinRaw
+const fn stdout_raw() -> StdoutRaw
+const fn stderr_raw() -> StderrRaw
+fn refresh(&mut self)
+fn read_buf(&mut self, buf: BorrowedCursor<'_, u8>) -> io::Result<()>
+fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize>
+fn read_exact(&mut self, buf: &mut [u8]) -> io::Result<()>
+fn read_buf_exact(&mut self, buf: BorrowedCursor<'_, u8>) -> io::Result<()>
+fn read_to_string(&mut self, buf: &mut String) -> io::Result<usize>
+fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize>
+fn write_all(&mut self, buf: &[u8]) -> io::Result<()>
+fn write_all_vectored(&mut self, bufs: &mut [IoSlice<'_>]) -> io::Result<()>
+fn write_fmt(&mut self, fmt: fmt::Arguments<'_>) -> io::Result<()>
+fn handle_ebadf<T>(r: io::Result<T>, default: impl FnOnce() -> io::Result<T>) -> io::Result<T>
+pub struct Stdin
+pub struct StdinLock<'a>
+pub fn stdin() -> Stdin
+pub fn lock(&self) -> StdinLock<'static>
+pub fn read_line(&self, buf: &mut String) -> io::Result<usize>
+pub fn lines(self) -> Lines<StdinLock<'static>>
+fn read_buf_exact(&mut self, cursor: BorrowedCursor<'_, u8>) -> io::Result<()>
+pub(crate) fn as_mut_buf(&mut self) -> &mut BufReader<impl Read>
+fn spec_read_byte(&mut self) -> Option<io::Result<u8>>
+fn fill_buf(&mut self) -> io::Result<&[u8]>
+fn consume(&mut self, n: usize)
+fn read_until(&mut self, byte: u8, buf: &mut Vec<u8>) -> io::Result<usize>
+fn read_line(&mut self, buf: &mut String) -> io::Result<usize>
+pub struct Stdout
+pub struct StdoutLock<'a>
+pub fn stdout() -> Stdout
+pub(crate) fn cleanup()
+pub fn lock(&self) -> StdoutLock<'static>
+fn write_fmt(&mut self, args: fmt::Arguments<'_>) -> io::Result<()>
+pub struct Stderr
+pub struct StderrLock<'a>
+pub fn stderr() -> Stderr
+pub fn lock(&self) -> StderrLock<'static>
+pub fn set_output_capture(sink: Option<LocalStream>) -> Option<LocalStream>
+pub fn try_set_output_capture(
+fn print_to<T>(args: fmt::Arguments<'_>, global_s: fn() -> T, label: &str)
+fn print_to_buffer_if_capture_used(args: fmt::Arguments<'_>) -> bool
+pub(crate) fn attempt_print_to_stderr(args: fmt::Arguments<'_>)
+fn is_terminal(&self) -> bool;
+fn is_terminal(&self) -> bool
+pub fn _print(args: fmt::Arguments<'_>)
+pub fn _eprint(args: fmt::Arguments<'_>)
+fn stdout_unwind_safe()
+fn stdoutlock_unwind_safe()
+fn stderr_unwind_safe()
+fn stderrlock_unwind_safe()
+fn assert_unwind_safe<T: UnwindSafe + RefUnwindSafe>()
+fn panic_doesnt_poison()
+fn test_lock_stderr()
+fn test_lock_stdin()
+fn test_lock_stdout()
+fn lock(&'a self) -> Self::Lock;
+fn lock(&'a self) -> StderrLock<'a>
+fn lock(&'a self) -> StdinLock<'a>
+fn lock(&'a self) -> StdoutLock<'a>
+fn test_lock<T, U>(get_handle: fn() -> T, get_locked: fn() -> U)
+
+@section fs|rust,std,fs,File,Path,read_to_string,write
+zero_alloc=false
+pub struct File
+pub enum TryLockError
+pub struct Dir
+pub struct Metadata(fs_imp::FileAttr);
+pub struct ReadDir(fs_imp::ReadDir);
+pub struct DirEntry(fs_imp::DirEntry);
+pub struct OpenOptions(fs_imp::OpenOptions);
+pub struct FileTimes(fs_imp::FileTimes);
+pub struct Permissions(fs_imp::FilePermissions);
+pub struct FileType(fs_imp::FileType);
+pub struct DirBuilder
+pub fn read<P: AsRef<Path>>(path: P) -> io::Result<Vec<u8>>
+fn inner(path: &Path) -> io::Result<Vec<u8>>
+pub fn read_to_string<P: AsRef<Path>>(path: P) -> io::Result<String>
+fn inner(path: &Path) -> io::Result<String>
+pub fn write<P: AsRef<Path>, C: AsRef<[u8]>>(path: P, contents: C) -> io::Result<()>
+fn inner(path: &Path, contents: &[u8]) -> io::Result<()>
+pub fn set_times<P: AsRef<Path>>(path: P, times: FileTimes) -> io::Result<()>
+pub fn set_times_nofollow<P: AsRef<Path>>(path: P, times: FileTimes) -> io::Result<()>
+fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
+fn from(err: TryLockError) -> io::Error
+pub fn open<P: AsRef<Path>>(path: P) -> io::Result<File>
+pub fn open_buffered<P: AsRef<Path>>(path: P) -> io::Result<io::BufReader<File>>
+pub fn create<P: AsRef<Path>>(path: P) -> io::Result<File>
+pub fn create_buffered<P: AsRef<Path>>(path: P) -> io::Result<io::BufWriter<File>>
+pub fn create_new<P: AsRef<Path>>(path: P) -> io::Result<File>
+pub fn options() -> OpenOptions
+pub fn sync_all(&self) -> io::Result<()>
+pub fn sync_data(&self) -> io::Result<()>
+pub fn lock(&self) -> io::Result<()>
+pub fn lock_shared(&self) -> io::Result<()>
+pub fn try_lock(&self) -> Result<(), TryLockError>
+pub fn try_lock_shared(&self) -> Result<(), TryLockError>
+pub fn unlock(&self) -> io::Result<()>
+pub fn set_len(&self, size: u64) -> io::Result<()>
+pub fn metadata(&self) -> io::Result<Metadata>
+pub fn try_clone(&self) -> io::Result<File>
+pub fn set_permissions(&self, perm: Permissions) -> io::Result<()>
+pub fn set_times(&self, times: FileTimes) -> io::Result<()>
+pub fn set_modified(&self, time: SystemTime) -> io::Result<()>
+fn as_inner(&self) -> &fs_imp::File
+fn from_inner(f: fs_imp::File) -> File
+fn into_inner(self) -> fs_imp::File
+fn buffer_capacity_required(mut file: &File) -> Option<usize>
+fn read(&mut self, buf: &mut [u8]) -> io::Result<usize>
+fn read_vectored(&mut self, bufs: &mut [IoSliceMut<'_>]) -> io::Result<usize>
+fn read_buf(&mut self, cursor: BorrowedCursor<'_, u8>) -> io::Result<()>
+fn is_read_vectored(&self) -> bool
+fn read_to_end(&mut self, buf: &mut Vec<u8>) -> io::Result<usize>
+fn read_to_string(&mut self, buf: &mut String) -> io::Result<usize>
+fn write(&mut self, buf: &[u8]) -> io::Result<usize>
+fn write_vectored(&mut self, bufs: &[IoSlice<'_>]) -> io::Result<usize>
+fn is_write_vectored(&self) -> bool
+fn flush(&mut self) -> io::Result<()>
+fn seek(&mut self, pos: SeekFrom) -> io::Result<u64>
+fn stream_len(&mut self) -> io::Result<u64>
+fn stream_position(&mut self) -> io::Result<u64>
+pub fn open<P: AsRef<Path>>(path: P) -> io::Result<Self>
+pub fn open_with<P: AsRef<Path>>(path: P, opts: &OpenOptions) -> io::Result<Self>
+pub fn open_for_traversal<P: AsRef<Path>>(path: P) -> io::Result<Self>
+pub fn open_file<P: AsRef<Path>>(&self, path: P) -> io::Result<File>
+pub fn open_file_with<P: AsRef<Path>>(&self, path: P, opts: &OpenOptions) -> io::Result<File>
+pub fn remove_file<P: AsRef<Path>>(&self, path: P) -> io::Result<()>
+pub fn rename<P: AsRef<Path>, Q: AsRef<Path>>(
+pub fn create_dir<P: AsRef<Path>>(&self, path: P) -> io::Result<()>
+pub fn open_dir<P: AsRef<Path>>(&self, path: P) -> io::Result<Self>
+pub fn open_dir_with<P: AsRef<Path>>(&self, path: P, opts: &OpenOptions) -> io::Result<Self>
+pub fn remove_dir<P: AsRef<Path>>(&self, path: P) -> io::Result<()>
+pub fn try_clone(&self) -> io::Result<Self>
+fn as_inner(&self) -> &fs_imp::Dir
+fn from_inner(f: fs_imp::Dir) -> Dir
+fn into_inner(self) -> fs_imp::Dir
+pub fn new() -> Self
+pub fn read(&mut self, read: bool) -> &mut Self
+pub fn write(&mut self, write: bool) -> &mut Self
+pub fn append(&mut self, append: bool) -> &mut Self
+pub fn truncate(&mut self, truncate: bool) -> &mut Self
+pub fn create(&mut self, create: bool) -> &mut Self
+pub fn create_new(&mut self, create_new: bool) -> &mut Self
+pub fn open<P: AsRef<Path>>(&self, path: P) -> io::Result<File>
+fn _open(&self, path: &Path) -> io::Result<File>
+fn as_inner(&self) -> &fs_imp::OpenOptions
+fn as_inner_mut(&mut self) -> &mut fs_imp::OpenOptions
+pub fn file_type(&self) -> FileType
+pub fn is_dir(&self) -> bool
+pub fn is_file(&self) -> bool
+pub fn is_symlink(&self) -> bool
+pub fn len(&self) -> u64
+pub fn permissions(&self) -> Permissions
+pub fn modified(&self) -> io::Result<SystemTime>
+pub fn accessed(&self) -> io::Result<SystemTime>
+pub fn created(&self) -> io::Result<SystemTime>
+fn into_inner(self) -> fs_imp::FileAttr
+fn as_inner(&self) -> &fs_imp::FileAttr
+fn from_inner(attr: fs_imp::FileAttr) -> Metadata
+pub fn set_accessed(mut self, t: SystemTime) -> Self
+pub fn set_modified(mut self, t: SystemTime) -> Self
+fn as_inner_mut(&mut self) -> &mut fs_imp::FileTimes
+pub fn readonly(&self) -> bool
+pub fn set_readonly(&mut self, readonly: bool)
+fn as_inner(&self) -> &fs_imp::FileType
+fn from_inner(f: fs_imp::FilePermissions) -> Permissions
+fn as_inner(&self) -> &fs_imp::FilePermissions
+fn next(&mut self) -> Option<io::Result<DirEntry>>
+pub fn path(&self) -> PathBuf
+pub fn file_type(&self) -> io::Result<FileType>
+pub fn file_name(&self) -> OsString
+fn as_inner(&self) -> &fs_imp::DirEntry
+pub fn remove_file<P: AsRef<Path>>(path: P) -> io::Result<()>
+pub fn metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata>
+pub fn symlink_metadata<P: AsRef<Path>>(path: P) -> io::Result<Metadata>
+pub fn rename<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<()>
+pub fn copy<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<u64>
+pub fn hard_link<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> io::Result<()>
+pub fn soft_link<P: AsRef<Path>, Q: AsRef<Path>>(original: P, link: Q) -> io::Result<()>
+pub fn read_link<P: AsRef<Path>>(path: P) -> io::Result<PathBuf>
+pub fn canonicalize<P: AsRef<Path>>(path: P) -> io::Result<PathBuf>
+pub fn create_dir<P: AsRef<Path>>(path: P) -> io::Result<()>
+pub fn create_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()>
+pub fn remove_dir<P: AsRef<Path>>(path: P) -> io::Result<()>
+pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()>
+pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir>
+pub fn set_permissions<P: AsRef<Path>>(path: P, perm: Permissions) -> io::Result<()>
+pub fn set_permissions_nofollow<P: AsRef<Path>>(path: P, perm: Permissions) -> io::Result<()>
+pub fn new() -> DirBuilder
+pub fn recursive(&mut self, recursive: bool) -> &mut Self
+pub fn create<P: AsRef<Path>>(&self, path: P) -> io::Result<()>
+fn _create(&self, path: &Path) -> io::Result<()>
+fn create_dir_all(&self, path: &Path) -> io::Result<()>
+fn as_inner_mut(&mut self) -> &mut fs_imp::DirBuilder
+pub fn exists<P: AsRef<Path>>(path: P) -> io::Result<bool>

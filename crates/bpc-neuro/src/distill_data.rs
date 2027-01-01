@@ -171,20 +171,29 @@ pub fn run_distill(
     seed: u64,
 ) -> crate::Result<crate::brain_distill::DistillReport> {
     let tasks = collect_distill_tasks(seed, limit.max(1));
-    let examples = build_examples(&tasks, limit);
+    let mut examples = build_examples(&tasks, limit);
+    examples.extend(crate::std_idiom_examples::examples(
+        crate::std_idiom_examples::STD_IDIOM_TARGET,
+    ));
     let tokenizer = CodeTokenizer::seeded();
     let mut brain = crate::brain_model::BrainModel::load_for_root(root)?;
     let config = crate::brain_distill::DistillConfig {
         epochs,
         ..crate::brain_distill::DistillConfig::default()
     };
-    let report = crate::brain_distill::train_teacher_forced(
+    let mut report = crate::brain_distill::train_teacher_forced(
         &mut brain,
         &tokenizer,
         &examples,
         &config,
     );
+    let improved = report.correct_after > report.correct_before
+        || report.loss_after_milli < report.loss_before_milli;
     brain.save_for_root(root)?;
+    if improved {
+        crate::golden::save_golden(root, &brain)?;
+        report.golden_updated = true;
+    }
     Ok(report)
 }
 

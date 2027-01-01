@@ -28,7 +28,7 @@ fn spreading_boost(seeds: &[(usize, BitPlane, f64)], index: usize, plane: &BitPl
 }
 
 pub fn activation_map(
-    docs: &[DocFields],
+    docs: &[&DocFields],
     view: &VaultRef<'_>,
     seeds: &[(usize, BitPlane, f64)],
 ) -> BTreeMap<usize, f64> {

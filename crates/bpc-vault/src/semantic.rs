@@ -1,18 +1,24 @@
 use crate::text::occurrences;
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
-pub fn trigrams(text: &str) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
+pub type Trigram = (u32, u32, u32);
+
+pub fn trigrams(text: &str) -> HashSet<Trigram> {
+    let mut out = HashSet::new();
     for token in occurrences(text) {
-        let chars: Vec<char> = token.chars().collect();
-        for window in chars.windows(3) {
-            out.insert(window.iter().collect());
-        }
+        push_trigrams(&token, &mut out);
     }
     out
 }
 
-pub fn cosine(left: &BTreeSet<String>, right: &BTreeSet<String>) -> f64 {
+pub fn push_trigrams(token: &str, out: &mut HashSet<Trigram>) {
+    let chars: Vec<u32> = token.chars().map(u32::from).collect();
+    for window in chars.windows(3) {
+        out.insert((window[0], window[1], window[2]));
+    }
+}
+
+pub fn cosine(left: &HashSet<Trigram>, right: &HashSet<Trigram>) -> f64 {
     if left.is_empty() || right.is_empty() {
         return 0.0;
     }

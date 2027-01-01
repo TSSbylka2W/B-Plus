@@ -160,6 +160,59 @@ fn add_constraint_sources(
     }
 }
 
+fn finalize_sources(
+    sources: &mut Vec<TaggedSource>,
+    generation: &GenerationRequest<'_>,
+    feedback: &[VerifyDiagnostic],
+    feedback_text: &str,
+    iteration: usize,
+    meta: &mut AgentMeta,
+) -> usize {
+    let mut repaired_before = 0_usize;
+    let rust = generation.task.language == crate::verify_pool_types::CodeLanguage::Rust;
+    for item in sources.iter_mut() {
+        let repaired = repair_source(&item.source, feedback, &generation.task.signature);
+        if repaired != item.source {
+            item.source = repaired;
+            repaired_before = repaired_before.saturating_add(1);
+        }
+        item.source = crate::neuro_agent_signature::restore(
+            &item.source,
+            &generation.task.signature,
+            rust,
+        );
+    }
+    if let Some(base) = generation.edit_base {
+        for item in sources.iter_mut() {
+            let edited = crate::neuro_agent_edit::apply_edit(base, generation.task, &item.source);
+            item.source = crate::neuro_agent_signature::restore(
+                &edited,
+                &generation.task.signature,
+                rust,
+            );
+        }
+        meta.trace.push(format!(
+            "Edit mode={} base_bytes={} candidates={}",
+            generation.task.edit_mode.label(),
+            base.len(),
+            sources.len()
+        ));
+    }
+    crate::blockwise_synth::maybe_add_blockwise(
+        sources,
+        generation,
+        feedback_text,
+        iteration,
+        meta,
+    );
+    let complex = crate::neuro_agent_signature::has_complex_contract(&generation.task.signature);
+    sources.retain(|item| {
+        complex
+            || crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
+    });
+    repaired_before
+}
+
 pub fn prepare_sources(
     generation: &GenerationRequest<'_>,
     feedback_text: &str,
@@ -216,41 +269,14 @@ pub fn prepare_sources(
     if !nn_only {
         add_constraint_sources(&mut sources, generation, meta);
     }
-    let mut repaired_before = 0_usize;
-    let rust = generation.task.language == crate::verify_pool_types::CodeLanguage::Rust;
-    for item in &mut sources {
-        let repaired = repair_source(&item.source, feedback, &generation.task.signature);
-        if repaired != item.source {
-            item.source = repaired;
-            repaired_before = repaired_before.saturating_add(1);
-        }
-        item.source = crate::neuro_agent_signature::restore(
-            &item.source,
-            &generation.task.signature,
-            rust,
-        );
-    }
-    if let Some(base) = generation.edit_base {
-        for item in &mut sources {
-            let edited = crate::neuro_agent_edit::apply_edit(base, generation.task, &item.source);
-            item.source = crate::neuro_agent_signature::restore(
-                &edited,
-                &generation.task.signature,
-                rust,
-            );
-        }
-        meta.trace.push(format!(
-            "Edit mode={} base_bytes={} candidates={}",
-            generation.task.edit_mode.label(),
-            base.len(),
-            sources.len()
-        ));
-    }
-    let complex = crate::neuro_agent_signature::has_complex_contract(&generation.task.signature);
-    sources.retain(|item| {
-        complex
-            || crate::neuro_agent_signature::matches(&item.source, &generation.task.signature)
-    });
+    let repaired_before = finalize_sources(
+        &mut sources,
+        generation,
+        feedback,
+        feedback_text,
+        iteration,
+        meta,
+    );
     meta.trace.push(format!(
         "CodeGen iteration={} backend={} nn_only={} generated={} candidates={} repaired_prev={} query_chars={}",
         iteration.saturating_add(1),

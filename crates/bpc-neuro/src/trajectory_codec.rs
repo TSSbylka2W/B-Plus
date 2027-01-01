@@ -269,5 +269,6 @@ fn decode_legacy(body: &str) -> Option<TrajectorySnapshot> {
         last_unresolved: extra.last_unresolved,
         last_phase: extra.last_phase,
         recent_signatures: extra.recent_signatures,
+        presence: crate::mind_systems::presence::PresenceState::new(),
     })
 }

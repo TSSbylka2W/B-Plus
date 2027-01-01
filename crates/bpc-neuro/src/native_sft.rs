@@ -238,7 +238,7 @@ pub fn train_sft(model: &mut NativeModel, examples: &[SftExample], epochs: usize
     report
 }
 
-fn load_model(path: &Path) -> Result<NativeModel> {
+pub(crate) fn load_model(path: &Path) -> Result<NativeModel> {
     let mut file = File::open(path).map_err(|error| NeuroError::Io(error.to_string()))?;
     let header = read_header(&mut file)?;
     let vocab = read_vocab(&mut file, header.vocab_offset, header.vocab_len)?;

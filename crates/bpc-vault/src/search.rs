@@ -1,11 +1,11 @@
 use crate::bitplane::BitPlane;
-use crate::fields::{DocFields, doc_fields};
+use crate::fields::{DocFields, cached_docs};
 use crate::queryboost::{QuerySignals, boost, signals};
 use crate::search_activation::activation_map;
-use crate::semantic::{cosine, trigrams};
+use crate::semantic::{Trigram, cosine, trigrams};
 use crate::store::{NodeRef, VaultRef};
 use crate::terms::weighted_active_terms;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
@@ -31,6 +31,9 @@ pub fn layer_tier(layer: u8, id: &str) -> u8 {
 fn layer_weight(layer: u8, id: &str, direct: bool, code_query: bool) -> f64 {
     if is_source_node(layer, id) {
         return if direct { 0.9 } else { 0.12 };
+    }
+    if id.starts_with("l1-stdlib-full-") {
+        return 0.25;
     }
     if id.starts_with("tree-project-") {
         return if code_query { 1.85 } else { 1.15 };
@@ -102,7 +105,7 @@ fn source_direct(node: &NodeRef<'_>, needle: &str, terms: &[String]) -> bool {
 struct QueryContext<'a> {
     needle: &'a str,
     terms: &'a [String],
-    trigrams: &'a BTreeSet<String>,
+    trigrams: &'a std::collections::HashSet<Trigram>,
     signals: &'a QuerySignals,
     now: u64,
 }
@@ -185,12 +188,10 @@ pub fn rank_nodes(view: &VaultRef<'_>, mask: &BitPlane, query: &str, now: u64) -
     let weighted = weighted_active_terms(view, query);
     let term_list: Vec<String> = weighted.iter().map(|(term, _)| term.clone()).collect();
     let count = count_f64(mask.count().max(1));
-    let docs: Vec<DocFields> = mask
+    let all_docs = cached_docs(view);
+    let docs: Vec<&DocFields> = all_docs
         .iter()
-        .filter_map(|index| {
-            let node = view.nodes.get(index)?;
-            Some(doc_fields(node, index))
-        })
+        .filter(|doc| mask.contains(doc.index))
         .collect();
     let total_length: usize = docs.iter().map(|doc| doc.body_len).sum();
     let avgdl = count_f64(total_length.max(1)) / count;
