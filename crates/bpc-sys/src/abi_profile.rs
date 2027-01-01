@@ -5,7 +5,7 @@ use std::path::Path;
 const PROFILE_MAGIC: &[u8; 4] = b"BPP1";
 
 pub fn write_profile(path: &[u8], meta: &[u8], counts: &[u8]) -> i32 {
-    if counts.len() % 8 != 0 {
+    if !counts.len().is_multiple_of(8) {
         return -1;
     }
     let Ok(meta_len) = u32::try_from(meta.len()) else {

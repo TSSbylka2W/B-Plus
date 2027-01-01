@@ -1,23 +1,7 @@
 use super::{Flow, Session};
+use crate::meta::repl_help;
 use crate::stepping::StepMode;
 use bpc_vm::DebugStep;
-
-const HELP_TEXT: &str = "commands:
-  help | h                 show this help
-  continue | c             resume execution until the next breakpoint
-  step | s                 step into the next source line
-  next | n                 step over calls
-  finish | f               run until the current function returns
-  break | b <line>         set a breakpoint at a source line
-  delete | d <line>        remove a breakpoint (delete with no arguments clears all)
-  breakpoints | bl         list breakpoints
-  list | l [line]          list source around a line
-  backtrace | bt           show the call stack
-  locals                   show parameters of the current function
-  regs                     show all virtual registers
-  print | p <name>         print a parameter, $vN, $pc, $line, $depth or $fn
-  disas | dis [radius]     disassemble the current MIR block
-  quit | q                 end the debug session";
 
 impl Session {
     pub(super) fn execute(&mut self, command: &str, step: &DebugStep<'_>) -> Flow {
@@ -28,7 +12,8 @@ impl Session {
         let args = parts.collect::<Vec<&str>>();
         match name {
             "h" | "help" => {
-                self.say(HELP_TEXT);
+                let help = repl_help();
+                self.say(&help);
                 Flow::Wait
             }
             "c" | "continue" | "cont" => {

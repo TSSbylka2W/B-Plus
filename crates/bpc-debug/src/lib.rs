@@ -4,8 +4,10 @@ mod compile;
 mod dap;
 mod info;
 mod json;
+pub mod meta;
 mod repl;
 mod stepping;
+pub mod tools;
 mod view;
 
 pub use compile::{DebugProgram, compile_debug};

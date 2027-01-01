@@ -739,3 +739,12 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-cli: mcp_debug.rs — MCP-инструменты bpc_debug (path, script, breakpoints; транскрипт REPL + вывод + локация ошибки) и bpc_layers (path; все слои текстом) в сервере `bpc.exe mcp` (bpc-coder).
 - Проверки: cargo test -p bpc-debug — 15 ok (session 8, dap 2, view 5); clippy -p bpc-vm -p bpc-debug --all-targets — чисто; smoke на R:: bpc debug/view/dap/mcp; runtime error: `R:\tmp\asrt.bplus:2:5 in main (mir block 0, instr 6): assertion failed`; DAP stopped(exception) -> terminated.
 - Пуш: main -> github (TSSbylka2W) cc050ea, gitlab-main -> origin (bylka2W) 14277fa.
+
+## Этап: MCP-описания дебаггера из единого источника bpc-debug (2027-01-01)
+- bpc-debug/meta.rs: REPL_COMMANDS (help|h ... quit|q), Layer::ALL, repl_help, repl_commands_summary, layers_summary, debug_tool_description, layers_tool_description — единый источник для REPL и MCP.
+- bpc-debug/tools.rs: debug_text, layers_text, build_script, diagnostics_text, Capture — общий раннер debug-сессии для CLI/MCP.
+- bpc-cli/mcp_debug.rs: tool_definitions берёт описания `bpc_debug`/`bpc_layers` из meta::*, исполнение — через tools::*; удалены локальные копии Capture/render_diagnostics/debug_script.
+- bpc-debug/repl/flow.rs: `help` печатает meta::repl_help() вместо константы HELP_TEXT.
+- bpc-sys/abi_profile.rs: `% 8 != 0` -> `!len.is_multiple_of(8)` (clippy manual_is_multiple_of).
+- Проверки: cargo check -p bpc-cli -p bpc-debug --all-targets ok; cargo test -p bpc-debug — 15 ok; release bpc-cli собран на R:, bpc.exe выложен в C:\B-Plus\target\release; smoke `bpc.exe mcp` tools/list: bpc_debug description содержит `help|h, continue|c, ... quit|q`, bpc_layers — `HIR, BIR, MIR, CFG, LLVM IR`; `bpc debug` + `help` печатает meta::repl_help.
+- Примечание: полный `cargo test -p bpc-cli` не завершён — тест new_optimizations (hensel, `bpc run --backend llvm`) висел >10 мин; clippy по всему дереву падает на прежних pedantic-линтах bpc-mir (needless_pass_by_value в opt.rs, missing_const_for_thread_local в opt_scope.rs), не связанных с этапом.
