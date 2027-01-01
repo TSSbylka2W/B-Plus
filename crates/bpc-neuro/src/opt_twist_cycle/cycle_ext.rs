@@ -55,6 +55,7 @@ pub(super) fn summarize(results: &[OptTwistRun]) -> Option<SampleOutcome> {
     Some(SampleOutcome {
         best_reward,
         anchor_reward,
+        best_choices: None,
     })
 }
 

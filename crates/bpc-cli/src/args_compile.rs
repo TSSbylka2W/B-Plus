@@ -36,6 +36,8 @@ where
             }
             "--release" => release = true,
             "--profile" => profile = true,
+            "--auto-tune" => crate::pipeline_policy::set_auto_tune(true),
+            "--harvest" => crate::pipeline_policy::set_harvest(true),
             "--freestanding" => freestanding = true,
             "--opt-report" => opt_report = true,
             "--dry-run" => dry_run = true,

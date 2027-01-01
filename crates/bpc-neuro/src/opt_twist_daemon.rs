@@ -1,8 +1,9 @@
 use crate::opt_twist::OptTwistReport;
 use crate::opt_twist_cache::PolicyCache;
 use crate::opt_twist_curriculum::Curriculum;
-use crate::opt_twist_cycle::{TwistRuntime, run_duel_task};
+use crate::opt_twist_cycle::{TwistRuntime, run_duel_task, run_harvest_duel};
 use crate::opt_twist_hard_cases::HardCases;
+use crate::opt_twist::harvest::{HarvestEntry, HarvestQueue, auto_inject_assets};
 use crate::opt_twist_hemisphere::Lcg;
 use crate::opt_twist_llvm::LlvmOracle;
 use crate::opt_twist_log::log_path_for;
@@ -12,9 +13,23 @@ use crate::opt_twist_synth::build_task;
 use crate::opt_twist_weights::{load_or_seed, save};
 use std::path::Path;
 
+const INJECT_PERIOD: usize = 10;
+const HARVEST_ATTEMPTS: usize = 2;
+
 fn replay_seed(cycle: usize) -> u64 {
     let step = u64::try_from(cycle).unwrap_or(0);
     step.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ 0x464f_4e4f_4e00_0001
+}
+
+fn run_harvest_entry(runtime: &mut TwistRuntime<'_>, entry: &HarvestEntry) -> bool {
+    for _ in 0..HARVEST_ATTEMPTS {
+        match run_harvest_duel(runtime, entry) {
+            Some(reward) if reward > 0 => return true,
+            Some(_) => {}
+            None => return false,
+        }
+    }
+    false
 }
 
 pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
@@ -34,12 +49,15 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
     let mut curriculum = Curriculum::load(root);
     let mut llvm = LlvmOracle::new();
     let mut hard = HardCases::load(root);
+    let mut harvest = HarvestQueue::load(root);
+    let mut pending_wins = 0_usize;
     let total = if iterations == 0 {
         usize::MAX
     } else {
         iterations
     };
     for cycle in 0..total {
+        let harvest_entry = harvest.pop_top();
         let (archetype, difficulty, bits) = curriculum.choose(cycle);
         let task = build_task(&format!("daemon_{cycle}"), archetype, difficulty, bits);
         let hard_task = if hard.len() == 0 {
@@ -50,6 +68,7 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
                 .map(|case| case.task.clone())
         };
         let mut hard_solved = false;
+        let mut harvest_solved = false;
         {
             let mut runtime = TwistRuntime {
                 cycle,
@@ -62,6 +81,9 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
                 report: &mut report,
                 log_path: &log_path,
             };
+            if let Some(entry) = harvest_entry.as_ref() {
+                harvest_solved = run_harvest_entry(&mut runtime, entry);
+            }
             if let Some(reward) = run_duel_task(&mut runtime, &task) {
                 if reward > 0 {
                     hard.record_win(&task.name);
@@ -86,11 +108,21 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
         if hard_solved {
             report.hard_solved = report.hard_solved.saturating_add(1);
         }
+        if hard_solved || harvest_solved {
+            pending_wins = pending_wins.saturating_add(1);
+        }
         save(root, &hemisphere);
         policy.save(root);
         replay.save(root);
         curriculum.save(root);
         hard.save(root);
+        harvest.save(root);
+        if pending_wins >= INJECT_PERIOD {
+            if auto_inject_assets(root) {
+                report.asset_injections = report.asset_injections.saturating_add(1);
+            }
+            pending_wins = 0;
+        }
     }
     report.native_compiles = cache.compiles;
     report.duel_compiles = llvm.compiles;

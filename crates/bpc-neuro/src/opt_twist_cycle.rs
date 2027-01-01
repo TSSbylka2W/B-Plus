@@ -4,7 +4,8 @@ use crate::opt_twist_cache::{PolicyCache, feature_hash};
 use crate::opt_twist_curriculum::Curriculum;
 use crate::opt_twist_eval::{evaluate, lower_failure, lower_unoptimized};
 use crate::opt_twist_graph::extract_graph;
-use crate::opt_twist_hemisphere::{Lcg, OptHemisphere, graph_bucket};
+use crate::opt_twist::harvest::HarvestEntry;
+use crate::opt_twist_hemisphere::{KNOB_COUNT, Lcg, OptHemisphere, graph_bucket};
 use crate::opt_twist_llvm::LlvmOracle;
 use crate::opt_twist_log::{account, append_log};
 use crate::opt_twist_native::NativeCache;
@@ -38,6 +39,7 @@ pub struct TwistRuntime<'a> {
 pub(super) struct SampleOutcome {
     pub(super) best_reward: i64,
     pub(super) anchor_reward: i64,
+    pub(super) best_choices: Option<[usize; KNOB_COUNT]>,
 }
 
 pub(super) fn cycle_seed(cycle: usize, sample: &str) -> u64 {
@@ -180,12 +182,48 @@ fn run_sample(
             out
         }
     };
-    let outcome = summarize(&results);
+    let mut outcome = summarize(&results)?;
+    outcome.best_choices = results
+        .iter()
+        .enumerate()
+        .filter(|(_, result)| result.status == "ok")
+        .max_by_key(|(_, result)| result.reward)
+        .and_then(|(index, _)| actions.get(index))
+        .map(|action| action.decision.choices);
     learn_sample(runtime, &actions, &results, key, bucket);
     for result in results {
         account(runtime.report, result);
     }
-    outcome
+    Some(outcome)
+}
+
+pub(crate) fn run_harvest_duel(
+    runtime: &mut TwistRuntime<'_>,
+    entry: &HarvestEntry,
+) -> Option<i64> {
+    let name = format!("harvest_{}", entry.name);
+    let task = build_task(&name, entry.archetype, entry.difficulty, entry.seed);
+    runtime.report.harvest_runs = runtime.report.harvest_runs.saturating_add(1);
+    let outcome = run_sample(runtime, &task.name, &task.source, Some(&task))?;
+    let reward = outcome.best_reward;
+    runtime.report.duel_runs = runtime.report.duel_runs.saturating_add(1);
+    if reward > 0 {
+        runtime.report.duel_wins = runtime.report.duel_wins.saturating_add(1);
+        runtime.report.harvest_wins = runtime.report.harvest_wins.saturating_add(1);
+        if let Some(choices) = outcome.best_choices {
+            runtime.policy.record(entry.key, choices, reward);
+        }
+    } else {
+        runtime.report.duel_losses = runtime.report.duel_losses.saturating_add(1);
+    }
+    runtime.curriculum.observe(
+        task.archetype,
+        reward,
+        outcome.anchor_reward,
+        reward <= 0,
+    );
+    runtime.report.curriculum_updates = runtime.report.curriculum_updates.saturating_add(1);
+    Some(reward)
 }
 
 pub fn run_duel_task(runtime: &mut TwistRuntime<'_>, task: &SynthTask) -> Option<i64> {

@@ -61,7 +61,7 @@ fn format_report(prefix: &str, report: &OptTwistReport) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "{prefix}: cycles={} runs={} ok={} fail={} improved={} worse={} cached={} native_compiles={} value_skips={} learn={} dpo={} policy_hits={} policy_entries={} replay_stores={} replay_updates={} replay_entries={} synthetic={} duel_runs={} duel_wins={} duel_losses={} duel_compiles={} hard_cases={} hard_solved={} curriculum={} steps={} reward={} before_cost={} after_cost={}",
+        "{prefix}: cycles={} runs={} ok={} fail={} improved={} worse={} cached={} native_compiles={} value_skips={} learn={} dpo={} policy_hits={} policy_entries={} replay_stores={} replay_updates={} replay_entries={} synthetic={} duel_runs={} duel_wins={} duel_losses={} duel_compiles={} hard_cases={} hard_solved={} harvest_runs={} harvest_wins={} injections={} curriculum={} steps={} reward={} before_cost={} after_cost={}",
         report.cycles,
         report.runs,
         report.ok_runs,
@@ -85,6 +85,9 @@ fn format_report(prefix: &str, report: &OptTwistReport) -> String {
         report.duel_compiles,
         report.hard_cases,
         report.hard_solved,
+        report.harvest_runs,
+        report.harvest_wins,
+        report.asset_injections,
         report.curriculum_updates,
         report.hemisphere_steps,
         report.reward_total,

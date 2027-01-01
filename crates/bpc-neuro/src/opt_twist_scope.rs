@@ -1,5 +1,7 @@
 use crate::opt_twist_cache::{PolicyCache, feature_hash};
 use crate::opt_twist_graph::{GraphFeatures, extract_graph};
+use crate::opt_twist::harvest;
+use crate::opt_twist::harvest::HarvestQueue;
 use crate::opt_twist_hemisphere::{Lcg, OptHemisphere};
 use crate::opt_twist_policy::{best_value_decision, options_for};
 use crate::opt_twist_weights::load_or_seed;
@@ -14,19 +16,37 @@ const RAW_BLOCK_BUDGET: usize = 96;
 const SENTINEL: usize = 1_000_000;
 const KEY_MIX: u64 = 0x9e37_79b9_7f4a_7c15;
 
+struct SelectResult {
+    key: u64,
+    options: OptimizeOptions,
+    hit: bool,
+    value: f32,
+}
+
 fn select_graph(
     hemisphere: &OptHemisphere,
     cache: &mut PolicyCache,
     graph: &GraphFeatures,
     extra: u64,
-) -> OptimizeOptions {
+) -> SelectResult {
     let key = feature_hash(&graph.signature()) ^ extra.wrapping_mul(KEY_MIX);
     if let Some(entry) = cache.lookup(key) {
-        return options_for(&entry.choices);
+        return SelectResult {
+            key,
+            options: options_for(&entry.choices),
+            hit: true,
+            value: f32::INFINITY,
+        };
     }
     let mut rng = Lcg::new(key ^ 0x5343_4f50_4500_0001);
     let decision = best_value_decision(hemisphere, graph, &mut rng);
-    options_for(&decision.choices)
+    let value = hemisphere.value(&decision);
+    SelectResult {
+        key,
+        options: options_for(&decision.choices),
+        hit: false,
+        value,
+    }
 }
 
 fn remap_terminator(terminator: &mut Option<MirTerminator>, map: &HashMap<usize, usize>) {
@@ -137,7 +157,7 @@ fn block_policy_for(
 ) -> Option<BlockPolicy> {
     let program = block_program(function, index)?;
     let graph = extract_graph(&program);
-    let options = select_graph(hemisphere, cache, &graph, 0x424c_4f43_4b00_0001);
+    let options = select_graph(hemisphere, cache, &graph, 0x424c_4f43_4b00_0001).options;
     let mut speculate = options.speculate_branches();
     let mut pack = options.pack_scalars();
     if let Some(hits) = hits
@@ -150,13 +170,45 @@ fn block_policy_for(
     Some(BlockPolicy { speculate, pack })
 }
 
+fn hits_total(hits: Option<&[u64]>) -> u64 {
+    hits.map_or(0_u64, |values| {
+        values.iter().copied().fold(0_u64, u64::saturating_add)
+    })
+}
+
+fn loop_hits_total(hits: Option<&[u64]>, nodes: &[usize]) -> u64 {
+    hits.map_or(0_u64, |values| {
+        nodes
+            .iter()
+            .filter_map(|index| values.get(*index))
+            .copied()
+            .fold(0_u64, u64::saturating_add)
+    })
+}
+
 pub fn select_program_policy(
     root: &Path,
     program: &MirProgram,
     profile: Option<&Profile>,
 ) -> ScopePolicy {
+    select_program_policy_with_source(root, program, profile, None)
+}
+
+pub fn select_program_policy_with_source(
+    root: &Path,
+    program: &MirProgram,
+    profile: Option<&Profile>,
+    source_path: Option<&Path>,
+) -> ScopePolicy {
     let hemisphere = load_or_seed(root);
     let mut cache = PolicyCache::load(root);
+    let harvesting = harvest::flag_enabled();
+    let mut harvest_queue = HarvestQueue::load(root);
+    let source = if harvesting {
+        harvest::load_source(source_path)
+    } else {
+        String::new()
+    };
     let mut policy = ScopePolicy::default();
     for function in &program.functions {
         if function.secret {
@@ -168,19 +220,52 @@ pub fn select_program_policy(
             builtins: Vec::new(),
         };
         let graph = extract_graph(&single);
-        let options = select_graph(&hemisphere, &mut cache, &graph, 0);
-        policy.functions.insert(function.name.clone(), options);
+        let selection = select_graph(&hemisphere, &mut cache, &graph, 0);
+        policy
+            .functions
+            .insert(function.name.clone(), selection.options);
         let hits = profile.and_then(|value| value.hits(&function.name));
+        if harvesting {
+            harvest::maybe_push(
+                &mut harvest_queue,
+                &function.name,
+                harvest::KIND_FUNCTION,
+                hits_total(hits),
+                selection.key,
+                selection.hit,
+                selection.value,
+                &graph,
+                &source,
+            );
+        }
         for item in bpc_mir::find_loops(function) {
             let loop_graph = extract_graph(&loop_program(function, &item));
-            let loop_options = select_graph(
+            let loop_selection = select_graph(
                 &hemisphere,
                 &mut cache,
                 &loop_graph,
                 u64::try_from(item.header).unwrap_or(0),
             );
-            let adjusted =
-                adjust_loop_profile(loop_options, hits, &item, function.blocks.len());
+            if harvesting {
+                let loop_name = format!("{}#loop{}", function.name, item.header);
+                harvest::maybe_push(
+                    &mut harvest_queue,
+                    &loop_name,
+                    harvest::KIND_LOOP,
+                    loop_hits_total(hits, &item.nodes),
+                    loop_selection.key,
+                    loop_selection.hit,
+                    loop_selection.value,
+                    &loop_graph,
+                    &source,
+                );
+            }
+            let adjusted = adjust_loop_profile(
+                loop_selection.options,
+                hits,
+                &item,
+                function.blocks.len(),
+            );
             policy
                 .loops
                 .insert((function.name.clone(), item.header), adjusted);
@@ -193,6 +278,9 @@ pub fn select_program_policy(
                 policy.blocks.insert((function.name.clone(), index), block);
             }
         }
+    }
+    if harvesting {
+        harvest_queue.save(root);
     }
     policy
 }

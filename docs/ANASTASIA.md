@@ -722,3 +722,12 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bplus-vscode: debuggers "bplus" (bpc dap <file>), breakpoints для bplus, registerDebugAdapterDescriptorFactory в extension.ts, package.json debuggers.
 - Проверки: cargo clippy -p bpc-debug --all-targets --no-deps -- -D warnings — чисто; cargo test -p bpc-debug — 11 ok (session 6, dap 1, view 4); bpc debug/view/dap smoke на RAM-диске R: — ok.
 - Пуш: main -> github (TSSbylka2W) a8c2099, gitlab-main -> origin (bylka2W) 5cc262e.
+
+## Этап: снежный ком — Auto-Harvest BHQ1, auto-tune 4 микро-шота, авто-инъекция ассетов (2027-01-01)
+- bpc-neuro/opt_twist/harvest.rs + harvest/codec.rs: очередь `.bpc/opt_harvest.queue` (BHQ1: key/name/kind/hits/value/archetype/difficulty/seed/source + GraphFeatures snapshot), dedup по key с max hits, приоритетная выдача pop_top, лимит 256 записей, `BPC_OPT_HARVEST=1`/`--harvest` через thread-local `set_enabled`, `auto_inject_assets` копирует `.bpc/opt_hemisphere.bin` + `.bpc/opt_policy_cache.bin` в `crates/bpc-neuro/assets/`.
+- opt_twist_scope.rs: `select_graph` возвращает `SelectResult { key, options, hit, value }`, `select_program_policy_with_source` (обёртка `select_program_policy` сохранена), хук harvest при hits > 100 и (miss или value < 0) для функций и циклов.
+- opt_twist/autotune.rs: `auto_tune_program` — 4 in-process JIT микро-шота на горячих функциях (PGO hits > 100) с недоверенным кэшем (reward <= 0), победитель пишется в PolicyCache + обновление весов, кэш сохраняется до `select_program_policy`.
+- opt_twist_cycle.rs/cycle_ext.rs: `run_harvest_duel` (sparring через существующий evaluate_duel), `SampleOutcome.best_choices`; `run_duel_daemon` в начале итерации снимает верх очереди, считает harvest_runs/wins, каждые 10 побед вызывает auto_inject_assets (asset_injections).
+- bpc-cli: pipeline_policy `set_auto_tune`/`set_harvest`/`auto_tune_enabled`, вызов auto_tune_program при `--release` + `--auto-tune`; args_compile флаги `--harvest`, `--auto-tune`; neuro_opt_twist печатает harvest_runs/harvest_wins/injections.
+- Проверки: cargo check -p bpc-neuro -p bpc-cli — чисто; `bpc build benchmarks/mixed_pipeline.bplus --release --harvest` -> `.bpc/opt_harvest.queue` 5 записей (41804 B); `neuro duel-daemon --iterations 12` -> harvest_runs=2 harvest_wins=2, очередь 0; `--auto-tune` -> кэш 992 -> 1122 B, вывод 1193249301/650648/458357 совпадает.
+- benchmarks/rust/mixed_pipeline.rs — Rust-аналог mixed_pipeline для сравнения (B+ median 311 ms vs rustc -O3 -C target-cpu=native 258.6 ms).

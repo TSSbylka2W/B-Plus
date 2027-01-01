@@ -10,7 +10,20 @@ const MODE_RELEASE: u8 = 2;
 thread_local! {
     static LAST_PROTECTION: Cell<u8> = const { Cell::new(0) };
     static COMPILE_MODE: Cell<u8> = const { Cell::new(0) };
+    static AUTO_TUNE: Cell<bool> = const { Cell::new(false) };
     static ACTIVE_PROFILE: RefCell<Option<HashMap<String, Vec<u64>>>> = const { RefCell::new(None) };
+}
+
+pub fn set_auto_tune(enabled: bool) {
+    AUTO_TUNE.with(|cell| cell.set(enabled));
+}
+
+pub fn auto_tune_enabled() -> bool {
+    AUTO_TUNE.with(|cell| cell.get())
+}
+
+pub fn set_harvest(enabled: bool) {
+    bpc_neuro::opt_twist::set_harvest_enabled(enabled);
 }
 
 pub fn profile_hits_snapshot() -> Option<HashMap<String, Vec<u64>>> {
@@ -96,7 +109,6 @@ fn scope_mask(program: &MirProgram, policy: &ScopePolicy) -> u8 {
 
 pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<Diagnostic>> {
     let root = workspace_root();
-    let options = bpc_neuro::opt_twist::select_options(&root, mir);
     let instrument = profile_instrument_enabled();
     let profile = if !instrument && release_profile_enabled() {
         bpc_mir::load_profile(&root.join(".bpc").join("profile.bin")).ok()
@@ -104,9 +116,18 @@ pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<
         None
     };
     publish_profile(profile.as_ref());
+    if auto_tune_enabled() && release_profile_enabled() {
+        let _ = bpc_neuro::opt_twist::auto_tune_program(&root, mir, profile.as_ref());
+    }
+    let options = bpc_neuro::opt_twist::select_options(&root, mir);
     let empty = bpc_mir::Profile::new();
     let active_profile = profile.as_ref().unwrap_or(&empty);
-    let scope = bpc_neuro::opt_twist::select_program_policy(&root, mir, profile.as_ref());
+    let scope = bpc_neuro::opt_twist::select_program_policy_with_source(
+        &root,
+        mir,
+        profile.as_ref(),
+        Some(std::path::Path::new(file)),
+    );
     let backup = mir.clone();
     bpc_mir::optimize_program_with_scope(mir, active_profile, scope.clone());
     if bpc_mir::verify_program(mir, file).is_ok() {
