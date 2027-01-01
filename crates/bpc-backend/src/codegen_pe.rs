@@ -11,7 +11,7 @@ use crate::x64::{AluOp, Assembler, Code, Reg};
 use bpc_mir::MirProgram;
 
 pub fn compile_pe(program: &MirProgram) -> Result<Vec<u8>, BackendError> {
-    compile_pe_inner(program, None)
+    compile_pe_inner(program, StartMode::Program)
 }
 
 pub fn compile_pe_bench(
@@ -20,20 +20,48 @@ pub fn compile_pe_bench(
     warmup: u32,
 ) -> Result<Vec<u8>, BackendError> {
     let spec = crate::codegen_pe_bench::BenchSpec { entry, warmup };
-    compile_pe_inner(program, Some(&spec))
+    compile_pe_inner(program, StartMode::Bench(&spec))
 }
 
-fn compile_pe_inner(
-    program: &MirProgram,
-    bench: Option<&crate::codegen_pe_bench::BenchSpec<'_>>,
-) -> Result<Vec<u8>, BackendError> {
+pub enum StartMode<'a> {
+    Program,
+    Bench(&'a crate::codegen_pe_bench::BenchSpec<'a>),
+    JitBench(&'a crate::codegen_pe_bench::BenchSpec<'a>),
+}
+
+pub struct Assembled {
+    pub code: Code,
+    pub entry: usize,
+    pub descriptor: usize,
+    pub iat: usize,
+    pub data_offset: usize,
+    pub slots: Vec<(usize, &'static str, &'static str)>,
+}
+
+fn compile_pe_inner(program: &MirProgram, mode: StartMode<'_>) -> Result<Vec<u8>, BackendError> {
+    let mut assembled = assemble(program, mode)?;
+    patch(&mut assembled.code)?;
+    let import = Import {
+        rva: rva(assembled.descriptor)?,
+        size: imports::DESCRIPTOR_SIZE,
+    };
+    let table = Import {
+        rva: rva(assembled.iat)?,
+        size: imports::IAT_SIZE,
+    };
+    pe::image(&assembled.code.bytes, assembled.entry, import, table)
+        .ok_or_else(|| BackendError::new("image layout overflow"))
+}
+
+pub fn assemble(program: &MirProgram, mode: StartMode<'_>) -> Result<Assembled, BackendError> {
     let mut asm = Assembler::new();
     let mut layout = Layout::new(program, &mut asm);
     let imports = Imports::new(&mut asm);
     let network = imports::uses_network(program);
     let helper = asm.label();
-    match bench {
-        Some(spec) => crate::codegen_pe_bench::emit_start_bench(
+    match &mode {
+        StartMode::Program => emit_start(&mut asm, &layout, program, &imports, network)?,
+        StartMode::Bench(spec) => crate::codegen_pe_bench::emit_start_bench(
             &mut asm,
             &layout,
             program,
@@ -41,7 +69,14 @@ fn compile_pe_inner(
             network,
             spec,
         )?,
-        None => emit_start(&mut asm, &layout, program, &imports, network)?,
+        StartMode::JitBench(spec) => crate::codegen_pe_bench::emit_start_bench_jit(
+            &mut asm,
+            &layout,
+            program,
+            &imports,
+            network,
+            spec,
+        )?,
     }
     for function in &program.functions {
         let label = layout
@@ -82,26 +117,42 @@ fn compile_pe_inner(
         layout.line_buffer(),
         Reg::Rcx,
     );
+    let jit = matches!(mode, StartMode::JitBench(_));
+    let data_offset = if jit {
+        let remainder = asm.len() % 4096;
+        let pad = if remainder == 0 { 0 } else { 4096 - remainder };
+        asm.data(&vec![0; pad]);
+        asm.len()
+    } else {
+        0
+    };
     layout.bind_data(&mut asm, program);
     let padding = 0_usize.wrapping_sub(asm.len()) & 7;
     asm.data(&vec![0; padding]);
-    imports.emit(&mut asm, network);
+    if jit {
+        imports.emit_jit(&mut asm);
+    } else {
+        imports.emit(&mut asm, network);
+    }
     let start = layout.start();
-    let mut code = asm.finish();
-    patch(&mut code)?;
-    let entry = label_offset(&code, start)?;
-    let descriptor = label_offset(&code, imports.descriptor)?;
-    let iat = label_offset(&code, imports.get_std_handle)?;
-    let import = Import {
-        rva: rva(descriptor)?,
-        size: imports::DESCRIPTOR_SIZE,
-    };
-    let table = Import {
-        rva: rva(iat)?,
-        size: imports::IAT_SIZE,
-    };
-    pe::image(&code.bytes, entry, import, table)
-        .ok_or_else(|| BackendError::new("image layout overflow"))
+    let descriptor = imports.descriptor;
+    let iat = imports.get_std_handle;
+    let slots = imports.slot_bindings();
+    let code = asm.finish();
+    let mut resolved = Vec::new();
+    for (slot, module, symbol) in slots {
+        if let Some(offset) = code.labels.get(slot).copied() {
+            resolved.push((offset, module, symbol));
+        }
+    }
+    Ok(Assembled {
+        entry: label_offset(&code, start)?,
+        descriptor: label_offset(&code, descriptor)?,
+        iat: label_offset(&code, iat)?,
+        data_offset,
+        slots: resolved,
+        code,
+    })
 }
 
 fn emit_start(

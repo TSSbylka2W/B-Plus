@@ -48,12 +48,15 @@ pub fn train_cpu(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport {
 }
 
 pub fn train_brain(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport {
-    if model.shape.neurons >= 256
+    let report = if model.shape.neurons >= 256
         && let Ok(report) = crate::gpu_brain_store::train_gpu(model, ops)
     {
-        return report;
-    }
-    train_cpu(model, ops)
+        report
+    } else {
+        train_cpu(model, ops)
+    };
+    crate::gpu_resident::invalidate_token_logits();
+    report
 }
 
 pub fn apply_token_rewards(

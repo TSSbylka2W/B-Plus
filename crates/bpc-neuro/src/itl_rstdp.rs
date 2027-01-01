@@ -131,13 +131,12 @@ mod tests {
         };
         let decision = assess_reward(&reward);
         assert!(decision.admitted, "{decision:?}");
-        assert_eq!(
-            assess_reward(&Reward {
+        assert!(
+            !assess_reward(&Reward {
                 progress_milli: 100,
                 ..Reward::default()
             })
-            .admitted,
-            false
+            .admitted
         );
     }
 

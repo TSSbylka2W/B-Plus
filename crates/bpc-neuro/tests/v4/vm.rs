@@ -1,4 +1,4 @@
-use super::support::{check_baseline, check_seed_source, random_seed};
+﻿use super::support::{check_baseline, check_seed_source, random_seed};
 use bpc_neuro::neuro_agent::{AgentTask, QualityPolicy};
 use bpc_neuro::verify_pool::CodeLanguage;
 
@@ -43,7 +43,7 @@ pub const REFERENCE_VM: &str = r"pub fn __FN__(transitions: &[[u8; 4]; 8], outpu
 }
 ";
 
-pub const TEST_VM: &str = r#"#[cfg(test)]
+pub const TEST_VM: &str = r"#[cfg(test)]
 mod __bpc_v4_vm_tests {
     use super::*;
 
@@ -133,7 +133,7 @@ mod __bpc_v4_vm_tests {
         );
     }
 }
-"#;
+";
 
 pub fn task(seed: u64) -> (AgentTask, String) {
     let fn_name = format!("mealy_trace_{seed:016x}");

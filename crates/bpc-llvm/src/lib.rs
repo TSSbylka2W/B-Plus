@@ -51,6 +51,9 @@ mod ssa_cfg;
 mod ssa_live;
 mod support;
 
+pub use context::{
+    LOOP_PROTECT_UNROLL, LOOP_PROTECT_VECTORIZE, loop_protection, set_loop_protection,
+};
 pub use driver::{clang_available, clang_program, compile_ir, compile_ir_release};
 pub use error::LlvmError;
 

@@ -58,15 +58,20 @@ fn run_sample(name: &str, build: TaskBuilder, base: u64, sample: usize) -> Strin
 }
 
 #[test]
-fn hard_v2_suite_metrics() {
+fn hard_v2_oracles_sanity() {
     let base = v2::support::random_seed();
-    let samples = bench_seeds();
     v2::tlv::verify_oracles(base);
     v2::bitplane::verify_oracles(base);
     v2::btree::verify_oracles(base);
     v2::conv::verify_oracles(base);
     v2::graph::verify_oracles(base);
     v2::ring::verify_oracles(base);
+}
+
+#[test]
+fn hard_v2_suite_metrics() {
+    let base = v2::support::random_seed();
+    let samples = bench_seeds();
     let tasks: [(&str, TaskBuilder); 6] = [
         ("tlv", v2::tlv::task),
         ("bits", v2::bitplane::task),
@@ -84,10 +89,7 @@ fn hard_v2_suite_metrics() {
             })
             .collect::<Vec<(usize, String)>>()
     };
-    let results = match bench_pool::pool() {
-        Some(pool) => pool.install(work),
-        None => work(),
-    };
+    let results = bench_pool::pool().map_or_else(work, |pool| pool.install(work));
     let mut pass1_sum = 0.0_f64;
     let mut pass8_sum = 0.0_f64;
     let mut nn_total = 0_usize;

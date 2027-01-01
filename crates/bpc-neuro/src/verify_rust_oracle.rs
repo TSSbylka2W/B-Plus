@@ -23,6 +23,53 @@ fn cache_key(text: &str) -> u64 {
     hasher.finish()
 }
 
+pub fn verify_rust_precheck(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
+    let Some(tests) = rust_test_module(task) else {
+        return vec![io::error_diagnostic(
+            "E-ORACLE-TEST",
+            "no explicit test and signature cannot be auto-tested",
+            source.len(),
+        )];
+    };
+    if let Some(diag) = crate::verify_rust::check_rust_syntax(source)
+        .into_iter()
+        .next()
+    {
+        return vec![diag];
+    }
+    let combined = format!("{source}\n{tests}\n");
+    let key = cache_key(&format!("precheck\n{:?}\n{combined}", task.quality));
+    if let Ok(guard) = oracle_cache().lock()
+        && let Some(hit) = guard.get(&key)
+    {
+        return hit.clone();
+    }
+    let Some(dir) = io::oracle_dir() else {
+        return vec![io::error_diagnostic(
+            "E-ORACLE-IO",
+            "cannot create rust oracle directory",
+            source.len(),
+        )];
+    };
+    let _gate = io::acquire();
+    let id = ORACLE_ID.fetch_add(1, Ordering::Relaxed);
+    let stem = format!("pre_{}_{id}", std::process::id());
+    let rs_path = dir.join(format!("{stem}.rs"));
+    if let Err(error) = fs::write(&rs_path, combined.as_bytes()) {
+        return vec![io::error_diagnostic(
+            "E-ORACLE-IO",
+            &format!("cannot write rust precheck source: {error}"),
+            source.len(),
+        )];
+    }
+    let diagnostics = io::precheck_rust(source.len(), &stem, &rs_path, &dir);
+    let _ = fs::remove_file(&rs_path);
+    if let Ok(mut guard) = oracle_cache().lock() {
+        guard.insert(key, diagnostics.clone());
+    }
+    diagnostics
+}
+
 pub fn verify_rust_oracle(task: &AgentTask, source: &str) -> Vec<VerifyDiagnostic> {
     let Some(tests) = rust_test_module(task) else {
         return vec![io::error_diagnostic(

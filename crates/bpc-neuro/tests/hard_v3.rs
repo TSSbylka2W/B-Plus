@@ -176,10 +176,7 @@ fn hard_v3_suite_metrics() {
             })
             .collect::<Vec<(usize, String)>>()
     };
-    let results = match bench_pool::pool() {
-        Some(pool) => pool.install(work),
-        None => work(),
-    };
+    let results = bench_pool::pool().map_or_else(work, |pool| pool.install(work));
     for (index, case) in CASES.iter().enumerate() {
         let mut successes = 0_usize;
         let mut nn_solved = 0_usize;

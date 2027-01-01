@@ -7,6 +7,7 @@ param(
     [switch]$NoRust,
     [string]$OutFile = ""
 )
+$env:CARGO_INCREMENTAL = "0"
 
 $ErrorActionPreference = "Stop"
 

@@ -1,3 +1,4 @@
+use crate::opt_twist_graph::EDGE_KINDS;
 use crate::opt_twist_hemisphere::{
     CHOICE_COUNTS, Decision, KNOB_COUNT, MAX_CHOICES, OptHemisphere,
 };
@@ -54,6 +55,13 @@ impl OptHemisphere {
                 let delta = lr * 0.5 * advantage * row_grad * (decision.energy[col] - 0.5);
                 self.callosum[row][col] =
                     (self.callosum[row][col] + delta).clamp(-CALLOSUM_LIMIT, CALLOSUM_LIMIT);
+            }
+        }
+        for kind in 0..EDGE_KINDS {
+            for axis in 0..AXES {
+                let delta = lr * 0.2 * advantage * (decision.attn[axis] - 0.5);
+                self.edge_attn[kind][axis] =
+                    (self.edge_attn[kind][axis] + delta).clamp(-WEIGHT_LIMIT, WEIGHT_LIMIT);
             }
         }
     }

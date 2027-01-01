@@ -1,0 +1,261 @@
+use crate::brain_distill_eval::{LogitSource, advance, best_other, pre_key};
+use crate::brain_model::BrainModel;
+use crate::code_tokenizer::CodeTokenizer;
+use crate::gpu_brain::{BrainOp, train_brain};
+use crate::u32_to_usize;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const GROUP_SIZE: usize = 32;
+pub const STUB_REWARD_MILLI: i32 = -1000;
+pub const COMPILE_CLEAN_REWARD_MILLI: i32 = 500;
+pub const TESTS_REWARD_MILLI: i32 = 2000;
+const MARGIN: i64 = 32;
+const MAX_LAYERS: usize = 4;
+
+#[derive(Clone, Debug, Default)]
+pub struct GrpoSample {
+    pub source: String,
+    pub reward_milli: i32,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct GrpoReport {
+    pub group: usize,
+    pub mean_reward_milli: i32,
+    pub advantage_sum: i64,
+    pub ops: usize,
+    pub updates: usize,
+    pub backend: String,
+}
+
+fn deposit(map: &mut BTreeMap<(usize, usize), i32>, key: (usize, usize), delta: i32) {
+    if delta == 0 {
+        return;
+    }
+    let entry = map.entry(key).or_insert(0);
+    *entry = entry.saturating_add(delta);
+}
+
+pub fn dense_reward_milli(stub: bool, compile_clean: bool, passed_ratio_milli: i32) -> i32 {
+    if stub {
+        return STUB_REWARD_MILLI;
+    }
+    if !compile_clean {
+        return -COMPILE_CLEAN_REWARD_MILLI;
+    }
+    let ratio = i64::from(passed_ratio_milli.clamp(0, 1000));
+    let spread = i64::from(TESTS_REWARD_MILLI.saturating_sub(COMPILE_CLEAN_REWARD_MILLI));
+    let value = i64::from(COMPILE_CLEAN_REWARD_MILLI).saturating_add(spread * ratio / 1000);
+    i32::try_from(value).unwrap_or(TESTS_REWARD_MILLI)
+}
+
+pub fn granular_reward_milli(
+    stub: bool,
+    compile_clean: bool,
+    passed_ratio_milli: i32,
+    params_used: usize,
+    has_branch: bool,
+    has_loop: bool,
+) -> i32 {
+    if stub {
+        return STUB_REWARD_MILLI;
+    }
+    let base = if compile_clean {
+        COMPILE_CLEAN_REWARD_MILLI
+    } else {
+        -COMPILE_CLEAN_REWARD_MILLI
+    };
+    let used = i32::try_from(params_used).unwrap_or(0).clamp(0, 16) * 60;
+    let branches = if has_branch { 40 } else { 0 };
+    let loops = if has_loop { 40 } else { 0 };
+    let ratio = i64::from(passed_ratio_milli.clamp(0, 1000));
+    let spread = i64::from(TESTS_REWARD_MILLI.saturating_sub(COMPILE_CLEAN_REWARD_MILLI));
+    let tests = if compile_clean {
+        spread * ratio / 1000
+    } else {
+        0
+    };
+    let value = i64::from(base)
+        .saturating_add(i64::from(used))
+        .saturating_add(i64::from(branches))
+        .saturating_add(i64::from(loops))
+        .saturating_add(tests);
+    i32::try_from(value).unwrap_or(base)
+}
+
+pub fn group_advantages(rewards_milli: &[i32]) -> Vec<i32> {
+    if rewards_milli.is_empty() {
+        return Vec::new();
+    }
+    let sum: i64 = rewards_milli.iter().map(|&value| i64::from(value)).sum();
+    let count = i64::try_from(rewards_milli.len()).unwrap_or(1).max(1);
+    let mean = sum / count;
+    rewards_milli
+        .iter()
+        .map(|&value| {
+            let diff = i64::from(value).saturating_sub(mean);
+            i32::try_from(diff).unwrap_or(0)
+        })
+        .collect()
+}
+
+fn update_layers(model: &BrainModel) -> Vec<usize> {
+    let all = model.response_layers();
+    let start = all.len().saturating_sub(MAX_LAYERS);
+    all.get(start..).map_or_else(Vec::new, <[usize]>::to_vec)
+}
+
+pub fn source_tokens(tokenizer: &CodeTokenizer, source: &str) -> Vec<u32> {
+    tokenizer.encode(source).into_iter().take(64).collect()
+}
+
+fn accumulate_tokens(
+    tokens: &[u32],
+    advantage: i32,
+    logits_source: &LogitSource<'_>,
+    model: &BrainModel,
+    vocab: usize,
+    layers: &[usize],
+    map: &mut BTreeMap<(usize, usize), i32>,
+) {
+    let n = model.shape.neurons;
+    if n == 0 || tokens.is_empty() || advantage == 0 || layers.is_empty() {
+        return;
+    }
+    let sign = advantage.signum();
+    let magnitude = (advantage.abs() / 100).clamp(1, 8) * sign;
+    let mut logits = logits_source.base(&[], vocab);
+    if logits.len() != vocab {
+        return;
+    }
+    let mut pre_keys: BTreeSet<usize> = BTreeSet::new();
+    let rows = logits_source.rows_for(tokens, 0, vocab);
+    for (index, (&target, row)) in tokens.iter().zip(rows).enumerate() {
+        let target_index = u32_to_usize(target);
+        let Some(&target_logit) = logits.get(target_index) else {
+            break;
+        };
+        let (competitor, competitor_logit) = best_other(&logits, target);
+        let gap = target_logit
+            .saturating_sub(competitor_logit)
+            .saturating_mul(i64::from(sign));
+        if gap < MARGIN {
+            let target_post = target_index % n;
+            let competitor_post = competitor % n;
+            for &pre in &pre_keys {
+                for &layer in layers {
+                    let row_index = pre.saturating_mul(n);
+                    deposit(map, (layer, row_index.saturating_add(target_post)), magnitude);
+                    deposit(
+                        map,
+                        (layer, row_index.saturating_add(competitor_post)),
+                        -magnitude,
+                    );
+                }
+            }
+        }
+        advance(&mut logits, row);
+        pre_keys.insert(pre_key(target, index, n));
+    }
+}
+
+fn into_ops(map: BTreeMap<(usize, usize), i32>, max_delta: i32) -> Vec<BrainOp> {
+    let bound = max_delta.max(1);
+    map.into_iter()
+        .filter_map(|((layer, index), delta)| {
+            let clamped = delta.clamp(-bound, bound);
+            (clamped != 0).then_some(BrainOp {
+                layer,
+                index,
+                delta: clamped,
+            })
+        })
+        .collect()
+}
+
+pub fn grpo_update(
+    model: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    samples: &[GrpoSample],
+    max_delta: i32,
+) -> GrpoReport {
+    let mut report = GrpoReport::default();
+    let vocab = tokenizer.len();
+    let n = model.shape.neurons;
+    let group = samples.len().min(GROUP_SIZE);
+    if group == 0 || vocab == 0 || n == 0 {
+        return report;
+    }
+    let rewards: Vec<i32> = samples
+        .iter()
+        .take(group)
+        .map(|sample| sample.reward_milli)
+        .collect();
+    let advantages = group_advantages(&rewards);
+    let layers = update_layers(model);
+    let total_reward: i64 = rewards.iter().map(|&value| i64::from(value)).sum();
+    report.group = group;
+    report.mean_reward_milli =
+        i32::try_from(total_reward / i64::try_from(group).unwrap_or(1).max(1)).unwrap_or(0);
+    let mut map = BTreeMap::new();
+    let mut advantage_sum = 0_i64;
+    {
+        let logits_source = LogitSource::new(model, vocab);
+        for (sample, advantage) in samples
+            .iter()
+            .take(group)
+            .zip(advantages.iter().copied())
+        {
+            advantage_sum = advantage_sum.saturating_add(i64::from(advantage));
+            let tokens = source_tokens(tokenizer, &sample.source);
+            accumulate_tokens(
+                &tokens,
+                advantage,
+                &logits_source,
+                model,
+                vocab,
+                &layers,
+                &mut map,
+            );
+        }
+    }
+    report.advantage_sum = advantage_sum;
+    let ops = into_ops(map, max_delta);
+    report.ops = ops.len();
+    if ops.is_empty() {
+        "no-ops".clone_into(&mut report.backend);
+        return report;
+    }
+    let trained = train_brain(model, &ops);
+    report.updates = trained.updates;
+    report.backend = trained.backend;
+    report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        COMPILE_CLEAN_REWARD_MILLI, STUB_REWARD_MILLI, TESTS_REWARD_MILLI, dense_reward_milli,
+        group_advantages,
+    };
+
+    #[test]
+    fn dense_reward_hits_stub_compile_and_full_test_levels() {
+        assert_eq!(dense_reward_milli(true, true, 1000), STUB_REWARD_MILLI);
+        assert_eq!(
+            dense_reward_milli(false, true, 0),
+            COMPILE_CLEAN_REWARD_MILLI
+        );
+        assert_eq!(dense_reward_milli(false, true, 1000), TESTS_REWARD_MILLI);
+        assert_eq!(dense_reward_milli(false, true, 500), 1250);
+    }
+
+    #[test]
+    fn advantages_centered_on_group_mean() {
+        let advantages = group_advantages(&[-1000, 500, 2000, 2000]);
+        let sum: i32 = advantages.iter().sum();
+        assert_eq!(sum, 0);
+        assert!(advantages[0] < 0);
+        assert_eq!(advantages[3], 2000 - 875);
+    }
+}

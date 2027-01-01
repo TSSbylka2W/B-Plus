@@ -198,6 +198,7 @@ dependencies = [
  "bpc-diagnostics",
  "bpc-hir",
  "bpc-lexer",
+ "bpc-llvm",
  "bpc-mir",
  "bpc-parser",
  "bpc-resolver",

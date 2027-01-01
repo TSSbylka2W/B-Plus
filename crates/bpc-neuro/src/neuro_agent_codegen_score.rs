@@ -123,6 +123,13 @@ pub fn rank_candidates(
     axes: &CompilerAxes,
     candidates: Vec<String>,
 ) -> Vec<String> {
+    let tokenized: Vec<Vec<u32>> = candidates
+        .iter()
+        .map(|source| request.tokenizer.encode(source))
+        .collect();
+    let gpu_scores = crate::gpu_resident::token_logits(request.brain, request.tokenizer.len())
+        .and_then(|gpu| gpu.candidate_scores(&tokenized).ok())
+        .filter(|scores| scores.len() == candidates.len());
     let mut scored: Vec<(i64, usize, String)> = candidates
         .into_iter()
         .enumerate()
@@ -142,7 +149,10 @@ pub fn rank_candidates(
             } else {
                 0_i64
             };
-            let brain = snn_score(request.brain, request.tokenizer, &source);
+            let brain = gpu_scores.as_ref().map_or_else(
+                || snn_score(request.brain, request.tokenizer, &source),
+                |scores| scores.get(index).copied().unwrap_or(0),
+            );
             let attention = attention_score(state, index, request.tokenizer, axes, &source);
             let seed = hash_text(&request.task.signature)
                 .wrapping_add(usize_to_u32(request.salt))

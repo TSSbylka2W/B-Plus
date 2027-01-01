@@ -120,7 +120,7 @@ mod opt_multiversion_shape;
 mod opt_parity;
 mod opt_partial_eval;
 mod opt_partial_eval_clone;
-mod opt_options;
+mod opt_options; mod opt_pack_scalars; mod opt_speculate;
 mod opt_pgo;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;

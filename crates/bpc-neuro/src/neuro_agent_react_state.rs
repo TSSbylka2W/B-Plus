@@ -16,6 +16,7 @@ pub struct ReactBuffers {
     pub feedback: Vec<VerifyDiagnostic>,
     pub last_code: String,
     pub last_diag: String,
+    pub last_diag_sig: String,
     pub last_reward: i32,
     pub last_backend: String,
     pub last_updates: usize,
@@ -30,6 +31,7 @@ impl Default for ReactBuffers {
             feedback: Vec::new(),
             last_code: String::new(),
             last_diag: String::new(),
+            last_diag_sig: String::new(),
             last_reward: -4000,
             last_backend: String::from("cpu-reference"),
             last_updates: 0,
@@ -37,6 +39,15 @@ impl Default for ReactBuffers {
             executed: 0,
         }
     }
+}
+
+fn diagnostics_signature(diagnostics: &[VerifyDiagnostic]) -> String {
+    diagnostics
+        .iter()
+        .take(2)
+        .map(|item| item.code.clone())
+        .collect::<Vec<String>>()
+        .join(" | ")
 }
 
 fn record_failure(
@@ -47,11 +58,15 @@ fn record_failure(
     buffers: &mut ReactBuffers,
 ) -> bool {
     let chosen = if text.trim().is_empty() { fallback } else { text };
-    let repeated = buffers.last_code == best_source && buffers.last_diag == chosen;
+    let signature = diagnostics_signature(&diagnostics);
+    let same_signature = !signature.is_empty() && buffers.last_diag_sig == signature;
+    let repeated =
+        same_signature || (buffers.last_code == best_source && buffers.last_diag == chosen);
     buffers.feedback = diagnostics;
     buffers.feedback_text = crate::neuro_agent_refine::feedback_context(chosen, best_source);
     best_source.clone_into(&mut buffers.last_code);
     chosen.clone_into(&mut buffers.last_diag);
+    buffers.last_diag_sig = signature;
     repeated
 }
 

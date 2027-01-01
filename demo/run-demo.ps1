@@ -1,6 +1,7 @@
 param(
     [string]$Bpc = "C:\B-Plus\target\debug\bpc.exe"
 )
+$env:CARGO_INCREMENTAL = "0"
 
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path

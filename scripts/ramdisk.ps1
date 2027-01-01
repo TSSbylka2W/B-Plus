@@ -15,6 +15,7 @@ foreach ($dir in 'R:\tmp', 'R:\bpc-target', 'R:\bpc-blockwise') {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
 }
 setx CARGO_TARGET_DIR 'R:\bpc-target' | Out-Null
+setx CARGO_INCREMENTAL '0' | Out-Null
 setx TEMP 'R:\tmp' | Out-Null
 setx TMP 'R:\tmp' | Out-Null
 setx BPC_BLOCKWISE_DIR 'R:\bpc-blockwise' | Out-Null

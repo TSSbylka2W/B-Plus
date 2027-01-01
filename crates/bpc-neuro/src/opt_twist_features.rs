@@ -4,17 +4,17 @@ use bpc_parser::ast::BinaryOp;
 pub const FEATURE_DIM: usize = 16;
 const CATEGORIES: usize = 12;
 
-fn to_f32(value: usize) -> f32 {
+pub fn to_f32(value: usize) -> f32 {
     let capped = value.min(usize::from(u16::MAX));
     f32::from(u16::try_from(capped).unwrap_or(u16::MAX))
 }
 
-fn scaled(value: usize, full: usize) -> f32 {
+pub fn scaled(value: usize, full: usize) -> f32 {
     let denom = full.max(1);
     (to_f32(value.min(denom)) / to_f32(denom)).clamp(0.0, 1.0)
 }
 
-fn successors(block: &MirBlock) -> Vec<usize> {
+pub fn successors(block: &MirBlock) -> Vec<usize> {
     match &block.terminator {
         Some(MirTerminator::Goto(target)) => vec![target.index()],
         Some(MirTerminator::Branch {
@@ -26,7 +26,7 @@ fn successors(block: &MirBlock) -> Vec<usize> {
     }
 }
 
-fn reachability(program: &MirProgram) -> Vec<Vec<Vec<bool>>> {
+pub fn reachability(program: &MirProgram) -> Vec<Vec<Vec<bool>>> {
     let mut per_function = Vec::with_capacity(program.functions.len());
     for function in &program.functions {
         let count = function.blocks.len();

@@ -44,7 +44,7 @@ pub fn apply_diamond(function: &mut MirFunction, plan: Diamond) {
     head.terminator = Some(MirTerminator::Goto(MirBlockId::new(plan.merge)));
 }
 
-fn rename_branch(
+pub fn rename_branch(
     function: &mut MirFunction,
     instrs: Vec<MirInstr>,
     map: &mut HashMap<MirVReg, MirVReg>,
@@ -70,7 +70,7 @@ fn rename_branch(
     renamed
 }
 
-fn alloc_vreg(function: &mut MirFunction, ty: Ty) -> MirVReg {
+pub fn alloc_vreg(function: &mut MirFunction, ty: Ty) -> MirVReg {
     let id = MirVReg::new(function.vregs.len());
     function.vregs.push(MirVRegInfo {
         ty,

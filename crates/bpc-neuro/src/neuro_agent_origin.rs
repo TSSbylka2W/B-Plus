@@ -38,3 +38,7 @@ pub fn flag_value(value: &str) -> bool {
 pub fn nn_only() -> bool {
     std::env::var("BPC_NN_ONLY").is_ok_and(|value| flag_value(&value))
 }
+
+pub fn bench_trace() -> bool {
+    std::env::var("BPC_BENCH_TRACE").is_ok()
+}

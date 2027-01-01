@@ -77,6 +77,8 @@ fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<TaggedS
         feedback: request.feedback,
         vault_context: request.vault,
     };
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let decode_start = std::time::Instant::now();
     let (_, decoded) = decode_batch(
         request.attention,
         request.brain,
@@ -85,6 +87,14 @@ fn collect_candidates(request: &CodeGenRequest<'_>, width: usize) -> Vec<TaggedS
         width,
         request.salt,
     );
+    if trace {
+        eprintln!(
+            "timing decode_batch width={} ms={} unique={}",
+            width,
+            decode_start.elapsed().as_millis(),
+            decoded.iter().collect::<std::collections::HashSet<&String>>().len()
+        );
+    }
     for source in decoded {
         push_candidate(&mut out, &source, SourceOrigin::Nn, task.optimize || plan.optimize);
     }
@@ -111,13 +121,30 @@ pub fn generate_sources_tagged(request: &CodeGenRequest<'_>) -> (String, Vec<Tag
     };
     let candidates = collect_candidates(request, width);
     let candidate_count = candidates.len().max(1);
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let seed_start = std::time::Instant::now();
     let (backend, state) = crate::neuro_agent_codegen_score::attention_seed(request, candidate_count);
+    if trace {
+        eprintln!(
+            "timing attention_seed candidates={} ms={}",
+            candidate_count,
+            seed_start.elapsed().as_millis()
+        );
+    }
     let axes = CompilerAxes::from_signature(
         &request.task.signature,
         request.task.task.as_deref().unwrap_or(""),
     );
     let sources: Vec<String> = candidates.iter().map(|item| item.source.clone()).collect();
+    let rank_start = std::time::Instant::now();
     let ranked = crate::neuro_agent_codegen_score::rank_candidates(request, &state, &axes, sources);
+    if trace {
+        eprintln!(
+            "timing rank_candidates candidates={} ms={}",
+            candidate_count,
+            rank_start.elapsed().as_millis()
+        );
+    }
     let mut ordered: Vec<TaggedSource> = Vec::new();
     let mut push_ordered = |source: String, origin: SourceOrigin| {
         if !ordered.iter().any(|item| item.source == source) {

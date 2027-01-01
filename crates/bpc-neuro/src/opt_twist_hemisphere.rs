@@ -1,43 +1,26 @@
 use crate::lobes::LobeKind;
 use crate::lsh_embed7d::project_vector;
+use crate::opt_twist_graph::{EDGE_KINDS, GraphFeatures};
 use crate::spike7d::{SpikeState7D, AXES};
 use crate::state_conditioning::STATE_PREFIX_SEED;
 
-pub const KNOB_COUNT: usize = 8;
+pub const KNOB_COUNT: usize = 10;
 pub const MAX_CHOICES: usize = 6;
-pub const CHOICE_COUNTS: [usize; KNOB_COUNT] = [2, 2, 2, 5, 5, 6, 4, 2];
-pub const DEFAULT_CHOICES: [usize; KNOB_COUNT] = [0, 0, 1, 0, 0, 0, 0, 0];
+pub const BUCKETS: usize = 8;
+pub const CHOICE_COUNTS: [usize; KNOB_COUNT] = [2, 2, 2, 5, 5, 6, 4, 2, 2, 2];
+pub const DEFAULT_CHOICES: [usize; KNOB_COUNT] = [0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
 pub const FLAT_LEN: usize = KNOB_COUNT * MAX_CHOICES * AXES
     + KNOB_COUNT * MAX_CHOICES * 2
     + AXES
     + 1
-    + AXES * AXES;
+    + AXES * AXES
+    + EDGE_KINDS * AXES
+    + BUCKETS * 2;
 
 const INIT_SEED: u64 = 0x4f50_5448_4500_0001;
 const BASIS_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
-
-pub struct Lcg {
-    state: u64,
-}
-
-impl Lcg {
-    pub fn new(seed: u64) -> Self {
-        Self { state: seed | 1 }
-    }
-
-    pub fn next_u64(&mut self) -> u64 {
-        self.state = self
-            .state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        self.state >> 33
-    }
-
-    pub fn unit(&mut self) -> f32 {
-        let top = self.next_u64() & 0xffff;
-        f32::from(u16::try_from(top).unwrap_or(0)) / 65536.0
-    }
-}
+const NODE_SEED: u64 = 0x4e4f_4445_0000_0001;
+pub const UNKNOWN_ERROR: f32 = 999.0;
 
 #[derive(Clone, Debug, Default)]
 pub struct Decision {
@@ -45,6 +28,7 @@ pub struct Decision {
     pub probs: [[f32; MAX_CHOICES]; KNOB_COUNT],
     pub callosum: [f32; AXES],
     pub energy: [f32; AXES],
+    pub attn: [f32; AXES],
 }
 
 pub struct OptHemisphere {
@@ -54,6 +38,9 @@ pub struct OptHemisphere {
     pub(crate) value_axes: [f32; AXES],
     pub(crate) value_bias: f32,
     pub(crate) callosum: [[f32; AXES]; AXES],
+    pub(crate) edge_attn: [[f32; AXES]; EDGE_KINDS],
+    pub(crate) bucket_err: [f32; BUCKETS],
+    pub(crate) bucket_seen: [f32; BUCKETS],
     pub(crate) steps: u64,
 }
 
@@ -74,6 +61,11 @@ fn noise(seed: u64, k: usize, c: usize, a: usize) -> f32 {
 
 pub fn opt_input_state(features: &[f32]) -> SpikeState7D {
     let seed = STATE_PREFIX_SEED ^ LobeKind::Opt.seed();
+    project_vector(features, seed)
+}
+
+pub fn opt_node_state(features: &[f32]) -> SpikeState7D {
+    let seed = STATE_PREFIX_SEED ^ LobeKind::Opt.seed() ^ NODE_SEED;
     project_vector(features, seed)
 }
 
@@ -123,6 +115,9 @@ impl OptHemisphere {
                 }
             })
         });
+        let edge_attn = std::array::from_fn(|kind| {
+            std::array::from_fn(|axis| (noise(INIT_SEED ^ NODE_SEED, kind, axis, 2) - 0.5) * 0.08)
+        });
         Self {
             policy,
             bias,
@@ -130,6 +125,9 @@ impl OptHemisphere {
             value_axes: [0.0_f32; AXES],
             value_bias: 0.0,
             callosum,
+            edge_attn,
+            bucket_err: [UNKNOWN_ERROR; BUCKETS],
+            bucket_seen: [0.0_f32; BUCKETS],
             steps: 0,
         }
     }
@@ -146,17 +144,6 @@ impl OptHemisphere {
         })
     }
 
-    pub fn forward(&self, features: &[f32]) -> ([f32; AXES], [f32; AXES]) {
-        let state = opt_input_state(features);
-        let energy = Self::energy(&state);
-        let callosum = std::array::from_fn(|row| {
-            (0..AXES)
-                .map(|col| self.callosum[row][col] * energy[col])
-                .sum::<f32>()
-        });
-        (energy, callosum)
-    }
-
     pub fn logits(&self, callosum: &[f32; AXES]) -> [[f32; MAX_CHOICES]; KNOB_COUNT] {
         let mut out = [[0.0_f32; MAX_CHOICES]; KNOB_COUNT];
         for k in 0..KNOB_COUNT {
@@ -171,8 +158,9 @@ impl OptHemisphere {
         out
     }
 
-    pub fn sample(&self, features: &[f32], temperature: f32, rng: &mut Lcg) -> Decision {
+    pub fn sample(&self, features: &GraphFeatures, temperature: f32, rng: &mut Lcg) -> Decision {
         let (energy, callosum) = self.forward(features);
+        let attn = energy;
         let logits = self.logits(&callosum);
         let mut choices = [0_usize; KNOB_COUNT];
         let mut probs = [[0.0_f32; MAX_CHOICES]; KNOB_COUNT];
@@ -197,11 +185,13 @@ impl OptHemisphere {
             probs,
             callosum,
             energy,
+            attn,
         }
     }
 
-    pub fn trace(&self, features: &[f32], choices: &[usize; KNOB_COUNT]) -> Decision {
+    pub fn trace(&self, features: &GraphFeatures, choices: &[usize; KNOB_COUNT]) -> Decision {
         let (energy, callosum) = self.forward(features);
+        let attn = energy;
         let logits = self.logits(&callosum);
         let mut probs = [[0.0_f32; MAX_CHOICES]; KNOB_COUNT];
         let mut clamped = [0_usize; KNOB_COUNT];
@@ -215,6 +205,7 @@ impl OptHemisphere {
             probs,
             callosum,
             energy,
+            attn,
         }
     }
 
@@ -248,6 +239,11 @@ impl OptHemisphere {
         for row in &self.callosum {
             out.extend_from_slice(row);
         }
+        for row in &self.edge_attn {
+            out.extend_from_slice(row);
+        }
+        out.extend_from_slice(&self.bucket_err);
+        out.extend_from_slice(&self.bucket_seen);
         out
     }
 
@@ -282,6 +278,19 @@ impl OptHemisphere {
                 *cell = iter.next().unwrap_or(0.0);
             }
         }
+        for row in &mut self.edge_attn {
+            for cell in row.iter_mut() {
+                *cell = iter.next().unwrap_or(0.0);
+            }
+        }
+        for cell in &mut self.bucket_err {
+            *cell = iter.next().unwrap_or(UNKNOWN_ERROR);
+        }
+        for cell in &mut self.bucket_seen {
+            *cell = iter.next().unwrap_or(0.0);
+        }
         true
     }
 }
+mod opt_twist_hemisphere_ext;
+pub use self::opt_twist_hemisphere_ext::*;

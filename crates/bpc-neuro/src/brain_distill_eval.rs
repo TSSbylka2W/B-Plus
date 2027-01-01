@@ -4,6 +4,7 @@ use crate::brain_model_logits::full_token_logits;
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::gpu_token_logits::GpuTokenLogits;
 use crate::u32_to_usize;
+use std::sync::Arc;
 
 const MAX_PROMPT_TOKENS: usize = 192;
 
@@ -15,22 +16,14 @@ pub struct EvalStats {
 }
 
 pub enum LogitSource<'a> {
-    Gpu(GpuTokenLogits),
+    Gpu(Arc<GpuTokenLogits>),
     Cpu(&'a BrainModel),
 }
 
 impl<'a> LogitSource<'a> {
     pub fn new(model: &'a BrainModel, vocab: usize) -> Self {
-        let neurons = model.shape.neurons;
-        if neurons == vocab && neurons > 0 {
-            let layer_ids = model.response_layers();
-            let layers: Vec<&[i8]> = layer_ids
-                .iter()
-                .map(|layer| model.layer(*layer))
-                .collect();
-            if let Ok(gpu) = GpuTokenLogits::new_layered(neurons, vocab, &layers) {
-                return Self::Gpu(gpu);
-            }
+        if let Some(gpu) = crate::gpu_resident::token_logits(model, vocab) {
+            return Self::Gpu(gpu);
         }
         Self::Cpu(model)
     }

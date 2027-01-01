@@ -46,6 +46,7 @@ foreach ($name in $exes) {
         }
     }
 }
+$env:CARGO_INCREMENTAL = '0'
 $buildArgs = @('+stable-x86_64-pc-windows-gnu', 'build', '--release')
 foreach ($package in $packages) {
     $buildArgs += @('-p', $package)

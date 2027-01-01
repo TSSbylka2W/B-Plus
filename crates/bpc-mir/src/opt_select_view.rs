@@ -101,6 +101,29 @@ pub fn find_diamond_limited(
     max_imbalance: usize,
     allowed: Option<&HashSet<usize>>,
 ) -> Option<Diamond> {
+    find_diamond_mode(function, max_instrs, max_imbalance, allowed, false)
+}
+
+pub const SPEC_MAX_INSTRS: usize = 28;
+pub const SPEC_MAX_IMBALANCE: usize = 24;
+
+pub fn find_diamond_spec(function: &MirFunction) -> Option<Diamond> {
+    find_diamond_mode(
+        function,
+        SPEC_MAX_INSTRS,
+        SPEC_MAX_IMBALANCE,
+        None,
+        true,
+    )
+}
+
+fn find_diamond_mode(
+    function: &MirFunction,
+    max_instrs: usize,
+    max_imbalance: usize,
+    allowed: Option<&HashSet<usize>>,
+    allow_byte_cmp: bool,
+) -> Option<Diamond> {
     let predicates = predecessor_counts(function);
     let static_consts = single_def_consts(function);
     let entry = function.entry.index();
@@ -163,9 +186,10 @@ pub fn find_diamond_limited(
             continue;
         }
         let mut const_regs: HashSet<MirVReg> = static_consts.keys().copied().collect();
-        if compares_byte_with_const(function, &block.instrs, &mut const_regs)
-            || compares_byte_with_const(function, &then_view.instrs, &mut const_regs)
-            || compares_byte_with_const(function, &else_view.instrs, &mut const_regs)
+        if !allow_byte_cmp
+            && (compares_byte_with_const(function, &block.instrs, &mut const_regs)
+                || compares_byte_with_const(function, &then_view.instrs, &mut const_regs)
+                || compares_byte_with_const(function, &else_view.instrs, &mut const_regs))
         {
             continue;
         }

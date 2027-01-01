@@ -90,6 +90,19 @@ pub fn check_baseline(task: &AgentTask, label: &str, seed: u64) -> String {
             outcome.solved_by
         }
         Ok(outcome) => {
+            if std::env::var("BPC_BENCH_TRACE").is_ok() {
+                eprintln!(
+                    "{label} iterations={} gpu_ms={} verify_ms={} elapsed_ms={} {}",
+                    outcome.iterations,
+                    outcome.gpu_ms,
+                    outcome.verify_ms,
+                    outcome.elapsed_ms,
+                    bpc_neuro::gpu_resident::resident_report()
+                );
+                for line in outcome.trace.iter().take(40) {
+                    eprintln!("{label} trace: {line}");
+                }
+            }
             eprintln!(
                 "{label} unsolved seed={seed} diagnostics={}",
                 outcome.diagnostics.chars().take(140).collect::<String>()

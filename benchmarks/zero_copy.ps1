@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+$env:CARGO_INCREMENTAL = "0"
 
 $root = Split-Path -Parent $PSScriptRoot
 $toolchain = if ($env:OS -eq "Windows_NT") { "+stable-x86_64-pc-windows-gnu" } else { "+stable" }

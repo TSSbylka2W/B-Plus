@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Stop"
+$env:CARGO_INCREMENTAL = "0"
 $dir = $PSScriptRoot
 $bpc = "C:\B-Plus\target\release\bpc.exe"
 $bun = "C:\Users\Local\AppData\Local\Temp\opencode\bunbase\bun.exe"

@@ -4,6 +4,7 @@ use crate::gpu_snn_io::{
 };
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::{NeuroError, Result, usize_to_u32};
+use rayon::prelude::*;
 
 const LOGITS_SHADER: &str = include_str!("snn_logits.wgsl");
 const BATCH_SHADER: &str = include_str!("snn_logits_batch.wgsl");
@@ -14,10 +15,14 @@ pub struct GpuTokenLogits {
     layout: wgpu::BindGroupLayout,
     batch_pipeline: wgpu::ComputePipeline,
     batch_layout: wgpu::BindGroupLayout,
+    score_pipeline: wgpu::ComputePipeline,
+    score_layout: wgpu::BindGroupLayout,
     weights: wgpu::Buffer,
     neurons: usize,
     vocab: usize,
     layers: usize,
+    buffered_layers: usize,
+    weight_bytes: u64,
 }
 
 fn config_bytes(count: usize, neurons: usize, vocab: usize, layers: usize) -> [u8; 16] {
@@ -38,6 +43,12 @@ fn config_bytes(count: usize, neurons: usize, vocab: usize, layers: usize) -> [u
 }
 
 fn pack_weights(weights: &[i8], vocab: usize) -> Vec<u8> {
+    if vocab > 0 && vocab % 4 == 0 {
+        return weights
+            .par_iter()
+            .map(|weight| u8::from_ne_bytes(weight.to_ne_bytes()))
+            .collect();
+    }
     let row_words = vocab.div_ceil(4).max(1);
     let rows = weights.len().div_ceil(vocab.max(1));
     let mut packed = vec![0_u32; rows.saturating_mul(row_words)];
@@ -64,14 +75,24 @@ impl GpuTokenLogits {
     }
 
     pub fn new_layered(neurons: usize, vocab: usize, layers: &[&[i8]]) -> Result<Self> {
+        Self::new_ordered(neurons, vocab, layers, &[])
+    }
+
+    pub fn new_ordered(
+        neurons: usize,
+        vocab: usize,
+        active: &[&[i8]],
+        rest: &[&[i8]],
+    ) -> Result<Self> {
         let expected = neurons.saturating_mul(vocab);
-        if neurons == 0 || vocab == 0 || layers.is_empty() {
+        if neurons == 0 || vocab == 0 || active.is_empty() {
             return Err(NeuroError::Model(
                 "logits weight shape mismatch".to_owned(),
             ));
         }
+        let layers: Vec<&[i8]> = active.iter().chain(rest.iter()).copied().collect();
         let mut bytes = Vec::new();
-        for layer in layers {
+        for layer in &layers {
             if layer.len() != expected {
                 return Err(NeuroError::Model(
                     "logits weight shape mismatch".to_owned(),
@@ -83,6 +104,8 @@ impl GpuTokenLogits {
         let (pipeline, layout) = make_pipeline(&context.device, "snn_logits", LOGITS_SHADER);
         let (batch_pipeline, batch_layout) =
             make_pipeline(&context.device, "snn_logits_batch", BATCH_SHADER);
+        let (score_pipeline, score_layout) = candidate::score_pipeline(&context.device);
+        let weight_bytes = u64::try_from(bytes.len()).unwrap_or(0);
         let weight_buffer = storage_buffer(&context.device, "logits-weights", &bytes);
         Ok(Self {
             context,
@@ -90,11 +113,52 @@ impl GpuTokenLogits {
             layout,
             batch_pipeline,
             batch_layout,
+            score_pipeline,
+            score_layout,
             weights: weight_buffer,
             neurons,
             vocab,
-            layers: layers.len(),
+            layers: active.len(),
+            buffered_layers: layers.len(),
+            weight_bytes,
         })
+    }
+
+    pub fn rewrite_weights(&self, active: &[&[i8]], rest: &[&[i8]]) -> Result<()> {
+        let expected = self.neurons.saturating_mul(self.vocab);
+        let layers: Vec<&[i8]> = active.iter().chain(rest.iter()).copied().collect();
+        if layers.len() != self.buffered_layers || active.len() != self.layers {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        let mut bytes = Vec::with_capacity(usize::try_from(self.weight_bytes).unwrap_or(0));
+        for layer in &layers {
+            if layer.len() != expected {
+                return Err(NeuroError::Model(
+                    "logits weight shape mismatch".to_owned(),
+                ));
+            }
+            bytes.extend_from_slice(&pack_weights(layer, self.vocab));
+        }
+        if u64::try_from(bytes.len()).unwrap_or(0) != self.weight_bytes {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        self.context.queue.write_buffer(&self.weights, 0, &bytes);
+        Ok(())
+    }
+
+    pub fn matches(&self, neurons: usize, vocab: usize, active: usize, total: usize) -> bool {
+        self.neurons == neurons
+            && self.vocab == vocab
+            && self.layers == active
+            && self.buffered_layers == total
+    }
+
+    pub fn weight_bytes(&self) -> u64 {
+        self.weight_bytes
     }
 
     pub fn logits(&self, context_tokens: &[u32]) -> Result<Vec<i64>> {
@@ -123,8 +187,7 @@ impl GpuTokenLogits {
         tokens: &[u32],
         start_position: usize,
     ) -> Result<Vec<Vec<i64>>> {
-        let count = tokens.len();
-        if count == 0 {
+        if tokens.is_empty() {
             return Ok(Vec::new());
         }
         let neurons_u32 = usize_to_u32(self.neurons).max(1);
@@ -138,13 +201,22 @@ impl GpuTokenLogits {
                     .wrapping_rem(neurons_u32)
             })
             .collect();
+        self.rows_batch(&rows)
+    }
+
+    pub fn rows_batch(&self, rows: &[u32]) -> Result<Vec<Vec<i64>>> {
+        let count = rows.len();
+        if count == 0 {
+            return Ok(Vec::new());
+        }
         let device = &self.context.device;
         let queue = &self.context.queue;
         let config = uniform_buffer(device, "logits-batch-config", 16);
-        let row_buffer = storage_buffer(device, "logits-batch-context", &u32_bytes(&rows));
+        let row_buffer = storage_buffer(device, "logits-batch-context", &u32_bytes(rows));
         let total = count.saturating_mul(self.vocab);
         let output_size = usize_to_u32(total);
-        let output = storage_buffer(device, "logits-batch-output", &u32_bytes(&vec![0_u32; total]));
+        let output =
+            storage_buffer(device, "logits-batch-output", &u32_bytes(&vec![0_u32; total]));
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("logits-batch-bind"),
             layout: &self.batch_layout,
@@ -231,6 +303,9 @@ impl GpuTokenLogits {
         Ok(values.into_iter().map(i64::from).collect())
     }
 }
+
+#[path = "gpu_candidate_score.rs"]
+mod candidate;
 
 #[cfg(test)]
 #[path = "gpu_token_logits_tests.rs"]

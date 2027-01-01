@@ -93,9 +93,10 @@ fn pack_batch_ops(ops: &[BrainOp], batch: &[usize]) -> Vec<u32> {
     packed
 }
 
-fn store_layer(target: &mut [i8], bytes: &[u8]) -> (usize, bool) {
+fn store_layer(target: &mut [i8], bytes: &[u8]) -> (usize, bool, u64) {
     let mut updates = 0_usize;
     let mut saturated = false;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for (slot, chunk) in target.iter_mut().zip(bytes.as_chunks::<4>().0) {
         let raw = i32::from_le_bytes(*chunk);
         let balanced = raw.clamp(WEIGHT_MIN, WEIGHT_MAX);
@@ -107,8 +108,10 @@ fn store_layer(target: &mut [i8], bytes: &[u8]) -> (usize, bool) {
             *slot = next;
             updates = updates.saturating_add(1);
         }
+        hash ^= u64::from(u8::from_ne_bytes(next.to_ne_bytes()));
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
     }
-    (updates, saturated)
+    (updates, saturated, hash)
 }
 
 impl BrainGpu {
@@ -258,9 +261,8 @@ impl BrainGpu {
                     .ok_or_else(|| NeuroError::Model("gpu brain layer missing".to_owned()))?;
                 read_buffer(device, queue, buffer, size)?
             };
-            let (changed, saturated) = store_layer(model.layer_mut(layer), &bytes);
+            let (changed, saturated, checksum) = store_layer(model.layer_mut(layer), &bytes);
             updates = updates.saturating_add(changed);
-            let checksum = layer_checksum(model.layer(layer));
             if let Some(item) = self.layers.get_mut(layer).and_then(Option::as_mut) {
                 item.checksum = checksum;
                 if saturated {

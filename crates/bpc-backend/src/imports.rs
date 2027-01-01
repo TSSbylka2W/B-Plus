@@ -217,6 +217,32 @@ impl Imports {
         ]
     }
 
+    pub fn emit_jit(&self, asm: &mut Assembler) {
+        for slot in self.slots() {
+            asm.bind(slot);
+            asm.data(&[0; 8]);
+        }
+    }
+
+    pub fn slot_bindings(&self) -> Vec<(usize, &'static str, &'static str)> {
+        self.slots()
+            .into_iter()
+            .zip(NAMES.iter())
+            .enumerate()
+            .map(|(index, (slot, name))| {
+                let module = if index < KERNEL32_COUNT {
+                    "kernel32.dll"
+                } else if index < KERNELBASE_END {
+                    "kernelbase.dll"
+                } else {
+                    "ws2_32.dll"
+                };
+                let symbol = std::str::from_utf8(name).unwrap_or("");
+                (slot, module, symbol)
+            })
+            .collect()
+    }
+
     pub fn emit(&self, asm: &mut Assembler, network: bool) {
         asm.bind(self.ilt);
         for name in &self.names[..KERNEL32_COUNT] {

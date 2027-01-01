@@ -1,4 +1,4 @@
-use super::support::benchmark_root;
+﻿use super::support::benchmark_root;
 use bpc_neuro::repo_synth::{RepoConfig, run_repo_synth};
 use bpc_neuro::verify_pool::CodeLanguage;
 use std::fs;
@@ -11,7 +11,7 @@ module router: router_pick(key: i64, value: i64) -> i64: return ring_step(key, v
 module engine: engine_step(state: i64, value: i64) -> i64: return router_pick(state, value) + 1, engine_mix(value: i64) -> i64: return codec_encode(value) depends on codec, router
 module api: api_run(input: i64) -> i64: return engine_step(input, 7), api_decode(value: i64) -> i64: return codec_decode(value) depends on engine, codec";
 
-const INTEGRATION_TEST: &str = r#"#[test]
+const INTEGRATION_TEST: &str = r"#[test]
 fn chained_six_module_contract() {
     assert_eq!(repo_synth::types::types_pack(2, 3), 5);
     assert_eq!(repo_synth::types::types_wrap(-1), 255);
@@ -24,7 +24,7 @@ fn chained_six_module_contract() {
     assert_eq!(repo_synth::api::api_run(5), 18);
     assert_eq!(repo_synth::api::api_decode(5), 160);
 }
-"#;
+";
 
 pub fn run() -> (bool, String) {
     let root = benchmark_root("repo-six");
@@ -53,12 +53,10 @@ pub fn run() -> (bool, String) {
                 );
                 (true, "repo".to_owned())
             } else {
-                let first = report
-                    .files
-                    .iter()
-                    .find(|item| !item.success)
-                    .map(|item| format!("{}: {}", item.module, item.diagnostics))
-                    .unwrap_or_else(|| "unknown module failure".to_owned());
+                let first = report.files.iter().find(|item| !item.success).map_or_else(
+                    || "unknown module failure".to_owned(),
+                    |item| format!("{}: {}", item.module, item.diagnostics),
+                );
                 eprintln!(
                     "v4-repo-six unsolved modules={} passed={} failed={} diagnostics={}",
                     report.modules,

@@ -63,7 +63,9 @@ fn score_token(
     let attention = i64::from(beam.kv.readout(0, axis, candidate.id))
         / i64::from(KV_QUANTUM.saturating_mul(2));
     let axis_score = i64::from(beam.axes.axis_readout(axis, candidate.id) & 63) / 4;
-    let noise_seed = context.seed
+    let noise_seed = context
+        .seed
+        .wrapping_add(usize_to_u32(context.batch_index).wrapping_mul(0x85eb_ca6b))
         ^ hash_word(candidate.id ^ usize_to_u32(step).wrapping_mul(2_654_435_761));
     let noise = i64::from(hash_word(noise_seed) & 127);
     base.saturating_add(attention)
@@ -124,21 +126,36 @@ fn token_logits(context: &DecodeContext<'_>, beam: &mut Beam) -> Vec<i64> {
 }
 
 fn sampled_penalty(context: &DecodeContext<'_>, candidate: AllowedToken, step: usize, spread: i64) -> i64 {
+    let lane = usize_to_u32(context.batch_index);
     let seed = context
         .seed
+        .wrapping_add(lane.wrapping_mul(0x85eb_ca6b))
         .wrapping_add(usize_to_u32(step).wrapping_mul(0x9e37_79b9));
     let unit = i64::from(hash_word(seed ^ candidate.id) & 0xFFFF);
-    let temperature = (spread / 4).clamp(1, 512);
+    let temperature = if context.temperature_milli > 0 {
+        spread.saturating_mul(context.temperature_milli) / 1000
+    } else {
+        (spread / 4).clamp(1, 512)
+    };
     unit.saturating_sub(32_768).saturating_mul(temperature) / 32_768
 }
 
 fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -> bool {
+    let logits = token_logits(context, beam);
+    choose_with_logits(context, beam, &logits, step)
+}
+
+pub(super) fn choose_with_logits(
+    context: &DecodeContext<'_>,
+    beam: &mut Beam,
+    logits: &[i64],
+    step: usize,
+) -> bool {
     let allowed = allowed_tokens(context, beam);
     if allowed.is_empty() {
         beam.phase = Phase::Done;
         return false;
     }
-    let mut logits = token_logits(context, beam);
     let license = crate::logical_license::LicenseState::from_signature(context.prompt_text);
     let mut options: Vec<(i64, AllowedToken, String)> = Vec::new();
     for candidate in allowed {
@@ -148,20 +165,14 @@ fn choose_candidate(context: &DecodeContext<'_>, beam: &mut Beam, step: usize) -
         let Some(piece) = context.tokenizer.token_str(candidate.id) else {
             continue;
         };
-        if piece.is_empty() {
-            continue;
-        }
-        if !license.permits(&beam.text, piece) {
-            if let Some(slot) = logits.get_mut(u32_to_usize(candidate.id)) {
-                *slot = 0;
-            }
+        if piece.is_empty() || !license.permits(&beam.text, piece) {
             continue;
         }
         let proposed = format!("{}{}", beam.text, piece);
         if !prefix_accepts(context.language, &proposed) {
             continue;
         }
-        let score = score_token(context, beam, &logits, candidate, piece, step);
+        let score = score_token(context, beam, logits, candidate, piece, step);
         options.push((score, candidate, piece.to_owned()));
     }
     if options.is_empty() {

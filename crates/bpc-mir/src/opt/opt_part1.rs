@@ -125,6 +125,14 @@ pub fn optimize_function_tail(
         crate::opt_unroll::unroll_reductions(function);
         verify_after_pass(function, "unroll_reductions");
     }
+    if crate::opt_options::current_options().speculate_branches() {
+        crate::opt_speculate::speculate_branches(function);
+        verify_after_pass(function, "speculate_branches");
+    }
+    if crate::opt_options::current_options().pack_scalars() {
+        crate::opt_pack_scalars::pack_scalar_stores(function);
+        verify_after_pass(function, "pack_scalars");
+    }
     if crate::opt_options::current_options().phase_order
         != crate::opt_options::PhaseOrder::BitPackFirst
     {

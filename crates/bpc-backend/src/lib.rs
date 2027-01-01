@@ -11,6 +11,7 @@ mod codegen_dll;
 mod codegen_free;
 mod codegen_pe;
 mod codegen_pe_bench;
+mod codegen_pe_jit;
 mod cpu_features;
 mod csprng_runtime;
 mod elf;
@@ -128,6 +129,7 @@ pub use codegen::compile_elf;
 pub use codegen_dll::compile_dll;
 pub use codegen_free::{FreestandingOptions, compile as compile_freestanding};
 pub use codegen_pe::{compile_pe, compile_pe_bench};
+pub use codegen_pe_jit::{bench_median_tsc, compile_bench_jit};
 pub use error::BackendError;
 pub use verify_clobber::{
     ClobberAbi, ClobberFinding, ClobberMask, ClobberReport, MASK_WORDS, register_name,

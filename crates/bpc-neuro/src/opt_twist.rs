@@ -1,7 +1,15 @@
-use crate::opt_twist_cycle::run_cycle;
+use crate::opt_twist_cache::{PolicyCache, feature_hash};
+use crate::opt_twist_curriculum::Curriculum;
+use crate::opt_twist_cycle::{TwistRuntime, run_cycle};
+use crate::opt_twist_graph::extract_graph;
+use crate::opt_twist_hemisphere::Lcg;
+use crate::opt_twist_llvm::LlvmOracle;
 use crate::opt_twist_log::log_path_for;
 use crate::opt_twist_native::NativeCache;
+use crate::opt_twist_policy::{best_value_decision, options_for};
+use crate::opt_twist_replay::ReplayBuffer;
 use crate::opt_twist_weights::{load_or_seed, save};
+use bpc_mir::{MirProgram, OptimizeOptions};
 use std::path::Path;
 
 #[derive(Clone, Debug, Default)]
@@ -34,6 +42,17 @@ pub struct OptTwistReport {
     pub value_skips: usize,
     pub learn_updates: usize,
     pub dpo_pairs: usize,
+    pub policy_hits: usize,
+    pub policy_entries: usize,
+    pub replay_stores: usize,
+    pub replay_updates: usize,
+    pub replay_entries: usize,
+    pub synthetic_runs: usize,
+    pub duel_runs: usize,
+    pub duel_wins: usize,
+    pub duel_losses: usize,
+    pub duel_compiles: usize,
+    pub curriculum_updates: usize,
     pub hemisphere_steps: u64,
     pub reward_total: i64,
     pub before_total: usize,
@@ -57,11 +76,45 @@ pub fn run_opt_twist(root: &Path, cycles: usize) -> OptTwistReport {
     };
     let mut cache = NativeCache::new();
     let mut hemisphere = load_or_seed(root);
+    let mut policy = PolicyCache::load(root);
+    let mut replay = ReplayBuffer::load(root);
+    let mut curriculum = Curriculum::load(root);
+    let mut llvm = LlvmOracle::new();
     for cycle in 0..total_cycles {
-        run_cycle(cycle, &mut hemisphere, &mut cache, &mut report, &log_path);
+        let mut runtime = TwistRuntime {
+            cycle,
+            hemisphere: &mut hemisphere,
+            native: &mut cache,
+            policy: &mut policy,
+            replay: &mut replay,
+            curriculum: &mut curriculum,
+            llvm: &mut llvm,
+            report: &mut report,
+            log_path: &log_path,
+        };
+        run_cycle(&mut runtime);
     }
     save(root, &hemisphere);
+    policy.save(root);
+    replay.save(root);
+    curriculum.save(root);
     report.native_compiles = cache.compiles;
+    report.duel_compiles = llvm.compiles;
     report.hemisphere_steps = hemisphere.steps();
+    report.policy_entries = policy.len();
+    report.replay_entries = replay.len();
     report
+}
+
+pub fn select_options(root: &Path, program: &MirProgram) -> OptimizeOptions {
+    let graph = extract_graph(program);
+    let key = feature_hash(&graph.signature());
+    let mut cache = PolicyCache::load(root);
+    if let Some(entry) = cache.lookup(key) {
+        return options_for(&entry.choices);
+    }
+    let hemisphere = load_or_seed(root);
+    let mut rng = Lcg::new(key ^ 0x4541_524c_5900_0001);
+    let decision = best_value_decision(&hemisphere, &graph, &mut rng);
+    options_for(&decision.choices)
 }

@@ -4,6 +4,7 @@ param(
     [string]$Bpc = "",
     [switch]$NoRust
 )
+$env:CARGO_INCREMENTAL = "0"
 
 $ErrorActionPreference = "Stop"
 

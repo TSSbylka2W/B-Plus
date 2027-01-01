@@ -5,7 +5,7 @@ use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
 use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_gate;
 use crate::verify_pool::verify_one;
-use crate::verify_pool_types::{REWARD_FLOOR_MILLI, Reward, VerifyRequest};
+use crate::verify_pool_types::{CodeLanguage, REWARD_FLOOR_MILLI, Reward, VerifyRequest};
 
 fn penalize_stub(task: &AgentTask, plan: &TaskPlan, source: &str, reward: Reward) -> Reward {
     if reward.passed || !crate::neuro_agent_filter::stub_source(task, plan, source) {
@@ -90,13 +90,40 @@ pub fn repair_and_verify(
     let aligned = align_selected(selected, std::mem::take(sources));
     sources.extend(aligned);
     let total = sources.len();
+    let prechecked = if task.language == CodeLanguage::Rust {
+        let raw_sources: Vec<String> = sources.iter().map(|item| item.source.clone()).collect();
+        crate::iron_oracle::precheck_task_batch(
+            task,
+            &raw_sources,
+            crate::verify_pool::DEFAULT_WORKERS,
+        )
+    } else {
+        vec![Vec::new(); total]
+    };
     let mut checked = Vec::with_capacity(total);
     let mut repaired_inline = false;
     for index in 0..total {
         let Some(item) = sources.get_mut(index) else {
             continue;
         };
-        let reward = initial_reward(task, item.source.as_str());
+        let reward = if task.language == CodeLanguage::BPlus {
+            initial_reward(task, item.source.as_str())
+        } else {
+            let pre_diag = prechecked.get(index).cloned().unwrap_or_default();
+            if pre_diag.is_empty() {
+                let request =
+                    VerifyRequest::new(task.language, &task.target_file, item.source.as_str());
+                let syntax = verify_one(&request);
+                if syntax.passed {
+                    verify_task_reward(task, item.source.as_str())
+                } else {
+                    syntax
+                }
+            } else {
+                Reward::from_diagnostics(pre_diag)
+                    .with_dense(item.source.as_str(), task.language)
+            }
+        };
         let (reward, repaired) = repair_candidate(task, reward, &mut item.source);
         repaired_inline = repaired_inline || repaired;
         let gated = penalize_stub(task, plan, &item.source, semantic_gate(plan, &item.source, &reward));

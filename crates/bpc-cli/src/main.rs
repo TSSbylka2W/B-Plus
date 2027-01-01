@@ -77,6 +77,7 @@ mod neuro_read;
 mod neuro_surgery;
 mod neuro_train;
 mod pipeline;
+mod pipeline_policy;
 mod render;
 mod synth;
 mod tester;

@@ -12,7 +12,7 @@ use crate::neuro_agent_react_util::{one_line, trace_repairs};
 use crate::neuro_agent_semantic::semantic_summary;
 use crate::spiking_attention::SpikingAttention;
 use crate::vault_bridge::vault_slice_for;
-use crate::verify_pool::{best_index, dense_reward_vectors};
+use crate::verify_pool::best_index;
 use crate::Result;
 use std::path::Path;
 use std::time::Instant;
@@ -66,7 +66,7 @@ fn apply_optimization_meta(
 
 struct ReactSetup {
     tokenizer: CodeTokenizer,
-    attention: Option<SpikingAttention>,
+    attention: Option<&'static SpikingAttention>,
     meta: AgentMeta,
     plan: TaskPlan,
     vault_text: String,
@@ -77,7 +77,7 @@ struct ReactSetup {
 
 fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup {
     let tokenizer = CodeTokenizer::seeded();
-    let attention = SpikingAttention::new().ok();
+    let attention = crate::gpu_resident::attention();
     let mut meta = AgentMeta::default();
     let (slice, plan) = query_and_plan(root, task, &mut meta);
     let base_context =
@@ -87,7 +87,7 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
         task,
         brain,
         &tokenizer,
-        attention.as_ref(),
+        attention,
         &base_context,
         &mut meta,
     );
@@ -109,32 +109,120 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
     }
 }
 
-fn apply_itl_update(
-    brain: &mut BrainModel,
-    tokenizer: &CodeTokenizer,
+fn semantic_diagnostics_clean(reward: &crate::verify_pool_types::Reward) -> bool {
+    !reward
+        .diagnostics
+        .iter()
+        .any(|diag| diag.code.contains("E0532") || diag.code.contains("E0308"))
+}
+
+fn signature_params(signature: &str) -> Vec<String> {
+    let Some(open) = signature.find('(') else {
+        return Vec::new();
+    };
+    let Some(close_rel) = signature.get(open..).and_then(|text| text.find(')')) else {
+        return Vec::new();
+    };
+    let close = open.saturating_add(close_rel);
+    let inner = signature.get(open.saturating_add(1)..close).unwrap_or("");
+    inner
+        .split(',')
+        .filter_map(|part| {
+            let head = part.split(':').next()?.trim();
+            let raw = head.split_whitespace().last()?.trim();
+            let name = raw.trim_start_matches('&').trim();
+            (!name.is_empty()).then(|| name.to_owned())
+        })
+        .collect()
+}
+
+fn word_used(body: &str, name: &str) -> bool {
+    body.split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
+        .any(|token| token == name)
+}
+
+fn unused_param_features(task: &AgentTask, source: &str) -> (usize, bool, bool) {
+    let params = signature_params(&task.signature);
+    let body = source.find('{').map_or("", |index| source.get(index..).unwrap_or(""));
+    let used = params.iter().filter(|name| word_used(body, name)).count();
+    let branch = body.contains("if ") || body.contains("when ") || body.contains("match ");
+    let looping = body.contains("for ") || body.contains("while ") || body.contains("loop ");
+    (used, branch, looping)
+}
+
+fn candidate_dense_reward(
+    task: &AgentTask,
+    plan: &TaskPlan,
     source: &str,
     reward: &crate::verify_pool_types::Reward,
+) -> i32 {
+    let stub = crate::neuro_agent_filter::stub_source(task, plan, source);
+    let compiled = reward.passed || reward.progress_milli >= 100;
+    let compile_clean = compiled && reward.syntax_errors == 0 && semantic_diagnostics_clean(reward);
+    let ratio = if reward.passed {
+        1000
+    } else if compiled {
+        i32::try_from(
+            i64::from(reward.progress_milli.saturating_sub(100))
+                .saturating_mul(1000)
+                .div_euclid(750)
+                .clamp(0, 1000),
+        )
+        .unwrap_or(0)
+    } else {
+        0
+    };
+    let (params_used, has_branch, has_loop) = unused_param_features(task, source);
+    crate::grpo::granular_reward_milli(
+        stub,
+        compile_clean,
+        ratio,
+        params_used,
+        has_branch,
+        has_loop,
+    )
+}
+
+fn apply_grpo_update(
+    task: &AgentTask,
+    plan: &TaskPlan,
+    sources: &[crate::neuro_agent_origin::TaggedSource],
+    checked: &[crate::verify_pool_types::Reward],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
     meta: &mut AgentMeta,
 ) -> usize {
-    let decision = crate::itl_rstdp::assess_reward(reward);
-    let (tokens, mut token_rewards) = dense_reward_vectors(tokenizer, source, reward);
-    if !reward.passed {
-        crate::itl_rstdp::gradient_token_rewards(&mut token_rewards, decision.reward_milli);
-    }
-    meta.token_count = tokens.len();
-    if decision.admitted {
-        meta.trace.push(format!(
-            "ITL-RSTDP admitted risk={} gradient={}",
-            decision.risk_milli, decision.reward_milli
-        ));
-        crate::gpu_brain::apply_token_rewards(brain, &tokens, &tokens, &token_rewards)
-    } else {
-        meta.trace.push(format!(
-            "ITL-RSTDP blocked risk={} progress={} syntax_errors={}",
-            decision.risk_milli, reward.progress_milli, reward.syntax_errors
-        ));
-        0
-    }
+    let mut samples: Vec<(i32, String)> = sources
+        .iter()
+        .zip(checked.iter())
+        .map(|(item, reward)| {
+            (
+                candidate_dense_reward(task, plan, &item.source, reward),
+                item.source.clone(),
+            )
+        })
+        .collect();
+    samples.sort_by_key(|item| std::cmp::Reverse(item.0));
+    samples.truncate(crate::grpo::GROUP_SIZE);
+    meta.token_count = samples.iter().map(|(_, source)| source.len()).sum();
+    let group: Vec<crate::grpo::GrpoSample> = samples
+        .into_iter()
+        .map(|(reward_milli, source)| crate::grpo::GrpoSample {
+            source,
+            reward_milli,
+        })
+        .collect();
+    let report = crate::grpo::grpo_update(brain, tokenizer, &group, 8);
+    meta.trace.push(format!(
+        "GRPO group={} mean_reward={} advantage_sum={} ops={} updates={} backend={}",
+        report.group,
+        report.mean_reward_milli,
+        report.advantage_sum,
+        report.ops,
+        report.updates,
+        report.backend
+    ));
+    report.updates
 }
 
 pub fn run_react(
@@ -163,7 +251,7 @@ pub fn run_react(
             plan: &plan,
             brain,
             tokenizer: &tokenizer,
-            attention: attention.as_ref(),
+            attention,
             vault: &vault_text,
             helpers: &helper_source,
             pipeline: &pipeline,
@@ -202,8 +290,7 @@ pub fn run_react(
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
-        buffers.last_updates =
-            apply_itl_update(brain, &tokenizer, &best_source, &best_reward, &mut meta);
+        buffers.last_updates = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
         meta.trace.push(format!(
             "Verify iteration={} reward={} passed={} semantic={}",
             iteration.saturating_add(1),
@@ -213,15 +300,7 @@ pub fn run_react(
         ));
         trace_repairs(&mut meta, iteration, repaired_before, repaired_inline);
         if best_reward.passed {
-            return finish_success(
-                root,
-                task,
-                &mut meta,
-                started,
-                iteration,
-                &best_source,
-                &buffers,
-            );
+            return finish_success(root, task, &mut meta, started, iteration, &best_source, &buffers);
         }
         if note_iteration_failure(
             &sources,

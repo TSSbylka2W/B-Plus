@@ -14,6 +14,7 @@ use crate::verify_pool_types::CodeLanguage;
 #[cfg(test)]
 use crate::u32_to_usize;
 use crate::usize_to_u32;
+use rayon::prelude::*;
 use step::decode_one;
 
 #[path = "neuro_agent_snn_step.rs"]
@@ -28,6 +29,8 @@ mod full;
 mod full_beam;
 #[path = "neuro_agent_snn_full_mcts.rs"]
 mod full_mcts;
+#[path = "neuro_agent_snn_batch.rs"]
+mod batch;
 
 pub const DECODE_MAX_TOKENS: usize = 48;
 const MAX_ATTENTION_STEPS: usize = 512;
@@ -73,6 +76,7 @@ struct DecodeContext<'a> {
     task_text: &'a str,
     batch_index: usize,
     seed: u32,
+    temperature_milli: i64,
     token_logits: Option<&'a GpuTokenLogits>,
     prefix_logits: Option<&'a [i64]>,
 }
@@ -197,23 +201,11 @@ fn attention_seed(
     )
 }
 
-fn gpu_token_logits_for(brain: &BrainModel, tokenizer: &CodeTokenizer) -> Option<GpuTokenLogits> {
-    let neurons = brain.shape.neurons;
-    let vocab = tokenizer.len();
-    if neurons == 0 || neurons != vocab || brain.shape.layers == 0 {
-        return None;
-    }
-    let expected = neurons.saturating_mul(vocab);
-    let layers: Vec<&[i8]> = brain
-        .response_layers()
-        .into_iter()
-        .map(|layer| brain.layer(layer))
-        .filter(|weights| weights.len() == expected)
-        .collect();
-    if layers.is_empty() || layers.len() != brain.response_layers().len() {
-        return None;
-    }
-    GpuTokenLogits::new_layered(neurons, vocab, &layers).ok()
+fn gpu_token_logits_for(
+    brain: &BrainModel,
+    tokenizer: &CodeTokenizer,
+) -> Option<std::sync::Arc<GpuTokenLogits>> {
+    crate::gpu_resident::token_logits(brain, tokenizer.len())
 }
 
 pub fn decode_batch(
@@ -227,15 +219,8 @@ pub fn decode_batch(
     let batch = batch.clamp(1, crate::spiking_attention::MAX_ATTN_BATCH);
     let header = header_of(request.signature, request.language);
     let prompt_text = format!("{header} ");
-    let prefix_text = format!(
-        "{prompt_text}{} {} {}",
-        request.task, request.feedback, request.vault_context
-    );
-    let prefix_tokens: Vec<u32> = tokenizer
-        .encode(&prefix_text)
-        .into_iter()
-        .take(MAX_ATTENTION_STEPS)
-        .collect();
+    let prefix_text = format!("{prompt_text}{} {} {}", request.task, request.feedback, request.vault_context);
+    let prefix_tokens: Vec<u32> = tokenizer.encode(&prefix_text).into_iter().take(MAX_ATTENTION_STEPS).collect();
     let contract = merge_language(parse_contract(request.signature), request.language);
     let events = prompt_events(tokenizer, request, &prompt_text);
     let (backend, state) = attention_seed(attention, &events, batch);
@@ -244,8 +229,20 @@ pub fn decode_batch(
     } else {
         None
     };
-    let token_logits = gpu_logits.as_ref();
+    let token_logits = gpu_logits.as_deref();
     let prefix_logits = token_logits.and_then(|gpu| gpu.logits(&prefix_tokens).ok());
+    if let (Some(gpu), Some(base)) = (token_logits, prefix_logits.as_deref())
+        && batch >= 8
+    {
+        let input = batch::BatchInput {
+            gpu, attention_state: &state, brain, tokenizer, request, header: &header,
+            prompt_text: &prompt_text, prefix_tokens: &prefix_tokens, contract: &contract,
+            batch, salt, base_logits: base,
+        };
+        if let Some(sources) = batch::decode_batch_gpu(&input) {
+            return (backend, sources);
+        }
+    }
     let full_request = full::FullRequest {
         brain,
         tokenizer,
@@ -255,52 +252,43 @@ pub fn decode_batch(
         prompt_logits: prefix_logits.as_deref(),
         prompt_tokens: &prefix_tokens,
     };
-    let mut sources = Vec::with_capacity(batch);
-    for index in 0..batch {
-        let seed = hash_word(
-            usize_to_u32(salt)
-                .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
-                .wrapping_add(hash_text(&header))
-                .wrapping_add(hash_text(request.task)),
-        );
-        let source = if index % 2 == 0 {
-            full::decode_full(&full_request, index / 2, seed)
-        } else {
-            let context = DecodeContext {
-                brain,
-                tokenizer,
-                state: &state,
-                contract: &contract,
-                language: request.language,
-                prompt_text: &prompt_text,
-                prefix_tokens: &prefix_tokens,
-                task_text: request.task,
-                batch_index: index,
-                seed,
-                token_logits,
-                prefix_logits: prefix_logits.as_deref(),
-            };
-            decode_one(&context)
-        };
-        sources.push(source);
-    }
+    let header_hash = hash_text(&header);
+    let task_hash = hash_text(request.task);
+    let sources: Vec<String> = (0..batch)
+        .into_par_iter()
+        .map(|index| {
+            let seed = hash_word(
+                usize_to_u32(salt)
+                    .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
+                    .wrapping_add(header_hash)
+                    .wrapping_add(task_hash),
+            );
+            if index % 2 == 0 {
+                full::decode_full(&full_request, index / 2, seed)
+            } else {
+                let context = DecodeContext {
+                    brain,
+                    tokenizer,
+                    state: &state,
+                    contract: &contract,
+                    language: request.language,
+                    prompt_text: &prompt_text,
+                    prefix_tokens: &prefix_tokens,
+                    task_text: request.task,
+                    batch_index: index,
+                    seed,
+                    temperature_milli: [150_i64, 750, 1350, 1950][index % 4],
+                    token_logits,
+                    prefix_logits: prefix_logits.as_deref(),
+                };
+                decode_one(&context)
+            }
+        })
+        .collect();
     (backend, sources)
 }
 
 #[cfg(test)]
-pub fn decode_single(
-    brain: &BrainModel,
-    tokenizer: &CodeTokenizer,
-    request: &DecodeRequest<'_>,
-    seed: u32,
-) -> String {
-    let (_, sources) = decode_batch(
-        None,
-        brain,
-        tokenizer,
-        request,
-        2,
-        u32_to_usize(seed) % 1_000_000,
-    );
-    sources.into_iter().nth(1).unwrap_or_default()
+pub fn decode_single(brain: &BrainModel, tokenizer: &CodeTokenizer, request: &DecodeRequest<'_>, seed: u32) -> String {
+    decode_batch(None, brain, tokenizer, request, 2, u32_to_usize(seed) % 1_000_000).1.into_iter().nth(1).unwrap_or_default()
 }

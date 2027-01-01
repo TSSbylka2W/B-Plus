@@ -5,63 +5,14 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+#[path = "verify_rust_oracle_gate.rs"]
+mod gate;
+pub(super) use gate::acquire;
 
 pub(super) const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) const TEST_TIMEOUT: Duration = Duration::from_secs(10);
-const DEFAULT_JOBS: usize = 16;
-
-struct Gate {
-    active: Mutex<usize>,
-    ready: Condvar,
-}
-
-fn gate() -> &'static Gate {
-    static GATE: OnceLock<Gate> = OnceLock::new();
-    GATE.get_or_init(|| Gate {
-        active: Mutex::new(0),
-        ready: Condvar::new(),
-    })
-}
-
-fn jobs() -> usize {
-    std::env::var("BPC_ORACLE_JOBS")
-        .ok()
-        .and_then(|value| value.trim().parse::<usize>().ok())
-        .unwrap_or(DEFAULT_JOBS)
-        .clamp(1, 32)
-}
-
-pub(super) struct GateGuard;
-
-impl Drop for GateGuard {
-    fn drop(&mut self) {
-        let mut active = gate()
-            .active
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *active = active.saturating_sub(1);
-        drop(active);
-        gate().ready.notify_one();
-    }
-}
-
-pub(super) fn acquire() -> GateGuard {
-    let limit = jobs();
-    let mut active = gate()
-        .active
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    while *active >= limit {
-        active = gate()
-            .ready
-            .wait(active)
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-    }
-    *active = active.saturating_add(1);
-    GateGuard
-}
 
 pub(super) fn oracle_dir() -> Option<PathBuf> {
     if let Ok(path) = std::env::var("BPC_NEURO_ORACLE_DIR") {
@@ -254,6 +205,27 @@ pub(super) fn compile_rust(
         "compile",
         &["-o", &exe_text],
     )
+}
+
+pub(super) fn precheck_rust(
+    source_len: usize,
+    stem: &str,
+    rs_path: &Path,
+    dir: &Path,
+) -> Vec<VerifyDiagnostic> {
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_owned());
+    let meta_path = dir.join("meta").join(format!("{stem}.rmeta"));
+    let meta_text = meta_path.to_string_lossy().into_owned();
+    let (diagnostics, checked) = compile_stage(
+        &rustc,
+        stem,
+        rs_path,
+        dir,
+        source_len,
+        "precheck",
+        &["--emit=metadata", "-o", &meta_text],
+    );
+    if checked { Vec::new() } else { diagnostics }
 }
 
 pub(super) fn execute_rust(

@@ -1,7 +1,8 @@
 use crate::opt_twist_hemisphere::{FLAT_LEN, OptHemisphere};
 use std::path::{Path, PathBuf};
 
-const MAGIC: [u8; 4] = *b"OPT2";
+const MAGIC: [u8; 4] = *b"OPT4";
+const EMBEDDED: &[u8] = include_bytes!("../assets/opt_hemisphere.bin");
 
 pub fn weights_path(root: &Path) -> PathBuf {
     root.join(".bpc").join("opt_hemisphere.bin")
@@ -37,10 +38,12 @@ fn encode(hemisphere: &OptHemisphere) -> Vec<u8> {
 
 pub fn load_or_seed(root: &Path) -> OptHemisphere {
     let mut hemisphere = OptHemisphere::seeded();
-    if let Ok(bytes) = std::fs::read(weights_path(root))
-        && let Some(data) = decode(&bytes)
-    {
-        let _ = hemisphere.restore(&data);
+    let local = std::fs::read(weights_path(root))
+        .ok()
+        .and_then(|bytes| decode(&bytes));
+    let data = local.or_else(|| decode(EMBEDDED));
+    if let Some(values) = data {
+        let _ = hemisphere.restore(&values);
     }
     hemisphere
 }

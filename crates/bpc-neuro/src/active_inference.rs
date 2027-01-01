@@ -210,7 +210,7 @@ mod tests {
         assert!((0..=1000).contains(&report.mean_milli), "{report:?}");
         assert!((0..=1000).contains(&report.peak_milli), "{report:?}");
         assert!((0..=1000).contains(&report.spread_milli), "{report:?}");
-        assert!(!summary(&report).is_empty());
+        assert_ne!(summary(&report), "");
     }
 
     #[test]

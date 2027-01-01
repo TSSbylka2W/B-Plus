@@ -1,6 +1,5 @@
 use bpc_mir::MirProgram;
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 const WARMUP_RUNS: u32 = 3;
 const SCALE: i128 = 1000;
@@ -75,48 +74,23 @@ pub fn speedup_permille(before: u64, after: u64) -> i64 {
     i64::try_from(scaled).unwrap_or(if scaled > 0 { i64::MAX } else { i64::MIN })
 }
 
-fn sanitize(text: &str) -> String {
-    text.chars()
-        .map(|symbol| match symbol {
-            '\n' | '\r' | '\t' => ' ',
-            other => other,
-        })
-        .take(160)
-        .collect()
-}
-
-fn temp_dir() -> PathBuf {
-    match std::env::var("TEMP") {
-        Ok(value) if !value.trim().is_empty() => PathBuf::from(value).join("bpc_opt_twist"),
-        _ => PathBuf::from("R:\\tmp").join("bpc_opt_twist"),
+fn bench_program(program: &MirProgram) -> MirProgram {
+    let mut prepared = program.clone();
+    for function in &mut prepared.functions {
+        if function.name != "main" {
+            continue;
+        }
+        function.blocks.truncate(1);
+        if let Some(block) = function.blocks.first_mut() {
+            block.instrs.clear();
+            block.terminator = Some(bpc_mir::MirTerminator::Return(None));
+        }
     }
+    prepared
 }
 
-fn parse_tsc(stdout: &str) -> Result<u64, String> {
-    stdout
-        .lines()
-        .rev()
-        .find_map(|line| line.trim().parse::<u64>().ok())
-        .ok_or_else(|| format!("no_tsc stdout={}", sanitize(stdout)))
-}
-
-fn measure(program: &MirProgram, tag: &str) -> Result<u64, String> {
-    let bytes = bpc_backend::compile_pe_bench(program, None, WARMUP_RUNS)
-        .map_err(|error| format!("compile: {error}"))?;
-    let dir = temp_dir();
-    std::fs::create_dir_all(&dir).map_err(|error| format!("temp_dir: {error}"))?;
-    let path = dir.join(format!("opt_{tag}.exe"));
-    std::fs::write(&path, &bytes).map_err(|error| format!("write: {error}"))?;
-    let output = std::process::Command::new(&path).output();
-    let _ = std::fs::remove_file(&path);
-    let output = output.map_err(|error| format!("spawn: {error}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    if !output.status.success() {
-        return Err(format!(
-            "bench_exit status={} stdout={}",
-            output.status,
-            sanitize(&stdout)
-        ));
-    }
-    parse_tsc(&stdout)
+fn measure(program: &MirProgram, _tag: &str) -> Result<u64, String> {
+    let prepared = bench_program(program);
+    bpc_backend::bench_median_tsc(&prepared, None, WARMUP_RUNS)
+        .map_err(|error| format!("jit: {error}"))
 }

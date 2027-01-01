@@ -33,7 +33,7 @@ pub use abi_parallel::available_parallelism;
 pub use clock::{local_hour, read_tsc_fenced};
 pub use error::SysError;
 pub use event::EventLoop;
-pub use jit::ExecutablePage;
+pub use jit::{ExecutablePage, resolve_export};
 pub use random::fill_random;
 pub use raw::RawSocket;
 pub use socket::{TcpListener, TcpStream};

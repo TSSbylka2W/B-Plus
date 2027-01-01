@@ -10,6 +10,16 @@ const RUN_COUNT: i32 = 9;
 const RUN_LAST: i32 = 8;
 const LFENCE: [u8; 3] = [0x0F, 0xAE, 0xE8];
 const RDTSCP: [u8; 3] = [0x0F, 0x01, 0xF9];
+const CALLEE_SAVE: [Reg; 8] = [
+    Reg::Rbx,
+    Reg::Rbp,
+    Reg::Rdi,
+    Reg::Rsi,
+    Reg::R12,
+    Reg::R13,
+    Reg::R14,
+    Reg::R15,
+];
 
 pub struct BenchSpec<'a> {
     pub entry: Option<&'a str>,
@@ -135,6 +145,66 @@ fn emit_median(asm: &mut Assembler) {
     asm.bind(done);
 }
 
+fn emit_save_callee(asm: &mut Assembler) {
+    for register in CALLEE_SAVE {
+        asm.push(register);
+    }
+}
+
+fn emit_restore_callee(asm: &mut Assembler) {
+    for register in CALLEE_SAVE.iter().rev().copied() {
+        asm.pop(register);
+    }
+}
+
+fn emit_net_start(asm: &mut Assembler, imports: &Imports, network: bool) {
+    asm.mov_imm64(Reg::Rcx, 65001);
+    asm.call_import(imports.set_console_output_cp);
+    if network {
+        asm.mov_imm64(Reg::Rcx, 0x0202);
+        asm.lea(Reg::Rdx, Mem::new(Reg::Rsp, 32));
+        asm.call_import(imports.wsa_startup);
+    }
+}
+
+pub fn emit_start_bench_jit(
+    asm: &mut Assembler,
+    layout: &Layout,
+    program: &MirProgram,
+    imports: &Imports,
+    network: bool,
+    spec: &BenchSpec<'_>,
+) -> Result<(), BackendError> {
+    let target = pick_target(program, spec.entry)
+        .ok_or_else(|| BackendError::new("program has no benchmark target"))?;
+    let target_label = layout
+        .code_label(target.id)
+        .ok_or_else(|| BackendError::new("missing benchmark target label"))?;
+    asm.bind(layout.start());
+    emit_save_callee(asm);
+    crate::cpu_features::emit_detect(asm, layout.cpu_features());
+    asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 264);
+    emit_net_start(asm, imports, network);
+    asm.mov_reg(Reg::R12, Reg::Rsp);
+    if let Some(init) = program
+        .functions
+        .iter()
+        .find(|function| function.name == "__bpc_main")
+        .and_then(|function| layout.code_label(function.id))
+    {
+        asm.call_label(init);
+    }
+    emit_warmup(asm, target_label, spec.warmup);
+    emit_measure(asm, target_label);
+    emit_median(asm);
+    let median = Mem::new(Reg::R12, ARRAY_OFFSET + 4 * 8);
+    asm.mov_reg_mem(Reg::Rax, median);
+    asm.alu_imm32(AluOp::Add, Reg::Rsp, 264);
+    emit_restore_callee(asm);
+    asm.ret();
+    Ok(())
+}
+
 pub fn emit_start_bench(
     asm: &mut Assembler,
     layout: &Layout,
@@ -154,13 +224,7 @@ pub fn emit_start_bench(
     crate::cpu_features::emit_detect(asm, layout.cpu_features());
     asm.alu_imm32(AluOp::And, Reg::Rsp, -16);
     asm.alu_imm32(AluOp::Subtract, Reg::Rsp, 256);
-    asm.mov_imm64(Reg::Rcx, 65001);
-    asm.call_import(imports.set_console_output_cp);
-    if network {
-        asm.mov_imm64(Reg::Rcx, 0x0202);
-        asm.lea(Reg::Rdx, Mem::new(Reg::Rsp, 32));
-        asm.call_import(imports.wsa_startup);
-    }
+    emit_net_start(asm, imports, network);
     asm.mov_reg(Reg::R12, Reg::Rsp);
     emit_warmup(asm, target_label, spec.warmup);
     emit_measure(asm, target_label);

@@ -5,12 +5,23 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn ir_text(program: &MirProgram, release: bool) -> Result<String, CliError> {
+    let mask = if release {
+        crate::pipeline_policy::last_loop_protection()
+    } else {
+        0
+    };
     if release {
+        bpc_llvm::set_loop_protection(mask);
+    }
+    let emitted = if release {
         bpc_llvm::emit_release(program)
     } else {
         bpc_llvm::emit(program)
+    };
+    if release {
+        bpc_llvm::set_loop_protection(0);
     }
-    .map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
+    emitted.map_err(|error| CliError::Runtime(format!("llvm backend error: {error}")))
 }
 
 pub fn build_llvm(program: &MirProgram, output: &str, release: bool) -> Result<(), CliError> {

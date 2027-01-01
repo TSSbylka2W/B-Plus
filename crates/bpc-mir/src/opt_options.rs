@@ -23,6 +23,8 @@ impl OptimizeOptions {
     pub const VECTORIZE_FIRST: u8 = 1 << 1;
     pub const VECTORIZE_SECOND: u8 = 1 << 2;
     pub const FORCE_UNROLL: u8 = 1 << 3;
+    pub const SPECULATE_BRANCHES: u8 = 1 << 4;
+    pub const PACK_SCALARS: u8 = 1 << 5;
 
     pub fn granlund() -> Self {
         Self {
@@ -45,6 +47,14 @@ impl OptimizeOptions {
 
     pub const fn force_unroll(self) -> bool {
         self.flags & Self::FORCE_UNROLL != 0
+    }
+
+    pub const fn speculate_branches(self) -> bool {
+        self.flags & Self::SPECULATE_BRANCHES != 0
+    }
+
+    pub const fn pack_scalars(self) -> bool {
+        self.flags & Self::PACK_SCALARS != 0
     }
 }
 

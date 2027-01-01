@@ -29,6 +29,7 @@ fn penalty(signature: &str, text: &str, piece: &str) -> i64 {
         task_text: "",
         batch_index: 0,
         seed: 0,
+        temperature_milli: 0,
         token_logits: None,
         prefix_logits: None,
     };

@@ -136,10 +136,7 @@ fn hard_benchmark_suite_metrics() {
             })
             .collect::<Vec<(usize, String)>>()
     };
-    let results = match bench_pool::pool() {
-        Some(pool) => pool.install(work),
-        None => work(),
-    };
+    let results = bench_pool::pool().map_or_else(work, |pool| pool.install(work));
     let mut pass1_sum = 0.0_f64;
     let mut pass8_sum = 0.0_f64;
     let mut nn_total = 0_usize;

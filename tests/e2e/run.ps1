@@ -3,6 +3,7 @@ param(
     [ValidateSet("host", "windows", "linux")]
     [string]$Target = "host"
 )
+$env:CARGO_INCREMENTAL = "0"
 
 $ErrorActionPreference = "Stop"
 

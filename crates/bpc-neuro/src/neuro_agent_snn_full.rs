@@ -34,6 +34,12 @@ impl LogitView<'_> {
     }
 
     pub(super) fn row(&self, token: u32, position: usize) -> Vec<i64> {
+        if let Some(gpu) = self.gpu
+            && let Ok(values) = gpu.token_logits(token, position)
+            && values.len() == self.vocab
+        {
+            return values;
+        }
         cpu_row(self.brain, token, position, self.vocab)
     }
 }

@@ -3,7 +3,23 @@ use crate::signatures::address_taken_builtins;
 use crate::support::{escape_bytes, range_bounds};
 use bpc_hir::{BuiltinFunction, FunctionId};
 use bpc_mir::{MirProgram, Range};
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap, HashSet};
+
+pub const LOOP_PROTECT_VECTORIZE: u8 = 1;
+pub const LOOP_PROTECT_UNROLL: u8 = 2;
+
+thread_local! {
+    static LOOP_PROTECT: Cell<u8> = const { Cell::new(0) };
+}
+
+pub fn set_loop_protection(mask: u8) {
+    LOOP_PROTECT.with(|cell| cell.set(mask));
+}
+
+pub fn loop_protection() -> u8 {
+    LOOP_PROTECT.with(|cell| cell.get())
+}
 
 #[derive(Clone, Debug)]
 pub struct FuncSig {
@@ -182,21 +198,46 @@ impl Module {
         if let Some(id) = self.loop_meta {
             return id;
         }
-        let vectorize = self.meta.len();
-        self.meta.push(format!(
-            "!{vectorize} = !{{!\"llvm.loop.vectorize.enable\", i1 true}}"
-        ));
-        let interleave = self.meta.len();
-        self.meta.push(format!(
-            "!{interleave} = !{{!\"llvm.loop.interleave.count\", i32 4}}"
-        ));
-        let align = self.meta.len();
-        self.meta
-            .push(format!("!{align} = !{{!\"llvm.loop.align\", i32 64}}"));
+        let mask = loop_protection();
+        let mut nodes = Vec::new();
+        if mask & LOOP_PROTECT_VECTORIZE != 0 {
+            let disable = self.meta.len();
+            self.meta.push(format!(
+                "!{disable} = !{{!\"llvm.loop.vectorize.enable\", i1 false}}"
+            ));
+            nodes.push(disable);
+            let block = self.meta.len();
+            self.meta
+                .push(format!("!{block} = !{{!\"llvm.loop.vectorize.disable\"}}"));
+            nodes.push(block);
+        } else {
+            let vectorize = self.meta.len();
+            self.meta.push(format!(
+                "!{vectorize} = !{{!\"llvm.loop.vectorize.enable\", i1 true}}"
+            ));
+            nodes.push(vectorize);
+            let interleave = self.meta.len();
+            self.meta.push(format!(
+                "!{interleave} = !{{!\"llvm.loop.interleave.count\", i32 4}}"
+            ));
+            nodes.push(interleave);
+            let align = self.meta.len();
+            self.meta
+                .push(format!("!{align} = !{{!\"llvm.loop.align\", i32 64}}"));
+            nodes.push(align);
+        }
+        if mask & LOOP_PROTECT_UNROLL != 0 {
+            let unroll = self.meta.len();
+            self.meta
+                .push(format!("!{unroll} = !{{!\"llvm.loop.unroll.disable\"}}"));
+            nodes.push(unroll);
+        }
         let id = self.meta.len();
-        self.meta.push(format!(
-            "!{id} = distinct !{{!{id}, !{vectorize}, !{interleave}, !{align}}}"
-        ));
+        let items: Vec<String> = std::iter::once(format!("!{id}"))
+            .chain(nodes.iter().map(|node| format!("!{node}")))
+            .collect();
+        self.meta
+            .push(format!("!{id} = distinct !{{{}}}", items.join(", ")));
         self.loop_meta = Some(id);
         id
     }
