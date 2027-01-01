@@ -35,8 +35,15 @@ pub fn flag_value(value: &str) -> bool {
     )
 }
 
+static ENFORCED_NN_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn enforce_nn_only() {
+    ENFORCED_NN_ONLY.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 pub fn nn_only() -> bool {
-    std::env::var("BPC_NN_ONLY").is_ok_and(|value| flag_value(&value))
+    ENFORCED_NN_ONLY.load(std::sync::atomic::Ordering::SeqCst)
+        || std::env::var("BPC_NN_ONLY").is_ok_and(|value| flag_value(&value))
 }
 
 pub fn bench_trace() -> bool {

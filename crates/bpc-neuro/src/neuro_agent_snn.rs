@@ -224,13 +224,24 @@ pub fn decode_batch(
     let contract = merge_language(parse_contract(request.signature), request.language);
     let events = prompt_events(tokenizer, request, &prompt_text);
     let (backend, state) = attention_seed(attention, &events, batch);
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let engine_start = std::time::Instant::now();
     let gpu_logits = if attention.is_some() {
         gpu_token_logits_for(brain, tokenizer)
     } else {
         None
     };
+    let engine_ms = engine_start.elapsed().as_millis();
     let token_logits = gpu_logits.as_deref();
+    let prefix_start = std::time::Instant::now();
     let prefix_logits = token_logits.and_then(|gpu| gpu.logits(&prefix_tokens).ok());
+    let prefix_ms = prefix_start.elapsed().as_millis();
+    if trace {
+        eprintln!(
+            "timing decode_setup prefix_tokens={} engine_ms={engine_ms} prefix_ms={prefix_ms}",
+            prefix_tokens.len()
+        );
+    }
     if let (Some(gpu), Some(base)) = (token_logits, prefix_logits.as_deref())
         && batch >= 8
     {

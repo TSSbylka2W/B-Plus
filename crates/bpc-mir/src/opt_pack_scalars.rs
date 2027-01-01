@@ -5,6 +5,7 @@ use bpc_typecheck::{IntKind, Ty};
 use std::collections::{HashMap, HashSet};
 
 const PACK_WIDTH: usize = 8;
+const PACK_WIDTH_I64: i64 = 8;
 
 struct Entry {
     instr: usize,
@@ -20,7 +21,7 @@ struct Replacement {
     word: u64,
 }
 
-fn byte_store<'a>(instr: &'a MirInstr) -> Option<(MirVReg, MirVReg)> {
+fn byte_store(instr: &MirInstr) -> Option<(MirVReg, MirVReg)> {
     match instr {
         MirInstr::Store {
             address,
@@ -39,7 +40,7 @@ fn flush_chunks(
     let mut cursor = 0_usize;
     while cursor + PACK_WIDTH <= pending.len() {
         let start = &pending[cursor];
-        if start.offset.rem_euclid(PACK_WIDTH as i64) != 0 {
+        if start.offset.rem_euclid(PACK_WIDTH_I64) != 0 {
             cursor += 1;
             continue;
         }

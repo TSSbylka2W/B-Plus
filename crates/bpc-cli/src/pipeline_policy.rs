@@ -129,7 +129,7 @@ pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<
         Some(std::path::Path::new(file)),
     );
     let backup = mir.clone();
-    bpc_mir::optimize_program_with_scope(mir, active_profile, scope.clone());
+    bpc_mir::optimize_program_with_scope(mir, active_profile, &scope);
     if bpc_mir::verify_program(mir, file).is_ok() {
         let mask = protection_mask(mir, options) | scope_mask(mir, &scope);
         LAST_PROTECTION.with(|cell| cell.set(mask));

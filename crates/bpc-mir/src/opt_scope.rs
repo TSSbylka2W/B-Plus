@@ -15,6 +15,7 @@ pub struct ScopePolicy {
     pub functions: HashMap<String, OptimizeOptions>,
     pub loops: HashMap<(String, usize), OptimizeOptions>,
     pub blocks: HashMap<(String, usize), BlockPolicy>,
+    pub devices: HashMap<(String, usize), crate::opt_device::TargetDevice>,
 }
 
 impl ScopePolicy {
@@ -29,11 +30,26 @@ impl ScopePolicy {
     pub fn block_policy(&self, name: &str, block: usize) -> Option<BlockPolicy> {
         self.blocks.get(&(name.to_owned(), block)).copied()
     }
+
+    pub fn loop_device(&self, name: &str, header: usize) -> crate::opt_device::TargetDevice {
+        self.devices
+            .get(&(name.to_owned(), header))
+            .copied()
+            .unwrap_or_default()
+    }
+}
+
+fn new_scope_slot() -> RefCell<Option<ScopePolicy>> {
+    RefCell::new(None)
+}
+
+fn new_function_slot() -> RefCell<String> {
+    RefCell::new(String::new())
 }
 
 thread_local! {
-    static ACTIVE_SCOPE: RefCell<Option<ScopePolicy>> = const { RefCell::new(None) };
-    static CURRENT_FUNCTION: RefCell<String> = const { RefCell::new(String::new()) };
+    static ACTIVE_SCOPE: RefCell<Option<ScopePolicy>> = new_scope_slot();
+    static CURRENT_FUNCTION: RefCell<String> = new_function_slot();
 }
 
 pub struct ScopeGuard {
@@ -69,7 +85,7 @@ pub fn enter_function(name: &str) -> FunctionGuard {
     let previous = CURRENT_FUNCTION.with(|slot| {
         let mut current = slot.borrow_mut();
         let old = current.clone();
-        *current = name.to_owned();
+        name.clone_into(&mut current);
         old
     });
     FunctionGuard { previous }

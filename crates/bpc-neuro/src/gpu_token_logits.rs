@@ -1,10 +1,10 @@
-use crate::gpu_snn_io::{
-    GpuContext, bind_entry, bytes_to_i32, make_pipeline, read_buffer, storage_buffer, u32_bytes,
-    uniform_buffer,
-};
+use crate::gpu_snn_io::{GpuContext, make_pipeline, storage_buffer};
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::{NeuroError, Result, usize_to_u32};
 use rayon::prelude::*;
+
+#[path = "gpu_token_logits_rows.rs"]
+mod rows;
 
 const LOGITS_SHADER: &str = include_str!("snn_logits.wgsl");
 const BATCH_SHADER: &str = include_str!("snn_logits_batch.wgsl");
@@ -24,6 +24,7 @@ pub struct GpuTokenLogits {
     buffered_layers: usize,
     weight_bytes: u64,
     order: Vec<usize>,
+    scratch: std::sync::Mutex<Option<rows::RowScratch>>,
 }
 
 fn config_bytes(count: usize, neurons: usize, vocab: usize, layers: usize) -> [u8; 16] {
@@ -149,6 +150,7 @@ impl GpuTokenLogits {
             buffered_layers: layers.len(),
             weight_bytes,
             order,
+            scratch: std::sync::Mutex::new(None),
         })
     }
 
@@ -230,127 +232,6 @@ impl GpuTokenLogits {
             .wrapping_add(usize_to_u32(position))
             .wrapping_rem(neurons_u32.max(1));
         self.rows_logits(&[index])
-    }
-
-    pub fn token_rows_batch(
-        &self,
-        tokens: &[u32],
-        start_position: usize,
-    ) -> Result<Vec<Vec<i64>>> {
-        if tokens.is_empty() {
-            return Ok(Vec::new());
-        }
-        let neurons_u32 = usize_to_u32(self.neurons).max(1);
-        let rows: Vec<u32> = tokens
-            .iter()
-            .enumerate()
-            .map(|(offset, &token)| {
-                let position = start_position.saturating_add(offset);
-                token
-                    .wrapping_add(usize_to_u32(position))
-                    .wrapping_rem(neurons_u32)
-            })
-            .collect();
-        self.rows_batch(&rows)
-    }
-
-    pub fn rows_batch(&self, rows: &[u32]) -> Result<Vec<Vec<i64>>> {
-        let count = rows.len();
-        if count == 0 {
-            return Ok(Vec::new());
-        }
-        let device = &self.context.device;
-        let queue = &self.context.queue;
-        let config = uniform_buffer(device, "logits-batch-config", 16);
-        let row_buffer = storage_buffer(device, "logits-batch-context", &u32_bytes(rows));
-        let total = count.saturating_mul(self.vocab);
-        let output_size = usize_to_u32(total);
-        let output =
-            storage_buffer(device, "logits-batch-output", &u32_bytes(&vec![0_u32; total]));
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("logits-batch-bind"),
-            layout: &self.batch_layout,
-            entries: &[
-                bind_entry(0, &config),
-                bind_entry(1, &self.weights),
-                bind_entry(2, &row_buffer),
-                bind_entry(3, &output),
-            ],
-        });
-        queue.write_buffer(
-            &config,
-            0,
-            &config_bytes(count, self.neurons, self.vocab, self.layers),
-        );
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("logits-batch-encoder"),
-        });
-        {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("logits-batch-pass"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.batch_pipeline);
-            pass.set_bind_group(0, &bind, &[]);
-            pass.dispatch_workgroups(
-                usize_to_u32(self.vocab.div_ceil(64)).max(1),
-                usize_to_u32(count).max(1),
-                1,
-            );
-        }
-        queue.submit(Some(encoder.finish()));
-        let size = u64::from(output_size).saturating_mul(4);
-        let bytes = read_buffer(device, queue, &output, size)?;
-        let values = bytes_to_i32(&bytes);
-        Ok(values
-            .chunks(self.vocab)
-            .map(|chunk| chunk.iter().map(|&value| i64::from(value)).collect())
-            .collect())
-    }
-
-    fn rows_logits(&self, rows: &[u32]) -> Result<Vec<i64>> {
-        let count = rows.len();
-        if count == 0 {
-            return Ok(vec![0_i64; self.vocab]);
-        }
-        let device = &self.context.device;
-        let queue = &self.context.queue;
-        let config = uniform_buffer(device, "logits-config", 16);
-        let row_buffer = storage_buffer(device, "logits-context", &u32_bytes(rows));
-        let output =
-            storage_buffer(device, "logits-output", &u32_bytes(&vec![0_u32; self.vocab]));
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("logits-bind"),
-            layout: &self.layout,
-            entries: &[
-                bind_entry(0, &config),
-                bind_entry(1, &self.weights),
-                bind_entry(2, &row_buffer),
-                bind_entry(3, &output),
-            ],
-        });
-        queue.write_buffer(
-            &config,
-            0,
-            &config_bytes(count, self.neurons, self.vocab, self.layers),
-        );
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("logits-encoder"),
-        });
-        {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("logits-pass"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &bind, &[]);
-            pass.dispatch_workgroups(usize_to_u32(self.vocab.div_ceil(64)).max(1), 1, 1);
-        }
-        queue.submit(Some(encoder.finish()));
-        let size = u64::try_from(self.vocab.saturating_mul(4)).unwrap_or(0);
-        let bytes = read_buffer(device, queue, &output, size)?;
-        let values = bytes_to_i32(&bytes);
-        Ok(values.into_iter().map(i64::from).collect())
     }
 }
 

@@ -62,18 +62,18 @@ pub fn train_brain(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport 
     report
 }
 
-pub fn apply_token_rewards(
-    model: &mut BrainModel,
+pub fn collect_token_reward_ops(
+    model: &BrainModel,
     context_tokens: &[u32],
     chosen_tokens: &[u32],
     rewards_milli: &[i32],
-) -> usize {
+    ops: &mut Vec<BrainOp>,
+) {
     let n = model.shape.neurons;
     if n == 0 || chosen_tokens.is_empty() {
-        return 0;
+        return;
     }
     let last = model.shape.layers.saturating_sub(1);
-    let mut ops = Vec::with_capacity(chosen_tokens.len());
     for (position, &token) in chosen_tokens.iter().enumerate() {
         let reward = rewards_milli.get(position).copied().unwrap_or(0);
         if reward == 0 {
@@ -94,6 +94,16 @@ pub fn apply_token_rewards(
             delta,
         });
     }
+}
+
+pub fn apply_token_rewards(
+    model: &mut BrainModel,
+    context_tokens: &[u32],
+    chosen_tokens: &[u32],
+    rewards_milli: &[i32],
+) -> usize {
+    let mut ops = Vec::with_capacity(chosen_tokens.len());
+    collect_token_reward_ops(model, context_tokens, chosen_tokens, rewards_milli, &mut ops);
     if ops.is_empty() {
         return 0;
     }

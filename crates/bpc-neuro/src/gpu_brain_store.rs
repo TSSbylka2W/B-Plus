@@ -6,6 +6,7 @@ use crate::gpu_snn_io::{
 };
 use crate::snn_trainer_types::{WEIGHT_MAX, WEIGHT_MIN};
 use crate::{NeuroError, Result, usize_to_u32};
+use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
 const TRAIN_SHADER: &str = include_str!("brain_train.wgsl");
@@ -31,8 +32,14 @@ fn engine_slot() -> &'static Mutex<Option<BrainGpu>> {
 
 fn layer_checksum(weights: &[i8]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for &weight in weights {
-        hash ^= u64::from(u8::from_ne_bytes(weight.to_ne_bytes()));
+    let chunks = weights.as_chunks::<8>();
+    for chunk in chunks.0 {
+        let bytes = chunk.map(|weight| u8::from_ne_bytes(weight.to_ne_bytes()));
+        hash ^= u64::from_le_bytes(bytes);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
+    }
+    for &rest in chunks.1 {
+        hash ^= u64::from(u8::from_ne_bytes(rest.to_ne_bytes()));
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
     }
     hash
@@ -93,25 +100,38 @@ fn pack_batch_ops(ops: &[BrainOp], batch: &[usize]) -> Vec<u32> {
     packed
 }
 
-fn store_layer(target: &mut [i8], bytes: &[u8]) -> (usize, bool, u64) {
-    let mut updates = 0_usize;
-    let mut saturated = false;
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for (slot, chunk) in target.iter_mut().zip(bytes.as_chunks::<4>().0) {
-        let raw = i32::from_le_bytes(*chunk);
-        let balanced = raw.clamp(WEIGHT_MIN, WEIGHT_MAX);
-        if balanced != raw {
-            saturated = true;
+fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize) {
+    let cells = model.shape.layer_len();
+    let mut initial: BTreeMap<(usize, usize), i8> = BTreeMap::new();
+    for op in ops {
+        if op.delta == 0 || op.layer >= model.shape.layers || op.index >= cells {
+            continue;
         }
-        let next = i8::try_from(balanced).unwrap_or(0);
-        if next != *slot {
-            *slot = next;
+        let base = op.layer.saturating_mul(cells).saturating_add(op.index);
+        let key = (op.layer, op.index);
+        let Some(slot) = model.weights.get_mut(base) else {
+            continue;
+        };
+        initial.entry(key).or_insert(*slot);
+        let balanced = i32::from(*slot)
+            .saturating_add(op.delta)
+            .clamp(WEIGHT_MIN, WEIGHT_MAX);
+        *slot = i8::try_from(balanced).unwrap_or(0);
+    }
+    let mut delta_ops: Vec<BrainOp> = Vec::with_capacity(initial.len());
+    let mut updates = 0_usize;
+    for ((layer, index), old) in initial {
+        let base = layer.saturating_mul(cells).saturating_add(index);
+        let Some(&now) = model.weights.get(base) else {
+            continue;
+        };
+        let delta = i32::from(now) - i32::from(old);
+        if delta != 0 {
+            delta_ops.push(BrainOp { layer, index, delta });
             updates = updates.saturating_add(1);
         }
-        hash ^= u64::from(u8::from_ne_bytes(next.to_ne_bytes()));
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
     }
-    (updates, saturated, hash)
+    (delta_ops, updates)
 }
 
 impl BrainGpu {
@@ -169,31 +189,41 @@ impl BrainGpu {
         for &layer in active {
             self.ensure_layer(model, layer)?;
         }
+        let (delta_ops, updates) = apply_sparse(model, ops);
         let mut total = BrainTrainReport {
             backend: "gpu-wgpu".to_owned(),
-            ..BrainTrainReport::default()
+            updates,
+            spikes: u32::try_from(delta_ops.len()).unwrap_or(u32::MAX),
+            ops: 0,
         };
+        if delta_ops.is_empty() {
+            return Ok(total);
+        }
         for batch in active.chunks(GPU_LAYERS) {
-            let packed = pack_batch_ops(ops, batch);
+            let packed = pack_batch_ops(&delta_ops, batch);
             let count = packed.len() / 2;
             if count == 0 {
                 continue;
             }
-            let (updates, spikes) = self.dispatch_batch(model, batch, &packed, count)?;
-            total.updates = total.updates.saturating_add(updates);
-            total.spikes = total.spikes.saturating_add(spikes);
+            self.dispatch_batch(model, batch, &packed, count)?;
             total.ops = total.ops.saturating_add(count);
+        }
+        for &layer in active {
+            let checksum = layer_checksum(model.layer(layer));
+            if let Some(item) = self.layers.get_mut(layer).and_then(Option::as_mut) {
+                item.checksum = checksum;
+            }
         }
         Ok(total)
     }
 
     fn dispatch_batch(
         &mut self,
-        model: &mut BrainModel,
+        model: &BrainModel,
         batch: &[usize],
         packed: &[u32],
         count: usize,
-    ) -> Result<(usize, u32)> {
+    ) -> Result<()> {
         let device = &self.context.device;
         let queue = &self.context.queue;
         let ops_buffer = storage_buffer(device, "brain-ops", &u32_bytes(packed));
@@ -247,30 +277,8 @@ impl BrainGpu {
             pass.dispatch_workgroups(workgroups, 1, 1);
         }
         queue.submit(Some(encoder.finish()));
-        let stats = bytes_to_u32(&read_buffer(device, queue, &stats_buffer, 8)?);
-        let spikes = stats.get(1).copied().unwrap_or(0);
-        let size = u64::try_from(model.shape.layer_len().saturating_mul(4)).unwrap_or(0);
-        let mut updates = 0_usize;
-        for &layer in batch {
-            let bytes = {
-                let buffer = self
-                    .layers
-                    .get(layer)
-                    .and_then(Option::as_ref)
-                    .map(|item| &item.buffer)
-                    .ok_or_else(|| NeuroError::Model("gpu brain layer missing".to_owned()))?;
-                read_buffer(device, queue, buffer, size)?
-            };
-            let (changed, saturated, checksum) = store_layer(model.layer_mut(layer), &bytes);
-            updates = updates.saturating_add(changed);
-            if let Some(item) = self.layers.get_mut(layer).and_then(Option::as_mut) {
-                item.checksum = checksum;
-                if saturated {
-                    queue.write_buffer(&item.buffer, 0, &weight_bytes(model.layer(layer)));
-                }
-            }
-        }
-        Ok((updates, spikes))
+        let _ = bytes_to_u32(&read_buffer(device, queue, &stats_buffer, 8)?);
+        Ok(())
     }
 }
 

@@ -158,15 +158,11 @@ fn block_policy_for(
     let program = block_program(function, index)?;
     let graph = extract_graph(&program);
     let options = select_graph(hemisphere, cache, &graph, 0x424c_4f43_4b00_0001).options;
-    let mut speculate = options.speculate_branches();
-    let mut pack = options.pack_scalars();
-    if let Some(hits) = hits
-        && hits.len() >= function.blocks.len()
-        && hits.get(index).copied().unwrap_or(0) == 0
-    {
-        speculate = false;
-        pack = false;
-    }
+    let cold_block = hits.is_some_and(|hits| {
+        hits.len() >= function.blocks.len() && hits.get(index).copied().unwrap_or(0) == 0
+    });
+    let speculate = !cold_block && options.speculate_branches();
+    let pack = !cold_block && options.pack_scalars();
     Some(BlockPolicy { speculate, pack })
 }
 
@@ -269,6 +265,10 @@ pub fn select_program_policy_with_source(
             policy
                 .loops
                 .insert((function.name.clone(), item.header), adjusted);
+            policy.devices.insert(
+                (function.name.clone(), item.header),
+                crate::gpu_opt_dispatch::select_loop_device(function, &item, hits),
+            );
         }
         let limit = function.blocks.len().min(RAW_BLOCK_BUDGET);
         for index in 0..limit {

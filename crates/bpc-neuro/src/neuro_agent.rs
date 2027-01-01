@@ -282,6 +282,11 @@ pub fn run_agent_task_on_brain(
     Ok(outcome)
 }
 
+pub fn run_agent_task_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Result<AgentOutcome> {
+    task.validate()?;
+    run_react(root, task, brain)
+}
+
 #[cfg(test)]
 #[path = "neuro_agent_tests.rs"]
 mod tests;

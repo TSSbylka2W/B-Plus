@@ -21,12 +21,13 @@ pub struct Case {
     pub expected: Expected,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum E {
     Const(i64),
     Var(usize),
     Bool(bool),
     Bin(String, Box<Self>, Box<Self>),
+    If(Box<Self>, Box<Self>, Box<Self>),
 }
 
 fn wrapped<'a>(text: &'a str, head: &str) -> Option<&'a str> {
@@ -74,6 +75,9 @@ pub fn eval_int(expr: &E, args: &[Atom]) -> Option<i64> {
             _ => None,
         },
         E::Bool(_) => None,
+        E::If(cond, then, other) => {
+            crate::neuro_agent_cegis_if::eval_if_int(cond, then, other, args)
+        }
         E::Bin(op, left, right) => {
             let a = eval_int(left, args)?;
             let b = eval_int(right, args)?;
@@ -119,17 +123,27 @@ pub fn eval_bool(expr: &E, args: &[Atom]) -> Option<bool> {
                 _ => None,
             }
         }
+        E::If(cond, then, other) => {
+            crate::neuro_agent_cegis_if::eval_if_bool(cond, then, other, args)
+        }
         E::Const(_) => None,
     }
 }
 
-pub fn render(expr: &E, names: &[String]) -> String {
+pub fn render(expr: &E, names: &[String], else_kw: &str) -> String {
     match expr {
         E::Const(value) => value.to_string(),
         E::Var(index) => names.get(*index).cloned().unwrap_or_else(|| "0".to_owned()),
         E::Bool(value) => value.to_string(),
         E::Bin(op, left, right) => {
-            format!("({} {op} {})", render(left, names), render(right, names))
+            format!(
+                "({} {op} {})",
+                render(left, names, else_kw),
+                render(right, names, else_kw)
+            )
+        }
+        E::If(cond, then, other) => {
+            crate::neuro_agent_cegis_if::render_if(cond, then, other, names, else_kw)
         }
     }
 }
@@ -159,7 +173,7 @@ fn simple_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> V
     }
     for var in vars {
         for leaf in leaves {
-            for op in ["+", "-", "*", "&", "|", "^"] {
+            for op in ["+", "-", "*", "/", "%", "&", "|", "^"] {
                 let expr = E::Bin(op.to_owned(), Box::new(var.clone()), Box::new(leaf.clone()));
                 if eval_int(&expr, args) == Some(target) && push_match(&mut out, expr) {
                     return out;

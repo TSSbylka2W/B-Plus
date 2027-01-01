@@ -214,7 +214,7 @@ pub fn pbe_candidates(task: &AgentTask, feedback: &str, history: &[Case]) -> Vec
     let names: Vec<String> = contract.params.iter().map(|(name, _)| name.clone()).collect();
     let header = header_line(task);
     let mut out = Vec::new();
-    for body in candidate_bodies_multi(&cases, &names) {
+    for body in candidate_bodies_multi(&cases, &names, "else") {
         let source = format!("{header} {{\n    {body}\n}}\n");
         if !out.iter().any(|item| item == &source) {
             out.push(source);

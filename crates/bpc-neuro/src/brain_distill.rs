@@ -85,18 +85,38 @@ pub fn train_teacher_forced(
     if prepared.is_empty() || config.epochs == 0 || vocab == 0 || model.shape.neurons == 0 {
         return report;
     }
+    let trace = std::env::var("BPC_DISTILL_TRACE").ok().as_deref() == Some("1");
+    let start = std::time::Instant::now();
     let before = evaluate(model, vocab, &prepared, config.margin);
+    if trace {
+        eprintln!("DISTILL eval_before_ms={}", start.elapsed().as_millis());
+    }
     for _ in 0..config.epochs {
+        let collect_start = std::time::Instant::now();
         let ops = collect_epoch_ops(model, vocab, &prepared, config);
+        let collect_ms = collect_start.elapsed().as_millis();
         if ops.is_empty() {
             break;
         }
+        let train_start = std::time::Instant::now();
         let trained = train_brain(model, &ops);
+        if trace {
+            eprintln!(
+                "DISTILL collect_ms={collect_ms} train_ms={} ops={} backend={}",
+                train_start.elapsed().as_millis(),
+                ops.len(),
+                trained.backend
+            );
+        }
         report.updates = report.updates.saturating_add(trained.updates);
         report.ops = report.ops.saturating_add(trained.ops);
         report.backend = trained.backend;
     }
+    let eval_start = std::time::Instant::now();
     let after = evaluate(model, vocab, &prepared, config.margin);
+    if trace {
+        eprintln!("DISTILL eval_after_ms={}", eval_start.elapsed().as_millis());
+    }
     fill_metrics(&mut report, before, after);
     report
 }

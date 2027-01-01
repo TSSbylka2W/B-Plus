@@ -121,7 +121,7 @@ mod opt_multiversion_shape;
 mod opt_parity;
 mod opt_partial_eval;
 mod opt_partial_eval_clone;
-mod opt_options; mod opt_scope; mod opt_pack_scalars; mod opt_speculate;
+mod opt_options; mod opt_scope; mod opt_device; mod opt_pack_scalars; mod opt_speculate;
 mod opt_pgo;
 mod opt_polyhedral;
 mod opt_polyhedral_affine;
@@ -261,7 +261,7 @@ pub use opt::{
     optimize_program, optimize_program_with_granlund, optimize_program_with_options,
     optimize_program_with_profile, optimize_program_with_scope,
 };
-pub use opt_options::{OptimizeOptions, PhaseOrder}; pub use opt_scope::{BlockPolicy, ScopePolicy}; pub use opt_pgo::{load_profile, Profile}; pub use opt_loop::{find_loops, Loop};
+pub use opt_options::{OptimizeOptions, PhaseOrder}; pub use opt_scope::{BlockPolicy, ScopePolicy}; pub use opt_device::{TargetDevice, estimate_route, pcie_transfer_ms, route_loop}; pub use opt_pgo::{load_profile, Profile}; pub use opt_loop::{find_loops, Loop};
 pub use opt_granlund::{DivisionPlan, OperandKind, plan_division, reduce_granlund}; pub use opt_bce::eliminate_bounds_checks_proved;
 pub use opt_range::{
     CallContext, Range, nonnegative_positions, position_ranges, position_ranges_with,

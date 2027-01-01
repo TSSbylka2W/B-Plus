@@ -56,23 +56,29 @@ fn push_assert_case(out: &mut Vec<Case>, inner: &str, params: usize) {
     }
 }
 
+pub(crate) fn assert_cases_from_text(text: &str, params: usize) -> Vec<Case> {
+    let mut out: Vec<Case> = Vec::new();
+    let mut offset = 0_usize;
+    while let Some(found) = text.get(offset..).and_then(|rest| rest.find("assert(")) {
+        let at = offset.saturating_add(found).saturating_add("assert".len());
+        let Some(close) = matching_close(text, at) else {
+            break;
+        };
+        if let Some(inner) = text.get(at.saturating_add(1)..close) {
+            push_assert_case(&mut out, inner, params);
+        }
+        offset = close.saturating_add(1);
+    }
+    out
+}
+
 pub(super) fn assert_cases(diagnostics: &[VerifyDiagnostic], params: usize) -> Vec<Case> {
     let mut out: Vec<Case> = Vec::new();
     for diag in diagnostics {
-        let message = diag.message.as_str();
-        let mut offset = 0_usize;
-        while let Some(found) = message
-            .get(offset..)
-            .and_then(|rest| rest.find("assert("))
-        {
-            let at = offset.saturating_add(found).saturating_add("assert".len());
-            let Some(close) = matching_close(message, at) else {
-                break;
-            };
-            if let Some(inner) = message.get(at.saturating_add(1)..close) {
-                push_assert_case(&mut out, inner, params);
+        for case in assert_cases_from_text(&diag.message, params) {
+            if !out.contains(&case) {
+                out.push(case);
             }
-            offset = close.saturating_add(1);
         }
     }
     out

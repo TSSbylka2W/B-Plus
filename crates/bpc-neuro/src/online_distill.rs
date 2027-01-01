@@ -59,6 +59,53 @@ pub fn distill_pair(
     }
 }
 
+pub fn distill_batch(
+    pairs: &[(String, String)],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let steps = steps.clamp(3, 5);
+    let examples: Vec<crate::brain_distill::DistillExample> = pairs
+        .iter()
+        .filter_map(|(prompt, source)| encode_example(tokenizer, prompt, source))
+        .collect();
+    if examples.is_empty() {
+        return OnlineDistillReport::default();
+    }
+    let config = DistillConfig {
+        epochs: steps,
+        ..DistillConfig::default()
+    };
+    let report = train_teacher_forced(brain, tokenizer, &examples, &config);
+    let mut ops = Vec::new();
+    for example in &examples {
+        let rewards = vec![1000_i32; example.response.len()];
+        crate::gpu_brain::collect_token_reward_ops(
+            brain,
+            &example.prompt,
+            &example.response,
+            &rewards,
+            &mut ops,
+        );
+    }
+    let stdp_updates = if ops.is_empty() {
+        0
+    } else {
+        crate::gpu_brain::train_brain(brain, &ops).updates
+    };
+    OnlineDistillReport {
+        paired: true,
+        epochs: report.epochs,
+        teacher_updates: report.updates,
+        teacher_ops: report.ops,
+        stdp_updates,
+        backend: report.backend,
+        correct_before: report.correct_before,
+        correct_after: report.correct_after,
+    }
+}
+
 pub fn distill_task(
     task: &AgentTask,
     source: &str,

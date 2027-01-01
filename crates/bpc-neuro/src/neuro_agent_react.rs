@@ -8,6 +8,7 @@ use crate::neuro_agent_prepare::{GenerationRequest, prepare_sources};
 use crate::neuro_agent_react_state::{
     ReactBuffers, elapsed_ms, failure_draft, finish_success, note_iteration_failure,
 };
+use crate::neuro_agent_react_reward::candidate_dense_reward;
 use crate::neuro_agent_react_util::{one_line, trace_repairs};
 use crate::neuro_agent_semantic::semantic_summary;
 use crate::spiking_attention::SpikingAttention;
@@ -76,12 +77,17 @@ struct ReactSetup {
 }
 
 fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup {
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let start = Instant::now();
     let tokenizer = CodeTokenizer::seeded();
     let attention = crate::gpu_resident::attention();
+    let tok_ms = elapsed_ms(start);
     let mut meta = AgentMeta::default();
     let (slice, plan) = query_and_plan(root, task, &mut meta);
+    let plan_ms = elapsed_ms(start);
     let base_context =
         crate::vault_l6::merged_context(root, task, &slice.context, &mut meta.trace);
+    let l6_ms = elapsed_ms(start);
     let bottom_up = crate::bottom_up_steps::synthesize_bottom_up(
         root,
         task,
@@ -91,12 +97,23 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
         &base_context,
         &mut meta,
     );
+    let bottom_ms = elapsed_ms(start);
     let vault_text = if bottom_up.context.trim().is_empty() {
         base_context
     } else {
         format!("{base_context}\n{}", bottom_up.context)
     };
     let edit_base = crate::neuro_agent_edit::read_edit_base(root, task);
+    let edit_ms = elapsed_ms(start);
+    if trace {
+        eprintln!(
+            "timing setup tok_ms={tok_ms} plan_ms={} l6_ms={} bottom_ms={} edit_ms={edit_ms} bottom_steps={}",
+            plan_ms.saturating_sub(tok_ms),
+            l6_ms.saturating_sub(plan_ms),
+            bottom_ms.saturating_sub(l6_ms),
+            bottom_up.results.len()
+        );
+    }
     ReactSetup {
         tokenizer,
         attention,
@@ -109,119 +126,6 @@ fn setup_react(root: &Path, task: &AgentTask, brain: &BrainModel) -> ReactSetup 
     }
 }
 
-fn semantic_diagnostics_clean(reward: &crate::verify_pool_types::Reward) -> bool {
-    !reward
-        .diagnostics
-        .iter()
-        .any(|diag| diag.code.contains("E0532") || diag.code.contains("E0308"))
-}
-
-fn signature_params(signature: &str) -> Vec<String> {
-    let Some(open) = signature.find('(') else {
-        return Vec::new();
-    };
-    let Some(close_rel) = signature.get(open..).and_then(|text| text.find(')')) else {
-        return Vec::new();
-    };
-    let close = open.saturating_add(close_rel);
-    let inner = signature.get(open.saturating_add(1)..close).unwrap_or("");
-    inner
-        .split(',')
-        .filter_map(|part| {
-            let head = part.split(':').next()?.trim();
-            let raw = head.split_whitespace().last()?.trim();
-            let name = raw.trim_start_matches('&').trim();
-            (!name.is_empty()).then(|| name.to_owned())
-        })
-        .collect()
-}
-
-fn word_used(body: &str, name: &str) -> bool {
-    body.split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
-        .any(|token| token == name)
-}
-
-fn unused_param_count(task: &AgentTask, source: &str) -> usize {
-    let params = signature_params(&task.signature);
-    let body = source.find('{').map_or("", |index| source.get(index..).unwrap_or(""));
-    params.iter().filter(|name| word_used(body, name)).count()
-}
-
-fn numeric_tokens(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut current = String::new();
-    for character in text.chars() {
-        if character.is_ascii_digit() {
-            current.push(character);
-        } else if !current.is_empty() {
-            if !out.contains(&current) {
-                out.push(current.clone());
-            }
-            current.clear();
-        }
-    }
-    if !current.is_empty() && !out.contains(&current) {
-        out.push(current);
-    }
-    out
-}
-
-fn structure_feature_count(plan: &TaskPlan, source: &str) -> usize {
-    let body = source.find('{').map_or("", |index| source.get(index..).unwrap_or(""));
-    let mut plan_numbers: Vec<String> = Vec::new();
-    for text in plan.constants.iter().chain(plan.conditions.iter()) {
-        for token in numeric_tokens(text) {
-            if !plan_numbers.contains(&token) {
-                plan_numbers.push(token);
-            }
-        }
-    }
-    let matched = plan_numbers
-        .iter()
-        .filter(|token| word_used(body, token))
-        .count();
-    let literals = numeric_tokens(body).len().min(8);
-    let branch = usize::from(body.contains("if ") || body.contains("when ") || body.contains("match "));
-    let looping = usize::from(body.contains("for ") || body.contains("while ") || body.contains("loop "));
-    matched.min(8).saturating_add(literals).saturating_add(branch).saturating_add(looping)
-}
-
-fn candidate_dense_reward(
-    task: &AgentTask,
-    plan: &TaskPlan,
-    source: &str,
-    reward: &crate::verify_pool_types::Reward,
-) -> i32 {
-    let stub = crate::neuro_agent_filter::stub_source(task, plan, source);
-    let compiled = reward.passed || reward.progress_milli >= 100;
-    let syntax_clean = reward.syntax_errors == 0;
-    let typecheck_clean = compiled && syntax_clean && semantic_diagnostics_clean(reward);
-    let ratio = if reward.passed {
-        1000
-    } else if compiled {
-        i32::try_from(
-            i64::from(reward.progress_milli.saturating_sub(100))
-                .saturating_mul(1000)
-                .div_euclid(750)
-                .clamp(0, 1000),
-        )
-        .unwrap_or(0)
-    } else {
-        0
-    };
-    let params_used = unused_param_count(task, source);
-    let structure_hits = structure_feature_count(plan, source);
-    crate::grpo::granular_reward_milli(
-        stub,
-        syntax_clean,
-        typecheck_clean,
-        reward.passed,
-        ratio,
-        params_used,
-        structure_hits,
-    )
-}
-
 fn apply_grpo_update(
     task: &AgentTask,
     plan: &TaskPlan,
@@ -230,7 +134,7 @@ fn apply_grpo_update(
     brain: &mut BrainModel,
     tokenizer: &CodeTokenizer,
     meta: &mut AgentMeta,
-) -> usize {
+) -> crate::grpo::GrpoReport {
     let mut samples: Vec<(i32, String)> = sources
         .iter()
         .zip(checked.iter())
@@ -261,7 +165,38 @@ fn apply_grpo_update(
         report.updates,
         report.backend
     ));
-    report.updates
+    report
+}
+
+fn generation_round(
+    generation: &GenerationRequest<'_>,
+    buffers: &mut ReactBuffers,
+    iteration: usize,
+    meta: &mut AgentMeta,
+) -> (
+    Vec<crate::neuro_agent_origin::TaggedSource>,
+    Vec<crate::verify_pool_types::Reward>,
+    usize,
+    bool,
+) {
+    let gpu_start = Instant::now();
+    let previous = (!buffers.last_code.is_empty()).then_some(buffers.last_code.as_str());
+    let (backend, mut sources, repaired_before) = prepare_sources(
+        generation,
+        &buffers.feedback_text,
+        &buffers.feedback,
+        previous,
+        buffers.last_origin,
+        iteration,
+        meta,
+    );
+    meta.gpu_ms = meta.gpu_ms.saturating_add(elapsed_ms(gpu_start));
+    buffers.last_backend = backend;
+    let verify_start = Instant::now();
+    let (checked, repaired_inline) =
+        repair_and_verify(generation.task, generation.plan, &mut sources);
+    meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
+    (sources, checked, repaired_before, repaired_inline)
 }
 
 pub fn run_react(
@@ -270,18 +205,10 @@ pub fn run_react(
     brain: &mut BrainModel,
 ) -> Result<AgentOutcome> {
     let setup = setup_react(root, task, brain);
-    let ReactSetup {
-        tokenizer,
-        attention,
-        mut meta,
-        plan,
-        vault_text,
-        helper_source,
-        pipeline,
-        edit_base,
-    } = setup;
+    let ReactSetup { tokenizer, attention, mut meta, plan, vault_text, helper_source, pipeline, edit_base } = setup;
     let started = Instant::now();
     let mut buffers = ReactBuffers::default();
+    let mut stall: Option<(i32, i64)> = None;
     let iterations = task.iterations.clamp(1, 8);
     for iteration in 0..iterations {
         buffers.executed = iteration.saturating_add(1);
@@ -296,26 +223,16 @@ pub fn run_react(
             pipeline: &pipeline,
             edit_base: edit_base.as_deref(),
         };
-        let gpu_start = Instant::now();
-        let previous = (!buffers.last_code.is_empty()).then_some(buffers.last_code.as_str());
-        let (backend, mut sources, repaired_before) = prepare_sources(
-            &generation,
-            &buffers.feedback_text,
-            &buffers.feedback,
-            previous,
-            buffers.last_origin,
-            iteration,
-            &mut meta,
-        );
-        meta.gpu_ms = meta.gpu_ms.saturating_add(elapsed_ms(gpu_start));
-        buffers.last_backend = backend;
-        let verify_start = Instant::now();
-        let (mut checked, repaired_inline) = repair_and_verify(task, &plan, &mut sources);
-        meta.verify_ms = meta.verify_ms.saturating_add(elapsed_ms(verify_start));
+        let (mut sources, mut checked, repaired_before, repaired_inline) =
+            generation_round(&generation, &mut buffers, iteration, &mut meta);
         let cegis_added = crate::cegis_bplus::augment(task, &mut sources, &mut checked);
         if cegis_added > 0 {
             meta.trace
                 .push(format!("CEGIS local_search added={cegis_added}"));
+        }
+        let rust_cegis = crate::cegis_rust::augment(task, &mut sources, &mut checked);
+        if rust_cegis > 0 {
+            meta.trace.push(format!("CEGIS rust added={rust_cegis}"));
         }
         meta.trace.push(format!("VerifyPool candidates={}", sources.len()));
         let Some(best) = best_index(&checked) else {
@@ -334,7 +251,9 @@ pub fn run_react(
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
-        buffers.last_updates = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
+        let report = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
+        buffers.last_updates = report.updates;
+        let stall_key = (report.mean_reward_milli, report.advantage_sum);
         meta.trace.push(format!(
             "Verify iteration={} reward={} passed={} semantic={}",
             iteration.saturating_add(1),
@@ -346,6 +265,16 @@ pub fn run_react(
         if best_reward.passed {
             return finish_success(root, task, &mut meta, started, iteration, &best_source, &buffers);
         }
+        if stall == Some(stall_key) {
+            meta.trace.push(format!(
+                "EarlyStop iteration={} mean_reward={} advantage_sum={}",
+                iteration.saturating_add(1),
+                stall_key.0,
+                stall_key.1
+            ));
+            break;
+        }
+        stall = Some(stall_key);
         if note_iteration_failure(
             &sources,
             &checked,

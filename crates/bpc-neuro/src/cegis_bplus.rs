@@ -119,7 +119,7 @@ fn operator_neighbors(source: &str, out: &mut Vec<String>) {
     }
 }
 
-fn best_index(checked: &[Reward]) -> Option<usize> {
+pub(crate) fn best_index(checked: &[Reward]) -> Option<usize> {
     let mut best: Option<usize> = None;
     for (index, reward) in checked.iter().enumerate() {
         let current_better = best.is_none_or(|current| {
@@ -134,7 +134,7 @@ fn best_index(checked: &[Reward]) -> Option<usize> {
     best
 }
 
-fn pick_next(
+pub(crate) fn pick_next(
     pool: Vec<String>,
     verdicts: Vec<Reward>,
     current: &str,
@@ -162,7 +162,14 @@ fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String
     if params == 0 {
         return Vec::new();
     }
-    let cases = assert_cases(diagnostics, params);
+    let mut cases = assert_cases(diagnostics, params);
+    if let Some(tests) = task.test.as_deref() {
+        for case in crate::cegis_bplus_asserts::assert_cases_from_text(tests, params) {
+            if !cases.contains(&case) {
+                cases.push(case);
+            }
+        }
+    }
     if cases.is_empty() {
         return Vec::new();
     }
@@ -173,7 +180,8 @@ fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String
         .collect();
     let header = header_line(task);
     let mut out: Vec<String> = Vec::new();
-    for body in crate::neuro_agent_cegis_verify::candidate_bodies_multi(&cases, &names) {
+    for body in crate::neuro_agent_cegis_verify::candidate_bodies_multi(&cases, &names, "otherwise")
+    {
         let source = format!("{header} {{\n    return {body}\n}}\n");
         if !out.contains(&source) {
             out.push(source);
