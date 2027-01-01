@@ -23,6 +23,7 @@ pub struct GpuTokenLogits {
     layers: usize,
     buffered_layers: usize,
     weight_bytes: u64,
+    order: Vec<usize>,
 }
 
 fn config_bytes(count: usize, neurons: usize, vocab: usize, layers: usize) -> [u8; 16] {
@@ -84,6 +85,27 @@ impl GpuTokenLogits {
         active: &[&[i8]],
         rest: &[&[i8]],
     ) -> Result<Self> {
+        let order: Vec<usize> = (0..active.len().saturating_add(rest.len())).collect();
+        Self::build_ordered(neurons, vocab, active, rest, order)
+    }
+
+    pub fn new_ordered_indexed(
+        neurons: usize,
+        vocab: usize,
+        active: &[&[i8]],
+        rest: &[&[i8]],
+        order: Vec<usize>,
+    ) -> Result<Self> {
+        Self::build_ordered(neurons, vocab, active, rest, order)
+    }
+
+    fn build_ordered(
+        neurons: usize,
+        vocab: usize,
+        active: &[&[i8]],
+        rest: &[&[i8]],
+        order: Vec<usize>,
+    ) -> Result<Self> {
         let expected = neurons.saturating_mul(vocab);
         if neurons == 0 || vocab == 0 || active.is_empty() {
             return Err(NeuroError::Model(
@@ -91,6 +113,11 @@ impl GpuTokenLogits {
             ));
         }
         let layers: Vec<&[i8]> = active.iter().chain(rest.iter()).copied().collect();
+        if order.len() != layers.len() {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
         let mut bytes = Vec::new();
         for layer in &layers {
             if layer.len() != expected {
@@ -121,7 +148,30 @@ impl GpuTokenLogits {
             layers: active.len(),
             buffered_layers: layers.len(),
             weight_bytes,
+            order,
         })
+    }
+
+    pub fn patch_layer(&self, weights: &[i8], layer: usize) -> Result<bool> {
+        let Some(position) = self.order.iter().position(|item| *item == layer) else {
+            return Ok(false);
+        };
+        let expected = self.neurons.saturating_mul(self.vocab);
+        if weights.len() != expected {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        let bytes = pack_weights(weights, self.vocab);
+        let layer_bytes = u64::try_from(bytes.len()).unwrap_or(0);
+        let offset = layer_bytes.saturating_mul(u64::try_from(position).unwrap_or(0));
+        if offset.saturating_add(layer_bytes) > self.weight_bytes {
+            return Err(NeuroError::Model(
+                "logits weight shape mismatch".to_owned(),
+            ));
+        }
+        self.context.queue.write_buffer(&self.weights, offset, &bytes);
+        Ok(true)
     }
 
     pub fn rewrite_weights(&self, active: &[&[i8]], rest: &[&[i8]]) -> Result<()> {

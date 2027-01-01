@@ -4,7 +4,7 @@ use crate::neuro_agent_plan::TaskPlan;
 
 #[path = "neuro_agent_filter_syntax.rs"] mod syntax;
 
-pub const TOP_VERIFY: usize = 16;
+pub const TOP_VERIFY: usize = 32;
 const FALLBACK_VERIFY: usize = 4;
 
 fn delimiter_ok(source: &str) -> bool {

@@ -6,20 +6,27 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 static TOKEN_LOGITS: OnceLock<Mutex<Option<Arc<GpuTokenLogits>>>> = OnceLock::new();
 static ATTENTION: OnceLock<Option<Arc<SpikingAttention>>> = OnceLock::new();
+static DIRTY: OnceLock<Mutex<Vec<usize>>> = OnceLock::new();
 static STALE: AtomicBool = AtomicBool::new(false);
 
-type LayerSlices<'a> = (Vec<&'a [i8]>, Vec<&'a [i8]>);
+struct ResolvedLayers<'a> {
+    active: Vec<&'a [i8]>,
+    rest: Vec<&'a [i8]>,
+    order: Vec<usize>,
+}
 
-fn split_layers(brain: &BrainModel, vocab: usize) -> Option<LayerSlices<'_>> {
+fn split_layers(brain: &BrainModel, vocab: usize) -> Option<ResolvedLayers<'_>> {
     let expected = brain.shape.neurons.checked_mul(vocab)?;
     let response = brain.response_layers();
     let mut active = Vec::with_capacity(response.len());
+    let mut order = Vec::with_capacity(brain.shape.layers);
     for layer in &response {
         let slice = brain.layer(*layer);
         if slice.len() != expected {
             return None;
         }
         active.push(slice);
+        order.push(*layer);
     }
     if active.is_empty() {
         return None;
@@ -34,12 +41,40 @@ fn split_layers(brain: &BrainModel, vocab: usize) -> Option<LayerSlices<'_>> {
             return None;
         }
         rest.push(slice);
+        order.push(index);
     }
-    Some((active, rest))
+    Some(ResolvedLayers {
+        active,
+        rest,
+        order,
+    })
 }
 
-pub fn invalidate_token_logits() {
+fn dirty_slot() -> &'static Mutex<Vec<usize>> {
+    DIRTY.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub fn invalidate_token_logits(layers: &[usize]) {
+    if layers.is_empty() {
+        STALE.store(true, Ordering::SeqCst);
+        return;
+    }
+    let mut shared = dirty_slot()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    for &layer in layers {
+        if !shared.contains(&layer) {
+            shared.push(layer);
+        }
+    }
     STALE.store(true, Ordering::SeqCst);
+}
+
+fn take_dirty() -> Vec<usize> {
+    let mut shared = dirty_slot()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::take(&mut *shared)
 }
 
 fn cache_slot() -> &'static Mutex<Option<Arc<GpuTokenLogits>>> {
@@ -51,10 +86,30 @@ fn build_engine(
     vocab: usize,
     active: &[&[i8]],
     rest: &[&[i8]],
+    order: &[usize],
 ) -> Option<Arc<GpuTokenLogits>> {
-    GpuTokenLogits::new_ordered(neurons, vocab, active, rest)
+    GpuTokenLogits::new_ordered_indexed(neurons, vocab, active, rest, order.to_vec())
         .ok()
         .map(Arc::new)
+}
+
+fn patch_existing(
+    brain: &BrainModel,
+    engine: &GpuTokenLogits,
+    neurons: usize,
+    vocab: usize,
+    layers: &ResolvedLayers<'_>,
+) -> bool {
+    let total = layers.active.len().saturating_add(layers.rest.len());
+    if !engine.matches(neurons, vocab, layers.active.len(), total) {
+        return false;
+    }
+    for layer in take_dirty() {
+        if !matches!(engine.patch_layer(brain.layer(layer), layer), Ok(true)) {
+            return false;
+        }
+    }
+    true
 }
 
 pub fn token_logits(brain: &BrainModel, vocab: usize) -> Option<Arc<GpuTokenLogits>> {
@@ -62,32 +117,32 @@ pub fn token_logits(brain: &BrainModel, vocab: usize) -> Option<Arc<GpuTokenLogi
     if neurons == 0 || neurons != vocab || brain.shape.layers == 0 {
         return None;
     }
-    let (active, rest) = split_layers(brain, vocab)?;
+    let layers = split_layers(brain, vocab)?;
     if neurons < 512 {
-        return build_engine(neurons, vocab, &active, &rest);
+        return build_engine(neurons, vocab, &layers.active, &layers.rest, &layers.order);
     }
     let slot = cache_slot();
     let mut guard = slot
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if STALE.swap(false, Ordering::SeqCst) {
-        let total = active.len().saturating_add(rest.len());
-        let kept = guard.as_ref().is_some_and(|engine| {
-            engine.matches(neurons, vocab, active.len(), total)
-                && engine.rewrite_weights(&active, &rest).is_ok()
-        });
+        let kept = guard
+            .as_ref()
+            .is_some_and(|engine| patch_existing(brain, engine, neurons, vocab, &layers));
         if !kept {
             *guard = None;
+            let _ = take_dirty();
         }
     }
+    let total = layers.active.len().saturating_add(layers.rest.len());
     if let Some(engine) = guard.as_ref()
-        && engine.matches(neurons, vocab, active.len(), active.len() + rest.len())
+        && engine.matches(neurons, vocab, layers.active.len(), total)
     {
         let cached = Arc::clone(engine);
         drop(guard);
         return Some(cached);
     }
-    let engine = build_engine(neurons, vocab, &active, &rest)?;
+    let engine = build_engine(neurons, vocab, &layers.active, &layers.rest, &layers.order)?;
     *guard = Some(Arc::clone(&engine));
     drop(guard);
     Some(engine)

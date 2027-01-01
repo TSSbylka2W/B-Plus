@@ -141,13 +141,49 @@ fn word_used(body: &str, name: &str) -> bool {
         .any(|token| token == name)
 }
 
-fn unused_param_features(task: &AgentTask, source: &str) -> (usize, bool, bool) {
+fn unused_param_count(task: &AgentTask, source: &str) -> usize {
     let params = signature_params(&task.signature);
     let body = source.find('{').map_or("", |index| source.get(index..).unwrap_or(""));
-    let used = params.iter().filter(|name| word_used(body, name)).count();
-    let branch = body.contains("if ") || body.contains("when ") || body.contains("match ");
-    let looping = body.contains("for ") || body.contains("while ") || body.contains("loop ");
-    (used, branch, looping)
+    params.iter().filter(|name| word_used(body, name)).count()
+}
+
+fn numeric_tokens(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for character in text.chars() {
+        if character.is_ascii_digit() {
+            current.push(character);
+        } else if !current.is_empty() {
+            if !out.contains(&current) {
+                out.push(current.clone());
+            }
+            current.clear();
+        }
+    }
+    if !current.is_empty() && !out.contains(&current) {
+        out.push(current);
+    }
+    out
+}
+
+fn structure_feature_count(plan: &TaskPlan, source: &str) -> usize {
+    let body = source.find('{').map_or("", |index| source.get(index..).unwrap_or(""));
+    let mut plan_numbers: Vec<String> = Vec::new();
+    for text in plan.constants.iter().chain(plan.conditions.iter()) {
+        for token in numeric_tokens(text) {
+            if !plan_numbers.contains(&token) {
+                plan_numbers.push(token);
+            }
+        }
+    }
+    let matched = plan_numbers
+        .iter()
+        .filter(|token| word_used(body, token))
+        .count();
+    let literals = numeric_tokens(body).len().min(8);
+    let branch = usize::from(body.contains("if ") || body.contains("when ") || body.contains("match "));
+    let looping = usize::from(body.contains("for ") || body.contains("while ") || body.contains("loop "));
+    matched.min(8).saturating_add(literals).saturating_add(branch).saturating_add(looping)
 }
 
 fn candidate_dense_reward(
@@ -158,7 +194,8 @@ fn candidate_dense_reward(
 ) -> i32 {
     let stub = crate::neuro_agent_filter::stub_source(task, plan, source);
     let compiled = reward.passed || reward.progress_milli >= 100;
-    let compile_clean = compiled && reward.syntax_errors == 0 && semantic_diagnostics_clean(reward);
+    let syntax_clean = reward.syntax_errors == 0;
+    let typecheck_clean = compiled && syntax_clean && semantic_diagnostics_clean(reward);
     let ratio = if reward.passed {
         1000
     } else if compiled {
@@ -172,14 +209,16 @@ fn candidate_dense_reward(
     } else {
         0
     };
-    let (params_used, has_branch, has_loop) = unused_param_features(task, source);
+    let params_used = unused_param_count(task, source);
+    let structure_hits = structure_feature_count(plan, source);
     crate::grpo::granular_reward_milli(
         stub,
-        compile_clean,
+        syntax_clean,
+        typecheck_clean,
+        reward.passed,
         ratio,
         params_used,
-        has_branch,
-        has_loop,
+        structure_hits,
     )
 }
 

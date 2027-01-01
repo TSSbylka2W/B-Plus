@@ -5,7 +5,6 @@ use bpc_neuro::brain_model::BrainModel;
 use bpc_neuro::code_tokenizer::CodeTokenizer;
 use bpc_neuro::distill_data::{collect_distill_tasks, prompt_for, prompt_text, teacher_source};
 use bpc_neuro::neuro_agent::AgentTask;
-use bpc_neuro::verify_pool::CodeLanguage;
 use std::path::Path;
 use std::time::Instant;
 
@@ -65,78 +64,11 @@ fn build_with_stats(
     (examples, counts, tokens)
 }
 
-fn raw_const(source: &str, marker: &str) -> Option<String> {
-    let start = source.find(marker)?.saturating_add(marker.len());
-    let rest = source.get(start..)?;
-    let end = rest.find('"')?;
-    rest.get(..end).map(str::to_owned)
-}
-
-fn bplus_parts(name: &str) -> Option<(String, String)> {
-    let fn_name = match name {
-        "frame" => format!("frame_parse_{SEED:016x}"),
-        "swar" => format!("swar_dispatch_{SEED:016x}"),
-        "ring" => format!("ring_state_{SEED:016x}"),
-        "fsm" => format!("fsm_step_{SEED:016x}"),
-        "limits" => format!("limits_eval_{SEED:016x}"),
-        "modinv" => format!("mod_solve_{SEED:016x}"),
-        _ => return None,
-    };
-    let signature = match name {
-        "frame" => format!("fn {fn_name}(header: i64, payload: i64) -> i64"),
-        "swar" => format!("fn {fn_name}(bytes: i64, selector: i64, nth: i64) -> i64"),
-        "ring" => {
-            format!("fn {fn_name}(cap: Global, capacity: i64, op: i64, value: i64) -> i64")
-        }
-        "fsm" => format!("fn {fn_name}(current: i64, signal: i64) -> i64"),
-        "limits" => format!("fn {fn_name}(base: i64, factor: i64, limit: i64) -> i64"),
-        "modinv" => format!("fn {fn_name}(value: i64, divisor: i64, modulus: i64) -> i64"),
-        _ => return None,
-    };
-    Some((fn_name, signature))
-}
-
-fn hard_bplus_examples(tokenizer: &CodeTokenizer) -> Vec<DistillExample> {
-    let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("bplus");
-    let mut examples = Vec::new();
-    for name in ["frame", "swar", "ring", "fsm", "limits", "modinv"] {
-        let path = base.join(format!("{name}.rs"));
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let Some(reference) = raw_const(&text, "const REFERENCE: &str = r\"") else {
-            continue;
-        };
-        let Some(spec) = raw_const(&text, "const SPEC: &str = \"") else {
-            continue;
-        };
-        let Some((fn_name, signature)) = bplus_parts(name) else {
-            continue;
-        };
-        let source = reference.replace("__FN__", &fn_name);
-        let prompt = prompt_for(CodeLanguage::BPlus, &signature, &spec);
-        if let Some(example) = encode_example(tokenizer, &prompt, &source) {
-            examples.push(example);
-        }
-    }
-    examples
-}
-
 fn main() -> Result<(), String> {
     let tokenizer = CodeTokenizer::seeded();
     let started = Instant::now();
     let tasks = collect_distill_tasks(SEED, LIMIT);
-    let (mut examples, mut counts, mut response_tokens) = build_with_stats(&tokenizer, &tasks);
-    let bplus = hard_bplus_examples(&tokenizer);
-    for example in &bplus {
-        response_tokens = response_tokens.saturating_add(example.response.len());
-    }
-    if !bplus.is_empty() {
-        bump(&mut counts, "hard_bplus");
-    }
-    examples.extend(bplus);
+    let (examples, counts, response_tokens) = build_with_stats(&tokenizer, &tasks);
     let summary: Vec<String> = counts
         .iter()
         .map(|(name, count)| format!("{name}={count}"))

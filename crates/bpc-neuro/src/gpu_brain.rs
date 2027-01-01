@@ -55,7 +55,10 @@ pub fn train_brain(model: &mut BrainModel, ops: &[BrainOp]) -> BrainTrainReport 
     } else {
         train_cpu(model, ops)
     };
-    crate::gpu_resident::invalidate_token_logits();
+    let mut layers: Vec<usize> = ops.iter().map(|op| op.layer).collect();
+    layers.sort_unstable();
+    layers.dedup();
+    crate::gpu_resident::invalidate_token_logits(&layers);
     report
 }
 

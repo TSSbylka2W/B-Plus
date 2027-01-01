@@ -51,35 +51,32 @@ pub fn dense_reward_milli(stub: bool, compile_clean: bool, passed_ratio_milli: i
 
 pub fn granular_reward_milli(
     stub: bool,
-    compile_clean: bool,
+    syntax_clean: bool,
+    typecheck_clean: bool,
+    solved: bool,
     passed_ratio_milli: i32,
     params_used: usize,
-    has_branch: bool,
-    has_loop: bool,
+    structure_hits: usize,
 ) -> i32 {
-    if stub {
-        return STUB_REWARD_MILLI;
-    }
-    let base = if compile_clean {
-        COMPILE_CLEAN_REWARD_MILLI
+    let base = if stub {
+        STUB_REWARD_MILLI
     } else {
         -COMPILE_CLEAN_REWARD_MILLI
     };
-    let used = i32::try_from(params_used).unwrap_or(0).clamp(0, 16) * 60;
-    let branches = if has_branch { 40 } else { 0 };
-    let loops = if has_loop { 40 } else { 0 };
+    let used = i32::try_from(params_used).unwrap_or(0).clamp(0, 16) * 40;
+    let hits = i32::try_from(structure_hits).unwrap_or(0).clamp(0, 16) * 25;
+    let syntax = if syntax_clean { 80 } else { 0 };
+    let types = if typecheck_clean { 150 } else { 0 };
     let ratio = i64::from(passed_ratio_milli.clamp(0, 1000));
-    let spread = i64::from(TESTS_REWARD_MILLI.saturating_sub(COMPILE_CLEAN_REWARD_MILLI));
-    let tests = if compile_clean {
-        spread * ratio / 1000
-    } else {
-        0
-    };
+    let asserts = i32::try_from(300_i64.saturating_mul(ratio) / 1000).unwrap_or(0);
+    let winner = if solved { 1000 } else { 0 };
     let value = i64::from(base)
         .saturating_add(i64::from(used))
-        .saturating_add(i64::from(branches))
-        .saturating_add(i64::from(loops))
-        .saturating_add(tests);
+        .saturating_add(i64::from(hits))
+        .saturating_add(i64::from(syntax))
+        .saturating_add(i64::from(types))
+        .saturating_add(i64::from(asserts))
+        .saturating_add(i64::from(winner));
     i32::try_from(value).unwrap_or(base)
 }
 
