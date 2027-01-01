@@ -34,6 +34,7 @@ pub struct TwistRuntime<'a> {
     pub llvm: &'a mut LlvmOracle,
     pub report: &'a mut OptTwistReport,
     pub log_path: &'a Path,
+    pub gpu: Option<&'a mut crate::gpu_opt_hemisphere::GpuOptHemisphere>,
 }
 
 pub(super) struct SampleOutcome {
@@ -247,6 +248,10 @@ pub fn run_duel_task(runtime: &mut TwistRuntime<'_>, task: &SynthTask) -> Option
 }
 
 pub fn run_cycle(runtime: &mut TwistRuntime<'_>) {
+    if runtime.gpu.is_some() {
+        crate::gpu_opt_train::run_gpu_cycle(runtime);
+        return;
+    }
     let cycle = runtime.cycle;
     for (sample, source) in OPT_TWIST_SAMPLES {
         run_sample(runtime, sample, source, None);

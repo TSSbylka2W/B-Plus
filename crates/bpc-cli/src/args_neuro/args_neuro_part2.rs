@@ -4,16 +4,19 @@ where
     I: Iterator<Item = String>,
 {
     let mut cycles = 1_usize;
+    let mut target = "cpu".to_owned();
     while let Some(arg) = iter.next() {
         if let Some(value) = option_value(&arg, "--cycles", iter)? {
             cycles = parse_usize(&value, "--cycles")?;
+        } else if let Some(value) = option_value(&arg, "--target", iter)? {
+            target = parse_target(&value)?;
         } else if arg.starts_with('-') {
             return Err(format!("unknown option `{arg}`"));
         } else {
             return Err(format!("unexpected argument `{arg}`"));
         }
     }
-    Ok(Command::NeuroOptTwist { cycles })
+    Ok(Command::NeuroOptTwist { cycles, target })
 }
 
 pub fn neuro_duel_daemon<I>(iter: &mut I) -> Result<Command, String>
@@ -21,16 +24,28 @@ where
     I: Iterator<Item = String>,
 {
     let mut iterations = 0_usize;
+    let mut target = "cpu".to_owned();
     while let Some(arg) = iter.next() {
         if let Some(value) = option_value(&arg, "--iterations", iter)? {
             iterations = parse_usize(&value, "--iterations")?;
+        } else if let Some(value) = option_value(&arg, "--target", iter)? {
+            target = parse_target(&value)?;
         } else if arg.starts_with('-') {
             return Err(format!("unknown option `{arg}`"));
         } else {
             return Err(format!("unexpected argument `{arg}`"));
         }
     }
-    Ok(Command::NeuroDuelDaemon { iterations })
+    Ok(Command::NeuroDuelDaemon { iterations, target })
+}
+
+fn parse_target(value: &str) -> Result<String, String> {
+    match value {
+        "cpu" | "gpu" | "hybrid" => Ok(value.to_owned()),
+        _ => Err(format!(
+            "invalid target `{value}` (expected cpu, gpu, or hybrid)"
+        )),
+    }
 }
 
 pub fn neuro_corpus<I>(iter: &mut I) -> Result<Command, String>

@@ -38,7 +38,7 @@ fn dispatch_groups(len: usize, knobs: &GpuKnobs) -> u32 {
     let ws = usize::try_from(knobs.workgroup_size.max(1)).unwrap_or(1);
     let unroll = usize::try_from(knobs.gpu_unroll.max(1)).unwrap_or(1);
     let per = ws.saturating_mul(unroll).max(1);
-    usize_to_u32(len.div_ceil(per)).max(1)
+    usize_to_u32(len.div_ceil(per)).clamp(1, 65_535)
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {

@@ -1,15 +1,16 @@
+use crate::gpu_opt_train::TrainTarget;
 use crate::opt_twist::OptTwistReport;
+use crate::opt_twist::harvest::{HarvestEntry, HarvestQueue, auto_inject_assets};
 use crate::opt_twist_cache::PolicyCache;
 use crate::opt_twist_curriculum::Curriculum;
-use crate::opt_twist_cycle::{TwistRuntime, run_duel_task, run_harvest_duel};
+use crate::opt_twist_cycle::{TwistRuntime, run_cycle, run_duel_task, run_harvest_duel};
 use crate::opt_twist_hard_cases::HardCases;
-use crate::opt_twist::harvest::{HarvestEntry, HarvestQueue, auto_inject_assets};
 use crate::opt_twist_hemisphere::Lcg;
 use crate::opt_twist_llvm::LlvmOracle;
 use crate::opt_twist_log::log_path_for;
 use crate::opt_twist_native::NativeCache;
 use crate::opt_twist_replay::ReplayBuffer;
-use crate::opt_twist_synth::build_task;
+use crate::opt_twist_synth::{SynthTask, build_task};
 use crate::opt_twist_weights::{load_or_seed, save};
 use std::path::Path;
 
@@ -32,7 +33,47 @@ fn run_harvest_entry(runtime: &mut TwistRuntime<'_>, entry: &HarvestEntry) -> bo
     false
 }
 
+fn run_round(
+    runtime: &mut TwistRuntime<'_>,
+    harvest_entry: Option<&HarvestEntry>,
+    task: &SynthTask,
+    hard_task: Option<&SynthTask>,
+    hard: &mut HardCases,
+) -> (bool, bool) {
+    let mut hard_solved = false;
+    let harvest_solved = harvest_entry.is_some_and(|entry| run_harvest_entry(runtime, entry));
+    if let Some(reward) = run_duel_task(runtime, task) {
+        if reward > 0 {
+            hard.record_win(&task.name);
+        } else {
+            hard.record_loss(task);
+        }
+    }
+    if let Some(hard_task) = hard_task
+        && let Some(reward) = run_duel_task(runtime, hard_task)
+    {
+        if reward > 0 {
+            hard.record_win(&hard_task.name);
+            hard_solved = true;
+        } else {
+            hard.record_loss(hard_task);
+        }
+    }
+    let mut rng = Lcg::new(replay_seed(runtime.cycle));
+    let applied = runtime.replay.distill(&mut *runtime.hemisphere, &mut rng);
+    runtime.report.replay_updates = runtime.report.replay_updates.saturating_add(applied);
+    (harvest_solved, hard_solved)
+}
+
 pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
+    run_duel_daemon_target(root, iterations, TrainTarget::Cpu)
+}
+
+pub fn run_duel_daemon_target(
+    root: &Path,
+    iterations: usize,
+    target: TrainTarget,
+) -> OptTwistReport {
     let log_path = log_path_for(root);
     if let Some(parent) = log_path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -51,13 +92,17 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
     let mut hard = HardCases::load(root);
     let mut harvest = HarvestQueue::load(root);
     let mut pending_wins = 0_usize;
+    let mut gpu = target
+        .includes_gpu()
+        .then(|| crate::gpu_opt_weights::load_or_seed(root));
     let total = if iterations == 0 {
         usize::MAX
     } else {
         iterations
     };
     for cycle in 0..total {
-        let harvest_entry = harvest.pop_top();
+        let gpu_mode = target.includes_gpu();
+        let harvest_entry = if gpu_mode { None } else { harvest.pop_top() };
         let (archetype, difficulty, bits) = curriculum.choose(cycle);
         let task = build_task(&format!("daemon_{cycle}"), archetype, difficulty, bits);
         let hard_task = if hard.len() == 0 {
@@ -67,9 +112,7 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
                 .get(cycle % hard.len())
                 .map(|case| case.task.clone())
         };
-        let mut hard_solved = false;
-        let mut harvest_solved = false;
-        {
+        let (harvest_solved, hard_solved) = {
             let mut runtime = TwistRuntime {
                 cycle,
                 hemisphere: &mut hemisphere,
@@ -80,36 +123,29 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
                 llvm: &mut llvm,
                 report: &mut report,
                 log_path: &log_path,
+                gpu: gpu.as_mut(),
             };
-            if let Some(entry) = harvest_entry.as_ref() {
-                harvest_solved = run_harvest_entry(&mut runtime, entry);
+            if gpu_mode {
+                run_cycle(&mut runtime);
+                (false, false)
+            } else {
+                run_round(
+                    &mut runtime,
+                    harvest_entry.as_ref(),
+                    &task,
+                    hard_task.as_ref(),
+                    &mut hard,
+                )
             }
-            if let Some(reward) = run_duel_task(&mut runtime, &task) {
-                if reward > 0 {
-                    hard.record_win(&task.name);
-                } else {
-                    hard.record_loss(&task);
-                }
-            }
-            if let Some(hard_task) = hard_task.as_ref()
-                && let Some(reward) = run_duel_task(&mut runtime, hard_task)
-            {
-                if reward > 0 {
-                    hard.record_win(&hard_task.name);
-                    hard_solved = true;
-                } else {
-                    hard.record_loss(hard_task);
-                }
-            }
-            let mut rng = Lcg::new(replay_seed(cycle));
-            let applied = runtime.replay.distill(&mut *runtime.hemisphere, &mut rng);
-            runtime.report.replay_updates = runtime.report.replay_updates.saturating_add(applied);
-        }
+        };
         if hard_solved {
             report.hard_solved = report.hard_solved.saturating_add(1);
         }
         if hard_solved || harvest_solved {
             pending_wins = pending_wins.saturating_add(1);
+        }
+        if let Some(hemisphere_gpu) = gpu.as_ref() {
+            crate::gpu_opt_weights::save(root, hemisphere_gpu);
         }
         save(root, &hemisphere);
         policy.save(root);
@@ -123,6 +159,12 @@ pub fn run_duel_daemon(root: &Path, iterations: usize) -> OptTwistReport {
             }
             pending_wins = 0;
         }
+    }
+    if let Some(hemisphere_gpu) = gpu.as_ref() {
+        if crate::gpu_opt_weights::copy_to_assets(root) {
+            report.asset_injections = report.asset_injections.saturating_add(1);
+        }
+        report.gpu_steps = hemisphere_gpu.steps();
     }
     report.native_compiles = cache.compiles;
     report.duel_compiles = llvm.compiles;

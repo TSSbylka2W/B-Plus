@@ -8,6 +8,7 @@ benchmarks/build/
 *.exp
 *.ilk
 *.bin
+!crates/bpc-neuro/assets/gpu_hemisphere.bin
 *.hdd
 .vscode/
 .vs/

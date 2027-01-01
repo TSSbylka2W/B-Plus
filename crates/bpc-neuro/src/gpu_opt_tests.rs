@@ -3,7 +3,8 @@ use crate::gpu_opt_harness::{cpu_reference, kernel_source, run_verified, verify_
 use crate::gpu_opt_hemisphere::{
     GPU_FLAT_LEN, GPU_KNOB_COUNT, GpuKnobs, GpuOptHemisphere,
 };
-use crate::gpu_opt_weights::{gpu_weights_path, load_or_seed, save};
+use crate::gpu_opt_train::TrainTarget;
+use crate::gpu_opt_weights::{embedded, embedded_bytes, gpu_weights_path, load_or_seed, save};
 use bpc_mir::{
     Loop, MirBlock, MirBlockId, MirConst, MirFunction, MirInstr, MirTerminator, MirVReg,
     MirVRegInfo, TargetDevice,
@@ -106,8 +107,27 @@ fn weights_roundtrip_and_corrupt_fallback() {
     }
     let _ = std::fs::write(&corrupt_path, b"BAD!.junk");
     let fallback = load_or_seed(&corrupt_root);
-    assert_eq!(fallback.flatten(), GpuOptHemisphere::seeded().flatten());
+    assert_eq!(fallback.flatten(), embedded().flatten());
     let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn embedded_gpu_asset_is_valid() {
+    let bytes = embedded_bytes();
+    assert_eq!(bytes.get(..4), Some(b"GPUH".as_slice()));
+    assert_eq!(bytes.len(), 4 + GPU_FLAT_LEN * 4);
+    assert_eq!(embedded().flatten().len(), GPU_FLAT_LEN);
+}
+
+#[test]
+fn train_target_parses_cli_values() {
+    assert_eq!(TrainTarget::parse("cpu"), Some(TrainTarget::Cpu));
+    assert_eq!(TrainTarget::parse("gpu"), Some(TrainTarget::Gpu));
+    assert_eq!(TrainTarget::parse("HYBRID"), Some(TrainTarget::Hybrid));
+    assert_eq!(TrainTarget::parse("dma"), None);
+    assert!(!TrainTarget::Cpu.includes_gpu());
+    assert!(TrainTarget::Gpu.includes_gpu());
+    assert!(TrainTarget::Hybrid.includes_gpu());
 }
 
 #[test]

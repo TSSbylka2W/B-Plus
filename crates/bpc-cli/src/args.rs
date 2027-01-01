@@ -223,9 +223,11 @@ pub enum Command {
     },
     NeuroOptTwist {
         cycles: usize,
+        target: String,
     },
     NeuroDuelDaemon {
         iterations: usize,
+        target: String,
     },
     NeuroCodeAgent {
         language: String,
