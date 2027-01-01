@@ -59,6 +59,7 @@ pub enum Command {
         output: Option<String>,
         backend: Option<Backend>,
         release: bool,
+        profile: bool,
         freestanding: Option<crate::args_free::FreeOptions>,
         opt_report: bool,
     },
@@ -68,6 +69,7 @@ pub enum Command {
         output: Option<String>,
         backend: Option<Backend>,
         release: bool,
+        profile: bool,
         freestanding: Option<crate::args_free::FreeOptions>,
         opt_report: bool,
     },
@@ -221,6 +223,9 @@ pub enum Command {
     },
     NeuroOptTwist {
         cycles: usize,
+    },
+    NeuroDuelDaemon {
+        iterations: usize,
     },
     NeuroCodeAgent {
         language: String,

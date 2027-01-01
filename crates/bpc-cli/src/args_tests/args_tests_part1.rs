@@ -9,6 +9,7 @@ pub fn parses_freestanding_flags() {
             output: None,
             backend: None,
             release: false,
+            profile: false,
             freestanding: Some(crate::args_free::FreeOptions::default()),
             opt_report: false
         })
@@ -31,6 +32,7 @@ pub fn parses_freestanding_flags() {
             output: Some("kernel.bin".to_owned()),
             backend: None,
             release: false,
+            profile: false,
             freestanding: Some(crate::args_free::FreeOptions {
                 flat: true,
                 base: Some(0x1_0000),

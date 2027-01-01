@@ -674,3 +674,16 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-cli: pipeline_policy.rs, hybrid/neuro_opt_twist/pipeline/main обновлены; bpc-llvm context/lib,
   bpc-backend codegen_pe/codegen_pe_bench/imports/lib обновлены.
 - Пуш: main -> github (TSSbylka2W) dfb4dca, gitlab-main -> origin (bylka2W) c3e3c6c (деревья совпадают).
+## Этап: opt-twist scope policy + built-in PGO + neuro duel-daemon (2027-01-01)
+- bpc-mir: opt_scope.rs (ScopePolicy: функции, циклы по header, блоки speculate/pack), optimize_program_with_scope,
+  opt_loop.header, хуки vectorize/unroll/pack/speculate; opt_pgo.rs load_profile (BPP1); lib re-exports.
+- bpc-neuro: opt_twist_scope.rs per-function/loop/block выбор опций из hemisphere/cache + profile hits;
+  opt_twist_hard_cases.rs (BHC1, .bpc/opt_hard_cases.bin, до 64 Rust-winning SynthTask);
+  opt_twist_daemon.rs run_duel_daemon + run_duel_task DPO/curriculum/autosave; CLI neuro duel-daemon --iterations.
+- bpc-cli: --profile для build/run, pipeline_policy set_compile_mode + select_program_policy + load_profile;
+  hybrid включает profile instrumentation; neuro_opt_twist reports hard_cases/hard_solved.
+- bpc-llvm: profile_emit.rs счётчики блоков i64, вызов flush в main; context profile instrumentation flag.
+- bpc-sys: abi_profile.rs bpc_rt_profile_write (libbpc_rt.a пересобран release).
+- Проверки: cargo check -p bpc-mir -p bpc-neuro -p bpc-cli --lib --bins — чисто;
+  bpc build --profile + запуск создаёт .bpc/profile.bin (502 байта); bpc build --release + запуск — ok;
+  neuro duel-daemon --iterations 1: ok=5 fail=0 duel_runs=1 duel_losses=1 hard_cases=1 curriculum=1.

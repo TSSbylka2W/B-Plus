@@ -1,6 +1,7 @@
 use crate::ir::{MirFunction, MirTerminator};
 
 pub struct Loop {
+    pub header: usize,
     pub nodes: Vec<usize>,
     pub preheader: Option<usize>,
 }
@@ -48,7 +49,11 @@ pub fn find_loops(function: &MirFunction) -> Vec<Loop> {
             .collect();
         if nodes.len() > 1 {
             let preheader = find_preheader(function, &predecessors, &nodes, header);
-            loops.push(Loop { nodes, preheader });
+            loops.push(Loop {
+                header,
+                nodes,
+                preheader,
+            });
         }
     }
     loops

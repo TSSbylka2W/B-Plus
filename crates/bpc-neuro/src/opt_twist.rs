@@ -1,3 +1,5 @@
+pub use crate::opt_twist_daemon::run_duel_daemon;
+pub use crate::opt_twist_scope::select_program_policy;
 use crate::opt_twist_cache::{PolicyCache, feature_hash};
 use crate::opt_twist_curriculum::Curriculum;
 use crate::opt_twist_cycle::{TwistRuntime, run_cycle};
@@ -52,6 +54,8 @@ pub struct OptTwistReport {
     pub duel_wins: usize,
     pub duel_losses: usize,
     pub duel_compiles: usize,
+    pub hard_cases: usize,
+    pub hard_solved: usize,
     pub curriculum_updates: usize,
     pub hemisphere_steps: u64,
     pub reward_total: i64,

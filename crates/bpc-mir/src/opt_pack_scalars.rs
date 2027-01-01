@@ -160,6 +160,9 @@ pub fn pack_scalar_stores(function: &mut MirFunction) -> usize {
     record_run("pack_scalars");
     let mut packed = 0_usize;
     for block_index in 0..function.blocks.len() {
+        if !crate::opt_scope::block_pack(block_index) {
+            continue;
+        }
         let instrs = std::mem::take(&mut function.blocks[block_index].instrs);
         let (replacements, removed) = plan_block(&instrs);
         if replacements.is_empty() {

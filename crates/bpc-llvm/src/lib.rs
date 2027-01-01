@@ -16,6 +16,7 @@ mod emit_instr;
 mod emit_mem;
 mod emit_module;
 mod emit_mulhigh;
+mod profile_emit;
 mod emit_ops;
 mod emit_proof;
 mod emit_rotate;
@@ -53,6 +54,7 @@ mod support;
 
 pub use context::{
     LOOP_PROTECT_UNROLL, LOOP_PROTECT_VECTORIZE, loop_protection, set_loop_protection,
+    set_profile_instrument,
 };
 pub use driver::{clang_available, clang_program, compile_ir, compile_ir_release};
 pub use error::LlvmError;

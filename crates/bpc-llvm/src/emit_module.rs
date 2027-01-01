@@ -10,6 +10,11 @@ use std::collections::HashSet;
 pub fn emit(program: &MirProgram, triple: &str, release: bool) -> Result<String, LlvmError> {
     let mut module = Module::new(program, triple);
     let reachable = reachable_functions(program);
+    let profile_meta = if crate::context::profile_instrument() {
+        crate::profile_emit::prepare(&mut module, program, &reachable)
+    } else {
+        Vec::new()
+    };
     let mut functions = Vec::with_capacity(program.functions.len());
     for function in &program.functions {
         if !reachable.contains(&function.id) {
@@ -47,6 +52,11 @@ pub fn emit(program: &MirProgram, triple: &str, release: bool) -> Result<String,
     }
     output.extend(module.string_defs.iter().cloned());
     if !module.string_defs.is_empty() {
+        output.push(String::new());
+    }
+    let profile_extras = crate::profile_emit::extras(&module, &profile_meta);
+    if !profile_extras.is_empty() {
+        output.push(profile_extras);
         output.push(String::new());
     }
     let mut externs = module.externs.clone();
@@ -146,6 +156,9 @@ fn emit_main(
         lines.push(format!("  call {cc}void {name}()"));
     } else {
         lines.push(format!("  %result = call {cc}{} {name}()", signature.ret));
+    }
+    if module.profile_enabled {
+        lines.push("  call void @bpc_pgo_flush()".to_owned());
     }
     lines.push("  ret i32 0".to_owned());
     lines.push("}".to_owned());

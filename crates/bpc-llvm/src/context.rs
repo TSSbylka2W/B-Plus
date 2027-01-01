@@ -11,6 +11,7 @@ pub const LOOP_PROTECT_UNROLL: u8 = 2;
 
 thread_local! {
     static LOOP_PROTECT: Cell<u8> = const { Cell::new(0) };
+    static PROFILE_INSTRUMENT: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn set_loop_protection(mask: u8) {
@@ -19,6 +20,14 @@ pub fn set_loop_protection(mask: u8) {
 
 pub fn loop_protection() -> u8 {
     LOOP_PROTECT.with(|cell| cell.get())
+}
+
+pub fn set_profile_instrument(enabled: bool) {
+    PROFILE_INSTRUMENT.with(|cell| cell.set(enabled));
+}
+
+pub fn profile_instrument() -> bool {
+    PROFILE_INSTRUMENT.with(|cell| cell.get())
 }
 
 #[derive(Clone, Debug)]
@@ -50,6 +59,9 @@ pub struct Module {
     alias_domain: Option<usize>,
     loop_meta: Option<usize>,
     branch_weights: Option<usize>,
+    pub(crate) profile_enabled: bool,
+    pub(crate) profile_bases: HashMap<FunctionId, usize>,
+    pub(crate) profile_total: usize,
     triple: String,
 }
 
@@ -106,6 +118,9 @@ impl Module {
             alias_domain: None,
             loop_meta: None,
             branch_weights: None,
+            profile_enabled: false,
+            profile_bases: HashMap::new(),
+            profile_total: 0,
             triple: triple.to_owned(),
         }
     }

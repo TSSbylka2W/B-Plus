@@ -160,15 +160,21 @@ pub fn speculate_branches(function: &mut MirFunction) -> usize {
     for _ in 0..MAX_SPECULATE_ROUNDS {
         remove_unreachable(function);
         if let Some(plan) = find_diamond_spec(function) {
+            if !crate::opt_scope::block_speculate(plan.head) {
+                break;
+            }
             apply_diamond(function, plan);
             converted += 1;
             continue;
         }
-        if let Some(plan) = find_return_diamond(function)
-            && apply_return_diamond(function, plan)
-        {
-            converted += 1;
-            continue;
+        if let Some(plan) = find_return_diamond(function) {
+            if !crate::opt_scope::block_speculate(plan.head) {
+                break;
+            }
+            if apply_return_diamond(function, plan) {
+                converted += 1;
+                continue;
+            }
         }
         break;
     }

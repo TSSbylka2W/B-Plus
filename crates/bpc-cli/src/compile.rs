@@ -22,6 +22,7 @@ struct Request<'a> {
     output: Option<&'a str>,
     backend: Option<Backend>,
     release: bool,
+    profile: bool,
     freestanding: Option<&'a FreeOptions>,
 }
 
@@ -31,9 +32,11 @@ pub fn run(
     output: Option<&str>,
     backend: Option<Backend>,
     release: bool,
+    profile: bool,
     freestanding: Option<&FreeOptions>,
     opt_report: bool,
 ) -> Result<u8, CliError> {
+    crate::pipeline_policy::set_compile_mode(profile, release);
     let program = pipeline::lower_file(path)?;
     emit_opt_report(opt_report)?;
     execute(Request {
@@ -44,6 +47,7 @@ pub fn run(
         output,
         backend,
         release,
+        profile,
         freestanding,
     })
 }
@@ -54,9 +58,11 @@ pub fn build(
     output: Option<&str>,
     backend: Option<Backend>,
     release: bool,
+    profile: bool,
     freestanding: Option<&FreeOptions>,
     opt_report: bool,
 ) -> Result<u8, CliError> {
+    crate::pipeline_policy::set_compile_mode(profile, release);
     let program = pipeline::lower_file(path)?;
     emit_opt_report(opt_report)?;
     execute(Request {
@@ -67,6 +73,7 @@ pub fn build(
         output,
         backend,
         release,
+        profile,
         freestanding,
     })
 }
@@ -88,6 +95,7 @@ fn execute(request: Request<'_>) -> Result<u8, CliError> {
         output,
         backend,
         release,
+        profile,
         freestanding,
     } = request;
     if freestanding.is_some() && backend == Some(Backend::Llvm) {
@@ -108,6 +116,11 @@ fn execute(request: Request<'_>) -> Result<u8, CliError> {
             Backend::Native
         }
     });
+    if profile && chosen != Backend::Llvm {
+        return Err(CliError::Runtime(
+            "profile instrumentation requires the LLVM backend".to_owned(),
+        ));
+    }
     let _ = release;
     if chosen == Backend::Vm {
         if mode == Mode::Build {

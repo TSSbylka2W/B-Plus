@@ -188,6 +188,26 @@ fn run_sample(
     outcome
 }
 
+pub fn run_duel_task(runtime: &mut TwistRuntime<'_>, task: &SynthTask) -> Option<i64> {
+    runtime.report.synthetic_runs = runtime.report.synthetic_runs.saturating_add(1);
+    let outcome = run_sample(runtime, &task.name, &task.source, Some(task))?;
+    let reward = outcome.best_reward;
+    runtime.report.duel_runs = runtime.report.duel_runs.saturating_add(1);
+    if reward > 0 {
+        runtime.report.duel_wins = runtime.report.duel_wins.saturating_add(1);
+    } else {
+        runtime.report.duel_losses = runtime.report.duel_losses.saturating_add(1);
+    }
+    runtime.curriculum.observe(
+        task.archetype,
+        reward,
+        outcome.anchor_reward,
+        reward <= 0,
+    );
+    runtime.report.curriculum_updates = runtime.report.curriculum_updates.saturating_add(1);
+    Some(reward)
+}
+
 pub fn run_cycle(runtime: &mut TwistRuntime<'_>) {
     let cycle = runtime.cycle;
     for (sample, source) in OPT_TWIST_SAMPLES {

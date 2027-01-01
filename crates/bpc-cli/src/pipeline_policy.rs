@@ -1,14 +1,37 @@
 use bpc_diagnostics::Diagnostic;
-use bpc_mir::{MirInstr, MirProgram};
+use bpc_mir::{MirInstr, MirProgram, OptimizeOptions, ScopePolicy};
 use std::cell::Cell;
 use std::path::PathBuf;
 
+const MODE_INSTRUMENT: u8 = 1;
+const MODE_RELEASE: u8 = 2;
+
 thread_local! {
     static LAST_PROTECTION: Cell<u8> = const { Cell::new(0) };
+    static COMPILE_MODE: Cell<u8> = const { Cell::new(0) };
 }
 
 pub fn last_loop_protection() -> u8 {
     LAST_PROTECTION.with(|cell| cell.get())
+}
+
+pub fn set_compile_mode(instrument: bool, release: bool) {
+    let mut bits = 0_u8;
+    if instrument {
+        bits |= MODE_INSTRUMENT;
+    }
+    if release {
+        bits |= MODE_RELEASE;
+    }
+    COMPILE_MODE.with(|cell| cell.set(bits));
+}
+
+pub fn profile_instrument_enabled() -> bool {
+    COMPILE_MODE.with(|cell| cell.get() & MODE_INSTRUMENT != 0)
+}
+
+fn release_profile_enabled() -> bool {
+    COMPILE_MODE.with(|cell| cell.get() & MODE_RELEASE != 0)
 }
 
 fn workspace_root() -> PathBuf {
@@ -37,7 +60,7 @@ fn has_vector_ops(program: &MirProgram) -> bool {
         })
 }
 
-fn protection_mask(program: &MirProgram, options: bpc_mir::OptimizeOptions) -> u8 {
+fn protection_mask(program: &MirProgram, options: OptimizeOptions) -> u8 {
     let vectors = has_vector_ops(program);
     let planned_vector = options.vectorize_first()
         || options.vectorize_second()
@@ -52,13 +75,30 @@ fn protection_mask(program: &MirProgram, options: bpc_mir::OptimizeOptions) -> u
     mask
 }
 
+fn scope_mask(program: &MirProgram, policy: &ScopePolicy) -> u8 {
+    let mut mask = 0_u8;
+    for options in policy.functions.values().chain(policy.loops.values()) {
+        mask |= protection_mask(program, *options);
+    }
+    mask
+}
+
 pub fn optimize_with_policy(mir: &mut MirProgram, file: &str) -> Result<(), Vec<Diagnostic>> {
     let root = workspace_root();
     let options = bpc_neuro::opt_twist::select_options(&root, mir);
+    let instrument = profile_instrument_enabled();
+    let profile = if !instrument && release_profile_enabled() {
+        bpc_mir::load_profile(&root.join(".bpc").join("profile.bin")).ok()
+    } else {
+        None
+    };
+    let empty = bpc_mir::Profile::new();
+    let active_profile = profile.as_ref().unwrap_or(&empty);
+    let scope = bpc_neuro::opt_twist::select_program_policy(&root, mir, profile.as_ref());
     let backup = mir.clone();
-    bpc_mir::optimize_program_with_options(mir, &options);
+    bpc_mir::optimize_program_with_scope(mir, active_profile, scope.clone());
     if bpc_mir::verify_program(mir, file).is_ok() {
-        let mask = protection_mask(mir, options);
+        let mask = protection_mask(mir, options) | scope_mask(mir, &scope);
         LAST_PROTECTION.with(|cell| cell.set(mask));
         return Ok(());
     }

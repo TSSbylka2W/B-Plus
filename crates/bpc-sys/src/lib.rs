@@ -7,6 +7,7 @@ mod abi_file;
 mod abi_mmap;
 mod abi_net;
 mod abi_parallel;
+mod abi_profile;
 mod abi_runtime;
 mod clock;
 mod error;

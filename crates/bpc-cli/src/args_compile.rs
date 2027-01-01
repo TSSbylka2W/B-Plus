@@ -9,6 +9,7 @@ where
     let mut output: Option<String> = None;
     let mut backend: Option<Backend> = None;
     let mut release = false;
+    let mut profile = false;
     let mut freestanding = false;
     let mut opt_report = false;
     let mut dry_run = false;
@@ -34,6 +35,7 @@ where
                 backend = Some(Backend::parse(&value)?);
             }
             "--release" => release = true,
+            "--profile" => profile = true,
             "--freestanding" => freestanding = true,
             "--opt-report" => opt_report = true,
             "--dry-run" => dry_run = true,
@@ -81,6 +83,7 @@ where
         output,
         backend,
         release,
+        profile,
         freestanding,
         opt_report,
         free,
@@ -94,6 +97,7 @@ struct CompileSpec {
     output: Option<String>,
     backend: Option<Backend>,
     release: bool,
+    profile: bool,
     freestanding: bool,
     opt_report: bool,
     free: crate::args_free::FreeOptions,
@@ -106,6 +110,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
         output,
         backend,
         release,
+        profile,
         freestanding,
         opt_report,
         free,
@@ -133,6 +138,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
             output,
             backend,
             release,
+            profile,
             freestanding,
             opt_report,
         })
@@ -143,6 +149,7 @@ fn finish_compile(spec: CompileSpec, build: bool) -> Result<Command, String> {
             output,
             backend,
             release,
+            profile,
             freestanding,
             opt_report,
         })

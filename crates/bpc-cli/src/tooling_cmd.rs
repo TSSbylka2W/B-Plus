@@ -138,6 +138,9 @@ fn dispatch_neuro_agents(command: &Command) -> Option<Result<u8, CliError>> {
             Some(crate::neuro_surgery::calibrate(root.as_deref()).map(|()| 0))
         }
         Command::NeuroOptTwist { cycles } => Some(crate::neuro_opt_twist::run(*cycles)),
+        Command::NeuroDuelDaemon { iterations } => {
+            Some(crate::neuro_opt_twist::run_duel_daemon(*iterations))
+        }
         Command::NeuroAsk {
             query,
             brain,

@@ -87,6 +87,7 @@ where
             output,
             backend,
             release,
+            profile,
             freestanding,
             opt_report,
         } => crate::compile::run(
@@ -95,6 +96,7 @@ where
             output.as_deref(),
             backend,
             release,
+            profile,
             freestanding.as_ref(),
             opt_report,
         ),
@@ -104,6 +106,7 @@ where
             output,
             backend,
             release,
+            profile,
             freestanding,
             opt_report,
         } => crate::compile::build(
@@ -112,6 +115,7 @@ where
             output.as_deref(),
             backend,
             release,
+            profile,
             freestanding.as_ref(),
             opt_report,
         ),

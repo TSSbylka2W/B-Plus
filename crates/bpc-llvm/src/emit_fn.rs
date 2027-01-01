@@ -90,6 +90,7 @@ impl<'a> FnEmitter<'a> {
             self.active_label = format!("b{block_index}");
             self.push(format!("b{block_index}:"));
             self.emit_phis(block_index);
+            self.emit_profile_hit(block_index);
             for (position, instr) in block.instrs.iter().enumerate() {
                 self.current_block = block_index;
                 self.current_pos = position;

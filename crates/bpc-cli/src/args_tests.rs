@@ -186,6 +186,7 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: None,
             release: false,
+            profile: false,
             freestanding: None,
             opt_report: false
         })
@@ -205,6 +206,7 @@ fn parses_backend_and_release_flags() {
             output: Some("out.exe".to_owned()),
             backend: Some(crate::args::Backend::Llvm),
             release: true,
+            profile: false,
             freestanding: None,
             opt_report: false
         })
@@ -223,6 +225,7 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: Some(crate::args::Backend::Native),
             release: true,
+            profile: false,
             freestanding: None,
             opt_report: false
         })
@@ -237,6 +240,7 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: None,
             release: false,
+            profile: false,
             freestanding: None,
             opt_report: true
         })
@@ -249,6 +253,7 @@ fn parses_backend_and_release_flags() {
             output: None,
             backend: None,
             release: false,
+            profile: false,
             freestanding: None,
             opt_report: true
         })

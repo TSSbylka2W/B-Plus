@@ -19,6 +19,11 @@ pub fn vectorize_loops(
     let loops = crate::opt_loop::find_loops(function);
     let mut changed = false;
     for item in loops {
+        let options = crate::opt_scope::loop_options(item.header);
+        if !crate::opt_scope::loop_vectorize(options) {
+            record_skip("vectorize", "loop_policy");
+            continue;
+        }
         if item.nodes.len() != 2 {
             continue;
         }
@@ -26,6 +31,7 @@ pub fn vectorize_loops(
             record_skip("vectorize", "shape");
             continue;
         };
+        let _options_guard = crate::opt_options::activate(options);
         match vectorize_one(function, &item.nodes, preheader, builtins) {
             Ok(()) => {
                 record_applied("vectorize", 1);

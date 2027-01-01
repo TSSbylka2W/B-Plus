@@ -41,30 +41,31 @@ pub fn optimize_program_with_granlund(program: &mut MirProgram) {
     optimize_program_with_options(program, &OptimizeOptions::granlund());
 }
 
-pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) {
-    optimize_program_internal(program, profile, OptimizeOptions::default());
-}
+pub fn optimize_program_with_profile(program: &mut MirProgram, profile: &crate::opt_pgo::Profile) { optimize_program_internal(program, profile, OptimizeOptions::default(), None); }
 
-pub fn optimize_program_with_options(program: &mut MirProgram, options: &OptimizeOptions) {
-    optimize_program_internal(program, &crate::opt_pgo::Profile::new(), *options);
+pub fn optimize_program_with_options(program: &mut MirProgram, options: &OptimizeOptions) { optimize_program_internal(program, &crate::opt_pgo::Profile::new(), *options, None); }
+
+pub fn optimize_program_with_scope(
+    program: &mut MirProgram,
+    profile: &crate::opt_pgo::Profile,
+    policy: crate::opt_scope::ScopePolicy,
+) {
+    optimize_program_internal(program, profile, OptimizeOptions::default(), Some(policy));
 }
 
 fn optimize_program_internal(
     program: &mut MirProgram,
     profile: &crate::opt_pgo::Profile,
     options: OptimizeOptions,
+    scope: Option<crate::opt_scope::ScopePolicy>,
 ) {
     let _guard = crate::opt_options::activate(options);
+    let _scope_guard = crate::opt_scope::activate_scope(scope.clone());
     crate::opt_telemetry::reset_opt_report();
     let builtins: HashMap<FunctionId, BuiltinFunction> = program.builtins.iter().copied().collect();
     let phase_start = std::time::Instant::now();
     crate::opt_whole_program::specialize_constants(program);
-    for function in &mut program.functions {
-        if function.secret {
-            continue;
-        }
-        optimize_function(function, &builtins, options.vectorize_first(), options.full_granlund());
-    }
+    crate::opt_scope::run_phase(program, &builtins, options, scope.as_ref(), false);
     profile_pass("phase_first", phase_start);
     let phase_start = std::time::Instant::now();
     let _ = crate::opt_inline::inline_program(program);
@@ -72,12 +73,7 @@ fn optimize_program_internal(
     crate::opt_whole_program::specialize_constants(program);
     profile_pass("phase_inline2", phase_start);
     let phase_start = std::time::Instant::now();
-    for function in &mut program.functions {
-        if function.secret {
-            continue;
-        }
-        optimize_function(function, &builtins, options.vectorize_second(), options.full_granlund());
-    }
+    crate::opt_scope::run_phase(program, &builtins, options, scope.as_ref(), true);
     profile_pass("phase_second", phase_start);
     let phase_start = std::time::Instant::now();
     for function in &mut program.functions {
