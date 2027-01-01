@@ -164,6 +164,10 @@ fn simple_int_matches(vars: &[E], leaves: &[E], args: &[Atom], target: i64) -> V
                 if eval_int(&expr, args) == Some(target) && push_match(&mut out, expr) {
                     return out;
                 }
+                let flipped = E::Bin(op.to_owned(), Box::new(leaf.clone()), Box::new(var.clone()));
+                if eval_int(&flipped, args) == Some(target) && push_match(&mut out, flipped) {
+                    return out;
+                }
             }
         }
     }

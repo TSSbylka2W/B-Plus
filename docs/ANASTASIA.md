@@ -698,3 +698,10 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 ## Этап: полное описание сети Anastasia и её полушарий (2027-01-01)
 - docs/ANASTASIA_HEMISPHERES.md: паспорт и артефакты сети, карта архитектуры, левое полушарие (семантика, интервалы + KnownBits, lfp, e-graph/CEGIS, полиэдральность), правое (7D |S|=1792, SNN, GPU WebGPU/PTX, тропика/GF(256)/dual, тернарная упаковка, LSH/FWHT, LSH7/TRN7/EPI7/BPN, STDP, phase1/phase2/pretrain/sft/read), лобные доли LobeKind, 7D Vault (L1-L7, BPV7 v5, BM25, Жаккар 0.7), слои сознания и тела (GlobalWorkspace, DigitalBody, QualiaStream, DigitalIdentity, Teleology, WorldModel, Priming, SpikeRuntime), речь SFT2, OptHemisphere (KNOB_COUNT=10, FLAT_LEN=634 f32), оракулы/ремонт/честность, инварианты и границы FORMAL.md §9.
 - Индексы: docs/README.md, AGENTS/README.md, README.md.
+
+## Этап: расширение VS Code под новый синтаксис B+ (2027-01-01)
+- bplus-vscode/syntaxes/bplus.tmLanguage.json: канонический синтаксис — import/const/struct/enum/view struct/fn/pure fn, let/var/mut, requires/ensures/needs/decreases, if/otherwise/when/match/for/in/while/loop/break/continue/return, типы i8..u64/int/uint/f32/f64/bool/string, SIMD u8x16..f64x4, Bytes/BitPlane/Aligned/Simd, атрибуты #[...], конвейер ~>, массивы/срезы/указатели; комментарии помечены invalid.illegal.
+- language-configuration.json: без комментариев, скобки {} () [], отступ по { }.
+- package.json 0.3.0: .bplus, один devDependencies, bpcPath по умолчанию bpc.
+- src/extension.ts: CodeLens ловит pub/pure/async fn.
+- Проверки: ConvertFrom-Json для трёх JSON — ok.

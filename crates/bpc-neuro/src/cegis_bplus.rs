@@ -1,6 +1,9 @@
+use crate::decoder_guard::parse_contract;
 use crate::neuro_agent::AgentTask;
+use crate::neuro_agent_cegis_expr::{Atom, Case, Expected};
+use crate::neuro_agent_codegen_common::header_line;
 use crate::neuro_agent_origin::{SourceOrigin, TaggedSource};
-use crate::verify_pool_types::{CodeLanguage, Reward};
+use crate::verify_pool_types::{CodeLanguage, Reward, VerifyDiagnostic};
 
 const ROUNDS: usize = 3;
 const MAX_NEIGHBORS: usize = 16;
@@ -153,6 +156,109 @@ fn pick_next(
     chosen
 }
 
+fn matching_close(text: &str, open: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut depth = 0_i32;
+    let mut index = open;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'(' => depth = depth.saturating_add(1),
+            b')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+        index = index.saturating_add(1);
+    }
+    None
+}
+
+fn push_assert_case(out: &mut Vec<Case>, inner: &str, params: usize) {
+    let Some((lhs, rhs)) = inner.split_once("==") else {
+        return;
+    };
+    let Some(open) = lhs.find('(') else {
+        return;
+    };
+    let Some(close) = lhs.rfind(')') else {
+        return;
+    };
+    let Some(args_raw) = lhs.get(open.saturating_add(1)..close) else {
+        return;
+    };
+    let mut args = Vec::new();
+    for part in args_raw.split(',') {
+        let Ok(value) = part.trim().parse::<i64>() else {
+            return;
+        };
+        args.push(Atom::Int(value));
+    }
+    if args.len() != params {
+        return;
+    }
+    let Ok(target) = rhs.trim().parse::<i64>() else {
+        return;
+    };
+    let case = Case {
+        args,
+        expected: Expected::Plain(Atom::Int(target)),
+    };
+    if !out.contains(&case) {
+        out.push(case);
+    }
+}
+
+fn assert_cases(diagnostics: &[VerifyDiagnostic], params: usize) -> Vec<Case> {
+    let mut out: Vec<Case> = Vec::new();
+    for diag in diagnostics {
+        let message = diag.message.as_str();
+        let mut offset = 0_usize;
+        while let Some(found) = message
+            .get(offset..)
+            .and_then(|rest| rest.find("assert("))
+        {
+            let at = offset.saturating_add(found).saturating_add("assert".len());
+            let Some(close) = matching_close(message, at) else {
+                break;
+            };
+            if let Some(inner) = message.get(at.saturating_add(1)..close) {
+                push_assert_case(&mut out, inner, params);
+            }
+            offset = close.saturating_add(1);
+        }
+    }
+    out
+}
+
+fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String> {
+    let contract = parse_contract(&task.signature);
+    let params = contract.params.len();
+    if params == 0 {
+        return Vec::new();
+    }
+    let cases = assert_cases(diagnostics, params);
+    if cases.is_empty() {
+        return Vec::new();
+    }
+    let names: Vec<String> = contract
+        .params
+        .iter()
+        .map(|(name, _)| name.clone())
+        .collect();
+    let header = header_line(task);
+    let mut out: Vec<String> = Vec::new();
+    for body in crate::neuro_agent_cegis_verify::candidate_bodies_multi(&cases, &names) {
+        let source = format!("{header} {{\n    return {body}\n}}\n");
+        if !out.contains(&source) {
+            out.push(source);
+        }
+    }
+    out
+}
+
 pub fn augment(task: &AgentTask, sources: &mut Vec<TaggedSource>, checked: &mut Vec<Reward>) -> usize {
     if task.language != CodeLanguage::BPlus || sources.is_empty() || sources.len() != checked.len() {
         return 0;
@@ -188,6 +294,21 @@ pub fn augment(task: &AgentTask, sources: &mut Vec<TaggedSource>, checked: &mut 
         improved = true;
         if reward.passed {
             break;
+        }
+    }
+    if !reward.passed {
+        let diagnostics = checked
+            .get(best)
+            .map(|item| item.diagnostics.clone())
+            .unwrap_or_default();
+        let candidates = pbe_sources(task, &diagnostics);
+        if !candidates.is_empty() {
+            let verdicts = crate::iron_oracle::verify_task_batch(task, &candidates, WORKERS);
+            if let Some((source, verdict)) = pick_next(candidates, verdicts, &current, &reward) {
+                current = source;
+                reward = verdict;
+                improved = true;
+            }
         }
     }
     if !improved || sources.iter().any(|item| item.source == current) {

@@ -18,7 +18,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
             const lenses: vscode.CodeLens[] = [];
             for (let i = 0; i < doc.lineCount; i++) {
                 const line = doc.lineAt(i).text.trim();
-                if (/^fn\s+\w+\s*\(/.test(line)) {
+                if (/^(?:(?:pub|pure|async)\s+)*fn\s+[A-Za-z_]\w*\s*\(/.test(line)) {
                     const r = new vscode.Range(i, 0, i, 0);
                     lenses.push(new vscode.CodeLens(r, { title: "▶ Run", command: "bplus.run", arguments: [] }));
                 }
