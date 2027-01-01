@@ -738,4 +738,4 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-debug: info.rs (Position, columns, describe_error "runtime error at file:line:col in fn (mir block, instr): msg"); repl.rs/dap.rs/dap/probe.rs — ленивый снимок регистров только в ветке остановки, fast-path Continue + пустые брейкпоинты (без поиска по карте), DAP эмитит stopped(reason=exception) и terminated до возврата ошибки; view: render_layers (HIR/BIR/MIR+строки/CFG/LLVM IR текстом).
 - bpc-cli: mcp_debug.rs — MCP-инструменты bpc_debug (path, script, breakpoints; транскрипт REPL + вывод + локация ошибки) и bpc_layers (path; все слои текстом) в сервере `bpc.exe mcp` (bpc-coder).
 - Проверки: cargo test -p bpc-debug — 15 ok (session 8, dap 2, view 5); clippy -p bpc-vm -p bpc-debug --all-targets — чисто; smoke на R:: bpc debug/view/dap/mcp; runtime error: `R:\tmp\asrt.bplus:2:5 in main (mir block 0, instr 6): assertion failed`; DAP stopped(exception) -> terminated.
-- Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W).
+- Пуш: main -> github (TSSbylka2W) cc050ea, gitlab-main -> origin (bylka2W) 14277fa.
