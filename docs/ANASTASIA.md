@@ -721,4 +721,4 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-cli: debug_cmd.rs (subcommands debug/dap/view), dispatch + HELP в commands.rs, Cargo.toml -> bpc-debug.
 - bplus-vscode: debuggers "bplus" (bpc dap <file>), breakpoints для bplus, registerDebugAdapterDescriptorFactory в extension.ts, package.json debuggers.
 - Проверки: cargo clippy -p bpc-debug --all-targets --no-deps -- -D warnings — чисто; cargo test -p bpc-debug — 11 ok (session 6, dap 1, view 4); bpc debug/view/dap smoke на RAM-диске R: — ok.
-- Пуш: main -> github (TSSbylka2W), gitlab-main -> origin (bylka2W).
+- Пуш: main -> github (TSSbylka2W) a8c2099, gitlab-main -> origin (bylka2W) 5cc262e.
