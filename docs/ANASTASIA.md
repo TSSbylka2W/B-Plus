@@ -731,3 +731,4 @@ euro opt-twist --cycles 10 на R:: runs=200 ok=200 fail=0 improved=80 worse=70 
 - bpc-cli: pipeline_policy `set_auto_tune`/`set_harvest`/`auto_tune_enabled`, вызов auto_tune_program при `--release` + `--auto-tune`; args_compile флаги `--harvest`, `--auto-tune`; neuro_opt_twist печатает harvest_runs/harvest_wins/injections.
 - Проверки: cargo check -p bpc-neuro -p bpc-cli — чисто; `bpc build benchmarks/mixed_pipeline.bplus --release --harvest` -> `.bpc/opt_harvest.queue` 5 записей (41804 B); `neuro duel-daemon --iterations 12` -> harvest_runs=2 harvest_wins=2, очередь 0; `--auto-tune` -> кэш 992 -> 1122 B, вывод 1193249301/650648/458357 совпадает.
 - benchmarks/rust/mixed_pipeline.rs — Rust-аналог mixed_pipeline для сравнения (B+ median 311 ms vs rustc -O3 -C target-cpu=native 258.6 ms).
+- Пуш: main -> github (TSSbylka2W) 004b6e7, gitlab-main -> origin (bylka2W) 5d8312f.
