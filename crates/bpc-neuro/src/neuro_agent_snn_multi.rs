@@ -138,7 +138,11 @@ fn choose_step(
                 task_text: group.request.task,
                 batch_index: local,
                 seed,
-                temperature_milli: super::batch::lane_temperature_scaled(local, group.batch, group.scale),
+                temperature_milli: super::batch::lane_temperature_scaled(
+                    local,
+                    group.batch,
+                    group.scale,
+                ),
                 token_logits: None,
                 prefix_logits: None,
             };
@@ -246,5 +250,12 @@ fn decode_item(
     tokenizer: &CodeTokenizer,
 ) -> (String, Vec<String>) {
     crate::neuro_agent_snn::set_exploration_scale(item.scale);
-    super::decode_batch(attention, brain, tokenizer, item.request, item.batch, item.salt)
+    super::decode_batch(
+        attention,
+        brain,
+        tokenizer,
+        item.request,
+        item.batch,
+        item.salt,
+    )
 }

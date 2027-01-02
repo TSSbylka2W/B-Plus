@@ -251,11 +251,21 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
-        let report = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
+        let report = apply_grpo_update(
+            task, &plan, &sources, &checked, brain, &tokenizer, &mut meta,
+        );
         buffers.last_updates = report.updates;
-        if report.advantage_sum == 0 && !best_reward.passed { crate::neuro_agent_snn::bump_exploration_scale(700); }
+        if report.advantage_sum == 0 && !best_reward.passed {
+            crate::neuro_agent_snn::bump_exploration_scale(700);
+        }
         let stall_key = (report.mean_reward_milli, report.advantage_sum);
-        meta.trace.push(format!("Verify iteration={} reward={} passed={} semantic={}", iteration.saturating_add(1), best_reward.value_milli, best_reward.passed, meta.semantic));
+        meta.trace.push(format!(
+            "Verify iteration={} reward={} passed={} semantic={}",
+            iteration.saturating_add(1),
+            best_reward.value_milli,
+            best_reward.passed,
+            meta.semantic
+        ));
         trace_repairs(&mut meta, iteration, repaired_before, repaired_inline);
         if best_reward.passed {
             crate::neuro_agent_setup_cache::focus_success(task);
@@ -272,14 +282,28 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
         let stalled = stall == Some(stall_key);
         if stalled {
             if iteration >= 2 {
-                meta.trace.push(format!("EarlyStop iteration={} mean_reward={} advantage_sum={}", iteration.saturating_add(1), stall_key.0, stall_key.1));
+                meta.trace.push(format!(
+                    "EarlyStop iteration={} mean_reward={} advantage_sum={}",
+                    iteration.saturating_add(1),
+                    stall_key.0,
+                    stall_key.1
+                ));
                 break;
             }
             crate::neuro_agent_snn::bump_exploration_scale(800);
         }
         stall = Some(stall_key);
         let keep_going = stalled && iteration < 2;
-        if !keep_going && note_iteration_failure(&sources, &checked, iteration, &best_source, &mut meta, &mut buffers) {
+        if !keep_going
+            && note_iteration_failure(
+                &sources,
+                &checked,
+                iteration,
+                &best_source,
+                &mut meta,
+                &mut buffers,
+            )
+        {
             break;
         }
     }

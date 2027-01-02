@@ -121,14 +121,22 @@ fn update_layers(model: &BrainModel) -> Vec<usize> {
 
 pub fn source_tokens(tokenizer: &CodeTokenizer, prompt_tokens: &[u32], source: &str) -> Vec<u32> {
     let encoded = tokenizer.encode(source);
-    let skip = encoded.iter().zip(prompt_tokens).take_while(|(l, r)| l == r).count();
+    let skip = encoded
+        .iter()
+        .zip(prompt_tokens)
+        .take_while(|(l, r)| l == r)
+        .count();
     encoded.into_iter().skip(skip).take(64).collect()
 }
 
 fn context_keys_start(prompt_tokens: &[u32], neurons: usize) -> Vec<usize> {
     let start = prompt_tokens.len().saturating_sub(CONTEXT_WINDOW);
-    prompt_tokens.iter().enumerate().skip(start)
-        .map(|(position, &token)| pre_key(token, position, neurons)).collect()
+    prompt_tokens
+        .iter()
+        .enumerate()
+        .skip(start)
+        .map(|(position, &token)| pre_key(token, position, neurons))
+        .collect()
 }
 
 struct GrpoContext<'a> {
