@@ -24,6 +24,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Build runtime
+        run: cargo build -p bpc-sys
+
       - name: Test
         run: cargo test --workspace
 
@@ -49,6 +52,9 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build runtime
+        run: cargo build -p bpc-sys
 
       - name: Test
         run: cargo test --workspace
