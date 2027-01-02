@@ -1,12 +1,2 @@
 [build]
-target-dir = "R:/bpc-target"
 incremental = false
-
-[env]
-CARGO_INCREMENTAL = { value = "0", force = true }
-TEMP = { value = "R:\\tmp", force = true }
-TMP = { value = "R:\\tmp", force = true }
-BPC_BLOCKWISE_DIR = { value = "R:\\bpc-blockwise", force = true }
-
-[target.x86_64-pc-windows-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "dlltool=C:/tools/mingw64/bin/dlltool.exe"]
