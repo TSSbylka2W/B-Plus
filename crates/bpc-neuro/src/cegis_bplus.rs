@@ -77,7 +77,7 @@ fn pbe_sources(task: &AgentTask, diagnostics: &[VerifyDiagnostic]) -> Vec<String
         .collect();
     let header = header_line(task);
     let mut out: Vec<String> = Vec::new();
-    for body in crate::neuro_agent_cegis_verify::candidate_bodies_multi(&cases, &names, "otherwise")
+    for body in crate::neuro_agent_cegis_verify::candidate_bodies_multi(&cases, &names, "else")
     {
         let source = format!("{header} {{\n    return {body}\n}}\n");
         if !out.contains(&source) {

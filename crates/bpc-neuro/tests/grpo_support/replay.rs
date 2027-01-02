@@ -203,8 +203,9 @@ pub fn replay_all(
             (tokens, source, weight)
         })
         .collect();
-    let report =
-        bpc_neuro::online_distill::distill_tokens_batch_weighted(&pairs, brain, tokenizer, steps);
+    let report = bpc_neuro::online_distill::distill_tokens_batch_weighted_unmeasured(
+        &pairs, brain, tokenizer, steps,
+    );
     let updates = report.teacher_updates.saturating_add(report.stdp_updates);
     (pairs.len(), updates)
 }

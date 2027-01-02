@@ -1,5 +1,6 @@
 use crate::brain_distill::{
     DistillConfig, DistillExample, FIRST_TOKEN_BOOST_TOKENS, encode_example, train_teacher_forced,
+    train_teacher_forced_unmeasured,
 };
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
@@ -38,20 +39,25 @@ fn response_rewards(len: usize) -> Vec<i32> {
         .collect()
 }
 
-fn distill_examples(
+fn distill_examples_with(
     examples: &[DistillExample],
     brain: &mut BrainModel,
     tokenizer: &CodeTokenizer,
     steps: usize,
+    measure: bool,
 ) -> OnlineDistillReport {
     if examples.is_empty() {
         return OnlineDistillReport::default();
     }
     let config = DistillConfig {
-        epochs: steps.clamp(3, 5),
+        epochs: steps.clamp(1, 5),
         ..DistillConfig::default()
     };
-    let report = train_teacher_forced(brain, tokenizer, examples, &config);
+    let report = if measure {
+        train_teacher_forced(brain, tokenizer, examples, &config)
+    } else {
+        train_teacher_forced_unmeasured(brain, tokenizer, examples, &config)
+    };
     let mut ops = Vec::new();
     for example in examples {
         let rewards = response_rewards(example.response.len());
@@ -78,6 +84,15 @@ fn distill_examples(
         correct_before: report.correct_before,
         correct_after: report.correct_after,
     }
+}
+
+fn distill_examples(
+    examples: &[DistillExample],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    distill_examples_with(examples, brain, tokenizer, steps, true)
 }
 
 pub fn distill_pair(
@@ -139,6 +154,24 @@ pub fn distill_tokens_batch_weighted(
         })
         .collect();
     distill_examples(&examples, brain, tokenizer, steps)
+}
+
+pub fn distill_tokens_batch_weighted_unmeasured(
+    pairs: &[(Vec<u32>, String, i32)],
+    brain: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    steps: usize,
+) -> OnlineDistillReport {
+    let examples: Vec<DistillExample> = pairs
+        .iter()
+        .filter_map(|(tokens, source, weight)| {
+            let mut example =
+                crate::brain_distill::encode_example_tokens(tokenizer, tokens, source)?;
+            example.weight = (*weight).clamp(1, 8);
+            Some(example)
+        })
+        .collect();
+    distill_examples_with(&examples, brain, tokenizer, steps, false)
 }
 
 pub fn distill_batch(

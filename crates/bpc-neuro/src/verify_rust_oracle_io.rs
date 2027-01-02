@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 #[path = "verify_rust_oracle_gate.rs"]
@@ -113,6 +114,27 @@ fn failure_snippet(stdout: &str, stderr: &str) -> String {
         .collect()
 }
 
+fn rust_lld() -> Option<&'static str> {
+    static LLD: OnceLock<Option<String>> = OnceLock::new();
+    LLD.get_or_init(|| {
+        let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_owned());
+        let output = Command::new(&rustc)
+            .arg("--print")
+            .arg("target-libdir")
+            .output()
+            .ok()?;
+        let libdir = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
+        let candidate = libdir
+            .parent()?
+            .join("bin")
+            .join(format!("rust-lld{}", std::env::consts::EXE_SUFFIX));
+        candidate
+            .is_file()
+            .then(|| candidate.to_string_lossy().into_owned())
+    })
+    .as_deref()
+}
+
 fn compile_arguments(rustc: &str, stem: &str, rs_path: &Path, extra: &[&str]) -> Command {
     let mut compile = Command::new(rustc);
     compile
@@ -124,6 +146,9 @@ fn compile_arguments(rustc: &str, stem: &str, rs_path: &Path, extra: &[&str]) ->
         .arg(rs_path);
     for item in extra {
         compile.arg(item);
+    }
+    if let Some(lld) = rust_lld() {
+        compile.arg("-C").arg(format!("linker={lld}"));
     }
     compile
 }
@@ -189,7 +214,14 @@ pub(super) fn compile_rust(
         dir,
         source_len,
         "compile",
-        &["-o", &exe_text],
+        &[
+            "-o",
+            &exe_text,
+            "-C",
+            "codegen-units=1",
+            "-C",
+            "strip=debuginfo",
+        ],
     )
 }
 

@@ -2,17 +2,23 @@ use crate::emit::Emitter;
 use crate::magic::{self, Division};
 use crate::x64::{AluOp, Cond, Reg, Shift};
 use bpc_parser::ast::BinaryOp;
+use bpc_typecheck::Ty;
 
 impl Emitter<'_> {
-    pub(super) fn emit_bare_division(&mut self, remainder: bool) {
-        self.asm.cqo();
-        self.asm.idiv(Reg::Rcx);
+    pub(super) fn emit_bare_division(&mut self, remainder: bool, unsigned: bool) {
+        if unsigned {
+            self.asm.mov_imm64(Reg::Rdx, 0);
+            self.asm.div(Reg::Rcx);
+        } else {
+            self.asm.cqo();
+            self.asm.idiv(Reg::Rcx);
+        }
         if remainder {
             self.asm.mov_reg(Reg::Rax, Reg::Rdx);
         }
     }
 
-    pub(super) fn emit_runtime_division(&mut self, remainder: bool) {
+    pub(super) fn emit_runtime_division(&mut self, remainder: bool, unsigned: bool) {
         let nonzero = self.asm.label();
         let regular = self.asm.label();
         let done = self.asm.label();
@@ -21,20 +27,27 @@ impl Emitter<'_> {
         let abort = self.layout.arith();
         self.asm.call_label(abort);
         self.asm.bind(nonzero);
-        self.asm.mov_imm64(Reg::R10, i64::MIN.cast_unsigned());
-        self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);
-        self.asm.jump_if(Cond::NotEqual, regular);
-        self.asm.alu_imm32(AluOp::Compare, Reg::Rcx, -1);
-        self.asm.jump_if(Cond::NotEqual, regular);
-        if remainder {
-            self.asm.mov_imm64(Reg::Rax, 0);
-        } else {
-            self.asm.mov_imm64(Reg::Rax, i64::MIN.cast_unsigned());
+        if !unsigned {
+            self.asm.mov_imm64(Reg::R10, i64::MIN.cast_unsigned());
+            self.asm.alu_reg(AluOp::Compare, Reg::Rax, Reg::R10);
+            self.asm.jump_if(Cond::NotEqual, regular);
+            self.asm.alu_imm32(AluOp::Compare, Reg::Rcx, -1);
+            self.asm.jump_if(Cond::NotEqual, regular);
+            if remainder {
+                self.asm.mov_imm64(Reg::Rax, 0);
+            } else {
+                self.asm.mov_imm64(Reg::Rax, i64::MIN.cast_unsigned());
+            }
+            self.asm.jump(done);
         }
-        self.asm.jump(done);
         self.asm.bind(regular);
-        self.asm.cqo();
-        self.asm.idiv(Reg::Rcx);
+        if unsigned {
+            self.asm.mov_imm64(Reg::Rdx, 0);
+            self.asm.div(Reg::Rcx);
+        } else {
+            self.asm.cqo();
+            self.asm.idiv(Reg::Rcx);
+        }
         if remainder {
             self.asm.mov_reg(Reg::Rax, Reg::Rdx);
         }
@@ -61,7 +74,7 @@ impl Emitter<'_> {
             );
         self.load(left)?;
         let mut handled = matches!(op, BinaryOp::Divide | BinaryOp::Remainder)
-            && self.emit_const_division(op, known, left);
+            && self.emit_const_division(op, known, left, &ty);
         if !handled
             && let Some(value) = known
             && let Ok(immediate) = i32::try_from(value)
@@ -81,6 +94,7 @@ impl Emitter<'_> {
         op: BinaryOp,
         divisor: Option<i64>,
         left: bpc_mir::MirVReg,
+        ty: &Ty,
     ) -> bool {
         let Some(value) = divisor else {
             return false;
@@ -88,7 +102,8 @@ impl Emitter<'_> {
         let Some(division) = magic::plan(value) else {
             return false;
         };
-        let nonneg = value > 0 && self.nonneg.get(left.index()).copied().unwrap_or(false);
+        let unsigned = crate::emit_util::is_unsigned(ty);
+        let nonneg = value > 0 && (unsigned || self.nonneg.get(left.index()).copied().unwrap_or(false));
         if nonneg {
             return self.emit_nonneg_const_division(op == BinaryOp::Remainder, value, division);
         }

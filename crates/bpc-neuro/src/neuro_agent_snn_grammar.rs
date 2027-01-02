@@ -123,14 +123,20 @@ fn operand_tokens(context: &DecodeContext<'_>, beam: &Beam) -> Vec<AllowedToken>
     let ret = context.contract.return_type.trim();
     let mut out = Vec::new();
     let mut seen = Vec::new();
+    let mut missing = false;
     for (index, (name, ty)) in context.contract.params.iter().enumerate() {
         if beam.used.get(index).copied() == Some(true) {
             continue;
         }
         if let Some(kind) = param_kind_for(ty, ret) {
             let id = token_for_text(context.tokenizer, name);
+            missing = missing || id.is_none();
             push_token(&mut out, &mut seen, id, Some(index), kind);
         }
+    }
+    let bplus = context.language == crate::verify_pool_types::CodeLanguage::BPlus;
+    if !(out.is_empty() || (bplus && missing)) {
+        return out;
     }
     if option_inner(ret).is_some() {
         let id = token_for_text(context.tokenizer, "None");

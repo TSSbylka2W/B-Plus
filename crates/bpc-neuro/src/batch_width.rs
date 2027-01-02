@@ -5,7 +5,7 @@ pub const FAST_BATCH: usize = 64;
 
 pub fn fast_pass_width(requested: usize, gpu: bool) -> usize {
     if gpu {
-        requested.clamp(1, FAST_BATCH)
+        requested.clamp(1, FAST_BATCH / 2)
     } else {
         requested.clamp(1, 16)
     }

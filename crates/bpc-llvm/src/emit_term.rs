@@ -1,7 +1,7 @@
 use crate::emit_fn::FnEmitter;
 use crate::error::LlvmError;
 use crate::support::{DOUBLE, I64, PTR, VOID};
-use bpc_mir::{MirBlockId, MirTerminator, MirVReg};
+use bpc_mir::{MirBlockId, MirInstr, MirTerminator, MirVReg};
 
 impl FnEmitter<'_> {
     pub fn emit_terminator(
@@ -16,7 +16,8 @@ impl FnEmitter<'_> {
             MirTerminator::Goto(target) => {
                 self.check_block(*target)?;
                 if target.index() <= block_index {
-                    let metadata = self.module.loop_metadata();
+                    let mask = self.loop_protection_mask(target.index(), block_index);
+                    let metadata = self.module.loop_metadata_for(mask);
                     self.push(format!(
                         "  br label %b{}, !llvm.loop !{}",
                         target.index(),
@@ -56,6 +57,41 @@ impl FnEmitter<'_> {
             MirTerminator::Unreachable => self.push("  unreachable".to_owned()),
         }
         Ok(())
+    }
+
+    fn loop_protection_mask(&self, header: usize, tail: usize) -> u8 {
+        let global = crate::context::loop_protection();
+        if global == 0 {
+            return 0;
+        }
+        let mut vectorized = false;
+        for index in header..=tail {
+            let Some(block) = self.function.blocks.get(index) else {
+                continue;
+            };
+            for instr in &block.instrs {
+                if matches!(
+                    instr,
+                    MirInstr::VectorBinary { .. }
+                        | MirInstr::VectorCompare { .. }
+                        | MirInstr::VectorUnary { .. }
+                        | MirInstr::VectorSimd { .. }
+                        | MirInstr::ScanEq { .. }
+                        | MirInstr::ShuffleLut { .. }
+                ) {
+                    vectorized = true;
+                    break;
+                }
+            }
+            if vectorized {
+                break;
+            }
+        }
+        if vectorized {
+            global
+        } else {
+            0
+        }
     }
 
     fn check_block(&self, block: MirBlockId) -> Result<(), LlvmError> {

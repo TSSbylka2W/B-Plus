@@ -71,11 +71,12 @@ fn fill_metrics(report: &mut DistillReport, before: EvalStats, after: EvalStats)
     report.loss_after_milli = after.loss_milli;
 }
 
-pub fn train_teacher_forced(
+fn run_teacher_forced(
     model: &mut BrainModel,
     tokenizer: &CodeTokenizer,
     examples: &[DistillExample],
     config: &DistillConfig,
+    measure: bool,
 ) -> DistillReport {
     let vocab = tokenizer.len();
     let prepared = prepare_examples(examples, vocab);
@@ -90,8 +91,8 @@ pub fn train_teacher_forced(
     }
     let trace = std::env::var("BPC_DISTILL_TRACE").ok().as_deref() == Some("1");
     let start = std::time::Instant::now();
-    let before = evaluate(model, vocab, &prepared, config.margin);
-    if trace {
+    let before = measure.then(|| evaluate(model, vocab, &prepared, config.margin));
+    if trace && measure {
         eprintln!("DISTILL eval_before_ms={}", start.elapsed().as_millis());
     }
     for _ in 0..config.epochs {
@@ -115,13 +116,33 @@ pub fn train_teacher_forced(
         report.ops = report.ops.saturating_add(trained.ops);
         report.backend = trained.backend;
     }
-    let eval_start = std::time::Instant::now();
-    let after = evaluate(model, vocab, &prepared, config.margin);
-    if trace {
-        eprintln!("DISTILL eval_after_ms={}", eval_start.elapsed().as_millis());
+    if let Some(before) = before {
+        let eval_start = std::time::Instant::now();
+        let after = evaluate(model, vocab, &prepared, config.margin);
+        if trace {
+            eprintln!("DISTILL eval_after_ms={}", eval_start.elapsed().as_millis());
+        }
+        fill_metrics(&mut report, before, after);
     }
-    fill_metrics(&mut report, before, after);
     report
+}
+
+pub fn train_teacher_forced(
+    model: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    examples: &[DistillExample],
+    config: &DistillConfig,
+) -> DistillReport {
+    run_teacher_forced(model, tokenizer, examples, config, true)
+}
+
+pub fn train_teacher_forced_unmeasured(
+    model: &mut BrainModel,
+    tokenizer: &CodeTokenizer,
+    examples: &[DistillExample],
+    config: &DistillConfig,
+) -> DistillReport {
+    run_teacher_forced(model, tokenizer, examples, config, false)
 }
 
 pub fn encode_example_tokens(

@@ -1,0 +1,66 @@
+const BUFFER_BYTES: i64 = 1048576
+const FULL_PASSES: i64 = 200
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
+const A_BYTE: i64 = 97
+const Z_BYTE: i64 = 90
+const Z_OFFSET: i64 = 1048568
+
+#[init_alloc]
+fn allocate_buffer() -> i64 {
+    let base: i64 = mem_alloc(BUFFER_BYTES)
+    return base
+}
+
+fn scan_buffer(storage_base: i64, length: i64) -> i64 {
+    var count: i64 = 0
+    var offset: i64 = 0
+    while (offset < length) && (offset < BUFFER_BYTES) {
+        let byte_value: i64 = mem_read_u8(storage_base, offset)
+        if byte_value == Z_BYTE {
+            count += 1
+        }
+        offset += 1
+    }
+    return count
+}
+
+fn main() {
+    let passes_in: i64 = read_i64()
+    let passes: i64 = if passes_in <= 0 { FULL_PASSES } else { passes_in }
+    let base: i64 = allocate_buffer()
+    if base == 0 {
+        let early_free: i64 = mem_free(base)
+        if early_free < 0 {
+            return
+        }
+        return
+    }
+    let arena: i64 = base + 0
+    let set_status: i64 = mem_set(dst: arena, value: A_BYTE, len: BUFFER_BYTES)
+    if set_status < 0 {
+        let freed: i64 = mem_free(base)
+        if freed < 0 {
+            return
+        }
+        return
+    }
+    let z_status: i64 = mem_write_u8(addr: arena, offset: Z_OFFSET, value: Z_BYTE)
+    if z_status < 0 {
+        let freed: i64 = mem_free(base)
+        if freed < 0 {
+            return
+        }
+        return
+    }
+    var total_count: i64 = 0
+    var pass: i64 = 0
+    while (pass < passes) && (pass < LOOP_ITERATION_CAP_ITEMS) {
+        total_count += scan_buffer(storage_base: arena, length: BUFFER_BYTES)
+        pass += 1
+    }
+    print_i64(total_count)
+    let freed: i64 = mem_free(base)
+    if freed < 0 {
+        return
+    }
+}

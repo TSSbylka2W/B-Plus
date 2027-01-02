@@ -50,6 +50,7 @@ impl FnEmitter<'_> {
         let lhs = self.load_i64(left);
         let rhs = self.load_i64(right);
         let integer = self.vtype(dest) == I64 && left_type == I64 && right_type == I64;
+        let unsigned = self.is_unsigned(left) || self.is_unsigned(right);
         let result = match op {
             BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply => {
                 let opcode = match op {
@@ -85,6 +86,8 @@ impl FnEmitter<'_> {
                 self.push(format!("  {masked} = and i64 {rhs}, 63"));
                 let opcode = if op == BinaryOp::ShiftLeft {
                     "shl"
+                } else if unsigned {
+                    "lshr"
                 } else {
                     "ashr"
                 };
@@ -102,21 +105,32 @@ impl FnEmitter<'_> {
             | BinaryOp::Less
             | BinaryOp::LessEqual
             | BinaryOp::Greater
-            | BinaryOp::GreaterEqual => self.emit_compare(op, &lhs, &rhs),
+            | BinaryOp::GreaterEqual => self.emit_compare(op, &lhs, &rhs, unsigned),
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr => self.emit_logical(op, &lhs, &rhs),
         };
         self.store_reg_typed(dest, result, I64);
         Ok(())
     }
 
-    fn emit_compare(&mut self, op: BinaryOp, lhs: &str, rhs: &str) -> String {
-        let predicate = match op {
-            BinaryOp::Equal => "eq",
-            BinaryOp::NotEqual => "ne",
-            BinaryOp::Less => "slt",
-            BinaryOp::LessEqual => "sle",
-            BinaryOp::Greater => "sgt",
-            _ => "sge",
+    fn emit_compare(&mut self, op: BinaryOp, lhs: &str, rhs: &str, unsigned: bool) -> String {
+        let predicate = if unsigned {
+            match op {
+                BinaryOp::Equal => "eq",
+                BinaryOp::NotEqual => "ne",
+                BinaryOp::Less => "ult",
+                BinaryOp::LessEqual => "ule",
+                BinaryOp::Greater => "ugt",
+                _ => "uge",
+            }
+        } else {
+            match op {
+                BinaryOp::Equal => "eq",
+                BinaryOp::NotEqual => "ne",
+                BinaryOp::Less => "slt",
+                BinaryOp::LessEqual => "sle",
+                BinaryOp::Greater => "sgt",
+                _ => "sge",
+            }
         };
         let compare = self.fresh();
         self.push(format!("  {compare} = icmp {predicate} i64 {lhs}, {rhs}"));

@@ -97,7 +97,16 @@ fn apply_grpo_update(
             crate::cegis_bplus::expand_group(task, &top, 6)
         };
         if !pool.is_empty() {
+            let pool_start = Instant::now();
             let verdicts = crate::iron_oracle::verify_task_batch(task, &pool, 4);
+            if crate::neuro_agent_origin::bench_trace() {
+                eprintln!(
+                    "timing grpo_verify file={} pool={} ms={}",
+                    task.target_file,
+                    pool.len(),
+                    pool_start.elapsed().as_millis()
+                );
+            }
             for (source, reward) in pool.into_iter().zip(verdicts) {
                 if samples.iter().any(|(_, existing)| existing == &source) {
                     continue;
@@ -117,7 +126,17 @@ fn apply_grpo_update(
             reward_milli,
         })
         .collect();
+    let update_start = Instant::now();
     let report = crate::grpo::grpo_update(brain, tokenizer, &meta.prompt_tokens, &group, 8);
+    if crate::neuro_agent_origin::bench_trace() {
+        eprintln!(
+            "timing grpo_update file={} group={} ops={} ms={}",
+            task.target_file,
+            report.group,
+            report.ops,
+            update_start.elapsed().as_millis()
+        );
+    }
     crate::neuro_agent_setup_cache::focus_observe(task, report.mean_reward_milli);
     meta.trace.push(format!(
         "GRPO group={} mean_reward={} advantage_sum={} ops={} updates={} backend={}",
@@ -235,7 +254,10 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
         };
         let (mut sources, mut checked, repaired_before, repaired_inline) =
             generation_round(&generation, &mut buffers, iteration, &mut meta);
-        augment_candidates(task, &mut sources, &mut checked, &mut meta);
+        let rust_single = task.language == crate::verify_pool_types::CodeLanguage::Rust && iterations == 1;
+        if !rust_single {
+            augment_candidates(task, &mut sources, &mut checked, &mut meta);
+        }
         let Some(best) = best_index(&checked) else {
             if buffers.last_diag.trim().is_empty() {
                 "E-FILTER: no candidates passed static contract/semantic filter"

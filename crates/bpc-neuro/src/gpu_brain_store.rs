@@ -31,18 +31,20 @@ fn engine_slot() -> &'static Mutex<Option<BrainGpu>> {
 }
 
 fn layer_checksum(weights: &[i8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let chunks = weights.as_chunks::<8>();
+    let mut sum = 0_u64;
     for chunk in chunks.0 {
         let bytes = chunk.map(|weight| u8::from_ne_bytes(weight.to_ne_bytes()));
-        hash ^= u64::from_le_bytes(bytes);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
+        sum = sum.wrapping_add(u64::from_le_bytes(bytes));
     }
-    for &rest in chunks.1 {
-        hash ^= u64::from(u8::from_ne_bytes(rest.to_ne_bytes()));
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3_u64);
+    for (position, &weight) in chunks.1.iter().enumerate() {
+        let byte = u64::from(u8::from_ne_bytes(weight.to_ne_bytes()));
+        sum = sum.wrapping_add(byte.wrapping_shl(u32::try_from(position * 8).unwrap_or(0)));
     }
-    hash
+    let tag = u64::try_from(weights.len())
+        .unwrap_or(0)
+        .wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    sum.wrapping_add(tag)
 }
 
 fn config_bytes(neurons: usize, op_count: usize) -> [u8; 16] {
@@ -100,7 +102,10 @@ fn pack_batch_ops(ops: &[BrainOp], batch: &[usize]) -> Vec<u32> {
     packed
 }
 
-fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize) {
+fn apply_sparse(
+    model: &mut BrainModel,
+    ops: &[BrainOp],
+) -> (Vec<BrainOp>, usize, Vec<(usize, u64)>) {
     let cells = model.shape.layer_len();
     let mut initial: BTreeMap<(usize, usize), i8> = BTreeMap::new();
     for op in ops {
@@ -119,6 +124,7 @@ fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize
         *slot = i8::try_from(balanced).unwrap_or(0);
     }
     let mut delta_ops: Vec<BrainOp> = Vec::with_capacity(initial.len());
+    let mut delta_checksums: BTreeMap<usize, u64> = BTreeMap::new();
     let mut updates = 0_usize;
     for ((layer, index), old) in initial {
         let base = layer.saturating_mul(cells).saturating_add(index);
@@ -127,6 +133,12 @@ fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize
         };
         let delta = i32::from(now) - i32::from(old);
         if delta != 0 {
+            let old_part = u64::from(u8::from_ne_bytes(old.to_ne_bytes()));
+            let now_part = u64::from(u8::from_ne_bytes(now.to_ne_bytes()));
+            let shift = u32::try_from(index % 8).unwrap_or(0).saturating_mul(8);
+            let change = now_part.wrapping_sub(old_part).wrapping_shl(shift);
+            let entry = delta_checksums.entry(layer).or_insert(0);
+            *entry = entry.wrapping_add(change);
             delta_ops.push(BrainOp {
                 layer,
                 index,
@@ -135,7 +147,7 @@ fn apply_sparse(model: &mut BrainModel, ops: &[BrainOp]) -> (Vec<BrainOp>, usize
             updates = updates.saturating_add(1);
         }
     }
-    (delta_ops, updates)
+    (delta_ops, updates, delta_checksums.into_iter().collect())
 }
 
 impl BrainGpu {
@@ -193,7 +205,7 @@ impl BrainGpu {
         for &layer in active {
             self.ensure_layer(model, layer)?;
         }
-        let (delta_ops, updates) = apply_sparse(model, ops);
+        let (delta_ops, updates, delta_checksums) = apply_sparse(model, ops);
         let mut total = BrainTrainReport {
             backend: "gpu-wgpu".to_owned(),
             updates,
@@ -212,10 +224,9 @@ impl BrainGpu {
             self.dispatch_batch(model, batch, &packed, count)?;
             total.ops = total.ops.saturating_add(count);
         }
-        for &layer in active {
-            let checksum = layer_checksum(model.layer(layer));
+        for (layer, change) in delta_checksums {
             if let Some(item) = self.layers.get_mut(layer).and_then(Option::as_mut) {
-                item.checksum = checksum;
+                item.checksum = item.checksum.wrapping_add(change);
             }
         }
         Ok(total)

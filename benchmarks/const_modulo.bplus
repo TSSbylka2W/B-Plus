@@ -1,0 +1,15 @@
+const ITERATIONS: i64 = 200000000
+const LOOP_ITERATION_CAP_ITEMS: i64 = 1000000000
+const MODULUS: i64 = 1000007
+
+fn main() {
+    let n_in: i64 = read_i64()
+    let limit: i64 = if n_in <= 0 { ITERATIONS } else { n_in }
+    var acc: i64 = 0
+    var i: i64 = 1
+    while (i <= limit) && (i < LOOP_ITERATION_CAP_ITEMS) {
+        acc += i % MODULUS
+        i += 1
+    }
+    print_i64(acc)
+}

@@ -3,7 +3,7 @@ use crate::oracle_tests::rust_test_module;
 use crate::verify_pool_types::VerifyDiagnostic;
 use std::collections::HashMap;
 use std::fs;
-use std::hash::{Hash, Hasher};
+use std::hash::Hasher;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
@@ -17,10 +17,55 @@ fn oracle_cache() -> &'static Mutex<HashMap<u64, Vec<VerifyDiagnostic>>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn prim_token_end(bytes: &[u8], start: usize) -> Option<usize> {
+    if bytes.get(start..start + 5)? != &b"prim_"[..] {
+        return None;
+    }
+    let hex = bytes.get(start + 5..start + 21)?;
+    if !hex
+        .iter()
+        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
+    {
+        return None;
+    }
+    if bytes.get(start + 21) != Some(&b'_') {
+        return None;
+    }
+    let mut end = start + 22;
+    if !bytes.get(end)?.is_ascii_digit() {
+        return None;
+    }
+    while let Some(byte) = bytes.get(end) {
+        if !byte.is_ascii_digit() {
+            break;
+        }
+        end += 1;
+    }
+    Some(end)
+}
+
+fn hash_line(line: &str, hasher: &mut std::collections::hash_map::DefaultHasher) {
+    let bytes = line.as_bytes();
+    let mut index = 0_usize;
+    let mut chunk = 0_usize;
+    while index < bytes.len() {
+        if let Some(end) = prim_token_end(bytes, index) {
+            hasher.write(&bytes[chunk..index]);
+            hasher.write(b"\xffprim_fn\xff");
+            index = end;
+            chunk = end;
+            continue;
+        }
+        index += 1;
+    }
+    hasher.write(&bytes[chunk..]);
+    hasher.write_u8(0);
+}
+
 fn cache_key(text: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for line in text.lines() {
-        line.trim().hash(&mut hasher);
+        hash_line(line.trim(), &mut hasher);
     }
     hasher.finish()
 }

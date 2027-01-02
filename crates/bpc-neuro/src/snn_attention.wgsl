@@ -53,9 +53,10 @@ fn decay_value(value: u32, decay: u32) -> u32 {
   return value - high - low;
 }
 
-@compute @workgroup_size(1)
+@compute @workgroup_size(64)
 fn snn_attention(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let batch_index = gid.x;
+  let batch_index = gid.x >> 6u;
+  let lane_id = gid.x & 63u;
   if (batch_index >= cfg.batch) {
     return;
   }
@@ -66,7 +67,7 @@ fn snn_attention(@builtin(global_invocation_id) gid: vec3<u32>) {
     let axis = (event >> 24u) & 0x7u;
     let token = event & MASK_24;
     let base = (batch_index * AXES + axis) * dim;
-    for (var channel: u32 = 0u; channel < dim; channel = channel + 1u) {
+    for (var channel: u32 = lane_id; channel < dim; channel = channel + 64u) {
       let lane = channel >> 5u;
       let bit = channel & 31u;
       let hash_key = key_lane(token, step, axis, lane);
@@ -78,7 +79,9 @@ fn snn_attention(@builtin(global_invocation_id) gid: vec3<u32>) {
         kv_state[base + channel] = sat_add(decayed, QUANTUM * (value_bit + 1u));
       }
     }
-    let norm_index = batch_index * AXES + axis;
-    norm_state[norm_index] = sat_add(norm_state[norm_index], 1u);
+    if (lane_id == 0u) {
+      let norm_index = batch_index * AXES + axis;
+      norm_state[norm_index] = sat_add(norm_state[norm_index], 1u);
+    }
   }
 }

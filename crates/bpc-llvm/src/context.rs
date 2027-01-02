@@ -56,7 +56,7 @@ pub struct Module {
     fast: HashSet<FunctionId>,
     runtime_default_cc: Vec<BuiltinFunction>,
     alias_domain: Option<usize>,
-    loop_meta: Option<usize>,
+    loop_meta: [Option<usize>; 4],
     branch_weights: Option<usize>,
     pub(crate) profile_enabled: bool,
     pub(crate) profile_bases: HashMap<FunctionId, usize>,
@@ -115,7 +115,7 @@ impl Module {
             fast: crate::fast_functions::fast_functions(program),
             runtime_default_cc,
             alias_domain: None,
-            loop_meta: None,
+            loop_meta: [None; 4],
             branch_weights: None,
             profile_enabled: false,
             profile_bases: HashMap::new(),
@@ -208,11 +208,11 @@ impl Module {
         id
     }
 
-    pub fn loop_metadata(&mut self) -> usize {
-        if let Some(id) = self.loop_meta {
+    pub fn loop_metadata_for(&mut self, mask: u8) -> usize {
+        let slot = usize::from(mask & 3);
+        if let Some(id) = self.loop_meta[slot] {
             return id;
         }
-        let mask = loop_protection();
         let mut nodes = Vec::new();
         if mask & LOOP_PROTECT_VECTORIZE != 0 {
             let disable = self.meta.len();
@@ -252,7 +252,7 @@ impl Module {
             .collect();
         self.meta
             .push(format!("!{id} = distinct !{{{}}}", items.join(", ")));
-        self.loop_meta = Some(id);
+        self.loop_meta[slot] = Some(id);
         id
     }
 

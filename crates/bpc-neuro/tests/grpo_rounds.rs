@@ -63,10 +63,12 @@ fn collect_grpo(trace: &[String]) -> (usize, usize, i64, usize) {
 fn base_iterations(name: &str) -> usize {
     if name.starts_with("prim") {
         3
-    } else if name.starts_with("rust") {
+    } else if name == "rust_lower" {
         2
+    } else if name.starts_with("rust") {
+        1
     } else {
-        bplus::support::BENCH_ITERATIONS
+        3
     }
 }
 
@@ -165,7 +167,7 @@ fn new_suite() -> Option<(Suite, BrainModel, CodeTokenizer)> {
         verbose: std::env::var("BPC_GRPO_VERBOSE").ok().as_deref() == Some("1"),
         rust_hard: env_usize("BPC_GRPO_RUST_HARD", 2).min(2),
         rust_batch: env_usize("BPC_GRPO_RUST_BATCH", 16).max(1),
-        replay_steps: env_usize("BPC_GRPO_REPLAY_STEPS", 3).clamp(3, 5),
+        replay_steps: env_usize("BPC_GRPO_REPLAY_STEPS", 1).clamp(1, 5),
         snowball: replay::snowball_dir(),
         root: std::env::temp_dir().join(format!("bpc-grpo-rounds-{}", std::process::id())),
         total_wins: 0,

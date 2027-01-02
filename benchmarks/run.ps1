@@ -64,7 +64,7 @@ foreach ($src in $bplusSources) {
         if (Test-Path $rs) {
             $rsExe = Join-Path $build "${name}_rs.exe"
             Write-Host "[build] $name (Rust)"
-            & rustc -O $rs -o $rsExe 2>&1 | Out-Null
+            & rustc -C opt-level=3 -C target-cpu=native $rs -o $rsExe 2>&1 | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "rustc failed for $name" }
             $rustTime, $rustOut = Invoke-Timed $rsExe $Runs
             if ($rustTime -gt 0) { $ratio = $bpcTime / $rustTime }

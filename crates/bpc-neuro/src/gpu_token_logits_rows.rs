@@ -3,6 +3,8 @@ use crate::gpu_snn_io::{bind_entry, read_buffer, storage_buffer, u32_bytes, unif
 use crate::{NeuroError, Result, usize_to_u32};
 use std::sync::mpsc;
 
+pub type RowListSpans = (Vec<i32>, Vec<(usize, usize)>);
+
 pub struct RowScratch {
     pub(super) rows: wgpu::Buffer,
     pub(super) config: wgpu::Buffer,
@@ -82,6 +84,14 @@ impl GpuTokenLogits {
     }
 
     pub fn rows_batch_flat(&self, rows: &[u32]) -> Result<Vec<i64>> {
+        Ok(self
+            .rows_batch_i32(rows)?
+            .into_iter()
+            .map(i64::from)
+            .collect())
+    }
+
+    pub fn rows_batch_i32(&self, rows: &[u32]) -> Result<Vec<i32>> {
         let count = rows.len();
         if count == 0 {
             return Ok(Vec::new());
@@ -147,11 +157,11 @@ impl GpuTokenLogits {
             .slice(..size)
             .get_mapped_range()
             .map_err(|error| NeuroError::Model(format!("wgpu mapped range failed: {error}")))?;
-        let values: Vec<i64> = view
+        let values: Vec<i32> = view
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|chunk| i64::from(i32::from_le_bytes(*chunk)))
+            .map(|chunk| i32::from_le_bytes(*chunk))
             .collect();
         drop(view);
         scratch.staging.unmap();
@@ -168,6 +178,29 @@ impl GpuTokenLogits {
             .chunks(self.vocab)
             .map(|chunk| chunk.to_vec())
             .collect())
+    }
+
+    pub fn rows_i32_for_lists(
+        &self,
+        start_position: usize,
+        token_lists: &[Vec<u32>],
+    ) -> Result<RowListSpans> {
+        let neurons = usize_to_u32(self.neurons).max(1);
+        let mut rows: Vec<u32> = Vec::new();
+        let mut spans: Vec<(usize, usize)> = Vec::with_capacity(token_lists.len());
+        for tokens in token_lists {
+            let begin = rows.len();
+            for (offset, &token) in tokens.iter().enumerate() {
+                let position = start_position.saturating_add(offset);
+                rows.push(
+                    token
+                        .wrapping_add(usize_to_u32(position))
+                        .wrapping_rem(neurons),
+                );
+            }
+            spans.push((begin, rows.len()));
+        }
+        Ok((self.rows_batch_i32(&rows)?, spans))
     }
 
     pub(super) fn rows_logits(&self, rows: &[u32]) -> Result<Vec<i64>> {

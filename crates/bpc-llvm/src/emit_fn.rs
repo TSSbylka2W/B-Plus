@@ -5,6 +5,7 @@ use crate::signatures::{function_attributes, param_attributes, return_attributes
 use crate::ssa::SsaPlan;
 use crate::support::I64;
 use bpc_mir::{InstrFacts, MirFunction, MirProgram, MirVReg};
+use bpc_typecheck::Ty;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -231,5 +232,11 @@ impl<'a> FnEmitter<'a> {
             .get(reg.index())
             .copied()
             .unwrap_or(I64)
+    }
+    pub fn is_unsigned(&self, reg: MirVReg) -> bool {
+        matches!(
+            self.function.vregs.get(reg.index()).map(|info| &info.ty),
+            Some(Ty::Int(kind)) if !kind.is_signed()
+        )
     }
 }

@@ -41,7 +41,7 @@ fn selects_top_sixteen_by_static_key() {
     .with_spec("Pick one input.");
     let plan = plan_task(&task, "");
     let mut sources = Vec::new();
-    for index in 0..24 {
+    for index in 0..TOP_VERIFY {
         sources.push(format!(
             "pub fn pick(a: i64, b: i64) -> i64 {{\n    let bias = {index};\n    return a + b + bias\n}}\n"
         ));

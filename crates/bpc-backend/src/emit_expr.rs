@@ -49,32 +49,37 @@ impl Emitter<'_> {
         if is_float(ty) {
             return self.emit_float_binary(op);
         }
+        let unsigned = crate::emit_util::is_unsigned(ty);
         match op {
             BinaryOp::Add => self.asm.alu_reg(AluOp::Add, Reg::Rax, Reg::Rcx),
             BinaryOp::Subtract => self.asm.alu_reg(AluOp::Subtract, Reg::Rax, Reg::Rcx),
             BinaryOp::Multiply => self.asm.imul(Reg::Rax, Reg::Rcx),
-            BinaryOp::Divide if bare_division => self.emit_bare_division(false),
-            BinaryOp::Remainder if bare_division => self.emit_bare_division(true),
-            BinaryOp::Divide => self.emit_runtime_division(false),
-            BinaryOp::Remainder => self.emit_runtime_division(true),
+            BinaryOp::Divide if bare_division => self.emit_bare_division(false, unsigned),
+            BinaryOp::Remainder if bare_division => self.emit_bare_division(true, unsigned),
+            BinaryOp::Divide => self.emit_runtime_division(false, unsigned),
+            BinaryOp::Remainder => self.emit_runtime_division(true, unsigned),
             BinaryOp::BitAnd => self.asm.alu_reg(AluOp::And, Reg::Rax, Reg::Rcx),
             BinaryOp::BitOr => self.asm.alu_reg(AluOp::Or, Reg::Rax, Reg::Rcx),
             BinaryOp::BitXor => self.asm.alu_reg(AluOp::Xor, Reg::Rax, Reg::Rcx),
             BinaryOp::ShiftLeft => self.asm.shift_cl(Shift::Left, Reg::Rax),
             BinaryOp::ShiftRight => {
-                let shift = if crate::emit_util::is_unsigned(ty) {
+                let shift = if unsigned {
                     Shift::RightLogical
                 } else {
                     Shift::RightArithmetic
                 };
                 self.asm.shift_cl(shift, Reg::Rax);
             }
-            BinaryOp::Equal => self.emit_compare(Cond::Equal),
-            BinaryOp::NotEqual => self.emit_compare(Cond::NotEqual),
-            BinaryOp::Less => self.emit_compare(Cond::Less),
-            BinaryOp::LessEqual => self.emit_compare(Cond::LessEqual),
-            BinaryOp::Greater => self.emit_compare(Cond::Greater),
-            BinaryOp::GreaterEqual => self.emit_compare(Cond::GreaterEqual),
+            BinaryOp::Equal
+            | BinaryOp::NotEqual
+            | BinaryOp::Less
+            | BinaryOp::LessEqual
+            | BinaryOp::Greater
+            | BinaryOp::GreaterEqual => {
+                if let Some(cond) = crate::emit_opt::compare_cond_for(op, unsigned) {
+                    self.emit_compare(cond);
+                }
+            }
             BinaryOp::LogicalAnd => self.emit_logical(AluOp::And),
             BinaryOp::LogicalOr => self.emit_logical(AluOp::Or),
         }

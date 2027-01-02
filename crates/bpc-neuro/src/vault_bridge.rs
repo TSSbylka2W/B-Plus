@@ -220,7 +220,11 @@ pub fn update_after_reward(
     if reward_milli < crate::verify_pool_types::REWARD_SUCCESS_MILLI {
         return Ok(VaultUpdate::default());
     }
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let phase = std::time::Instant::now();
     let mut vault = load_index(root).unwrap_or_else(|_| bpc_vault::build_vault(root));
+    let load_ms = phase.elapsed().as_millis();
+    let mutate_start = std::time::Instant::now();
     let stamp = sanitize_id(target_file);
     let language_tag = language.label();
     let signatures = extract_lines(
@@ -278,7 +282,18 @@ pub fn update_after_reward(
             path,
         });
     }
+    let mutate_ms = mutate_start.elapsed().as_millis();
+    let save_start = std::time::Instant::now();
     let path = save_vault(root, &vault)?;
+    if trace {
+        eprintln!(
+            "timing vault load_ms={} mutate_ms={} save_ms={} nodes={}",
+            load_ms,
+            mutate_ms,
+            save_start.elapsed().as_millis(),
+            vault.nodes.len()
+        );
+    }
     Ok(VaultUpdate {
         applied: true,
         inserted,

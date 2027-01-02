@@ -89,7 +89,13 @@ $metadata = @{
     simd_hashmap = @{ Unit = "operations"; Units = 3733334.0; Bytes = 18874368.0; Note = "1M inserts, 2M lookups, 333334 removals and 200k insert/lookup pairs over 16-byte-group ctrl and table buffers (2 MiB + 16 MiB)" }
     sobel_blur_simd = @{ Unit = "pixels"; Units = 1048576.0; Bytes = 12582912.0; Note = "Sobel over 1024x1024 pixels after horizontal/vertical blur; dataset = three 2048x1024 i16 buffers" }
     sort = @{ Unit = "elements"; Units = 4000.0; Bytes = 32000.0; Note = "insertion sort of 4000 i64 values" }
+    branch_heavy = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples driving unpredictable even/odd branches with wrapping multiply-add and rotate-xor; both sides run the identical streaming loop with seed and count from argv and black_box on input/output" }
+    branchless_filter = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples filtered with x > 500000 and summed; both sides run the identical streaming loop with seed and count from argv and black_box on input/output" }
+    byte_scan = @{ Unit = "bytes"; Units = 209715200.0; Bytes = 0.0; Note = "200 passes x 1048576-byte buffer scanned for Z; both sides allocate one 1 MiB buffer (1 allocation, 0 reallocations) and perform identical passes" }
+    const_modulo = @{ Unit = "iterations"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 iterations of acc += i % 1000007 with runtime argv count and black_box on input/output" }
+    sum_xorshift = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples reduced modulo 1000000 and summed; both sides stream the identical sequence without heap buffers (0 allocations)" }
     varint_decode = @{ Unit = "values"; Units = 1000000.0; Bytes = 3000000.0; Note = "1000000 3-byte varints decoded from a 3000000-byte payload" }
+    xorshift_chain = @{ Unit = "iterations"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 state updates with runtime argv seed/count and black_box on input/output" }
     work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Threads = 8; Note = "512 uneven compute tasks submitted to an 8-worker pool" }
 }
 
@@ -230,7 +236,7 @@ foreach ($name in $names) {
         if (Test-Path $rs) {
             Write-Host "[build] $name (Rust)"
             $rsExe = Join-Path $build "${name}_rs.exe"
-            & $rustc -O $rs -o $rsExe 2>&1 | Out-Null
+            & $rustc -C opt-level=3 -C target-cpu=native $rs -o $rsExe 2>&1 | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "rustc failed for $name" }
             $entry["rust"] = Invoke-Sample $rsExe $Runs $Warmup $pinMask
             if ($entry["rust"].Code -ne 0) { throw "Rust binary failed for $name" }
@@ -281,7 +287,7 @@ W "| B-Plus compiler | ``$bpcVer``, ``bpc run --release`` |"
 W "| B-Plus backend | $backendLabel |"
 W "| Affinity | single-threaded benchmarks pinned to logical CPU $cpuIndex ($logicalCpus available); multi-threaded benchmarks run unpinned |"
 W "| LLVM probe | ``$llvmLine`` |"
-W "| Rust | ``$rsVer``, ``rustc -O`` |"
+W "| Rust | ``$rsVer``, ``rustc -C opt-level=3 -C target-cpu=native`` |"
 W ""
 W "## Summary"
 W ""
@@ -396,7 +402,7 @@ W "  the MIR optimizer, then ``bpc-llvm`` (``clang -O3 -march=native``) when cla
 W "  is available, and otherwise falls back to the native x64 ``bpc-backend``."
 W "  The ``B-Plus backend`` and ``LLVM probe`` rows record which path was used; this"
 W "  run used: **$backendNote**."
-W "- Rust programs are built with ``rustc -O``. Both sides implement the same"
+W "- Rust programs are built with ``rustc -C opt-level=3 -C target-cpu=native``. Both sides implement the same"
 W "  workload and must print the same single-integer checksum."
 W "- ``neuro_tokens`` runs 100 tokens through 3 spike ticks (300 ticks) of" 
 W "  10,240 pseudo-randomly mixed 64-byte blocks. Four 16,384,000-byte buffers" 

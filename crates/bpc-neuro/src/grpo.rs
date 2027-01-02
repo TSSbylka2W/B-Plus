@@ -1,4 +1,4 @@
-use crate::brain_distill_eval::{LogitSource, advance, best_other, pre_key};
+use crate::brain_distill_eval::{LogitSource, best_other, pre_key};
 use crate::brain_model::BrainModel;
 use crate::code_tokenizer::CodeTokenizer;
 use crate::gpu_brain::{BrainOp, train_brain};
@@ -142,7 +142,7 @@ fn context_keys_start(prompt_tokens: &[u32], neurons: usize) -> Vec<usize> {
 
 struct GrpoContext<'a> {
     prompt_tokens: &'a [u32],
-    logits_source: &'a LogitSource<'a>,
+    base: &'a [i64],
     model: &'a BrainModel,
     vocab: usize,
     layers: &'a [usize],
@@ -150,31 +150,32 @@ struct GrpoContext<'a> {
 
 fn accumulate_tokens(
     tokens: &[u32],
+    rows: &[i32],
     advantage: i32,
     context: &GrpoContext<'_>,
     map: &mut BTreeMap<(usize, usize), i32>,
 ) {
     let GrpoContext {
         prompt_tokens,
-        logits_source,
+        base,
         model,
         vocab,
         layers,
     } = *context;
     let n = model.shape.neurons;
-    if n == 0 || tokens.is_empty() || advantage == 0 || layers.is_empty() {
+    if n == 0 || tokens.is_empty() || advantage == 0 || layers.is_empty() || base.len() != vocab {
         return;
     }
     let sign = advantage.signum();
     let magnitude = (advantage.abs() / 50).clamp(1, 8) * sign;
-    let mut logits = logits_source.base(prompt_tokens, vocab);
-    if logits.len() != vocab {
-        return;
-    }
+    let mut logits = base.to_vec();
     let prompt_len = prompt_tokens.len();
-    let rows = logits_source.rows_for(tokens, prompt_len, vocab);
     let mut pre_keys = context_keys_start(prompt_tokens, n);
-    for (index, (&target, row)) in tokens.iter().zip(rows).enumerate() {
+    for (index, &target) in tokens.iter().enumerate() {
+        let row_start = index.saturating_mul(vocab);
+        let Some(row) = rows.get(row_start..row_start.saturating_add(vocab)) else {
+            break;
+        };
         let target_index = u32_to_usize(target);
         let Some(&target_logit) = logits.get(target_index) else {
             break;
@@ -202,7 +203,9 @@ fn accumulate_tokens(
                 }
             }
         }
-        advance(&mut logits, row);
+        for (slot, delta) in logits.iter_mut().zip(row.iter()) {
+            *slot = slot.saturating_add(i64::from(*delta));
+        }
         if pre_keys.len() >= CONTEXT_WINDOW {
             pre_keys.remove(0);
         }
@@ -253,17 +256,33 @@ pub fn grpo_update(
     let mut advantage_sum = 0_i64;
     {
         let logits_source = LogitSource::new(model, vocab);
+        let token_lists: Vec<Vec<u32>> = samples
+            .iter()
+            .take(group)
+            .map(|sample| source_tokens(tokenizer, prompt_tokens, &sample.source))
+            .collect();
+        let (base, rollout) =
+            crate::grpo_rollout::rollout_batch(&logits_source, prompt_tokens, &token_lists, vocab);
         let context = GrpoContext {
             prompt_tokens,
-            logits_source: &logits_source,
+            base: &base,
             model,
             vocab,
             layers: &layers,
         };
-        for (sample, advantage) in samples.iter().take(group).zip(advantages.iter().copied()) {
+        for (index, advantage) in advantages.iter().copied().enumerate() {
             advantage_sum = advantage_sum.saturating_add(i64::from(advantage));
-            let tokens = source_tokens(tokenizer, prompt_tokens, &sample.source);
-            accumulate_tokens(&tokens, advantage, &context, &mut map);
+            let Some(tokens) = token_lists.get(index) else {
+                continue;
+            };
+            let Some(&(begin, end)) = rollout.spans.get(index) else {
+                continue;
+            };
+            let sample_rows = rollout
+                .flat
+                .get(begin.saturating_mul(vocab)..end.saturating_mul(vocab))
+                .unwrap_or(&[]);
+            accumulate_tokens(tokens, sample_rows, advantage, &context, &mut map);
         }
     }
     report.advantage_sum = advantage_sum;

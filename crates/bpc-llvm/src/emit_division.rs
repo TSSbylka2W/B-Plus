@@ -136,10 +136,11 @@ impl FnEmitter<'_> {
         let narrow_bits = self
             .range_at(block, position, left)
             .and_then(|range| narrow_width(range, const_right?));
+        let unsigned_type = self.is_unsigned(left) || self.is_unsigned(right);
         DivisionInfo {
             rhs_nonzero,
-            overflow_free: divisor_not_neg_one || dividend_not_min,
-            unsigned: left_nonneg && rhs_positive,
+            overflow_free: unsigned_type || divisor_not_neg_one || dividend_not_min,
+            unsigned: unsigned_type || (left_nonneg && rhs_positive),
             narrow_bits,
         }
     }

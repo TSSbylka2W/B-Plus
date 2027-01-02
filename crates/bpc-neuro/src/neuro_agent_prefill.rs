@@ -55,26 +55,19 @@ pub fn take_prepared(key: u64) -> Option<Prepared> {
 
 fn setup_items(root: &Path, brain: &BrainModel, tasks: &[(String, AgentTask)]) -> Vec<SetupItem> {
     let trace = crate::neuro_agent_origin::bench_trace();
-    let mut items = Vec::with_capacity(tasks.len());
-    for (name, task) in tasks {
-        let task_root = root.join(name);
-        let _ = fs::create_dir_all(task_root.join(".bpc"));
-        let started = Instant::now();
-        let setup = setup_react(&task_root, task, brain);
-        if trace {
-            eprintln!(
-                "timing setup_task name={} ms={}",
-                name,
-                started.elapsed().as_millis()
-            );
-        }
-        items.push(SetupItem {
-            task: task.clone(),
-            setup,
-            name: name.clone(),
-        });
-    }
-    items
+    tasks
+        .par_iter()
+        .map(|(name, task)| {
+            let task_root = root.join(name);
+            let _ = fs::create_dir_all(task_root.join(".bpc"));
+            let started = Instant::now();
+            let setup = setup_react(&task_root, task, brain);
+            if trace {
+                eprintln!("timing setup_task name={} ms={}", name, started.elapsed().as_millis());
+            }
+            SetupItem { task: task.clone(), setup, name: name.clone() }
+        })
+        .collect()
 }
 
 fn decode_request(item: &SetupItem) -> crate::neuro_agent_snn::DecodeRequest<'_> {
@@ -160,6 +153,8 @@ fn prefill_decoded(brain: &BrainModel, tokenizer: &CodeTokenizer, items: &[Setup
 }
 
 fn prepare_one(item: &SetupItem, brain: &BrainModel) -> (u64, Prepared) {
+    let trace = crate::neuro_agent_origin::bench_trace();
+    let phase = Instant::now();
     let mut meta = AgentMeta::default();
     let generation = GenerationRequest {
         task: &item.task,
@@ -181,11 +176,23 @@ fn prepare_one(item: &SetupItem, brain: &BrainModel) -> (u64, Prepared) {
         0,
         &mut meta,
     );
-    let (checked, repaired_inline) = crate::neuro_agent_oracle_flow::repair_and_verify(
-        &item.task,
-        &item.setup.plan,
-        &mut sources,
-    );
+    let prep_ms = phase.elapsed().as_millis();
+    let repair_start = Instant::now();
+    let (checked, repaired_inline) =
+        crate::neuro_agent_oracle_flow::prepare_repair_and_verify(
+            &item.task,
+            &item.setup.plan,
+            &mut sources,
+        );
+    if trace {
+        eprintln!(
+            "timing prepare name={} prep_ms={} repair_ms={} sources={}",
+            item.name,
+            prep_ms,
+            repair_start.elapsed().as_millis(),
+            sources.len()
+        );
+    }
     let key = prepared_key(&item.task, 0, "", &item.setup.vault_text);
     (
         key,

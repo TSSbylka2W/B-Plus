@@ -86,6 +86,7 @@ pub mod gpu_snn_types;
 pub mod gpu_token_logits;
 pub mod greeting_contact;
 pub mod grpo;
+mod grpo_rollout;
 pub mod hard_exam;
 pub mod homeostasis;
 pub mod imagination;

@@ -6,7 +6,7 @@ use crate::neuro_agent_plan::TaskPlan;
 use crate::neuro_agent_semantic::semantic_gate;
 use crate::verify_pool::verify_one;
 use crate::verify_pool_types::{
-    CodeLanguage, REWARD_FLOOR_MILLI, Reward, VerifyDiagnostic, VerifyRequest,
+    CodeLanguage, REWARD_FLOOR_MILLI, REWARD_SUCCESS_MILLI, Reward, VerifyDiagnostic, VerifyRequest,
 };
 use rayon::prelude::*;
 
@@ -32,12 +32,20 @@ fn initial_reward(task: &AgentTask, source: &str) -> Reward {
     }
 }
 
+fn demote_unverified(reward: &mut Reward) {
+    if reward.passed {
+        reward.passed = false;
+        reward.value_milli = REWARD_SUCCESS_MILLI.saturating_sub(1);
+    }
+}
+
 fn repair_candidate(
     task: &AgentTask,
     mut reward: Reward,
     source_slot: &mut String,
+    syntax_only: bool,
 ) -> (Reward, bool) {
-    if !reward.passed && reward.progress_milli > 0 {
+    if !syntax_only && !reward.passed && reward.progress_milli > 0 {
         let unit_items = crate::bottom_up::verify_units(task, source_slot);
         if !unit_items.is_empty() {
             reward.diagnostics.extend(unit_items);
@@ -57,7 +65,9 @@ fn repair_candidate(
     }
     let request = VerifyRequest::new(task.language, &task.target_file, &repaired);
     let mut candidate = verify_one(&request);
-    if candidate.passed {
+    if syntax_only {
+        demote_unverified(&mut candidate);
+    } else if candidate.passed {
         candidate = verify_task_reward(task, &repaired);
     }
     if candidate.passed || candidate.value_milli >= reward.value_milli {
@@ -85,6 +95,7 @@ fn evaluate_source(
     plan: &TaskPlan,
     source: String,
     pre_diag: Vec<VerifyDiagnostic>,
+    syntax_only: bool,
 ) -> (String, Reward, bool) {
     let mut source_slot = source;
     let reward = if task.language == CodeLanguage::BPlus {
@@ -94,7 +105,7 @@ fn evaluate_source(
     } else {
         Reward::from_diagnostics(pre_diag).with_dense(source_slot.as_str(), task.language)
     };
-    let (reward, repaired) = repair_candidate(task, reward, &mut source_slot);
+    let (reward, repaired) = repair_candidate(task, reward, &mut source_slot, syntax_only);
     let gated = penalize_stub(
         task,
         plan,
@@ -116,6 +127,23 @@ pub fn repair_and_verify(
     plan: &TaskPlan,
     sources: &mut Vec<TaggedSource>,
 ) -> (Vec<Reward>, bool) {
+    repair_and_verify_with(task, plan, sources, false)
+}
+
+pub fn prepare_repair_and_verify(
+    task: &AgentTask,
+    plan: &TaskPlan,
+    sources: &mut Vec<TaggedSource>,
+) -> (Vec<Reward>, bool) {
+    repair_and_verify_with(task, plan, sources, task.language == CodeLanguage::Rust)
+}
+
+fn repair_and_verify_with(
+    task: &AgentTask,
+    plan: &TaskPlan,
+    sources: &mut Vec<TaggedSource>,
+    syntax_only: bool,
+) -> (Vec<Reward>, bool) {
     let raw: Vec<String> = sources.iter().map(|item| item.source.clone()).collect();
     let limit = if task.language == CodeLanguage::Rust {
         RUST_TOP_VERIFY
@@ -132,7 +160,7 @@ pub fn repair_and_verify(
             let source = sources
                 .get(index)
                 .map_or_default(|item| item.source.clone());
-            evaluate_source(task, plan, source, Vec::new())
+            evaluate_source(task, plan, source, Vec::new(), syntax_only)
         })
         .collect();
     let mut checked = Vec::with_capacity(total);
