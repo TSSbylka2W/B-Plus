@@ -190,6 +190,18 @@ fn release_flags(command: &mut Command, ir: &str, use_lld: bool) {
     }
 }
 
+fn ir_temp_path() -> PathBuf {
+    static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let sequence = SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    std::env::temp_dir().join(format!(
+        "bpc_llvm_{}_{sequence}_{nanos}.ll",
+        std::process::id()
+    ))
+}
+
 pub fn compile_ir(ir: &str, output: &Path) -> Result<(), LlvmError> {
     compile_ir_mode(ir, output, false)
 }
@@ -204,11 +216,7 @@ fn compile_ir_mode(ir: &str, output: &Path, release: bool) -> Result<(), LlvmErr
             "LLVM backend requires `clang`, but it was not found on PATH or in standard locations; set BPC_CLANG",
         )
     })?;
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let temporary =
-        std::env::temp_dir().join(format!("bpc_llvm_{}_{nanos}.ll", std::process::id()));
+    let temporary = ir_temp_path();
     std::fs::write(&temporary, ir)
         .map_err(|error| LlvmError::new(format!("cannot write temporary LLVM IR: {error}")))?;
     let runtime = runtime_library(output, release).ok_or_else(|| {
