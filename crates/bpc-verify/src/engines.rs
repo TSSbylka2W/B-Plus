@@ -110,8 +110,32 @@ fn native_image(program: &MirProgram) -> Result<Vec<u8>, bpc_backend::BackendErr
     }
 }
 
+#[cfg(unix)]
+fn busy_image(error: &std::io::Error) -> bool {
+    error.raw_os_error() == Some(26)
+}
+
+#[cfg(not(unix))]
+fn busy_image(_error: &std::io::Error) -> bool {
+    false
+}
+
+fn run_image_process(path: &Path) -> std::io::Result<std::process::Output> {
+    let mut attempts = 0_u32;
+    loop {
+        match Command::new(path).output() {
+            Ok(output) => return Ok(output),
+            Err(error) if busy_image(&error) && attempts < 64 => {
+                attempts = attempts.saturating_add(1);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
 fn execute_binary(path: &Path) -> EngineResult {
-    match Command::new(path).output() {
+    match run_image_process(path) {
         Ok(output) if output.status.success() => EngineResult::Output(output.stdout),
         Ok(output) => {
             let code = output

@@ -144,10 +144,33 @@ pub fn vm_output(program: &MirProgram) -> Result<String, String> {
         .map_err(|error| format!("vm: {error}"))
 }
 
+#[cfg(unix)]
+fn busy(error: &std::io::Error) -> bool {
+    error.raw_os_error() == Some(26)
+}
+
+#[cfg(not(unix))]
+fn busy(_error: &std::io::Error) -> bool {
+    false
+}
+
+fn spawn_court(path: &Path) -> std::io::Result<std::process::Output> {
+    let mut attempts = 0_u32;
+    loop {
+        match Command::new(path).output() {
+            Ok(output) => return Ok(output),
+            Err(error) if busy(&error) && attempts < 64 => {
+                attempts = attempts.saturating_add(1);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
 fn run_image(path: &Path) -> Result<String, String> {
-    let output = Command::new(path)
-        .output()
-        .map_err(|error| format!("execute {}: {error}", path.display()))?;
+    let output =
+        spawn_court(path).map_err(|error| format!("execute {}: {error}", path.display()))?;
     let _ = std::fs::remove_file(path);
     if !output.status.success() {
         return Err(format!(
