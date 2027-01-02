@@ -33,7 +33,15 @@ pub use batch::{bump_exploration_scale, exploration_scale, set_exploration_scale
 pub use multi::{MultiItem, decode_many};
 
 pub const DECODE_MAX_TOKENS: usize = 36;
-pub(crate) const MAX_ATTENTION_STEPS: usize = 512;
+pub(crate) const MAX_ATTENTION_STEPS: usize = 4096;
+
+pub fn decode_max_tokens() -> usize {
+    std::env::var("BPC_DECODE_MAX_TOKENS")
+        .ok()
+        .and_then(|value| value.trim().parse::<usize>().ok())
+        .unwrap_or(DECODE_MAX_TOKENS)
+        .clamp(16, 256)
+}
 
 pub struct DecodeRequest<'a> {
     pub language: CodeLanguage,

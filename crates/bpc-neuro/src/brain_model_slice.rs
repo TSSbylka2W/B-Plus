@@ -1,7 +1,7 @@
 use crate::brain_model::BrainModel;
 use crate::u32_to_usize;
 
-pub const CONTEXT_TOKEN_LIMIT: usize = 512;
+pub const CONTEXT_TOKEN_LIMIT: usize = 4096;
 
 impl BrainModel {
     pub fn response_layers(&self) -> Vec<usize> {

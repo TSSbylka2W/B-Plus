@@ -1,6 +1,6 @@
 use super::step::choose_with_logits;
 use super::{
-    Beam, DECODE_MAX_TOKENS, DecodeContext, DecodeRequest, Phase, gpu_token_logits_for, header_of,
+    Beam, DecodeContext, DecodeRequest, Phase, decode_max_tokens, gpu_token_logits_for, header_of,
 };
 use crate::brain_model::BrainModel;
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
@@ -167,7 +167,8 @@ fn run_gpu_loop(
     }
     let neurons = usize_to_u32(brain.shape.neurons);
     let vocab = tokenizer.len();
-    for step in 0..DECODE_MAX_TOKENS {
+    let max_tokens = decode_max_tokens();
+    for step in 0..max_tokens {
         let advanced = choose_step(groups, beams, meta, brain, tokenizer, step);
         if !advanced.iter().any(|&flag| flag) {
             break;

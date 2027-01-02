@@ -6,7 +6,7 @@ use crate::gpu_token_logits::GpuTokenLogits;
 use crate::u32_to_usize;
 use std::sync::Arc;
 
-const MAX_PROMPT_TOKENS: usize = 192;
+const MAX_PROMPT_TOKENS: usize = 1024;
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
 pub struct EvalStats {
@@ -14,18 +14,15 @@ pub struct EvalStats {
     pub correct: usize,
     pub loss_milli: i64,
 }
-
 #[derive(Default)]
 pub struct BatchLogits {
     pub bases: Vec<Vec<i64>>,
     pub rows: Vec<Vec<Vec<i64>>>,
 }
-
 pub enum LogitSource<'a> {
     Gpu(Arc<GpuTokenLogits>),
     Cpu(&'a BrainModel),
 }
-
 impl<'a> LogitSource<'a> {
     pub fn new(model: &'a BrainModel, vocab: usize) -> Self {
         if let Some(gpu) = crate::gpu_resident::token_logits(model, vocab) {
@@ -33,14 +30,12 @@ impl<'a> LogitSource<'a> {
         }
         Self::Cpu(model)
     }
-
     pub fn base(&self, tokens: &[u32], vocab: usize) -> Vec<i64> {
         match self {
             Self::Gpu(gpu) => gpu.logits(tokens).unwrap_or_else(|_| vec![0_i64; vocab]),
             Self::Cpu(model) => full_token_logits(model, tokens, vocab),
         }
     }
-
     pub fn rows_for(&self, tokens: &[u32], start_position: usize, vocab: usize) -> Vec<Vec<i64>> {
         if tokens.is_empty() {
             return Vec::new();

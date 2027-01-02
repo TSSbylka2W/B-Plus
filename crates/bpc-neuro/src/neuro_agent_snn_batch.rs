@@ -1,5 +1,5 @@
 use super::step::choose_with_logits;
-use super::{Beam, DECODE_MAX_TOKENS, DecodeContext, DecodeRequest, Phase};
+use super::{Beam, DecodeContext, DecodeRequest, Phase, decode_max_tokens};
 use crate::brain_model::BrainModel;
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::code_tokenizer::CodeTokenizer;
@@ -247,7 +247,8 @@ pub(super) fn decode_batch_gpu(input: &BatchInput<'_>) -> Option<Vec<String>> {
     let mut rows_ns = 0_u128;
     let mut steps = 0_usize;
     let mut row_total = 0_usize;
-    for step in 0..DECODE_MAX_TOKENS {
+    let max_tokens = decode_max_tokens();
+    for step in 0..max_tokens {
         let choose_start = std::time::Instant::now();
         let advanced = choose_all(input, &mut beams, &seeds, step);
         choose_ns += choose_start.elapsed().as_nanos();

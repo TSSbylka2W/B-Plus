@@ -1,5 +1,5 @@
 use super::grammar::{AllowedToken, allowed_tokens};
-use super::{Beam, DECODE_MAX_TOKENS, DecodeContext, Phase, axis_of};
+use super::{Beam, DecodeContext, Phase, axis_of, decode_max_tokens};
 use crate::brain_model_logits::full_token_logits;
 use crate::brain_model_slice::CONTEXT_TOKEN_LIMIT;
 use crate::compiler_axes::CompilerAxes;
@@ -252,7 +252,8 @@ pub(super) fn decode_one(context: &DecodeContext<'_>) -> String {
         beam.cached_tokens = context.prefix_tokens.len();
     }
     beam.axes = CompilerAxes::from_signature(context.prompt_text, context.task_text);
-    for step in 0..DECODE_MAX_TOKENS {
+    let max_tokens = decode_max_tokens();
+    for step in 0..max_tokens {
         if beam.phase == Phase::Done || !choose_candidate(context, &mut beam, step) {
             break;
         }
