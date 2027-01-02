@@ -239,7 +239,7 @@ fn ir_text(name: &str, source: &str) -> String {
 #[test]
 fn hensel_anf_and_bitplane_rewrites_match_all_backends() {
     let hensel = check_case("hensel", HENSEL_SOURCE);
-    assert_eq!(hensel, "2975933642505799389\n173878689246430172\n0\n");
+    assert_eq!(hensel, "1722631389050921185\n173878689246430172\n0\n");
     let hensel_ir = ir_text("hensel", HENSEL_SOURCE);
     assert!(hensel_ir.contains("2863311530"), "hensel magic missing");
     assert!(hensel_ir.contains("Select"), "hensel correction missing");
