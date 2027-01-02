@@ -30,10 +30,25 @@ fn candidates() -> Vec<PathBuf> {
 }
 
 fn probe(program: &Path) -> bool {
-    matches!(
+    let version_ok = matches!(
         Command::new(program).arg("--version").output(),
         Ok(output) if output.status.success()
-    )
+    );
+    version_ok && target_compatible(program)
+}
+
+fn target_compatible(program: &Path) -> bool {
+    if !cfg!(windows) {
+        return true;
+    }
+    let Ok(output) = Command::new(program).arg("-dumpmachine").output() else {
+        return false;
+    };
+    if !output.status.success() {
+        return false;
+    }
+    let triple = String::from_utf8_lossy(&output.stdout).to_ascii_lowercase();
+    triple.contains("mingw") || triple.contains("windows-gnu")
 }
 
 pub fn clang_available() -> bool {
