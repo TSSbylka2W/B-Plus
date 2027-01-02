@@ -297,6 +297,7 @@ mod neuro_agent_constraints_ir;
 mod neuro_agent_constraints_parse;
 mod neuro_agent_constraints_primitives;
 mod neuro_agent_constraints_struct;
+mod neuro_agent_elite;
 pub mod neuro_agent_ir;
 mod neuro_agent_label;
 mod neuro_agent_numbers;

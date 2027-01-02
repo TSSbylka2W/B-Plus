@@ -6,6 +6,7 @@ use crate::u32_to_usize;
 use std::collections::BTreeMap;
 
 pub const GROUP_SIZE: usize = 32;
+pub const BPLUS_GROUP_SIZE: usize = 16;
 pub const STUB_REWARD_MILLI: i32 = -1000;
 pub const COMPILE_CLEAN_REWARD_MILLI: i32 = 500;
 pub const TESTS_REWARD_MILLI: i32 = 2000;

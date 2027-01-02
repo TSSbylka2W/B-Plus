@@ -74,6 +74,7 @@ fn apply_grpo_update(
             )
         })
         .collect();
+    crate::neuro_agent_elite::elite_merge(task, &mut samples);
     samples.sort_by_key(|item| std::cmp::Reverse(item.0));
     if samples.len() < 8
         && let Some((_, top)) = samples.first().cloned()
@@ -107,7 +108,7 @@ fn apply_grpo_update(
             samples.sort_by_key(|item| std::cmp::Reverse(item.0));
         }
     }
-    samples.truncate(crate::grpo::GROUP_SIZE);
+    crate::neuro_agent_elite::elite_finish(task, &mut samples);
     meta.token_count = samples.iter().map(|(_, source)| source.len()).sum();
     let group: Vec<crate::grpo::GrpoSample> = samples
         .into_iter()
@@ -279,34 +280,62 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
                 &buffers,
             );
         }
-        let stalled = stall == Some(stall_key);
-        if stalled {
-            if iteration >= 2 {
-                meta.trace.push(format!(
-                    "EarlyStop iteration={} mean_reward={} advantage_sum={}",
-                    iteration.saturating_add(1),
-                    stall_key.0,
-                    stall_key.1
-                ));
-                break;
-            }
-            crate::neuro_agent_snn::bump_exploration_scale(800);
-        }
-        stall = Some(stall_key);
-        let keep_going = stalled && iteration < 2;
-        if !keep_going
-            && note_iteration_failure(
-                &sources,
-                &checked,
-                iteration,
-                &best_source,
-                &mut meta,
-                &mut buffers,
-            )
-        {
+        let round = StallRound {
+            sources: &sources,
+            checked: &checked,
+            best_source: &best_source,
+        };
+        if handle_stall_iteration(
+            &mut stall,
+            stall_key,
+            iteration,
+            &round,
+            &mut meta,
+            &mut buffers,
+        ) {
             break;
         }
     }
     meta.elapsed_ms = elapsed_ms(started);
     Ok(failure_outcome(task, failure_draft(buffers), &meta))
+}
+
+struct StallRound<'a> {
+    sources: &'a [crate::neuro_agent_origin::TaggedSource],
+    checked: &'a [crate::verify_pool_types::Reward],
+    best_source: &'a str,
+}
+
+fn handle_stall_iteration(
+    stall: &mut Option<(i32, i64)>,
+    stall_key: (i32, i64),
+    iteration: usize,
+    round: &StallRound<'_>,
+    meta: &mut AgentMeta,
+    buffers: &mut ReactBuffers,
+) -> bool {
+    let stalled = *stall == Some(stall_key);
+    if stalled {
+        if iteration >= 2 {
+            meta.trace.push(format!(
+                "EarlyStop iteration={} mean_reward={} advantage_sum={}",
+                iteration.saturating_add(1),
+                stall_key.0,
+                stall_key.1
+            ));
+            return true;
+        }
+        crate::neuro_agent_snn::bump_exploration_scale(800);
+    }
+    *stall = Some(stall_key);
+    let keep_going = stalled && iteration < 2;
+    !keep_going
+        && note_iteration_failure(
+            round.sources,
+            round.checked,
+            iteration,
+            round.best_source,
+            meta,
+            buffers,
+        )
 }

@@ -192,28 +192,24 @@ fn focus_scale_of(repeats: u32) -> i64 {
 
 pub fn focus_scale(task: &AgentTask) -> i64 {
     let key = focus_key(task);
-    let repeats = match focus_cache().lock() {
-        Ok(guard) => guard.get(&key).map_or(0, |state| state.repeats),
-        Err(_) => 0,
-    };
+    let repeats = focus_cache()
+        .lock()
+        .map_or(0, |guard| guard.get(&key).map_or(0, |state| state.repeats));
     focus_scale_of(repeats)
 }
 
 pub fn focus_begin(task: &AgentTask) {
     let key = focus_key(task);
-    let repeats = match focus_cache().lock() {
-        Ok(mut guard) => {
-            let entry = guard.entry(key).or_insert(FocusState {
-                visit: 0,
-                observed: 0,
-                last: i32::MIN,
-                repeats: 0,
-            });
-            entry.visit = entry.visit.saturating_add(1);
-            entry.repeats
-        }
-        Err(_) => 0,
-    };
+    let repeats = focus_cache().lock().map_or(0, |mut guard| {
+        let entry = guard.entry(key).or_insert(FocusState {
+            visit: 0,
+            observed: 0,
+            last: i32::MIN,
+            repeats: 0,
+        });
+        entry.visit = entry.visit.saturating_add(1);
+        entry.repeats
+    });
     crate::neuro_agent_snn::set_exploration_scale(focus_scale_of(repeats));
 }
 

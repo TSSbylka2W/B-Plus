@@ -137,6 +137,19 @@ fn trace_decode_setup(
     }
 }
 
+fn lane_seed(index: usize, salt: usize, header_hash: u32, task_hash: u32) -> u32 {
+    hash_word(
+        usize_to_u32(salt)
+            .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
+            .wrapping_add(header_hash)
+            .wrapping_add(task_hash),
+    )
+}
+
+fn lane_temperature(index: usize) -> i64 {
+    [150_i64, 750, 1350, 1950][index % 4].saturating_mul(batch::exploration_scale()) / 1000
+}
+
 pub fn decode_batch(
     attention: Option<&SpikingAttention>,
     brain: &BrainModel,
@@ -216,12 +229,7 @@ pub fn decode_batch(
     let sources: Vec<String> = (0..batch)
         .into_par_iter()
         .map(|index| {
-            let seed = hash_word(
-                usize_to_u32(salt)
-                    .wrapping_add(usize_to_u32(index).wrapping_mul(2_654_435_761))
-                    .wrapping_add(header_hash)
-                    .wrapping_add(task_hash),
-            );
+            let seed = lane_seed(index, salt, header_hash, task_hash);
             if index % 2 == 0 {
                 full::decode_full(&full_request, index / 2, seed)
             } else {
@@ -236,9 +244,7 @@ pub fn decode_batch(
                     task_text: request.task,
                     batch_index: index,
                     seed,
-                    temperature_milli: [150_i64, 750, 1350, 1950][index % 4]
-                        .saturating_mul(batch::exploration_scale())
-                        / 1000,
+                    temperature_milli: lane_temperature(index),
                     token_logits,
                     prefix_logits: prefix_logits.as_deref(),
                 };
