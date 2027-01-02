@@ -17,6 +17,7 @@
 | [ANASTASIA_HEMISPHERES.md](ANASTASIA_HEMISPHERES.md) | полное описание сети Anastasia: два полушария, лобные доли, 7D Vault, сознание и тело, речь, обучение, оракулы |
 | [VAULT.md](VAULT.md) | 7D vault: слои, BM25, активация, MCP-память |
 | [RUNTIME.md](RUNTIME.md) | рантайм: бэкенды, PE/ELF, ABI, сервисы, GPU, сеть |
+| [BENCHMARKS.md](BENCHMARKS.md) | замеры B-Plus против Rust: 34 пары, таблица, честный паритет и `fair_bench.rs` |
 | [OPTIMIZATION.md](OPTIMIZATION.md) | проходы MIR, e-graph, синтез, 7-осевая верификация |
 | [TOOLING.md](TOOLING.md) | CLI, LSP, MCP, диагностика, форматирование, фиксы |
 | [../AGENTS/ARCHITECTURE.md](../AGENTS/ARCHITECTURE.md) | конвейер, крейты, диагностика, платформы |

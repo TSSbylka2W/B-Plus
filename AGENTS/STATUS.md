@@ -353,10 +353,11 @@ vreg'ы не получают стек. Контракты аргументов/
    поддержан для 8/16/32/64/128/256 бит; `field` bounds использует свободный
    код `E0323` (`E0467` занят PLAN timeouts). Старый 1D tiling остаётся
    тестовым; `matmul_large` не преобразуется polyhedral-проходом из-за
-   вызовов `mem_read_i64`/`mem_write_i64` в теле. Бенчмарков 26 пар
-   (`regex_dfa`, `raytrace_bvh`, `sobel_blur_simd`, `astar_grid`,
-   `sha256_blocks`, `mpmc_pipeline` добавлены к 20 прежним); `base64_avx2`
-   не выражается текущими векторными операциями B-Plus и заменён на
+   вызовов `mem_read_i64`/`mem_write_i64` в теле. Бенчмарков 34 пары: `regex_dfa`, `raytrace_bvh`, `sobel_blur_simd`, `astar_grid`,
+   `sha256_blocks`, `mpmc_pipeline`, `branch_heavy`, `branchless_filter`,
+   `byte_scan`, `const_modulo`, `mixed_pipeline`, `sum_xorshift`,
+   `xorshift_chain`; `base64_avx2` не выражается текущими векторными
+   операциями B-Plus и заменён на
    `sha256_blocks`. `collatz` остаётся около 1.0x (ctz-батчинг не
    реализован). Фиктивных бенчмарков и непроверенных ускорений нет.
 
@@ -388,75 +389,69 @@ vreg'ы не получают стек. Контракты аргументов/
 
 ## 7. Бенчмарки (эмпирические)
 
-`benchmarks/RESULTS.md` — генерация 2026-12-22 18:35, B-Plus (`bpc-llvm`,
-`clang -O3 -march=native`) против Rust (`rustc -O`), одинаковые алгоритмы,
-7 измерений после прогрева, `min`/`median` в мс, 26 задач, расхождений
-контрольных сумм нет:
+`benchmarks/RESULTS.md` — генерация 2027-01-02 15:18, B-Plus (`bpc-llvm`,
+`clang -O3 -march=native`) против Rust (`rustc -C opt-level=3
+-C target-cpu=native`), одинаковые алгоритмы, 2 прогрева + 5 измерений,
+`min`/`median` в мс, 34 задачи, расхождений контрольных сумм нет; полная
+таблица с пиком RSS и условиями — в [docs/BENCHMARKS.md](../docs/BENCHMARKS.md):
 
 | Задача | B-Plus min | B-Plus median | Rust min | Rust median | B-Plus/Rust (min) | Память B-Plus/Rust |
 |--------|--------|-----------|----------|-------------|---------------|----------------|
-| `arena_tree` | 37.14 | 37.79 | 31.58 | 33.53 | 1.18 | 0.97 |
-| `astar_grid` | 102.35 | 107.47 | 105.27 | 107.83 | 0.97 | 0.66 |
-| `chacha20` | 82.23 | 82.76 | 110.17 | 115.84 | 0.75 | 0.89 |
-| `collatz` | 234.51 | 242.33 | 234.92 | 238.38 | 1.00 | 0.89 |
-| `conv2d_stencil` | 33.79 | 34.48 | 49.95 | 52.99 | 0.68 | 0.89 |
-| `fib` | 5.22 | 6.55 | 6.46 | 6.62 | 0.81 | 0.88 |
-| `field_stream` | 9.69 | 10.56 | 47.73 | 49.20 | 0.20 | 0.89 |
-| `hash_probe` | 90.20 | 107.12 | 108.81 | 118.93 | 0.83 | 0.95 |
-| `http_json_serde` | 163.59 | 174.07 | 163.23 | 176.33 | 1.00 | 0.88 |
-| `json_scan` | 76.12 | 77.84 | 97.91 | 101.11 | 0.78 | 0.88 |
-| `loop_sum` | 25.27 | 26.30 | 44.15 | 46.85 | 0.57 | 0.89 |
-| `lz_compress` | 59.93 | 60.59 | 54.79 | 55.31 | 1.09 | 0.93 |
-| `matmul` | 6.28 | 8.60 | 6.68 | 7.27 | 0.94 | 0.89 |
-| `matmul_large` | 56.13 | 58.92 | 110.28 | 114.51 | 0.51 | 0.94 |
-| `mpmc_pipeline` | 85.30 | 88.98 | 142.66 | 147.92 | 0.60 | 0.87 |
-| `nbody` | 6.00 | 6.28 | 8.01 | 8.41 | 0.75 | 0.88 |
-| `parallel_reduce` | 8.74 | 9.85 | 15.60 | 16.81 | 0.56 | 0.87 |
-| `raytrace_bvh` | 146.68 | 150.96 | 165.73 | 172.07 | 0.89 | 0.84 |
-| `regex_dfa` | 76.08 | 77.69 | 76.98 | 78.32 | 0.99 | 0.95 |
-| `sha256_blocks` | 43.44 | 44.47 | 48.93 | 51.40 | 0.89 | 0.88 |
-| `sieve` | 5.20 | 5.30 | 6.42 | 7.23 | 0.81 | 0.93 |
-| `simd_hashmap` | 188.26 | 195.93 | 239.85 | 244.78 | 0.78 | 0.98 |
-| `sobel_blur_simd` | 17.91 | 18.49 | 22.54 | 23.67 | 0.79 | 0.97 |
-| `sort` | 9.53 | 10.09 | 9.94 | 10.32 | 0.96 | 0.89 |
-| `varint_decode` | 7.26 | 7.66 | 10.48 | 11.23 | 0.69 | 0.91 |
-| `work_stealing_queue` | 54.68 | 62.82 | 53.66 | 58.29 | 1.02 | 0.87 |
+| `arena_tree` | 21.39 | 22.31 | 22.75 | 23.43 | 0.94 | 0.95 |
+| `astar_grid` | 142.04 | 143.39 | 127.39 | 129.96 | 1.12 | 0.75 |
+| `branch_heavy` | 1,417.80 | 1,552.66 | 1,437.52 | 1,521.85 | 0.99 | 0.70 |
+| `branchless_filter` | 558.84 | 597.05 | 565.60 | 590.83 | 0.99 | 0.70 |
+| `byte_scan` | 33.70 | 34.90 | 37.89 | 37.95 | 0.89 | 0.78 |
+| `chacha20` | 64.94 | 65.37 | 96.88 | 97.62 | 0.67 | 0.70 |
+| `collatz` | 156.41 | 167.51 | 161.04 | 164.28 | 0.97 | 0.70 |
+| `const_modulo` | 137.54 | 143.55 | 302.49 | 310.18 | 0.45 | 0.70 |
+| `conv2d_stencil` | 32.31 | 33.95 | 34.68 | 35.12 | 0.93 | 0.73 |
+| `fib` | 3.60 | 3.63 | 5.86 | 6.15 | 0.61 | 0.70 |
+| `field_stream` | 133.78 | 136.51 | 38.30 | 39.07 | 3.49 | 0.70 |
+| `hash_probe` | 62.61 | 62.86 | 69.84 | 72.40 | 0.90 | 0.91 |
+| `http_json_serde` | 40.49 | 41.86 | 44.18 | 44.56 | 0.92 | 0.71 |
+| `json_scan` | 99.66 | 105.46 | 61.55 | 63.53 | 1.62 | 0.70 |
+| `loop_sum` | 24.56 | 25.45 | 43.03 | 43.51 | 0.57 | 0.70 |
+| `lz_compress` | 71.18 | 74.92 | 102.18 | 105.79 | 0.70 | 0.88 |
+| `matmul` | 3.66 | 3.88 | 5.82 | 5.88 | 0.63 | 0.71 |
+| `matmul_large` | 396.37 | 398.66 | 398.81 | 407.28 | 0.99 | 0.90 |
+| `mixed_pipeline` | 325.78 | 333.25 | 303.32 | 306.21 | 1.07 | 0.70 |
+| `mpmc_pipeline` | 3.75 | 4.26 | 6.34 | 6.65 | 0.59 | 0.70 |
+| `nbody` | 4.02 | 4.83 | 6.46 | 7.06 | 0.62 | 0.71 |
+| `neuro_tokens` | 139.44 | 141.19 | 21.29 | 22.41 | 6.55 | 0.90 |
+| `parallel_reduce` | 19.39 | 19.87 | 21.41 | 21.52 | 0.91 | 0.70 |
+| `raytrace_bvh` | 132.44 | 136.53 | 134.72 | 136.64 | 0.98 | 0.78 |
+| `regex_dfa` | 50.99 | 54.67 | 83.73 | 84.55 | 0.61 | 0.92 |
+| `sha256_blocks` | 47.78 | 49.08 | 34.02 | 34.38 | 1.40 | 0.70 |
+| `sieve` | 3.90 | 4.06 | 5.41 | 6.53 | 0.72 | 0.80 |
+| `simd_hashmap` | 171.19 | 180.24 | 308.71 | 314.80 | 0.55 | 0.93 |
+| `sobel_blur_simd` | 15.62 | 16.21 | 18.50 | 19.59 | 0.84 | 0.94 |
+| `sort` | 7.05 | 7.21 | 9.60 | 9.73 | 0.73 | 0.71 |
+| `sum_xorshift` | 517.58 | 520.04 | 526.34 | 547.48 | 0.98 | 0.70 |
+| `varint_decode` | 5.25 | 5.37 | 7.30 | 7.76 | 0.72 | 0.85 |
+| `work_stealing_queue` | 119.73 | 122.47 | 145.70 | 145.86 | 0.82 | 0.70 |
+| `xorshift_chain` | 400.38 | 434.98 | 449.74 | 470.97 | 0.89 | 0.70 |
 
 `benchmarks/RESULTS.md` также содержит latency/throughput-таблицу
 (`ns/unit`, `MB/s` по median и метаданным workload) и таблицу метаданных
 (`Unit`, `Units`, `Bytes`); пик RSS — максимум working set за измеренные
-прогоны. Быстрее Rust (21 задача): `field_stream` 0.20, `matmul_large` 0.51, `parallel_reduce` 0.56, `loop_sum` 0.57, `mpmc_pipeline` 0.60, `conv2d_stencil` 0.68, `varint_decode` 0.69, `chacha20` 0.75, `nbody` 0.75, `json_scan` 0.78, `simd_hashmap` 0.78, `sobel_blur_simd` 0.79, `fib` 0.81, `sieve` 0.81, `hash_probe` 0.83, `raytrace_bvh` 0.89, `sha256_blocks` 0.89, `matmul` 0.94, `sort` 0.96, `astar_grid` 0.97, `regex_dfa` 0.99; паритет `collatz` 1.00 и `http_json_serde` 1.00; медленнее `work_stealing_queue` 1.02, `lz_compress` 1.09 и `arena_tree` 1.18. Новые пары: `regex_dfa` (парсер + Thompson NFA + DFA по
-подмножествам, скан 8 MiB), `raytrace_bvh` (60000 лучей по BVH из 8192
-треугольников, целочисленная фиксированная геометрия), `sobel_blur_simd`
-(блюр + Sobel, `i16x16` в B-Plus против скалярных циклов Rust),
-`astar_grid` (200 A*-запросов на сетке 128×128 с бинарной кучей),
-`sha256_blocks` (65536 блоков SHA-256; явная замена AVX2 Base64, который
-не выразить текущими векторными операциями) и `mpmc_pipeline` (200000
-элементов через ограниченный канал на 1024 слота, 4 producer + 4 consumer;
-B-Plus — каналы `std/sync.bplus` со spin-then-`futex_wait`, Rust —
-`Mutex<VecDeque>` + `Condvar`).
-Прежние шесть добавленных пар: `conv2d_stencil` (3×3 Gaussian stencil,
-160×160, 1024 итерации), `lz_compress` (LZ77 hash-chain, 32K корзин,
-глубина 12, 256 KiB × 4), `arena_tree` (500k узлов × 4 раунда на
-`std/arena.bplus` с O(1) free-list, обход, удаление каждого 7-го,
-повторное использование 10k слотов), `simd_hashmap` (SwissTable-подобная
-таблица, группы по 16 байт, `scan_eq`, 1M insert/lookup/delete + 200k),
-`http_json_serde` (50k циклов JSON + HTTP-ответ поверх `std/json.bplus`
-и `std/string.bplus`, HTTP-разбор локальный из-за отсутствия
-`net_set_timeout` в LLVM), `work_stealing_queue` (`thread_pool_new(1024, 8)`,
-512 неравномерных задач через `atomic_add`). Пик памяти B-Plus ниже Rust
-на всех 26 задачах (0.66–0.98x): в обычных задачах 3.22–3.45 MiB против
-3.64–3.88 MiB, `matmul_large` 8.80 против 9.32 MiB, `hash_probe` 10.79
-против 11.32 MiB, `simd_hashmap` 20.80 против 21.32 MiB, `arena_tree`
-18.02 против 18.50 MiB после объединения stamps/links в один `meta`-массив,
-`sobel_blur_simd` 15.02 против 15.55 MiB, `regex_dfa` 10.86 против 11.40 MiB,
-`astar_grid` 3.23 против 4.89 MiB, `raytrace_bvh` 4.00 против 4.77 MiB.
-`http_json_serde` после `free_strings` — 3.24 против 3.68 MiB.
-На общем Windows-хосте тайминги шумят между прогонами: `collatz` 1.00x,
-`http_json_serde` 1.00x, `work_stealing_queue` 1.02x, `lz_compress` 1.09x,
-`hash_probe` 0.83x против 0.99x в предыдущем прогоне, `astar_grid` 0.97x
-против 1.01x; таблица честно приводит значения конкретного 7-прогонного
-замера. Отношение — по min, `ns/unit` и `MB/s` — по median.
+прогоны. Быстрее Rust 28 задач из 34; медленнее на 6: `neuro_tokens` 6.55x,
+`field_stream` 3.49x, `json_scan` 1.62x, `sha256_blocks` 1.40x,
+`astar_grid` 1.12x, `mixed_pipeline` 1.07x. Пик памяти B-Plus ниже Rust
+на всех 34 задачах (0.70–0.95x). Все пары переведены на честный паритет:
+одинаковые алгоритмы, размеры входа, итерации и доступ к памяти; 16
+буферных пар — ровно 1 аллокация и 0 релокаций на сторону, 18 compute-only
+пар — 0 аллокаций; единые байтовые арены/стековый layout (`arena_tree`,
+`neuro_tokens`, `sobel_blur_simd`, `regex_dfa`, `simd_hashmap`,
+`lz_compress`, `http_json_serde`, `raytrace_bvh`, `astar_grid`, `matmul*`).
+`mpmc_pipeline`, `parallel_reduce`, `work_stealing_queue` — однопоточные
+последовательные версии без thread/String-асимметрии; `mixed_pipeline`
+печатает три контрольных значения (`1193249301`, `650648`, `458357`).
+GPU-строка `neuro_tokens` — unavailable (checksum mismatch `90239850`
+против `4097375674`), CPU-пара совпадает. Независимый набор
+`benchmarks/fair_bench.rs` (15 std-only тестов, argv, `black_box`, один
+арена-буфер 16 MiB) описан в [docs/BENCHMARKS.md](../docs/BENCHMARKS.md).
+Отношение — по min, `ns/unit` и `MB/s` — по median.
 `benchmarks/compare.ps1` собирает B-Plus через `bpc run --release`, печатает
 выбранный backend и probe `llvm:`.
 `matmul_large` (512×512 плоские массивы `i64`, контрольная сумма `805300217`)

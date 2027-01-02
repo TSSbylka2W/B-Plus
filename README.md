@@ -95,22 +95,33 @@ Emp 1 (2026-12-23). `cargo test --workspace` — все тесты зелёны�
 чисты; E2E Windows — 82/82, включая `tls` (debug и release, `--backend llvm`).
 Emp 1.1. Linux-цель: 79/79 на 2026-12-30 (3 Windows-only пропущены).
 Emp 2.  bpc doctor: llvm available (clang 23.1.8).
-Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 26 задач,
-        benchmarks/RESULTS.md, 2026-12-22 18:35, 7 измерений):
-        field_stream 0.20 · matmul_large 0.51 · parallel_reduce 0.56 ·
-        loop_sum 0.57 · mpmc_pipeline 0.60 · conv2d_stencil 0.68 ·
-        varint_decode 0.69 · chacha20 0.75 · nbody 0.75 ·
-        json_scan 0.78 · simd_hashmap 0.78 · sobel_blur_simd 0.79 ·
-        fib 0.81 · sieve 0.81 · hash_probe 0.83 · raytrace_bvh 0.89 ·
-        sha256_blocks 0.89 · matmul 0.94 · sort 0.96 · astar_grid 0.97 ·
-        regex_dfa 0.99 · паритет collatz 1.00, http_json_serde 1.00;
-        медленнее: work_stealing_queue 1.02, lz_compress 1.09,
-        arena_tree 1.18.
-        Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.98x;
-        в обычных задачах 3.22–3.45 MiB против 3.64–3.88 MiB,
-        arena_tree 18.02 против 18.50 MiB, simd_hashmap 20.80 против
-        21.32 MiB, sobel_blur_simd 15.02 против 15.55 MiB).
+Emp 3.  Бенчмарки B-Plus / Rust (отношение по min, 34 задачи,
+        benchmarks/RESULTS.md + docs/BENCHMARKS.md, 2027-01-02 15:18,
+        5 измерений после 2 прогревов):
+        const_modulo 0.45 · simd_hashmap 0.55 · loop_sum 0.57 ·
+        mpmc_pipeline 0.59 · fib 0.61 · regex_dfa 0.61 · nbody 0.62 ·
+        matmul 0.63 · chacha20 0.67 · lz_compress 0.70 · sieve 0.72 ·
+        varint_decode 0.72 · sort 0.73 · sobel_blur_simd 0.84 ·
+        byte_scan 0.89 · xorshift_chain 0.89 · hash_probe 0.90 ·
+        parallel_reduce 0.91 · http_json_serde 0.92 ·
+        conv2d_stencil 0.93 · arena_tree 0.94 · collatz 0.97 ·
+        raytrace_bvh 0.98 · sum_xorshift 0.98 · branch_heavy 0.99 ·
+        branchless_filter 0.99 · matmul_large 0.99;
+        медленнее: mixed_pipeline 1.07, astar_grid 1.12,
+        sha256_blocks 1.40, json_scan 1.62, field_stream 3.49,
+        neuro_tokens 6.55.
+        Пик памяти B-Plus ниже Rust на всех 34 задачах (0.70–0.95x);
+        16 буферных пар — ровно 1 аллокация и 0 релокаций на сторону,
+        18 compute-only пар — 0 аллокаций.
+        GPU-строка neuro_tokens: unavailable (checksum mismatch
+        90239850 против 4097375674).
 ```
+
+Личное примечание автора проекта. Я понимаю, что в некоторых тестах B-Plus
+медленнее Rust (сейчас это `neuro_tokens`, `field_stream`, `json_scan`,
+`sha256_blocks`, `astar_grid`, `mixed_pipeline`). Прошу простить: я стараюсь
+делать язык и доводить его до стабильных цифр, а не прятать проигрыши.
+Пожалуйста, не пишите сразу, что язык ужасен — спасибо за понимание.
 
 ## 2. Математический синтаксис
 
@@ -346,6 +357,7 @@ capabilities (`Fs`/`Net`/`Global`) и запрет ожидания под бл�
 | [AGENTS/STRICTNESS.md](AGENTS/STRICTNESS.md) | строгий анализ |
 | [AGENTS/COMMANDS.md](AGENTS/COMMANDS.md) | команды и отладка |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | дорожная карта |
+| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | замеры B-Plus против Rust: 34 пары, таблица, `fair_bench.rs` |
 | [benchmarks/RESULTS.md](benchmarks/RESULTS.md) | замеры производительности |
 | [CHANGELOG.md](CHANGELOG.md) | история версий |
 | [CODE_RULES.md](CODE_RULES.md) | правила кода |
@@ -782,19 +794,28 @@ DESCRIPTOR_SIZE = 80, IAT_SIZE = 60 · 8 = 480 bytes
 No mechanical formal proof exists; the limits are listed in
 [docs/FORMAL.md](docs/FORMAL.md), §9. Empirical baseline: 1187 workspace tests;
 E2E 82 on Windows and 79 on the Linux target (release `bpc` binary);
-benchmarks (B-Plus/Rust by min, 26 tasks, 2026-12-22 18:35, 7 runs):
-field_stream 0.20, matmul_large 0.51, parallel_reduce 0.56, loop_sum 0.57,
-mpmc_pipeline 0.60, conv2d_stencil 0.68, varint_decode 0.69, chacha20 0.75,
-nbody 0.75, json_scan 0.78, simd_hashmap 0.78, sobel_blur_simd 0.79,
-fib 0.81, sieve 0.81, hash_probe 0.83, raytrace_bvh 0.89, sha256_blocks 0.89,
-matmul 0.94, sort 0.96, astar_grid 0.97, regex_dfa 0.99; parity on
-collatz 1.00 and http_json_serde 1.00; slower on work_stealing_queue 1.02,
-lz_compress 1.09 and arena_tree 1.18.
-B-Plus peak memory is lower on all 26 tasks (0.66-0.98x;
-3.22-3.45 MiB vs 3.64-3.88 MiB on regular tasks, arena_tree 18.02 vs
-18.50 MiB, simd_hashmap 20.80 vs 21.32 MiB, sobel_blur_simd 15.02 vs
-15.55 MiB)
-([benchmarks/RESULTS.md](benchmarks/RESULTS.md)).
+benchmarks (B-Plus/Rust by min, 34 tasks, 2027-01-02 15:18, 5 runs after
+2 warm-ups): const_modulo 0.45, simd_hashmap 0.55, loop_sum 0.57,
+mpmc_pipeline 0.59, fib 0.61, regex_dfa 0.61, nbody 0.62, matmul 0.63,
+chacha20 0.67, lz_compress 0.70, sieve 0.72, varint_decode 0.72, sort 0.73,
+sobel_blur_simd 0.84, byte_scan 0.89, xorshift_chain 0.89, hash_probe 0.90,
+parallel_reduce 0.91, http_json_serde 0.92, conv2d_stencil 0.93,
+arena_tree 0.94, collatz 0.97, raytrace_bvh 0.98, sum_xorshift 0.98,
+branch_heavy 0.99, branchless_filter 0.99, matmul_large 0.99; slower on
+mixed_pipeline 1.07, astar_grid 1.12, sha256_blocks 1.40, json_scan 1.62,
+field_stream 3.49 and neuro_tokens 6.55.
+B-Plus peak memory is lower on all 34 tasks (0.70-0.95x); 16 buffer pairs
+do exactly 1 allocation and 0 reallocations per side, 18 compute-only pairs
+do 0 allocations. The GPU row for neuro_tokens is unavailable (checksum
+mismatch 90239850 vs 4097375674)
+([benchmarks/RESULTS.md](benchmarks/RESULTS.md),
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+
+A personal note from the project author. I know B-Plus is slower than Rust on
+some benchmarks (`neuro_tokens`, `field_stream`, `json_scan`, `sha256_blocks`,
+`astar_grid`, `mixed_pipeline`). Please forgive me: I am doing my best to
+develop the language and bring it to stable numbers instead of hiding the
+losses. Please do not immediately say the language is terrible — thank you.
 
 ## Mathematical syntax (canonical)
 

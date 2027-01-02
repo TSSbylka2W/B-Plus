@@ -45,6 +45,7 @@
 Подсистемные документы: [../docs/LANGUAGE_MODEL.md](../docs/LANGUAGE_MODEL.md),
 [../docs/MATH.md](../docs/MATH.md), [../docs/NEURO.md](../docs/NEURO.md),
 [../docs/VAULT.md](../docs/VAULT.md), [../docs/RUNTIME.md](../docs/RUNTIME.md),
+[../docs/BENCHMARKS.md](../docs/BENCHMARKS.md),
 [../docs/OPTIMIZATION.md](../docs/OPTIMIZATION.md),
 [../docs/TOOLING.md](../docs/TOOLING.md),
 [../docs/ANASTASIA.md](../docs/ANASTASIA.md) (дневник сети Anastasia),
@@ -67,6 +68,17 @@
 - **Диагностика:** 187 активных кодов; источники синхронизированы:
   `bpc explain`, `ERROR_CODES.md`, `docs/language[/en]/diagnostics.md`.
 - **Код:** без комментариев, точные имена, `.rs` ≤ 300 строк, функция ≤ 100.
+- **x64-эмиттер:** карта регистров, запрет спиллинга в циклах, копирование
+  словами 8/32 байта, без магических офсетов стека и дублей эмиттеров
+  ([CODE_RULES.md](../CODE_RULES.md) §16, [CODE_STYLE.md](CODE_STYLE.md) §6).
+- **Архитектура компилятора:** арены `Vec` + `u32`-индексы без `Box`/`Rc`,
+  String Interner (`SymbolId`), строгие границы фаз, ошибки-данные `Diagnostic`
+  (`Span`, `E0xxx`, все ошибки за прогон), без глобалов (`CompileCtx`), малые
+  модули и плоский `match` ([CODE_RULES.md](../CODE_RULES.md) §17).
+- **Микроархитектура x64:** `xor reg, reg` вместо `mov reg, 0`, листовые функции
+  без `push`/`pop` и callee-saved, флаги без лишнего `cmp`, early-exit в
+  `mem_eq`/`str_cmp`, не затирать входные регистры
+  ([CODE_RULES.md](../CODE_RULES.md) §18).
 - **Git-пуш:** только `scripts\push.ps1`: GitHub `main` — коммиты от
   `TSSbylka2W`, GitLab `main` (ветка `gitlab-main`) — от `bylka2W`, деревья
   одинаковые; истории не сливать.

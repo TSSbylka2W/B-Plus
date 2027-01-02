@@ -48,21 +48,23 @@ B-Plus добавляет flow-sensitive строгий контур: интер
 - Нативный Linux-рантайм `io_uring_*` и `thread_spawn`/`thread_join`
   реализован через raw syscalls (без libc); на Windows-хосте Linux-образы
   проверяются структурно, без запуска.
-- Сравнение не про производительность: замеры B-Plus против Rust на 26
-  задачах — в `benchmarks/RESULTS.md` (прогон 2026-12-22 18:35, 7 измерений).
-  B-Plus быстрее в 21 из 26 и на паритете ещё в двух (`collatz` 1.00x,
-  `http_json_serde` 1.00x): `field_stream` 0.20x, `matmul_large` 0.51x,
-  `parallel_reduce` 0.56x, `loop_sum` 0.57x, `mpmc_pipeline` 0.60x,
-  `conv2d_stencil` 0.68x, `varint_decode` 0.69x, `chacha20` 0.75x,
-  `nbody` 0.75x, `json_scan` 0.78x, `simd_hashmap` 0.78x,
-  `sobel_blur_simd` 0.79x, `fib` 0.81x, `sieve` 0.81x, `hash_probe` 0.83x,
-  `raytrace_bvh` 0.89x, `sha256_blocks` 0.89x, `matmul` 0.94x,
-  `sort` 0.96x, `astar_grid` 0.97x, `regex_dfa` 0.99x; медленнее на
-  `work_stealing_queue` (1.02x), `lz_compress` (1.09x) и `arena_tree`
-  (1.18x).
-  Пик памяти B-Plus ниже Rust на всех 26 задачах (0.66–0.98x), в том числе
-  на `http_json_serde` (3.24 против 3.68 MiB) после авто-освобождения
-  временных строк.
+- Сравнение не про производительность: замеры B-Plus против Rust на 34
+  задачах — в [docs/BENCHMARKS.md](../BENCHMARKS.md) и
+  `benchmarks/RESULTS.md` (прогон 2027-01-02 15:18, 5 измерений после
+  2 прогревов, одинаковые алгоритмы, 1 аллокация / 0 релокаций на сторону
+  для 16 буферных пар и 0 аллокаций для 18 compute-only пар, суммы совпали).
+  B-Plus быстрее в 28 из 34: `const_modulo` 0.45x, `simd_hashmap` 0.55x,
+  `loop_sum` 0.57x, `mpmc_pipeline` 0.59x, `fib` 0.61x, `regex_dfa` 0.61x,
+  `nbody` 0.62x, `matmul` 0.63x, `chacha20` 0.67x, `lz_compress` 0.70x,
+  `sieve` 0.72x, `varint_decode` 0.72x, `sort` 0.73x, `sobel_blur_simd` 0.84x,
+  `byte_scan` 0.89x, `xorshift_chain` 0.89x, `hash_probe` 0.90x,
+  `parallel_reduce` 0.91x, `http_json_serde` 0.92x, `conv2d_stencil` 0.93x,
+  `arena_tree` 0.94x, `collatz` 0.97x, `raytrace_bvh` 0.98x,
+  `sum_xorshift` 0.98x, `branch_heavy` 0.99x, `branchless_filter` 0.99x,
+  `matmul_large` 0.99x; медленнее на `mixed_pipeline` (1.07x),
+  `astar_grid` (1.12x), `sha256_blocks` (1.40x), `json_scan` (1.62x),
+  `field_stream` (3.49x) и `neuro_tokens` (6.55x).
+  Пик памяти B-Plus ниже Rust на всех 34 задачах (0.70–0.95x).
 
 ## 4. Коды, показанные в демо
 
