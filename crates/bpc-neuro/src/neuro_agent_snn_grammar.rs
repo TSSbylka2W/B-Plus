@@ -132,16 +132,14 @@ fn operand_tokens(context: &DecodeContext<'_>, beam: &Beam) -> Vec<AllowedToken>
             push_token(&mut out, &mut seen, id, Some(index), kind);
         }
     }
-    if out.is_empty() {
-        if option_inner(ret).is_some() {
-            let id = token_for_text(context.tokenizer, "None");
-            push_token(&mut out, &mut seen, id, None, KIND_OTHER);
-        } else {
-            let kind = type_kind(ret);
-            for literal in literal_candidates(ret) {
-                let id = token_for_text(context.tokenizer, literal);
-                push_token(&mut out, &mut seen, id, None, kind);
-            }
+    if option_inner(ret).is_some() {
+        let id = token_for_text(context.tokenizer, "None");
+        push_token(&mut out, &mut seen, id, None, KIND_OTHER);
+    } else {
+        let kind = type_kind(ret);
+        for literal in literal_candidates(ret) {
+            let id = token_for_text(context.tokenizer, literal);
+            push_token(&mut out, &mut seen, id, None, kind);
         }
     }
     out

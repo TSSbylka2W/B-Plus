@@ -236,7 +236,8 @@ pub fn decode_batch(
                     task_text: request.task,
                     batch_index: index,
                     seed,
-                    temperature_milli: [150_i64, 750, 1350, 1950][index % 4],
+                    temperature_milli: [150_i64, 750, 1350, 1950][index % 4]
+                        .saturating_mul(batch::exploration_scale()) / 1000,
                     token_logits,
                     prefix_logits: prefix_logits.as_deref(),
                 };

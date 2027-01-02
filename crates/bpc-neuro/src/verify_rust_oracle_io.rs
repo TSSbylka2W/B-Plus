@@ -181,20 +181,6 @@ pub(super) fn compile_rust(
     dir: &Path,
 ) -> (Vec<VerifyDiagnostic>, bool) {
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_owned());
-    let meta_path = dir.join("meta").join(format!("{stem}.rmeta"));
-    let meta_text = meta_path.to_string_lossy().into_owned();
-    let (diagnostics, checked) = compile_stage(
-        &rustc,
-        stem,
-        rs_path,
-        dir,
-        source_len,
-        "meta",
-        &["--emit=metadata", "-o", &meta_text],
-    );
-    if !checked {
-        return (diagnostics, false);
-    }
     let exe_text = exe_path.to_string_lossy().into_owned();
     compile_stage(
         &rustc,

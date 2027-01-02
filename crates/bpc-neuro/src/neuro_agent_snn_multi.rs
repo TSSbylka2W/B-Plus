@@ -18,6 +18,7 @@ pub struct MultiItem<'a> {
     pub request: &'a DecodeRequest<'a>,
     pub batch: usize,
     pub salt: usize,
+    pub scale: i64,
 }
 
 struct Group<'a> {
@@ -32,6 +33,7 @@ struct Group<'a> {
     base: Vec<i64>,
     batch: usize,
     salt: usize,
+    scale: i64,
 }
 
 fn build_group<'a>(
@@ -76,6 +78,7 @@ fn build_group<'a>(
         base,
         batch,
         salt: item.salt,
+        scale: item.scale,
     })
 }
 
@@ -135,7 +138,7 @@ fn choose_step(
                 task_text: group.request.task,
                 batch_index: local,
                 seed,
-                temperature_milli: super::batch::lane_temperature(local, group.batch),
+                temperature_milli: super::batch::lane_temperature_scaled(local, group.batch, group.scale),
                 token_logits: None,
                 prefix_logits: None,
             };
@@ -206,16 +209,7 @@ pub fn decode_many(
     if !gpu_ok {
         return items
             .iter()
-            .map(|item| {
-                super::decode_batch(
-                    attention,
-                    brain,
-                    tokenizer,
-                    item.request,
-                    item.batch,
-                    item.salt,
-                )
-            })
+            .map(|item| decode_item(item, attention, brain, tokenizer))
             .collect();
     }
     let mut outputs: Vec<(String, Vec<String>)> = groups
@@ -238,16 +232,19 @@ pub fn decode_many(
         if slot.is_none() {
             let item = &items[index];
             if let Some(out) = outputs.get_mut(index) {
-                *out = super::decode_batch(
-                    attention,
-                    brain,
-                    tokenizer,
-                    item.request,
-                    item.batch,
-                    item.salt,
-                );
+                *out = decode_item(item, attention, brain, tokenizer);
             }
         }
     }
     outputs
+}
+
+fn decode_item(
+    item: &MultiItem<'_>,
+    attention: Option<&SpikingAttention>,
+    brain: &BrainModel,
+    tokenizer: &CodeTokenizer,
+) -> (String, Vec<String>) {
+    crate::neuro_agent_snn::set_exploration_scale(item.scale);
+    super::decode_batch(attention, brain, tokenizer, item.request, item.batch, item.salt)
 }

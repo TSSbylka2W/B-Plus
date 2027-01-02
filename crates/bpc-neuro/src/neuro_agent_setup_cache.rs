@@ -157,6 +157,97 @@ pub fn store_decoded(key: u64, value: (String, Vec<String>)) {
     guard.insert(key, value);
 }
 
+#[derive(Clone, Copy)]
+struct FocusState {
+    visit: u64,
+    observed: u64,
+    last: i32,
+    repeats: u32,
+}
+
+type FocusCache = Mutex<HashMap<u64, FocusState>>;
+
+fn focus_cache() -> &'static FocusCache {
+    static CACHE: OnceLock<FocusCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn focus_key(task: &AgentTask) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    task.language.label().hash(&mut hasher);
+    task.target_file.hash(&mut hasher);
+    task.signature.hash(&mut hasher);
+    task.task.as_deref().unwrap_or("").hash(&mut hasher);
+    task.seed.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn focus_scale_of(repeats: u32) -> i64 {
+    match repeats {
+        0 => 1000,
+        1 => 1500,
+        _ => 2000,
+    }
+}
+
+pub fn focus_scale(task: &AgentTask) -> i64 {
+    let key = focus_key(task);
+    let repeats = match focus_cache().lock() {
+        Ok(guard) => guard.get(&key).map_or(0, |state| state.repeats),
+        Err(_) => 0,
+    };
+    focus_scale_of(repeats)
+}
+
+pub fn focus_begin(task: &AgentTask) {
+    let key = focus_key(task);
+    let repeats = match focus_cache().lock() {
+        Ok(mut guard) => {
+            let entry = guard.entry(key).or_insert(FocusState {
+                visit: 0,
+                observed: 0,
+                last: i32::MIN,
+                repeats: 0,
+            });
+            entry.visit = entry.visit.saturating_add(1);
+            entry.repeats
+        }
+        Err(_) => 0,
+    };
+    crate::neuro_agent_snn::set_exploration_scale(focus_scale_of(repeats));
+}
+
+pub fn focus_observe(task: &AgentTask, mean_reward: i32) {
+    let key = focus_key(task);
+    let Ok(mut guard) = focus_cache().lock() else {
+        return;
+    };
+    let entry = guard.entry(key).or_insert(FocusState {
+        visit: 0,
+        observed: 0,
+        last: i32::MIN,
+        repeats: 0,
+    });
+    if entry.observed != entry.visit {
+        if entry.last == mean_reward {
+            entry.repeats = entry.repeats.saturating_add(1);
+        } else {
+            entry.repeats = 0;
+        }
+        entry.last = mean_reward;
+        entry.observed = entry.visit;
+    } else if entry.repeats == 0 {
+        entry.last = mean_reward;
+    }
+}
+
+pub fn focus_success(task: &AgentTask) {
+    if let Ok(mut guard) = focus_cache().lock() {
+        guard.remove(&focus_key(task));
+    }
+    crate::neuro_agent_snn::set_exploration_scale(1000);
+}
+
 pub fn assemble(
     cached: CachedSetup,
     tokenizer: CodeTokenizer,

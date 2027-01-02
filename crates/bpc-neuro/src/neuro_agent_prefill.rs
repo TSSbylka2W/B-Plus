@@ -136,6 +136,9 @@ fn prefill_decoded(brain: &BrainModel, tokenizer: &CodeTokenizer, items: &[Setup
                 request,
                 batch: width,
                 salt: items.get(index).map_or(0, |item| task_salt(&item.task)),
+                scale: items.get(index).map_or(1000, |item| {
+                    crate::neuro_agent_setup_cache::focus_scale(&item.task)
+                }),
             },
         )
         .collect();

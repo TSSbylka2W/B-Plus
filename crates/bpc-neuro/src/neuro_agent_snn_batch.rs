@@ -90,11 +90,11 @@ pub fn bump_exploration_scale(step: i64) {
     set_exploration_scale(current.saturating_add(step));
 }
 
-pub(super) fn lane_temperature(index: usize, batch: usize) -> i64 {
+fn lane_base(index: usize, batch: usize) -> i64 {
     let low = (batch / 16).max(1);
     let mid = (batch / 2).max(low);
     let high = (batch * 3 / 4).max(mid);
-    let base: i64 = if index < low {
+    if index < low {
         500
     } else if index < mid {
         2000
@@ -102,8 +102,15 @@ pub(super) fn lane_temperature(index: usize, batch: usize) -> i64 {
         5000
     } else {
         12000
-    };
-    base.saturating_mul(exploration_scale()) / 1000
+    }
+}
+
+pub(super) fn lane_temperature_scaled(index: usize, batch: usize, scale: i64) -> i64 {
+    lane_base(index, batch).saturating_mul(scale.clamp(500, 12000)) / 1000
+}
+
+pub(super) fn lane_temperature(index: usize, batch: usize) -> i64 {
+    lane_temperature_scaled(index, batch, exploration_scale())
 }
 
 fn choose_all(input: &BatchInput<'_>, beams: &mut [Beam], seeds: &[u32], step: usize) -> Vec<bool> {

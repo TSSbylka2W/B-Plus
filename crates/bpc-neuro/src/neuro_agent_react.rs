@@ -91,7 +91,7 @@ fn apply_grpo_update(
                     .join("\n")
             });
         let pool = if task.language == crate::verify_pool_types::CodeLanguage::Rust {
-            crate::cegis_rust::expand_group(task, &top, &feedback, 8)
+            crate::cegis_rust::expand_group(task, &top, &feedback, 4)
         } else {
             crate::cegis_bplus::expand_group(task, &top, 6)
         };
@@ -116,7 +116,8 @@ fn apply_grpo_update(
             reward_milli,
         })
         .collect();
-    let report = crate::grpo::grpo_update(brain, tokenizer, &group, 8);
+    let report = crate::grpo::grpo_update(brain, tokenizer, &meta.prompt_tokens, &group, 8);
+    crate::neuro_agent_setup_cache::focus_observe(task, report.mean_reward_milli);
     meta.trace.push(format!(
         "GRPO group={} mean_reward={} advantage_sum={} ops={} updates={} backend={}",
         report.group,
@@ -214,7 +215,7 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
         edit_base,
     } = setup;
     let started = Instant::now();
-    crate::neuro_agent_snn::set_exploration_scale(1000);
+    crate::neuro_agent_setup_cache::focus_begin(task);
     let mut buffers = ReactBuffers::default();
     let mut stall: Option<(i32, i64)> = None;
     let iterations = task.iterations.clamp(1, 8);
@@ -250,24 +251,14 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
         meta.semantic = semantic_summary(&plan, &best_source);
         meta.semantic_passed = meta.semantic.starts_with("ok:");
         apply_optimization_meta(task, &plan, &best_source, &mut meta);
-        let report = apply_grpo_update(
-            task, &plan, &sources, &checked, brain, &tokenizer, &mut meta,
-        );
+        let report = apply_grpo_update(task, &plan, &sources, &checked, brain, &tokenizer, &mut meta);
         buffers.last_updates = report.updates;
-        if report.advantage_sum == 0 && !best_reward.passed {
-            crate::neuro_agent_snn::bump_exploration_scale(700);
-        }
+        if report.advantage_sum == 0 && !best_reward.passed { crate::neuro_agent_snn::bump_exploration_scale(700); }
         let stall_key = (report.mean_reward_milli, report.advantage_sum);
-        meta.trace.push(format!(
-            "Verify iteration={} reward={} passed={} semantic={}",
-            iteration.saturating_add(1),
-            best_reward.value_milli,
-            best_reward.passed,
-            meta.semantic
-        ));
+        meta.trace.push(format!("Verify iteration={} reward={} passed={} semantic={}", iteration.saturating_add(1), best_reward.value_milli, best_reward.passed, meta.semantic));
         trace_repairs(&mut meta, iteration, repaired_before, repaired_inline);
         if best_reward.passed {
-            crate::neuro_agent_snn::set_exploration_scale(1000);
+            crate::neuro_agent_setup_cache::focus_success(task);
             return finish_success(
                 root,
                 task,
@@ -278,24 +269,17 @@ pub fn run_react(root: &Path, task: &AgentTask, brain: &mut BrainModel) -> Resul
                 &buffers,
             );
         }
-        if stall == Some(stall_key) {
-            meta.trace.push(format!(
-                "EarlyStop iteration={} mean_reward={} advantage_sum={}",
-                iteration.saturating_add(1),
-                stall_key.0,
-                stall_key.1
-            ));
-            break;
+        let stalled = stall == Some(stall_key);
+        if stalled {
+            if iteration >= 2 {
+                meta.trace.push(format!("EarlyStop iteration={} mean_reward={} advantage_sum={}", iteration.saturating_add(1), stall_key.0, stall_key.1));
+                break;
+            }
+            crate::neuro_agent_snn::bump_exploration_scale(800);
         }
         stall = Some(stall_key);
-        if note_iteration_failure(
-            &sources,
-            &checked,
-            iteration,
-            &best_source,
-            &mut meta,
-            &mut buffers,
-        ) {
+        let keep_going = stalled && iteration < 2;
+        if !keep_going && note_iteration_failure(&sources, &checked, iteration, &best_source, &mut meta, &mut buffers) {
             break;
         }
     }
