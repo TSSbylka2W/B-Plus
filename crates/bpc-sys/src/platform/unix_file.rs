@@ -1,4 +1,4 @@
-use core::ptr;
+use core::ffi::{c_char, c_void};
 
 const O_RDONLY: i32 = 0;
 const O_WRONLY: i32 = 1;
@@ -9,20 +9,20 @@ const SEEK_END: i32 = 2;
 const SEEK_SET: i32 = 0;
 
 unsafe extern "C" {
-    fn write(fd: i32, buffer: *const u8, count: usize) -> isize;
-    fn read(fd: i32, buffer: *mut u8, count: usize) -> isize;
-    fn open(path: *const u8, flags: i32, mode: u32) -> i32;
+    fn write(fd: i32, buffer: *const c_void, count: usize) -> isize;
+    fn read(fd: i32, buffer: *mut c_void, count: usize) -> isize;
+    fn open(path: *const c_char, flags: i32, ...) -> i32;
     fn close(fd: i32) -> i32;
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
-    fn unlink(path: *const u8) -> i32;
+    fn unlink(path: *const c_char) -> i32;
 }
 
-fn c_path(path: &[u8], buffer: &mut [u8; 1024]) -> Option<*const u8> {
+fn c_path(path: &[u8], buffer: &mut [u8; 1024]) -> Option<*const c_char> {
     if path.is_empty() || path.len() >= buffer.len() || path.contains(&0) {
         return None;
     }
     buffer[..path.len()].copy_from_slice(path);
-    Some(buffer.as_ptr())
+    Some(buffer.as_ptr().cast::<c_char>())
 }
 
 fn empty_string() -> *mut u8 {
@@ -42,14 +42,14 @@ fn open_fd(path: &[u8], mode: i64) -> Option<i32> {
     };
     let mut buffer = [0_u8; 1024];
     let name = c_path(path, &mut buffer)?;
-    let fd = unsafe { open(name, flags, 0o644) };
+    let fd = unsafe { open(name, flags, 0o644_i32) };
     (fd >= 0).then_some(fd)
 }
 
 fn write_all(fd: i32, mut data: &[u8]) -> i64 {
     let mut total = 0_i64;
     while !data.is_empty() {
-        let written = unsafe { write(fd, data.as_ptr(), data.len()) };
+        let written = unsafe { write(fd, data.as_ptr().cast::<c_void>(), data.len()) };
         if written <= 0 {
             return -1;
         }
@@ -73,7 +73,7 @@ pub fn file_read(fd: i64, out: &mut [u8]) -> i64 {
     let Some(raw) = raw_fd(fd) else {
         return -1;
     };
-    let count = unsafe { read(raw, out.as_mut_ptr(), out.len()) };
+    let count = unsafe { read(raw, out.as_mut_ptr().cast::<c_void>(), out.len()) };
     i64::try_from(count).unwrap_or(-1)
 }
 
@@ -157,7 +157,7 @@ pub fn read_file(path: &[u8]) -> *mut u8 {
     }
     let mut total = 0_usize;
     while total < capacity {
-        let count = unsafe { read(fd, buffer.add(total), capacity - total) };
+        let count = unsafe { read(fd, buffer.add(total).cast::<c_void>(), capacity - total) };
         if count <= 0 {
             break;
         }

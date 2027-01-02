@@ -71,7 +71,7 @@ fn remaining_ms(deadline: Instant) -> i32 {
     if millis == 0 {
         0
     } else {
-        i32::try_from(millis.min(MAX_TIMEOUT_MS as u128)).unwrap_or(1)
+        i32::try_from(millis.min(u128::from(MAX_TIMEOUT_MS))).unwrap_or(1)
     }
 }
 

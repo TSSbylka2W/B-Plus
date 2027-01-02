@@ -1,4 +1,4 @@
-use core::ffi::c_void;
+use core::ffi::{c_char, c_void};
 use core::ptr;
 
 const PROT_READ: i32 = 1;
@@ -14,9 +14,9 @@ const SEEK_SET: i32 = 0;
 const CLOCK_MONOTONIC: i32 = 1;
 
 unsafe extern "C" {
-    fn write(fd: i32, buffer: *const u8, count: usize) -> isize;
-    fn read(fd: i32, buffer: *mut u8, count: usize) -> isize;
-    fn open(path: *const u8, flags: i32, mode: u32) -> i32;
+    fn write(fd: i32, buffer: *const c_void, count: usize) -> isize;
+    fn read(fd: i32, buffer: *mut c_void, count: usize) -> isize;
+    fn open(path: *const c_char, flags: i32, ...) -> i32;
     fn close(fd: i32) -> i32;
     fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
     fn mmap(
@@ -32,12 +32,12 @@ unsafe extern "C" {
     fn clock_gettime(clock: i32, time: *mut [i64; 2]) -> i32;
 }
 
-fn c_path(path: &[u8], buffer: &mut [u8; 1024]) -> Option<*const u8> {
+fn c_path(path: &[u8], buffer: &mut [u8; 1024]) -> Option<*const c_char> {
     if path.is_empty() || path.len() >= buffer.len() || path.contains(&0) {
         return None;
     }
     buffer[..path.len()].copy_from_slice(path);
-    Some(buffer.as_ptr())
+    Some(buffer.as_ptr().cast::<c_char>())
 }
 
 pub fn append_bytes(path: &[u8], data: &[u8]) -> i32 {
@@ -45,13 +45,13 @@ pub fn append_bytes(path: &[u8], data: &[u8]) -> i32 {
     let Some(name) = c_path(path, &mut buffer) else {
         return -1;
     };
-    let fd = unsafe { open(name, O_WRONLY | O_CREAT | O_APPEND, 0o644) };
+    let fd = unsafe { open(name, O_WRONLY | O_CREAT | O_APPEND, 0o644_i32) };
     if fd < 0 {
         return -1;
     }
     let mut rest = data;
     while !rest.is_empty() {
-        let written = unsafe { write(fd, rest.as_ptr(), rest.len()) };
+        let written = unsafe { write(fd, rest.as_ptr().cast::<c_void>(), rest.len()) };
         if written <= 0 {
             unsafe {
                 close(fd);
@@ -81,7 +81,7 @@ pub fn append_bytes(path: &[u8], data: &[u8]) -> i32 {
 pub fn mmap_open(path: &[u8]) -> Option<(*mut u8, usize)> {
     let mut buffer = [0_u8; 1024];
     let name = c_path(path, &mut buffer)?;
-    let fd = unsafe { open(name, O_RDONLY, 0) };
+    let fd = unsafe { open(name, O_RDONLY) };
     if fd < 0 {
         return None;
     }
@@ -123,7 +123,7 @@ pub fn mmap_close(pointer: *mut u8, len: usize) {
 pub fn console_write(data: &[u8]) {
     let mut rest = data;
     while !rest.is_empty() {
-        let written = unsafe { write(1, rest.as_ptr(), rest.len()) };
+        let written = unsafe { write(1, rest.as_ptr().cast::<c_void>(), rest.len()) };
         if written <= 0 {
             return;
         }
@@ -161,7 +161,7 @@ pub fn print_i64(value: i64) {
 
 pub fn read_byte() -> i32 {
     let mut byte = 0_u8;
-    let count = unsafe { read(0, &raw mut byte, 1) };
+    let count = unsafe { read(0, (&raw mut byte).cast::<c_void>(), 1) };
     if count == 1 { i32::from(byte) } else { -1 }
 }
 

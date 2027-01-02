@@ -1,5 +1,7 @@
+#[cfg(windows)]
+use crate::EventLoop;
 use crate::error::SysError;
-use crate::{EventLoop, RawSocket, TcpListener, TcpStream, UdpSocket};
+use crate::{RawSocket, TcpListener, TcpStream, UdpSocket};
 
 fn expect<T>(result: Result<T, SysError>) -> T {
     match result {

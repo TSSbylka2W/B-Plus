@@ -11,39 +11,39 @@ pub enum EventBackend {
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_OP_RECV: u8 = 27;
+pub const IORING_OP_RECV: u8 = 27;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_OP_SEND: u8 = 26;
+pub const IORING_OP_SEND: u8 = 26;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_ENTER_GETEVENTS: u32 = 1;
+pub const IORING_ENTER_GETEVENTS: u32 = 1;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_ENTER_EXT_ARG: u32 = 8;
+pub const IORING_ENTER_EXT_ARG: u32 = 8;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_REGISTER_BUFFERS: u32 = 0;
+pub const IORING_REGISTER_BUFFERS: u32 = 0;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_UNREGISTER_BUFFERS: u32 = 1;
+pub const IORING_UNREGISTER_BUFFERS: u32 = 1;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_OFF_SQ_RING: u64 = 0;
+pub const IORING_OFF_SQ_RING: u64 = 0;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_OFF_CQ_RING: u64 = 0x0800_0000;
+pub const IORING_OFF_CQ_RING: u64 = 0x0800_0000;
 #[cfg(target_os = "linux")]
-pub(crate) const IORING_OFF_SQES: u64 = 0x1000_0000;
+pub const IORING_OFF_SQES: u64 = 0x1000_0000;
 #[cfg(target_os = "linux")]
-pub(crate) const SQE_BYTES: usize = 64;
+pub const SQE_BYTES: usize = 64;
 #[cfg(target_os = "linux")]
-pub(crate) const CQE_BYTES: usize = 16;
+pub const CQE_BYTES: usize = 16;
 #[cfg(target_os = "linux")]
-pub(crate) const GETEVENTS_ARG_BYTES: u32 = 24;
+pub const GETEVENTS_ARG_BYTES: u32 = 24;
 #[cfg(target_os = "linux")]
-pub(crate) const EAGAIN: i32 = 11;
+pub const EAGAIN: i32 = 11;
 #[cfg(target_os = "linux")]
-pub(crate) const EBADF: i32 = 9;
+pub const EBADF: i32 = 9;
 #[cfg(target_os = "linux")]
-pub(crate) const EINVAL: i32 = 22;
+pub const EINVAL: i32 = 22;
 #[cfg(target_os = "linux")]
-pub(crate) const EINTR: i32 = 4;
+pub const EINTR: i32 = 4;
 #[cfg(target_os = "linux")]
-pub(crate) const ETIME: i32 = 62;
+pub const ETIME: i32 = 62;
 
 #[cfg(target_os = "linux")]
 #[derive(Clone, Copy, Debug)]

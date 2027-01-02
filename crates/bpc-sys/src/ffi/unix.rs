@@ -4,6 +4,7 @@ use super::{
 };
 use crate::error::SysError;
 use std::ptr::null_mut;
+use std::sync::OnceLock;
 
 const F_GETFL: i32 = 3;
 const F_SETFL: i32 = 4;
@@ -73,7 +74,16 @@ fn descriptor(fd: usize) -> Result<i32, SysError> {
 }
 
 pub fn ensure_init() -> Result<(), SysError> {
-    Ok(())
+    static INIT: OnceLock<Result<(), SysError>> = OnceLock::new();
+    *INIT.get_or_init(|| {
+        let fd = unsafe { raw_socket(AF_INET, SOCK_STREAM, 0) };
+        if fd < 0 {
+            Err(SysError::new("socket", last_error()))
+        } else {
+            let _ = unsafe { raw_close(fd) };
+            Ok(())
+        }
+    })
 }
 
 pub fn create(stream: bool) -> Result<usize, SysError> {

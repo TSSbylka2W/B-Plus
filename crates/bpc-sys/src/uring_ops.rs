@@ -11,34 +11,39 @@ fn pointer_to_u64<T>(pointer: *mut T) -> u64 {
 }
 
 impl IoUring {
-    fn read_ring_u32(&self, base: *const u8, offset: u32) -> u32 {
+    fn read_ring_u32(base: *const u8, offset: u32) -> u32 {
         let address = (base as usize).saturating_add(offset as usize);
         unsafe { std::ptr::read_volatile(std::ptr::with_exposed_provenance::<u32>(address)) }
     }
 
-    fn write_ring_u32(&self, base: *mut u8, offset: u32, value: u32) {
+    fn write_ring_u32(base: *mut u8, offset: u32, value: u32) {
         let address = (base as usize).saturating_add(offset as usize);
         unsafe {
             std::ptr::write_volatile(std::ptr::with_exposed_provenance_mut::<u32>(address), value);
         }
     }
 
-    fn write_sqe_fields(
-        &self,
-        sqe: *mut u8,
-        opcode: u8,
-        fd: i32,
-        address: u64,
-        len: u32,
-        user_data: u64,
-    ) {
+    fn write_sqe_fields(sqe: *mut u8, opcode: u8, fd: i32, address: u64, len: u32, user_data: u64) {
+        let base = sqe as usize;
         unsafe {
             std::ptr::write_bytes(sqe, 0, SQE_BYTES);
             std::ptr::write_volatile(sqe, opcode);
-            std::ptr::write_volatile(sqe.add(4).cast::<i32>(), fd);
-            std::ptr::write_volatile(sqe.add(16).cast::<u64>(), address);
-            std::ptr::write_volatile(sqe.add(24).cast::<u32>(), len);
-            std::ptr::write_volatile(sqe.add(32).cast::<u64>(), user_data);
+            std::ptr::write_volatile(
+                std::ptr::with_exposed_provenance_mut::<i32>(base.saturating_add(4)),
+                fd,
+            );
+            std::ptr::write_volatile(
+                std::ptr::with_exposed_provenance_mut::<u64>(base.saturating_add(16)),
+                address,
+            );
+            std::ptr::write_volatile(
+                std::ptr::with_exposed_provenance_mut::<u32>(base.saturating_add(24)),
+                len,
+            );
+            std::ptr::write_volatile(
+                std::ptr::with_exposed_provenance_mut::<u64>(base.saturating_add(32)),
+                user_data,
+            );
         }
     }
 
@@ -53,14 +58,14 @@ impl IoUring {
         if self.prepared >= self.sq_entries {
             return Err(SysError::new("io_uring_sqe", EAGAIN));
         }
-        let tail = self.read_ring_u32(self.sq_ring, self.sq_tail_off);
+        let tail = Self::read_ring_u32(self.sq_ring, self.sq_tail_off);
         let index = tail.wrapping_add(self.prepared);
-        let mask = self.read_ring_u32(self.sq_ring, self.sq_mask_off);
+        let mask = Self::read_ring_u32(self.sq_ring, self.sq_mask_off);
         let slot = index & mask;
         let sqe_address =
             (self.sqes as usize).saturating_add((slot as usize).saturating_mul(SQE_BYTES));
         let sqe = std::ptr::with_exposed_provenance_mut::<u8>(sqe_address);
-        self.write_sqe_fields(sqe, opcode, fd, address, len, user_data);
+        Self::write_sqe_fields(sqe, opcode, fd, address, len, user_data);
         let array_address = (self.sq_ring as usize)
             .saturating_add(self.sq_array_off as usize)
             .saturating_add((slot as usize).saturating_mul(4));
@@ -109,10 +114,10 @@ impl IoUring {
     }
 
     fn flush_tail(&mut self) -> u32 {
-        let tail = self.read_ring_u32(self.sq_ring, self.sq_tail_off);
+        let tail = Self::read_ring_u32(self.sq_ring, self.sq_tail_off);
         let next = tail.wrapping_add(self.prepared);
         if self.prepared > 0 {
-            self.write_ring_u32(self.sq_ring, self.sq_tail_off, next);
+            Self::write_ring_u32(self.sq_ring, self.sq_tail_off, next);
             self.prepared = 0;
         }
         next
@@ -120,7 +125,7 @@ impl IoUring {
 
     pub fn submit(&mut self) -> Result<u32, SysError> {
         let tail = self.flush_tail();
-        let head = self.read_ring_u32(self.sq_ring, self.sq_head_off);
+        let head = Self::read_ring_u32(self.sq_ring, self.sq_head_off);
         let to_submit = tail.wrapping_sub(head);
         let result = crate::ffi::uring_enter(self.fd, to_submit, 0, 0, 0, 0)?;
         let width = u32::try_from(result).unwrap_or(0);
@@ -130,7 +135,7 @@ impl IoUring {
 
     fn timespec_bytes(timeout: Duration) -> [u8; 16] {
         let seconds = i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX);
-        let nanos = i64::try_from(timeout.subsec_nanos()).unwrap_or(0);
+        let nanos = i64::from(timeout.subsec_nanos());
         let mut bytes = [0_u8; 16];
         bytes[0..8].copy_from_slice(&seconds.to_ne_bytes());
         bytes[8..16].copy_from_slice(&nanos.to_ne_bytes());
@@ -158,7 +163,7 @@ impl IoUring {
         loop {
             match crate::ffi::uring_enter(self.fd, to_submit, min_complete, flags, arg, arg_size) {
                 Ok(_) => return Ok(()),
-                Err(error) if error.code() == EINTR => continue,
+                Err(error) if error.code() == EINTR => {}
                 Err(error) if error.code() == crate::uring::ETIME => return Ok(()),
                 Err(error) => return Err(error),
             }
@@ -171,34 +176,35 @@ impl IoUring {
         timeout: Option<Duration>,
     ) -> Result<usize, SysError> {
         let tail = self.flush_tail();
-        let head = self.read_ring_u32(self.sq_ring, self.sq_head_off);
+        let head = Self::read_ring_u32(self.sq_ring, self.sq_head_off);
         let to_submit = tail.wrapping_sub(head);
         self.enter_wait(to_submit, min_complete, timeout)?;
         Ok(self.harvest())
     }
 
     fn harvest(&mut self) -> usize {
-        let mut head = self.read_ring_u32(self.cq_ring, self.cq_head_off);
-        let tail = self.read_ring_u32(self.cq_ring, self.cq_tail_off);
-        let mask = self.read_ring_u32(self.cq_ring, self.cq_mask_off);
+        let mut head = Self::read_ring_u32(self.cq_ring, self.cq_head_off);
+        let tail = Self::read_ring_u32(self.cq_ring, self.cq_tail_off);
+        let mask = Self::read_ring_u32(self.cq_ring, self.cq_mask_off);
         let mut harvested = 0_usize;
         while head != tail {
             let slot = head & mask;
             let cqe_address = (self.cq_ring as usize)
                 .saturating_add(self.cqes_off as usize)
                 .saturating_add((slot as usize).saturating_mul(CQE_BYTES));
-            let cqe = std::ptr::with_exposed_provenance::<u8>(cqe_address);
             let (user_data, result) = unsafe {
                 (
-                    std::ptr::read_volatile(cqe.cast::<u64>()),
-                    std::ptr::read_volatile(cqe.add(8).cast::<i32>()),
+                    std::ptr::read_volatile(std::ptr::with_exposed_provenance::<u64>(cqe_address)),
+                    std::ptr::read_volatile(std::ptr::with_exposed_provenance::<i32>(
+                        cqe_address.saturating_add(8),
+                    )),
                 )
             };
             self.completions.push_back((user_data, result));
             head = head.wrapping_add(1);
             harvested = harvested.saturating_add(1);
         }
-        self.write_ring_u32(self.cq_ring, self.cq_head_off, head);
+        Self::write_ring_u32(self.cq_ring, self.cq_head_off, head);
         harvested
     }
 

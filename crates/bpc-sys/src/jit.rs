@@ -262,15 +262,15 @@ const MAP_ANONYMOUS: i32 = 0x20;
 #[cfg(unix)]
 unsafe extern "C" {
     fn mmap(
-        address: *mut u8,
+        address: *mut std::ffi::c_void,
         length: usize,
         protect: i32,
         flags: i32,
         fd: i32,
         offset: i64,
-    ) -> *mut u8;
+    ) -> *mut std::ffi::c_void;
     fn mprotect(address: *mut u8, length: usize, protect: i32) -> i32;
-    fn munmap(address: *mut u8, length: usize) -> i32;
+    fn munmap(address: *mut std::ffi::c_void, length: usize) -> i32;
 }
 
 #[cfg(unix)]
@@ -285,10 +285,10 @@ fn raw_alloc(len: usize) -> Result<*mut u8, SysError> {
             0,
         )
     };
-    if ptr == usize::MAX as *mut u8 {
+    if ptr.addr() == usize::MAX {
         return Err(SysError::new("mmap", 12));
     }
-    Ok(ptr)
+    Ok(ptr.cast::<u8>())
 }
 
 #[cfg(unix)]
@@ -308,6 +308,6 @@ fn raw_make_executable(ptr: *mut u8, len: usize) -> Result<(), SysError> {
 #[cfg(unix)]
 unsafe fn raw_free(ptr: *mut u8, len: usize) {
     unsafe {
-        munmap(ptr, len);
+        munmap(ptr.cast::<std::ffi::c_void>(), len);
     }
 }

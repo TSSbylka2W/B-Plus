@@ -27,9 +27,9 @@ fn load_library() -> Option<*mut c_void> {
         fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
     }
     const RTLD_NOW: c_int = 2;
-    let mut handle = unsafe { dlopen(b"libcuda.so.1\0".as_ptr().cast::<c_char>(), RTLD_NOW) };
+    let mut handle = unsafe { dlopen(c"libcuda.so.1".as_ptr(), RTLD_NOW) };
     if handle.is_null() {
-        handle = unsafe { dlopen(b"libcuda.so\0".as_ptr().cast::<c_char>(), RTLD_NOW) };
+        handle = unsafe { dlopen(c"libcuda.so".as_ptr(), RTLD_NOW) };
     }
     (!handle.is_null()).then_some(handle)
 }

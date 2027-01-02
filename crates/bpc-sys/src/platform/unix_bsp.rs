@@ -40,7 +40,7 @@ impl Barrier {
             return;
         }
         while self.generation.load(Ordering::Acquire) == expected {
-            let _ = core::hint::spin_loop();
+            core::hint::spin_loop();
             let _ = unsafe { sched_yield() };
         }
     }
@@ -82,8 +82,10 @@ pub fn bsp_run(
     let Some(thread_bytes) = workers.checked_mul(core::mem::size_of::<usize>()) else {
         return;
     };
-    let contexts = alloc(ctx_bytes, true).cast::<WorkerCtx>();
-    let threads = alloc(thread_bytes, true).cast::<usize>();
+    let contexts =
+        ptr::with_exposed_provenance_mut::<WorkerCtx>(alloc(ctx_bytes, true).expose_provenance());
+    let threads =
+        ptr::with_exposed_provenance_mut::<usize>(alloc(thread_bytes, true).expose_provenance());
     if contexts.is_null() || threads.is_null() {
         free(contexts.cast::<u8>());
         free(threads.cast::<u8>());
