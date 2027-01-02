@@ -115,7 +115,33 @@ pub fn runtime_library(output: &Path, release: bool) -> Option<PathBuf> {
     search_ancestors(Path::new(env!("CARGO_MANIFEST_DIR")), release)
 }
 
-fn release_flags(command: &mut Command, ir: &str) {
+fn linker_names() -> &'static [&'static str] {
+    if cfg!(windows) {
+        &["ld.lld.exe", "lld-link.exe"]
+    } else {
+        &["ld.lld"]
+    }
+}
+
+fn directory_has_tool(directory: &Path, names: &[&str]) -> bool {
+    names.iter().any(|name| directory.join(name).is_file())
+}
+
+fn lld_available(clang: &Path) -> bool {
+    let names = linker_names();
+    if clang
+        .parent()
+        .is_some_and(|directory| directory_has_tool(directory, names))
+    {
+        return true;
+    }
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path).any(|directory| directory_has_tool(&directory, names))
+}
+
+fn release_flags(command: &mut Command, ir: &str, use_lld: bool) {
     command
         .arg("-fno-unwind-tables")
         .arg("-fno-asynchronous-unwind-tables")
@@ -131,19 +157,21 @@ fn release_flags(command: &mut Command, ir: &str) {
             .arg("-Wl,--entry=_start")
             .arg("-Wl,-s")
             .arg("-Wl,--gc-sections")
-            .arg("-Wl,--icf=all")
             .arg("-Wl,--file-alignment,512")
             .arg("-Wl,--no-insert-timestamp")
             .arg("-Xlinker")
             .arg("--stack=65536,8192");
+        if use_lld {
+            command.arg("-Wl,--icf=all");
+        }
         if ir.contains("___chkstk_ms") || ir.contains("__chkstk_ms") {
             command.arg("-mstack-arg-probe");
         }
     } else {
-        command
-            .arg("-Wl,-s")
-            .arg("-Wl,--gc-sections")
-            .arg("-Wl,--icf=all");
+        command.arg("-Wl,-s").arg("-Wl,--gc-sections");
+        if use_lld {
+            command.arg("-Wl,--icf=all");
+        }
     }
 }
 
@@ -173,6 +201,7 @@ fn compile_ir_mode(ir: &str, output: &Path, release: bool) -> Result<(), LlvmErr
             "LLVM backend requires the `bpc_rt` static library; build `bpc-sys` or set BPC_RT_LIB",
         )
     })?;
+    let use_lld = lld_available(&clang);
     let mut command = Command::new(&clang);
     command
         .arg("-O3")
@@ -181,15 +210,17 @@ fn compile_ir_mode(ir: &str, output: &Path, release: bool) -> Result<(), LlvmErr
         .arg("-ffast-math")
         .arg("-fno-math-errno")
         .arg("-fomit-frame-pointer")
-        .arg("-mprefer-vector-width=256")
-        .arg("-flto=thin");
+        .arg("-mprefer-vector-width=256");
+    if use_lld {
+        command.arg("-fuse-ld=lld").arg("-flto=thin");
+    }
     if cfg!(target_arch = "x86_64") {
         command
             .arg("-mllvm")
             .arg("-x86-cmov-converter-threshold=20");
     }
     if release {
-        release_flags(&mut command, ir);
+        release_flags(&mut command, ir, use_lld);
     }
     command
         .arg("-x")
