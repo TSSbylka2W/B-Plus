@@ -32,7 +32,7 @@ mod step;
 pub use batch::{bump_exploration_scale, exploration_scale, set_exploration_scale};
 pub use multi::{MultiItem, decode_many};
 
-pub const DECODE_MAX_TOKENS: usize = 48;
+pub const DECODE_MAX_TOKENS: usize = 36;
 pub(crate) const MAX_ATTENTION_STEPS: usize = 512;
 
 pub struct DecodeRequest<'a> {

@@ -185,6 +185,20 @@ fn new_suite() -> Option<(Suite, BrainModel, CodeTokenizer)> {
 }
 
 impl Suite {
+    fn fast_skip(&self, round: usize, name: &str) -> bool {
+        if round.is_multiple_of(10) {
+            return false;
+        }
+        let streak = self.solve_streak.get(name).copied().unwrap_or(0);
+        let Some((by, ok)) = self.carried.get(name) else {
+            return false;
+        };
+        if !*ok {
+            return false;
+        }
+        (by == "nn" && streak >= 2) || (by == "cegis" && streak >= 3)
+    }
+
     fn prefill_items(
         &self,
         round: usize,
@@ -192,38 +206,40 @@ impl Suite {
     ) -> Vec<(String, AgentTask)> {
         let mut prefill = Vec::new();
         for (name, task) in round_tasks {
-            let fast = self.solve_streak.get(name).copied().unwrap_or(0) >= 2;
-            let carried_nn = matches!(self.carried.get(name), Some((by, true)) if by == "nn");
-            if !fast || round.is_multiple_of(10) || !carried_nn {
-                let batch =
-                    bpc_neuro::batch_width::FAST_BATCH.min(task_batch(name, self.rust_batch));
-                prefill.push((
-                    name.clone(),
-                    AgentTask {
-                        batch,
-                        seed: self.seed,
-                        write_target: false,
-                        ..task.clone()
-                    },
-                ));
+            if self.fast_skip(round, name) {
+                continue;
             }
+            let batch =
+                bpc_neuro::batch_width::FAST_BATCH.min(task_batch(name, self.rust_batch));
+            prefill.push((
+                name.clone(),
+                AgentTask {
+                    batch,
+                    seed: self.seed,
+                    write_target: false,
+                    ..task.clone()
+                },
+            ));
         }
         prefill
     }
 
     fn try_fast_carry(&mut self, round: usize, name: &str) -> bool {
-        let fast = self.solve_streak.get(name).copied().unwrap_or(0) >= 2;
-        if !fast || round.is_multiple_of(10) {
+        if !self.fast_skip(round, name) {
             return false;
         }
         let Some((by, ok)) = self.carried.get(name).cloned() else {
             return false;
         };
-        if !(ok && by == "nn") {
+        if !(ok && (by == "nn" || by == "cegis")) {
             return false;
         }
         self.stats.success = self.stats.success.saturating_add(1);
-        self.stats.nn = self.stats.nn.saturating_add(1);
+        if by == "nn" {
+            self.stats.nn = self.stats.nn.saturating_add(1);
+        } else {
+            self.stats.cegis = self.stats.cegis.saturating_add(1);
+        }
         let next = self
             .solve_streak
             .get(name)
@@ -362,16 +378,23 @@ impl Suite {
             4..=11 => 2,
             _ => 3,
         };
-        let round_tasks = build_round_tasks(self.seed, round, level, self.rust_hard);
+        let mut round_tasks = build_round_tasks(self.seed, round, level, self.rust_hard);
+        if !round.is_multiple_of(2) {
+            round_tasks.retain(|(_, task)| {
+                task.language != bpc_neuro::verify_pool::CodeLanguage::Rust
+            });
+        }
         let task_total = round_tasks.len();
         self.stats = RoundStats::default();
         let tasks_started = Instant::now();
         let wins_before = replay::win_line_count(&self.snowball);
         let prefill = self.prefill_items(round, &round_tasks);
         bpc_neuro::prefill_round(&self.root, brain, tokenizer, &prefill);
+        bpc_neuro::grpo::begin_batch();
         for (name, task) in round_tasks {
             self.process_task(brain, round, &name, task);
         }
+        let batch_updates = bpc_neuro::grpo::flush_batch(brain, 8);
         let tasks_ms = tasks_started.elapsed().as_millis();
         let replay_started = Instant::now();
         let (replay_pairs, replay_updates) = replay::replay_all(
@@ -395,7 +418,7 @@ impl Suite {
         self.window_wins = self.window_wins.saturating_add(self.stats.wins);
         self.window_nn = self.window_nn.saturating_add(self.stats.nn);
         eprintln!(
-            "GRPO_ROUND round={round} level={level} tasks={task_total} successes={} nn_solved={} cegis_solved={} wins={} total_wins={} replay_pairs={replay_pairs} replay_updates={replay_updates} updates={} ops={} mean_reward={mean_reward} tasks_ms={tasks_ms} replay_ms={replay_ms} round_ms={round_ms} total_s={}",
+            "GRPO_ROUND round={round} level={level} tasks={task_total} successes={} nn_solved={} cegis_solved={} wins={} total_wins={} replay_pairs={replay_pairs} replay_updates={replay_updates} updates={} ops={} mean_reward={mean_reward} batch_updates={batch_updates} tasks_ms={tasks_ms} replay_ms={replay_ms} round_ms={round_ms} total_s={}",
             self.stats.success,
             self.stats.nn,
             self.stats.cegis,

@@ -2,11 +2,13 @@ use crate::code_tokenizer_atoms::{CODE_ATOMS, COMMON_IDENTS, ENGINEERING_WORDS};
 use crate::seeds::{EC_CODES, KEYWORDS, OPERATORS, SPECIALS, TYPES, single_chars};
 use crate::{u32_to_usize, usize_to_u32};
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 pub const CODE_VOCAB_SIZE: usize = 4096;
 const ATOMIC_LIMIT: usize = CODE_VOCAB_SIZE - 256;
 pub const ERR_ID: u32 = 4;
 
+#[derive(Clone)]
 pub struct CodeTokenizer {
     pub(crate) pieces: Vec<String>,
     pub(crate) bytes: Vec<Vec<u8>>,
@@ -199,7 +201,8 @@ impl CodeTokenizer {
     }
 
     pub fn seeded() -> Self {
-        Self::new()
+        static CACHED: OnceLock<CodeTokenizer> = OnceLock::new();
+        CACHED.get_or_init(Self::new).clone()
     }
 
     pub fn train_from_sources(_sources: &[String]) -> Self {

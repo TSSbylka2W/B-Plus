@@ -292,10 +292,24 @@ pub fn grpo_update(
         "no-ops".clone_into(&mut report.backend);
         return report;
     }
+    if crate::grpo_batch::active() {
+        crate::grpo_batch::accumulate(&ops);
+        report.updates = ops.len();
+        "deferred-batch".clone_into(&mut report.backend);
+        return report;
+    }
     let trained = train_brain(model, &ops);
     report.updates = trained.updates;
     report.backend = trained.backend;
     report
+}
+
+pub fn begin_batch() {
+    crate::grpo_batch::begin();
+}
+
+pub fn flush_batch(model: &mut BrainModel, max_delta: i32) -> usize {
+    crate::grpo_batch::flush(model, max_delta).updates
 }
 
 #[cfg(test)]
