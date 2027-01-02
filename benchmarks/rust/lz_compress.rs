@@ -1,112 +1,197 @@
-fn hash_at(inp: &[u8], pos: usize) -> usize {
-    let b0 = inp[pos] as i64;
-    let b1 = inp[pos + 1] as i64;
-    let b2 = inp[pos + 2] as i64;
-    (((b0 * 251 + b1) * 251 + b2) & 32767) as usize
+const INPUT_BYTES: i64 = 262_144;
+const STORAGE_BYTES: i64 = 4_718_592;
+const BUCKET_MASK: i64 = 32_767;
+const MAX_LENGTH: i64 = 32;
+const HEADS_OFFSET: i64 = 262_144;
+const PREV_OFFSET: i64 = 524_288;
+const OUT_OFFSET: i64 = 2_621_440;
+const MAX_STEPS: i64 = 12;
+const MAX_DISTANCE: i64 = 65_535;
+const PACKED_SCALE: i64 = 64;
+const PACKED_MASK: i64 = 63;
+const BUCKET_COUNT: i64 = 32_768;
+const ROUND_COUNT: i64 = 4;
+const HEAD_SENTINEL: i64 = -1;
+const RNG_SEED: i64 = 12_345;
+const ROUND_MULTIPLIER: i64 = 7_919;
+const RNG_MULTIPLIER: i64 = 1_103_515_245;
+const RNG_ADDEND: i64 = 12_345;
+const RNG_MASK: i64 = 2_147_483_647;
+const WORD_MASK: i64 = 4_294_967_295;
+const MATCH_MIN: i64 = 4;
+const TOKEN_SCALE: i64 = 64;
+
+fn get_byte(arena: &[u8], offset: i64) -> i64 {
+    if offset < 0 || offset >= INPUT_BYTES {
+        return 0;
+    }
+    arena[offset as usize] as i64
 }
 
-fn match_len(inp: &[u8], a: usize, b: usize, n: usize, cap: usize) -> usize {
-    let mut len: usize = 0;
-    while len < cap && b + len < n && inp[a + len] == inp[b + len] {
-        len += 1;
+fn put_byte(arena: &mut [u8], offset: i64, value: i64) {
+    if offset < 0 || offset >= INPUT_BYTES {
+        return;
     }
-    len
+    arena[offset as usize] = (value & 255) as u8;
+}
+
+fn read_slot(arena: &[u8], offset: i64) -> i64 {
+    if offset < 0 || offset + 8 > STORAGE_BYTES {
+        return 0;
+    }
+    let o = offset as usize;
+    i64::from_le_bytes([
+        arena[o],
+        arena[o + 1],
+        arena[o + 2],
+        arena[o + 3],
+        arena[o + 4],
+        arena[o + 5],
+        arena[o + 6],
+        arena[o + 7],
+    ])
+}
+
+fn write_slot(arena: &mut [u8], offset: i64, value: i64) {
+    if offset < 0 || offset + 8 > STORAGE_BYTES {
+        return;
+    }
+    let o = offset as usize;
+    let bytes = value.to_le_bytes();
+    let mut k = 0;
+    while k < 8 {
+        arena[o + k] = bytes[k];
+        k += 1;
+    }
+}
+
+fn bucket_at(arena: &[u8], position: i64) -> i64 {
+    let b0 = get_byte(arena, position);
+    let b1 = get_byte(arena, position + 1);
+    let b2 = get_byte(arena, position + 2);
+    ((b0 * 251 + b1) * 251 + b2) & BUCKET_MASK
+}
+
+fn common_len(arena: &[u8], first: i64, second: i64, input_length: i64, cap: i64) -> i64 {
+    let mut length = 0_i64;
+    while length < cap
+        && input_length - second > length
+        && get_byte(arena, first + length) == get_byte(arena, second + length)
+    {
+        length += 1;
+    }
+    length
+}
+
+fn candidate_length(arena: &[u8], candidate: i64, position: i64, input_length: i64) -> i64 {
+    let current_first = get_byte(arena, position);
+    let candidate_first = get_byte(arena, candidate);
+    let current_second = get_byte(arena, position + 1);
+    let candidate_second = get_byte(arena, candidate + 1);
+    if current_first != candidate_first || current_second != candidate_second {
+        return 0;
+    }
+    common_len(arena, candidate, position, input_length, MAX_LENGTH)
+}
+
+fn find_best_match(arena: &[u8], position: i64, input_length: i64) -> i64 {
+    if input_length - position <= 2 {
+        return 0;
+    }
+    let mut best_length = 0_i64;
+    let mut best_offset = 0_i64;
+    let bucket = bucket_at(arena, position);
+    let head_offset = HEADS_OFFSET + bucket * 8;
+    let mut candidate = read_slot(arena, head_offset);
+    let mut steps = 0_i64;
+    while candidate >= 0 && steps < MAX_STEPS {
+        let distance = position - candidate;
+        if distance > MAX_DISTANCE {
+            candidate = -1;
+        } else {
+            let match_length = candidate_length(arena, candidate, position, input_length);
+            if match_length > best_length {
+                best_length = match_length;
+                best_offset = distance;
+            }
+            let previous_offset = PREV_OFFSET + candidate * 8;
+            candidate = read_slot(arena, previous_offset);
+            steps += 1;
+        }
+    }
+    best_offset * PACKED_SCALE + best_length
+}
+
+fn insert_position(arena: &mut [u8], position: i64, input_length: i64) {
+    if input_length - position > 2 {
+        let bucket = bucket_at(arena, position);
+        let head_offset = HEADS_OFFSET + bucket * 8;
+        let previous = read_slot(arena, head_offset);
+        let previous_offset = PREV_OFFSET + position * 8;
+        write_slot(arena, previous_offset, previous);
+        write_slot(arena, head_offset, position);
+    }
+}
+
+fn insert_span(arena: &mut [u8], start_position: i64, span_length: i64, input_length: i64) {
+    let mut offset_step = 1_i64;
+    while offset_step < span_length {
+        let position = start_position + offset_step;
+        insert_position(arena, position, input_length);
+        offset_step += 1;
+    }
+}
+
+fn prepare_round(arena: &mut [u8], round: i64) {
+    let mut rng = RNG_SEED + round * ROUND_MULTIPLIER;
+    let mut index = 0_i64;
+    while index < INPUT_BYTES {
+        rng = (rng * RNG_MULTIPLIER + RNG_ADDEND) & RNG_MASK;
+        put_byte(arena, index, (rng >> 16) & 255);
+        index += 1;
+    }
+    let mut head_index = 0_i64;
+    while head_index < BUCKET_COUNT {
+        write_slot(arena, HEADS_OFFSET + head_index * 8, HEAD_SENTINEL);
+        head_index += 1;
+    }
 }
 
 fn main() {
-    let n: usize = 262_144;
-    let mut inp = vec![0_u8; n];
-    let mut prev = vec![0_i64; n];
-    let mut heads = vec![-1_i64; 32768];
-    let mut out: Vec<i64> = vec![0; n];
-    let rounds: i64 = 4;
-    let mut checksum: i64 = 0;
-    let mut round: i64 = 0;
-    while round < rounds {
-        let mut state: i64 = 12345 + round * 7919;
-        let mut k: usize = 0;
-        while k < n {
-            state = state
-                .wrapping_mul(1_103_515_245)
-                .wrapping_add(12_345)
-                & 2_147_483_647;
-            inp[k] = ((state >> 16) & 255) as u8;
-            k += 1;
-        }
-        for slot in heads.iter_mut() {
-            *slot = -1;
-        }
-        let mut i: usize = 0;
-        let mut tokens: i64 = 0;
-        let mut literals: i64 = 0;
-        let mut matches: i64 = 0;
-        while i < n {
-            let mut best_len: usize = 0;
-            let mut best_off: i64 = 0;
-            if i + 2 < n {
-                let hash = hash_at(&inp, i);
-                let mut cand: i64 = heads[hash];
-                prev[i] = cand;
-                heads[hash] = i as i64;
-                let mut steps: i64 = 0;
-                while cand >= 0 && steps < 12 {
-                    let c = cand as usize;
-                    let distance = (i - c) as i64;
-                    if distance > 65_535 {
-                        cand = -1;
-                    } else if inp[c] == inp[i] && inp[c + 1] == inp[i + 1] {
-                        let length = match_len(&inp, c, i, n, 32);
-                        if length > best_len {
-                            best_len = length;
-                            best_off = distance;
-                        }
-                        cand = prev[c];
-                        steps += 1;
-                    } else {
-                        cand = prev[c];
-                        steps += 1;
-                    }
-                }
-            }
-            if best_len >= 4 {
-                let token = -(best_off * 64 + best_len as i64);
-                out[tokens as usize] = token;
+    let mut arena: Vec<u8> = vec![0; STORAGE_BYTES as usize];
+    let mut checksum = 0_i64;
+    let mut round = 0_i64;
+    while round < ROUND_COUNT {
+        prepare_round(&mut arena, round);
+        let mut position = 0_i64;
+        let mut tokens = 0_i64;
+        let mut literals = 0_i64;
+        let mut matches = 0_i64;
+        while position < INPUT_BYTES {
+            let packed = find_best_match(&arena, position, INPUT_BYTES);
+            let best_offset = packed / PACKED_SCALE;
+            let best_length = packed & PACKED_MASK;
+            insert_position(&mut arena, position, INPUT_BYTES);
+            if best_length >= MATCH_MIN {
+                let token = 0 - (best_offset * TOKEN_SCALE + best_length);
+                write_slot(&mut arena, OUT_OFFSET + tokens * 8, token);
                 tokens += 1;
                 matches += 1;
-                let mut j: usize = 1;
-                while j < best_len {
-                    if i + j + 2 < n {
-                        let hash2 = hash_at(&inp, i + j);
-                        prev[i + j] = heads[hash2];
-                        heads[hash2] = (i + j) as i64;
-                    }
-                    j += 1;
-                }
-                checksum = (checksum
-                    .wrapping_mul(1_103_515_245)
-                    .wrapping_add(token & 0xffff_ffff)
-                    .wrapping_add(12_345))
-                    & 0xffff_ffff;
-                i += best_len;
+                insert_span(&mut arena, position, best_length, INPUT_BYTES);
+                checksum = (checksum * RNG_MULTIPLIER + (token & WORD_MASK) + RNG_ADDEND) & WORD_MASK;
+                position += best_length;
             } else {
-                let token = inp[i] as i64 + 1;
-                out[tokens as usize] = token;
+                let literal_token = get_byte(&arena, position) + 1;
+                write_slot(&mut arena, OUT_OFFSET + tokens * 8, literal_token);
                 tokens += 1;
                 literals += 1;
-                checksum = (checksum
-                    .wrapping_mul(1_103_515_245)
-                    .wrapping_add(token)
-                    .wrapping_add(12_345))
-                    & 0xffff_ffff;
-                i += 1;
+                checksum = (checksum * RNG_MULTIPLIER + literal_token + RNG_ADDEND) & WORD_MASK;
+                position += 1;
             }
         }
-        checksum = (checksum
-            + tokens * 17
-            + literals * 3
-            + matches * 29
-            + (out[0] & 255))
-            & 0xffff_ffff;
+        let first_token = read_slot(&arena, OUT_OFFSET);
+        let encoded_size = tokens * 17 + literals * 3 + matches * 29;
+        checksum = (checksum + encoded_size + (first_token & 255)) & WORD_MASK;
         round += 1;
     }
     println!("{}", checksum);

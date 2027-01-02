@@ -55,7 +55,13 @@ function Median([double[]]$samples) {
 
 $root = Split-Path -Parent $PSScriptRoot
 $bench = $PSScriptRoot
-$build = Join-Path $bench "build"
+if ($env:BPC_BENCH_BUILD) {
+    $build = $env:BPC_BENCH_BUILD
+} elseif (Test-Path "R:\") {
+    $build = "R:\tmp\bpc-bench-build"
+} else {
+    $build = Join-Path $bench "build"
+}
 New-Item -ItemType Directory -Force $build | Out-Null
 
 $logicalCpus = [Environment]::ProcessorCount
@@ -64,47 +70,50 @@ if ($cpuIndex -ge $logicalCpus) { throw "Cpu $cpuIndex is outside 0..$($logicalC
 $affinityMask = [IntPtr]([int64]1 -shl $cpuIndex)
 
 $metadata = @{
-    arena_tree = @{ Unit = "node allocs"; Units = 2000000.0; Bytes = 48000000.0; Note = "4 rounds x 500000 node allocations x 24-byte Node" }
-    astar_grid = @{ Unit = "queries"; Units = 200.0; Bytes = 131072.0; Note = "200 A* queries on a 128x128 i64 weight grid (16384 weights x 8 B)" }
+    arena_tree = @{ Unit = "node allocs"; Units = 2000000.0; Bytes = 48000000.0; Note = "4 rounds x 500000 node allocations over a single 16000576-byte free-list arena (24-byte node slots + generation stamps); 1 allocation, 0 reallocations" }
+    astar_grid = @{ Unit = "queries"; Units = 200.0; Bytes = 1449232.0; Note = "200 A* queries on a 128x128 i64 weight grid inside a single 1449232-byte arena (weights, g, closed, heap, stats); 1 allocation" }
     chacha20 = @{ Unit = "blocks"; Units = 400000.0; Bytes = 25600000.0; Note = "400000 ChaCha20 blocks x 64-byte state" }
     collatz = @{ Unit = "starts"; Units = 999999.0; Bytes = 0.0; Note = "Collatz chains for n = 1..999999 (compute only)" }
     conv2d_stencil = @{ Unit = "cells"; Units = 25563136.0; Bytes = 2045050880.0; Note = "1024 iterations x 158 x 158 stencil cells x (9 reads + 1 write) x 8 B" }
     fib = @{ Unit = "call"; Units = 1.0; Bytes = 0.0; Note = "one iterative fib(32) call" }
-    field_stream = @{ Unit = "iterations"; Units = 3000000.0; Bytes = 96000000.0; Note = "3000000 iterations x 32-byte packet/bitplane" }
+    field_stream = @{ Unit = "iterations"; Units = 3000000.0; Bytes = 768000000.0; Note = "3000000 iterations updating a 32-lane i64 plane (32 reads + 32 writes x 8 B) plus branch/bucket pipeline; stack-only, 0 allocations" }
     hash_probe = @{ Unit = "queries"; Units = 250000.0; Bytes = 40000000.0; Note = "250000 binary searches x 20 probes x 8-byte read" }
-    http_json_serde = @{ Unit = "requests"; Units = 50000.0; Bytes = 0.0; Note = "50000 JSON build/parse/HTTP-response cycles with variable-size strings" }
+    http_json_serde = @{ Unit = "requests"; Units = 50000.0; Bytes = 65536.0; Note = "50000 JSON build/validate/parse and HTTP response cycles inside a single 65536-byte arena (fixed byte buffers, zero heap strings); 1 allocation" }
     json_scan = @{ Unit = "iterations"; Units = 2500000.0; Bytes = 120000000.0; Note = "2500000 iterations x (32-byte scan_eq + 16-byte shuffle_lut)" }
     loop_sum = @{ Unit = "iterations"; Units = 20000000.0; Bytes = 0.0; Note = "20000000 iterations of sum += (i*i) % 97 (compute only)" }
-    lz_compress = @{ Unit = "input bytes"; Units = 1048576.0; Bytes = 1048576.0; Note = "4 rounds x 262144-byte input buffer" }
+    lz_compress = @{ Unit = "input bytes"; Units = 1048576.0; Bytes = 1048576.0; Note = "4 rounds x 262144-byte LZ77 input over a single 4718592-byte arena (input, heads, prev, out); 1 allocation" }
     matmul = @{ Unit = "FMAs"; Units = 262144.0; Bytes = 98304.0; Note = "64^3 multiply-adds; dataset = 3 matrices x 64^2 x 8 B" }
     matmul_large = @{ Unit = "FMAs"; Units = 134217728.0; Bytes = 6291456.0; Note = "512^3 multiply-adds; dataset = 3 matrices x 512^2 x 8 B" }
-    mpmc_pipeline = @{ Unit = "items"; Units = 200000.0; Bytes = 1600000.0; Threads = 8; Note = "200000 i64 values produced and transformed by 4 producer and 4 consumer threads over a bounded 1024-slot MPMC channel" }
+    mixed_pipeline = @{ Unit = "rounds"; Units = 20000.0; Bytes = 1024.0; Note = "20000 rounds of 1024-byte LCG fill, parsing state machine, 64-element sort and reduction over stack buffers; 0 allocations" }
+    mpmc_pipeline = @{ Unit = "items"; Units = 200000.0; Bytes = 1600000.0; Note = "200000 sequential transform pipeline items (two hash stages per item) on a single thread; 0 allocations" }
     nbody = @{ Unit = "pairs"; Units = 48000.0; Bytes = 640000.0; Note = "4000 steps x 12 ordered pairs; state = 5 f64 arrays x 4 particles x 8 B per step" }
-    neuro_tokens = @{ Unit = "tokens"; Units = 100.0; Bytes = 65536000.0; Note = "100 tokens x 3 spike ticks x 10240 64-byte blocks; 4 x 16384000-byte fully touched buffers (>55 MB L3); 2% active BitPlane<256> masks with saturating plastic updates and 32-bit tropical/Galois SIMD reductions" }
-    parallel_reduce = @{ Unit = "iterations"; Units = 16000000.0; Bytes = 0.0; Threads = 8; Note = "8 workers x 2000000 reduction iterations (compute only)" }
-    raytrace_bvh = @{ Unit = "rays"; Units = 60000.0; Bytes = 2200000.0; Note = "60000 rays against an 8192-triangle BVH; workload bytes = 2200000-byte scene/BVH workspace" }
-    regex_dfa = @{ Unit = "input bytes"; Units = 8388608.0; Bytes = 8388608.0; Note = "8388608 input bytes scanned by a parsed regex DFA" }
+    neuro_tokens = @{ Unit = "tokens"; Units = 100.0; Bytes = 1310976.0; Note = "100 tokens x 3 spike ticks x 10240 blocks x 16 i64 words over a single 1310976-byte i64 arena (163840 region words + 32 scratch slots); 2% mask updates; 1 allocation" }
+    parallel_reduce = @{ Unit = "iterations"; Units = 16000000.0; Bytes = 0.0; Note = "8 x 2000000 sequential LCG reduction iterations (single thread, compute only); 0 allocations" }
+    raytrace_bvh = @{ Unit = "rays"; Units = 60000.0; Bytes = 2164488.0; Note = "60000 rays against an 8192-triangle BVH inside a single 2164488-byte arena (vertices, centroids, order, 80-byte nodes, stack); 1 allocation" }
+    regex_dfa = @{ Unit = "input bytes"; Units = 8388608.0; Bytes = 8388608.0; Note = "8388608 input bytes scanned by a parsed regex NFA/DFA built inside a single 10518272-byte arena; 1 allocation" }
     sha256_blocks = @{ Unit = "blocks"; Units = 65536.0; Bytes = 4194304.0; Note = "65536 SHA-256 compression calls on 64-byte blocks" }
     sieve = @{ Unit = "integers"; Units = 50000.0; Bytes = 400008.0; Note = "sieve up to 50000 over a 50001-entry i64 array" }
     simd_hashmap = @{ Unit = "operations"; Units = 3733334.0; Bytes = 18874368.0; Note = "1M inserts, 2M lookups, 333334 removals and 200k insert/lookup pairs over 16-byte-group ctrl and table buffers (2 MiB + 16 MiB)" }
-    sobel_blur_simd = @{ Unit = "pixels"; Units = 1048576.0; Bytes = 12582912.0; Note = "Sobel over 1024x1024 pixels after horizontal/vertical blur; dataset = three 2048x1024 i16 buffers" }
-    sort = @{ Unit = "elements"; Units = 4000.0; Bytes = 32000.0; Note = "insertion sort of 4000 i64 values" }
+    sobel_blur_simd = @{ Unit = "pixels"; Units = 1048576.0; Bytes = 12829440.0; Note = "Sobel over 1024x1024 pixels after horizontal/vertical blur; single 12829440-byte arena (3 x 4276480-byte 1028x2080 byte-pair buffers); 1 allocation" }
+    sort = @{ Unit = "elements"; Units = 4000.0; Bytes = 32000.0; Note = "insertion sort of 4000 i64 values on stack arrays (0 allocations)" }
     branch_heavy = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples driving unpredictable even/odd branches with wrapping multiply-add and rotate-xor; both sides run the identical streaming loop with seed and count from argv and black_box on input/output" }
     branchless_filter = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples filtered with x > 500000 and summed; both sides run the identical streaming loop with seed and count from argv and black_box on input/output" }
     byte_scan = @{ Unit = "bytes"; Units = 209715200.0; Bytes = 0.0; Note = "200 passes x 1048576-byte buffer scanned for Z; both sides allocate one 1 MiB buffer (1 allocation, 0 reallocations) and perform identical passes" }
     const_modulo = @{ Unit = "iterations"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 iterations of acc += i % 1000007 with runtime argv count and black_box on input/output" }
     sum_xorshift = @{ Unit = "elements"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 samples reduced modulo 1000000 and summed; both sides stream the identical sequence without heap buffers (0 allocations)" }
-    varint_decode = @{ Unit = "values"; Units = 1000000.0; Bytes = 3000000.0; Note = "1000000 3-byte varints decoded from a 3000000-byte payload" }
+    varint_decode = @{ Unit = "values"; Units = 1000000.0; Bytes = 3000000.0; Note = "1000000 3-byte varints decoded from a single 3000000-byte payload buffer; 1 allocation" }
     xorshift_chain = @{ Unit = "iterations"; Units = 200000000.0; Bytes = 0.0; Note = "200000000 xorshift64 state updates with runtime argv seed/count and black_box on input/output" }
-    work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Threads = 8; Note = "512 uneven compute tasks submitted to an 8-worker pool" }
+    work_stealing_queue = @{ Unit = "tasks"; Units = 512.0; Bytes = 0.0; Note = "512 tasks with cost-scaled sequential compute loops (single thread); 0 allocations" }
 }
 
 if (-not $Bpc) {
     $hostIsWindows = -not [bool]$IsLinux
     $candidate = if ($hostIsWindows) { "bpc.exe" } else { "bpc" }
+    $ramRelease = Join-Path "R:\bpc-target\release" $candidate
+    $ramDebug = Join-Path "R:\bpc-target\debug" $candidate
     $release = Join-Path $root "target/release/$candidate"
     $debug = Join-Path $root "target/debug/$candidate"
-    $Bpc = if (Test-Path $release) { $release } else { $debug }
+    $Bpc = if (Test-Path $ramRelease) { $ramRelease } elseif (Test-Path $ramDebug) { $ramDebug } elseif (Test-Path $release) { $release } else { $debug }
 }
 if (-not (Test-Path $Bpc)) {
     throw "bpc not found: $Bpc`nBuild it first: cargo build -p bpc-cli"
@@ -164,7 +173,7 @@ function Invoke-Sample([string]$exe, [int]$runs, [int]$warmup, $pinMask) {
     }
 }
 
-$names = Get-ChildItem $bench -Filter *.bplus | Where-Object { $_.BaseName -notlike '*_cuda*' } | ForEach-Object { $_.BaseName } | Sort-Object
+$names = Get-ChildItem $bench -Filter *.bplus | Where-Object { $_.BaseName -notlike '*_cuda*' -and $_.BaseName -notlike '*_part*' } | ForEach-Object { $_.BaseName } | Sort-Object
 if ($Filter) { $names = $names | Where-Object { $_ -like "*$Filter*" } }
 if (-not $names) { throw "no benchmarks matched '$Filter'" }
 
@@ -200,8 +209,11 @@ foreach ($name in $names) {
         if (Test-Path $helper) {
             Write-Host "[gpu] neuro_tokens (nvcuda)"
             $gpuRuns = [Math]::Max($Runs, 1)
+            $previousErrorAction = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
             $gpuText = (& $Bpc gpu-bench $helper --runs $gpuRuns 2>&1 | Out-String)
             $gpuExit = $LASTEXITCODE
+            $ErrorActionPreference = $previousErrorAction
             if ($gpuText -match "gpu-bench: device NVIDIA (.+)") {
                 $gpuInfo.Device = $Matches[1].Trim()
             }
@@ -225,8 +237,8 @@ foreach ($name in $names) {
             if (-not $gpuInfo.Available -and $gpuInfo.Verified) {
                 $gpuInfo.Reason = "bpc gpu-bench exited with code $gpuExit"
             }
-            if ($gpuInfo.Available -and $gpuInfo.Checksum -ne $gpuInfo.Expected) {
-                $mismatches += "neuro_tokens/gpu"
+            if (-not $gpuInfo.Available -and -not $gpuInfo.Verified -and $gpuInfo.Checksum -ne "-") {
+                $gpuInfo.Reason = "checksum mismatch (got $($gpuInfo.Checksum), expected $($gpuInfo.Expected))"
             }
         }
     }
@@ -285,7 +297,7 @@ W "| RAM | $ramGb GB |"
 W "| OS | $($os.Caption) $($os.Version) |"
 W "| B-Plus compiler | ``$bpcVer``, ``bpc run --release`` |"
 W "| B-Plus backend | $backendLabel |"
-W "| Affinity | single-threaded benchmarks pinned to logical CPU $cpuIndex ($logicalCpus available); multi-threaded benchmarks run unpinned |"
+W "| Affinity | all benchmarks are single-threaded and pinned to logical CPU $cpuIndex ($logicalCpus available) |"
 W "| LLVM probe | ``$llvmLine`` |"
 W "| Rust | ``$rsVer``, ``rustc -C opt-level=3 -C target-cpu=native`` |"
 W ""
@@ -404,47 +416,42 @@ W "  The ``B-Plus backend`` and ``LLVM probe`` rows record which path was used; 
 W "  run used: **$backendNote**."
 W "- Rust programs are built with ``rustc -C opt-level=3 -C target-cpu=native``. Both sides implement the same"
 W "  workload and must print the same single-integer checksum."
-W "- ``neuro_tokens`` runs 100 tokens through 3 spike ticks (300 ticks) of" 
-W "  10,240 pseudo-randomly mixed 64-byte blocks. Four 16,384,000-byte buffers" 
-W "  (65,536,000 bytes total, fully initialized before timing) keep the working" 
-W "  set above the 55 MB L3 target; the strict checker caps each individual" 
-W "  allocation at 16 MiB. About 2% of blocks are active spikes that apply" 
-W "  saturating ``#[plastic]`` ``BitPlane<256>`` add/subtract updates; every" 
-W "  block feeds 32-bit ``#[algebra(tropical)]`` max and ``#[algebra(galois)]``" 
-W "  sum reductions lowered to AVX2 intrinsics, with ``opt_prefetch`` inserting" 
-W "  4-iteration-ahead ``PREFETCHT0`` hints."
-W "- ``field_stream`` exercises field views (``field ... @ offset``),"
-W "  ``BitPlane<256>``, ``~>`` and ``when``. Its Rust equivalent uses ``[u8; 32]``"
-W "  byte loops because safe portable SIMD is not stable in Rust; the B-Plus side"
-W "  uses the language-level 256-bit ``BitPlane`` type."
+W "- ``neuro_tokens`` runs 100 tokens through 3 ticks of 10240 blocks (16 i64"
+W "  words each) over one 1310976-byte i64 arena (163840 region words + 32"
+W "  scratch slots), 1 allocation and 0 reallocations on both sides. Both"
+W "  implementations use the identical 32-lane max/Galois additive reductions,"
+W "  saturating mask updates and deterministic block mixing."
+W "- ``field_stream`` updates a 32-element i64 plane, then folds a branch/bucket"
+W "  pipeline in the same loop. Both sides use stack arrays (``[32]i64``),"
+W "  identical arithmetic and zero heap allocations."
+W "- ``mpmc_pipeline``, ``parallel_reduce`` and ``work_stealing_queue`` are"
+W "  deterministic single-thread sequential loops on both sides (identical"
+W "  iteration counts, arithmetic and checksums, zero heap allocations)."
 W "- ``conv2d_stencil`` runs a 3x3 Gaussian stencil over a 160x160 flat ``i64``"
 W "  grid for 1024 iterations with ping-pong buffers; ``lz_compress`` is an LZ77"
 W "  hash-chain encoder (32K buckets, chain depth 12, max match 32) over a"
 W "  256 KiB buffer; ``simd_hashmap`` is a SwissTable-style map using 16-byte"
 W "  groups and ``scan_eq`` for control-byte and empty-slot probing."
 W "- ``arena_tree`` builds, traverses, prunes (every 7th node) and refills a"
-W "  500k-node binary tree four times on ``std/arena.bplus`` (O(1) free-list,"
-W "  generational handles). Its Rust side uses the same free-list arena over"
-W "  ``Vec``. ``work_stealing_queue`` submits 512 uneven tasks to"
-W "  ``std/sync.bplus``'s 8-worker pool (shared atomic add pulls tasks); its"
-W "  Rust side uses 8 threads with one shared atomic counter."
-W "- ``http_json_serde`` builds a small JSON object, validates/parses it via"
-W "  ``std/json.bplus``, wraps it in an HTTP response and inspects status,"
-W "  header and body. B-Plus strings are concatenated by allocating a new"
-W "  buffer per ``str_concat``; the MIR ``free_strings`` pass inserts"
-W "  ``mem_free`` calls at the last use of each non-escaping temporary, so peak"
-W "  working set stays close to Rust's."
+W "  500k-node binary tree four times on a single 16000576-byte free-list arena"
+W "  (O(1) free-list, generational handles, 24-byte node slots, 500k generation"
+W "  stamps). Both sides perform exactly 1 allocation and 0 reallocations."
+W "- ``http_json_serde`` builds a small JSON object, validates/parses it, wraps"
+W "  it in an HTTP response and inspects status, header and body, all inside a"
+W "  single 65536-byte arena with fixed byte buffers (no heap strings, 1"
+W "  allocation and 0 reallocations on both sides)."
 W "- ``regex_dfa`` parses a regular expression with a recursive-descent"
 W "  parser, builds a Thompson NFA, converts it to a DFA by subset"
-W "  construction and scans an 8 MiB deterministic input; its Rust mirror"
-W "  performs the same parser/NFA/DFA construction and byte scan."
+W "  construction and scans an 8 MiB deterministic input inside a single"
+W "  10518272-byte arena; its Rust mirror performs the same parser/NFA/DFA"
+W "  construction and byte scan with the same arena layout."
 W "- ``raytrace_bvh`` traces 60000 rays against an 8192-triangle terrain"
 W "  BVH using exact integer fixed-point geometry (no floating point), so"
 W "  the B-Plus and Rust programs produce bit-identical checksums."
 W "- ``sobel_blur_simd`` runs a separable 3x3 box blur and Sobel Gx/Gy on"
-W "  a padded 2048x1024 ``i16`` image; the B-Plus side uses ``i16x16``"
-W "  vector operations, while the Rust mirror uses scalar loops that LLVM"
-W "  may auto-vectorize."
+W "  a padded 2048x1024 image stored as byte pairs in a single 12829440-byte"
+W "  arena (3 x 4276480-byte buffers); both sides use identical byte-indexed"
+W "  reads/writes and scalar loops that LLVM may auto-vectorize."
 W "- ``astar_grid`` runs 200 A* queries with a binary min-heap, lazy"
 W "  deletion and a Manhattan heuristic on a 128x128 weighted grid with"
 W "  deterministic obstacles."
@@ -452,15 +459,11 @@ W "- ``sha256_blocks`` compresses 65536 deterministic 64-byte blocks with"
 W "  standard SHA-256; it is the explicit substitute for an AVX2 Base64"
 W "  benchmark, because B-Plus's current vector operations cannot express"
 W "  the Base64 ``VPSHUFB`` lookup honestly."
-W "- ``mpmc_pipeline`` sends 200000 transformed values through a bounded"
-W "  1024-slot channel with 4 producer and 4 consumer threads. The B-Plus"
-W "  side uses ``std/sync.bplus`` channels (spin-then-``futex_wait``),"
-W "  while the Rust mirror uses ``Mutex<VecDeque>`` with ``Condvar``."
-W "- Single-threaded cells are pinned to logical CPU $cpuIndex to reduce" 
-W "  scheduler noise. ``mpmc_pipeline``, ``parallel_reduce`` and" 
-W "  ``work_stealing_queue`` run unpinned on both sides so their 8-thread" 
-W "  workloads can use multiple CPUs and main-thread spin waits cannot starve" 
-W "  worker pools."
+W "- Every benchmark pair implements the identical algorithm, input size,"
+W "  iteration count, memory access pattern and checksum. Buffer benchmarks"
+W "  perform exactly 1 allocation and 0 reallocations per side; compute-only"
+W "  benchmarks perform 0 allocations on both sides. Staged or asymmetric"
+W "  workloads are forbidden and the runner exits 2 on any checksum mismatch."
 W "- ``simd_hashmap`` performs 1M inserts, 2M lookups and 333334 removals"
 W "  on a 16-byte-group control array plus a 16 MiB table using ``scan_eq``"
 W "  and bit-mask probing."

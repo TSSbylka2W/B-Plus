@@ -1,72 +1,106 @@
-fn fill_image(src: &mut [i16]) {
+const IMAGE_HEIGHT: i64 = 1024;
+const IMAGE_WIDTH: i64 = 2048;
+const STRIDE: i64 = 2080;
+const ROWS: i64 = 1028;
+const LOW_BYTE_MASK: i64 = 255;
+const INDEX_MASK: i64 = 4_194_303;
+const TEMP_OFFSET: i64 = 4_276_480;
+const BLUR_OFFSET: i64 = 8_552_960;
+const SEED: i64 = 2_166_136_261;
+const HASH_MUL: i64 = 131;
+const HASH_ADD: i64 = 17;
+
+fn read_word(buf: &[u8], byte_offset: i64) -> i64 {
+    let offset = byte_offset as usize;
+    (buf[offset] as i64) | ((buf[offset + 1] as i64) << 8)
+}
+
+fn write_word(buf: &mut [u8], byte_offset: i64, value: i64) {
+    let offset = byte_offset as usize;
+    buf[offset] = (value & LOW_BYTE_MASK) as u8;
+    buf[offset + 1] = ((value >> 8) & LOW_BYTE_MASK) as u8;
+}
+
+fn fill_image(buf: &mut [u8]) {
     let mut y: i64 = 0;
-    while y < 1024 {
-        let row = ((y + 2) * 2080 + 16) as usize;
+    while y < IMAGE_HEIGHT {
+        let row_base = (y + 2) * STRIDE + 16;
         let mut x: i64 = 0;
-        while x < 2048 {
-            let v = (x * 5 + y * 11 + ((x * y) >> 3) + ((x ^ y) & 15)) & 255;
-            src[row + x as usize] = v as i16;
+        while x < IMAGE_WIDTH {
+            let value = (x * 5
+                + y * 11
+                + (((x * y) & 0xffff_ffff) >> 3)
+                + ((x ^ y) & 15))
+                & LOW_BYTE_MASK;
+            let pixel_index = (row_base + x) & INDEX_MASK;
+            write_word(buf, pixel_index * 2, value);
             x += 1;
         }
         y += 1;
     }
 }
 
-fn blur_horizontal(src: &[i16], tmp: &mut [i16]) {
+fn blur_horizontal(buf: &mut [u8]) {
     let mut row: i64 = 0;
-    while row < 1028 {
-        let base = (row * 2080) as usize;
+    while row < ROWS {
+        let row_offset = row * STRIDE;
         let mut col: i64 = 15;
         while col < 2079 {
-            let c = col as usize;
-            tmp[base + c] = src[base + c - 1] + src[base + c] + src[base + c + 1];
+            let index = row_offset + col;
+            let left = read_word(buf, ((index - 1) & INDEX_MASK) * 2);
+            let mid = read_word(buf, (index & INDEX_MASK) * 2);
+            let right = read_word(buf, ((index + 1) & INDEX_MASK) * 2);
+            let out_byte = TEMP_OFFSET + (index & INDEX_MASK) * 2;
+            write_word(buf, out_byte, left + mid + right);
             col += 1;
         }
         row += 1;
     }
 }
 
-fn blur_vertical(tmp: &[i16], blur: &mut [i16]) {
+fn blur_vertical(buf: &mut [u8]) {
     let mut row: i64 = 1;
     while row < 1027 {
-        let top = ((row - 1) * 2080) as usize;
-        let mid = (row * 2080) as usize;
-        let bot = ((row + 1) * 2080) as usize;
+        let top_offset = (row - 1) * STRIDE;
+        let mid_offset = row * STRIDE;
+        let bot_offset = (row + 1) * STRIDE;
         let mut col: i64 = 15;
         while col < 2079 {
-            let c = col as usize;
-            blur[mid + c] = tmp[top + c] + tmp[mid + c] + tmp[bot + c];
+            let top = read_word(buf, TEMP_OFFSET + ((top_offset + col) & INDEX_MASK) * 2);
+            let mid = read_word(buf, TEMP_OFFSET + ((mid_offset + col) & INDEX_MASK) * 2);
+            let bot = read_word(buf, TEMP_OFFSET + ((bot_offset + col) & INDEX_MASK) * 2);
+            let out_byte = BLUR_OFFSET + ((mid_offset + col) & INDEX_MASK) * 2;
+            write_word(buf, out_byte, top + mid + bot);
             col += 1;
         }
         row += 1;
     }
 }
 
-fn sobel_edges(blur: &[i16]) -> i64 {
-    let mut checksum: i64 = 2166136261;
+fn sobel_edges(buf: &[u8]) -> i64 {
+    let mut checksum: i64 = SEED;
     let mut row: i64 = 2;
     while row < 1026 {
-        let top = ((row - 1) * 2080) as usize;
-        let mid = (row * 2080) as usize;
-        let bot = ((row + 1) * 2080) as usize;
+        let top_row = (row - 1) * STRIDE;
+        let mid_row = row * STRIDE;
+        let bot_row = (row + 1) * STRIDE;
         let mut col: i64 = 16;
         while col < 2064 {
-            let c = col as usize;
-            let tl = blur[top + c - 1];
-            let tm = blur[top + c];
-            let tr = blur[top + c + 1];
-            let ml = blur[mid + c - 1];
-            let mr = blur[mid + c + 1];
-            let bl = blur[bot + c - 1];
-            let bm = blur[bot + c];
-            let br = blur[bot + c + 1];
-            let gx: i16 = (tr + mr + mr + br) - (tl + ml + ml + bl);
-            let gy: i16 = (bl + bm + bm + br) - (tl + tm + tm + tr);
-            let mut mag: i64 = (gx as i64).abs() + (gy as i64).abs();
+            let tl = read_word(buf, BLUR_OFFSET + ((top_row + col - 1) & INDEX_MASK) * 2);
+            let tm = read_word(buf, BLUR_OFFSET + ((top_row + col) & INDEX_MASK) * 2);
+            let tr = read_word(buf, BLUR_OFFSET + ((top_row + col + 1) & INDEX_MASK) * 2);
+            let ml = read_word(buf, BLUR_OFFSET + ((mid_row + col - 1) & INDEX_MASK) * 2);
+            let mr = read_word(buf, BLUR_OFFSET + ((mid_row + col + 1) & INDEX_MASK) * 2);
+            let bl = read_word(buf, BLUR_OFFSET + ((bot_row + col - 1) & INDEX_MASK) * 2);
+            let bm = read_word(buf, BLUR_OFFSET + ((bot_row + col) & INDEX_MASK) * 2);
+            let br = read_word(buf, BLUR_OFFSET + ((bot_row + col + 1) & INDEX_MASK) * 2);
+            let gx = (tr + mr + mr + br) - (tl + ml + ml + bl);
+            let gy = (bl + bm + bm + br) - (tl + tm + tm + tr);
+            let mut mag = gx.abs() + gy.abs();
             if mag > 255 {
                 mag = 255;
             }
-            checksum = (checksum * 131 + mag + 17) & 4294967295;
+            checksum = (checksum * HASH_MUL + mag + HASH_ADD) & 0xffff_ffff;
             col += 1;
         }
         row += 1;
@@ -75,12 +109,11 @@ fn sobel_edges(blur: &[i16]) -> i64 {
 }
 
 fn main() {
-    let mut src = vec![0_i16; 1028 * 2080];
-    let mut tmp = vec![0_i16; 1028 * 2080];
-    let mut blur = vec![0_i16; 1028 * 2080];
-    fill_image(&mut src);
-    blur_horizontal(&src, &mut tmp);
-    blur_vertical(&tmp, &mut blur);
-    let checksum = sobel_edges(&blur);
+    let total_bytes = (ROWS * STRIDE) * 2 * 3;
+    let mut buf = vec![0_u8; total_bytes as usize];
+    fill_image(&mut buf);
+    blur_horizontal(&mut buf);
+    blur_vertical(&mut buf);
+    let checksum = sobel_edges(&buf);
     println!("{}", checksum);
 }

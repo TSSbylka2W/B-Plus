@@ -1,14 +1,14 @@
-use super::{BvhNode, build_node, fill_mesh, trace_rays};
+use super::{build_node, fill_mesh, trace_rays, write_slot, COUNTER_OFFSET, TOTAL_BYTES};
 
 pub(super) fn main() {
-    let mut verts = vec![0_i64; 9 * 8192];
-    let mut cent = vec![0_i64; 3 * 8192];
-    let mut order = vec![0_i64; 8192];
-    let mut nodes: Vec<BvhNode> = Vec::new();
-    fill_mesh(&mut verts, &mut cent, &mut order);
-    let mut counter: i64 = 0;
-    let root = build_node(&mut nodes, &verts, &cent, &mut order, 0, 8192, &mut counter);
-    if root < 0 { println!("0"); return; }
-    let checksum = trace_rays(&nodes, &verts, &order, 60000);
+    let mut arena: Vec<i64> = vec![0; (TOTAL_BYTES / 8) as usize];
+    fill_mesh(&mut arena);
+    write_slot(&mut arena, COUNTER_OFFSET, 0);
+    let root = build_node(&mut arena, 0, 8_192);
+    if root < 0 {
+        println!("0");
+        return;
+    }
+    let checksum = trace_rays(&mut arena, 60_000);
     println!("{}", checksum);
 }

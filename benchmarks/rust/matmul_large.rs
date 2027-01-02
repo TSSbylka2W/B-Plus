@@ -1,25 +1,36 @@
 fn main() {
-    const N: usize = 512;
-    let mut a = vec![0i64; N * N];
-    let mut b = vec![0i64; N * N];
-    let mut c = vec![0i64; N * N];
-
-    for i in 0..N * N {
-        a[i] = (i % 7) as i64;
-        b[i] = (i % 5) as i64;
+    const N: i64 = 512;
+    const CELLS: i64 = N * N;
+    let mut arena: Vec<i64> = vec![0; (CELLS * 3) as usize];
+    let mut index = 0_i64;
+    while index < CELLS {
+        arena[index as usize] = index % 7;
+        arena[(CELLS + index) as usize] = index % 5;
+        arena[(CELLS * 2 + index) as usize] = 0;
+        index += 1;
     }
-
-    for i in 0..N {
-        for k in 0..N {
-            for j in 0..N {
-                c[i * N + j] += a[i * N + k] * b[k * N + j];
+    let mut row = 0_i64;
+    while row < N {
+        let mut column = 0_i64;
+        while column < N {
+            let mut cell_sum = 0_i64;
+            let mut inner = 0_i64;
+            while inner < N {
+                let left = arena[(row * N + inner) as usize];
+                let right = arena[(CELLS + inner * N + column) as usize];
+                cell_sum += left * right;
+                inner += 1;
             }
+            arena[(CELLS * 2 + row * N + column) as usize] = cell_sum;
+            column += 1;
         }
+        row += 1;
     }
-
-    let mut checksum: i64 = 0;
-    for value in &c {
-        checksum += *value;
+    let mut checksum = 0_i64;
+    index = 0;
+    while index < CELLS {
+        checksum += arena[(CELLS * 2 + index) as usize];
+        index += 1;
     }
     println!("{}", checksum);
 }

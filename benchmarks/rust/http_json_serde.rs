@@ -1,265 +1,333 @@
-fn build_json(id: i64, n: i64, idx: i64) -> String {
-    let mut text = String::from("{\"id\":");
-    text.push_str(&id.to_string());
-    text.push_str(",\"n\":");
-    text.push_str(&n.to_string());
-    text.push_str(",\"s\":\"item");
-    text.push_str(&idx.to_string());
-    text.push_str("\"}");
-    text
+pub const WORK_BYTES: i64 = 65_536;
+const C_LBRACE: i64 = 123;
+const C_RBRACE: i64 = 125;
+const C_LBRACKET: i64 = 91;
+const C_RBRACKET: i64 = 93;
+const C_COMMA: i64 = 44;
+const C_COLON: i64 = 58;
+const C_QUOTE: i64 = 34;
+const C_BACKSLASH: i64 = 92;
+const C_SPACE: i64 = 32;
+const C_TAB: i64 = 9;
+const C_LF: i64 = 10;
+const C_CR: i64 = 13;
+
+pub fn put_byte(arena: &mut [u8], offset: i64, value: i64) -> i64 {
+    if offset < 0 || offset >= WORK_BYTES {
+        return offset;
+    }
+    arena[offset as usize] = (value & 255) as u8;
+    offset + 1
 }
 
-fn ws(bytes: &[u8], mut at: usize) -> usize {
-    while at < bytes.len() && bytes[at].is_ascii_whitespace() {
-        at += 1;
-    }
-    at
-}
-
-fn skip_string(bytes: &[u8], mut pos: usize) -> Option<usize> {
-    if pos >= bytes.len() || bytes[pos] != b'"' {
-        return None;
-    }
-    pos += 1;
-    while pos < bytes.len() {
-        let b = bytes[pos];
-        if b == b'\\' {
-            pos += 2;
-        } else if b == b'"' {
-            return Some(pos + 1);
-        } else {
-            pos += 1;
-        }
-    }
-    None
-}
-
-fn skip_value(bytes: &[u8], pos: usize, depth: usize) -> Option<usize> {
-    if depth > 64 || pos >= bytes.len() {
-        return None;
-    }
-    let b = bytes[pos];
-    if b == b'"' {
-        return skip_string(bytes, pos);
-    }
-    if b == b'{' || b == b'[' {
-        let close = if b == b'{' { b'}' } else { b']' };
-        let mut at = ws(bytes, pos + 1);
-        if at < bytes.len() && bytes[at] == close {
-            return Some(at + 1);
-        }
-        loop {
-            if b == b'{' {
-                at = skip_string(bytes, at)?;
-                at = ws(bytes, at);
-                if at >= bytes.len() || bytes[at] != b':' {
-                    return None;
-                }
-                at = ws(bytes, at + 1);
-            }
-            at = skip_value(bytes, at, depth + 1)?;
-            at = ws(bytes, at);
-            if at >= bytes.len() {
-                return None;
-            }
-            let sep = bytes[at];
-            if sep == close {
-                return Some(at + 1);
-            }
-            if sep != b',' {
-                return None;
-            }
-            at = ws(bytes, at + 1);
-        }
-    }
-    let start = pos;
-    let mut at = pos;
-    while at < bytes.len() {
-        let c = bytes[at];
-        if c == b',' || c == b'}' || c == b']' || c.is_ascii_whitespace() {
-            return if at > start { Some(at) } else { None };
-        }
-        if c == b'"' || c == b'{' || c == b'[' || c == b':' {
-            return None;
-        }
-        at += 1;
-    }
-    Some(at)
-}
-
-fn json_valid(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    if bytes.is_empty() || bytes.len() > 1_000_000 {
-        return false;
-    }
-    let start = ws(bytes, 0);
-    let Some(end) = skip_value(bytes, start, 0) else {
-        return false;
-    };
-    ws(bytes, end) == bytes.len()
-}
-
-fn find_value(text: &str, key: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let needle = format!("\"{}\"", key);
-    let pattern = needle.as_bytes();
-    let mut at = 0;
-    while at + pattern.len() < bytes.len() {
-        if &bytes[at..at + pattern.len()] == pattern {
-            let mut next = at + pattern.len();
-            while next < bytes.len() && bytes[next].is_ascii_whitespace() {
-                next += 1;
-            }
-            if next < bytes.len() && bytes[next] == b':' {
-                next += 1;
-                while next < bytes.len() && bytes[next].is_ascii_whitespace() {
-                    next += 1;
-                }
-                return Some(next);
-            }
-        }
-        at += 1;
-    }
-    None
-}
-
-fn get_i64(text: &str, key: &str) -> i64 {
-    let Some(start) = find_value(text, key) else {
+pub fn get_byte(arena: &[u8], offset: i64) -> i64 {
+    if offset < 0 || offset >= WORK_BYTES {
         return 0;
-    };
-    let bytes = text.as_bytes();
-    let mut at = start;
-    let mut sign: i64 = 1;
-    if at < bytes.len() && bytes[at] == b'-' {
+    }
+    arena[offset as usize] as i64
+}
+
+fn bounds_ok(start: i64, len: i64) -> bool {
+    start >= 0 && start <= len && len > 0 && len <= WORK_BYTES
+}
+
+pub fn append_digits(arena: &mut [u8], cursor: i64, number: i64) -> i64 {
+    if cursor < 0 || cursor >= WORK_BYTES || number < 0 {
+        return cursor;
+    }
+    let mut divisor = 1_i64;
+    while divisor > 0 && divisor <= number / 10 {
+        divisor *= 10;
+    }
+    let mut left = number;
+    let mut position = cursor;
+    while divisor > 0 && position < WORK_BYTES {
+        let digit = (left / divisor) % 10;
+        position = put_byte(arena, position, 48 + digit);
+        left -= digit * divisor;
+        divisor /= 10;
+    }
+    position
+}
+
+fn append_text(arena: &mut [u8], mut cursor: i64, text: &[u8]) -> i64 {
+    let mut i = 0;
+    while i < text.len() {
+        cursor = put_byte(arena, cursor, text[i] as i64);
+        i += 1;
+    }
+    cursor
+}
+
+pub fn build_json(arena: &mut [u8], id: i64, count: i64, index: i64) -> i64 {
+    if id < 0 || count < 0 || index < 0 {
+        return 0;
+    }
+    let mut cursor = 0_i64;
+    cursor = append_text(arena, cursor, b"{\"id\":");
+    cursor = append_digits(arena, cursor, id);
+    cursor = append_text(arena, cursor, b",\"n\":");
+    cursor = append_digits(arena, cursor, count);
+    cursor = append_text(arena, cursor, b",\"s\":\"item");
+    cursor = append_digits(arena, cursor, index);
+    cursor = append_text(arena, cursor, b"\"}");
+    if cursor > WORK_BYTES {
+        return 0;
+    }
+    cursor
+}
+
+fn is_whitespace(code: i64) -> bool {
+    code == C_SPACE || code == C_TAB || code == C_LF || code == C_CR
+}
+
+fn is_delimiter(code: i64) -> bool {
+    is_whitespace(code) || code == C_COMMA || code == C_RBRACE || code == C_RBRACKET
+}
+
+fn is_forbidden(code: i64) -> bool {
+    code == C_QUOTE || code == C_LBRACE || code == C_LBRACKET || code == C_COLON
+}
+
+fn skip_ws(arena: &[u8], start: i64, len: i64) -> i64 {
+    if start < 0 || start > len || len > WORK_BYTES {
+        return start;
+    }
+    let mut position = start;
+    while position < len {
+        if is_whitespace(get_byte(arena, position)) {
+            position += 1;
+        } else {
+            return position;
+        }
+    }
+    position
+}
+
+fn skip_string(arena: &[u8], start: i64, len: i64) -> i64 {
+    if start < 0 || start >= len || len > WORK_BYTES {
+        return -1;
+    }
+    if get_byte(arena, start) != C_QUOTE {
+        return -1;
+    }
+    let mut position = start + 1;
+    while position < len {
+        let code = get_byte(arena, position);
+        if code == C_QUOTE {
+            return position + 1;
+        }
+        if code == C_BACKSLASH {
+            position += 2;
+        } else {
+            position += 1;
+        }
+    }
+    -1
+}
+
+fn skip_primitive(arena: &[u8], start: i64, len: i64) -> i64 {
+    if start < 0 || start >= len || len > WORK_BYTES {
+        return -1;
+    }
+    let mut position = start;
+    while position < len {
+        let code = get_byte(arena, position);
+        if is_delimiter(code) {
+            break;
+        }
+        if is_forbidden(code) {
+            return -1;
+        }
+        position += 1;
+    }
+    if position == start {
+        -1
+    } else {
+        position
+    }
+}
+
+fn validate_member(arena: &[u8], start: i64, len: i64) -> i64 {
+    let mut position = skip_string(arena, start, len);
+    if position < 0 {
+        return -1;
+    }
+    position = skip_ws(arena, position, len);
+    if position >= len || get_byte(arena, position) != C_COLON {
+        return -1;
+    }
+    position = skip_ws(arena, position + 1, len);
+    if position >= len {
+        return -1;
+    }
+    if get_byte(arena, position) == C_QUOTE {
+        return skip_string(arena, position, len);
+    }
+    skip_primitive(arena, position, len)
+}
+
+fn validate_object(arena: &[u8], start: i64, len: i64) -> i64 {
+    let mut position = skip_ws(arena, start, len);
+    if position >= len || get_byte(arena, position) != C_LBRACE {
+        return -1;
+    }
+    position = skip_ws(arena, position + 1, len);
+    if position < len && get_byte(arena, position) == C_RBRACE {
+        return position + 1;
+    }
+    while position < len {
+        position = validate_member(arena, position, len);
+        if position < 0 {
+            return -1;
+        }
+        position = skip_ws(arena, position, len);
+        if position >= len {
+            return -1;
+        }
+        let separator = get_byte(arena, position);
+        if separator == C_RBRACE {
+            return position + 1;
+        }
+        if separator != C_COMMA {
+            return -1;
+        }
+        position = skip_ws(arena, position + 1, len);
+    }
+    -1
+}
+
+pub fn json_valid(arena: &[u8], len: i64) -> i64 {
+    if !bounds_ok(0, len) {
+        return 0;
+    }
+    let mut position = skip_ws(arena, 0, len);
+    if position >= len || get_byte(arena, position) != C_LBRACE {
+        return 0;
+    }
+    position = validate_object(arena, position, len);
+    if position < 0 {
+        return 0;
+    }
+    position = skip_ws(arena, position, len);
+    if position == len { 1 } else { 0 }
+}
+
+fn key_matches(arena: &[u8], position: i64, len: i64, kind: i64) -> i64 {
+    if len < 4 || position < 0 || position > len - 4 {
+        return 0;
+    }
+    if get_byte(arena, position) != C_QUOTE {
+        return 0;
+    }
+    let c1 = get_byte(arena, position + 1);
+    let c2 = get_byte(arena, position + 2);
+    if kind == 0 {
+        if c1 == 105 && c2 == 100 && get_byte(arena, position + 3) == C_QUOTE {
+            return 4;
+        }
+        return 0;
+    }
+    if c2 != C_QUOTE {
+        return 0;
+    }
+    if kind == 1 {
+        return if c1 == 110 { 3 } else { 0 };
+    }
+    if c1 == 115 { 3 } else { 0 }
+}
+
+fn probe_key(arena: &[u8], position: i64, len: i64, kind: i64) -> i64 {
+    let match_length = key_matches(arena, position, len, kind);
+    if match_length <= 0 {
+        return -1;
+    }
+    let mut next = skip_ws(arena, position + match_length, len);
+    if next >= len || get_byte(arena, next) != C_COLON {
+        return -1;
+    }
+    next = skip_ws(arena, next + 1, len);
+    if next >= len {
+        return -1;
+    }
+    next
+}
+
+fn find_value(arena: &[u8], len: i64, kind: i64) -> i64 {
+    if !bounds_ok(0, len) {
+        return -1;
+    }
+    let mut position = 0_i64;
+    while position < len {
+        let value = probe_key(arena, position, len, kind);
+        if value >= 0 {
+            return value;
+        }
+        position += 1;
+    }
+    -1
+}
+
+pub fn get_i64_value(arena: &[u8], len: i64, kind: i64) -> i64 {
+    let mut position = find_value(arena, len, kind);
+    if position < 0 {
+        return 0;
+    }
+    let mut sign = 1_i64;
+    if get_byte(arena, position) == 45 {
         sign = -1;
-        at += 1;
+        position += 1;
     }
-    let mut value: i64 = 0;
-    while at < bytes.len() && bytes[at].is_ascii_digit() {
-        value = value * 10 + (bytes[at] - b'0') as i64;
-        at += 1;
-    }
-    value * sign
-}
-
-fn get_string(text: &str, key: &str) -> String {
-    let Some(start) = find_value(text, key) else {
-        return String::new();
-    };
-    let bytes = text.as_bytes();
-    if start >= bytes.len() || bytes[start] != b'"' {
-        return String::new();
-    }
-    let mut at = start + 1;
-    let mut out = String::new();
-    while at < bytes.len() && bytes[at] != b'"' {
-        if bytes[at] == b'\\' && at + 1 < bytes.len() {
-            let next = bytes[at + 1];
-            let decoded = if next == b'n' {
-                b'\n'
-            } else if next == b'r' {
-                b'\r'
-            } else if next == b't' {
-                b'\t'
-            } else {
-                next
-            };
-            out.push(decoded as char);
-            at += 2;
-        } else {
-            out.push(bytes[at] as char);
-            at += 1;
+    let mut parsed = 0_i64;
+    while position < len {
+        let code = get_byte(arena, position);
+        if code < 48 || code > 57 {
+            break;
         }
+        parsed = parsed * 10 + (code - 48);
+        position += 1;
     }
-    out
+    parsed * sign
 }
 
-fn status_text(code: i64) -> &'static str {
-    if code == 200 { "OK" } else { "Unknown" }
-}
-
-fn http_response(code: i64, content_type: &str, payload: &str) -> String {
-    let mut text = String::from("HTTP/1.1 ");
-    text.push_str(&code.to_string());
-    text.push(' ');
-    text.push_str(status_text(code));
-    text.push_str("\r\nContent-Type: ");
-    text.push_str(content_type);
-    text.push_str("\r\nContent-Length: ");
-    text.push_str(&payload.len().to_string());
-    text.push_str("\r\nConnection: close\r\n\r\n");
-    text.push_str(payload);
-    text
-}
-
-fn header_end(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let mut at = 0;
-    while at + 3 < bytes.len() {
-        if bytes[at] == b'\r' && bytes[at + 1] == b'\n' && bytes[at + 2] == b'\r' && bytes[at + 3] == b'\n' {
-            return Some(at);
-        }
-        at += 1;
+fn decode_escape(code: i64) -> i64 {
+    if code == 110 {
+        10
+    } else if code == 114 {
+        13
+    } else if code == 116 {
+        9
+    } else {
+        code
     }
-    None
 }
 
-fn http_status_code(response: &str) -> i64 {
-    let bytes = response.as_bytes();
-    if bytes.len() < 12 || !bytes.starts_with(b"HTTP") {
+pub fn get_string_packed(arena: &[u8], len: i64, kind: i64) -> i64 {
+    let start = find_value(arena, len, kind);
+    if start < 0 || get_byte(arena, start) != C_QUOTE {
         return 0;
     }
-    let mut at = 0;
-    while at + 2 < bytes.len() && bytes[at] != b' ' {
-        at += 1;
-    }
-    let a = bytes[at + 1].wrapping_sub(b'0') as i64;
-    let b = bytes[at + 2].wrapping_sub(b'0') as i64;
-    let c = bytes[at + 3].wrapping_sub(b'0') as i64;
-    if !(0..=9).contains(&a) || !(0..=9).contains(&b) || !(0..=9).contains(&c) {
-        return 0;
-    }
-    a * 100 + b * 10 + c
-}
-
-fn http_header_value(response: &str, name: &str) -> String {
-    let bytes = response.as_bytes();
-    let end = match header_end(response) {
-        Some(at) => at,
-        None => bytes.len(),
-    };
-    let mut at = 0;
-    while at < end {
-        let mut line_end = at;
-        while line_end < end && bytes[line_end] != b'\n' {
-            line_end += 1;
+    let mut position = start + 1;
+    let mut decoded_count = 0_i64;
+    let mut first_byte = 0_i64;
+    while position < len {
+        let code = get_byte(arena, position);
+        if code == C_QUOTE {
+            return (decoded_count << 8) | first_byte;
         }
-        if line_end > at + name.len() + 1 {
-            let matches = (0..name.len()).all(|i| {
-                bytes[at + i].to_ascii_lowercase() == name.as_bytes()[i].to_ascii_lowercase()
-            });
-            if matches && bytes[at + name.len()] == b':' {
-                let mut value_start = at + name.len() + 1;
-                while value_start < line_end && bytes[value_start] == b' ' {
-                    value_start += 1;
-                }
-                let mut value_end = line_end;
-                while value_end > value_start && bytes[value_end - 1] == b'\r' {
-                    value_end -= 1;
-                }
-                return String::from_utf8_lossy(&bytes[value_start..value_end]).into_owned();
-            }
+        let mut stride = 1_i64;
+        let mut decoded = code;
+        if code == C_BACKSLASH && position + 1 < len {
+            decoded = decode_escape(get_byte(arena, position + 1));
+            stride = 2;
         }
-        at = line_end + 1;
+        decoded_count += 1;
+        if decoded_count == 1 {
+            first_byte = decoded & 255;
+        }
+        position += stride;
     }
-    String::new()
-}
-
-fn http_body(response: &str) -> String {
-    match header_end(response) {
-        Some(at) => response[at + 4..].to_string(),
-        None => String::new(),
-    }
+    0
 }
 mod http_json_serde_ext1;
 use self::http_json_serde_ext1::main;

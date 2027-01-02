@@ -1,6 +1,6 @@
 fn main() {
     let n = 4000usize;
-    let mut xs = vec![0i64; n];
+    let mut xs = [0i64; 4000];
 
     let mut seed: i64 = 12345;
     for i in 0..n {
